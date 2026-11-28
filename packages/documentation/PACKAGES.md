@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 68. **Procedures:** 629. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 69. **Procedures:** 629. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -60,6 +60,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/mail` | `packages/mail` | Email procedures: the headers, addresses and text of a raw MIME message, and the headers of recent IMAP messages, read only. | `mail.*` (2) | `client` |
 | `@procedures/mark` | `packages/mark` | mark: one CLI for every procedure package. It finds the procedures, parses flags by their Zod types, runs local or through a fast warm server, and asks for missing arguments. | — | `@mark1russell7/service` *(general)*, `algebra`, `cli-kit`, `cli-run`, `client`, `fs`, `lib`, `mcp-dev-tools`, `optional`, `peer`, `pnpm`, `predicates`, `procedure`, `quantity`, `rational`, `server`, `shell`, `vitest` |
 | `@procedures/mcp` | `packages/mcp` | Map typed procedures to MCP tools: JSON Schema from Zod, tool names, and input and result conversion for Model Context Protocol servers. | — | — |
+| `@procedures/media` | `packages/media` | Media documents: a JSON record with a table of its files, and the plan of each transfer in chunks that resume after a cut | — | `client`, `@mark1russell7/optional` *(general)*, `json` |
 | `@procedures/notify` | `packages/notify` | Push notifications through ntfy (the public server or your own) and Pushover, with emergency messages that repeat until acknowledged, and Twilio texts and voice calls. | `notify.*` (6) | `@mark1russell7/text` *(general)*, `client` |
 | `@procedures/npm` | `packages/npm` | The npm registry as typed procedures: view, dist-tags, whoami, pack (a dry run by default) and deprecate, run with argv, and a confirmation for each write to the registry. The entry ./measures reads the use of a package: npm downloads, deps.dev dependents and jsDelivr hits. | `npm.*` (7) | `client`, `json`, `shell` |
 | `@procedures/ocr` | `packages/ocr` | The text of a PDF page or an image, with the text, the confidence and the box of each line and word: the text layer of the page first (pdftotext), then OCR with a local engine (tesseract). | `ocr.*` (3) | `@mark1russell7/layout-contract` *(general)*, `@mark1russell7/rigor-statistics` *(general)*, `client`, `shell` |

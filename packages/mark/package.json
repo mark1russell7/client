@@ -119,6 +119,7 @@
     "@procedures/llm": "workspace:*",
     "@procedures/mail": "workspace:*",
     "@procedures/mcp-server": "workspace:*",
+    "@procedures/media": "workspace:*",
     "@procedures/mongo": "workspace:*",
     "@procedures/node": "workspace:*",
     "@procedures/notify": "workspace:*",
