@@ -5,6 +5,12 @@
     "functions": 100,
     "branches": 97.4
   },
+  "@procedures/algebra": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/archive": {
     "lines": 96.8,
     "statements": 92.8,
@@ -119,6 +125,12 @@
     "functions": 100,
     "branches": 95.5
   },
+  "@procedures/generators": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/geo": {
     "lines": 94.8,
     "statements": 94.5,
@@ -203,6 +215,12 @@
     "functions": 80.7,
     "branches": 81.3
   },
+  "@procedures/media": {
+    "lines": 95.7,
+    "statements": 90.6,
+    "functions": 97.6,
+    "branches": 86
+  },
   "@procedures/mongo": {
     "lines": 92.5,
     "statements": 88.8,
@@ -233,6 +251,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/optional": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/pdf": {
     "lines": 100,
     "statements": 100,
@@ -257,6 +281,12 @@
     "functions": 100,
     "branches": 93.8
   },
+  "@procedures/predicates": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/privacy-scan": {
     "lines": 95,
     "statements": 95,
@@ -268,6 +298,18 @@
     "statements": 86.8,
     "functions": 94.2,
     "branches": 67.7
+  },
+  "@procedures/quantity": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/rational": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
   },
   "@procedures/restic": {
     "lines": 89.3,
@@ -370,41 +412,5 @@
     "statements": 86.7,
     "functions": 100,
     "branches": 78.2
-  },
-  "@procedures/generators": {
-    "lines": 100,
-    "statements": 100,
-    "functions": 100,
-    "branches": 100
-  },
-  "@procedures/predicates": {
-    "lines": 100,
-    "statements": 100,
-    "functions": 100,
-    "branches": 100
-  },
-  "@procedures/rational": {
-    "lines": 100,
-    "statements": 100,
-    "functions": 100,
-    "branches": 100
-  },
-  "@procedures/quantity": {
-    "lines": 100,
-    "statements": 100,
-    "functions": 100,
-    "branches": 100
-  },
-  "@procedures/algebra": {
-    "lines": 100,
-    "statements": 100,
-    "functions": 100,
-    "branches": 100
-  },
-  "@procedures/optional": {
-    "lines": 100,
-    "statements": 100,
-    "functions": 100,
-    "branches": 100
   }
 }
