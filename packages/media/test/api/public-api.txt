@@ -51,11 +51,6 @@ default: dist/module.d.ts#mediaModule
 mediaModule: dist/module.d.ts#mediaModule
 registerMediaProcedures: dist/module.d.ts#registerMediaProcedures
 
-## ./register (dist/register.d.ts): names
-
-mediaModule: dist/module.d.ts#mediaModule
-registerMediaProcedures: dist/module.d.ts#registerMediaProcedures
-
 ## Declarations
 
 ### dist/base64.d.ts#base64Size
