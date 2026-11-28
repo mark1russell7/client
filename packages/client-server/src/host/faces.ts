@@ -123,7 +123,14 @@ export interface FaceCallRules {
 }
 
 /** The options of `httpFace()`: the options of `procedureHandler`, and the rules of the calls of the face. */
-export interface HttpFaceOptions extends ProcedureHandlerOptions, FaceCallRules {}
+export interface HttpFaceOptions extends ProcedureHandlerOptions, FaceCallRules {
+  /**
+   * The test of each request under the base path. The face takes a request only when this function gives true. The next
+   * face of the listener gets each other request, for example a static face of a page on the same base path. Thus a page
+   * and a set of plain routes, such as `GET /status`, share one base path. The default takes each request under the base path.
+   */
+  readonly match?: ((req: IncomingMessage) => boolean) | undefined;
+}
 
 /** The options of `wsFace()`: the options of `upgradeHandler`, and the rules of the calls of the face. */
 export interface WsFaceOptions extends UpgradeHandlerOptions, FaceCallRules {}
@@ -156,6 +163,7 @@ function browserOptions(browser: BrowserGuardOptions, http: boolean): BrowserGua
  * This function gives the HTTP face: `procedureHandler` of `@procedures/client/node`, under
  * `options.basePath` (default `/api`). The browser checks of the policy apply, and the options win over them.
  * The options `narrowing` and `expose` set the rules of the calls of the face (AG1-B).
+ * The option `match` limits the requests that the face takes.
  *
  * @example
  * ```typescript
@@ -165,14 +173,14 @@ function browserOptions(browser: BrowserGuardOptions, http: boolean): BrowserGua
  */
 export function httpFace(options: HttpFaceOptions = {}): HostFaceFactory {
   return (context) => {
-    const { narrowing, expose, ...handlerOptions } = options;
+    const { narrowing, expose, match, ...handlerOptions } = options;
     const handler = procedureHandler(ruledHandler(context, { narrowing, expose }, "HTTP"), {
       clock: context.clock,
       ...browserOptions(context.policy.browser, true),
       ...handlerOptions,
     });
     return {
-      handler: (req, res) => handler(req, res),
+      handler: (req, res) => (match === undefined || match(req)) && handler(req, res),
       endpoint: { type: "http", scheme: "http", path: handler.basePath },
     };
   };

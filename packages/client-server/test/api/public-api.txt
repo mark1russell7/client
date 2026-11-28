@@ -239,6 +239,7 @@ export interface HostFaceUpgrade {
 
 ### dist/host/faces.d.ts#HttpFaceOptions
 export interface HttpFaceOptions extends ProcedureHandlerOptions, FaceCallRules {
+    readonly match?: ((req: IncomingMessage) => boolean) | undefined;
 }
 
 ### dist/host/faces.d.ts#WsFaceOptions
@@ -406,6 +407,7 @@ export interface StaticFaceOptions {
     readonly root: string;
     readonly basePath?: string | undefined;
     readonly fallback?: string | false | undefined;
+    readonly index?: string | undefined;
     readonly headers?: Readonly<Record<string, string>> | undefined;
 }
 
