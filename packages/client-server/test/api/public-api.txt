@@ -239,6 +239,7 @@ export interface HostFaceUpgrade {
 
 ### dist/host/faces.d.ts#HttpFaceOptions
 export interface HttpFaceOptions extends ProcedureHandlerOptions, FaceCallRules {
+    readonly match?: ((req: IncomingMessage) => boolean) | undefined;
 }
 
 ### dist/host/faces.d.ts#WsFaceOptions

@@ -110,6 +110,8 @@ let bare: string;
 let framed: string;
 let later: string;
 let laterRoot: string;
+let routes: string;
+let greedy: string;
 
 beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "static-face-"));
@@ -142,6 +144,10 @@ beforeAll(async () => {
     page: staticFace({ root, headers: { "content-security-policy": "frame-ancestors https://other.example" } }),
   });
   later = await hostWith("static-face-later", { http: true, page: staticFace({ root: laterRoot }) });
+  // A plain route and the page on one base path: the procedure face takes only the paths of its routes
+  const onlyRead = (req: { readonly url?: string | undefined }): boolean => (req.url ?? "").split("?")[0] === "/notes/read";
+  routes = await hostWith("static-face-routes", { http: { basePath: "/", allowGet: true, match: onlyRead }, page: staticFace({ root }) });
+  greedy = await hostWith("static-face-greedy", { http: { basePath: "/", allowGet: true }, page: staticFace({ root }) });
 }, 20000);
 
 afterAll(async () => {
@@ -244,6 +250,16 @@ describe("staticFace", () => {
     expect(call.body).not.toContain("<title>app</title>");
     const post = await send(origin, "/assets/app.js", "POST");
     expect(post.body).not.toBe("console.log(1);");
+  });
+
+  it("shares the base path with a procedure face whose match takes only the paths of its routes", async () => {
+    const call = await send(routes, "/notes/read");
+    expect(call.status).toBe(200);
+    expect(JSON.parse(call.body)).toBe("content");
+    expect((await send(routes, "/assets/app.js")).body).toBe("console.log(1);");
+    expect((await send(routes, "/notes", "GET", PAGE)).body).toContain("<title>app</title>");
+    // With no match, the procedure face takes each path under the base path, thus the page gets no request
+    expect((await send(greedy, "/assets/app.js")).body).not.toBe("console.log(1);");
   });
 
   it("takes only the paths under its base path", async () => {
