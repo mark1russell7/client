@@ -14,7 +14,8 @@ function referenceBase64(bytes: Uint8Array): string {
 }
 
 
-const RUNS = { numRuns: 300 };
+// A fixed seed: each run draws the same ranges, so a change of the coverage is a change of the code (11-28).
+const RUNS = { numRuns: 300, seed: 20_261_129 };
 
 const rangeArb = fc.tuple(fc.nat(500), fc.nat(500)).map(([a, b]): ByteRange => ({ start: Math.min(a, b), end: Math.max(a, b) }));
 

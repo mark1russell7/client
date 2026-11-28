@@ -14,7 +14,8 @@ import {
   type MediaIssueCode,
 } from "./index.js";
 
-const RUNS = { numRuns: 200 };
+// A fixed seed: each run draws the same files, so a change of the coverage is a change of the code (11-28).
+const RUNS = { numRuns: 200, seed: 20_261_128 };
 
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
