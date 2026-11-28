@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@procedures/media",
+  "version": "0.68.15",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js",
+      "default": "./dist/module.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "clean": "rm -rf dist .tsbuildinfo",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "sideEffects": false,
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@mark1russell7/cue": "^2.1.0",
+    "vitest": "^5.0.3",
+    "fast-check": "^4.10.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "client": {
+    "browser": [
+      ".",
+      "./module"
+    ]
+  },
+  "dependencies": {
+    "@procedures/client": "workspace:*",
+    "zod": "^4.6.5",
+    "@mark1russell7/optional": "^1.2.0",
+    "@procedures/json": "workspace:*"
+  },
+  "description": "Media documents: a JSON record with a table of its files, and the plan of each transfer in chunks that resume after a cut",
+  "keywords": [
+    "media",
+    "upload",
+    "sha-256",
+    "chunks",
+    "resume",
+    "json-pointer",
+    "procedures"
+  ],
+  "homepage": "https://mark1russell7.github.io/client/",
+  "bugs": {
+    "url": "https://github.com/mark1russell7/client/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mark1russell7/client.git",
+    "directory": "packages/media"
+  },
+  "license": "MIT",
+  "author": "Mark Russell (https://github.com/mark1russell7)",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
