@@ -112,6 +112,7 @@ let later: string;
 let laterRoot: string;
 let routes: string;
 let greedy: string;
+let indexed: string;
 
 beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "static-face-"));
@@ -123,6 +124,7 @@ beforeAll(async () => {
   writeFileSync(join(root, "assets", "app.js"), "console.log(1);");
   writeFileSync(join(root, "assets", "data.bin"), "bytes");
   writeFileSync(join(root, "docs", "index.html"), "<p>docs</p>");
+  writeFileSync(join(root, "local.html"), "<!doctype html><title>local</title>");
   writeFileSync(join(folder, "secret.txt"), "secret");
   writeFileSync(join(folder, "outside", "secret.txt"), "secret");
   writeFileSync(join(root, ".env"), "secret");
@@ -148,6 +150,7 @@ beforeAll(async () => {
   const onlyRead = (req: { readonly url?: string | undefined }): boolean => (req.url ?? "").split("?")[0] === "/notes/read";
   routes = await hostWith("static-face-routes", { http: { basePath: "/", allowGet: true, match: onlyRead }, page: staticFace({ root }) });
   greedy = await hostWith("static-face-greedy", { http: { basePath: "/", allowGet: true }, page: staticFace({ root }) });
+  indexed = await hostWith("static-face-indexed", { http: true, page: staticFace({ root, index: "local.html", fallback: false }) });
 }, 20000);
 
 afterAll(async () => {
@@ -181,6 +184,12 @@ describe("staticFace", () => {
     expect((await send(origin, "/")).body).toContain("<title>app</title>");
     expect((await send(origin, "/docs")).body).toBe("<p>docs</p>");
     expect((await send(origin, "/docs/?q=1")).body).toBe("<p>docs</p>");
+  });
+
+  it("serves the file of the option index for the path of a folder", async () => {
+    expect((await send(indexed, "/")).body).toContain("<title>local</title>");
+    expect((await send(indexed, "/index.html")).body).toContain("<title>app</title>");
+    expect((await send(indexed, "/docs")).status).toBe(404);
   });
 
   it("gives the fallback for a route of the page, and 404 for a missing file with an extension", async () => {

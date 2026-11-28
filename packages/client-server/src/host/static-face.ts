@@ -37,6 +37,11 @@ export interface StaticFaceOptions {
    */
   readonly fallback?: string | false | undefined;
   /**
+   * The name of the file that the path of a folder gives, for example the path `/`. The default is `index.html`. Thus a root
+   * with two pages, such as `index.html` and `local.html`, can give the second page at the path `/`.
+   */
+  readonly index?: string | undefined;
+  /**
    * The headers of each response of the face, for example `Content-Security-Policy`. A header of
    * this record replaces the header of `DEFAULT_STATIC_HEADERS` with the same name, in any case.
    */
@@ -102,15 +107,15 @@ interface Found {
   readonly etag: string;
 }
 
-/** This function gives the file at a path in the root, or `undefined`. A folder gives its `index.html`. */
-async function fileIn(root: string, path: string): Promise<Found | undefined> {
+/** This function gives the file at a path in the root, or `undefined`. A folder gives its file `index`. */
+async function fileIn(root: string, path: string, index: string): Promise<Found | undefined> {
   try {
     let real = await realpath(resolve(root, `.${path}`));
     // A symbolic link can point out of the root, or to a hidden file in it: the real path must stay in it, and not hidden
     if (!isInside(root, real) || hidden(relative(root, real))) return undefined;
     let info = await stat(real);
     if (info.isDirectory()) {
-      real = await realpath(join(real, "index.html"));
+      real = await realpath(join(real, index));
       if (!isInside(root, real) || hidden(relative(root, real))) return undefined;
       info = await stat(real);
     }
@@ -202,6 +207,7 @@ function basePathOf(given: string): string {
 export function staticFace(options: StaticFaceOptions): HostFaceFactory {
   const basePath = basePathOf(options.basePath ?? "/");
   const fallback = options.fallback ?? "index.html";
+  const index = options.index ?? "index.html";
   const headers = headersWith(options.headers ?? {});
   const root = resolve(options.root);
   /** The real path of the root, after its symbolic links. The first request reads it. */
@@ -233,9 +239,9 @@ export function staticFace(options: StaticFaceOptions): HostFaceFactory {
       return;
     }
     const file =
-      (await fileIn(base, decoded)) ??
+      (await fileIn(base, decoded, index)) ??
       // A route of the page has no extension, and the browser asks for a page: the router of the page shows it
-      (fallback !== false && extname(decoded) === "" && acceptsPage(req) ? await fileIn(base, `/${fallback}`) : undefined);
+      (fallback !== false && extname(decoded) === "" && acceptsPage(req) ? await fileIn(base, `/${fallback}`, index) : undefined);
     if (file === undefined) {
       answer(res, 404, "No file has this path.", headers);
       return;
