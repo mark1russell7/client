@@ -31,6 +31,12 @@ interface FakeSettings {
   part?: number;
   /** When true, the page does not fire its load event. */
   noLoad?: boolean;
+  /** The time before the answer of each method, in milliseconds. */
+  delay?: ReadonlyMap<string, number>;
+  /** When true, the stream gives text, not base64, and its last part has no data. */
+  plain?: boolean;
+  /** When true, the screenshot has no data. */
+  noShotData?: boolean;
 }
 
 /** A fake browser: a transport that answers the messages of the protocol, as Chrome does. */
@@ -58,7 +64,9 @@ class FakeBrowser implements CdpTransport {
   send(text: string): void {
     const message = JSON.parse(text) as Sent;
     this.sent.push(message);
-    setImmediate(() => this.#answer(message));
+    const delay = this.settings.delay?.get(message.method);
+    if (delay === undefined) setImmediate(() => this.#answer(message));
+    else setTimeout(() => this.#answer(message), delay);
   }
 
   onMessage(listener: (message: string) => void): void {
@@ -137,6 +145,10 @@ class FakeBrowser implements CdpTransport {
         const loaderId = `loader-${n}`;
         // The initial page of the target also loads: a load with another loader is not the load of this page
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId: "loader-blank", name: "load" }, sessionId);
+        // An event of another kind, and the load of another target, are not the load of this page
+        this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "init" }, sessionId);
+        this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, "session-other");
+        this.#emit("Target.detachedFromTarget", { sessionId: "session-other", targetId: "target-other" });
         const load = (): void => {
           if (this.settings.noLoad !== true) this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
         };
@@ -157,10 +169,13 @@ class FakeBrowser implements CdpTransport {
         const size = Math.min(this.settings.part ?? Number(params["size"]), Number(params["size"]));
         const part = rest.subarray(0, size);
         this.#streams.set(handle, rest.subarray(size));
+        if (this.settings.plain === true) {
+          return this.#reply(id, part.length === 0 ? { eof: true } : { base64Encoded: false, data: part.toString("utf8"), eof: false }, sessionId);
+        }
         return this.#reply(id, { base64Encoded: true, data: part.toString("base64"), eof: rest.length <= size }, sessionId);
       }
       case "Page.captureScreenshot":
-        return this.#reply(id, { data: PNG.toString("base64") }, sessionId);
+        return this.#reply(id, this.settings.noShotData === true ? {} : { data: PNG.toString("base64") }, sessionId);
       default:
         return this.#reply(id, {}, sessionId);
     }
@@ -310,11 +325,53 @@ describe("a browser session", () => {
 
   it("closes a target that comes after the time limit, with no work on it", async () => {
     const dir = scratch();
-    const { launcher, browsers } = fakeLauncher({ hang: new Set(["Target.createTarget"]) });
+    const { launcher, browsers } = fakeLauncher({ delay: new Map([["Target.createTarget", 100]]) });
     await withBrowserSession(options(launcher), async (session) => {
       await expect(session.printPdf({ html: "x" }, join(dir, "a.pdf"), { timeout: 30 })).rejects.toThrow(/did not finish in 30 ms/);
+      // The target comes after the time limit
+      await new Promise((resolve) => setTimeout(resolve, 200));
     });
     expect(browsers[0]!.methods()).not.toContain("Target.attachToTarget");
+    expect(browsers[0]!.closedTargets).toHaveLength(1);
+  });
+
+  it("refuses a page whose signal aborted before the start", async () => {
+    const dir = scratch();
+    const { launcher, browsers } = fakeLauncher();
+    await withBrowserSession(options(launcher), async (session) => {
+      await expect(session.printPdf({ html: "x" }, join(dir, "a.pdf"), { signal: AbortSignal.abort() })).rejects.toThrow(/cancelled/);
+    });
+    expect(existsSync(join(dir, "a.pdf"))).toBe(false);
+    expect(browsers[0]!.targets.size).toBe(0);
+  });
+
+  it("stops a page with no load event at its time limit", async () => {
+    const dir = scratch();
+    const { launcher, browsers } = fakeLauncher({ noLoad: true });
+    await withBrowserSession(options(launcher), async (session) => {
+      await expect(session.printPdf({ html: "x" }, join(dir, "a.pdf"), { timeout: 50 })).rejects.toThrow(/did not finish in 50 ms/);
+    });
+    expect(browsers[0]!.closedTargets).toHaveLength(1);
+  });
+
+  it("refuses an empty PDF file and an empty screenshot", async () => {
+    const dir = scratch();
+    const { launcher } = fakeLauncher({ pdf: () => "", noShotData: true });
+    await withBrowserSession(options(launcher), async (session) => {
+      await expect(session.printPdf({ html: "x" }, join(dir, "a.pdf"))).rejects.toThrow("The browser made no PDF file");
+      await expect(session.screenshot({ html: "x" }, join(dir, "a.png"))).rejects.toThrow("The browser made no PNG file");
+    });
+  });
+
+  it("reads a stream of text, and ignores an error of IO.close", async () => {
+    const dir = scratch();
+    const content = "%PDF-1.7\n% text\n%%EOF\n";
+    const { launcher, browsers } = fakeLauncher({ pdf: () => content, plain: true, part: 8, refuse: new Set(["IO.close"]) });
+    await withBrowserSession(options(launcher), async (session) => {
+      const result = await session.printPdf({ html: "x" }, join(dir, "a.pdf"));
+      expect(readFileSync(result.path, "latin1")).toBe(content);
+    });
+    expect(browsers[0]!.methods()).toContain("IO.close");
   });
 
   it("stops a page when its signal aborts", async () => {
@@ -387,6 +444,45 @@ describe("a browser session", () => {
     expect(browsers[0]!.closedWith).toBe(5000);
     expect(readdirSync(folder)).toEqual([]);
     await expect(session.printPdf({ html: "x" }, join(dir, "b.pdf"))).rejects.toThrow(/session is closed/);
+  });
+
+  it("stops the process tree sooner when the browser does not answer Browser.close", async () => {
+    const { launcher, browsers } = fakeLauncher({ refuse: new Set(["Browser.close"]) });
+    const session = await openBrowserSession(options(launcher));
+    await session.close();
+    expect(browsers[0]!.closedWith).toBe(1000);
+  });
+
+  it("starts nothing when the signal aborted before the start", async () => {
+    const folder = scratch();
+    const { launcher, browsers } = fakeLauncher();
+    await expect(openBrowserSession(options(launcher, { folder, signal: AbortSignal.abort() }))).rejects.toThrow(/cancelled/);
+    expect(browsers).toHaveLength(0);
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("removes the profile when the launcher throws", async () => {
+    const folder = scratch();
+    const launcher: BrowserLauncher = () => {
+      throw new Error("no pipes on this host");
+    };
+    await expect(openBrowserSession(options(launcher, { folder }))).rejects.toThrow("no pipes on this host");
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("starts the browser through the pipe by default, and gives the start error of a missing program", async () => {
+    const folder = scratch();
+    const missing = process.platform === "win32" ? "C:\\no-such-folder\\no-such-browser.exe" : "/no-such-folder/no-such-browser";
+    await expect(openBrowserSession({ executable: missing, folder, timeout: 10_000 })).rejects.toThrow(/The browser did not start: .*ENOENT/);
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("puts the profile in the temporary folder of the system without the option folder", async () => {
+    const { launcher, argv } = fakeLauncher();
+    await withBrowserSession({ executable: "/opt/browser", launcher }, async () => {});
+    const profile = argv[0]!.find((arg) => arg.startsWith("--user-data-dir="))!.slice("--user-data-dir=".length);
+    expect(profile.startsWith(join(tmpdir(), "procedures-session-"))).toBe(true);
+    expect(existsSync(profile)).toBe(false);
   });
 
   it("closes the session when use throws", async () => {

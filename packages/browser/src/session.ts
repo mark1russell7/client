@@ -103,8 +103,11 @@ export function sessionArgs(profile: string, extra: readonly string[] = []): str
 
 const CANCELLED = "The render was cancelled";
 
-/** This function gives the value of `task`, and throws at the time limit or when the signal aborts. */
-function deadline<T>(task: Promise<T>, timeout: number, signal: AbortSignal | undefined, late: string): Promise<T> {
+/**
+ * This function starts `start`, gives its value, and throws at the time limit or when the signal
+ * aborts. When the signal aborted before, `start` does not start.
+ */
+function deadline<T>(start: () => Promise<T>, timeout: number, signal: AbortSignal | undefined, late: string): Promise<T> {
   return new Promise<T>((resolvePromise, reject) => {
     if (signal?.aborted === true) {
       reject(new Error(CANCELLED));
@@ -118,7 +121,7 @@ function deadline<T>(task: Promise<T>, timeout: number, signal: AbortSignal | un
     const onAbort = (): void => finish(() => reject(new Error(CANCELLED)));
     const timer = setTimeout(() => finish(() => reject(new Error(late))), timeout);
     signal?.addEventListener("abort", onAbort, { once: true });
-    task.then(
+    start().then(
       (value) => finish(() => resolvePromise(value)),
       (error: unknown) => finish(() => reject(error)),
     );
@@ -140,14 +143,6 @@ function removeFile(path: string): void {
     rmSync(path, { force: true });
   } catch {
     // The file goes with the folder of the session
-  }
-}
-
-function fileSize(path: string): number {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
   }
 }
 
@@ -185,7 +180,7 @@ class Session implements BrowserSession {
 
   /** This function waits until the browser answers. It throws when the browser did not start. */
   async start(): Promise<void> {
-    await deadline(this.#connection.send("Browser.getVersion"), this.#timeout, this.#signal, `The browser did not start in ${this.#timeout} ms`);
+    await deadline(() => this.#connection.send("Browser.getVersion"), this.#timeout, this.#signal, `The browser did not start in ${this.#timeout} ms`);
   }
 
   #checkOpen(): void {
@@ -201,7 +196,7 @@ class Session implements BrowserSession {
   /** This function closes a target. It does not throw, and it waits at most `CLOSE_GRACE_MS`. */
   async #closeTarget(targetId: string): Promise<void> {
     if (this.#connection.closed !== undefined) return;
-    await deadline(this.#send("Target.closeTarget", { targetId }), CLOSE_GRACE_MS, undefined, "").catch(() => {});
+    await deadline(() => this.#send("Target.closeTarget", { targetId }), CLOSE_GRACE_MS, undefined, "").catch(() => {});
   }
 
   /**
@@ -213,7 +208,7 @@ class Session implements BrowserSession {
     const timeout = options.timeout ?? this.#timeout;
     let targetId: string | undefined;
     let abandoned = false;
-    const task = (async () => {
+    const task = async (): Promise<T> => {
       const created = await this.#send("Target.createTarget", { url: "about:blank" });
       targetId = String(created["targetId"]);
       try {
@@ -224,11 +219,15 @@ class Session implements BrowserSession {
       } finally {
         await this.#closeTarget(targetId);
       }
-    })();
-    // After the time limit, the task ends with the error of the closed target. Nobody reads that error
-    task.catch(() => {});
+    };
+    const started = (): Promise<T> => {
+      const running = task();
+      // After the time limit, the task ends with the error of the closed target. Nobody reads that error
+      running.catch(() => {});
+      return running;
+    };
     try {
-      return await deadline(task, timeout, options.signal, `The page did not finish in ${timeout} ms`);
+      return await deadline(started, timeout, options.signal, `The page did not finish in ${timeout} ms`);
     } catch (error) {
       abandoned = true;
       if (targetId !== undefined) await this.#closeTarget(targetId);
@@ -240,12 +239,7 @@ class Session implements BrowserSession {
   async #load(sessionId: string, url: string): Promise<void> {
     const loaded = new Set<string>();
     let wanted: string | undefined;
-    let done: () => void = () => {};
-    let fail: (reason: Error) => void = () => {};
-    const fired = new Promise<void>((resolvePromise, reject) => {
-      done = resolvePromise;
-      fail = reject;
-    });
+    const { promise: fired, resolve: done, reject: fail } = Promise.withResolvers<void>();
     // The await below reads the error. This handler only keeps an early error from being unhandled
     fired.catch(() => {});
     // The load event can come before the answer of Page.navigate, so the listener records each load
@@ -286,7 +280,8 @@ class Session implements BrowserSession {
 
   /** This function checks the temporary file, copies it to `output`, and removes the temporary files. */
   #finish(files: { html: string; written: string }, output: string, noun: string, isValid: (path: string) => boolean): RenderResult {
-    const bytes = fileSize(files.written);
+    // The work of each page writes the file, also an empty file
+    const bytes = statSync(files.written).size;
     if (bytes === 0) throw new Error(`The browser made no ${noun}`);
     if (!isValid(files.written)) throw new Error(`The file ${output} is not a ${noun}`);
     mkdirSync(dirname(output), { recursive: true });
@@ -366,7 +361,7 @@ class Session implements BrowserSession {
       this.#signal?.removeEventListener("abort", this.#onAbort);
       let answered = false;
       if (this.#connection.closed === undefined) {
-        answered = await deadline(this.#connection.send("Browser.close"), CLOSE_GRACE_MS, undefined, "").then(
+        answered = await deadline(() => this.#connection.send("Browser.close"), CLOSE_GRACE_MS, undefined, "").then(
           () => true,
           () => false,
         );

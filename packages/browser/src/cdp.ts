@@ -32,6 +32,9 @@ export type BrowserLauncher = (program: string, args: readonly string[]) => CdpT
 /** The largest part of the output of the browser that an error shows, in bytes. */
 const STDERR_TAIL_BYTES = 8 * 1024;
 
+/** The time that the output of the browser gets after its exit, in milliseconds. */
+const EXIT_DRAIN_MS = 200;
+
 const WINDOWS = process.platform === "win32";
 
 function running(child: ChildProcess): boolean {
@@ -50,26 +53,38 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
   });
   const toBrowser = child.stdio[3] as Writable;
   const fromBrowser = child.stdio[4] as Readable;
-  let messageListener: (message: string) => void = () => {};
-  let closeListener: (reason: Error) => void = () => {};
+  const errors = child.stderr!;
+  let messageListener: ((message: string) => void) | undefined;
+  let closeListener: ((reason: Error) => void) | undefined;
   let stderr = "";
   let ended = false;
-  const exited = new Promise<void>((resolve) => child.once("close", () => resolve()));
+  const exited = new Promise<void>((resolve) => child.once("close", resolve));
 
-  const end = (reason: string): void => {
+  // An error of a pipe comes as an Error, and its text is for example "Error: write EPIPE". The other ends come as a text
+  const end = (reason: string | Error): void => {
     if (ended) return;
     ended = true;
+    const text = String(reason);
     const detail = stderr.trim().split(/\r?\n/).slice(-5).join("\n");
-    closeListener(new Error(detail.length > 0 ? `${reason}: ${detail}` : reason));
+    closeListener?.(new Error(detail.length > 0 ? `${text}: ${detail}` : text));
   };
 
-  child.stderr?.setEncoding("utf8");
-  child.stderr?.on("data", (chunk: string) => {
+  errors.setEncoding("utf8");
+  errors.on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-STDERR_TAIL_BYTES);
   });
   child.once("error", (error) => end(`The browser did not start: ${error.message}`));
-  child.once("exit", (code, signal) => end(`The browser stopped (exit code ${code ?? signal ?? "unknown"})`));
-  toBrowser.on("error", () => end("The pipe to the browser closed"));
+  child.once("exit", (code, signal) => {
+    const reason = `The browser stopped (exit code ${code ?? signal})`;
+    // The last output of the browser arrives before the close event. A descendant that keeps the pipes does not hold the end
+    const timer = setTimeout(end, EXIT_DRAIN_MS, reason);
+    child.once("close", () => {
+      clearTimeout(timer);
+      end(reason);
+    });
+  });
+  toBrowser.on("error", end);
+  fromBrowser.on("error", end);
 
   let pending: Buffer[] = [];
   fromBrowser.on("data", (chunk: Buffer) => {
@@ -79,13 +94,19 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
       pending.push(chunk.subarray(start, index));
       const message = Buffer.concat(pending).toString("utf8");
       pending = [];
-      messageListener(message);
+      messageListener?.(message);
       start = index + 1;
       index = chunk.indexOf(0, start);
     }
     if (start < chunk.length) pending.push(chunk.subarray(start));
   });
-  fromBrowser.on("error", () => end("The pipe from the browser closed"));
+
+  /** This function waits for the end of the browser, at most `grace` milliseconds. */
+  const wait = async (grace: number): Promise<void> => {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([exited, new Promise<void>((resolve) => (timer = setTimeout(resolve, grace)))]);
+    clearTimeout(timer);
+  };
 
   return {
     send(message) {
@@ -98,21 +119,16 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
       closeListener = listener;
     },
     async close(grace) {
-      const wait = async (): Promise<void> => {
-        let timer: NodeJS.Timeout | undefined;
-        await Promise.race([exited, new Promise<void>((resolve) => (timer = setTimeout(resolve, grace)))]);
-        clearTimeout(timer);
-      };
       // A browser that got Browser.close, or that reads the end of its pipe, stops by itself. The process tree stops after the grace time
       toBrowser.end();
-      if (running(child)) await wait();
+      if (running(child)) await wait(grace);
       if (running(child)) {
         killTree(child);
-        await wait();
+        await wait(grace);
       }
       toBrowser.destroy();
       fromBrowser.destroy();
-      child.stderr?.destroy();
+      errors.destroy();
     },
   };
 };
