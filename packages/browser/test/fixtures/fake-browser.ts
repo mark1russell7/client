@@ -18,9 +18,15 @@ const input = new Socket({ fd: 3, readable: true, writable: false });
 const output = new Socket({ fd: 4, readable: false, writable: true });
 const stay = process.argv.includes("--stay");
 
-const frame = (value) => Buffer.from(`${JSON.stringify(value)}\0`, "utf8");
+const frame = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value)}\0`, "utf8");
 
-function answer(message) {
+interface Message {
+  readonly id: number;
+  readonly method: string;
+  readonly params?: Record<string, unknown>;
+}
+
+function answer(message: Message): unknown {
   const { id, method, params = {} } = message;
   if (method === "Echo") return output.write(frame({ id, result: params }));
   if (method === "Split") {
@@ -31,18 +37,18 @@ function answer(message) {
   if (method === "Pair") return output.write(Buffer.concat([frame({ method: "Fake.event", params: { n: 1 } }), frame({ id, result: { pair: true } })]));
   if (method === "Pid") return output.write(frame({ id, result: { pid: process.pid } }));
   if (method === "Exit") {
-    process.stderr.write(String(params.stderr ?? ""), () => process.exit(Number(params.code ?? 0)));
+    process.stderr.write(String(params["stderr"] ?? ""), () => process.exit(Number(params["code"] ?? 0)));
     return undefined;
   }
   return output.write(frame({ id, error: { code: -32601, message: `${method} was not found` } }));
 }
 
 let pending = Buffer.alloc(0);
-input.on("data", (chunk) => {
+input.on("data", (chunk: Buffer) => {
   pending = Buffer.concat([pending, chunk]);
   let index = pending.indexOf(0);
   while (index !== -1) {
-    answer(JSON.parse(pending.subarray(0, index).toString("utf8")));
+    answer(JSON.parse(pending.subarray(0, index).toString("utf8")) as Message);
     pending = pending.subarray(index + 1);
     index = pending.indexOf(0);
   }

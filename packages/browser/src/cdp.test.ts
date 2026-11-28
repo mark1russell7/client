@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CdpConnection, CdpError, pipeLauncher, type CdpTransport } from "./cdp.js";
 
 /** The fake browser program: Node.js starts it with the pipe of the protocol on the descriptors 3 and 4. */
-const FIXTURE = fileURLToPath(new URL("../test/fixtures/fake-browser.mjs", import.meta.url));
+const FIXTURE = fileURLToPath(new URL("../test/fixtures/fake-browser.ts", import.meta.url));
 
 function alive(pid: number): boolean {
   try {
