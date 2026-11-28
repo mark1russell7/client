@@ -1,5 +1,13 @@
 # @procedures/peer
 
+## 0.68.15
+
+### Patch Changes
+
+- 2734f37: `httpFace()` has the new option `match`. The face takes a request under its base path only when `match` gives true. The next face of the listener gets each other request. Thus a static face of a page and a set of plain routes, such as `GET /status`, share one base path. With no `match`, the face takes each request under its base path, as before.
+- 2734f37: `staticFace()` has the new option `index`: the name of the file that the path of a folder gives. The default is `index.html`, as before. Thus a root with two pages, such as `index.html` and `local.html`, can give the second page at the path `/`.
+- @procedures/client@0.68.15
+
 ## 0.68.14
 
 ### Patch Changes
