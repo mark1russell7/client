@@ -128,6 +128,36 @@ export interface RenderResult {
 /** The page of a render: an address, an HTML text or the path of an HTML file. */
 export type PageSource = { readonly url: string } | { readonly html: string } | { readonly file: string };
 
+/** The schemes of an address that the browser can load. */
+const PAGE_SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "file:"]);
+
+/**
+ * This function throws when `url` is not an `http`, `https` or `file` address. The error names
+ * `caller`. Thus an address with no scheme, for example `--flag`, does not get to the browser.
+ */
+export function checkPageUrl(url: string, caller: string): void {
+  let scheme: string;
+  try {
+    scheme = new URL(url).protocol;
+  } catch {
+    scheme = "";
+  }
+  if (!PAGE_SCHEMES.has(scheme)) throw new Error(`${caller} needs an http, https or file address, not "${url}"`);
+}
+
+/**
+ * This function gives the address of the page of a source. For an `html` source, it writes the
+ * text to `htmlFile`, and gives the address of that file.
+ */
+export function pageAddress(source: PageSource, htmlFile: string): string {
+  if ("html" in source) {
+    writeFileSync(htmlFile, source.html, "utf8");
+    return pathToFileURL(htmlFile).href;
+  }
+  if ("file" in source) return pathToFileURL(resolve(source.file)).href;
+  return source.url;
+}
+
 /** One kind of render: its flags, the name of its file and the check of the file. */
 export interface HeadlessRender {
   /** The start of the name of the temporary folder, for example `procedures-pdf-`. */
@@ -171,7 +201,7 @@ function lastLines(text: string, count = 5): string {
  * Windows can hold a file for a short time after the browser stops. A removal that fails leaves the
  * folder and does not throw. Thus it does not hide the result or the error of the caller.
  */
-function removeFolder(path: string): void {
+export function removeFolder(path: string): void {
   try {
     rmSync(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   } catch {
@@ -193,6 +223,15 @@ export async function withTemporaryFolder<T>(prefix: string, folder: string | un
   }
 }
 
+/** This function finds the browser program, as `findBrowser` does. It throws when it finds none, and the error names `PDF_BROWSER`. */
+export function requireBrowser(options: FindBrowserOptions): string {
+  const browser = findBrowser(options);
+  if (browser === undefined) {
+    throw new Error(`No browser found. Install Microsoft Edge, Google Chrome or Chromium, or set ${BROWSER_ENV} to the browser program.`);
+  }
+  return browser;
+}
+
 /**
  * This function starts the browser one time for a render, and gives the path and the size of the
  * file. It throws when it finds no browser, at the time limit and after a cancel. It also throws
@@ -209,10 +248,7 @@ export async function withTemporaryFolder<T>(prefix: string, folder: string | un
  */
 export async function headlessRender(render: HeadlessRender, source: PageSource, options: HeadlessOptions): Promise<RenderResult> {
   checkPolicyOptions(options);
-  const browser = findBrowser(options);
-  if (browser === undefined) {
-    throw new Error(`No browser found. Install Microsoft Edge, Google Chrome or Chromium, or set ${BROWSER_ENV} to the browser program.`);
-  }
+  const browser = requireBrowser(options);
   if (options.output !== undefined) return renderOnce(render, source, options, browser, resolve(options.output));
   const kept = mkdtempSync(join(tmpdir(), render.prefix));
   try {
@@ -229,15 +265,7 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
     const profile = join(work, "profile");
     const htmlFile = join(work, "page.html");
     const written = join(work, render.file);
-    let page: string;
-    if ("html" in source) {
-      writeFileSync(htmlFile, source.html, "utf8");
-      page = pathToFileURL(htmlFile).href;
-    } else if ("file" in source) {
-      page = pathToFileURL(resolve(source.file)).href;
-    } else {
-      page = source.url;
-    }
+    const page = pageAddress(source, htmlFile);
     mkdirSync(dirname(output), { recursive: true });
 
     const run = options.runner ?? runCommand;

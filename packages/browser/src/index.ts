@@ -1,9 +1,20 @@
 // The package has no procedures. It gives functions only: the search, the run and the renders.
 export * from "./browser.js";
-export { DEFAULT_TIMEOUT_MS, policyProxyArgs, type CommandRunner, type HeadlessOptions, type RenderResult } from "./run.js";
+export { DEFAULT_TIMEOUT_MS, policyProxyArgs, type CommandRunner, type HeadlessOptions, type PageSource, type RenderResult } from "./run.js";
 export { isPdfFile, pdfArgs, renderPdf, type RenderPdfOptions, type RenderPdfResult } from "./pdf.js";
 export { pdfPageCount } from "./pdf-pages.js";
 export * from "./screenshot.js";
+// One browser for many pages: each page in a new target over the Chrome DevTools Protocol
+export {
+  openBrowserSession,
+  sessionArgs,
+  withBrowserSession,
+  type BrowserSession,
+  type BrowserSessionOptions,
+  type SessionPageOptions,
+  type SessionScreenshotOptions,
+} from "./session.js";
+export { CdpError, pipeLauncher, type BrowserLauncher, type CdpTransport } from "./cdp.js";
 // The bookmarks files of Chrome, Edge and Chromium: the parse (also on the browser entry ./bookmarks) and the search on the disk
 export * from "./bookmarks.js";
 export * from "./profiles.js";

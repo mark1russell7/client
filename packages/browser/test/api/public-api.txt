@@ -16,7 +16,12 @@ BookmarkFolder: dist/bookmarks.d.ts#BookmarkFolder
 BookmarkProblem: dist/bookmarks.d.ts#BookmarkProblem
 BookmarkSource: dist/bookmarks.d.ts#BookmarkSource
 BrowserDataFolder: dist/profiles.d.ts#BrowserDataFolder
+type BrowserLauncher: dist/cdp.d.ts#BrowserLauncher
+type BrowserSession: dist/session.d.ts#BrowserSession
+type BrowserSessionOptions: dist/session.d.ts#BrowserSessionOptions
 CHROME_PATH_ENV: dist/browser.d.ts#CHROME_PATH_ENV
+CdpError: dist/cdp.d.ts#CdpError
+type CdpTransport: dist/cdp.d.ts#CdpTransport
 ChromeBookmarks: dist/bookmarks.d.ts#ChromeBookmarks
 type CommandRunner: dist/run.d.ts#CommandRunner
 DEFAULT_SCREENSHOT_SIZE: dist/screenshot.d.ts#DEFAULT_SCREENSHOT_SIZE
@@ -28,6 +33,7 @@ MAX_BOOKMARKS_BYTES: dist/bookmarks.d.ts#MAX_BOOKMARKS_BYTES
 MAX_BOOKMARK_DEPTH: dist/bookmarks.d.ts#MAX_BOOKMARK_DEPTH
 MAX_SCREENSHOT_SIDE: dist/screenshot.d.ts#MAX_SCREENSHOT_SIDE
 PROFILE_BROWSERS: dist/profiles.d.ts#PROFILE_BROWSERS
+type PageSource: dist/run.d.ts#PageSource
 ParseChromeBookmarksOptions: dist/bookmarks.d.ts#ParseChromeBookmarksOptions
 ProfileBrowser: dist/profiles.d.ts#ProfileBrowser
 type RenderPdfOptions: dist/pdf.d.ts#RenderPdfOptions
@@ -40,6 +46,8 @@ RenderScreenshotResult: dist/screenshot.d.ts#RenderScreenshotResult
 SCREENSHOT_EXTENSIONS: dist/screenshot.d.ts#SCREENSHOT_EXTENSIONS
 ScreenshotFormat: dist/screenshot.d.ts#ScreenshotFormat
 ScreenshotSize: dist/screenshot.d.ts#ScreenshotSize
+type SessionPageOptions: dist/session.d.ts#SessionPageOptions
+type SessionScreenshotOptions: dist/session.d.ts#SessionScreenshotOptions
 WINDOWS_BROWSER_NAMES: dist/browser.d.ts#WINDOWS_BROWSER_NAMES
 browserCandidates: dist/browser.d.ts#browserCandidates
 browserDataFolders: dist/profiles.d.ts#browserDataFolders
@@ -49,9 +57,11 @@ findBookmarkFiles: dist/profiles.d.ts#findBookmarkFiles
 findBrowser: dist/browser.d.ts#findBrowser
 isImageFile: dist/screenshot.d.ts#isImageFile
 isPdfFile: dist/pdf.d.ts#isPdfFile
+openBrowserSession: dist/session.d.ts#openBrowserSession
 parseChromeBookmarks: dist/bookmarks.d.ts#parseChromeBookmarks
 pdfArgs: dist/pdf.d.ts#pdfArgs
 pdfPageCount: dist/pdf-pages.d.ts#pdfPageCount
+pipeLauncher: dist/cdp.d.ts#pipeLauncher
 policyProxyArgs: dist/run.d.ts#policyProxyArgs
 profileNames: dist/bookmarks.d.ts#profileNames
 readBookmarkFile: dist/profiles.d.ts#readBookmarkFile
@@ -60,6 +70,8 @@ renderScreenshot: dist/screenshot.d.ts#renderScreenshot
 renderScreenshotBytes: dist/screenshot.d.ts#renderScreenshotBytes
 screenshotArgs: dist/screenshot.d.ts#screenshotArgs
 screenshotFormatOf: dist/screenshot.d.ts#screenshotFormatOf
+sessionArgs: dist/session.d.ts#sessionArgs
+withBrowserSession: dist/session.d.ts#withBrowserSession
 
 ## ./bookmarks (dist/bookmarks.d.ts): names
 
@@ -169,6 +181,27 @@ export declare function browserCandidates(platform: NodeJS.Platform, env: Readon
 ### dist/browser.d.ts#findBrowser
 export declare function findBrowser(options?: FindBrowserOptions): string | undefined;
 
+### dist/cdp.d.ts#BrowserLauncher
+export type BrowserLauncher = (program: string, args: readonly string[]) => CdpTransport;
+
+### dist/cdp.d.ts#CdpError
+export declare class CdpError extends Error {
+    readonly method: string;
+    readonly code: number;
+    constructor(method: string, code: number, message: string);
+}
+
+### dist/cdp.d.ts#CdpTransport
+export interface CdpTransport {
+    send(message: string): void;
+    onMessage(listener: (message: string) => void): void;
+    onClose(listener: (reason: Error) => void): void;
+    close(grace: number): Promise<void>;
+}
+
+### dist/cdp.d.ts#pipeLauncher
+export declare const pipeLauncher: BrowserLauncher;
+
 ### dist/pdf-pages.d.ts#pdfPageCount
 export declare function pdfPageCount(pdf: Uint8Array): number;
 
@@ -246,6 +279,15 @@ export interface HeadlessOptions extends FindBrowserOptions {
     readonly onHostRefusal?: ((refusal: ProxyRefusal) => void) | undefined;
 }
 
+### dist/run.d.ts#PageSource
+export type PageSource = {
+    readonly url: string;
+} | {
+    readonly html: string;
+} | {
+    readonly file: string;
+};
+
 ### dist/run.d.ts#RenderResult
 export interface RenderResult {
     readonly path: string;
@@ -315,3 +357,42 @@ export declare function screenshotArgs(page: string, output: string, profile: st
 
 ### dist/screenshot.d.ts#screenshotFormatOf
 export declare function screenshotFormatOf(output?: string, format?: ScreenshotFormat): ScreenshotFormat;
+
+### dist/session.d.ts#BrowserSession
+export interface BrowserSession {
+    readonly browser: string;
+    readonly launches: number;
+    printPdf(source: PageSource, output: string, options?: SessionPageOptions): Promise<RenderResult>;
+    screenshot(source: PageSource, output: string, options?: SessionScreenshotOptions): Promise<RenderScreenshotResult>;
+    close(): Promise<void>;
+}
+
+### dist/session.d.ts#BrowserSessionOptions
+export interface BrowserSessionOptions extends FindBrowserOptions {
+    readonly args?: readonly string[] | undefined;
+    readonly timeout?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly folder?: string | undefined;
+    readonly launcher?: BrowserLauncher | undefined;
+}
+
+### dist/session.d.ts#SessionPageOptions
+export interface SessionPageOptions {
+    readonly timeout?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/session.d.ts#SessionScreenshotOptions
+export interface SessionScreenshotOptions extends SessionPageOptions {
+    readonly format?: ScreenshotFormat | undefined;
+    readonly size?: ScreenshotSize | undefined;
+}
+
+### dist/session.d.ts#openBrowserSession
+export declare function openBrowserSession(options?: BrowserSessionOptions): Promise<BrowserSession>;
+
+### dist/session.d.ts#sessionArgs
+export declare function sessionArgs(profile: string, extra?: readonly string[]): string[];
+
+### dist/session.d.ts#withBrowserSession
+export declare function withBrowserSession<T>(options: BrowserSessionOptions, use: (session: BrowserSession) => Promise<T>): Promise<T>;

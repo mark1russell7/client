@@ -1,0 +1,419 @@
+/**
+ * A browser session: one headless launch of the browser for many pages. Each page opens in a new
+ * target (a tab) over the Chrome DevTools Protocol, and the target closes after its file. Thus a
+ * print of 143 pages starts one browser, not 143 browsers.
+ *
+ * The session prints a PDF file with the settings of `renderPdf`. These settings are: no header
+ * and no footer, the page size of the CSS, and the backgrounds. The session can also take a screenshot.
+ */
+
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { open } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import type { FindBrowserOptions } from "./browser.js";
+import { CdpConnection, pipeLauncher, type BrowserLauncher } from "./cdp.js";
+import { isPdfFile } from "./pdf.js";
+import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
+import {
+  DEFAULT_SCREENSHOT_SIZE,
+  isImageFile,
+  MAX_SCREENSHOT_SIDE,
+  screenshotFormatOf,
+  type RenderScreenshotResult,
+  type ScreenshotFormat,
+  type ScreenshotSize,
+} from "./screenshot.js";
+
+/** The time that the browser gets to stop after `Browser.close`, in milliseconds. Then its process tree stops. */
+const CLOSE_GRACE_MS = 5_000;
+
+/** The time that the browser gets to stop after a cancel or an error, in milliseconds. */
+const KILL_GRACE_MS = 1_000;
+
+/** The size of each read of the stream of a PDF file, in bytes. */
+const READ_BYTES = 1024 * 1024;
+
+/** The options of `openBrowserSession`. */
+export interface BrowserSessionOptions extends FindBrowserOptions {
+  /** More flags for the browser, after the default flags. */
+  readonly args?: readonly string[] | undefined;
+  /** The time limit of each page, in milliseconds (default: 60000). The start of the browser has the same limit. */
+  readonly timeout?: number | undefined;
+  /** When the signal aborts, the session closes. Each pending page gets an error. */
+  readonly signal?: AbortSignal | undefined;
+  /** The folder that gets the temporary folder of the profile. The default is the temporary folder of the system. */
+  readonly folder?: string | undefined;
+  /** The function that starts the browser (default: a start with `--remote-debugging-pipe`). The tests give their own. */
+  readonly launcher?: BrowserLauncher | undefined;
+}
+
+/** The options of one page of a session. */
+export interface SessionPageOptions {
+  /** The time limit of this page, in milliseconds. The default is the `timeout` of the session. */
+  readonly timeout?: number | undefined;
+  /** When the signal aborts, the work on this page stops, and the target closes. */
+  readonly signal?: AbortSignal | undefined;
+}
+
+/** The options of a screenshot of a session. */
+export interface SessionScreenshotOptions extends SessionPageOptions {
+  /** The format. The default is the format of the extension of the output file. */
+  readonly format?: ScreenshotFormat | undefined;
+  /** The size of the window (default: 1280 by 800). */
+  readonly size?: ScreenshotSize | undefined;
+}
+
+/** One headless browser that prints many pages. */
+export interface BrowserSession {
+  /** The browser program. */
+  readonly browser: string;
+  /** The number of browser processes that the session started. A session starts one browser. */
+  readonly launches: number;
+  /**
+   * This function prints a page to a PDF file at `output`, in a new target. It gives the path and
+   * the size of the file. An existing output file changes only after the check of the new file.
+   */
+  printPdf(source: PageSource, output: string, options?: SessionPageOptions): Promise<RenderResult>;
+  /** This function takes a screenshot of a page in a new target, and writes it to `output`. */
+  screenshot(source: PageSource, output: string, options?: SessionScreenshotOptions): Promise<RenderScreenshotResult>;
+  /** This function stops the browser and its process tree, and removes the temporary profile. A second call does nothing. */
+  close(): Promise<void>;
+}
+
+/**
+ * This function gives the argv of the browser of a session. The argv has the headless flags, the
+ * pipe of the protocol, the profile folder and the extra flags. The first page is `about:blank`.
+ */
+export function sessionArgs(profile: string, extra: readonly string[] = []): string[] {
+  return [
+    "--headless",
+    "--disable-gpu",
+    "--remote-debugging-pipe",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--hide-scrollbars",
+    "--mute-audio",
+    // A separate profile keeps the session apart from a browser that the user has open
+    `--user-data-dir=${profile}`,
+    ...extra,
+    "about:blank",
+  ];
+}
+
+const CANCELLED = "The render was cancelled";
+
+/** This function gives the value of `task`, and throws at the time limit or when the signal aborts. */
+function deadline<T>(task: Promise<T>, timeout: number, signal: AbortSignal | undefined, late: string): Promise<T> {
+  return new Promise<T>((resolvePromise, reject) => {
+    if (signal?.aborted === true) {
+      reject(new Error(CANCELLED));
+      return;
+    }
+    const finish = (settle: () => void): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      settle();
+    };
+    const onAbort = (): void => finish(() => reject(new Error(CANCELLED)));
+    const timer = setTimeout(() => finish(() => reject(new Error(late))), timeout);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    task.then(
+      (value) => finish(() => resolvePromise(value)),
+      (error: unknown) => finish(() => reject(error)),
+    );
+  });
+}
+
+/** This function gives the page of a source, and throws when the source is not exactly one of `file`, `html` and `url`. */
+function checkSource(source: PageSource, caller: string): PageSource {
+  const record = source as Partial<Record<"file" | "html" | "url", unknown>>;
+  const given = (["file", "html", "url"] as const).filter((key) => record[key] !== undefined);
+  if (given.length !== 1 || typeof record[given[0]!] !== "string") throw new Error(`${caller} needs one of file, html and url`);
+  if ("url" in source) checkPageUrl(source.url, caller);
+  return source;
+}
+
+/** This function removes a temporary file. A file that Windows holds stays in the session folder, and goes with it. */
+function removeFile(path: string): void {
+  try {
+    rmSync(path, { force: true });
+  } catch {
+    // The file goes with the folder of the session
+  }
+}
+
+function fileSize(path: string): number {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
+}
+
+const isSide = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_SCREENSHOT_SIDE;
+
+class Session implements BrowserSession {
+  readonly browser: string;
+  #launches = 0;
+  #pages = 0;
+  #closing: Promise<void> | undefined;
+  readonly #work: string;
+  readonly #timeout: number;
+  readonly #connection: CdpConnection;
+  readonly #signal: AbortSignal | undefined;
+  readonly #onAbort = (): void => {
+    this.#connection.fail(new Error(CANCELLED));
+    void this.close();
+  };
+
+  constructor(browser: string, work: string, options: BrowserSessionOptions) {
+    this.browser = browser;
+    this.#work = work;
+    this.#timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
+    this.#signal = options.signal;
+    const launch = options.launcher ?? pipeLauncher;
+    const transport = launch(browser, sessionArgs(join(work, "profile"), options.args ?? []));
+    this.#launches += 1;
+    this.#connection = new CdpConnection(transport);
+    this.#signal?.addEventListener("abort", this.#onAbort, { once: true });
+  }
+
+  get launches(): number {
+    return this.#launches;
+  }
+
+  /** This function waits until the browser answers. It throws when the browser did not start. */
+  async start(): Promise<void> {
+    await deadline(this.#connection.send("Browser.getVersion"), this.#timeout, this.#signal, `The browser did not start in ${this.#timeout} ms`);
+  }
+
+  #checkOpen(): void {
+    if (this.#closing !== undefined) throw new Error(this.#signal?.aborted === true ? CANCELLED : "The browser session is closed");
+    const closed = this.#connection.closed;
+    if (closed !== undefined) throw closed;
+  }
+
+  #send(method: string, params: Record<string, unknown>, sessionId?: string): Promise<Record<string, unknown>> {
+    return this.#connection.send(method, params, sessionId);
+  }
+
+  /** This function closes a target. It does not throw, and it waits at most `CLOSE_GRACE_MS`. */
+  async #closeTarget(targetId: string): Promise<void> {
+    if (this.#connection.closed !== undefined) return;
+    await deadline(this.#send("Target.closeTarget", { targetId }), CLOSE_GRACE_MS, undefined, "").catch(() => {});
+  }
+
+  /**
+   * This function opens a new target, gives its session to `work`, and closes the target, also
+   * after an error. At the time limit or after a cancel, the target closes at once.
+   */
+  async #page<T>(options: SessionPageOptions, work: (sessionId: string) => Promise<T>): Promise<T> {
+    this.#checkOpen();
+    const timeout = options.timeout ?? this.#timeout;
+    let targetId: string | undefined;
+    let abandoned = false;
+    const task = (async () => {
+      const created = await this.#send("Target.createTarget", { url: "about:blank" });
+      targetId = String(created["targetId"]);
+      try {
+        // A target that came after the time limit closes at once, with no work
+        if (abandoned) throw new Error("The page was abandoned");
+        const attached = await this.#send("Target.attachToTarget", { targetId, flatten: true });
+        return await work(String(attached["sessionId"]));
+      } finally {
+        await this.#closeTarget(targetId);
+      }
+    })();
+    // After the time limit, the task ends with the error of the closed target. Nobody reads that error
+    task.catch(() => {});
+    try {
+      return await deadline(task, timeout, options.signal, `The page did not finish in ${timeout} ms`);
+    } catch (error) {
+      abandoned = true;
+      if (targetId !== undefined) await this.#closeTarget(targetId);
+      throw error;
+    }
+  }
+
+  /** This function loads the page at `url` in the target of `sessionId`, and waits for its load event. */
+  async #load(sessionId: string, url: string): Promise<void> {
+    const loaded = new Set<string>();
+    let wanted: string | undefined;
+    let done: () => void = () => {};
+    let fail: (reason: Error) => void = () => {};
+    const fired = new Promise<void>((resolvePromise, reject) => {
+      done = resolvePromise;
+      fail = reject;
+    });
+    // The await below reads the error. This handler only keeps an early error from being unhandled
+    fired.catch(() => {});
+    // The load event can come before the answer of Page.navigate, so the listener records each load
+    const offLoad = this.#connection.on("Page.lifecycleEvent", (params, from) => {
+      if (from !== sessionId || params["name"] !== "load") return;
+      loaded.add(String(params["loaderId"]));
+      if (wanted !== undefined && loaded.has(wanted)) done();
+    });
+    // A crash of the browser, or a closed target, ends the wait at once
+    const offClosed = this.#connection.onClosed(fail);
+    const offDetached = this.#connection.on("Target.detachedFromTarget", (params) => {
+      if (params["sessionId"] === sessionId) fail(new Error(`The page ${url} closed before its load event`));
+    });
+    const off = (): void => {
+      offLoad();
+      offClosed();
+      offDetached();
+    };
+    try {
+      await this.#send("Page.enable", {}, sessionId);
+      await this.#send("Page.setLifecycleEventsEnabled", { enabled: true }, sessionId);
+      const navigated = await this.#send("Page.navigate", { url }, sessionId);
+      const failure = navigated["errorText"];
+      if (typeof failure === "string" && failure.length > 0) throw new Error(`The page ${url} did not load: ${failure}`);
+      wanted = String(navigated["loaderId"]);
+      if (loaded.has(wanted)) done();
+      await fired;
+    } finally {
+      off();
+    }
+  }
+
+  /** This function gives the paths of the temporary page and file of the next page. */
+  #nextFiles(extension: string): { html: string; written: string } {
+    this.#pages += 1;
+    return { html: join(this.#work, `page-${this.#pages}.html`), written: join(this.#work, `page-${this.#pages}${extension}`) };
+  }
+
+  /** This function checks the temporary file, copies it to `output`, and removes the temporary files. */
+  #finish(files: { html: string; written: string }, output: string, noun: string, isValid: (path: string) => boolean): RenderResult {
+    const bytes = fileSize(files.written);
+    if (bytes === 0) throw new Error(`The browser made no ${noun}`);
+    if (!isValid(files.written)) throw new Error(`The file ${output} is not a ${noun}`);
+    mkdirSync(dirname(output), { recursive: true });
+    copyFileSync(files.written, output);
+    return { path: output, bytes, browser: this.browser };
+  }
+
+  async printPdf(source: PageSource, output: string, options: SessionPageOptions = {}): Promise<RenderResult> {
+    checkSource(source, "printPdf");
+    this.#checkOpen();
+    const target = resolve(output);
+    const files = this.#nextFiles(".pdf");
+    try {
+      const url = pageAddress(source, files.html);
+      await this.#page(options, async (sessionId) => {
+        await this.#load(sessionId, url);
+        const printed = await this.#send(
+          "Page.printToPDF",
+          { displayHeaderFooter: false, preferCSSPageSize: true, printBackground: true, transferMode: "ReturnAsStream" },
+          sessionId,
+        );
+        await this.#readStream(sessionId, String(printed["stream"]), files.written);
+      });
+      return this.#finish(files, target, "PDF file", isPdfFile);
+    } finally {
+      removeFile(files.html);
+      removeFile(files.written);
+    }
+  }
+
+  /** This function reads a stream of the protocol to a file, part by part, and closes the stream. */
+  async #readStream(sessionId: string, handle: string, path: string): Promise<void> {
+    const file = await open(path, "w");
+    try {
+      for (;;) {
+        const part = await this.#send("IO.read", { handle, size: READ_BYTES }, sessionId);
+        const data = typeof part["data"] === "string" ? part["data"] : "";
+        if (data.length > 0) await file.write(Buffer.from(data, part["base64Encoded"] === true ? "base64" : "utf8"));
+        if (part["eof"] === true) break;
+      }
+    } finally {
+      await file.close();
+      await this.#send("IO.close", { handle }, sessionId).catch(() => {});
+    }
+  }
+
+  async screenshot(source: PageSource, output: string, options: SessionScreenshotOptions = {}): Promise<RenderScreenshotResult> {
+    checkSource(source, "screenshot");
+    const format = screenshotFormatOf(output, options.format);
+    const size = options.size ?? DEFAULT_SCREENSHOT_SIZE;
+    if (!isSide(size.width) || !isSide(size.height)) throw new Error(`The width and the height of a screenshot are integers from 1 to ${MAX_SCREENSHOT_SIDE}`);
+    this.#checkOpen();
+    const target = resolve(output);
+    const files = this.#nextFiles(`.${format}`);
+    try {
+      const url = pageAddress(source, files.html);
+      await this.#page(options, async (sessionId) => {
+        await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: false }, sessionId);
+        await this.#load(sessionId, url);
+        const shot = await this.#send("Page.captureScreenshot", { format }, sessionId);
+        const file = await open(files.written, "w");
+        try {
+          await file.write(Buffer.from(typeof shot["data"] === "string" ? shot["data"] : "", "base64"));
+        } finally {
+          await file.close();
+        }
+      });
+      return { ...this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format)), format };
+    } finally {
+      removeFile(files.html);
+      removeFile(files.written);
+    }
+  }
+
+  close(): Promise<void> {
+    this.#closing ??= (async () => {
+      this.#signal?.removeEventListener("abort", this.#onAbort);
+      let answered = false;
+      if (this.#connection.closed === undefined) {
+        answered = await deadline(this.#connection.send("Browser.close"), CLOSE_GRACE_MS, undefined, "").then(
+          () => true,
+          () => false,
+        );
+      }
+      this.#connection.fail(new Error("The browser session is closed"));
+      // A browser that answered Browser.close stops by itself. After a cancel or an error, the process tree stops sooner
+      await this.#connection.transport.close(answered ? CLOSE_GRACE_MS : KILL_GRACE_MS);
+      removeFolder(this.#work);
+    })();
+    return this.#closing;
+  }
+}
+
+/**
+ * This function starts one headless browser for many pages, and waits until it answers. It throws
+ * when it finds no browser, when the browser does not start in the time limit, and after a cancel.
+ * Close the session with `close()`, or use `withBrowserSession`.
+ */
+export async function openBrowserSession(options: BrowserSessionOptions = {}): Promise<BrowserSession> {
+  const browser = requireBrowser(options);
+  if (options.signal?.aborted === true) throw new Error(CANCELLED);
+  const work = mkdtempSync(join(options.folder ?? tmpdir(), "procedures-session-"));
+  let session: Session;
+  try {
+    session = new Session(browser, work, options);
+  } catch (error) {
+    removeFolder(work);
+    throw error;
+  }
+  try {
+    await session.start();
+  } catch (error) {
+    await session.close();
+    throw error;
+  }
+  return session;
+}
+
+/**
+ * This function opens a browser session, gives it to `use`, and closes the session, also when
+ * `use` throws. It gives the value of `use`.
+ */
+export async function withBrowserSession<T>(options: BrowserSessionOptions, use: (session: BrowserSession) => Promise<T>): Promise<T> {
+  const session = await openBrowserSession(options);
+  try {
+    return await use(session);
+  } finally {
+    await session.close();
+  }
+}

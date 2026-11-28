@@ -71,6 +71,33 @@ const pages = pdfPageCount(readFileSync(path));
 - The time and the memory of the read grow linearly with the size of the file. A damaged file that needs a longer scan gives an error.
 - Data that is not a PDF file, or a file with no page tree that it can read, gives an error.
 
+## Many pages with one browser
+
+Each `renderPdf` call starts a new browser. A browser session starts one browser for many pages. Each page opens in a new tab over the Chrome DevTools Protocol, and the tab closes after its file.
+
+```ts
+import { withBrowserSession } from "@procedures/browser";
+
+await withBrowserSession({ timeout: 60_000 }, async (session) => {
+  for (const [index, html] of pages.entries()) await session.printPdf({ html }, `binder/page-${index}.pdf`);
+  console.log(session.launches); // 1
+});
+```
+
+- `openBrowserSession(options)` starts the browser, and gives the session. `withBrowserSession(options, use)` also closes the session after `use`, also when `use` throws.
+- The options are `executable`, `env`, `args`, `timeout`, `signal` and `folder`. The search of the browser is the search of `findBrowser`.
+- `session.printPdf(source, output, options)` prints one page. The source is `{ file }`, `{ html }` or `{ url }`. The address of `url` starts with `http:`, `https:` or `file:`.
+- The print has the settings of `renderPdf`: no header and no footer, the page size of the CSS, and the backgrounds.
+- The PDF file comes as a stream in parts of 1 MB, so a large file does not make one large message.
+- A file that does not start with `%PDF` gives an error. An existing output file changes only after the check of the new file.
+- `session.screenshot(source, output, options)` takes a picture of the window. The options `format` and `size` are as for `renderScreenshot`.
+- The `timeout` of the session is the time limit of each page. A page can give its own `timeout` and `signal`. At the limit, the tab closes, and the next page can start.
+- When the `signal` of the session aborts, the session closes. A crash of the browser gives its error to each pending page and each next page.
+- `session.launches` is the number of browsers that the session started. It is 1.
+- `session.close()` stops the browser and its process tree, and removes the temporary profile.
+- The browser starts with the flag `--remote-debugging-pipe`, so the session uses no network port. `sessionArgs(profile, extra)` gives the argv.
+- The session has no option `hostPolicy`. For a page that you do not trust, use `renderScreenshot` or `renderPdf` with `hostPolicy`.
+
 ## The options of each render
 
 | Option | What it does |
