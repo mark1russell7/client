@@ -6,7 +6,7 @@
 
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { headlessRender, readHead, withTemporaryFolder, type HeadlessOptions, type HeadlessRender, type PageSource, type RenderResult } from "./run.js";
+import { checkPageUrl, headlessRender, readHead, withTemporaryFolder, type HeadlessOptions, type HeadlessRender, type PageSource, type RenderResult } from "./run.js";
 
 /** The formats of a screenshot. The browser chooses the format from the extension of the file. */
 export type ScreenshotFormat = "png" | "jpeg" | "webp";
@@ -28,9 +28,6 @@ export const SCREENSHOT_EXTENSIONS: Readonly<Record<ScreenshotFormat, string>> =
 
 /** The format of each extension of an output file. */
 const FORMAT_OF_EXTENSION: Readonly<Record<string, ScreenshotFormat>> = { ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp" };
-
-/** The schemes of an address that the browser can load. */
-const SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "file:"]);
 
 /** The options of `renderScreenshot`. Give one of `url`, `html` and `file`. */
 export interface RenderScreenshotOptions extends HeadlessOptions {
@@ -105,14 +102,8 @@ function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
   const count = [url, html, file].filter((each) => each !== undefined).length;
   if (count !== 1) throw new Error("renderScreenshot needs one of url, html and file");
   if (url === undefined) return html !== undefined ? { html } : { file: file! };
-  let scheme: string;
-  try {
-    scheme = new URL(url).protocol;
-  } catch {
-    scheme = "";
-  }
   // An address with no scheme, for example "--flag", never reaches the argv of the browser
-  if (!SCHEMES.has(scheme)) throw new Error(`renderScreenshot needs an http, https or file address, not "${url}"`);
+  checkPageUrl(url, "renderScreenshot");
   return { url };
 }
 
