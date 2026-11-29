@@ -19,6 +19,7 @@ DEFAULT_TIMEOUT_MS: dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
 type EnvSource: dist/anthropic.d.ts#EnvSource
 FALLBACK_BETA: dist/anthropic.d.ts#FALLBACK_BETA
 type FetchFunction: dist/anthropic.d.ts#FetchFunction
+type LlamaBenchTest: dist/llama-bench.d.ts#LlamaBenchTest
 LlmCompleteInput: dist/types.d.ts#LlmCompleteInput
 LlmCompleteOutput: dist/types.d.ts#LlmCompleteOutput
 LlmEffort: dist/types.d.ts#LlmEffort
@@ -57,6 +58,7 @@ llmModule: dist/module.d.ts#llmModule
 llmStream: dist/procedures/llm/stream.d.ts#llmStream
 llmStructured: dist/procedures/llm/structured.d.ts#llmStructured
 parseAnswer: dist/schema.d.ts#parseAnswer
+parseLlamaBench: dist/llama-bench.d.ts#parseLlamaBench
 registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
 retryAfterMs: dist/retry.d.ts#retryAfterMs
 toolNameOf: dist/tools.d.ts#toolNameOf
@@ -147,6 +149,28 @@ export interface LlmErrorOptions {
     readonly retryable?: boolean | undefined;
     readonly retryAfterMs?: number | undefined;
 }
+
+### dist/llama-bench.d.ts#LlamaBenchTest
+export interface LlamaBenchTest {
+    readonly build: string;
+    readonly buildNumber: number;
+    readonly cpu: string;
+    readonly backends: string;
+    readonly model: string;
+    readonly modelBytes: number;
+    readonly params: number;
+    readonly threads: number;
+    readonly promptTokens: number;
+    readonly genTokens: number;
+    readonly depth: number;
+    readonly time: string;
+    readonly tokensPerSecond: number;
+    readonly stddev: number;
+    readonly samples: readonly number[];
+}
+
+### dist/llama-bench.d.ts#parseLlamaBench
+export declare function parseLlamaBench(output: string): LlamaBenchTest[];
 
 ### dist/module.d.ts#LlmModuleOptions
 export interface LlmModuleOptions {

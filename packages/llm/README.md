@@ -234,6 +234,18 @@ const registry = createRegistry(createLlmModule({ apiKeyEnv: "WORK_ANTHROPIC_KEY
 | `retries` | The default number of new tries after a retryable error, from 0 to 10. The default is 2. |
 | `backoff` | The `Backoff` policy of `@mark1russell7/service/backoff`. A test gives a short one. |
 
+## A local model with llama.cpp
+
+The server `llama-server` of llama.cpp also serves the Messages API (`/v1/messages`). Thus the procedures can call a local model with no change. Give the address of the server, and set `fallback` to false, because a local server has no fallback model.
+
+```ts
+const registry = createRegistry(createLlmModule({ baseUrl: "http://127.0.0.1:8080", apiKeyEnv: "LLAMA_API_KEY", defaultModel: "local", fallback: false }));
+```
+
+Start the server with `--api-key` and the value of `LLAMA_API_KEY`, so that only the procedures can use the port. Tools need the option `--jinja` of the server.
+
+`parseLlamaBench(output)` reads the output of `llama-bench -o json`. It gives one `LlamaBenchTest` for each test, with the speed in tokens per second and the speed of each repeat. A test of the answer has `genTokens` more than 0 and `promptTokens` 0. The function starts no process.
+
 ## Errors
 
 | Error | Code | Cause |
