@@ -1,5 +1,20 @@
 # @procedures/bundle-dev
 
+## 0.68.16
+
+### Patch Changes
+
+- @procedures/client@0.68.16
+  - @procedures/cli-run@0.68.16
+  - @procedures/dag@0.68.16
+  - @procedures/fs@0.68.16
+  - @procedures/git@0.68.16
+  - @procedures/lib@0.68.16
+  - @procedures/pnpm@0.68.16
+  - @procedures/procedure@0.68.16
+  - @procedures/shell@0.68.16
+  - @procedures/compiler@0.68.16
+
 ## 0.68.15
 
 ### Patch Changes

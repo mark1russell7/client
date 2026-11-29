@@ -1,5 +1,15 @@
 # @procedures/snapshot
 
+## 0.68.16
+
+### Patch Changes
+
+- @procedures/client@0.68.16
+  - @procedures/fs@0.68.16
+  - @procedures/git@0.68.16
+  - @procedures/pnpm@0.68.16
+  - @procedures/s3@0.68.16
+
 ## 0.68.15
 
 ### Patch Changes
