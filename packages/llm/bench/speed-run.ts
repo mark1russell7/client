@@ -2,6 +2,7 @@
  * The speed run of a local model on one computer: the memory bandwidth and compute probes of rigor-bench, then `llama-bench` of llama.cpp.
  * The workflow `llm-speed.yml` starts this script on each kind of runner. The script writes one record of the format `llm-speed-run/1`.
  * The record holds the bandwidth and the compute rate at each count of threads, and each test of `llama-bench`.
+ * The compute rate has two kernels: plain JavaScript (`compute`) and WebAssembly SIMD (`computeSimd`).
  * A fit of the speed against the two limits uses it.
  *
  * node packages/llm/bench/speed-run.ts --bench <llama-bench> --model <file.gguf> --model-id <id> --tool "llama-bench b12843" --out <record.json>
@@ -12,7 +13,7 @@ import { arch, availableParallelism, cpus, platform, totalmem } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { measureBandwidth, nodeLanes } from "@mark1russell7/rigor-bench/bandwidth/node";
-import { COMPUTE_LANE_SOURCE, measureCompute } from "@mark1russell7/rigor-bench/compute";
+import { COMPUTE_LANE_SOURCE, COMPUTE_SIMD_LANE_SOURCE, measureCompute } from "@mark1russell7/rigor-bench/compute";
 import { parseLlamaBench } from "@procedures/llm";
 
 /** The format of the record of one speed run. */
@@ -69,6 +70,8 @@ const [prompt, gen, repeats] = (["prompt", "gen", "repeats"] as const).map((name
 const bandwidth = await measureBandwidth(nodeLanes(), { threads });
 // The compute probe keeps its vectors in the cache, so the order of the two probes does not change its rate.
 const compute = await measureCompute(nodeLanes(COMPUTE_LANE_SOURCE), { threads });
+// The SIMD lane runs the int8 kernel of the WebAssembly builds of llama.cpp, the class of code that runs a model in a browser.
+const computeSimd = await measureCompute(nodeLanes(COMPUTE_SIMD_LANE_SOURCE), { threads });
 
 // -ngl 0 keeps all layers on the CPU, also on a build with Metal or another GPU backend.
 const argv = ["-m", model, "-t", threads.join(","), "-p", String(prompt), "-n", String(gen), "-r", String(repeats), "-ngl", "0", "-o", "json"];
@@ -93,6 +96,7 @@ const record = {
   argv,
   bandwidth,
   compute,
+  computeSimd,
   tests,
 };
 mkdirSync(dirname(out), { recursive: true });
@@ -100,8 +104,10 @@ writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
 
 const level = (count: number) => bandwidth.levels.find((item) => item.threads === count);
 const rate = (count: number) => compute.levels.find((item) => item.threads === count);
+const simdRate = (count: number) => computeSimd.levels.find((item) => item.threads === count);
 for (const test of decode) {
   const gbs = (level(test.threads)?.bytesPerSecond ?? Number.NaN) / 1e9;
   const gops = (rate(test.threads)?.opsPerSecond ?? Number.NaN) / 1e9;
-  console.log(`${record.runner} ${test.threads} threads: ${test.tokensPerSecond.toFixed(2)} tokens/s of the answer, ${gbs.toFixed(2)} GB/s of copy bandwidth, ${gops.toFixed(2)} G multiply-adds/s`);
+  const simd = (simdRate(test.threads)?.opsPerSecond ?? Number.NaN) / 1e9;
+  console.log(`${record.runner} ${test.threads} threads: ${test.tokensPerSecond.toFixed(2)} tokens/s of the answer, ${gbs.toFixed(2)} GB/s of copy bandwidth, ${gops.toFixed(2)} G multiply-adds/s, ${simd.toFixed(2)} G with SIMD`);
 }
