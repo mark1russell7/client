@@ -83,6 +83,7 @@
     "@procedures/lib": "workspace:*",
     "@procedures/mongo": "workspace:*",
     "@procedures/procedure": "workspace:*",
+    "@procedures/sink": "workspace:*",
     "@procedures/sqlite": "workspace:*",
     "@procedures/vitest": "workspace:*"
   },

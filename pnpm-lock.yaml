@@ -470,6 +470,9 @@ importers:
       '@procedures/procedure':
         specifier: workspace:*
         version: link:../client-procedure
+      '@procedures/sink':
+        specifier: workspace:*
+        version: link:../sink
       '@procedures/sqlite':
         specifier: workspace:*
         version: link:../client-sqlite
@@ -1957,6 +1960,9 @@ importers:
       '@procedures/schedule':
         specifier: workspace:*
         version: link:../schedule
+      '@procedures/sink':
+        specifier: workspace:*
+        version: link:../sink
       '@procedures/snapshot':
         specifier: workspace:*
         version: link:../client-snapshot
@@ -2410,6 +2416,31 @@ importers:
         specifier: ^5.0.3
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(@vitest/coverage-v8@5.1.0)(vite@6.4.6(@types/node@22.20.5)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/sink:
+    dependencies:
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/http':
+        specifier: workspace:*
+        version: link:../http
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.4
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.5
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.5)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/site:
     dependencies:
       '@fontsource-variable/atkinson-hyperlegible-mono':
@@ -2599,6 +2630,9 @@ importers:
       '@procedures/shell':
         specifier: workspace:*
         version: link:../client-shell
+      '@procedures/sink':
+        specifier: workspace:*
+        version: link:../sink
       '@procedures/snapshot':
         specifier: workspace:*
         version: link:../client-snapshot

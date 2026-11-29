@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 69. **Procedures:** 630. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 70. **Procedures:** 635. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -17,7 +17,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/browser` | `packages/browser` | Find a Chromium browser that is already installed (Edge, Chrome or Chromium), and render a page with it: a PDF file or a screenshot, with no browser download. Find and read the bookmarks files of the profiles of Chrome, Edge and Chromium. | — | `http`, `shell` |
 | `@procedures/bundle-assistant` | `packages/bundle-assistant` | The opt-in tools of the personal assistant for an MCP host: calendar files, mail parsing, places, routes, weather and photo metadata, without the procedures that can carry data out. | — | `client`, `exif`, `geo`, `http`, `ics`, `mail`, `weather` |
 | `@procedures/bundle-dev` | `packages/bundle-dev` | One import that registers the development procedures of the client ecosystem: shell, file system, git, pnpm, workspace, DAG and procedure scaffolding. | `client.*` (16), `procedure.*` (6) | `cli-run`, `client`, `compiler`, `dag`, `fs`, `git`, `lib`, `pnpm`, `procedure`, `shell` |
-| `@procedures/bundle-mcp` | `packages/bundle-mcp` | The curated tool surface for Claude: registers the docker, mongo, sqlite, cue, vitest and workspace procedures and selects which ones an MCP server exposes. | — | `client`, `compiler`, `cue`, `dag`, `docker`, `json`, `lib`, `mongo`, `procedure`, `sqlite`, `vitest` |
+| `@procedures/bundle-mcp` | `packages/bundle-mcp` | The curated tool surface for Claude: registers the docker, mongo, sqlite, cue, vitest and workspace procedures and selects which ones an MCP server exposes. | — | `client`, `compiler`, `cue`, `dag`, `docker`, `json`, `lib`, `mongo`, `procedure`, `sink`, `sqlite`, `vitest` |
 | `@procedures/claude-cli` | `packages/claude-cli` | One turn of the Claude Code CLI as a detached process that writes stream-json to a file: start, follow, normalised events and cancel. | `claude.*` (4) | `client`, `shell` |
 | `@procedures/cli-kit` | `packages/cli-kit` | A command line for any procedure registry: flags from the input schemas, help, --json, questions for missing arguments, @file input, short flags and a format hook for each procedure. | — | `client` |
 | `@procedures/client` | `packages/client` | Procedures as data for TypeScript: define typed procedures once and call them in process, over HTTP, WebSocket, the CLI or MCP. Streaming, middleware, retries, caching and a JSON program format. | — | `@mark1russell7/algebra` *(general)*, `@mark1russell7/coeval` *(general)*, `@mark1russell7/collections` *(general)*, `@mark1russell7/quantity` *(general)*, `@mark1russell7/rigor-generators` *(general)*, `@mark1russell7/service` *(general)* |
@@ -74,6 +74,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/schedule` | `packages/schedule` | A cron for stored programs: schedules as procedures, and a scheduler that a host starts, with an injectable clock and no overlapping runs. | `schedule.*` (4) | `client`, `fs`, `store` |
 | `@procedures/server` | `packages/server` | A standalone procedure server: load procedure packages and serve them over HTTP and WebSocket with a token and an expose list. Its procedures server.start, server.stop and server.status manage the background server of the mark CLI. | `server.*` (3) | `client`, `peer`, `shell` |
 | `@procedures/signaldb` | `packages/signaldb` | SignalDbStorage: a CollectionStorage over the SignalDB collection of an app, so the collection is the local copy of a HybridStorage and the app keeps its reactive queries. | — | `client`, `collections` |
+| `@procedures/sink` | `packages/sink` | The queries of a local OTLP sink as procedures: the slowest spans, the errors, the counts of each service, one trace and the sizes of the store. | `sink.*` (5) | `client`, `http` |
 | `@procedures/site` | `packages/site` | The website of the client ecosystem: the Composer, the procedure catalog and the architecture map | — | `algebra`, `client`, `optional`, `predicates`, `quantity`, `rational`, `store` |
 | `@procedures/statistics` | `packages/statistics` | The functions of @mark1russell7/rigor-statistics as procedures, made from its types: medians, intervals, tests and fits as typed calls, MCP tools and CLI commands. | `statistics.*` (82) | `@mark1russell7/rigor-statistics` *(general)*, `client`, `compiler` |
 | `@procedures/systems` | `packages/systems` | The timer law of systems for the client: it binds the times of the middleware, the transports and the server to the symbols of the law, and examines the rules of the client. | `systems.*` (1) | `@mark1russell7/service` *(general)*, `client` |

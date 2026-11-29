@@ -56,6 +56,7 @@
     "@procedures/schedule": "workspace:*",
     "@procedures/server": "workspace:*",
     "@procedures/shell": "workspace:*",
+    "@procedures/sink": "workspace:*",
     "@procedures/snapshot": "workspace:*",
     "@procedures/splay": "workspace:*",
     "@procedures/sqlite": "workspace:*",

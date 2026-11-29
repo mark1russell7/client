@@ -22,6 +22,16 @@ describe("bundle-mcp", () => {
     expect(mcpExclude).toContain("vitest.watch");
   });
 
+  it("exposes the sink namespace: five reads of the OTLP sink that change nothing", () => {
+    expect(mcpNamespaces).toContain("sink");
+    for (const key of ["sink.slowest", "sink.errors", "sink.services", "sink.trace", "sink.stats"]) {
+      const procedure = PROCEDURE_REGISTRY.get(key.split("."));
+      expect(procedure?.handler, key).toBeDefined();
+      expect(procedure?.metadata.effects?.writes, key).toEqual([]);
+      expect(mcpExclude, key).not.toContain(key);
+    }
+  });
+
   it("exposes the sqlite namespace, not the removed db names or dag", () => {
     expect(mcpNamespaces).toContain("sqlite");
     expect(mcpNamespaces).not.toContain("db");

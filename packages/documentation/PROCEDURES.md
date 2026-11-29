@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 630 across 59 namespaces. Loaded 55 package register(s).
+**Total procedures:** 635 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -57,6 +57,7 @@
 - [`sdk.*`](#sdk) — 2 procedure(s)
 - [`server.*`](#server) — 8 procedure(s)
 - [`shell.*`](#shell) — 4 procedure(s)
+- [`sink.*`](#sink) — 5 procedure(s)
 - [`snapshot.*`](#snapshot) — 5 procedure(s)
 - [`splay.*`](#splay) — 2 procedure(s)
 - [`sqlite.*`](#sqlite) — 16 procedure(s)
@@ -825,6 +826,16 @@
 | `shell.run` | Run a command with arguments |
 | `shell.stream` | Run a command and stream each output line as it arrives |
 | `shell.which` | Find the path to a command |
+
+## sink
+
+| Procedure | Description |
+|-----------|-------------|
+| `sink.errors` | Give the failed spans and the error logs of a window from the OTLP sink, the newest first |
+| `sink.services` | Give the span counts and the error rate of each service in a window from the OTLP sink |
+| `sink.slowest` | Give the slowest spans of a window from the OTLP sink, the slowest first |
+| `sink.stats` | Give how much telemetry the OTLP sink stores: the rows and bytes of each signal, the file size and the retention rules |
+| `sink.trace` | Give the spans and the logs of one trace from the OTLP sink, in the order of their times |
 
 ## snapshot
 

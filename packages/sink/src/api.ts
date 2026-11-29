@@ -1,0 +1,217 @@
+/**
+ * The HTTP queries of the OTLP sink as two pure parts: a request builder and an answer extractor. Neither function
+ * sends a request. The caller gives the fetch, so a test needs no network.
+ *
+ * The sink answers a good query with 200 and the JSON of the answer. It answers bad parameters with 400 and the
+ * body `{ "problems": [...] }`.
+ */
+
+import * as z from "zod";
+import {
+  DEFAULT_SINK_URL,
+  MAX_LIMIT,
+  TRACE_ID_INPUT,
+  ServiceViewSchema,
+  SinkErrorsOutputSchema,
+  SinkStatsOutputSchema,
+  SinkTraceOutputSchema,
+  SpanViewSchema,
+  type SinkErrorsOutput,
+  type SinkServicesOutput,
+  type SinkSlowestOutput,
+  type SinkStatsOutput,
+  type SinkTraceOutput,
+} from "./types.js";
+
+/** The path of each query route of the sink. Each route takes the method GET. */
+export const SINK_ROUTES = {
+  slowest: "/api/slowest",
+  errors: "/api/errors",
+  services: "/api/services",
+  trace: "/api/trace",
+  stats: "/api/stats",
+} as const;
+
+/** The name of a query route */
+export type SinkRoute = keyof typeof SINK_ROUTES;
+
+/** The names of the query routes, in the order of the routes of the sink */
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "stats"];
+
+/**
+ * The query parameters that the request of each route sends. The sink also examines a window for `stats`, but its
+ * answer does not use the window. Thus the request of `stats` sends no parameter.
+ */
+export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } = {
+  slowest: ["since", "limit", "service"],
+  errors: ["since", "limit", "service"],
+  services: ["since", "limit", "service"],
+  trace: ["id"],
+  stats: [],
+};
+
+/** The window of a query. The sink uses its defaults for a field that is not given. */
+export interface SinkWindow {
+  /** The start of the window, in milliseconds since the epoch. The default of the sink is one hour ago. */
+  readonly since?: number | undefined;
+  /** The most rows of the answer, from 1 to `MAX_LIMIT`. The default of the sink is 50. */
+  readonly limit?: number | undefined;
+  /** Only the rows of this service */
+  readonly service?: string | undefined;
+}
+
+/** One query of the sink: a route and its parameters */
+export type SinkQuery =
+  | { readonly route: "slowest" | "errors" | "services"; readonly window?: SinkWindow | undefined }
+  | { readonly route: "trace"; readonly id: string }
+  | { readonly route: "stats" };
+
+/** One request to the sink. Its fields fit the `init` of `fetch`. */
+export interface SinkRequest {
+  readonly url: string;
+  readonly headers: { readonly accept: "application/json" };
+}
+
+/** The answer of each route, as the procedures give it */
+export interface SinkAnswers {
+  readonly slowest: SinkSlowestOutput;
+  readonly errors: SinkErrorsOutput;
+  readonly services: SinkServicesOutput;
+  readonly trace: SinkTraceOutput;
+  readonly stats: SinkStatsOutput;
+}
+
+/** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
+export class SinkInputError extends Error {
+  override readonly name = "SinkInputError";
+  readonly problems: readonly string[];
+
+  constructor(problems: readonly string[]) {
+    super(`The query of the sink has problems: ${problems.join(". ")}`);
+    this.problems = problems;
+  }
+}
+
+/** The extractor throws this error when the sink refuses a query with 400 and its problems. */
+export class SinkQueryError extends Error {
+  override readonly name = "SinkQueryError";
+  readonly problems: readonly string[];
+
+  constructor(path: string, problems: readonly string[]) {
+    super(`The sink refused the query ${path}: ${problems.join(". ")}`);
+    this.problems = problems;
+  }
+}
+
+/** The extractor throws this error for another status, or for a body with a shape that it does not know. */
+export class SinkAnswerError extends Error {
+  override readonly name = "SinkAnswerError";
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** This function gives the problems of a window, with the rules of the sink. An empty list is a good window. */
+export function windowProblems(window: SinkWindow): string[] {
+  const problems: string[] = [];
+  const { since, limit, service } = window;
+  if (since !== undefined && (!Number.isFinite(since) || since < 0)) problems.push("since must be a time in milliseconds from 0");
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT)) problems.push(`limit must be a whole number from 1 to ${MAX_LIMIT}`);
+  if (service === "") problems.push("service must not be empty");
+  return problems;
+}
+
+/** This function gives the base URL without a final slash. It throws a `SinkInputError` for a bad URL. */
+function baseOf(baseUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new SinkInputError([`baseUrl ${JSON.stringify(baseUrl)} is not a URL`]);
+  }
+  const problems: string[] = [];
+  if (url.protocol !== "http:" && url.protocol !== "https:") problems.push("baseUrl must be an http: or https: URL");
+  if (url.search !== "" || url.hash !== "") problems.push("baseUrl must have no query and no fragment");
+  if (url.username !== "" || url.password !== "") problems.push("baseUrl must have no user name and no password");
+  if (problems.length > 0) throw new SinkInputError(problems);
+  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+}
+
+/**
+ * This function gives the request of one query. It throws a `SinkInputError` for a bad window, a bad trace id or a
+ * bad base URL. The default base URL is `DEFAULT_SINK_URL`.
+ */
+export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
+  const params = new URLSearchParams();
+  if (query.route === "trace") {
+    if (!TRACE_ID_INPUT.test(query.id)) throw new SinkInputError(["id must be a trace id of 32 hex digits"]);
+    params.set("id", query.id.toLowerCase());
+  } else if (query.route !== "stats") {
+    const window = query.window ?? {};
+    const problems = windowProblems(window);
+    if (problems.length > 0) throw new SinkInputError(problems);
+    if (window.since !== undefined) params.set("since", String(window.since));
+    if (window.limit !== undefined) params.set("limit", String(window.limit));
+    if (window.service !== undefined) params.set("service", window.service);
+  }
+  const search = params.toString();
+  return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
+}
+
+const spans = z.array(SpanViewSchema);
+const services = z.array(ServiceViewSchema);
+const problemsBody = z.object({ problems: z.array(z.string()).min(1) });
+
+/** The reader of the body of each route: the body of the sink to the output of the procedure */
+const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } = {
+  slowest: (body) => ({ spans: spans.parse(body) }),
+  errors: (body) => SinkErrorsOutputSchema.parse(body),
+  services: (body) => ({ services: services.parse(body) }),
+  trace: (body) => SinkTraceOutputSchema.parse(body),
+  stats: (body) => SinkStatsOutputSchema.parse(body),
+};
+
+/** This function gives the first characters of a body for a message. */
+function excerpt(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 200 ? `${flat.slice(0, 200)}...` : flat;
+}
+
+/** This function parses JSON text, or gives `undefined` for text that is not JSON. */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * This function reads the answer of the sink to a query of one route: its HTTP status and its body text.
+ *
+ * - A 200 with a body of the known shape gives the output of the procedure.
+ * - A 400 with problems throws a `SinkQueryError` with the problems of the sink.
+ * - Another status, or a body of an unknown shape, throws a `SinkAnswerError`.
+ */
+export function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R] {
+  const path = `GET ${SINK_ROUTES[route]}`;
+  const body = parseJson(text);
+  if (status === 400) {
+    const refused = problemsBody.safeParse(body);
+    if (refused.success) throw new SinkQueryError(path, refused.data.problems);
+  }
+  if (status !== 200) {
+    const hint = status === 404 ? " The sink has no such route: it is an older sink, or another server is on the port." : "";
+    throw new SinkAnswerError(`The sink gave HTTP ${status} for ${path}: ${excerpt(text)}.${hint}`, status);
+  }
+  if (body === undefined) throw new SinkAnswerError(`The answer of the sink for ${path} is not JSON: ${excerpt(text)}`, status);
+  try {
+    return READERS[route](body);
+  } catch (error) {
+    const detail = error instanceof z.ZodError ? z.prettifyError(error).replace(/\s+/g, " ") : String(error);
+    throw new SinkAnswerError(`The answer of the sink for ${path} has an unknown shape: ${detail}`, status);
+  }
+}

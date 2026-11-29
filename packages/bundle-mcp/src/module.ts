@@ -29,6 +29,7 @@ import jsonModule from "@procedures/json/module";
 import cueModule from "@procedures/cue/module";
 import dockerModule from "@procedures/docker/module";
 import mongoModule from "@procedures/mongo/module";
+import sinkModule from "@procedures/sink/module";
 import sqliteModule from "@procedures/sqlite/module";
 import vitestModule from "@procedures/vitest/module";
 
@@ -55,6 +56,8 @@ export const bundleMcpModules: readonly ProcedureModule[] = [
   // Databases
   mongoModule,
   sqliteModule,
+  // Telemetry: sink.* reads the OTLP sink on the loopback address, and changes nothing
+  sinkModule,
   // Testing
   vitestModule,
 ];
@@ -73,6 +76,7 @@ export default bundleMcpModule;
  * procedures of `@procedures/sqlite` to `sqlite.*`, and 0.6.0 removed the old names. `dag` is not one: `dag.traverse` runs refs, and a tool list does not need it.
  * `handle` is one: `sqlite.openDatabase` gives a handle, `handle.list` gives the open handles of the
  * session, and `handle.close` closes one. The end of a session closes its handles (d40-handles).
+ * `sink` is one: its five procedures read the OTLP sink on the loopback address, and they change nothing.
  */
 export const mcpNamespaces: readonly string[] = [
   "client",
@@ -85,6 +89,7 @@ export const mcpNamespaces: readonly string[] = [
   "mongo",
   "procedure",
   "program",
+  "sink",
   "sqlite",
   "vitest",
   "yaml",
