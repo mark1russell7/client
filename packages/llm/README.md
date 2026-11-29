@@ -246,7 +246,7 @@ Start the server with `--api-key` and the value of `LLAMA_API_KEY`, so that only
 
 `parseLlamaBench(output)` reads the output of `llama-bench -o json`. It gives one `LlamaBenchTest` for each test, with the speed in tokens per second and the speed of each repeat. A test of the answer has `genTokens` more than 0 and `promptTokens` 0. The function starts no process.
 
-The workflow `llm-speed.yml` measures the speed of a local model on the CPU of each kind of runner. Each job starts the memory bandwidth probe of `@mark1russell7/rigor-bench`, then `llama-bench`. The script `bench/speed-run.ts` writes one record `llm-speed-run/1` with the bandwidth and the tests. Only a dispatch starts the workflow.
+The workflow `llm-speed.yml` measures the speed of a local model on the CPU of each kind of runner. Each job starts the memory bandwidth probe and the compute probe of `@mark1russell7/rigor-bench`, then `llama-bench`. The script `bench/speed-run.ts` writes one record `llm-speed-run/1` with the bandwidth, the compute rate and the tests. Only a dispatch starts the workflow.
 
 ## Errors
 
