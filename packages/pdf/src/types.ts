@@ -41,3 +41,33 @@ export const PdfRenderOutputSchema: z.ZodType<PdfRenderOutput> = z.object({
   bytes: z.number().describe("The size of the PDF file, in bytes"),
   browser: z.string().describe("The browser program that made the file"),
 });
+
+// =============================================================================
+// pdf.join: PDF files to one PDF file with pdfunite of Poppler
+// =============================================================================
+
+/** The input of `pdf.join`. */
+export interface PdfJoinInput {
+  files: string[];
+  output: string;
+  tool?: string | undefined;
+}
+
+export const PdfJoinInputSchema: z.ZodType<PdfJoinInput> = z.object({
+  files: z.array(z.string().min(1)).min(1).describe("The PDF files, in the order of their pages in the output"),
+  output: z.string().min(1).describe("The path of the PDF file that the join makes (an existing file is replaced)"),
+  tool: z.string().min(1).optional().describe("The program of the join (default: pdfunite of Poppler, from the PATH)"),
+});
+
+/** The output of `pdf.join`. */
+export interface PdfJoinOutput {
+  path: string;
+  bytes: number;
+  files: number;
+}
+
+export const PdfJoinOutputSchema: z.ZodType<PdfJoinOutput> = z.object({
+  path: z.string().describe("The absolute path of the PDF file"),
+  bytes: z.number().describe("The size of the PDF file, in bytes"),
+  files: z.number().describe("The number of input files"),
+});

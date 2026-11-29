@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/pdf",
   "version": "0.68.17",
-  "description": "HTML to PDF with a headless Chromium browser that is already installed (Edge, Chrome or Chromium), as the procedure pdf.render. The render is in @procedures/browser.",
+  "description": "HTML to PDF with a headless Chromium browser that is already installed (Edge, Chrome or Chromium), as the procedure pdf.render. The render is in @procedures/browser. The procedure pdf.join joins PDF files with pdfunite of Poppler.",
   "keywords": [
     "pdf",
     "html",
@@ -71,14 +71,14 @@
   "dependencies": {
     "@procedures/browser": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/shell": "workspace:*",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
-    "vitest": "^5.0.3",
-    "@procedures/shell": "workspace:*"
+    "vitest": "^5.0.3"
   },
   "client": {
     "procedures": "./dist/register.js"

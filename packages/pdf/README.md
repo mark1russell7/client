@@ -6,15 +6,20 @@
 npm install @procedures/pdf @procedures/client
 ```
 
-HTML to PDF with a headless Chromium browser that is already on the host: Microsoft Edge, Google Chrome or Chromium. The package does not download a browser.
+HTML to PDF with a headless Chromium browser that is already on the host: Microsoft Edge, Google Chrome or Chromium. The package does not download a browser. The package also joins PDF files into one PDF file with `pdfunite` of Poppler.
 
 A host registers the procedure with `createRegistry(pdfModule)`, or with `import "@procedures/pdf/register"` for the global registry. The package root and `./module` register nothing.
 
-## The procedure
+## The procedures
 
 | Procedure | What it does | Effects |
 |---|---|---|
 | `pdf.render` | It prints an HTML text or an HTML file to a PDF file, and gives the path and the size of the file. | reads `fs`, `network` and `process`, writes `fs` and `process`, destructive |
+| `pdf.join` | It joins PDF files into one PDF file, in order, and gives the path and the size of the file. | reads `fs` and `process`, writes `fs` and `process`, destructive |
+
+The section [The join](#the-join) tells about `pdf.join`.
+
+### `pdf.render`
 
 - The input has `html` or `file`, not the two. It also has `output`, `executable`, `args` and `timeout`.
 - Without `output`, the PDF file goes into a new temporary folder. The caller moves or deletes it.
@@ -66,3 +71,40 @@ The browser starts with argv through `runCommand` of `@procedures/shell`, not th
 - The default time limit is 60 seconds. At the limit, or when the signal of the call aborts, `runCommand` stops the process tree of the browser.
 - After the print, the procedure examines the file. A missing file, an empty file or a file that does not start with `%PDF` gives an error.
 - A browser that runs as root, for example in a container, needs `args: ["--no-sandbox"]`.
+
+## The join
+
+`pdf.join` joins PDF files into one PDF file. The pages of the first file come first. For example, a long report printed in parts, one browser tab for each part, becomes one file. The peak memory of each tab stays small.
+
+```ts
+import "@procedures/pdf/register";
+
+const { path, bytes, files } = await client.call(["pdf", "join"], {
+  files: ["report-part-1.pdf", "report-part-2.pdf", "report-part-3.pdf"],
+  output: "report.pdf",
+});
+```
+
+- The input has `files` (1 or more PDF files, in order), `output` and `tool`.
+- The output has `path` (the absolute path of the file), `bytes` and `files` (the number of input files).
+- The default program is `pdfunite` from the `PATH`. The input `tool` gives a different path of the program.
+- The program starts with argv through `shell.run` of `@procedures/shell`, not through a shell. So the module of the shell comes with the module of this package.
+- An existing output file is replaced. So the procedure is destructive.
+- The output file cannot also be an input file. A path cannot start with `-`, because `pdfunite` reads it as an option. Give `./-name` for such a file.
+- When the program is not on the host, the procedure gives a `PdfToolMissingError`. The error names the program and tells that the program is in Poppler.
+- Under a root of the files, the host refuses `pdf.join`, because the caller chooses the program.
+
+### Poppler
+
+`pdfunite` is a program of Poppler:
+
+- On Linux, install the package `poppler-utils`.
+- On macOS, start `brew install poppler`.
+- On Windows, install a Poppler build. Then give the path of `pdfunite.exe` in `tool`, or put its folder on the `PATH`.
+
+### The functions of the join
+
+- `pdfJoinArgs(files, output)` gives the argv of `pdfunite`: the input files in order, then the output file. It throws when there is no input file, and when the output file is also an input file.
+- `joinPdf(options, ctx)` starts the join through `ctx.client` and gives `{ path, bytes, files }`. The options are the input of `pdf.join`, and `timeout` (default: 120 seconds).
+- `PdfToolMissingError` is the error of a missing program. Its `code` is `PDF_TOOL_MISSING`, and its `tool` is the program.
+- `PDFUNITE` is the default program, and `DEFAULT_JOIN_TIMEOUT_MS` is the default time limit.

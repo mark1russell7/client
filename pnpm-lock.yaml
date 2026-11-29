@@ -2178,6 +2178,9 @@ importers:
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/shell':
+        specifier: workspace:*
+        version: link:../client-shell
       zod:
         specifier: ^4.6.5
         version: 4.6.7
@@ -2185,9 +2188,6 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.4
-      '@procedures/shell':
-        specifier: workspace:*
-        version: link:../client-shell
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
