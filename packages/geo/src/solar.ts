@@ -133,8 +133,15 @@ export function solarExchange(lat: number, lon: number, userAgent: string, optio
     query.push("selectrad=1", `angle=${angle.toFixed(2)}`);
   }
   query.push("outputformat=json", `raddatabase=${database}`);
-  const url = `${baseUrl.replace(/\/+$/, "")}/v${version.replace(".", "_")}/MRcalc?${query.join("&")}`;
+  const url = `${withoutTrailingSlashes(baseUrl)}/v${version.replace(".", "_")}/MRcalc?${query.join("&")}`;
   return { method: "GET", url, headers: { accept: "application/json", "user-agent": userAgent }, body: null };
+}
+
+/** This function gives a URL with no slash at its end. It uses a loop, not a regular expression, so its time is linear in the length. */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
 }
 
 /** This function tells if a value is an object that is not a list. */
