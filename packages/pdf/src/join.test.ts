@@ -98,6 +98,13 @@ describe("joinPdf", () => {
     expect((error as CliToolError).exitCode).toBe(1);
   });
 
+  it("gives the standard output when pdfunite fails with no standard error", async () => {
+    const shell = fakeShell({ exitCode: 99, stdout: "pdfunite version 24.02.0\n" });
+    await expect(joinPdf({ files: ["a.pdf"], output: join(folder, "c.pdf"), tool: "" }, { client: shell.client })).rejects.toThrow(
+      "pdfunite failed (exit code 99): pdfunite version 24.02.0",
+    );
+  });
+
   it("refuses a run that makes no PDF file", async () => {
     const shell = fakeShell({});
     await expect(joinPdf({ files: ["a.pdf"], output: join(folder, "none.pdf") }, { client: shell.client })).rejects.toThrow(/made no PDF file/);
