@@ -1,5 +1,12 @@
 # @procedures/s3
 
+## 0.68.18
+
+### Patch Changes
+
+- 554b4d5: Update the dependency @aws-sdk/s3-request-presigner from 3.1147.0 to 3.1178.0.
+- @procedures/client@0.68.18
+
 ## 0.68.17
 
 ### Patch Changes

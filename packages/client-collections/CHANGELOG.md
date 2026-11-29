@@ -1,5 +1,11 @@
 # @procedures/collections
 
+## 0.68.18
+
+### Patch Changes
+
+- @procedures/client@0.68.18
+
 ## 0.68.17
 
 ### Patch Changes
