@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 635 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 636 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -43,7 +43,7 @@
 - [`npm.*`](#npm) — 7 procedure(s)
 - [`ocr.*`](#ocr) — 3 procedure(s)
 - [`optional.*`](#optional) — 20 procedure(s)
-- [`pdf.*`](#pdf) — 1 procedure(s)
+- [`pdf.*`](#pdf) — 2 procedure(s)
 - [`pnpm.*`](#pnpm) — 12 procedure(s)
 - [`predicates.*`](#predicates) — 13 procedure(s)
 - [`privacyScan.*`](#privacyScan) — 2 procedure(s)
@@ -629,6 +629,7 @@
 
 | Procedure | Description |
 |-----------|-------------|
+| `pdf.join` | Join PDF files into one PDF file, in order, with pdfunite of Poppler |
 | `pdf.render` | Render HTML to a PDF file with a headless Chromium browser |
 
 ## pnpm

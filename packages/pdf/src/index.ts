@@ -18,4 +18,6 @@ export {
   type RenderPdfOptions,
   type RenderPdfResult,
 } from "@procedures/browser";
-export { pdfRender } from "./procedures/pdf/index.js";
+export { pdfJoin, pdfRender } from "./procedures/pdf/index.js";
+// The join of PDF files with pdfunite of Poppler
+export { DEFAULT_JOIN_TIMEOUT_MS, PDFUNITE, PdfToolMissingError, joinPdf, pdfJoinArgs, type JoinPdfOptions, type JoinPdfResult } from "./join.js";

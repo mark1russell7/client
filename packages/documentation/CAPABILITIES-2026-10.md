@@ -271,6 +271,7 @@ Refusal is the safe default. A procedure of another package that reaches files w
 | `shell.run`, `shell.stream` | program | `cwd` (the default is the root) | Only the nested call of a confined procedure that names them, for example `docker.ps` |
 | `shell.exec`, `shell.which` | refused | | A command line in a shell, and the folders of `PATH` |
 | `vitest.run`, `vitest.coverage`, `vitest.watch`, `vite.dev`, `vite.build`, `vite.preview`, `node.run`, `node.spawn`, `restic.run`, `tailscale.run`, `pdf.render`, `claude.start`, `cli.run`, `npm.pack`, `ecosystem.procedures` | refused (the default) | | They write `process` |
+| `pdf.join` | refused | | The caller chooses the program in `tool`, and the program can reach each folder of the host |
 | `s3.download` | confined | `destPath` | Without `destPath`, the object stays in memory |
 | `s3.upload` | confined | `sourcePath` | A `body` names no file |
 | `s3.presign` | confined | | No input names a file. The AWS SDK reads the credentials of the host, as for each `s3.*` procedure. |

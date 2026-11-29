@@ -3,12 +3,20 @@ import { PROCEDURE_REGISTRY, ProcedureRegistry } from "@procedures/client";
 import * as root from "./index.js";
 
 describe("registration", () => {
-  it("registers nothing on an import of the root, and registers pdf.render on an import of ./register", async () => {
+  it("registers nothing on an import of the root, and registers pdf.render and pdf.join on an import of ./register", async () => {
     expect(PROCEDURE_REGISTRY.get(["pdf", "render"])).toBeUndefined();
+    expect(PROCEDURE_REGISTRY.get(["pdf", "join"])).toBeUndefined();
     const registry = new ProcedureRegistry();
     root.registerPdfProcedures(registry);
     expect(registry.get(["pdf", "render"])).toBeDefined();
+    expect(registry.get(["pdf", "join"])).toBeDefined();
     await import("./register.js");
     expect(PROCEDURE_REGISTRY.get(["pdf", "render"])).toBeDefined();
+    expect(PROCEDURE_REGISTRY.get(["pdf", "join"])).toBeDefined();
+  });
+
+  it("gives the module of the shell with the module of the package", () => {
+    expect(root.pdfModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["pdf.render", "pdf.join"]);
+    expect(root.pdfModule.requires?.map((module) => module.name)).toContain("@procedures/shell");
   });
 });

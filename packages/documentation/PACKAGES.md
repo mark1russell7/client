@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 70. **Procedures:** 635. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 70. **Procedures:** 636. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -65,7 +65,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/npm` | `packages/npm` | The npm registry as typed procedures: view, dist-tags, whoami, pack (a dry run by default) and deprecate, run with argv, and a confirmation for each write to the registry. The entry ./measures reads the use of a package: npm downloads, deps.dev dependents and jsDelivr hits. | `npm.*` (7) | `client`, `json`, `shell` |
 | `@procedures/ocr` | `packages/ocr` | The text of a PDF page or an image, with the text, the confidence and the box of each line and word: the text layer of the page first (pdftotext), then OCR with a local engine (tesseract). | `ocr.*` (3) | `@mark1russell7/layout-contract` *(general)*, `@mark1russell7/rigor-statistics` *(general)*, `client`, `shell` |
 | `@procedures/optional` | `packages/optional` | The functions of @mark1russell7/optional as procedures, made from its types: optional values and results as typed calls, MCP tools and CLI commands. | `optional.*` (20) | `@mark1russell7/optional` *(general)*, `client`, `compiler` |
-| `@procedures/pdf` | `packages/pdf` | HTML to PDF with a headless Chromium browser that is already installed (Edge, Chrome or Chromium), as the procedure pdf.render. The render is in @procedures/browser. | `pdf.*` (1) | `browser`, `client` |
+| `@procedures/pdf` | `packages/pdf` | HTML to PDF with a headless Chromium browser that is already installed (Edge, Chrome or Chromium), as the procedure pdf.render. The render is in @procedures/browser. The procedure pdf.join joins PDF files with pdfunite of Poppler. | `pdf.*` (2) | `browser`, `client`, `shell` |
 | `@procedures/predicates` | `packages/predicates` | The functions of @mark1russell7/predicates as procedures, made from its types: robust orientation, in-circle and segment tests as typed calls, MCP tools and CLI commands. | `predicates.*` (13) | `@mark1russell7/predicates` *(general)*, `client`, `compiler` |
 | `@procedures/privacy-scan` | `packages/privacy-scan` | Find private data in text before it goes public: email addresses, phone numbers, coordinates and the terms of your list. | `privacyScan.*` (2) | `client`, `@mark1russell7/text` *(general)* |
 | `@procedures/quantity` | `packages/quantity` | The functions of @mark1russell7/quantity as procedures, made from its types: amounts in typed units, conversions and formats as typed calls, MCP tools and CLI commands. | `quantity.*` (31) | `@mark1russell7/quantity` *(general)*, `client`, `compiler` |
