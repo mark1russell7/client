@@ -1,6 +1,7 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.distance` and `geo.geohash`.
+ * `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.distance` and
+ * `geo.geohash`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
  * the global `fetch`, so the root stays safe for a browser. A Node host that takes calls from
@@ -19,6 +20,7 @@ import { geoDistance } from "./procedures/geo/distance.js";
 import { geoGeohash } from "./procedures/geo/geohash.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
+import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
 import {
   GeoAddressPointInputSchema,
   GeoAddressPointOutputSchema,
@@ -40,6 +42,10 @@ import {
   GeoSoilAtPointOutputSchema,
   type GeoSoilAtPointInput,
   type GeoSoilAtPointOutput,
+  GeoSolarAtPointInputSchema,
+  GeoSolarAtPointOutputSchema,
+  type GeoSolarAtPointInput,
+  type GeoSolarAtPointOutput,
   type GeoDistanceInput,
   type GeoDistanceOutput,
   type GeoGeohashInput,
@@ -61,8 +67,8 @@ export interface GeoProceduresOptions {
    */
   readonly fetch?: GeoFetch | undefined;
   /**
-   * The pace of the map data procedures (`geo.osmFeatures`, `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint`): one request in
-   * progress for each host, and a rest between two requests. The default is the pace of the process
+   * The pace of the map data procedures (`geo.osmFeatures`, `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint`,
+   * `geo.solarAtPoint`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -227,6 +233,24 @@ function addressPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     .build();
 }
 
+function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "solarAtPoint"])
+    .input(GeoSolarAtPointInputSchema)
+    .output(GeoSolarAtPointOutputSchema)
+    .meta({
+      description:
+        "Give the monthly solar irradiation at a point from PVGIS (kWh/m²): on a horizontal plane, on the optimal plane and on a plane at an angle, with the monthly means and the yearly total",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoSolarAtPointInput, ctx?: ProcedureContext): Promise<GeoSolarAtPointOutput> =>
+        geoSolarAtPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
 export const geoGeocodeProcedure: AnyProcedure = geocodeProcedure(undefined);
 
 export const geoRouteProcedure: AnyProcedure = routeProcedure(undefined);
@@ -238,6 +262,8 @@ export const geoArcgisFeaturesProcedure: AnyProcedure = arcgisFeaturesProcedure(
 export const geoSoilAtPointProcedure: AnyProcedure = soilAtPointProcedure(undefined, undefined);
 
 export const geoAddressPointProcedure: AnyProcedure = addressPointProcedure(undefined, undefined);
+
+export const geoSolarAtPointProcedure: AnyProcedure = solarAtPointProcedure(undefined, undefined);
 
 // =============================================================================
 // geo.distance
@@ -286,6 +312,7 @@ export const geoProcedures: AnyProcedure[] = [
   geoArcgisFeaturesProcedure,
   geoSoilAtPointProcedure,
   geoAddressPointProcedure,
+  geoSolarAtPointProcedure,
   geoDistanceProcedure,
   geoGeohashProcedure,
 ];
@@ -303,6 +330,7 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     arcgisFeaturesProcedure(options.fetch, options.pace),
     soilAtPointProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
+    solarAtPointProcedure(options.fetch, options.pace),
     geoDistanceProcedure,
     geoGeohashProcedure,
   ];

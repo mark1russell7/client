@@ -4,3 +4,4 @@ export { geoOsmFeatures } from "./osmFeatures.js";
 export { geoArcgisFeatures } from "./arcgisFeatures.js";
 export { geoSoilAtPoint } from "./soilAtPoint.js";
 export { geoAddressPoint } from "./addressPoint.js";
+export { geoSolarAtPoint } from "./solarAtPoint.js";

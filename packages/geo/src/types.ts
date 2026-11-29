@@ -4,6 +4,7 @@
 
 import type { SoilComponent } from "./soil.js";
 import type { CensusMatch } from "./census.js";
+import { PVGIS_DATABASES, PVGIS_VERSIONS, pvgisHasDatabase, type PvgisDatabase, type PvgisVersion, type SolarRadiation } from "./solar.js";
 import * as z from "zod";
 import type { Point } from "./geo.js";
 import type { GeohashCell } from "@mark1russell7/geo";
@@ -289,4 +290,61 @@ export const GeoAddressPointOutputSchema: z.ZodType<GeoAddressPointOutput> = z.o
     )
     .describe("The matches of the geocoder. The point is on the street line, not in the lot. An empty list: no address range holds the address"),
   attribution: z.string().describe("The citation of the data of the Census Geocoder"),
+});
+
+/** The input of `geo.solarAtPoint`: a point, the options of PVGIS, and the User-Agent of the request. */
+export interface GeoSolarAtPointInput {
+  lat: number;
+  lon: number;
+  version?: PvgisVersion | undefined;
+  database?: PvgisDatabase | undefined;
+  angle?: number | undefined;
+  userAgent: string;
+  timeoutMs?: number | undefined;
+}
+
+export const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput> = z
+  .object({
+    lat: z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)"),
+    lon: z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)"),
+    version: z.enum(PVGIS_VERSIONS).optional().describe("The version of the PVGIS API (default: 5.2). Only 5.2 has PVGIS-NSRDB"),
+    database: z
+      .enum(PVGIS_DATABASES)
+      .optional()
+      .describe("The radiation database (default: PVGIS-NSRDB, the Americas from 60°N to 20°S). PVGIS-SARAH3 needs version 5.3"),
+    angle: z
+      .number()
+      .min(0)
+      .max(90)
+      .optional()
+      .describe("The slope of a plane in degrees, from 0 (horizontal) to 90 (vertical). The plane faces south (azimuth 0). The output then has its irradiation"),
+    userAgent,
+    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+  })
+  .refine((input) => pvgisHasDatabase(input.version ?? "5.2", input.database ?? "PVGIS-NSRDB"), {
+    message: "This version of the PVGIS API has no such database: PVGIS-NSRDB needs version 5.2, and PVGIS-SARAH3 needs version 5.3",
+    path: ["database"],
+  });
+
+/** The output of `geo.solarAtPoint`: the monthly radiation at the point, and the citation of the data. */
+export interface GeoSolarAtPointOutput extends SolarRadiation {
+  attribution: string;
+}
+
+const kwh = z.number().describe("The irradiation in kWh/m²");
+const planeKwh = z.number().nullable().describe("The irradiation on the plane at the angle of the input in kWh/m², or null with no angle");
+
+export const GeoSolarAtPointOutputSchema: z.ZodType<GeoSolarAtPointOutput> = z.object({
+  database: z.string().describe("The radiation database of the answer, for example PVGIS-NSRDB"),
+  years: z.object({ first: z.number().int(), last: z.number().int() }).describe("The first and the last year of the rows"),
+  optimalAngle: z.number().nullable().describe("The optimal slope of PVGIS in degrees, or null"),
+  planeAngle: z.number().nullable().describe("The slope of the plane of the input in degrees, or null with no angle"),
+  rows: z
+    .array(z.object({ year: z.number().int(), month: z.number().int().min(1).max(12), horizontal: kwh, optimal: kwh, plane: planeKwh }))
+    .describe("One row for each month of each year: the irradiation on a horizontal plane, on the optimal plane and on the plane of the input"),
+  means: z
+    .array(z.object({ month: z.number().int().min(1).max(12), horizontal: kwh, optimal: kwh, plane: planeKwh }))
+    .describe("The mean of each month over the years, from January to December, rounded to 0.01"),
+  yearly: z.object({ horizontal: kwh, optimal: kwh, plane: planeKwh }).describe("The sum of the 12 monthly means, rounded to 0.01"),
+  attribution: z.string().describe("The citation of the PVGIS data (CC BY 4.0) and the changes of this package"),
 });
