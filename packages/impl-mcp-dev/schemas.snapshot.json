@@ -2657,6 +2657,150 @@
       "program"
     ]
   },
+  "sink.errors": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "since": {
+        "description": "The start of the window, in milliseconds since the epoch (default: one hour ago)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "limit": {
+        "description": "The most rows of the answer, from 1 to 1000 (default: 50)",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "service": {
+        "description": "Only the rows of this service (default: each service)",
+        "type": "string",
+        "minLength": 1
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      }
+    }
+  },
+  "sink.services": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "since": {
+        "description": "The start of the window, in milliseconds since the epoch (default: one hour ago)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "limit": {
+        "description": "The most rows of the answer, from 1 to 1000 (default: 50)",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "service": {
+        "description": "Only the rows of this service (default: each service)",
+        "type": "string",
+        "minLength": 1
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      }
+    }
+  },
+  "sink.slowest": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "since": {
+        "description": "The start of the window, in milliseconds since the epoch (default: one hour ago)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "limit": {
+        "description": "The most rows of the answer, from 1 to 1000 (default: 50)",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "service": {
+        "description": "Only the rows of this service (default: each service)",
+        "type": "string",
+        "minLength": 1
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      }
+    }
+  },
+  "sink.stats": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      }
+    }
+  },
+  "sink.trace": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{32}$",
+        "description": "The trace id: 32 hex digits"
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
   "sqlite.addMissingColumns": {
     "type": "object",
     "properties": {

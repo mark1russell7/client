@@ -150,6 +150,12 @@ function samples(): Record<string, unknown> {
     "program.explain": { program: { $proc: ["client", "identity"], input: { value: 1 } }, capability: { effects: { writes: [] } } },
     "procedure.list": {},
     "procedure.new": { name: "callsTest", path: join(workspace, "packages", "calls-a") },
+    // The sink tools make no nested call. The host policy refuses this port before a connection.
+    "sink.errors": { baseUrl: "http://127.0.0.1:9" },
+    "sink.services": { baseUrl: "http://127.0.0.1:9" },
+    "sink.slowest": { baseUrl: "http://127.0.0.1:9" },
+    "sink.stats": { baseUrl: "http://127.0.0.1:9" },
+    "sink.trace": { baseUrl: "http://127.0.0.1:9", id: "0af7651916cd43dd8448eb211c80319c" },
     "vitest.coverage": cwd,
     "vitest.run": cwd,
   };

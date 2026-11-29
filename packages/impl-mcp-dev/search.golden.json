@@ -1,10 +1,10 @@
 {
-  "about": "The golden queries of the tool search (direction 40). Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
+  "about": "The golden queries of the tool search (direction 40). Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
   "floors": {
-    "queries": 68,
-    "hit1": 58,
-    "hit5": 67,
-    "mrr": 0.914
+    "queries": 73,
+    "hit1": 62,
+    "hit5": 72,
+    "mrr": 0.913
   },
   "queries": [
     {
@@ -415,6 +415,36 @@
       "query": "the stats of a mongo collection",
       "expect": [
         "mongo.collections.stats"
+      ]
+    },
+    {
+      "query": "the slowest spans of the last hour",
+      "expect": [
+        "sink.slowest"
+      ]
+    },
+    {
+      "query": "the failed requests and the error logs of a service",
+      "expect": [
+        "sink.errors"
+      ]
+    },
+    {
+      "query": "the error rate of each service",
+      "expect": [
+        "sink.services"
+      ]
+    },
+    {
+      "query": "show all the spans of one trace id",
+      "expect": [
+        "sink.trace"
+      ]
+    },
+    {
+      "query": "how much telemetry does the sink store",
+      "expect": [
+        "sink.stats"
       ]
     }
   ]

@@ -1,0 +1,425 @@
+# The public API of @procedures/sink
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+Attributes: dist/types.d.ts#Attributes
+DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
+DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
+LogView: dist/types.d.ts#LogView
+LogViewSchema: dist/types.d.ts#LogViewSchema
+MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
+MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
+RetentionRule: dist/types.d.ts#RetentionRule
+SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
+SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
+SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
+SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
+ServiceView: dist/types.d.ts#ServiceView
+ServiceViewSchema: dist/types.d.ts#ServiceViewSchema
+Signal: dist/types.d.ts#Signal
+SignalSize: dist/types.d.ts#SignalSize
+SinkAnswerError: dist/api.d.ts#SinkAnswerError
+SinkAnswers: dist/api.d.ts#SinkAnswers
+SinkCallOptions: dist/call.d.ts#SinkCallOptions
+SinkContext: dist/call.d.ts#SinkContext
+SinkErrorsInput: dist/types.d.ts#SinkErrorsInput
+SinkErrorsInputSchema: dist/types.d.ts#SinkErrorsInputSchema
+SinkErrorsOutput: dist/types.d.ts#SinkErrorsOutput
+SinkErrorsOutputSchema: dist/types.d.ts#SinkErrorsOutputSchema
+SinkFetch: dist/call.d.ts#SinkFetch
+SinkInputError: dist/api.d.ts#SinkInputError
+SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+SinkQuery: dist/api.d.ts#SinkQuery
+SinkQueryError: dist/api.d.ts#SinkQueryError
+SinkRequest: dist/api.d.ts#SinkRequest
+SinkRoute: dist/api.d.ts#SinkRoute
+SinkServicesInput: dist/types.d.ts#SinkServicesInput
+SinkServicesInputSchema: dist/types.d.ts#SinkServicesInputSchema
+SinkServicesOutput: dist/types.d.ts#SinkServicesOutput
+SinkServicesOutputSchema: dist/types.d.ts#SinkServicesOutputSchema
+SinkSlowestInput: dist/types.d.ts#SinkSlowestInput
+SinkSlowestInputSchema: dist/types.d.ts#SinkSlowestInputSchema
+SinkSlowestOutput: dist/types.d.ts#SinkSlowestOutput
+SinkSlowestOutputSchema: dist/types.d.ts#SinkSlowestOutputSchema
+SinkStatsInput: dist/types.d.ts#SinkStatsInput
+SinkStatsInputSchema: dist/types.d.ts#SinkStatsInputSchema
+SinkStatsOutput: dist/types.d.ts#SinkStatsOutput
+SinkStatsOutputSchema: dist/types.d.ts#SinkStatsOutputSchema
+SinkTraceInput: dist/types.d.ts#SinkTraceInput
+SinkTraceInputSchema: dist/types.d.ts#SinkTraceInputSchema
+SinkTraceOutput: dist/types.d.ts#SinkTraceOutput
+SinkTraceOutputSchema: dist/types.d.ts#SinkTraceOutputSchema
+SinkWindow: dist/api.d.ts#SinkWindow
+SinkWindowInput: dist/types.d.ts#SinkWindowInput
+SpanView: dist/types.d.ts#SpanView
+SpanViewSchema: dist/types.d.ts#SpanViewSchema
+TRACE_ID_INPUT: dist/types.d.ts#TRACE_ID_INPUT
+createSinkModule: dist/module.d.ts#createSinkModule
+createSinkProcedures: dist/module.d.ts#createSinkProcedures
+defaultSinkFetch: dist/call.d.ts#defaultSinkFetch
+querySink: dist/call.d.ts#querySink
+readSinkAnswer: dist/api.d.ts#readSinkAnswer
+registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
+sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
+sinkModule: dist/module.d.ts#sinkModule
+sinkRequest: dist/api.d.ts#sinkRequest
+sinkServices: dist/procedures/sink/services.d.ts#sinkServices
+sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
+sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
+sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
+windowOf: dist/call.d.ts#windowOf
+windowProblems: dist/api.d.ts#windowProblems
+
+## ./module (dist/module.d.ts): names
+
+SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+createSinkModule: dist/module.d.ts#createSinkModule
+createSinkProcedures: dist/module.d.ts#createSinkProcedures
+default: dist/module.d.ts#sinkModule
+registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
+sinkModule: dist/module.d.ts#sinkModule
+
+## ./register (dist/register.d.ts): names
+
+SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+createSinkModule: dist/module.d.ts#createSinkModule
+createSinkProcedures: dist/module.d.ts#createSinkProcedures
+registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
+sinkModule: dist/module.d.ts#sinkModule
+
+## Declarations
+
+### dist/api.d.ts#SINK_PARAMS
+export declare const SINK_PARAMS: {
+    readonly [route in SinkRoute]: readonly string[];
+};
+
+### dist/api.d.ts#SINK_ROUTES
+export declare const SINK_ROUTES: {
+    readonly slowest: "/api/slowest";
+    readonly errors: "/api/errors";
+    readonly services: "/api/services";
+    readonly trace: "/api/trace";
+    readonly stats: "/api/stats";
+};
+
+### dist/api.d.ts#SINK_ROUTE_NAMES
+export declare const SINK_ROUTE_NAMES: readonly SinkRoute[];
+
+### dist/api.d.ts#SinkAnswerError
+export declare class SinkAnswerError extends Error {
+    readonly name = "SinkAnswerError";
+    readonly status: number;
+    constructor(message: string, status: number);
+}
+
+### dist/api.d.ts#SinkAnswers
+export interface SinkAnswers {
+    readonly slowest: SinkSlowestOutput;
+    readonly errors: SinkErrorsOutput;
+    readonly services: SinkServicesOutput;
+    readonly trace: SinkTraceOutput;
+    readonly stats: SinkStatsOutput;
+}
+
+### dist/api.d.ts#SinkInputError
+export declare class SinkInputError extends Error {
+    readonly name = "SinkInputError";
+    readonly problems: readonly string[];
+    constructor(problems: readonly string[]);
+}
+
+### dist/api.d.ts#SinkQuery
+export type SinkQuery = {
+    readonly route: "slowest" | "errors" | "services";
+    readonly window?: SinkWindow | undefined;
+} | {
+    readonly route: "trace";
+    readonly id: string;
+} | {
+    readonly route: "stats";
+};
+
+### dist/api.d.ts#SinkQueryError
+export declare class SinkQueryError extends Error {
+    readonly name = "SinkQueryError";
+    readonly problems: readonly string[];
+    constructor(path: string, problems: readonly string[]);
+}
+
+### dist/api.d.ts#SinkRequest
+export interface SinkRequest {
+    readonly url: string;
+    readonly headers: {
+        readonly accept: "application/json";
+    };
+}
+
+### dist/api.d.ts#SinkRoute
+export type SinkRoute = keyof typeof SINK_ROUTES;
+
+### dist/api.d.ts#SinkWindow
+export interface SinkWindow {
+    readonly since?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly service?: string | undefined;
+}
+
+### dist/api.d.ts#readSinkAnswer
+export declare function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R];
+
+### dist/api.d.ts#sinkRequest
+export declare function sinkRequest(query: SinkQuery, baseUrl?: string): SinkRequest;
+
+### dist/api.d.ts#windowProblems
+export declare function windowProblems(window: SinkWindow): string[];
+
+### dist/call.d.ts#SINK_HOSTS
+export declare const SINK_HOSTS: readonly string[];
+
+### dist/call.d.ts#SinkCallOptions
+export interface SinkCallOptions {
+    readonly baseUrl?: string | undefined;
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/call.d.ts#SinkContext
+export interface SinkContext {
+    readonly fetch: SinkFetch;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/call.d.ts#SinkFetch
+export type SinkFetch = (url: string, init: {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly signal: AbortSignal;
+}) => Promise<{
+    readonly status: number;
+    text(): Promise<string>;
+}>;
+
+### dist/call.d.ts#defaultSinkFetch
+export declare function defaultSinkFetch(): SinkFetch;
+
+### dist/call.d.ts#querySink
+export declare function querySink<R extends SinkRoute>(fetch: SinkFetch, query: SinkQuery & {
+    readonly route: R;
+}, options: SinkCallOptions): Promise<SinkAnswers[R]>;
+
+### dist/call.d.ts#windowOf
+export declare function windowOf(input: SinkWindowInput): SinkWindow;
+
+### dist/module.d.ts#SINK_EFFECTS
+export declare const SINK_EFFECTS: Effects;
+
+### dist/module.d.ts#SinkProceduresOptions
+export interface SinkProceduresOptions {
+    readonly fetch?: SinkFetch | undefined;
+}
+
+### dist/module.d.ts#createSinkModule
+export declare function createSinkModule(options?: SinkProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#createSinkProcedures
+export declare function createSinkProcedures(options?: SinkProceduresOptions): AnyProcedure[];
+
+### dist/module.d.ts#registerSinkProcedures
+export declare function registerSinkProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#sinkModule
+export declare const sinkModule: ProcedureModule;
+
+### dist/procedures/sink/errors.d.ts#sinkErrors
+export declare function sinkErrors(input: SinkErrorsInput, context: SinkContext): Promise<SinkErrorsOutput>;
+
+### dist/procedures/sink/services.d.ts#sinkServices
+export declare function sinkServices(input: SinkServicesInput, context: SinkContext): Promise<SinkServicesOutput>;
+
+### dist/procedures/sink/slowest.d.ts#sinkSlowest
+export declare function sinkSlowest(input: SinkSlowestInput, context: SinkContext): Promise<SinkSlowestOutput>;
+
+### dist/procedures/sink/stats.d.ts#sinkStats
+export declare function sinkStats(input: SinkStatsInput, context: SinkContext): Promise<SinkStatsOutput>;
+
+### dist/procedures/sink/trace.d.ts#sinkTrace
+export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): Promise<SinkTraceOutput>;
+
+### dist/types.d.ts#Attributes
+export type Attributes = {
+    readonly [key: string]: unknown;
+};
+
+### dist/types.d.ts#DEFAULT_SINK_URL
+export declare const DEFAULT_SINK_URL = "http://127.0.0.1:4328";
+
+### dist/types.d.ts#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS = 10000;
+
+### dist/types.d.ts#LogView
+export interface LogView {
+    readonly timeMs: number;
+    readonly service: string;
+    readonly severity: number | null;
+    readonly body: string | null;
+    readonly traceId: string | null;
+    readonly spanId: string | null;
+    readonly attributes: Attributes;
+}
+
+### dist/types.d.ts#LogViewSchema
+export declare const LogViewSchema: z.ZodType<LogView>;
+
+### dist/types.d.ts#MAX_LIMIT
+export declare const MAX_LIMIT = 1000;
+
+### dist/types.d.ts#MAX_TIMEOUT_MS
+export declare const MAX_TIMEOUT_MS = 120000;
+
+### dist/types.d.ts#RetentionRule
+export interface RetentionRule {
+    readonly maxAgeMs: number;
+    readonly maxBytes: number;
+}
+
+### dist/types.d.ts#ServiceView
+export interface ServiceView {
+    readonly service: string;
+    readonly spans: number;
+    readonly failed: number;
+    readonly errorRate: number;
+    readonly slowestMs: number;
+}
+
+### dist/types.d.ts#ServiceViewSchema
+export declare const ServiceViewSchema: z.ZodType<ServiceView>;
+
+### dist/types.d.ts#Signal
+export type Signal = "spans" | "logs" | "points";
+
+### dist/types.d.ts#SignalSize
+export interface SignalSize {
+    readonly rows: number;
+    readonly bytes: number;
+}
+
+### dist/types.d.ts#SinkErrorsInput
+export type SinkErrorsInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkErrorsInputSchema
+export declare const SinkErrorsInputSchema: z.ZodType<SinkErrorsInput, Given<SinkErrorsInput>>;
+
+### dist/types.d.ts#SinkErrorsOutput
+export interface SinkErrorsOutput {
+    readonly spans: readonly SpanView[];
+    readonly logs: readonly LogView[];
+}
+
+### dist/types.d.ts#SinkErrorsOutputSchema
+export declare const SinkErrorsOutputSchema: z.ZodType<SinkErrorsOutput>;
+
+### dist/types.d.ts#SinkServicesInput
+export type SinkServicesInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkServicesInputSchema
+export declare const SinkServicesInputSchema: z.ZodType<SinkServicesInput, Given<SinkServicesInput>>;
+
+### dist/types.d.ts#SinkServicesOutput
+export interface SinkServicesOutput {
+    readonly services: readonly ServiceView[];
+}
+
+### dist/types.d.ts#SinkServicesOutputSchema
+export declare const SinkServicesOutputSchema: z.ZodType<SinkServicesOutput>;
+
+### dist/types.d.ts#SinkSlowestInput
+export type SinkSlowestInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkSlowestInputSchema
+export declare const SinkSlowestInputSchema: z.ZodType<SinkSlowestInput, Given<SinkSlowestInput>>;
+
+### dist/types.d.ts#SinkSlowestOutput
+export interface SinkSlowestOutput {
+    readonly spans: readonly SpanView[];
+}
+
+### dist/types.d.ts#SinkSlowestOutputSchema
+export declare const SinkSlowestOutputSchema: z.ZodType<SinkSlowestOutput>;
+
+### dist/types.d.ts#SinkStatsInput
+export interface SinkStatsInput {
+    readonly baseUrl?: string | undefined;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkStatsInputSchema
+export declare const SinkStatsInputSchema: z.ZodType<SinkStatsInput, Given<SinkStatsInput>>;
+
+### dist/types.d.ts#SinkStatsOutput
+export interface SinkStatsOutput {
+    readonly sizes: {
+        readonly [signal in Signal]: SignalSize;
+    };
+    readonly fileBytes: number;
+    readonly rules: {
+        readonly [signal in Signal]: RetentionRule;
+    };
+}
+
+### dist/types.d.ts#SinkStatsOutputSchema
+export declare const SinkStatsOutputSchema: z.ZodType<SinkStatsOutput>;
+
+### dist/types.d.ts#SinkTraceInput
+export interface SinkTraceInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: string;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkTraceInputSchema
+export declare const SinkTraceInputSchema: z.ZodType<SinkTraceInput, Given<SinkTraceInput>>;
+
+### dist/types.d.ts#SinkTraceOutput
+export interface SinkTraceOutput {
+    readonly spans: readonly SpanView[];
+    readonly logs: readonly LogView[];
+}
+
+### dist/types.d.ts#SinkTraceOutputSchema
+export declare const SinkTraceOutputSchema: z.ZodType<SinkTraceOutput>;
+
+### dist/types.d.ts#SinkWindowInput
+export interface SinkWindowInput {
+    readonly baseUrl?: string | undefined;
+    readonly since?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly service?: string | undefined;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SpanView
+export interface SpanView {
+    readonly traceId: string;
+    readonly spanId: string;
+    readonly parentId: string | null;
+    readonly service: string;
+    readonly name: string;
+    readonly kind: number | null;
+    readonly startMs: number;
+    readonly durationMs: number;
+    readonly status: number;
+    readonly attributes: Attributes;
+}
+
+### dist/types.d.ts#SpanViewSchema
+export declare const SpanViewSchema: z.ZodType<SpanView>;
+
+### dist/types.d.ts#TRACE_ID_INPUT
+export declare const TRACE_ID_INPUT: RegExp;

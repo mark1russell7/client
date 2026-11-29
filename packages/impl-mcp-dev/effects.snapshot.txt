@@ -86,6 +86,11 @@ program.check: read only
 program.compile: read only
 program.diagram: read only
 program.explain: read only
+sink.errors: read only, open world
+sink.services: read only, open world
+sink.slowest: read only, open world
+sink.stats: read only, open world
+sink.trace: read only, open world
 sqlite.addMissingColumns: additive, idempotent
 sqlite.checkIntegrity: read only
 sqlite.checkpoint: additive, idempotent

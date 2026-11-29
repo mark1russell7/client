@@ -311,6 +311,12 @@
     "functions": 100,
     "branches": 98.2
   },
+  "@procedures/sink": {
+    "lines": 93.8,
+    "statements": 93.8,
+    "functions": 96.7,
+    "branches": 91.5
+  },
   "@procedures/site": {
     "lines": 35.9,
     "statements": 35.6,
