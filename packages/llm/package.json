@@ -64,7 +64,7 @@
     "./dist/register.js"
   ],
   "devDependencies": {
-    "@mark1russell7/rigor-bench": "^0.3.16",
+    "@mark1russell7/rigor-bench": "^0.3.18",
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
