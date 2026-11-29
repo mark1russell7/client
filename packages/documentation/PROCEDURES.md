@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 629 across 59 namespaces. Loaded 55 package register(s).
+**Total procedures:** 630 across 59 namespaces. Loaded 55 package register(s).
 
 ## Namespaces
 
@@ -23,7 +23,7 @@
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
 - [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 68 procedure(s)
+- [`geo.*`](#geo) — 69 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -363,6 +363,7 @@
 | `geo.simplifyRegions` | This function simplifies regions that share borders, for example the counties of a state, with the method of Douglas and Peucker. It gives one region for each region of the input, with the same type. |
 | `geo.snapToRoad` | This function connects a point to a road graph. It gives the nearest node, or a new node at the nearest point of an edge. |
 | `geo.soilAtPoint` | Give the soil at a point from USDA Soil Data Access (SSURGO): the major components of the map unit, with the septic rating, the slope, the drainage and the hydric rating |
+| `geo.solarAtPoint` | Give the monthly solar irradiation at a point from PVGIS (kWh/m²): on a horizontal plane, on the optimal plane and on a plane at an angle, with the monthly means and the yearly total |
 | `geo.sunDay` | This function gives the sunrise, the solar noon and the sunset at a point on a date, or a polar day or night. |
 | `geo.sunPosition` | This function gives the place of the sun at an instant, with the low-precision formulas of The Astronomical Almanac. |
 | `geo.toGeoJsonBBox` | This function gives the GeoJSON form `[west, south, east, north]` of a box. |

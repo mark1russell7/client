@@ -22,6 +22,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.arcgisFeatures` | reads `network` | Gives the features of an ArcGIS layer in a box, as GeoJSON. |
 | `geo.soilAtPoint` | reads `network` | Gives the soil at a point, from USDA Soil Data Access (SSURGO): the septic rating, the slope, the drainage and the hydric rating of each major component. |
 | `geo.addressPoint` | reads `network` | Gives the point of a street address of the United States on its address range, from the Census Geocoder. The point is on the street line, near the road, not in the lot. |
+| `geo.solarAtPoint` | reads `network` | Gives the monthly solar irradiation at a point from PVGIS: on a horizontal plane, on the optimal plane and on a plane at an angle. |
 | `geo.distance` | none | Gives the great-circle distance between two points, in kilometres. It is deprecated: use `geo.distanceKm`. |
 | `geo.geohash` | none | Gives the geohash of a point and the cell of that geohash. |
 | 45 generated procedures | none | Each one calls one function of `@mark1russell7/geo`, for example `geo.distanceKm`, `geo.destinationKm` and `geo.bboxOfPoints`. |
@@ -75,7 +76,7 @@ node scripts/wraps.ts generate --package geo
 
 The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the share of the functions with a procedure falls.
 
-The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.soilAtPoint` and `geo.addressPoint` read the network. They are not in the manifest, so the gate does not examine them.
+The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint` and `geo.solarAtPoint` read the network. They are not in the manifest, so the gate does not examine them.
 
 ## Distance and geohash
 
@@ -161,6 +162,24 @@ const found = await client.exec(["geo", "addressPoint"], { street: "12 Main St",
 
 - An empty list of components tells that the survey has no map unit at the point.
 - SSURGO is a work of the US government, in the public domain. The output has its citation in `attribution`.
+
+`geo.solarAtPoint` asks PVGIS for the monthly solar irradiation at a point, in kWh/m²:
+
+```ts
+const solar = await client.exec(["geo", "solarAtPoint"], { lat: 39.05, lon: -95.68, angle: 30, userAgent: "my-app/1.0 (me@example.org)" });
+// solar.means[0]: { month: 1, horizontal, optimal, plane }, solar.yearly.optimal: the total of a year on the optimal plane
+```
+
+- PVGIS is the Photovoltaic Geographical Information System of the Joint Research Centre of the European Commission. The request goes to its tool `MRcalc`.
+- The output has one row for each month of each year: the irradiation on a horizontal plane and on the plane at the optimal angle.
+- With `angle`, each row also has the irradiation on a plane at that slope. `MRcalc` always turns this plane to the south (azimuth 0): it ignores an azimuth input.
+- `means` has the mean of each month over the years. `yearly` is the sum of the 12 means. The values are rounded to 0.01.
+- The default database is `PVGIS-NSRDB`. It covers the Americas from 60°N to 20°S.
+- Only version 5.2 of the API has `PVGIS-NSRDB`, so version 5.2 is the default.
+- `version: "5.3"` takes `PVGIS-ERA5` or `PVGIS-SARAH3`. Version 5.2 also takes `PVGIS-ERA5`. The procedure refuses another pair before the request.
+- The request is one GET to `re.jrc.ec.europa.eu`, at the pace of the host. The point goes into the URL only as two numbers.
+- PVGIS documents this API for scripts, with a limit of 30 calls each second for each address. The pace of this package keeps far below it.
+- The data is © European Union, under the reuse policy of the Commission (CC BY 4.0). The output has the citation and the changes in `attribution`.
 
 ## The point of an address, with no geocoder
 

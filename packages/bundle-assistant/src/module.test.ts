@@ -18,6 +18,7 @@ const TOOLS = [
   "geo.geohash",
   "geo.route",
   "geo.soilAtPoint",
+  "geo.solarAtPoint",
   "ics.occurrences",
   "ics.parse",
   "ics.write",

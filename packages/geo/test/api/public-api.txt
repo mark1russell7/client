@@ -61,6 +61,10 @@ GeoSoilAtPointInput: dist/types.d.ts#GeoSoilAtPointInput
 GeoSoilAtPointInputSchema: dist/types.d.ts#GeoSoilAtPointInputSchema
 GeoSoilAtPointOutput: dist/types.d.ts#GeoSoilAtPointOutput
 GeoSoilAtPointOutputSchema: dist/types.d.ts#GeoSoilAtPointOutputSchema
+GeoSolarAtPointInput: dist/types.d.ts#GeoSolarAtPointInput
+GeoSolarAtPointInputSchema: dist/types.d.ts#GeoSolarAtPointInputSchema
+GeoSolarAtPointOutput: dist/types.d.ts#GeoSolarAtPointOutput
+GeoSolarAtPointOutputSchema: dist/types.d.ts#GeoSolarAtPointOutputSchema
 GeocodeResult: dist/geo.d.ts#GeocodeResult
 GeohashCell: dist/geohash.d.ts#GeohashCell
 ImageInterpolation: dist/image.d.ts#ImageInterpolation
@@ -82,9 +86,18 @@ OsmFeatures: dist/features.d.ts#OsmFeatures
 OsmFeaturesOptions: dist/features.d.ts#OsmFeaturesOptions
 OsmKind: dist/features.d.ts#OsmKind
 OsmSelector: dist/features.d.ts#OsmSelector
+PVGIS_API_URL: dist/solar.d.ts#PVGIS_API_URL
+PVGIS_ATTRIBUTION: dist/solar.d.ts#PVGIS_ATTRIBUTION
+PVGIS_DATABASES: dist/solar.d.ts#PVGIS_DATABASES
+PVGIS_DEFAULT_DATABASE: dist/solar.d.ts#PVGIS_DEFAULT_DATABASE
+PVGIS_DEFAULT_VERSION: dist/solar.d.ts#PVGIS_DEFAULT_VERSION
+PVGIS_HOST: dist/solar.d.ts#PVGIS_HOST
+PVGIS_VERSIONS: dist/solar.d.ts#PVGIS_VERSIONS
 ParseStreetAddressOptions: dist/address.d.ts#ParseStreetAddressOptions
 Pixel: dist/mercator.d.ts#Pixel
 Point: dist/geo.d.ts#Point
+PvgisDatabase: dist/solar.d.ts#PvgisDatabase
+PvgisVersion: dist/solar.d.ts#PvgisVersion
 RouteLine: dist/geo.d.ts#RouteLine
 RouteResult: dist/geo.d.ts#RouteResult
 SEPTIC_RULE: dist/soil.d.ts#SEPTIC_RULE
@@ -95,6 +108,10 @@ STREET_WORDS: dist/address.d.ts#STREET_WORDS
 SkippedElement: dist/features.d.ts#SkippedElement
 SoilComponent: dist/soil.d.ts#SoilComponent
 SoilRatingClass: dist/soil.d.ts#SoilRatingClass
+SolarMonthMean: dist/solar.d.ts#SolarMonthMean
+SolarMonthRow: dist/solar.d.ts#SolarMonthRow
+SolarOptions: dist/solar.d.ts#SolarOptions
+SolarRadiation: dist/solar.d.ts#SolarRadiation
 StreetAddress: dist/address.d.ts#StreetAddress
 StreetWords: dist/address.d.ts#StreetWords
 TILE_SIZE: dist/mercator.d.ts#TILE_SIZE
@@ -129,6 +146,7 @@ geoProcedures: dist/procedures.d.ts#geoProcedures
 geoRouteProcedure: dist/procedures.d.ts#geoRouteProcedure
 geoSend: dist/polite.d.ts#geoSend
 geoSoilAtPointProcedure: dist/procedures.d.ts#geoSoilAtPointProcedure
+geoSolarAtPointProcedure: dist/procedures.d.ts#geoSolarAtPointProcedure
 geoTransport: dist/polite.d.ts#geoTransport
 geocode: dist/geo.d.ts#geocode
 geohash: dist/geohash.d.ts#geohash
@@ -149,10 +167,13 @@ overpassQuery: dist/features.d.ts#overpassQuery
 parseStreetAddress: dist/address.d.ts#parseStreetAddress
 parseZctaGazetteer: dist/zcta.d.ts#parseZctaGazetteer
 project: dist/mercator.d.ts#project
+pvgisHasDatabase: dist/solar.d.ts#pvgisHasDatabase
 registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
 soilComponents: dist/soil.d.ts#soilComponents
 soilExchange: dist/soil.d.ts#soilExchange
 soilQuery: dist/soil.d.ts#soilQuery
+solarExchange: dist/solar.d.ts#solarExchange
+solarRadiation: dist/solar.d.ts#solarRadiation
 tilesFor: dist/mercator.d.ts#tilesFor
 townBox: dist/address.d.ts#townBox
 zctaGazetteerUrl: dist/zcta.d.ts#zctaGazetteerUrl
@@ -706,6 +727,9 @@ export declare const geoRouteProcedure: AnyProcedure;
 ### dist/procedures.d.ts#geoSoilAtPointProcedure
 export declare const geoSoilAtPointProcedure: AnyProcedure;
 
+### dist/procedures.d.ts#geoSolarAtPointProcedure
+export declare const geoSolarAtPointProcedure: AnyProcedure;
+
 ### dist/soil.d.ts#SEPTIC_RULE
 export declare const SEPTIC_RULE = "ENG - Septic Tank Absorption Fields";
 
@@ -746,6 +770,84 @@ export declare function soilExchange(lon: number, lat: number, userAgent: string
 
 ### dist/soil.d.ts#soilQuery
 export declare function soilQuery(lon: number, lat: number): string;
+
+### dist/solar.d.ts#PVGIS_API_URL
+export declare const PVGIS_API_URL = "https://re.jrc.ec.europa.eu/api";
+
+### dist/solar.d.ts#PVGIS_ATTRIBUTION
+export declare const PVGIS_ATTRIBUTION: string;
+
+### dist/solar.d.ts#PVGIS_DATABASES
+export declare const PVGIS_DATABASES: readonly PvgisDatabase[];
+
+### dist/solar.d.ts#PVGIS_DEFAULT_DATABASE
+export declare const PVGIS_DEFAULT_DATABASE: PvgisDatabase;
+
+### dist/solar.d.ts#PVGIS_DEFAULT_VERSION
+export declare const PVGIS_DEFAULT_VERSION: PvgisVersion;
+
+### dist/solar.d.ts#PVGIS_HOST
+export declare const PVGIS_HOST = "re.jrc.ec.europa.eu";
+
+### dist/solar.d.ts#PVGIS_VERSIONS
+export declare const PVGIS_VERSIONS: readonly PvgisVersion[];
+
+### dist/solar.d.ts#PvgisDatabase
+export type PvgisDatabase = "PVGIS-NSRDB" | "PVGIS-ERA5" | "PVGIS-SARAH3";
+
+### dist/solar.d.ts#PvgisVersion
+export type PvgisVersion = "5.2" | "5.3";
+
+### dist/solar.d.ts#SolarMonthMean
+export interface SolarMonthMean {
+    readonly month: number;
+    readonly horizontal: number;
+    readonly optimal: number;
+    readonly plane: number | null;
+}
+
+### dist/solar.d.ts#SolarMonthRow
+export interface SolarMonthRow {
+    readonly year: number;
+    readonly month: number;
+    readonly horizontal: number;
+    readonly optimal: number;
+    readonly plane: number | null;
+}
+
+### dist/solar.d.ts#SolarOptions
+export interface SolarOptions {
+    readonly version?: PvgisVersion | undefined;
+    readonly database?: PvgisDatabase | undefined;
+    readonly angle?: number | undefined;
+}
+
+### dist/solar.d.ts#SolarRadiation
+export interface SolarRadiation {
+    readonly database: string;
+    readonly years: {
+        readonly first: number;
+        readonly last: number;
+    };
+    readonly optimalAngle: number | null;
+    readonly planeAngle: number | null;
+    readonly rows: SolarMonthRow[];
+    readonly means: SolarMonthMean[];
+    readonly yearly: {
+        readonly horizontal: number;
+        readonly optimal: number;
+        readonly plane: number | null;
+    };
+}
+
+### dist/solar.d.ts#pvgisHasDatabase
+export declare function pvgisHasDatabase(version: PvgisVersion, database: PvgisDatabase): boolean;
+
+### dist/solar.d.ts#solarExchange
+export declare function solarExchange(lat: number, lon: number, userAgent: string, options?: SolarOptions, baseUrl?: string): Exchange;
+
+### dist/solar.d.ts#solarRadiation
+export declare function solarRadiation(answer: unknown, plane?: boolean): SolarRadiation;
 
 ### dist/tiles.d.ts#CachedTileOptions
 export interface CachedTileOptions {
@@ -945,6 +1047,28 @@ export interface GeoSoilAtPointOutput {
 
 ### dist/types.d.ts#GeoSoilAtPointOutputSchema
 export declare const GeoSoilAtPointOutputSchema: z.ZodType<GeoSoilAtPointOutput>;
+
+### dist/types.d.ts#GeoSolarAtPointInput
+export interface GeoSolarAtPointInput {
+    lat: number;
+    lon: number;
+    version?: PvgisVersion | undefined;
+    database?: PvgisDatabase | undefined;
+    angle?: number | undefined;
+    userAgent: string;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#GeoSolarAtPointInputSchema
+export declare const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput>;
+
+### dist/types.d.ts#GeoSolarAtPointOutput
+export interface GeoSolarAtPointOutput extends SolarRadiation {
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoSolarAtPointOutputSchema
+export declare const GeoSolarAtPointOutputSchema: z.ZodType<GeoSolarAtPointOutput>;
 
 ### dist/zcta.d.ts#FIRST_ZCTA_GAZETTEER_YEAR
 export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;

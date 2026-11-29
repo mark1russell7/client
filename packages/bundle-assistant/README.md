@@ -19,7 +19,7 @@ MCP_BUNDLES=@procedures/bundle-mcp,@procedures/bundle-assistant mark mcp
 | `ics.parse`, `ics.occurrences` | They read a calendar file and its repeated events. They are pure. |
 | `ics.write` | It writes a calendar file from events. It is pure. |
 | `mail.parse` | It reads the headers and the text of a message. It is pure. |
-| `geo.geocode`, `geo.route`, `geo.soilAtPoint` | They read one public service each. `geo.soilAtPoint` sends a POST that only reads, and only to Soil Data Access. |
+| `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.solarAtPoint` | They read one public service each. `geo.soilAtPoint` sends a POST that only reads, and only to Soil Data Access. |
 | `geo.distanceKm`, `geo.geohash` | They give the distance between two points and the geohash of a point. They are pure. |
 | `geo.distance` | It gives the same distance as `geo.distanceKm` with `radiusKm: 6371`. It is deprecated: use `geo.distanceKm`. |
 | `weather.forecast` | It reads one public service. |
