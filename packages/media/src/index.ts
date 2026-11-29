@@ -35,3 +35,15 @@ export {
 } from "./transfer.js";
 export { addRange, isByteRange, missingRanges, normalizeRanges, planChunks, rangeBytes, type ByteRange } from "./ranges.js";
 export { base64Size, decodeBase64, encodeBase64 } from "./base64.js";
+
+// The interface of the store of the procedures. The entry ./store has the store over a blob store of backup.
+export {
+  isMediaName,
+  MediaStoreError,
+  type MediaChunkResult,
+  type MediaFileStatus,
+  type MediaPutResult,
+  type MediaStatusResult,
+  type MediaStore,
+  type MediaStoreErrorCode,
+} from "./media-store.js";

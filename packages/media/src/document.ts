@@ -18,6 +18,7 @@
  */
 
 import { ok, err, type Result } from "@mark1russell7/optional";
+import { isRecord } from "@mark1russell7/optional/read";
 import { assertJson, formatPointer, lookup, parsePointer, type JsonValue } from "@procedures/json";
 import { base64Size, decodeBase64 } from "./base64.js";
 import { urlProtocol } from "./web.js";
@@ -124,10 +125,6 @@ const STATE_FIELDS: Readonly<Record<MediaState, readonly string[]>> = {
 
 const BASE_FIELDS = ["path", "type", "size", "sha256", "state"] as const;
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function isState(value: unknown): value is MediaState {
   return typeof value === "string" && (MEDIA_STATES as readonly string[]).includes(value);
 }
@@ -147,7 +144,7 @@ export function checkMediaDocument(value: unknown): Result<MediaDocument, readon
   const add = (tokens: readonly (string | number)[], code: MediaIssueCode, message: string): void => {
     issues.push({ at: formatPointer(tokens), code, message });
   };
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     add([], "NOT_OBJECT", "A media document is an object with the fields $media and $data");
     return err(issues);
   }
@@ -167,8 +164,8 @@ export function checkMediaDocument(value: unknown): Result<MediaDocument, readon
     }
   }
   const media = value["$media"];
-  if (Object.hasOwn(value, "$media") && !isObject(media)) add(["$media"], "NOT_OBJECT", "The field $media is an object: each file by its id");
-  if (isObject(media)) {
+  if (Object.hasOwn(value, "$media") && !isRecord(media)) add(["$media"], "NOT_OBJECT", "The field $media is an object: each file by its id");
+  if (isRecord(media)) {
     const owners = new Map<string, string>();
     for (const [id, entry] of Object.entries(media)) {
       checkEntry(id, entry, dataIsJson ? (data as JsonValue) : undefined, owners, add);
@@ -182,7 +179,7 @@ type Add = (tokens: readonly (string | number)[], code: MediaIssueCode, message:
 function checkEntry(id: string, entry: unknown, data: JsonValue | undefined, owners: Map<string, string>, add: Add): void {
   const at = ["$media", id];
   if (!isMediaId(id)) add(at, "BAD_ID", `The id ${shown(id)} is not a SHA-256 in 64 lowercase hex characters`);
-  if (!isObject(entry)) {
+  if (!isRecord(entry)) {
     add(at, "NOT_OBJECT", "An entry of $media is an object with path, type, size, sha256 and state");
     return;
   }

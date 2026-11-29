@@ -2032,12 +2032,21 @@ importers:
 
   packages/media:
     dependencies:
+      '@mark1russell7/backup':
+        specifier: ^0.1.0
+        version: 0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.0)(ws@8.23.0)(zod@4.6.7)
       '@mark1russell7/optional':
-        specifier: ^1.2.0
+        specifier: ^1.5.0
         version: 1.5.1
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.9
+        version: 0.2.9
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/fs':
+        specifier: workspace:*
+        version: link:../client-fs
       '@procedures/json':
         specifier: workspace:*
         version: link:../json
@@ -2048,6 +2057,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.0
         version: 2.1.4
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.5
       fast-check:
         specifier: ^4.10.2
         version: 4.10.2
@@ -3930,6 +3942,10 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
+  '@mark1russell7/backup@0.1.0':
+    resolution: {integrity: sha512-kxL9yM9CfOZHGJJQFNdCvVJSt1mBOfsiUlKqe34ho0EXCLmFxSJoxgX1a5sBYHmu5LeZc8adAxs/4+AqMa5lbg==}
+    engines: {node: '>=22'}
+
   '@mark1russell7/boundaries@0.3.2':
     resolution: {integrity: sha512-PlgXsF+iJ6EoOusW61gx5Om1Oq86xySyTeMgmxEon6MM4/Eyi2ylDhf5a2YiwoWfpYJqPQE9zWj6pCcXvezFtQ==}
     engines: {node: '>=22'}
@@ -3977,6 +3993,10 @@ packages:
 
   '@mark1russell7/files@0.0.6':
     resolution: {integrity: sha512-VLsy9pwIP1LuDEOkzVpUKU/SOTw+/d3F/IYjSp0Fj+Cqfl440Qs/ad5islvClQEKPNmiDp5Zs+VraNO2QQ/MkQ==}
+    engines: {node: '>=22'}
+
+  '@mark1russell7/files@0.0.8':
+    resolution: {integrity: sha512-buuW544CdVJxxWQUb3fsTC7SxgbxGR9z8yw+KofMWm8x8Rms4bT003bOpk95Ue8wzGvzQfp9vDhuJ/cbzzfaBw==}
     engines: {node: '>=22'}
 
   '@mark1russell7/geo@0.5.17':
@@ -6397,6 +6417,19 @@ packages:
       playwright-core:
         optional: true
 
+  polite-crawler@0.7.14:
+    resolution: {integrity: sha512-OI00DyKt/p1MAE3FCvW7xvB1hmqSLI3U03NHRKlYWKCnqSkgZxBi23ZFiNHnCsUAmY56sag4J7wXTrL75Tv9Kw==}
+    engines: {node: '>=22.19'}
+    hasBin: true
+    peerDependencies:
+      '@huggingface/transformers': ^3.0.0 || ^4.0.0
+      playwright-core: '>=1.40'
+    peerDependenciesMeta:
+      '@huggingface/transformers':
+        optional: true
+      playwright-core:
+        optional: true
+
   postcss@8.5.29:
     resolution: {integrity: sha512-49cGhUbXj8Qenv0iTMxA1cFBzxXoctpC9Ujd77t1WcbJIr6nF/eI7g/8MgxrYldFRuAXvja7xQRwavoW7kgrxQ==}
     engines: {node: ^10 || ^12 || >=14}
@@ -8252,6 +8285,25 @@ snapshots:
     dependencies:
       '@mark1russell7/conventions': 0.54.0
 
+  '@mark1russell7/backup@0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.0)(ws@8.23.0)(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/files': 0.0.8
+      '@mark1russell7/rigor-generators': 0.2.9
+      polite-crawler: 0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.0)(ws@8.23.0)(zod@4.6.7)
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@huggingface/transformers'
+      - '@napi-rs/canvas'
+      - '@opentelemetry/api'
+      - amqplib
+      - canvas
+      - ioredis
+      - mongodb
+      - pg
+      - playwright-core
+      - ws
+      - zod
+
   '@mark1russell7/boundaries@0.3.2(@swc/core@1.16.22)(dependency-cruiser@18.7.2)':
     optionalDependencies:
       '@swc/core': 1.16.22
@@ -8301,6 +8353,8 @@ snapshots:
 
   '@mark1russell7/files@0.0.6': {}
 
+  '@mark1russell7/files@0.0.8': {}
+
   '@mark1russell7/geo@0.5.17':
     dependencies:
       '@mark1russell7/optional': 1.5.1
@@ -8309,7 +8363,7 @@ snapshots:
   '@mark1russell7/layout-contract@0.11.3(zod@4.6.7)':
     dependencies:
       '@mark1russell7/predicates': 0.1.5
-      '@mark1russell7/rigor-generators': 0.2.0
+      '@mark1russell7/rigor-generators': 0.2.9
       '@mark1russell7/rigor-statistics': 0.2.19
       '@mark1russell7/strategy-space': 0.1.1
       '@mark1russell7/typeset': 0.7.1(zod@4.6.7)
@@ -8407,7 +8461,7 @@ snapshots:
 
   '@mark1russell7/rigor-statistics@0.2.19':
     dependencies:
-      '@mark1russell7/rigor-generators': 0.2.0
+      '@mark1russell7/rigor-generators': 0.2.9
 
   '@mark1russell7/rigor-statistics@0.2.35':
     dependencies:
@@ -8498,7 +8552,7 @@ snapshots:
 
   '@mark1russell7/strategy-space@0.1.1':
     dependencies:
-      '@mark1russell7/rigor-generators': 0.2.0
+      '@mark1russell7/rigor-generators': 0.2.9
       '@mark1russell7/rigor-statistics': 0.2.19
 
   '@mark1russell7/text@0.0.13': {}
@@ -8514,7 +8568,7 @@ snapshots:
   '@mark1russell7/typeset@0.7.1(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.11.3(zod@4.6.7)
-      '@mark1russell7/rigor-generators': 0.2.0
+      '@mark1russell7/rigor-generators': 0.2.9
     transitivePeerDependencies:
       - zod
 
@@ -10649,6 +10703,28 @@ snapshots:
       playwright-core: 1.65.0
 
   polite-crawler@0.7.10(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.0)(ws@8.23.0)(zod@4.6.7):
+    dependencies:
+      '@mark1russell7/service': 0.8.20(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.0)(zod@4.6.7)
+      '@mark1russell7/sqlite': 0.3.12
+      '@mozilla/readability': 0.6.0
+      linkedom: 0.18.15
+      undici: 8.13.0
+      unpdf: 1.9.1
+    optionalDependencies:
+      playwright-core: 1.65.0
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@napi-rs/canvas'
+      - '@opentelemetry/api'
+      - amqplib
+      - canvas
+      - ioredis
+      - mongodb
+      - pg
+      - ws
+      - zod
+
+  polite-crawler@0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.0)(ws@8.23.0)(zod@4.6.7):
     dependencies:
       '@mark1russell7/service': 0.8.20(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.0)(zod@4.6.7)
       '@mark1russell7/sqlite': 0.3.12
