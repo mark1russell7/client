@@ -7,7 +7,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
-import { arch, cpus, platform, totalmem } from "node:os";
+import { arch, availableParallelism, cpus, platform, totalmem } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { measureBandwidth, nodeLanes } from "@mark1russell7/rigor-bench/bandwidth/node";
@@ -38,6 +38,12 @@ function required(name: keyof typeof values): string {
   return value;
 }
 
+/** This function gives the name of a CPU, or undefined for an empty name or the name "unknown". */
+function knownCpu(name: string | undefined): string | undefined {
+  const text = name?.trim() ?? "";
+  return text === "" || text.toLowerCase() === "unknown" ? undefined : text;
+}
+
 /** This function reads a list of positive whole numbers, for example "1,2,4". */
 function counts(name: string, text: string): number[] {
   const items = text.split(",").map((item) => Number(item.trim()));
@@ -48,7 +54,13 @@ function counts(name: string, text: string): number[] {
 const bench = required("bench");
 const model = required("model");
 const out = required("out");
-const threads = counts("threads", values.threads ?? "");
+// More threads than processors measures the wait of the scheduler, not the speed: 4 threads on 3 processors gave 1 token per second.
+const processors = availableParallelism();
+const asked = counts("threads", values.threads ?? "");
+const threads = asked.filter((count) => count <= processors);
+const skipped = asked.filter((count) => count > processors);
+if (threads.length === 0) throw new Error(`speed-run: each count of threads in --threads is more than the ${processors} processors`);
+if (skipped.length > 0) console.warn(`speed-run: the computer has ${processors} processors, so the run skips the counts of threads ${skipped.join(", ")}`);
 const [prompt, gen, repeats] = (["prompt", "gen", "repeats"] as const).map((name) => counts(name, values[name] ?? "")[0] as number);
 
 // The probe runs first, while no other process of the job uses the memory bus.
@@ -66,7 +78,10 @@ const record = {
   runner: values.runner ?? "",
   os: platform(),
   arch: arch(),
-  cpu: cpus()[0]?.model.trim() ?? "",
+  // Node gives "unknown" for some ARM processors on Linux. Then the record uses the CPU name of llama-bench.
+  cpu: knownCpu(cpus()[0]?.model) ?? knownCpu(tests[0]?.cpu) ?? "",
+  processors,
+  skippedThreads: skipped,
   cores: cpus().length,
   memoryBytes: totalmem(),
   model: { id: required("model-id"), fileBytes: statSync(model).size },
