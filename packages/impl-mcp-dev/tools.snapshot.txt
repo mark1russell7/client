@@ -86,6 +86,11 @@ program.check
 program.compile
 program.diagram
 program.explain
+sink.errors
+sink.services
+sink.slowest
+sink.stats
+sink.trace
 sqlite.addMissingColumns
 sqlite.checkIntegrity
 sqlite.checkpoint

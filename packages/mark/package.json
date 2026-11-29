@@ -130,6 +130,7 @@
     "@procedures/restic": "workspace:*",
     "@procedures/s3": "workspace:*",
     "@procedures/schedule": "workspace:*",
+    "@procedures/sink": "workspace:*",
     "@procedures/snapshot": "workspace:*",
     "@procedures/splay": "workspace:*",
     "@procedures/sqlite": "workspace:*",

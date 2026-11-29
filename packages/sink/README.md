@@ -1,0 +1,80 @@
+# @procedures/sink
+
+[![npm](https://img.shields.io/npm/v/@procedures/sink?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/sink)
+
+The HTTP queries of the OTLP sink `@mark1russell7/otel-sink` as procedures. The sink keeps spans, logs and metric points on one computer. It listens on `http://127.0.0.1:4328`. These procedures read it, and they change nothing.
+
+## Install
+
+```bash
+pnpm add @procedures/sink @procedures/client
+```
+
+A host registers the procedures with `createRegistry(sinkModule)`, or with `import "@procedures/sink/register"` for the global registry. The package root and `./module` register nothing.
+
+## Procedures
+
+Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idempotent: true`.
+
+| Procedure | Route | What it gives |
+| --- | --- | --- |
+| `sink.slowest` | `GET /api/slowest` | The slowest spans of a window, the slowest first. |
+| `sink.errors` | `GET /api/errors` | The failed spans and the error logs of a window, the newest first. |
+| `sink.services` | `GET /api/services` | The span count, the failed spans, the error rate and the slowest span of each service. |
+| `sink.trace` | `GET /api/trace/:id` | The spans and the logs of one trace, in the order of their times. |
+| `sink.stats` | `GET /api/stats` | The rows and bytes of each signal, the file size and the retention rules. |
+
+The window has three optional fields:
+
+- `since`: the start, in milliseconds since the epoch. The default is one hour ago.
+- `limit`: the most rows, from 1 to 1000. The default is 50.
+- `service`: only the rows of this service.
+
+Each procedure also takes `baseUrl` (the default is `http://127.0.0.1:4328`) and `timeoutMs` (the default is 10000).
+
+## Example
+
+```ts
+const { services } = await client.exec(["sink", "services"], { limit: 10 });
+const { spans, logs } = await client.exec(["sink", "trace"], { id: "0af7651916cd43dd8448eb211c80319c" });
+```
+
+From the command line:
+
+```bash
+mark sink slowest --limit 5 --service web
+mark sink trace 0af7651916cd43dd8448eb211c80319c
+```
+
+## A pure builder and a pure reader
+
+The HTTP call has two pure parts, and the fetch is a parameter:
+
+- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. It refuses a bad trace id, a bad window or a bad base URL with a `SinkInputError`, before any call.
+- `readSinkAnswer(route, status, text)` gives the typed body of an answer. A `400` with problems gives a `SinkQueryError`. Another status, a body that is not JSON, or a body of an unknown shape gives a `SinkAnswerError`.
+
+```ts
+import { readSinkAnswer, sinkRequest } from "@procedures/sink";
+
+const request = sinkRequest({ route: "slowest", window: { limit: 5 } });
+const answer = await fetch(request.url, { headers: request.headers });
+const { spans } = readSinkAnswer("slowest", answer.status, await answer.text());
+```
+
+## The host policy
+
+The request goes through `createHostFetch()` of `@procedures/http`. The default `fetch` lets a request go only to `127.0.0.1:4328`, `localhost:4328` and `[::1]:4328`, and to no public host. So a `baseUrl` cannot send a request to another server. The policy refuses it with the error `FORBIDDEN` and the reason `host-not-allowed`.
+
+A host with a sink on another address gives its own `fetch`:
+
+```ts
+import { createHostFetch } from "@procedures/http";
+import { createSinkModule } from "@procedures/sink/module";
+
+const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allow: ["10.0.0.5:4328"], publicHosts: false }) }));
+```
+
+## Errors
+
+- A sink that does not answer gives an error that names the base URL and the time limit.
+- An unknown route gives a `404`. The error tells you that the sink is older, or that another server is on the port.
