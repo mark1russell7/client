@@ -58,6 +58,11 @@ jobs:
             asset: macos-arm64.tar.gz
           - runner: windows-latest
             asset: win-cpu-x64.zip
+          # Two more kinds of device for the fit of the speed law: an Intel Mac and Windows on Arm.
+          - runner: macos-15-intel
+            asset: macos-x64.tar.gz
+          - runner: windows-11-arm
+            asset: win-cpu-arm64.zip
     defaults:
       run:
         shell: bash
