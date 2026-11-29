@@ -73,7 +73,8 @@
       "@procedures/algebra",
       "@procedures/optional",
       "@procedures/rational",
-      "@procedures/ocr"
+      "@procedures/ocr",
+      "@procedures/media"
     ]
   ],
   "linked": [],
