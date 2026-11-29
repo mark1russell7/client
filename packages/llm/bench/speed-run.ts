@@ -1,0 +1,85 @@
+/**
+ * The speed run of a local model on one computer: the memory bandwidth probe of rigor-bench, then `llama-bench` of llama.cpp.
+ * The workflow `llm-speed.yml` starts this script on each kind of runner. The script writes one record of the format `llm-speed-run/1`.
+ * The record holds the bandwidth at each count of threads and each test of `llama-bench`. A fit of the speed against the bandwidth uses it.
+ *
+ * node packages/llm/bench/speed-run.ts --bench <llama-bench> --model <file.gguf> --model-id <id> --tool "llama-bench b12843" --out <record.json>
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { arch, cpus, platform, totalmem } from "node:os";
+import { dirname } from "node:path";
+import { parseArgs } from "node:util";
+import { measureBandwidth, nodeLanes } from "@mark1russell7/rigor-bench/bandwidth/node";
+import { parseLlamaBench } from "@procedures/llm";
+
+/** The format of the record of one speed run. */
+const FORMAT = "llm-speed-run/1";
+
+const { values } = parseArgs({
+  options: {
+    bench: { type: "string" },
+    model: { type: "string" },
+    "model-id": { type: "string" },
+    tool: { type: "string" },
+    runner: { type: "string", default: process.env["RUNNER_LABEL"] ?? "" },
+    threads: { type: "string", default: "1,2,4" },
+    prompt: { type: "string", default: "512" },
+    gen: { type: "string", default: "128" },
+    repeats: { type: "string", default: "5" },
+    out: { type: "string" },
+  },
+});
+
+/** This function gives the value of a necessary option, or stops the script with a message. */
+function required(name: keyof typeof values): string {
+  const value = values[name];
+  if (typeof value !== "string" || value === "") throw new Error(`speed-run: the option --${name} is necessary`);
+  return value;
+}
+
+/** This function reads a list of positive whole numbers, for example "1,2,4". */
+function counts(name: string, text: string): number[] {
+  const items = text.split(",").map((item) => Number(item.trim()));
+  if (items.length === 0 || items.some((item) => !Number.isSafeInteger(item) || item < 1)) throw new Error(`speed-run: --${name} must be positive whole numbers with commas, not "${text}"`);
+  return items;
+}
+
+const bench = required("bench");
+const model = required("model");
+const out = required("out");
+const threads = counts("threads", values.threads ?? "");
+const [prompt, gen, repeats] = (["prompt", "gen", "repeats"] as const).map((name) => counts(name, values[name] ?? "")[0] as number);
+
+// The probe runs first, while no other process of the job uses the memory bus.
+const bandwidth = await measureBandwidth(nodeLanes(), { threads });
+
+// -ngl 0 keeps all layers on the CPU, also on a build with Metal or another GPU backend.
+const argv = ["-m", model, "-t", threads.join(","), "-p", String(prompt), "-n", String(gen), "-r", String(repeats), "-ngl", "0", "-o", "json"];
+const tests = parseLlamaBench(execFileSync(bench, argv, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] }));
+const decode = tests.filter((test) => test.promptTokens === 0 && test.genTokens > 0);
+if (decode.length === 0) throw new Error("speed-run: llama-bench gave no test of the answer (n_prompt 0)");
+
+const record = {
+  format: FORMAT,
+  date: new Date().toISOString().slice(0, 10),
+  runner: values.runner ?? "",
+  os: platform(),
+  arch: arch(),
+  cpu: cpus()[0]?.model.trim() ?? "",
+  cores: cpus().length,
+  memoryBytes: totalmem(),
+  model: { id: required("model-id"), fileBytes: statSync(model).size },
+  tool: required("tool"),
+  argv,
+  bandwidth,
+  tests,
+};
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
+
+const level = (count: number) => bandwidth.levels.find((item) => item.threads === count);
+for (const test of decode) {
+  const gbs = (level(test.threads)?.bytesPerSecond ?? Number.NaN) / 1e9;
+  console.log(`${record.runner} ${test.threads} threads: ${test.tokensPerSecond.toFixed(2)} tokens/s of the answer, ${gbs.toFixed(2)} GB/s of copy bandwidth`);
+}

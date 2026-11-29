@@ -1,0 +1,121 @@
+name: LLM speed run
+
+# The speed of a local model on the CPU of each kind of runner. Each job measures the copy bandwidth of the
+# memory with the probe of rigor-bench (entry ./bandwidth), then runs llama-bench of llama.cpp, and keeps one
+# record llm-speed-run/1 (packages/llm/bench/speed-run.ts). The speed of the answer of a small model follows the
+# memory bandwidth, so the records let a fit examine that law on different computers.
+#
+# The workflow only measures: only a dispatch starts it, and no ruleset needs its checks.
+# Each download has a SHA-256 check: the llama.cpp build against the digest that GitHub gives for the release
+# asset, and the model against the input sha256.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "The release tag of llama.cpp (ggml-org/llama.cpp)"
+        required: false
+        default: "b12843"
+      model_url:
+        description: "The URL of the GGUF file of the model"
+        required: false
+        default: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+      model_sha256:
+        description: "The SHA-256 of the GGUF file"
+        required: false
+        default: "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+      model_id:
+        description: "The id of the model in the records"
+        required: false
+        default: "qwen2.5-0.5b-instruct-q4_k_m"
+      threads:
+        description: "The counts of threads, with commas between them"
+        required: false
+        default: "1,2,4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-speed-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  speed:
+    name: Speed run on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    # One filtered install and build, a model of about 0.5 GB, then 3 thread counts x 5 repeats of 2 tests
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            asset: ubuntu-x64.tar.gz
+          - runner: ubuntu-24.04-arm
+            asset: ubuntu-arm64.tar.gz
+          - runner: macos-latest
+            asset: macos-arm64.tar.gz
+          - runner: windows-latest
+            asset: win-cpu-x64.zip
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install and build @procedures/llm
+        run: |
+          pnpm install --frozen-lockfile --filter "@procedures/llm..."
+          pnpm --filter "@procedures/llm..." run build
+      - name: Download and check llama.cpp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build || 'b12843' }}
+          ASSET: llama-${{ inputs.build || 'b12843' }}-bin-${{ matrix.asset }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/llama"
+          gh release download "$BUILD" -R ggml-org/llama.cpp -p "$ASSET" -D "$RUNNER_TEMP"
+          want=$(gh release view "$BUILD" -R ggml-org/llama.cpp --json assets -q ".assets[] | select(.name == \"$ASSET\") | .digest")
+          have="sha256:$(node -e "const c=require('node:crypto'),f=require('node:fs');process.stdout.write(c.createHash('sha256').update(f.readFileSync(process.argv[1])).digest('hex'))" "$RUNNER_TEMP/$ASSET")"
+          if [ -z "$want" ] || [ "$want" != "$have" ]; then echo "::error::$ASSET has $have, not the digest $want of the release"; exit 1; fi
+          case "$ASSET" in
+            *.zip) unzip -q "$RUNNER_TEMP/$ASSET" -d "$RUNNER_TEMP/llama" ;;
+            *) tar -xzf "$RUNNER_TEMP/$ASSET" -C "$RUNNER_TEMP/llama" ;;
+          esac
+          bench=$(find "$RUNNER_TEMP/llama" -type f \( -name llama-bench -o -name llama-bench.exe \) | head -n 1)
+          if [ -z "$bench" ]; then echo "::error::$ASSET has no llama-bench"; exit 1; fi
+          chmod +x "$bench"
+          echo "BENCH=$bench" >> "$GITHUB_ENV"
+      - name: Download and check the model
+        env:
+          MODEL_URL: ${{ inputs.model_url }}
+          MODEL_SHA256: ${{ inputs.model_sha256 }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/model.gguf" "$MODEL_URL"
+          have=$(node -e "const h=require('node:crypto').createHash('sha256');require('node:fs').createReadStream(process.argv[1]).on('data',(b)=>h.update(b)).on('end',()=>process.stdout.write(h.digest('hex')))" "$RUNNER_TEMP/model.gguf")
+          if [ "$have" != "$MODEL_SHA256" ]; then echo "::error::The model has the SHA-256 $have, not $MODEL_SHA256"; exit 1; fi
+      - name: The speed run
+        env:
+          RUNNER_LABEL: ${{ matrix.runner }}
+          MODEL_ID: ${{ inputs.model_id }}
+          THREADS: ${{ inputs.threads || '1,2,4' }}
+          TOOL: llama-bench ${{ inputs.build || 'b12843' }}
+        run: >-
+          node packages/llm/bench/speed-run.ts
+          --bench "$BENCH" --model "$RUNNER_TEMP/model.gguf" --model-id "$MODEL_ID"
+          --tool "$TOOL" --threads "$THREADS"
+          --out "$RUNNER_TEMP/speed/${{ matrix.runner }}.json"
+          | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: llm-speed-${{ matrix.runner }}
+          path: ${{ runner.temp }}/speed
+          if-no-files-found: ignore
+          retention-days: 90
