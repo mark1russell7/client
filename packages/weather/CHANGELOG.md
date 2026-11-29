@@ -1,5 +1,12 @@
 # @procedures/weather
 
+## 0.68.17
+
+### Patch Changes
+
+- @procedures/client@0.68.17
+  - @procedures/http@0.68.17
+
 ## 0.68.16
 
 ### Patch Changes
