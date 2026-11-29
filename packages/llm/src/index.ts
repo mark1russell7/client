@@ -17,6 +17,8 @@ export {
   type LlmSettings,
 } from "./anthropic.js";
 export { LlmError, type LlmErrorCode, type LlmErrorOptions } from "./errors.js";
+// The output of llama-bench of llama.cpp, for the speed of a local model
+export { type LlamaBenchTest, parseLlamaBench } from "./llama-bench.js";
 export { constrainedSchema, parseAnswer, UNSUPPORTED_KEYWORDS } from "./schema.js";
 // The retry of a request, the procedure tools
 export { DEFAULT_BACKOFF, DEFAULT_REQUEST_RETRIES, MAX_REQUEST_RETRIES, MAX_RETRY_AFTER_MS, retryAfterMs } from "./retry.js";
