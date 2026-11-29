@@ -1,5 +1,13 @@
 # @procedures/pdf
 
+## 0.68.16
+
+### Patch Changes
+
+- Updated dependencies [d3e6749]
+  - @procedures/browser@0.68.16
+  - @procedures/client@0.68.16
+
 ## 0.68.15
 
 ### Patch Changes
