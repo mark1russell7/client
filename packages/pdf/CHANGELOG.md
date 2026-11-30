@@ -1,5 +1,13 @@
 # @procedures/pdf
 
+## 0.68.19
+
+### Patch Changes
+
+- @procedures/browser@0.68.19
+  - @procedures/client@0.68.19
+  - @procedures/shell@0.68.19
+
 ## 0.68.18
 
 ### Patch Changes
