@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/geo 0.5.17, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/geo 0.5.27, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/geo",
-  "version": "0.5.17",
+  "version": "0.5.27",
   "entry": ".",
   "namespace": [
     "geo"
@@ -54,6 +54,18 @@ export const manifest: ExportsManifest = {
           "description": "The number of the vertices on the circle, an integer from 3 to `MAX_CIRCLE_VERTICES`. The default is `DEFAULT_CIRCLE_VERTICES`. More vertices give a polygon nearer to the circle."
         }
       }
+    },
+    "CompassPoint": {
+      "enum": [
+        "E",
+        "N",
+        "NE",
+        "NW",
+        "S",
+        "SE",
+        "SW",
+        "W"
+      ]
     },
     "Ellipsoid": {
       "type": "object",
@@ -735,6 +747,37 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "HeightPoint": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ]
+    },
+    "HorizonShadeOptions": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "A second horizon, for example the horizon of the ground only. A step at or below it does not count, so the share has only the shade of the first horizon above it. The default is no second horizon."
+        }
+      }
+    },
     "ImpliedOneway": {
       "type": "object",
       "properties": {
@@ -1194,6 +1237,45 @@ export const manifest: ExportsManifest = {
         "side"
       ]
     },
+    "PlaneFit": {
+      "type": "object",
+      "properties": {
+        "rmsMeters": {
+          "type": "number",
+          "description": "The root mean square of the residuals of the heights, in metres."
+        },
+        "east": {
+          "type": "number",
+          "description": "The rise to the east, in metres for each metre."
+        },
+        "north": {
+          "type": "number",
+          "description": "The rise to the north, in metres for each metre."
+        }
+      },
+      "required": [
+        "rmsMeters",
+        "east",
+        "north"
+      ]
+    },
+    "PlaneGradient": {
+      "type": "object",
+      "properties": {
+        "east": {
+          "type": "number",
+          "description": "The rise to the east, in metres for each metre."
+        },
+        "north": {
+          "type": "number",
+          "description": "The rise to the north, in metres for each metre."
+        }
+      },
+      "required": [
+        "east",
+        "north"
+      ]
+    },
     "PlanePoint": {
       "type": "object",
       "properties": {
@@ -1505,6 +1587,30 @@ export const manifest: ExportsManifest = {
       "required": [
         "max",
         "min"
+      ]
+    },
+    "RaySample": {
+      "type": "object",
+      "properties": {
+        "distanceMeters": {
+          "type": "number",
+          "description": "The horizontal distance from the eye, in metres. It is more than 0."
+        },
+        "heightMeters": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The height of the point, in metres above the datum of the eye."
+        }
+      },
+      "required": [
+        "distanceMeters",
+        "heightMeters"
       ]
     },
     "Region": {
@@ -1950,6 +2056,84 @@ export const manifest: ExportsManifest = {
         "u-turn"
       ]
     },
+    "Sight": {
+      "enum": [
+        "hidden",
+        "unknown",
+        "visible"
+      ]
+    },
+    "SightOptions": {
+      "type": "object",
+      "properties": {
+        "eyeHeightMeters": {
+          "type": "number",
+          "description": "The height of the eye above the ground, in metres. The default is 0."
+        },
+        "targetHeightMeters": {
+          "type": "number",
+          "description": "The height of the target above the ground, in metres. The default is 0."
+        },
+        "curvature": {
+          "type": "boolean",
+          "description": "When `true`, the curve of the Earth lifts the ground between the eye and the target. The default is `true`."
+        },
+        "refraction": {
+          "type": "number",
+          "description": "The coefficient of refraction of the air, a finite number. The default is `DEFAULT_REFRACTION`. 0 is no refraction."
+        },
+        "noData": {
+          "type": "number",
+          "description": "A value of the grid that is no value, in addition to `NaN` and `null`. The default is no such value."
+        },
+        "radiusMeters": {
+          "type": "number",
+          "description": "The radius of the sphere in metres, more than 0. The default is `EARTH_MEAN_RADIUS_METERS`."
+        },
+        "cover": {
+          "$ref": "#/$defs/ValueGrid",
+          "description": "The height of a cover above the ground in metres, on the axes of the grid, for example trees or buildings. The cover adds to the ground between the eye and the target. The eye and the target stay at their heights above the ground. The value `noData` is no value in this grid too. The default is no cover."
+        }
+      }
+    },
+    "SlopeAspect": {
+      "type": "object",
+      "properties": {
+        "slopePercent": {
+          "type": "number",
+          "description": "The slope, as the rise for each 100 m of horizontal distance."
+        },
+        "slopeDegrees": {
+          "type": "number",
+          "description": "The slope, in degrees from 0 to less than 90."
+        },
+        "aspectDegrees": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The azimuth down the slope, in degrees from 0 to less than 360 from the north. It is `null` for a flat plane."
+        }
+      },
+      "required": [
+        "slopePercent",
+        "slopeDegrees",
+        "aspectDegrees"
+      ]
+    },
+    "SlopeAspectOptions": {
+      "type": "object",
+      "properties": {
+        "flatPercent": {
+          "type": "number",
+          "description": "A slope of less than this percent is flat and has no aspect. The default is 0: only a slope of 0 is flat."
+        }
+      }
+    },
     "SnapOptions": {
       "type": "object",
       "properties": {
@@ -2041,6 +2225,15 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "SunPathOptions": {
+      "type": "object",
+      "properties": {
+        "stepMinutes": {
+          "type": "number",
+          "description": "The step between two times, in minutes from `MIN_SUN_STEP_MINUTES` to 720. The default is `DEFAULT_SUN_STEP_MINUTES`."
+        }
+      }
+    },
     "SunPosition": {
       "type": "object",
       "properties": {
@@ -2061,6 +2254,28 @@ export const manifest: ExportsManifest = {
         "declinationDeg",
         "rightAscensionDeg",
         "equationOfTimeMin"
+      ]
+    },
+    "SunStep": {
+      "type": "object",
+      "properties": {
+        "minutes": {
+          "type": "number",
+          "description": "The solar time of the step, in minutes from the solar noon. A step before the noon has a value less than 0."
+        },
+        "altitudeDeg": {
+          "type": "number",
+          "description": "The altitude of the center of the sun above the horizon, in degrees, with no refraction. It is more than 0."
+        },
+        "azimuthDeg": {
+          "type": "number",
+          "description": "The azimuth of the sun, in degrees from 0 to less than 360, from the north in the clockwise direction."
+        }
+      },
+      "required": [
+        "minutes",
+        "altitudeDeg",
+        "azimuthDeg"
       ]
     },
     "TravelMode": {
@@ -2189,6 +2404,48 @@ export const manifest: ExportsManifest = {
         "x",
         "y",
         "values"
+      ]
+    },
+    "Viewshed": {
+      "type": "object",
+      "properties": {
+        "sights": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sight"
+          },
+          "description": "The sight of each target, in the order of the targets. A target is `visible` when one or more eyes see it."
+        },
+        "visible": {
+          "type": "number",
+          "description": "The count of the targets that one or more eyes see."
+        },
+        "hidden": {
+          "type": "number",
+          "description": "The count of the targets that no eye sees, with a known height at each sample."
+        },
+        "unknown": {
+          "type": "number",
+          "description": "The count of the targets that no eye sees, with a missing height for one or more eyes."
+        },
+        "share": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The visible count divided by the count of the targets. It is `null` when there is no target."
+        }
+      },
+      "required": [
+        "sights",
+        "visible",
+        "hidden",
+        "unknown",
+        "share"
       ]
     },
     "WayAccess": {
@@ -2413,6 +2670,53 @@ export const manifest: ExportsManifest = {
           },
           {
             "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "beamRatio",
+      "path": [
+        "geo",
+        "beamRatio"
+      ],
+      "description": "This function gives the beam ratio of a plane for the steps of a day. The ratio is the direct sun on the plane divided by the direct sun on a horizontal plane.",
+      "params": [
+        "plane",
+        "steps"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plane": {
+            "$ref": "#/$defs/PlaneGradient",
+            "description": "The gradient of the plane"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SunStep"
+            },
+            "description": "The places of the sun, for example from `sunPath`"
+          }
+        },
+        "required": [
+          "plane",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
           }
         ]
       },
@@ -2706,6 +3010,37 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "compassPoint",
+      "path": [
+        "geo",
+        "compassPoint"
+      ],
+      "description": "This function gives the nearest point of the compass to an azimuth. A value at the middle between two points goes to the next point in the clockwise direction.",
+      "params": [
+        "azimuthDeg"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "azimuthDeg": {
+            "type": "number",
+            "description": "The azimuth, in degrees from the north in the clockwise direction. Each finite value is correct."
+          }
+        },
+        "required": [
+          "azimuthDeg"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/CompassPoint"
       },
       "effects": {
         "reads": [],
@@ -3504,6 +3839,199 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "groupsWithinKm",
+      "path": [
+        "geo",
+        "groupsWithinKm"
+      ],
+      "description": "This function puts the points in groups by a great-circle distance on a sphere. Two points are in one group when a chain of points joins them with a distance of `km` or less at each step.",
+      "params": [
+        "points",
+        "km",
+        "radiusKm"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LatLon"
+            },
+            "description": "The points."
+          },
+          "km": {
+            "type": "number",
+            "description": "The longest step of a chain in kilometres, 0 or more."
+          },
+          "radiusKm": {
+            "type": "number",
+            "description": "The radius of the sphere, more than 0. The default is `EARTH_MEAN_RADIUS_KM`."
+          }
+        },
+        "required": [
+          "points",
+          "km"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "horizonAngle",
+      "path": [
+        "geo",
+        "horizonAngle"
+      ],
+      "description": "This function gives the horizon of one ray: the highest angle from the eye to a point of the ray, in degrees.",
+      "params": [
+        "eyeHeightMeters",
+        "samples"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "eyeHeightMeters": {
+            "type": "number",
+            "description": "The height of the eye, in metres above the datum of the points"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RaySample"
+            },
+            "description": "The points of the ray"
+          }
+        },
+        "required": [
+          "eyeHeightMeters",
+          "samples"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "horizonAt",
+      "path": [
+        "geo",
+        "horizonAt"
+      ],
+      "description": "This function gives the angle of a horizon at an azimuth, with a linear step between the two nearest rays.",
+      "params": [
+        "angles",
+        "azimuthDeg"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "angles": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The angle of each ray, in degrees"
+          },
+          "azimuthDeg": {
+            "type": "number",
+            "description": "The azimuth, in degrees from the north. Each finite value is correct."
+          }
+        },
+        "required": [
+          "angles",
+          "azimuthDeg"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "horizonShade",
+      "path": [
+        "geo",
+        "horizonShade"
+      ],
+      "description": "This function gives the share of the direct sun of the steps that a horizon blocks, from 0 to 1.",
+      "params": [
+        "steps",
+        "horizon",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SunStep"
+            },
+            "description": "The places of the sun, for example from `sunPath`"
+          },
+          "horizon": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The angle of each ray, as `horizonAt` reads them"
+          },
+          "options": {
+            "$ref": "#/$defs/HorizonShadeOptions",
+            "description": "A second horizon below which a step does not count"
+          }
+        },
+        "required": [
+          "steps",
+          "horizon"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "initialBearing",
       "path": [
         "geo",
@@ -3765,6 +4293,54 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "lineOfSight",
+      "path": [
+        "geo",
+        "lineOfSight"
+      ],
+      "description": "This function gives the line of sight from an eye to a target over a grid of heights. The module documentation gives the rules.",
+      "params": [
+        "grid",
+        "eye",
+        "target",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "grid": {
+            "$ref": "#/$defs/ValueGrid",
+            "description": "The heights in metres, on a regular grid in longitude and latitude."
+          },
+          "eye": {
+            "$ref": "#/$defs/LatLon",
+            "description": "The point of the eye."
+          },
+          "target": {
+            "$ref": "#/$defs/LatLon",
+            "description": "The point of the target."
+          },
+          "options": {
+            "$ref": "#/$defs/SightOptions",
+            "description": "The heights above the ground, the curve of the Earth and the value of no data."
+          }
+        },
+        "required": [
+          "grid",
+          "eye",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Sight"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "locatePoint",
       "path": [
         "geo",
@@ -3985,6 +4561,47 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "planeFit",
+      "path": [
+        "geo",
+        "planeFit"
+      ],
+      "description": "This function gives the plane of least squares `z = a + east * x + north * y` through points, or `null`.",
+      "params": [
+        "points"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/HeightPoint"
+            },
+            "description": "The points, with `x` to the east and `y` to the north, in metres"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/$defs/PlaneFit"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -4496,6 +5113,42 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "slopeAspect",
+      "path": [
+        "geo",
+        "slopeAspect"
+      ],
+      "description": "This function gives the slope and the aspect of a plane. The aspect is the azimuth of the direction down the slope. For example, a plane that rises to the north has the aspect 180: it faces south.",
+      "params": [
+        "plane",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plane": {
+            "$ref": "#/$defs/PlaneGradient",
+            "description": "The gradient of the plane"
+          },
+          "options": {
+            "$ref": "#/$defs/SlopeAspectOptions",
+            "description": "The slope of a flat plane"
+          }
+        },
+        "required": [
+          "plane"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SlopeAspect"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "snapToRoad",
       "path": [
         "geo",
@@ -4577,6 +5230,51 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/SunDay"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sunPath",
+      "path": [
+        "geo",
+        "sunPath"
+      ],
+      "description": "This function gives the place of the sun at each step of the solar time on a day, when the sun is above the horizon.",
+      "params": [
+        "latitudeDeg",
+        "declinationDeg",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "latitudeDeg": {
+            "type": "number",
+            "description": "The latitude of the point, from -90 to 90"
+          },
+          "declinationDeg": {
+            "type": "number",
+            "description": "The declination of the sun, from -90 to 90"
+          },
+          "options": {
+            "$ref": "#/$defs/SunPathOptions",
+            "description": "The step between two times"
+          }
+        },
+        "required": [
+          "latitudeDeg",
+          "declinationDeg"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SunStep"
+        }
       },
       "effects": {
         "reads": [],
@@ -4754,6 +5452,60 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "viewshed",
+      "path": [
+        "geo",
+        "viewshed"
+      ],
+      "description": "This function gives the sight of each target from a set of eyes over a grid of heights. A target is `visible` when one or more eyes see it. With no eye, each target is `hidden`. The module documentation gives the rules.",
+      "params": [
+        "grid",
+        "eyes",
+        "targets",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "grid": {
+            "$ref": "#/$defs/ValueGrid",
+            "description": "The heights in metres, on a regular grid in longitude and latitude."
+          },
+          "eyes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LatLon"
+            },
+            "description": "The points of the eyes."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LatLon"
+            },
+            "description": "The points of the targets, for example the centers of the cells of an area."
+          },
+          "options": {
+            "$ref": "#/$defs/SightOptions",
+            "description": "The heights above the ground, the curve of the Earth and the value of no data."
+          }
+        },
+        "required": [
+          "grid",
+          "eyes",
+          "targets"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Viewshed"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "wayAccess",
       "path": [
         "geo",
@@ -4843,13 +5595,18 @@ export const manifest: ExportsManifest = {
       "name": "regionSimplifier",
       "reason": "output-not-json",
       "detail": "(toleranceKm: number) => Region[]"
+    },
+    {
+      "name": "simplifyRegionsSteps",
+      "reason": "output-not-json",
+      "detail": "Generator"
     }
   ],
   "others": {
     "classes": [
       "GeoError"
     ],
-    "values": 21,
-    "types": 60
+    "values": 26,
+    "types": 74
   }
 };
