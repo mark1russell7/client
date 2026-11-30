@@ -119,7 +119,8 @@ describe("the municipio totals of Puerto Rico", () => {
   });
 
   it("skips a blank line, and refuses a quoted field and a bad row", () => {
-    expect(parsePuertoRicoEstimates(`${TEXT.replace("\n", "\n\n")}`)).toHaveLength(2);
+    const lines = TEXT.split("\n");
+    expect(parsePuertoRicoEstimates([lines[0], "", ...lines.slice(1)].join("\n"))).toHaveLength(2);
     expect(() => parsePuertoRicoEstimates(`${TEXT}\n050,005,"Aguadilla, Municipio",7,1,1`)).toThrow(/line 6 .*quoted/i);
     expect(() => parsePuertoRicoEstimates(`${TEXT}\n050,5,Aguadilla Municipio,7,1,1`)).toThrow(/line 6 .*bad/i);
     expect(() => parsePuertoRicoEstimates(`${TEXT}\n050`)).toThrow(/line 6 .*bad year code/i);
