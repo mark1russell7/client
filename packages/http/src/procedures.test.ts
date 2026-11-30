@@ -782,6 +782,35 @@ describe("createHostFetch", () => {
     expect(seen.get("/json")?.method).toBe("HEAD");
   });
 
+  it("examines a URL with check, and sends no request", async () => {
+    const caught = (promise: Promise<unknown>): Promise<unknown> =>
+      promise.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    seen.delete("/json");
+    const strict = createHostFetch();
+    for (const url of [`${base}/json`, "http://10.0.0.5/x", "http://169.254.169.254/latest/meta-data/"]) {
+      expect(isHostNotAllowed(await caught(strict.check(url))), url).toBe(true);
+    }
+    const open = createHostFetch({ allow: ["127.0.0.1", "10.0.0.5"] });
+    await expect(open.check(`${base}/json`)).resolves.toBeUndefined();
+    await expect(open.check("http://10.0.0.5/x", { method: "HEAD" })).resolves.toBeUndefined();
+    // A POST goes only to a host of readOnlyPost
+    const post = await caught(open.check("http://10.0.0.5/x", { method: "POST" }));
+    expect(isHostNotAllowed(post)).toBe(true);
+    expect((post as Error).message).toContain("takes no POST");
+    await expect(createHostFetch({ allow: ["10.0.0.5"], readOnlyPost: ["10.0.0.5"] }).check("http://10.0.0.5/x", { method: "POST" })).resolves.toBeUndefined();
+    expect(seen.has("/json")).toBe(false);
+  });
+
+  it("gives no error from check for a fault that is not a refusal: the fetch gives it", async () => {
+    const hostFetch = createHostFetch({ resolve: async () => Promise.reject(Object.assign(new Error("no such name"), { code: "ENOTFOUND" })) });
+    await expect(hostFetch.check("http://missing.example.org/x")).resolves.toBeUndefined();
+    await expect(hostFetch.check("not a URL")).resolves.toBeUndefined();
+    await expect(hostFetch.check("ftp://example.org/x")).resolves.toBeUndefined();
+  });
+
   it("throws the reason of the signal of the caller, as fetch does", async () => {
     const hostFetch = createHostFetch({ allow: ["127.0.0.1"] });
     const error = await hostFetch(`${base}/hang`, { signal: AbortSignal.timeout(50) }).then(

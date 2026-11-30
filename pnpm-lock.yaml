@@ -1516,6 +1516,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.7
     devDependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.6
+        version: 0.9.12(zod@4.6.7)
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
@@ -3933,15 +3936,6 @@ packages:
 
   '@mark1russell7/algebra@0.9.6':
     resolution: {integrity: sha512-FJAmXgBQTbd99es9+D4s6iit/m2nDWR1KLl5BDQWPtiNsguWzMrjqL4vMi0VIl9YKf/wTbP6yb/4r9aPF4/gng==}
-    engines: {node: '>=22.19'}
-    peerDependencies:
-      zod: ^4.1.0
-    peerDependenciesMeta:
-      zod:
-        optional: true
-
-  '@mark1russell7/algebra@0.9.9':
-    resolution: {integrity: sha512-OV6ntCDh5eW9jbuwVixMjBv2OL8bTiVGm4f3TxqN4FlepfEd7hAoNLE03mvYYV7sdChL/pYz4HOOfEejgFwU3Q==}
     engines: {node: '>=22.19'}
     peerDependencies:
       zod: ^4.1.0
@@ -8300,20 +8294,13 @@ snapshots:
   '@mark1russell7/algebra@0.9.12(zod@4.6.7)':
     dependencies:
       '@mark1russell7/quantity': 0.5.3(zod@4.6.7)
-      '@mark1russell7/rigor-statistics': 0.2.19
+      '@mark1russell7/rigor-statistics': 0.2.35
     optionalDependencies:
       zod: 4.6.7
 
   '@mark1russell7/algebra@0.9.6(zod@4.6.7)':
     dependencies:
       '@mark1russell7/quantity': 0.4.1(zod@4.6.7)
-    optionalDependencies:
-      zod: 4.6.7
-
-  '@mark1russell7/algebra@0.9.9(zod@4.6.7)':
-    dependencies:
-      '@mark1russell7/quantity': 0.4.2(zod@4.6.7)
-      '@mark1russell7/rigor-statistics': 0.2.11
     optionalDependencies:
       zod: 4.6.7
 
@@ -8563,7 +8550,7 @@ snapshots:
 
   '@mark1russell7/service@0.11.0(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.7.5(@opentelemetry/sdk-node@0.301.2(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(supports-color@7.2.0)(vite@6.4.6(@types/node@22.20.5)(tsx@4.23.15)(yaml@2.9.1))(zone.js@0.16.3))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.0)(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/algebra': 0.9.9(zod@4.6.7)
+      '@mark1russell7/algebra': 0.9.12(zod@4.6.7)
       '@mark1russell7/collections': 0.11.3(zod@4.6.7)
       '@mark1russell7/files': 0.0.3
       '@mark1russell7/quantity': 0.4.2(zod@4.6.7)

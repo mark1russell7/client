@@ -107,6 +107,8 @@ const registry = createRegistry(createGeoModule({ fetch: createHostFetch({ allow
 
 A refusal is `FORBIDDEN` with the reason `host-not-allowed`. When the signal of the caller aborts, the function throws the reason of the signal, as `fetch` does.
 
+The member `check(url, { method })` of the fetch examines a URL with the same rules, and sends no request. It throws the refusal of the fetch, and nothing for a different fault. A caller with a pace starts it before the pace, so a refusal does not wait. `geoSend` of `@procedures/geo` does this.
+
 The response has `headers`, with names in lowercase. The option `method: "HEAD"` reads only the headers of a page, for example for `frameRefusal`:
 
 ```ts

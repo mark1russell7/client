@@ -230,6 +230,8 @@ The map data procedures send their requests through `polite-crawler/api`:
 - A 429, 502, 503 or 504 parks the host for its `Retry-After`, or for a backoff. A 401 or a 403 stops the host for one hour.
 - After a 429, 502, 503 or 504, the procedure sends the request again when the park ends. It sends a request at most `DEFAULT_ATTEMPTS` (3) times.
 - `geoPace()` gives the pace of the process. Give your own pace to `createGeoModule({ pace })` to share it with your other API clients.
+- `createGeoPace(clock)` makes a pace on a clock. The default is the real clock. A test gives a test clock.
+- A request that the host policy refuses takes no turn of the pace. Before the pace, `geoSend` starts `check` of the fetch, if the fetch has it. The fetch of `createHostFetch()` has it.
 - The pure parts have no network: `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage`, `ogcItemsUrl`, `ogcExchange`, `ogcPage` and `bboxParts`.
 
 The public Overpass servers ask for moderate use and a `User-Agent` that names your application, so `userAgent` is necessary. Give `baseUrl` to use your own Overpass server.

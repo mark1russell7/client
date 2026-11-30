@@ -154,6 +154,7 @@ censusMatches: dist/census.d.ts#censusMatches
 censusMatchesInZip: dist/census.d.ts#censusMatchesInZip
 countyEstimatesUrl: dist/population.d.ts#countyEstimatesUrl
 createGeoModule: dist/module.d.ts#createGeoModule
+createGeoPace: dist/polite.d.ts#createGeoPace
 createGeoProcedures: dist/procedures.d.ts#createGeoProcedures
 decodeGeohash: dist/geohash.d.ts#decodeGeohash
 drivingRoute: dist/geo.d.ts#drivingRoute
@@ -725,13 +726,17 @@ export declare const registerGeoProcedures: PackageDefinition["register"];
 export declare const DEFAULT_ATTEMPTS = 3;
 
 ### dist/polite.d.ts#GeoFetch
-export type GeoFetch = (url: string, init: {
+export type GeoFetch = ((url: string, init: {
     headers: Record<string, string>;
     signal: AbortSignal;
     redirect?: "manual";
     method?: "POST";
     body?: string;
-}) => Promise<GeoFetchResponse>;
+}) => Promise<GeoFetchResponse>) & {
+    readonly check?: ((url: string, init?: {
+        readonly method?: "GET" | "POST" | undefined;
+    }) => Promise<void>) | undefined;
+};
 
 ### dist/polite.d.ts#GeoFetchHeaders
 export type GeoFetchHeaders = {
@@ -771,6 +776,9 @@ export declare const TRANSIENT_STATUSES: ReadonlySet<number>;
 
 ### dist/polite.d.ts#answerJson
 export declare function answerJson(reply: Reply, source: string): unknown;
+
+### dist/polite.d.ts#createGeoPace
+export declare function createGeoPace(clock?: Clock): Pace;
 
 ### dist/polite.d.ts#fetchLikeOf
 export declare function fetchLikeOf(fetch: GeoFetch, readOnlyPost?: boolean): FetchLike;

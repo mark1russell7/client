@@ -60,13 +60,13 @@ describe("bundle-assistant", () => {
   it("sends the requests of its network procedures through the host policy, with mcpHostModules first", async () => {
     // The dev-tools server builds its registry so
     const host = createRegistry(...mcpHostModules, bundleAssistantModule);
-    // The map data calls of geo have different hosts. The pace of geo waits between two requests to one host, also after a refusal
+    // geo.arcgisFeatures and geo.ogcFeatures have one host: geo examines the host policy before its pace, so a refusal does not wait
     const calls: Array<[string, unknown]> = [
       ["geo.geocode", { query: "x", userAgent: "test/1.0", baseUrl: "http://127.0.0.1:8080" }],
       ["geo.route", { from: { lat: 0, lon: 0 }, to: { lat: 1, lon: 1 }, baseUrl: "http://169.254.169.254" }],
       ["geo.osmFeatures", { bbox: { west: 0, south: 0, east: 0.01, north: 0.01 }, selectors: [{ key: "amenity" }], userAgent: "test/1.0", baseUrl: "http://127.0.0.1:8080/api/interpreter" }],
       ["geo.arcgisFeatures", { layerUrl: "http://10.0.0.5/arcgis/rest/services/Zones/FeatureServer/0", bbox: { west: 0, south: 0, east: 0.01, north: 0.01 }, userAgent: "test/1.0" }],
-      ["geo.ogcFeatures", { itemsUrl: "http://10.0.0.6/collections/lakes/items", bbox: { west: 0, south: 0, east: 0.01, north: 0.01 }, userAgent: "test/1.0" }],
+      ["geo.ogcFeatures", { itemsUrl: "http://10.0.0.5/collections/lakes/items", bbox: { west: 0, south: 0, east: 0.01, north: 0.01 }, userAgent: "test/1.0" }],
       ["weather.forecast", { lat: 0, lon: 0, baseUrl: "http://10.0.0.5" }],
       ["ics.fetch", { url: "http://[::1]:5232/calendar.ics" }],
     ];
