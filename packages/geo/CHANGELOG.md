@@ -1,5 +1,24 @@
 # @procedures/geo
 
+## 0.68.19
+
+### Patch Changes
+
+- 8306cd2: `@procedures/geo` has two new exports for the Census Geocoder:
+  
+  - `censusMatchesInZip(matches, zip)` keeps only the matches whose matched address has the ZIP code of the input. The geocoder can match a similar street name in another town, far from the input address.
+  - `CENSUS_BENCHMARK_2020` is the benchmark of the address ranges of the 2020 Census. The current ranges do not hold some addresses that it holds.
+  
+  The version is a PATCH: before 1.0.0, a backward-compatible feature raises PATCH. No export changes.
+- 1cb0c3d: `imageSamplesExchange` has the new option `method`. The default is `GET`, as before. With `POST`, the points go in a form body, and the URL has no points.
+  
+  - Some image servers refuse a URL of more than approximately 2,048 characters. With a POST, one request to such a server holds more points, so the caller sends fewer requests to the host.
+  - The POST only reads. Give `readOnlyPost: true` to `geoSend`.
+  
+  The version is a PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new option is optional, and no export changes.
+- @procedures/client@0.68.19
+  - @procedures/compiler@0.68.19
+
 ## 0.68.18
 
 ### Patch Changes
