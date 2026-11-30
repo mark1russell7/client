@@ -60,6 +60,7 @@ assertMediaDocument: dist/document.d.ts#assertMediaDocument
 base64Size: dist/base64.d.ts#base64Size
 checkMediaDocument: dist/document.d.ts#checkMediaDocument
 createMediaModule: dist/module.d.ts#createMediaModule
+createOwnerToken: dist/media-store.d.ts#createOwnerToken
 decodeBase64: dist/base64.d.ts#decodeBase64
 embedMedia: dist/transfer.d.ts#embedMedia
 encodeBase64: dist/base64.d.ts#encodeBase64
@@ -68,6 +69,7 @@ isMediaId: dist/document.d.ts#isMediaId
 isMediaName: dist/media-store.d.ts#isMediaName
 isMediaType: dist/document.d.ts#isMediaType
 isMediaUrl: dist/document.d.ts#isMediaUrl
+isOwnerToken: dist/media-store.d.ts#isOwnerToken
 isStored: dist/transfer.d.ts#isStored
 linkMedia: dist/transfer.d.ts#linkMedia
 mediaIds: dist/transfer.d.ts#mediaIds
@@ -108,6 +110,7 @@ MediaUploadProgress: dist/upload.d.ts#MediaUploadProgress
 MediaUploadResult: dist/upload.d.ts#MediaUploadResult
 MediaUploadSignal: dist/upload.d.ts#MediaUploadSignal
 UploadMediaOptions: dist/upload.d.ts#UploadMediaOptions
+createOwnerToken: dist/media-store.d.ts#createOwnerToken
 isRetryableUploadError: dist/upload.d.ts#isRetryableUploadError
 uploadMedia: dist/upload.d.ts#uploadMedia
 
@@ -219,6 +222,7 @@ export interface MediaFileStatus {
 export interface MediaPutResult {
     readonly name: string;
     readonly missing: readonly string[];
+    readonly token?: string | undefined;
 }
 
 ### dist/media-store.d.ts#MediaReadResult
@@ -239,9 +243,9 @@ export interface MediaStatusResult {
 
 ### dist/media-store.d.ts#MediaStore
 export interface MediaStore {
-    putDocument(name: string, document: unknown): Promise<MediaPutResult>;
-    putChunk(id: string, offset: number, bytes: Uint8Array): Promise<MediaChunkResult>;
-    status(name: string): Promise<MediaStatusResult>;
+    putDocument(name: string, document: unknown, token?: string): Promise<MediaPutResult>;
+    putChunk(id: string, offset: number, bytes: Uint8Array, token?: string): Promise<MediaChunkResult>;
+    status(name: string, token?: string): Promise<MediaStatusResult>;
     read?(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
 }
 
@@ -256,7 +260,8 @@ export declare class MediaStoreError extends Error {
 
 ### dist/media-store.d.ts#MediaStoreErrorCode
 export type MediaStoreErrorCode =
-"NO_DOCUMENT"
+"NOT_OWNER"
+ | "NO_DOCUMENT"
  | "NO_UPLOAD"
  | "BAD_DOCUMENT"
  | "BAD_HASH"
@@ -271,8 +276,14 @@ export interface ReadableMediaStore extends MediaStore {
     read(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
 }
 
+### dist/media-store.d.ts#createOwnerToken
+export declare function createOwnerToken(): string;
+
 ### dist/media-store.d.ts#isMediaName
 export declare function isMediaName(text: unknown): text is string;
+
+### dist/media-store.d.ts#isOwnerToken
+export declare function isOwnerToken(text: unknown): text is string;
 
 ### dist/module.d.ts#MediaModuleOptions
 export interface MediaModuleOptions {
@@ -377,6 +388,7 @@ export interface MediaChunkInput {
     id: string;
     offset: number;
     base64: string;
+    token?: string | undefined;
 }
 
 ### dist/types.d.ts#MediaChunkInputSchema
@@ -407,6 +419,7 @@ export interface MediaDocumentShape {
 export interface MediaPutInput {
     name: string;
     document: unknown;
+    token?: string | undefined;
 }
 
 ### dist/types.d.ts#MediaPutInputSchema
@@ -416,6 +429,7 @@ export declare const MediaPutInputSchema: z.ZodType<MediaPutInput>;
 export interface MediaPutOutput {
     name: string;
     missing: string[];
+    token?: string | undefined;
 }
 
 ### dist/types.d.ts#MediaPutOutputSchema
@@ -459,6 +473,7 @@ export interface MediaStatusFile {
 ### dist/types.d.ts#MediaStatusInput
 export interface MediaStatusInput {
     name: string;
+    token?: string | undefined;
 }
 
 ### dist/types.d.ts#MediaStatusInputSchema
@@ -478,6 +493,7 @@ export declare const MediaStatusOutputSchema: z.ZodType<MediaStatusOutput>;
 ### dist/types.d.ts#MediaWantInput
 export interface MediaWantInput {
     name: string;
+    token?: string | undefined;
 }
 
 ### dist/types.d.ts#MediaWantInputSchema
@@ -539,6 +555,7 @@ export interface MediaUploadResult {
     readonly files: readonly string[];
     readonly sentBytes: number;
     readonly retries: number;
+    readonly token: string;
 }
 
 ### dist/upload.d.ts#MediaUploadSignal
@@ -565,6 +582,7 @@ export interface UploadMediaOptions {
     readonly signal?: MediaUploadSignal | undefined;
     readonly onProgress?: ((progress: MediaUploadProgress) => void) | undefined;
     readonly retryable?: ((error: unknown) => boolean) | undefined;
+    readonly token?: string | undefined;
 }
 
 ### dist/upload.d.ts#isRetryableUploadError

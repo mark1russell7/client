@@ -4,10 +4,13 @@
  * The helper has no transport. The caller gives a function that calls a procedure, for example over the HTTP or the
  * WebSocket client of `@procedures/client`. The steps:
  *
- * 1. `media.put` keeps the document at once, and gives the ids of the missing files.
+ * 1. `media.put` keeps the document at once, and gives the ids of the missing files and the owner token.
  * 2. `media.status` gives the ranges that the store has, so a new upload after a crash sends only the other bytes.
  * 3. `media.chunk` sends each missing range. Several files go in parallel, and the chunks of one file go in order.
  * 4. After a cut, the helper waits for a backoff, reads `media.status` again and sends only the missing ranges.
+ *
+ * Each call after `media.put` sends the owner token. The helper makes the token before the put, so a new try of a put
+ * with a lost answer has the same token. To resume an upload in a new process, give the token of the first upload.
  *
  * A wrong SHA-256 (`BAD_HASH`) stops the upload with a `MediaUploadError`: the same bytes give the same hash again.
  */
@@ -16,9 +19,11 @@ import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { realClock, type Clock } from "@mark1russell7/service/clock";
 import { encodeBase64 } from "./base64.js";
 import type { MediaDocument } from "./document.js";
-import { MAX_READ_BYTES } from "./media-store.js";
+import { createOwnerToken, isOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { planChunks, type ByteRange } from "./ranges.js";
 import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
+
+export { createOwnerToken } from "./media-store.js";
 
 /** This function starts a procedure by its path with an input, and gives its output. It throws the error of the call. */
 export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
@@ -74,6 +79,11 @@ export interface UploadMediaOptions {
   readonly onProgress?: ((progress: MediaUploadProgress) => void) | undefined;
   /** This function tells if a new try of a failed call can succeed. The default is `isRetryableUploadError`. */
   readonly retryable?: ((error: unknown) => boolean) | undefined;
+  /**
+   * The owner token of the document. A new upload of the name in a new process gives the token of the first upload.
+   * The default is a new token of `createOwnerToken()`. Keep the token secret.
+   */
+  readonly token?: string | undefined;
 }
 
 /** The answer of `uploadMedia()`. */
@@ -85,6 +95,8 @@ export interface MediaUploadResult {
   readonly sentBytes: number;
   /** The number of new tries after a failed call. */
   readonly retries: number;
+  /** The owner token of the document. A later status or upload of the document needs it. */
+  readonly token: string;
 }
 
 /** The kinds of the faults of an upload. */
@@ -122,6 +134,7 @@ export const DEFAULT_UPLOAD_BACKOFF: Backoff = { base: 250, factor: 2, cap: 8000
 
 /** The codes of a refusal that a new try does not change. */
 const FINAL_CODES: ReadonlySet<string> = new Set([
+  "NOT_OWNER",
   "BAD_DOCUMENT",
   "SIZE_CONFLICT",
   "NO_DOCUMENT",
@@ -169,6 +182,8 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
   const clock = options.clock ?? realClock;
   const random = options.random ?? Math.random;
   const retryable = options.retryable ?? isRetryableUploadError;
+  if (options.token !== undefined && !isOwnerToken(options.token)) throw new RangeError("uploadMedia: token has 22 to 128 characters of A-Z a-z 0-9 _ -");
+  let token = options.token ?? createOwnerToken();
 
   let retries = 0;
   let sentBytes = 0;
@@ -220,11 +235,13 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
     }
   };
 
-  const status = (): Promise<MediaStatusOutput> => withTries(async () => (await call(["media", "status"], { name })) as MediaStatusOutput);
+  const status = (): Promise<MediaStatusOutput> => withTries(async () => (await call(["media", "status"], { name, token })) as MediaStatusOutput);
 
-  const put = await withTries(async () => (await call(["media", "put"], { name, document })) as MediaPutOutput);
+  const put = await withTries(async () => (await call(["media", "put"], { name, document, token })) as MediaPutOutput);
+  // A store without owners gives no token. Then the calls send the token of the helper, and the store ignores it.
+  token = put.token ?? token;
   const missing = [...put.missing];
-  if (missing.length === 0) return { name, files: missing, sentBytes, retries };
+  if (missing.length === 0) return { name, files: missing, sentBytes, retries, token };
 
   const files = new Map((await status()).files.map((file) => [file.id, file]));
 
@@ -249,7 +266,7 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
           if (bytes.length !== range.end - range.start) {
             throw new MediaUploadError("BAD_BYTES", `bytesOf gave ${bytes.length} bytes of the file ${id} for the range ${range.start} to ${range.end}`, { id });
           }
-          const answer = (await call(["media", "chunk"], { id, offset: range.start, base64: encodeBase64(bytes) })) as MediaChunkOutput;
+          const answer = (await call(["media", "chunk"], { id, offset: range.start, base64: encodeBase64(bytes), token })) as MediaChunkOutput;
           sentBytes += bytes.length;
           failures = 0;
           progress(id, size, answer.received, answer.state);
@@ -285,5 +302,5 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
   };
   await Promise.all(Array.from({ length: Math.min(parallel, missing.length) }, worker));
   if (fault !== undefined) throw fault.error;
-  return { name, files: missing, sentBytes, retries };
+  return { name, files: missing, sentBytes, retries, token };
 }

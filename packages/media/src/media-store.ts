@@ -7,6 +7,7 @@
 
 import type { MediaDocument, MediaState } from "./document.js";
 import type { ByteRange } from "./ranges.js";
+import { secureRandomBytes } from "./web.js";
 
 const NAME = /^[A-Za-z0-9._+-]{1,200}$/;
 
@@ -39,6 +40,11 @@ export interface MediaPutResult {
   readonly name: string;
   /** The ids of the files whose bytes the store does not have, in sorted order. */
   readonly missing: readonly string[];
+  /**
+   * The owner token of the document. The calls that change or show the document need it. A store without owners
+   * gives no token.
+   */
+  readonly token?: string | undefined;
 }
 
 /** The answer of `putChunk`. */
@@ -76,17 +82,48 @@ export interface MediaReadResult {
   readonly bytes: Uint8Array;
 }
 
-/** The store of media documents and of the bytes of their files. */
+const TOKEN = /^[A-Za-z0-9_-]{22,128}$/;
+
+/**
+ * This function tells if a text has the form of an owner token: 22 to 128 characters of `[A-Za-z0-9_-]`. Thus a
+ * token has 128 bits or more of a random source. A hex text of 32 random bytes is a token.
+ */
+export function isOwnerToken(text: unknown): text is string {
+  return typeof text === "string" && TOKEN.test(text);
+}
+
+/**
+ * This function makes a new owner token: 32 bytes of the random source of the platform, in 64 hex characters. It
+ * operates in a browser and in Node.js. A client that resumes an upload in a new process makes the token first, and
+ * keeps it.
+ */
+export function createOwnerToken(): string {
+  let text = "";
+  for (const byte of secureRandomBytes(32)) text += byte.toString(16).padStart(2, "0");
+  return text;
+}
+
+/**
+ * The store of media documents and of the bytes of their files.
+ *
+ * The owner token binds each upload to its owner. The store keeps only the SHA-256 of a token. A document that a put
+ * gave to an owner needs the same token for each change and each status. A wrong or missing token gives `NOT_OWNER`,
+ * also for a name that the store does not have.
+ */
 export interface MediaStore {
   /**
-   * This method checks and keeps a document under its name, and gives the ids of the files that the store does not
-   * have. The document replaces a document with the same name.
+   * This method checks and keeps a document under its name. It gives the ids of the files that the store does not
+   * have, and the owner token. The document replaces a document with the same name. A document with an owner needs
+   * its token. For a name with no owner, the store takes the token of the caller or makes a new token.
    */
-  putDocument(name: string, document: unknown): Promise<MediaPutResult>;
-  /** This method keeps the bytes of one file at an offset. After the last byte, it checks the SHA-256 of the file. */
-  putChunk(id: string, offset: number, bytes: Uint8Array): Promise<MediaChunkResult>;
-  /** This method gives the document of the name with the state of each file in the store. */
-  status(name: string): Promise<MediaStatusResult>;
+  putDocument(name: string, document: unknown, token?: string): Promise<MediaPutResult>;
+  /**
+   * This method keeps the bytes of one file at an offset. After the last byte, it checks the SHA-256 of the file. The
+   * token is the owner token of a document that waits for the file.
+   */
+  putChunk(id: string, offset: number, bytes: Uint8Array, token?: string): Promise<MediaChunkResult>;
+  /** This method gives the document of the name with the state of each file in the store. A document with an owner needs its token. */
+  status(name: string, token?: string): Promise<MediaStatusResult>;
   /**
    * This method gives the bytes of a complete file from `offset` (default 0). Without `length`, it gives the bytes to
    * the end, at most `MAX_READ_BYTES`. A range past the end of the file is refused. A store without it has no
@@ -102,9 +139,20 @@ export interface ReadableMediaStore extends MediaStore {
 
 /** The kinds of the faults of a media store. */
 export type MediaStoreErrorCode =
-  /** The store has no document with the name. */
+  /**
+   * The token is not the owner token of the document, or of an upload of the file. The store also gives this code
+   * for a name or a file that it does not have. Thus the code does not tell if a name exists.
+   */
+  | "NOT_OWNER"
+  /**
+   * The store has no document with the name. The store of the entry `./store` does not give this code: it gives
+   * `NOT_OWNER`. A host with its own store can give it.
+   */
   | "NO_DOCUMENT"
-  /** No document of the store names the file, so the store does not know its size. */
+  /**
+   * No document of the store names the file, so the store does not know its size. The store of the entry `./store`
+   * does not give this code: it gives `NOT_OWNER`. A host with its own store can give it.
+   */
   | "NO_UPLOAD"
   /** The value is not a media document. The `issues` of the cause tell each problem. */
   | "BAD_DOCUMENT"

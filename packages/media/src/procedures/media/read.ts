@@ -11,7 +11,8 @@ import type { MediaReadInput, MediaReadOutput } from "../../types.js";
 /**
  * This function reads a range of a complete file. Without `length`, it gives the bytes to the end, at most 4 MiB. A
  * client reads a large file in many calls. A file that is not complete, an unknown id or a range past the end gives
- * a `MediaStoreError`.
+ * a `MediaStoreError`. The read needs no owner token: the host guards `media.read`, for example with the access rules
+ * of its documents.
  */
 export async function mediaRead(input: MediaReadInput, store: Pick<ReadableMediaStore, "read">): Promise<MediaReadOutput> {
   const result = await store.read(input.id, input.offset, input.length);
