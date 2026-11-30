@@ -1,5 +1,11 @@
 # @procedures/peer
 
+## 0.69.0
+
+### Patch Changes
+
+- @procedures/client@0.69.0
+
 ## 0.68.19
 
 ### Patch Changes
