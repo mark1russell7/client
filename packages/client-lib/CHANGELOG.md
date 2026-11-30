@@ -1,5 +1,16 @@
 # @procedures/lib
 
+## 0.69.0
+
+### Patch Changes
+
+- @procedures/client@0.69.0
+  - @procedures/dag@0.69.0
+  - @procedures/fs@0.69.0
+  - @procedures/git@0.69.0
+  - @procedures/pnpm@0.69.0
+  - @procedures/shell@0.69.0
+
 ## 0.68.19
 
 ### Patch Changes
