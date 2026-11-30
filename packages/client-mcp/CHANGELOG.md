@@ -1,5 +1,12 @@
 # @procedures/mcp-server
 
+## 0.69.2
+
+### Patch Changes
+
+- @procedures/client@0.69.2
+  - @procedures/mcp@0.69.2
+
 ## 0.69.1
 
 ### Patch Changes

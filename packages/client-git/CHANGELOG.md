@@ -1,5 +1,13 @@
 # @procedures/git
 
+## 0.69.2
+
+### Patch Changes
+
+- @procedures/client@0.69.2
+  - @procedures/fs@0.69.2
+  - @procedures/shell@0.69.2
+
 ## 0.69.1
 
 ### Patch Changes

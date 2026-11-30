@@ -1,5 +1,16 @@
 # @procedures/geo
 
+## 0.69.2
+
+### Patch Changes
+
+- 75b5834: The test of the exemptions of `@procedures/geo` no longer pins the list of the names. Each function of `@mark1russell7/geo` with an output that is not JSON has an entry with its reason, and the procedures that give its JSON form. `simplifyRegionsSteps` of `@mark1russell7/geo` 0.5.18 and later gives a Generator, so it stays an exemption. `geo.simplifyRegions` gives the same result as JSON.
+  
+  The test of the host policy of `@procedures/bundle-assistant` sends `geo.ogcFeatures` and `geo.arcgisFeatures` to different hosts. The pace of `geo` waits approximately 4 seconds between two requests to one host, also after a refusal. With one host, the test was near its time limit of 5 seconds.
+- f1816df: The people of each US county and of each public forecast zone of the NWS, from public-domain files: the county and town totals of the Census Population Estimates, the zone-county file of the NWS and the Connecticut county crosswalk. The people of each county and zone by its UGC code, the key of the NWS alerts. Each row names its sources.
+- @procedures/client@0.69.2
+  - @procedures/compiler@0.69.2
+
 ## 0.69.1
 
 ### Patch Changes
