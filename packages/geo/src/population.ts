@@ -6,6 +6,7 @@
  * Then `oldCountyPeople` adds the people of the towns of each old county.
  * The functions are pure and use no network, so a browser bundle can use them.
  */
+import { usState } from "@mark1russell7/geo";
 
 /** A source of a population table, with its license. Each row of a table names its source by `id`. */
 export interface PopulationSource {
@@ -415,4 +416,53 @@ export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeo
   }
   if (rows.length === 0) throw new Error(`The municipio totals have no row for July 1, ${at}`);
   return rows;
+}
+
+/** The people of the area of one UGC code of the NWS: a county, for example `NMC031`, or a public forecast zone, for example `NMZ201`. */
+export interface UgcPeople {
+  readonly read: true;
+  readonly ugc: string;
+  readonly low: number;
+  readonly value: number;
+  readonly high: number;
+  readonly year: number;
+  /** `county` for a county, with one exact count. `equal-split` for a zone, as in `zonePeople`. */
+  readonly method: "county" | "equal-split";
+  readonly sources: readonly PopulationSourceId[];
+}
+
+/** No read of the people of a UGC code: a county of the zone has no row in the county table. */
+export interface NoUgcPeople {
+  readonly read: false;
+  readonly ugc: string;
+  readonly missing: readonly string[];
+}
+
+/**
+ * This function gives the people of each county and each public forecast zone, by its UGC code.
+ * An alert of the NWS names its areas by these codes. So a sum over the areas of the alerts needs no other table.
+ * A county gets the code of its state, `C` and its 3 digits.
+ *
+ * A county with a state code that `usState` does not know has no entry.
+ * A zone gets its value of `zonePeople`, with the code of its state, `Z` and its 3 digits.
+ * The errors are those of `zonePeople`.
+ */
+export function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople> {
+  const result = new Map<string, UgcPeople | NoUgcPeople>();
+  for (const [zone, people] of zonePeople(rows, counties)) {
+    const ugc = `${zone.slice(0, 2)}Z${zone.slice(2)}`;
+    result.set(
+      ugc,
+      people.read
+        ? { read: true, ugc, low: people.low, value: people.value, high: people.high, year: people.year, method: "equal-split", sources: people.sources }
+        : { read: false, ugc, missing: people.missing },
+    );
+  }
+  for (const county of counties) {
+    const state = usState(county.fips.slice(0, 2));
+    if (state === undefined) continue;
+    const ugc = `${state.usps}C${county.fips.slice(2)}`;
+    result.set(ugc, { read: true, ugc, low: county.people, value: county.people, high: county.people, year: county.year, method: "county", sources: county.sources });
+  }
+  return result;
 }

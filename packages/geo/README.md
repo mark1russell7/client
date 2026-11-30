@@ -278,6 +278,7 @@ const zone = zones.get("NM201"); // { read: true, low, value, high, year, counti
 - `zonePeople` gives the people of each zone as an interval. `low` is the people of the counties that touch only this zone. `high` is the people of all the counties that the zone touches.
 - `value` splits the people of each county into equal parts, one for each zone of the county. This split is an estimate. The people of a county are not spread equally over its zones.
 - A zone with a county that has no row gives a no read with the missing FIPS codes.
+- `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count.
 - The county totals have no row for Puerto Rico. `parsePuertoRicoEstimates` of `puertoRicoEstimatesUrl(2025)` gives its municipios, in the same form.
 - This package has no reader for the island areas (60, 66, 69 and 78) and the freely associated states (64, 68 and 70). Their zones give a no read.
 - Connecticut changed its 8 counties to 9 planning regions in 2022. The NWS file names the old counties, and the county totals name the regions.

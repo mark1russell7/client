@@ -10,6 +10,7 @@ import {
   POPULATION_SOURCES,
   puertoRicoEstimatesUrl,
   townEstimatesUrl,
+  ugcPeople,
   zoneCountyUrl,
   zonePeople,
   type CountyPeople,
@@ -155,5 +156,15 @@ describe("the people of each zone", () => {
     expect(() => oldCountyPeople(parseCountyChange(CROSSWALK), towns)).toThrow(/no row in the crosswalk/);
     expect(() => parseCountyChange("no rows")).toThrow(/no row/);
     expect(() => parseZoneCounty("NM|201|ABQ|x|NM2|y|35031")).toThrow(/line 1/i);
+  });
+});
+
+describe("the people of each UGC code", () => {
+  it("gives the counties and the zones by the codes of the alerts", () => {
+    const areas = ugcPeople(parseZoneCounty(ZONES), parseCountyEstimates(COUNTIES));
+    expect(areas.get("NMC031")).toEqual({ read: true, ugc: "NMC031", low: 70500, value: 70500, high: 70500, year: 2025, method: "county", sources: ["census.pep-county"] });
+    expect(areas.get("NMZ201")).toMatchObject({ read: true, ugc: "NMZ201", low: 121000, value: 156250, high: 191500, method: "equal-split" });
+    expect(areas.get("CTZ009")).toEqual({ read: false, ugc: "CTZ009", missing: ["09001"] });
+    expect(areas.has("NM201")).toBe(false);
   });
 });

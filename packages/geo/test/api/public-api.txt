@@ -86,6 +86,7 @@ MAX_URL_LENGTH: dist/features.d.ts#MAX_URL_LENGTH
 MapDataContext: dist/polite.d.ts#MapDataContext
 MapFeature: dist/address.d.ts#MapFeature
 NOMINATIM_URL: dist/geo.d.ts#NOMINATIM_URL
+NoUgcPeople: dist/population.d.ts#NoUgcPeople
 NoZonePeople: dist/population.d.ts#NoZonePeople
 OGC_RESERVED_PARAMS: dist/features.d.ts#OGC_RESERVED_PARAMS
 OSM_AREA_RULES: dist/features.d.ts#OSM_AREA_RULES
@@ -136,6 +137,7 @@ TILE_SIZE: dist/mercator.d.ts#TILE_SIZE
 TRANSIENT_STATUSES: dist/polite.d.ts#TRANSIENT_STATUSES
 TownPeople: dist/population.d.ts#TownPeople
 TownQuery: dist/address.d.ts#TownQuery
+UgcPeople: dist/population.d.ts#UgcPeople
 ViewTile: dist/mercator.d.ts#ViewTile
 ZCTA_GAZETTEER_ATTRIBUTION: dist/zcta.d.ts#ZCTA_GAZETTEER_ATTRIBUTION
 ZONE_COUNTY_FILE: dist/population.d.ts#ZONE_COUNTY_FILE
@@ -214,6 +216,7 @@ solarRadiation: dist/solar.d.ts#solarRadiation
 tilesFor: dist/mercator.d.ts#tilesFor
 townBox: dist/address.d.ts#townBox
 townEstimatesUrl: dist/population.d.ts#townEstimatesUrl
+ugcPeople: dist/population.d.ts#ugcPeople
 zctaGazetteerUrl: dist/zcta.d.ts#zctaGazetteerUrl
 zctaIndex: dist/zcta.d.ts#zctaIndex
 zip5: dist/zcta.d.ts#zip5
@@ -808,6 +811,13 @@ export interface CountyPeople {
     readonly sources: readonly PopulationSourceId[];
 }
 
+### dist/population.d.ts#NoUgcPeople
+export interface NoUgcPeople {
+    readonly read: false;
+    readonly ugc: string;
+    readonly missing: readonly string[];
+}
+
 ### dist/population.d.ts#NoZonePeople
 export interface NoZonePeople {
     readonly read: false;
@@ -882,6 +892,18 @@ export interface TownPeople {
     readonly year: number;
 }
 
+### dist/population.d.ts#UgcPeople
+export interface UgcPeople {
+    readonly read: true;
+    readonly ugc: string;
+    readonly low: number;
+    readonly value: number;
+    readonly high: number;
+    readonly year: number;
+    readonly method: "county" | "equal-split";
+    readonly sources: readonly PopulationSourceId[];
+}
+
 ### dist/population.d.ts#ZONE_COUNTY_FILE
 export declare const ZONE_COUNTY_FILE = "bp16ap26";
 
@@ -941,6 +963,9 @@ export declare function puertoRicoEstimatesUrl(vintage: number): string;
 
 ### dist/population.d.ts#townEstimatesUrl
 export declare function townEstimatesUrl(vintage: number, state: string): string;
+
+### dist/population.d.ts#ugcPeople
+export declare function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople>;
 
 ### dist/population.d.ts#zoneCountyUrl
 export declare function zoneCountyUrl(file?: string): string;
