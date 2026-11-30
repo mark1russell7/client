@@ -2,13 +2,18 @@ import { ringWinding, type Polygon, type Position } from "@mark1russell7/geo";
 import { describe, expect, it } from "vitest";
 import {
   MAX_URL_LENGTH,
+  OGC_RESERVED_PARAMS,
   OSM_ATTRIBUTION,
   arcgisExchange,
   arcgisPage,
   bboxParts,
   isArcgisLayerUrl,
+  isOgcItemsUrl,
   isOsmArea,
   joinRings,
+  ogcExchange,
+  ogcItemsUrl,
+  ogcPage,
   osmFeatures,
   overpassExchange,
   overpassQuery,
@@ -303,5 +308,114 @@ describe("arcgisPage", () => {
     expect(arcgisPage({ type: "FeatureCollection", features: [{ type: "Feature", id: { a: 1 }, geometry: null, properties: "none" }] }).features).toEqual([
       { type: "Feature", geometry: null, properties: null },
     ]);
+  });
+});
+
+describe("ogcItemsUrl", () => {
+  // A made-up server, and a box in Kansas.
+  const itemsUrl = "https://ogc.example.org/ogcapi/v0/collections/monitoring-locations/items";
+  const kansas = { west: -97.4, south: 38.8, east: -97.3, north: 38.9 };
+
+  it("asks for one page of the items in a box, with the filters and the properties", () => {
+    const url = new URL(
+      ogcItemsUrl({ itemsUrl, bbox: kansas, params: { f: "json", site_type_code: "SP" }, properties: ["id", "name"], datetime: "2024-01-01T00:00:00Z/..", limit: 500, offset: 1000 })
+    );
+    expect(url.origin + url.pathname).toBe(itemsUrl);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      f: "json",
+      site_type_code: "SP",
+      bbox: "-97.4,38.8,-97.3,38.9",
+      datetime: "2024-01-01T00:00:00Z/..",
+      properties: "id,name",
+      limit: "500",
+      offset: "1000",
+    });
+  });
+
+  it("gives a CQL2 filter with its language, and no box, no offset and no properties by default", () => {
+    const text = new URL(ogcItemsUrl({ itemsUrl, filter: "site_type_code = 'SP'", limit: 10 }));
+    expect(Object.fromEntries(text.searchParams)).toEqual({ filter: "site_type_code = 'SP'", "filter-lang": "cql2-text", limit: "10" });
+    const json = new URL(ogcItemsUrl({ itemsUrl, filter: '{"op":"=","args":[{"property":"a"},1]}', filterLang: "cql2-json", properties: [], limit: 10 }));
+    expect(json.searchParams.get("filter-lang")).toBe("cql2-json");
+    expect(json.searchParams.has("properties")).toBe(false);
+  });
+
+  it("keeps the parameters of the URL, and gives a box across the antimeridian as one box", () => {
+    const url = new URL(ogcItemsUrl({ itemsUrl: `${itemsUrl}/?api_key=k&limit=3`, bbox: { west: 179.9, south: 0, east: -179.9, north: 0.1 }, limit: 7 }));
+    expect(url.searchParams.get("api_key")).toBe("k");
+    expect(url.searchParams.get("limit")).toBe("7");
+    expect(url.searchParams.get("bbox")).toBe("179.9,0,-179.9,0.1");
+  });
+
+  it("tells the URL of the items of a collection", () => {
+    expect(isOgcItemsUrl(itemsUrl)).toBe(true);
+    expect(isOgcItemsUrl("http://localhost:5000/collections/lakes/items/")).toBe(true);
+    expect(isOgcItemsUrl("https://ogc.example.org/collections/lakes")).toBe(false);
+    expect(isOgcItemsUrl("https://ogc.example.org/collections//items")).toBe(false);
+    expect(isOgcItemsUrl("https://ogc.example.org/items")).toBe(false);
+    expect(isOgcItemsUrl(`${itemsUrl}#top`)).toBe(false);
+    expect(isOgcItemsUrl("ftp://ogc.example.org/collections/lakes/items")).toBe(false);
+    expect(isOgcItemsUrl("not a URL")).toBe(false);
+  });
+
+  it("refuses a URL that is not the items, a bad box, a reserved parameter, a bad page and a long URL", () => {
+    expect(() => ogcItemsUrl({ itemsUrl: "https://ogc.example.org/collections/lakes", limit: 1 })).toThrow(/not the URL of the items/);
+    expect(() => ogcItemsUrl({ itemsUrl, bbox: { ...kansas, south: 39 }, limit: 1 })).toThrow(/not on the map/);
+    for (const name of [...OGC_RESERVED_PARAMS, ""]) expect(() => ogcItemsUrl({ itemsUrl, params: { [name]: "1" }, limit: 1 })).toThrow(/not permitted/);
+    for (const limit of [0, 1.5, Number.NaN]) expect(() => ogcItemsUrl({ itemsUrl, limit })).toThrow(/limit/);
+    for (const offset of [-1, 0.5]) expect(() => ogcItemsUrl({ itemsUrl, limit: 1, offset })).toThrow(/offset/);
+    expect(() => ogcItemsUrl({ itemsUrl, filter: "a".repeat(MAX_URL_LENGTH), limit: 1 })).toThrow(new RegExp(`more than ${MAX_URL_LENGTH}`));
+  });
+});
+
+describe("ogcExchange", () => {
+  it("asks for GeoJSON with the User-Agent of the caller", () => {
+    const url = "https://ogc.example.org/collections/lakes/items?limit=10";
+    expect(ogcExchange(url, agent)).toEqual({ method: "GET", url, headers: { accept: "application/geo+json, application/json", "user-agent": agent }, body: null });
+  });
+
+  it("refuses a URL that is not HTTP and a long URL", () => {
+    expect(() => ogcExchange("file:///etc/hosts", agent)).toThrow(/not an HTTP/);
+    expect(() => ogcExchange("not a URL", agent)).toThrow(/not an HTTP/);
+    expect(() => ogcExchange(`https://ogc.example.org/?q=${"a".repeat(MAX_URL_LENGTH)}`, agent)).toThrow(/more than/);
+  });
+});
+
+describe("ogcPage", () => {
+  const pageUrl = "https://ogc.example.org/collections/lakes/items?limit=1";
+  const feature = { type: "Feature", id: "KS-1", geometry: { type: "Point", coordinates: [-97.35, 38.85] }, properties: { name: "A pond" } };
+  const collection = (links: unknown[], extra: Record<string, unknown> = {}) => ({ type: "FeatureCollection", features: [feature], links, ...extra });
+
+  it("gives the features, the next link and the counts", () => {
+    const next = { rel: "next", type: "application/geo+json", href: "https://ogc.example.org/collections/lakes/items?limit=1&offset=1" };
+    expect(ogcPage(collection([{ rel: "self", href: pageUrl }, next], { numberMatched: 2, numberReturned: 1 }))).toEqual({
+      features: [feature],
+      next: next.href,
+      more: true,
+      numberMatched: 2,
+      numberReturned: 1,
+    });
+    expect(ogcPage(collection([{ rel: "self", href: pageUrl }], { numberMatched: -1, numberReturned: 1.5 }))).toEqual({ features: [feature], next: null, more: false });
+    expect(ogcPage({ type: "FeatureCollection", features: [] })).toEqual({ features: [], next: null, more: false });
+  });
+
+  it("takes the next link to JSON before a link to HTML, and resolves a relative link on the page URL", () => {
+    const links = [
+      { rel: "next", type: "text/html", href: "https://ogc.example.org/collections/lakes/items?f=html&offset=1" },
+      { rel: "next", type: "application/json; charset=utf-8", href: "?offset=1&limit=1" },
+    ];
+    expect(ogcPage(collection(links), pageUrl).next).toBe("https://ogc.example.org/collections/lakes/items?offset=1&limit=1");
+    expect(ogcPage(collection([links[0], { rel: "next", type: 3, href: "x" }]), pageUrl).next).toBe(links[0]!.href);
+    expect(ogcPage(collection([{ rel: "next", href: "" }, { rel: "next" }, "link"])).next).toBeNull();
+    expect(() => ogcPage(collection([links[1]]))).toThrow(/relative and there is no page URL/);
+  });
+
+  it("refuses an exception of the server, an answer that is not a collection and a bad feature", () => {
+    expect(() => ogcPage({ code: "InvalidParameterValue", description: "Invalid bbox" })).toThrow(/refused the query: InvalidParameterValue Invalid bbox/);
+    expect(() => ogcPage({ code: "NotFound" })).toThrow(/refused the query: NotFound$/);
+    expect(() => ogcPage({ type: "Feature" })).toThrow(/not a GeoJSON feature collection/);
+    expect(() => ogcPage(null)).toThrow(/not a GeoJSON feature collection/);
+    expect(() => ogcPage({ type: "FeatureCollection", features: [{ type: "Point" }] })).toThrow(/not a GeoJSON feature/);
+    expect(() => ogcPage({ type: "FeatureCollection", features: [{ type: "Feature", geometry: 3 }] })).toThrow(/geometry/);
   });
 });

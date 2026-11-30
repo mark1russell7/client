@@ -13,7 +13,7 @@
  * These procedures are not tools:
  *
  * - `ics.fetch` fetches any URL, so a tool call can carry data out in the URL.
- * - `geo.arcgisFeatures` reads a layer of any host, for the same reason. `geo.osmFeatures` can give
+ * - `geo.arcgisFeatures` and `geo.ogcFeatures` read a layer of any host, for the same reason. `geo.osmFeatures` can give
  *   megabytes of features for one box, which is too large for a tool result.
  * - `geo.addressPoint` reads the Census Geocoder for scripts. `geo.geocode` already gives the point of an address to a tool call.
  * - `mail.headers` reads a private mailbox.
@@ -84,6 +84,7 @@ export const mcpExclude: readonly string[] = [
   "ics.fetch",
   "mail.headers",
   "geo.arcgisFeatures",
+  "geo.ogcFeatures",
   "geo.osmFeatures",
   "geo.addressPoint",
   ...geoManifest.procedures.map((procedure) => pathToKey(procedure.path)).filter((key) => !geoGeneratedTools.has(key)),

@@ -71,7 +71,7 @@ export const GeoGeohashOutputSchema: z.ZodType<GeoGeohashOutput> = z.object({
 
 
 // =============================================================================
-// geo.osmFeatures and geo.arcgisFeatures Types - the map data of a box
+// geo.osmFeatures, geo.arcgisFeatures and geo.ogcFeatures Types - the map data of a box
 // =============================================================================
 
 /** A box on the map, in degrees. When `west` is more than `east`, the box crosses the antimeridian. */
@@ -204,6 +204,54 @@ export const GeoArcgisFeaturesOutputSchema: z.ZodType<GeoArcgisFeaturesOutput> =
   collection: featureCollection,
   requests: z.number().int().describe("The number of requests to the layer"),
   truncated: z.boolean().describe("True when the layer has more features than maxFeatures, or when it stopped the pages"),
+});
+
+/** The input of `geo.ogcFeatures`: the items of a collection, a box, the filters, the properties and the limits. */
+export interface GeoOgcFeaturesInput {
+  itemsUrl: string;
+  bbox: GeoBox;
+  params?: Record<string, string> | undefined;
+  filter?: string | undefined;
+  filterLang?: "cql2-text" | "cql2-json" | undefined;
+  datetime?: string | undefined;
+  properties?: string[] | undefined;
+  userAgent: string;
+  pageSize?: number | undefined;
+  maxFeatures?: number | undefined;
+  timeoutMs?: number | undefined;
+}
+
+const ogcName = /^[A-Za-z0-9_.:-]+$/;
+
+export const GeoOgcFeaturesInputSchema: z.ZodType<GeoOgcFeaturesInput> = z.object({
+  itemsUrl: z.url().describe("The URL of the items of a collection, for example https://host/ogcapi/collections/streams/items"),
+  bbox: box,
+  params: z
+    .record(z.string().min(1).max(100).regex(ogcName), z.string().max(500).regex(noControl))
+    .refine((value) => Object.keys(value).length <= 30, "The params have more than 30 parameters")
+    .optional()
+    .describe("The other query parameters, for example a filter on a property: { site_type: \"spring\" }"),
+  filter: z.string().min(1).max(2000).regex(noControl).optional().describe("A CQL2 filter (OGC API Features Part 3). The server must support it"),
+  filterLang: z.enum(["cql2-text", "cql2-json"]).optional().describe("The language of the filter (default: cql2-text)"),
+  datetime: z.string().min(1).max(100).regex(noControl).optional().describe("The time or the interval of the query, for example 2024-01-01T00:00:00Z/.."),
+  properties: z.array(z.string().min(1).max(100).regex(ogcName)).max(100).optional().describe("The properties of each feature (default: each property)"),
+  userAgent,
+  pageSize: z.number().int().min(1).max(10_000).optional().describe("The largest number of features of one request (default: 1000). The server can give fewer"),
+  maxFeatures: z.number().int().min(1).max(100_000).optional().describe("The largest number of features of the output (default: 10000)"),
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of one request, in milliseconds (default: 30000)"),
+});
+
+/** The output of `geo.ogcFeatures`: the features, the number of requests, and if the limit stopped the pages. */
+export interface GeoOgcFeaturesOutput {
+  collection: GeoFeatureCollectionOutput;
+  requests: number;
+  truncated: boolean;
+}
+
+export const GeoOgcFeaturesOutputSchema: z.ZodType<GeoOgcFeaturesOutput> = z.object({
+  collection: featureCollection,
+  requests: z.number().int().describe("The number of requests to the server"),
+  truncated: z.boolean().describe("True when the collection has more features than maxFeatures, or when the pages do not end"),
 });
 
 /** The input of `geo.soilAtPoint`: a point, and the User-Agent of the request. */
