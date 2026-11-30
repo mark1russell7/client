@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 637 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 648 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -23,7 +23,7 @@
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
 - [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 70 procedure(s)
+- [`geo.*`](#geo) — 81 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -311,12 +311,14 @@
 | `geo.bboxIntersects` | This function gives `true` when the two closed boxes have a common point. Two boxes that touch on an edge have a common point. Two boxes that reach the same pole have the pole. |
 | `geo.bboxOfGeoJson` | This function gives the smallest bounding box of a GeoJSON object. It reads the coordinates, not the member `bbox`. |
 | `geo.bboxOfPoints` | This function gives the smallest bounding box of the points. A box crosses the antimeridian when that makes it narrower. For an empty array, the result is `undefined`. |
+| `geo.beamRatio` | This function gives the beam ratio of a plane for the steps of a day. The ratio is the direct sun on the plane divided by the direct sun on a horizontal plane. |
 | `geo.bufferKm` | This function gives the buffer of a GeoJSON geometry: the area within a distance in kilometres of the geometry, as a polygon for a map. The module documentation gives the rules and the guarantee of the tolerance. |
 | `geo.bufferMeters` | This function gives the buffer of a GeoJSON geometry: the area within a distance in metres of the geometry, as a polygon for a map. It uses the rules of `bufferKm`. |
 | `geo.centralAngleRadians` | This function gives the angle between two points at the center of the sphere, in radians from 0 to pi. It uses the haversine formula. The result is the same when the two points change places. |
 | `geo.circleKm` | This function gives a circle on the Earth as a polygon. The radius is a great-circle distance in kilometres. The module documentation gives the rules for the antimeridian and the poles. |
 | `geo.circleMeters` | This function gives a circle on the Earth as a polygon. The radius is a great-circle distance in metres. The module documentation gives the rules for the antimeridian and the poles. |
 | `geo.commonAreaSquareMeters` | This function gives the area of the part that all the Polygons and MultiPolygons have in common, on an ellipsoid, in square metres. An edge is a straight line in longitude and latitude, as RFC 7946 tells. The polygons can cross the antimeridian: a polygon moved by 360 degrees is the same area of the Earth. For one polygon, the result is its area. |
+| `geo.compassPoint` | This function gives the nearest point of the compass to an azimuth. A value at the middle between two points goes to the next point in the clockwise direction. |
 | `geo.decodeGeohash` | This function gives the cell of a geohash: its edges and its center. Upper case letters are correct. Each character must be an ASCII digit or an ASCII letter. |
 | `geo.densify` | This function gives a copy of a geometry with more positions on its edges. It divides each edge into equal parts, so that no part is longer than `maxStep` degrees of longitude or of latitude. Use it before a drawing on a globe. |
 | `geo.destinationKm` | This function gives the point at a distance from a start point, along the great circle with an initial bearing. The longitude of the result is normalized. A negative distance goes in the opposite direction. |
@@ -340,11 +342,16 @@
 | `geo.geohashNeighbor` | This function gives the neighbor of a cell in a direction, with the same precision. The longitude wraps at the antimeridian. Past a pole, the result is `undefined`. |
 | `geo.geohashNeighbors` | This function gives the eight neighbors of a cell. A neighbor past a pole is `undefined`. |
 | `geo.gridRegion` | This function gives the region of a grid where each value is at `level` or more. The module documentation gives the rules. A region with no point gives an empty `MultiPolygon`. |
+| `geo.groupsWithinKm` | This function puts the points in groups by a great-circle distance on a sphere. Two points are in one group when a chain of points joins them with a distance of `km` or less at each step. |
+| `geo.horizonAngle` | This function gives the horizon of one ray: the highest angle from the eye to a point of the ray, in degrees. |
+| `geo.horizonAt` | This function gives the angle of a horizon at an azimuth, with a linear step between the two nearest rays. |
+| `geo.horizonShade` | This function gives the share of the direct sun of the steps that a horizon blocks, from 0 to 1. |
 | `geo.initialBearing` | This function gives the initial bearing of the great circle from `from` to `to`, in degrees clockwise from north. The result is from 0 to less than 360. |
 | `geo.intermediatePoint` | This function gives the point at a part of the way along the great circle from `from` to `to`. A part of 0 gives the start, 0.5 gives the middle, and 1 gives the end. The longitude of the result is normalized. |
 | `geo.joinLines` | This function joins lines with a common end into longer lines, for example the ways of one street. Each input line goes into one result line, forward or reversed. |
 | `geo.latLon` | This function gives a point with a normalized longitude. |
 | `geo.lengthNearLines` | This function gives the length of the parts of a line that are within a distance of other lines. For example, the length of the edge of a parcel along a road (its frontage), or the length of a path along a river. |
+| `geo.lineOfSight` | This function gives the line of sight from an eye to a target over a grid of heights. The module documentation gives the rules. |
 | `geo.locatePoint` | This function gives the location of a point against a Polygon or a MultiPolygon: `inside`, `boundary` or `outside`. The rules are in the description of this module. A point on the boundary of one part and inside another part is `inside`. A closed polygon contains the point when the result is not `outside`. |
 | `geo.nearestNode` | This function gives the node of a road graph that is nearest to a point, with the distance from `distanceMeters`. Two nodes at the same distance give the first in the order of `graph.nodes`. |
 | `geo.nearestOnLine` | This function gives the nearest point of a line to a point: the distance, the distance along the line, and the side. For many points on one line, use `lineReference`. Its rules apply. |
@@ -352,6 +359,7 @@
 | `geo.ogcFeatures` | Give the items of an OGC API Features collection in a box as GeoJSON, for example the streams or the springs of a hydrography service |
 | `geo.osmFeatures` | Give the features of OpenStreetMap in a box as GeoJSON (the Overpass API), for example the shelters or the roads of a town |
 | `geo.overlapAreaSquareMeters` | This function gives the area of the overlap of two Polygons or MultiPolygons on an ellipsoid, in square metres. It is `commonAreaSquareMeters([a, b], ellipsoid)`. |
+| `geo.planeFit` | This function gives the plane of least squares `z = a + east * x + north * y` through points, or `null`. |
 | `geo.pointAlongLine` | This function gives the point at a distance along a line, moved by an offset to the left or to the right. For many points on one line, use `lineReference`. Its rules apply. |
 | `geo.polygonIntersectsBBox` | This function gives `true` when a closed polygon and a closed box have a common point. A box that crosses the antimeridian is two rectangles, one on each side. |
 | `geo.polygonsIntersect` | This function gives `true` when two closed polygons have a common point. Polygons that touch at one point intersect. A polygon in a hole of the other polygon does not intersect it, unless they touch. The rules are in the description of this module. The result is the same when `a` and `b` change places. |
@@ -363,15 +371,18 @@
 | `geo.routeSteps` | This function gives the steps of a route for a route on paper: a leg for each road, with its turn, and the arrival. |
 | `geo.simplifyLines` | This function simplifies lines, for example the roads of a map at a small scale, with the method of Douglas and Peucker. It gives one line for each line of the input, in the same direction. Each position of the result is a position of the input. |
 | `geo.simplifyRegions` | This function simplifies regions that share borders, for example the counties of a state, with the method of Douglas and Peucker. It gives one region for each region of the input, with the same type. |
+| `geo.slopeAspect` | This function gives the slope and the aspect of a plane. The aspect is the azimuth of the direction down the slope. For example, a plane that rises to the north has the aspect 180: it faces south. |
 | `geo.snapToRoad` | This function connects a point to a road graph. It gives the nearest node, or a new node at the nearest point of an edge. |
 | `geo.soilAtPoint` | Give the soil at a point from USDA Soil Data Access (SSURGO): the major components of the map unit, with the septic rating, the slope, the drainage and the hydric rating |
 | `geo.solarAtPoint` | Give the monthly solar irradiation at a point from PVGIS (kWh/m²): on a horizontal plane, on the optimal plane and on a plane at an angle, with the monthly means and the yearly total |
 | `geo.sunDay` | This function gives the sunrise, the solar noon and the sunset at a point on a date, or a polar day or night. |
+| `geo.sunPath` | This function gives the place of the sun at each step of the solar time on a day, when the sun is above the horizon. |
 | `geo.sunPosition` | This function gives the place of the sun at an instant, with the low-precision formulas of The Astronomical Almanac. |
 | `geo.toGeoJsonBBox` | This function gives the GeoJSON form `[west, south, east, north]` of a box. |
 | `geo.toPosition` | This function gives the GeoJSON position `[lon, lat]` of a point. |
 | `geo.toUnitVector` | This function gives the unit vector of a point, from the center of a sphere to the point. A drawing in 3D multiplies the vector by its radius. |
 | `geo.usState` | This function finds a state, the district or a territory by its FIPS code (`"06"`) or its postal code (`"CA"` or `"ca"`). |
+| `geo.viewshed` | This function gives the sight of each target from a set of eyes over a grid of heights. A target is `visible` when one or more eyes see it. With no eye, each target is `hidden`. The module documentation gives the rules. |
 | `geo.wayAccess` | This function gives the directions of a way for a travel mode, from the tags of the way. |
 
 ## gh
