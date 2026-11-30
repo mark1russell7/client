@@ -1,7 +1,181 @@
 /**
- * Type definitions of the procedures of this package
+ * The input and the output of the procedures of this package.
  *
- * mark procedure new adds the types of each new procedure here.
+ * The bytes of a chunk go as canonical base64 text, because each transport of the peer (HTTP, WebSocket, MCP) sends
+ * JSON. The store checks each document with `checkMediaDocument`, so the schema of a document here is only its shape.
  */
 
-export {};
+import * as z from "zod";
+import { isMediaId } from "./document.js";
+import { isMediaName } from "./media-store.js";
+
+/** The most bytes of one chunk: 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so a client sends 512 KiB or fewer. */
+export const MAX_CHUNK_BYTES: number = 4 * 1024 * 1024;
+
+/** The most characters of the base64 text of one chunk. */
+const MAX_CHUNK_BASE64 = 4 * Math.ceil(MAX_CHUNK_BYTES / 3);
+
+const nameSchema = z
+  .string()
+  .refine(isMediaName, { message: "A name of a document has 1 to 200 characters of A-Z a-z 0-9 . _ + -, and is not . or .." })
+  .describe("The name of the document in the store, for example note-2026-11-29");
+
+const idSchema = z
+  .string()
+  .refine(isMediaId, { message: "An id is a SHA-256 in 64 lowercase hex characters" })
+  .describe("The id of a file: the SHA-256 of its bytes, in 64 lowercase hex characters");
+
+const idsSchema = z.array(z.string()).describe("The ids of the files whose bytes the store does not have, in sorted order");
+
+const rangeSchema = z.object({
+  start: z.number().int().describe("The first byte"),
+  end: z.number().int().describe("The byte after the last byte"),
+});
+
+const rangesSchema = z.array(rangeSchema).describe("The ranges of the bytes that the store has, in their normal form");
+
+/** The shape of a media document. The store checks the rest. */
+export interface MediaDocumentShape {
+  $media: Record<string, unknown>;
+  $data: unknown;
+}
+
+const documentSchema: z.ZodType<MediaDocumentShape> = z.object({
+  $media: z.record(z.string(), z.unknown()).describe("The table of the files: each entry by its id"),
+  $data: z.unknown().describe("The record of the app"),
+});
+
+// =============================================================================
+// media.put: keep a document at once, and give the files that the store does not have
+// =============================================================================
+
+/** The input of `media.put`. */
+export interface MediaPutInput {
+  name: string;
+  document: unknown;
+}
+
+export const MediaPutInputSchema: z.ZodType<MediaPutInput> = z.object({
+  name: nameSchema,
+  document: z.unknown().describe("The media document: $media, the table of its files, and $data, the record of the app"),
+});
+
+/** The output of `media.put`. */
+export interface MediaPutOutput {
+  name: string;
+  missing: string[];
+}
+
+export const MediaPutOutputSchema: z.ZodType<MediaPutOutput> = z.object({
+  name: z.string().describe("The name of the document"),
+  missing: idsSchema,
+});
+
+// =============================================================================
+// media.want: the files of a document that the store does not have
+// =============================================================================
+
+/** The input of `media.want`. */
+export interface MediaWantInput {
+  name: string;
+}
+
+export const MediaWantInputSchema: z.ZodType<MediaWantInput> = z.object({ name: nameSchema });
+
+/** The output of `media.want`. */
+export interface MediaWantOutput {
+  name: string;
+  missing: string[];
+}
+
+export const MediaWantOutputSchema: z.ZodType<MediaWantOutput> = z.object({
+  name: z.string().describe("The name of the document"),
+  missing: idsSchema,
+});
+
+// =============================================================================
+// media.chunk: the bytes of one file at an offset
+// =============================================================================
+
+/** The input of `media.chunk`. */
+export interface MediaChunkInput {
+  id: string;
+  offset: number;
+  base64: string;
+}
+
+export const MediaChunkInputSchema: z.ZodType<MediaChunkInput> = z.object({
+  id: idSchema,
+  offset: z.number().int().min(0).describe("The position of the first byte of the chunk in the file"),
+  base64: z
+    .string()
+    .min(4)
+    .max(MAX_CHUNK_BASE64)
+    .describe("The bytes of the chunk, 1 byte to 4 MiB, as canonical base64 text (RFC 4648, with padding)"),
+});
+
+/** The output of `media.chunk`. */
+export interface MediaChunkOutput {
+  id: string;
+  size: number;
+  state: "partial" | "complete";
+  received: number;
+  ranges: { start: number; end: number }[];
+}
+
+export const MediaChunkOutputSchema: z.ZodType<MediaChunkOutput> = z.object({
+  id: z.string().describe("The id of the file"),
+  size: z.number().int().describe("The number of bytes of the file"),
+  state: z.enum(["partial", "complete"]).describe("partial while bytes are missing, complete after the check of the SHA-256"),
+  received: z.number().int().describe("The number of bytes that the store has"),
+  ranges: rangesSchema,
+});
+
+// =============================================================================
+// media.status: a document with the state of each file in the store
+// =============================================================================
+
+/** The input of `media.status`. */
+export interface MediaStatusInput {
+  name: string;
+}
+
+export const MediaStatusInputSchema: z.ZodType<MediaStatusInput> = z.object({ name: nameSchema });
+
+/** The state of one file in the output of `media.status`. */
+export interface MediaStatusFile {
+  id: string;
+  path: string;
+  type: string;
+  size: number;
+  state: "pending" | "partial" | "complete" | "embedded" | "linked";
+  received: number;
+  ranges: { start: number; end: number }[];
+}
+
+/** The output of `media.status`. */
+export interface MediaStatusOutput {
+  name: string;
+  document: MediaDocumentShape;
+  files: MediaStatusFile[];
+  missing: string[];
+}
+
+export const MediaStatusOutputSchema: z.ZodType<MediaStatusOutput> = z.object({
+  name: z.string().describe("The name of the document"),
+  document: documentSchema.describe("The document, with the state of each file from the store"),
+  files: z
+    .array(
+      z.object({
+        id: z.string().describe("The id of the file"),
+        path: z.string().describe("The JSON Pointer of the file in $data"),
+        type: z.string().describe("The media type of the file"),
+        size: z.number().int().describe("The number of bytes of the file"),
+        state: z.enum(["pending", "partial", "complete", "embedded", "linked"]).describe("The state of the file in the store"),
+        received: z.number().int().describe("The number of bytes that the store has"),
+        ranges: rangesSchema,
+      }),
+    )
+    .describe("Each file of the document, in the sorted order of the ids"),
+  missing: idsSchema,
+});

@@ -40,8 +40,37 @@ A small file can stay in the document (`embedMedia`), or it can be at a URL (`li
 
 `checkMediaDocument` examines an unknown value. It gives `ok(document)`, or `err(issues)` with each problem and its JSON Pointer. `assertMediaDocument` throws a `MediaDocumentError` instead.
 
+## The procedures
+
+A host gives a store to `createMediaModule()`. The entry `./store` makes a store over a blob store of `@mark1russell7/backup`.
+
+```ts
+import { blobStore, folderBytes } from "@mark1russell7/backup";
+import { createRegistry } from "@procedures/client";
+import { createMediaModule } from "@procedures/media";
+import { mediaStore } from "@procedures/media/store";
+
+const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(folderBytes(folder))) }));
+```
+
+| Procedure | Input | Output |
+| --- | --- | --- |
+| `media.put` | `name`, `document` | the ids of the files that the store does not have |
+| `media.want` | `name` | the ids of the files that the store does not have |
+| `media.chunk` | `id`, `offset`, `base64` | the state of the file: `partial` or `complete`, and its ranges |
+| `media.status` | `name` | the document with the state of each file, and the ranges of each file |
+
+- The store keeps the document at once. The state of each file comes from the store, not from the client.
+- Chunks go in parallel and in any order. A chunk that the store has changes nothing. A chunk that overlaps a part of the store is refused.
+- After a cut, the client gets the ranges from `media.status` and sends only the chunks of `planChunks(size, chunkSize, ranges)`.
+- After the last byte, the store checks the SHA-256 of the file. A wrong hash refuses the file, drops its bytes and makes it `pending` again.
+- A chunk has 1 byte to 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so send chunks of 512 KiB or fewer.
+- Each error of the store is a `MediaStoreError` with a code: `NO_DOCUMENT`, `NO_UPLOAD`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK` or `SIZE_CONFLICT`.
+- The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
+
 ## Limits of this version
 
-- The package has no hash. The caller gives the SHA-256 of each file.
-- The package has only pure functions. The procedures and the store of the files come in a later version.
-- The root entry has no Node.js import, so a browser can use it. The browser check of the repository holds this (`client.browser` in `package.json`).
+- The core has no hash. The caller gives the SHA-256 of each file. The store checks it.
+- Backup has no resumable write. Until it has one, the store keeps the parts of a file as refs, and gives them to `putChunks` after the check of the hash.
+- A lock in the process keeps the parallel chunks of one file. Two processes on one store do not share it.
+- The root entry and `./module` have no Node.js import, so a browser can use them. The browser check of the repository holds this (`client.browser` in `package.json`). Only `./store` imports backup.
