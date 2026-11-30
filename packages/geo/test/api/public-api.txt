@@ -19,8 +19,12 @@ CENSUS_BENCHMARK_2020: dist/census.d.ts#CENSUS_BENCHMARK_2020
 CENSUS_GEOCODER_ATTRIBUTION: dist/census.d.ts#CENSUS_GEOCODER_ATTRIBUTION
 CENSUS_GEOCODER_HOST: dist/census.d.ts#CENSUS_GEOCODER_HOST
 CENSUS_GEOCODER_URL: dist/census.d.ts#CENSUS_GEOCODER_URL
+COUNTY_ESTIMATE_VINTAGES: dist/population.d.ts#COUNTY_ESTIMATE_VINTAGES
+CT_CROSSWALK_URL: dist/population.d.ts#CT_CROSSWALK_URL
 CensusAddress: dist/census.d.ts#CensusAddress
 CensusMatch: dist/census.d.ts#CensusMatch
+CountyChange: dist/population.d.ts#CountyChange
+CountyPeople: dist/population.d.ts#CountyPeople
 DEFAULT_ATTEMPTS: dist/polite.d.ts#DEFAULT_ATTEMPTS
 DEFAULT_GEOHASH_PRECISION: dist/geohash.d.ts#DEFAULT_GEOHASH_PRECISION
 EARTH_RADIUS_KM: dist/distance.d.ts#EARTH_RADIUS_KM
@@ -82,6 +86,8 @@ MAX_URL_LENGTH: dist/features.d.ts#MAX_URL_LENGTH
 MapDataContext: dist/polite.d.ts#MapDataContext
 MapFeature: dist/address.d.ts#MapFeature
 NOMINATIM_URL: dist/geo.d.ts#NOMINATIM_URL
+NoUgcPeople: dist/population.d.ts#NoUgcPeople
+NoZonePeople: dist/population.d.ts#NoZonePeople
 OGC_RESERVED_PARAMS: dist/features.d.ts#OGC_RESERVED_PARAMS
 OSM_AREA_RULES: dist/features.d.ts#OSM_AREA_RULES
 OSM_ATTRIBUTION: dist/features.d.ts#OSM_ATTRIBUTION
@@ -96,6 +102,7 @@ OsmFeatures: dist/features.d.ts#OsmFeatures
 OsmFeaturesOptions: dist/features.d.ts#OsmFeaturesOptions
 OsmKind: dist/features.d.ts#OsmKind
 OsmSelector: dist/features.d.ts#OsmSelector
+POPULATION_SOURCES: dist/population.d.ts#POPULATION_SOURCES
 PVGIS_API_URL: dist/solar.d.ts#PVGIS_API_URL
 PVGIS_ATTRIBUTION: dist/solar.d.ts#PVGIS_ATTRIBUTION
 PVGIS_DATABASES: dist/solar.d.ts#PVGIS_DATABASES
@@ -106,6 +113,8 @@ PVGIS_VERSIONS: dist/solar.d.ts#PVGIS_VERSIONS
 ParseStreetAddressOptions: dist/address.d.ts#ParseStreetAddressOptions
 Pixel: dist/mercator.d.ts#Pixel
 Point: dist/geo.d.ts#Point
+PopulationSource: dist/population.d.ts#PopulationSource
+PopulationSourceId: dist/population.d.ts#PopulationSourceId
 PvgisDatabase: dist/solar.d.ts#PvgisDatabase
 PvgisVersion: dist/solar.d.ts#PvgisVersion
 RouteLine: dist/geo.d.ts#RouteLine
@@ -126,10 +135,16 @@ StreetAddress: dist/address.d.ts#StreetAddress
 StreetWords: dist/address.d.ts#StreetWords
 TILE_SIZE: dist/mercator.d.ts#TILE_SIZE
 TRANSIENT_STATUSES: dist/polite.d.ts#TRANSIENT_STATUSES
+TownPeople: dist/population.d.ts#TownPeople
 TownQuery: dist/address.d.ts#TownQuery
+UgcPeople: dist/population.d.ts#UgcPeople
 ViewTile: dist/mercator.d.ts#ViewTile
 ZCTA_GAZETTEER_ATTRIBUTION: dist/zcta.d.ts#ZCTA_GAZETTEER_ATTRIBUTION
+ZONE_COUNTY_FILE: dist/population.d.ts#ZONE_COUNTY_FILE
 ZctaCenter: dist/zcta.d.ts#ZctaCenter
+ZoneCounty: dist/population.d.ts#ZoneCounty
+ZoneCountyPart: dist/population.d.ts#ZoneCountyPart
+ZonePeople: dist/population.d.ts#ZonePeople
 answerJson: dist/polite.d.ts#answerJson
 arcgisExchange: dist/features.d.ts#arcgisExchange
 arcgisPage: dist/features.d.ts#arcgisPage
@@ -137,6 +152,7 @@ bboxParts: dist/features.d.ts#bboxParts
 censusAddressExchange: dist/census.d.ts#censusAddressExchange
 censusMatches: dist/census.d.ts#censusMatches
 censusMatchesInZip: dist/census.d.ts#censusMatchesInZip
+countyEstimatesUrl: dist/population.d.ts#countyEstimatesUrl
 createGeoModule: dist/module.d.ts#createGeoModule
 createGeoProcedures: dist/procedures.d.ts#createGeoProcedures
 decodeGeohash: dist/geohash.d.ts#decodeGeohash
@@ -177,12 +193,19 @@ normalizeStreet: dist/address.d.ts#normalizeStreet
 ogcExchange: dist/features.d.ts#ogcExchange
 ogcItemsUrl: dist/features.d.ts#ogcItemsUrl
 ogcPage: dist/features.d.ts#ogcPage
+oldCountyPeople: dist/population.d.ts#oldCountyPeople
 osmFeatures: dist/features.d.ts#osmFeatures
 overpassExchange: dist/features.d.ts#overpassExchange
 overpassQuery: dist/features.d.ts#overpassQuery
+parseCountyChange: dist/population.d.ts#parseCountyChange
+parseCountyEstimates: dist/population.d.ts#parseCountyEstimates
+parsePuertoRicoEstimates: dist/population.d.ts#parsePuertoRicoEstimates
 parseStreetAddress: dist/address.d.ts#parseStreetAddress
+parseTownEstimates: dist/population.d.ts#parseTownEstimates
 parseZctaGazetteer: dist/zcta.d.ts#parseZctaGazetteer
+parseZoneCounty: dist/population.d.ts#parseZoneCounty
 project: dist/mercator.d.ts#project
+puertoRicoEstimatesUrl: dist/population.d.ts#puertoRicoEstimatesUrl
 pvgisHasDatabase: dist/solar.d.ts#pvgisHasDatabase
 registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
 soilComponents: dist/soil.d.ts#soilComponents
@@ -192,10 +215,14 @@ solarExchange: dist/solar.d.ts#solarExchange
 solarRadiation: dist/solar.d.ts#solarRadiation
 tilesFor: dist/mercator.d.ts#tilesFor
 townBox: dist/address.d.ts#townBox
+townEstimatesUrl: dist/population.d.ts#townEstimatesUrl
+ugcPeople: dist/population.d.ts#ugcPeople
 zctaGazetteerUrl: dist/zcta.d.ts#zctaGazetteerUrl
 zctaIndex: dist/zcta.d.ts#zctaIndex
 zip5: dist/zcta.d.ts#zip5
 zipCenter: dist/zcta.d.ts#zipCenter
+zoneCountyUrl: dist/population.d.ts#zoneCountyUrl
+zonePeople: dist/population.d.ts#zonePeople
 
 ## ./module (dist/module.d.ts): names
 
@@ -756,6 +783,154 @@ export declare function geoSend(context: MapDataContext, request: GeoRequest): P
 
 ### dist/polite.d.ts#geoTransport
 export declare function geoTransport(fetch: GeoFetch, timeoutMs: number, readOnlyPost?: boolean): Transport;
+
+### dist/population.d.ts#COUNTY_ESTIMATE_VINTAGES
+export declare const COUNTY_ESTIMATE_VINTAGES: {
+    readonly first: 2021;
+    readonly last: 2029;
+};
+
+### dist/population.d.ts#CT_CROSSWALK_URL
+export declare const CT_CROSSWALK_URL = "https://www2.census.gov/geo/docs/reference/ct_change/ct_cou_to_cousub_crosswalk.txt";
+
+### dist/population.d.ts#CountyChange
+export interface CountyChange {
+    readonly old: string;
+    readonly oldName: string;
+    readonly new: string;
+    readonly town: string;
+}
+
+### dist/population.d.ts#CountyPeople
+export interface CountyPeople {
+    readonly fips: string;
+    readonly name: string;
+    readonly state: string;
+    readonly people: number;
+    readonly year: number;
+    readonly sources: readonly PopulationSourceId[];
+}
+
+### dist/population.d.ts#NoUgcPeople
+export interface NoUgcPeople {
+    readonly read: false;
+    readonly ugc: string;
+    readonly missing: readonly string[];
+}
+
+### dist/population.d.ts#NoZonePeople
+export interface NoZonePeople {
+    readonly read: false;
+    readonly zone: string;
+    readonly missing: readonly string[];
+}
+
+### dist/population.d.ts#POPULATION_SOURCES
+export declare const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationSource>>;
+
+### dist/population.d.ts#PopulationSource
+export interface PopulationSource {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string;
+    readonly by: string;
+    readonly license: "us-public-domain";
+    readonly terms: string;
+}
+
+### dist/population.d.ts#PopulationSourceId
+export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "nws.zone-county";
+
+### dist/population.d.ts#TownPeople
+export interface TownPeople {
+    readonly county: string;
+    readonly town: string;
+    readonly name: string;
+    readonly state: string;
+    readonly people: number;
+    readonly year: number;
+}
+
+### dist/population.d.ts#UgcPeople
+export interface UgcPeople {
+    readonly read: true;
+    readonly ugc: string;
+    readonly low: number;
+    readonly value: number;
+    readonly high: number;
+    readonly year: number;
+    readonly method: "county" | "equal-split";
+    readonly sources: readonly PopulationSourceId[];
+}
+
+### dist/population.d.ts#ZONE_COUNTY_FILE
+export declare const ZONE_COUNTY_FILE = "bp16ap26";
+
+### dist/population.d.ts#ZoneCounty
+export interface ZoneCounty {
+    readonly zone: string;
+    readonly name: string;
+    readonly office: string;
+    readonly county: string;
+    readonly fips: string;
+    readonly source: "nws.zone-county";
+}
+
+### dist/population.d.ts#ZoneCountyPart
+export interface ZoneCountyPart {
+    readonly fips: string;
+    readonly zones: number;
+    readonly people: number;
+}
+
+### dist/population.d.ts#ZonePeople
+export interface ZonePeople {
+    readonly read: true;
+    readonly zone: string;
+    readonly low: number;
+    readonly value: number;
+    readonly high: number;
+    readonly year: number;
+    readonly counties: readonly ZoneCountyPart[];
+    readonly method: "equal-split";
+    readonly sources: readonly PopulationSourceId[];
+}
+
+### dist/population.d.ts#countyEstimatesUrl
+export declare function countyEstimatesUrl(vintage: number): string;
+
+### dist/population.d.ts#oldCountyPeople
+export declare function oldCountyPeople(crosswalk: readonly CountyChange[], towns: readonly TownPeople[]): CountyPeople[];
+
+### dist/population.d.ts#parseCountyChange
+export declare function parseCountyChange(text: string): CountyChange[];
+
+### dist/population.d.ts#parseCountyEstimates
+export declare function parseCountyEstimates(text: string, year?: number): CountyPeople[];
+
+### dist/population.d.ts#parsePuertoRicoEstimates
+export declare function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[];
+
+### dist/population.d.ts#parseTownEstimates
+export declare function parseTownEstimates(text: string, year?: number): TownPeople[];
+
+### dist/population.d.ts#parseZoneCounty
+export declare function parseZoneCounty(text: string): ZoneCounty[];
+
+### dist/population.d.ts#puertoRicoEstimatesUrl
+export declare function puertoRicoEstimatesUrl(vintage: number): string;
+
+### dist/population.d.ts#townEstimatesUrl
+export declare function townEstimatesUrl(vintage: number, state: string): string;
+
+### dist/population.d.ts#ugcPeople
+export declare function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople>;
+
+### dist/population.d.ts#zoneCountyUrl
+export declare function zoneCountyUrl(file?: string): string;
+
+### dist/population.d.ts#zonePeople
+export declare function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople>;
 
 ### dist/procedures.d.ts#GeoProceduresOptions
 export interface GeoProceduresOptions {

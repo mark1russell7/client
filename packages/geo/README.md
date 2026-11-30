@@ -259,6 +259,32 @@ const point = zipCenter("00001-0002", index);
 - The internal point is in the area, but it is not the center of the population. Its error can be some kilometres in a large rural area.
 - The files are public domain. `ZCTA_GAZETTEER_ATTRIBUTION` names the source.
 
+## The people of a county and of a forecast zone
+
+The functions of `population.ts` give the people of each US county, and of each public forecast zone of the National Weather Service (NWS). A forecast zone is the area of a warning. So a rate of harm for each event over a zone becomes a rate for each person. The caller downloads the public files one time. No request names a place.
+
+```ts
+import { countyEstimatesUrl, parseCountyEstimates, parseZoneCounty, zoneCountyUrl, zonePeople } from "@procedures/geo";
+
+const latin1 = async (url: string) => new TextDecoder("latin1").decode(await (await fetch(url)).arrayBuffer());
+const counties = parseCountyEstimates(await latin1(countyEstimatesUrl(2025)));
+const zones = zonePeople(parseZoneCounty(await (await fetch(zoneCountyUrl())).text()), counties);
+const zone = zones.get("NM201"); // { read: true, low, value, high, year, counties, method: "equal-split", sources }
+```
+
+- `countyEstimatesUrl` gives the county totals of the Census Population Estimates for a vintage from 2021 to 2029. The file is CSV in Latin-1, approximately 2 MB.
+- `parseCountyEstimates` reads the county rows. The default year is the last estimate of the file.
+- `zoneCountyUrl` gives the zone-county correlation file of the NWS. `ZONE_COUNTY_FILE` is the name of the current file. The NWS replaces it a few times each year.
+- `zonePeople` gives the people of each zone as an interval. `low` is the people of the counties that touch only this zone. `high` is the people of all the counties that the zone touches.
+- `value` splits the people of each county into equal parts, one for each zone of the county. This split is an estimate. The people of a county are not spread equally over its zones.
+- A zone with a county that has no row gives a no read with the missing FIPS codes.
+- `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count.
+- The county totals have no row for Puerto Rico. `parsePuertoRicoEstimates` of `puertoRicoEstimatesUrl(2025)` gives its municipios, in the same form.
+- This package has no reader for the island areas (60, 66, 69 and 78) and the freely associated states (64, 68 and 70). Their zones give a no read.
+- Connecticut changed its 8 counties to 9 planning regions in 2022. The NWS file names the old counties, and the county totals name the regions.
+- `oldCountyPeople` adds the people of the towns of each old county, from `parseTownEstimates` of `townEstimatesUrl(2025, "09")` and `parseCountyChange` of `CT_CROSSWALK_URL`. The towns cover the state, so the sum is exact.
+- Each row names its sources. `POPULATION_SOURCES` gives the title, the publisher, the license and the terms of each source. All the sources are public domain.
+
 ## The policy of the public servers
 
 The Nominatim policy permits at most one request each second. A `User-Agent` that names your application is necessary, so `geo.geocode` has the field `userAgent`. The OSRM demonstration server has a fair-use limit. Give `baseUrl` to use your own server of either kind.
