@@ -37,8 +37,8 @@ function setup(chunkBytes?: number) {
   };
   /** This function keeps a complete file in the store. */
   const keep = async (name: string, bytes: Uint8Array): Promise<string> => {
-    await store.putDocument(name, documentWith([bytes]));
-    if (bytes.length > 0) await store.putChunk(sha256Hex(bytes), 0, bytes);
+    const { token } = await store.putDocument(name, documentWith([bytes]));
+    if (bytes.length > 0) await store.putChunk(sha256Hex(bytes), 0, bytes, token);
     return sha256Hex(bytes);
   };
   return { blobs, store, registry, call, keep };
@@ -134,11 +134,12 @@ describe("media.read", () => {
     const photo = bytesOf(800, 4);
     const id = sha256Hex(photo);
     expect(await codeOf(read(call, { id }))).toBe("NO_FILE");
-    await store.putDocument("wait", documentWith([photo]));
+    const { token } = await store.putDocument("wait", documentWith([photo]));
     expect(await codeOf(read(call, { id }))).toBe("NOT_COMPLETE");
-    await store.putChunk(id, 0, photo.subarray(0, 400));
+    await store.putChunk(id, 0, photo.subarray(0, 400), token);
     expect(await codeOf(read(call, { id }))).toBe("NOT_COMPLETE");
-    await store.putChunk(id, 400, photo.subarray(400));
+    // The read needs no owner token: the host guards media.read.
+    await store.putChunk(id, 400, photo.subarray(400), token);
     expect(decodeBase64((await read(call, { id })).base64)).toEqual(photo);
     await expect(read(call, { id: "abc" })).rejects.toThrow();
     await expect(store.read("abc")).rejects.toThrow(RangeError);

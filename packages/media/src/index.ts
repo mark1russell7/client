@@ -38,7 +38,9 @@ export { base64Size, decodeBase64, encodeBase64 } from "./base64.js";
 
 // The interface of the store of the procedures. The entry ./store has the store over a blob store of backup.
 export {
+  createOwnerToken,
   isMediaName,
+  isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
   type MediaChunkResult,

@@ -8,7 +8,7 @@ import type { Clock } from "@mark1russell7/service/clock";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { decodeBase64 } from "./base64.js";
 import type { MediaDocument } from "./document.js";
-import { MAX_READ_BYTES } from "./media-store.js";
+import { createOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { createMediaModule } from "./module.js";
 import type { ByteRange } from "./ranges.js";
 import { mediaStore } from "./store.js";
@@ -99,7 +99,7 @@ describe("uploadMedia", () => {
     const progress: MediaUploadProgress[] = [];
     const result = await uploadMedia(call, { name: "shelf", document, bytesOf: reader([photo, scan]), chunkBytes: 300, onProgress: (step) => progress.push(step) });
 
-    expect(result).toEqual({ name: "shelf", files: [sha256Hex(photo), sha256Hex(scan)].sort(), sentBytes: 1700, retries: 0 });
+    expect(result).toEqual({ name: "shelf", files: [sha256Hex(photo), sha256Hex(scan)].sort(), sentBytes: 1700, retries: 0, token: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(await stored(sha256Hex(photo))).toEqual(photo);
     expect(await stored(sha256Hex(scan))).toEqual(scan);
     expect(ranges(sent, sha256Hex(photo))).toEqual(["0-300", "300-600", "600-900", "900-1000"]);
@@ -136,10 +136,15 @@ describe("uploadMedia", () => {
     const onProgress = (step: MediaUploadProgress): void => {
       if (step.received >= 800) controller.abort(stop);
     };
-    await expect(uploadMedia(call, { name: "stop", document, bytesOf: reader([photo]), chunkBytes: 400, signal: controller.signal, onProgress })).rejects.toBe(stop);
+    // The client makes the token first and keeps it, so a new process resumes the upload.
+    const token = createOwnerToken();
+    await expect(uploadMedia(call, { name: "stop", document, bytesOf: reader([photo]), chunkBytes: 400, signal: controller.signal, onProgress, token })).rejects.toBe(stop);
     expect(ranges(sent, id)).toEqual(["0-400", "400-800"]);
 
-    const again = await uploadMedia(call, { name: "stop", document, bytesOf: reader([photo]), chunkBytes: 400 });
+    // A new token is not the owner token of the document: the store refuses the put, and the helper does not try again.
+    await expect(uploadMedia(call, { name: "stop", document, bytesOf: reader([photo]), chunkBytes: 400 })).rejects.toMatchObject({ code: "NOT_OWNER" });
+    const again = await uploadMedia(call, { name: "stop", document, bytesOf: reader([photo]), chunkBytes: 400, token });
+    expect(again.token).toBe(token);
     expect(again.sentBytes).toBe(1200);
     expect(ranges(sent, id)).toEqual(["0-400", "400-800", "800-1200", "1200-1600", "1600-2000"]);
     expect(await stored(id)).toEqual(photo);
@@ -223,6 +228,16 @@ describe("uploadMedia", () => {
     expect(result).toMatchObject({ retries: 1, sentBytes: 50 });
     expect(calls[0]).toBe("media.put");
 
+    // The store keeps the first put, but its answer is lost. The new try has the same token, so the store takes it.
+    let lost = 0;
+    const lostAnswer: MediaCall = async (path, input) => {
+      const output = await call(path, input);
+      if (path[1] === "put" && (lost += 1) === 1) throw new Error("cut after the store");
+      return output;
+    };
+    const kept = await uploadMedia(lostAnswer, { name: "lost-answer", document: documentWith([bytesOf(60, 15)]), bytesOf: reader([bytesOf(60, 15)]), backoff: { base: 0 } });
+    expect(kept).toMatchObject({ retries: 1, sentBytes: 60 });
+
     const refusal = Object.assign(new Error("no"), { code: "FORBIDDEN" });
     let tried = 0;
     const forbidden: MediaCall = () => {
@@ -238,7 +253,8 @@ describe("uploadMedia", () => {
     const { call, calls } = wire();
     await uploadMedia(call, { name: "first", document: documentWith([photo]), bytesOf: reader([photo]) });
     calls.length = 0;
-    expect(await uploadMedia(call, { name: "second", document: documentWith([photo]), bytesOf: reader([photo]) })).toEqual({ name: "second", files: [], sentBytes: 0, retries: 0 });
+    const token = createOwnerToken();
+    expect(await uploadMedia(call, { name: "second", document: documentWith([photo]), bytesOf: reader([photo]), token })).toEqual({ name: "second", files: [], sentBytes: 0, retries: 0, token });
     expect(calls).toEqual(["media.put"]);
   });
 
@@ -310,6 +326,7 @@ describe("uploadMedia", () => {
     await expect(uploadMedia(call, { ...base, chunkBytes: MAX_READ_BYTES + 1 })).rejects.toThrow(RangeError);
     await expect(uploadMedia(call, { ...base, parallel: 0 })).rejects.toThrow(/parallel/);
     await expect(uploadMedia(call, { ...base, tries: 1.5 })).rejects.toThrow(/tries/);
+    await expect(uploadMedia(call, { ...base, token: "short" })).rejects.toThrow(/token/);
   });
 });
 
@@ -321,6 +338,7 @@ describe("isRetryableUploadError", () => {
     expect(isRetryableUploadError({ code: "NETWORK_ERROR", retryable: true })).toBe(true);
     expect(isRetryableUploadError({ code: "BAD_HASH" })).toBe(false);
     expect(isRetryableUploadError({ code: "SIZE_CONFLICT" })).toBe(false);
+    expect(isRetryableUploadError({ code: "NOT_OWNER" })).toBe(false);
     expect(isRetryableUploadError({ code: "INTERNAL_ERROR", retryable: false })).toBe(false);
   });
 });

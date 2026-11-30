@@ -55,10 +55,10 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 
 | Procedure | Input | Output |
 | --- | --- | --- |
-| `media.put` | `name`, `document` | the ids of the files that the store does not have |
-| `media.want` | `name` | the ids of the files that the store does not have |
-| `media.chunk` | `id`, `offset`, `base64` | the state of the file: `partial` or `complete`, and its ranges |
-| `media.status` | `name` | the document with the state of each file, and the ranges of each file |
+| `media.put` | `name`, `document`, `token` | the ids of the files that the store does not have, and the owner token |
+| `media.want` | `name`, `token` | the ids of the files that the store does not have |
+| `media.chunk` | `id`, `offset`, `base64`, `token` | the state of the file: `partial` or `complete`, and its ranges |
+| `media.status` | `name`, `token` | the document with the state of each file, and the ranges of each file |
 | `media.read` | `id`, `offset`, `length` | a range of the bytes of a complete file as base64 text, at most 4 MiB |
 
 - The store keeps the document at once. The state of each file comes from the store, not from the client.
@@ -68,8 +68,21 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - A chunk has 1 byte to 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so send chunks of 512 KiB or fewer.
 - `media.read` gives the bytes of a complete file. Without `length`, it gives the bytes to the end, at most 4 MiB.
 - The method `read` of a `MediaStore` is optional. A store without it gets no `media.read`. The store of `./store` has it.
-- Each error of the store is a `MediaStoreError` with a code: `NO_DOCUMENT`, `NO_UPLOAD`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`.
+- Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
+
+## The owner token
+
+The owner token binds each upload to its owner. A name of a document is not a secret: it can be in logs, links and shared pages.
+
+- `media.put` gives the owner token. For a new name, the store takes the token of the caller, or makes 32 random bytes in hex.
+- `media.chunk`, `media.status` and `media.want` need the token of the document. A put that replaces the document needs it too.
+- A wrong or missing token gives `NOT_OWNER`. An unknown name gives the same error, so the answer does not tell if a name exists.
+- The store keeps only the SHA-256 of a token. The compare of two hashes takes the same time for each value.
+- Each owner has its own upload of a file. A bad chunk of one owner drops only the parts of that owner.
+- The first complete upload of a file makes the file for each document that names it.
+- `media.read` needs no token. The host guards `media.read`, for example with the access rules of its documents.
+- A document of an earlier version has no owner. It takes calls with no token until its next put, which gives it an owner.
 
 ## The upload helper of a client
 
@@ -84,7 +97,7 @@ const bytesOf = async (id: string, range: { start: number; end: number }) =>
 const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, parallel: 3, signal });
 ```
 
-1. The helper sends the document with `media.put`.
+1. The helper sends the document with `media.put` and an owner token. Each later call sends the same token.
 2. It reads the ranges of the store with `media.status`, and sends only the missing chunks with `media.chunk`.
 3. Several files go in parallel (`parallel`, default 3). The chunks of one file go in order (`chunkBytes`, default 512 KiB).
 4. After a cut, it waits for a backoff of `@mark1russell7/service/backoff`, reads `media.status` again and sends only the missing ranges.
@@ -93,6 +106,7 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 - A step has 5 tries in a row (`tries`). An accepted chunk starts the count again.
 - `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
 - `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
+- The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
 
 ## Limits of this version
 

@@ -7,7 +7,7 @@
 
 import * as z from "zod";
 import { isMediaId } from "./document.js";
-import { isMediaName } from "./media-store.js";
+import { isMediaName, isOwnerToken } from "./media-store.js";
 
 /** The most bytes of one chunk: 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so a client sends 512 KiB or fewer. */
 export const MAX_CHUNK_BYTES: number = 4 * 1024 * 1024;
@@ -24,6 +24,12 @@ const idSchema = z
   .string()
   .refine(isMediaId, { message: "An id is a SHA-256 in 64 lowercase hex characters" })
   .describe("The id of a file: the SHA-256 of its bytes, in 64 lowercase hex characters");
+
+const tokenSchema = z
+  .string()
+  .refine(isOwnerToken, { message: "An owner token has 22 to 128 characters of A-Z a-z 0-9 _ -" })
+  .optional()
+  .describe("The owner token from the answer of media.put. A document with an owner needs it");
 
 const idsSchema = z.array(z.string()).describe("The ids of the files whose bytes the store does not have, in sorted order");
 
@@ -53,22 +59,31 @@ const documentSchema: z.ZodType<MediaDocumentShape> = z.object({
 export interface MediaPutInput {
   name: string;
   document: unknown;
+  /**
+   * The owner token. A document with an owner needs its token. For a name with no owner, the store takes this token,
+   * or makes a new token.
+   */
+  token?: string | undefined;
 }
 
 export const MediaPutInputSchema: z.ZodType<MediaPutInput> = z.object({
   name: nameSchema,
   document: z.unknown().describe("The media document: $media, the table of its files, and $data, the record of the app"),
+  token: tokenSchema,
 });
 
 /** The output of `media.put`. */
 export interface MediaPutOutput {
   name: string;
   missing: string[];
+  /** The owner token of the document. Each later call of the upload sends it. A store without owners gives none. */
+  token?: string | undefined;
 }
 
 export const MediaPutOutputSchema: z.ZodType<MediaPutOutput> = z.object({
   name: z.string().describe("The name of the document"),
   missing: idsSchema,
+  token: z.string().optional().describe("The owner token of the document. Send it with each later call of the upload, and keep it secret"),
 });
 
 // =============================================================================
@@ -78,9 +93,11 @@ export const MediaPutOutputSchema: z.ZodType<MediaPutOutput> = z.object({
 /** The input of `media.want`. */
 export interface MediaWantInput {
   name: string;
+  /** The owner token from the answer of `media.put`. */
+  token?: string | undefined;
 }
 
-export const MediaWantInputSchema: z.ZodType<MediaWantInput> = z.object({ name: nameSchema });
+export const MediaWantInputSchema: z.ZodType<MediaWantInput> = z.object({ name: nameSchema, token: tokenSchema });
 
 /** The output of `media.want`. */
 export interface MediaWantOutput {
@@ -102,10 +119,13 @@ export interface MediaChunkInput {
   id: string;
   offset: number;
   base64: string;
+  /** The owner token from the answer of `media.put`. */
+  token?: string | undefined;
 }
 
 export const MediaChunkInputSchema: z.ZodType<MediaChunkInput> = z.object({
   id: idSchema,
+  token: tokenSchema,
   offset: z.number().int().min(0).describe("The position of the first byte of the chunk in the file"),
   base64: z
     .string()
@@ -138,9 +158,11 @@ export const MediaChunkOutputSchema: z.ZodType<MediaChunkOutput> = z.object({
 /** The input of `media.status`. */
 export interface MediaStatusInput {
   name: string;
+  /** The owner token from the answer of `media.put`. */
+  token?: string | undefined;
 }
 
-export const MediaStatusInputSchema: z.ZodType<MediaStatusInput> = z.object({ name: nameSchema });
+export const MediaStatusInputSchema: z.ZodType<MediaStatusInput> = z.object({ name: nameSchema, token: tokenSchema });
 
 /** The state of one file in the output of `media.status`. */
 export interface MediaStatusFile {

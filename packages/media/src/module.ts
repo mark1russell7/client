@@ -12,6 +12,10 @@
  *
  * The procedures are not MCP tools: a chunk is bytes for a client of the peer, not for a model.
  *
+ * The owner token binds each upload to its owner. `media.put` gives the token. `media.chunk`, `media.status` and
+ * `media.want` need it for a document with an owner. A wrong or missing token gives `NOT_OWNER`, also for an unknown
+ * name. `media.read` needs no token: the host guards it, for example with the access rules of its documents.
+ *
  * Scaffold a procedure with: mark procedure new <name> --path packages/media
  */
 
@@ -64,7 +68,7 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
     .input(MediaPutInputSchema)
     .output(MediaPutOutputSchema)
     .meta({
-      description: "Store a media document at once, and give the ids of the files that the store does not have",
+      description: "Store a media document at once, and give the ids of the files that the store does not have, and the owner token",
       args: [],
       shorts: {},
       output: "json",
@@ -97,7 +101,7 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
       args: [],
       shorts: {},
       output: "json",
-      // A wrong SHA-256 drops all the parts of the file, also the parts of another client, so the procedure is destructive.
+      // A wrong SHA-256 drops all the parts of the upload of the owner, so the procedure is destructive.
       effects: { reads: ["media"], writes: ["media"], idempotent: true, destructive: true },
     })
     .handler(async (input: MediaChunkInput): Promise<MediaChunkOutput> => mediaChunk(input, store))

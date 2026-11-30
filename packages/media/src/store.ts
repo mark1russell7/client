@@ -3,11 +3,21 @@
  *
  * The store keeps each record as a ref of the blob store:
  *
- * - `media/docs/<name>`: the JSON of a document. The entry of each stored file has the state `pending`, because the
- *   state comes from the store at each read.
- * - `media/uploads/<id>`: the JSON of a file that the store waits for: its size and the ranges of its parts.
- * - `media/parts/<id>/<start>`: the bytes of one part of a file, from the byte `start`.
+ * - `media/docs/<name>`: the JSON of a document with the SHA-256 of its owner token (the format `media-owned/1`). The
+ *   entry of each stored file has the state `pending`, because the state comes from the store at each read.
+ * - `media/owned/<id>/<owner>/upload`: the JSON of a file that the store waits for from one owner: its size and the
+ *   ranges of its parts. `<owner>` is the SHA-256 of the owner token, in hex.
+ * - `media/owned/<id>/<owner>/parts/<start>`: the bytes of one part of a file from one owner, from the byte `start`.
  * - `media/files/<id>`: the JSON of a complete file: the record `StoredBytes` of backup, with the chunks in the blobs.
+ *
+ * Each owner sends the parts of a file to its own upload. Thus a bad chunk of one owner drops only the parts of that
+ * owner. The first complete upload makes the file. Then the store drops the uploads of the file of each owner.
+ *
+ * A document of an earlier version of this store is the plain JSON of the document, with no owner. Its uploads are
+ * `media/uploads/<id>` and `media/parts/<id>/<start>`. The store gives such a document and takes its chunks with no
+ * token. A put of the name gives it an owner.
+ *
+ * The store keeps no owner token: only its SHA-256. A compare of two hashes takes the same time for each value.
  *
  * Workaround: backup has no partial write and no resumable write of a blob. Thus this store keeps the parts of a
  * file as refs until the last byte. Then it checks the SHA-256 of all the parts, and gives them to `putChunks` of
@@ -24,7 +34,9 @@ import { KeyedLock } from "@procedures/fs/files";
 import { decodeBase64 } from "./base64.js";
 import { checkMediaDocument, isMediaId, MediaDocumentError, type MediaDocument, type MediaEntry } from "./document.js";
 import {
+  createOwnerToken,
   isMediaName,
+  isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
   type MediaChunkResult,
@@ -54,11 +66,50 @@ interface UploadRecord {
 /** The format of the JSON of an upload record. */
 const UPLOAD_FORMAT = "media-upload/1";
 
+/** The format of the JSON of a document with an owner. */
+const OWNED_FORMAT = "media-owned/1";
+
+/** The refs of the upload of one file: the ref of its record, and the prefix of the refs of its parts. */
+interface Pool {
+  readonly upload: string;
+  readonly parts: string;
+}
+
 const docRef = (name: string): string => `media/docs/${name}`;
-const uploadRef = (id: string): string => `media/uploads/${id}`;
-const partPrefix = (id: string): string => `media/parts/${id}/`;
-const partRef = (id: string, start: number): string => `${partPrefix(id)}${start}`;
 const fileRef = (id: string): string => `media/files/${id}`;
+/** The prefix of the uploads of a file of each owner. */
+const ownedPrefix = (id: string): string => `media/owned/${id}/`;
+/** The upload of a file of a document with no owner, from an earlier version of this store. */
+const legacyPool = (id: string): Pool => ({ upload: `media/uploads/${id}`, parts: `media/parts/${id}/` });
+/** The upload of a file of one owner. `owner` is the SHA-256 of the owner token. */
+const ownedPool = (id: string, owner: string): Pool => ({ upload: `${ownedPrefix(id)}${owner}/upload`, parts: `${ownedPrefix(id)}${owner}/parts/` });
+/** The upload of a file of a document: the upload of its owner, or the upload with no owner. */
+const poolOf = (id: string, owner: string | undefined): Pool => (owner === undefined ? legacyPool(id) : ownedPool(id, owner));
+const partRef = (pool: Pool, start: number): string => `${pool.parts}${start}`;
+
+const OWNER = /^[0-9a-f]{64}$/;
+
+/** This function gives the SHA-256 of an owner token in hex: the owner of a document in the store. */
+const ownerOf = (token: string): string => sha256Hex(token);
+
+/** The hash that a compare uses when a call has no token or the store has no owner, so each compare takes the same time. */
+const NO_OWNER = sha256Hex("media: no owner");
+
+/**
+ * This function compares two owners, each 64 hex characters, in a time that does not depend on their characters. The
+ * loop reads each character and has no early exit.
+ */
+function sameOwner(a: string, b: string): boolean {
+  let difference = a.length ^ b.length;
+  for (let at = 0; at < a.length; at += 1) difference |= a.charCodeAt(at) ^ b.charCodeAt(at);
+  return difference === 0;
+}
+
+/** A document of the store, with the SHA-256 of its owner token. A document of an earlier version has no owner. */
+interface StoredDocument {
+  readonly owner: string | undefined;
+  readonly value: unknown;
+}
 
 /** The id of the file of 0 bytes. */
 const EMPTY_ID = sha256Hex(new Uint8Array(0));
@@ -107,28 +158,72 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
     return value as unknown as StoredBytes;
   };
 
-  const readUpload = async (id: string): Promise<UploadRecord | undefined> => {
-    const value = await readJson(uploadRef(id));
+  const readUpload = async (pool: Pool): Promise<UploadRecord | undefined> => {
+    const value = await readJson(pool.upload);
     if (value === undefined) return undefined;
     if (!isRecord(value) || value["format"] !== UPLOAD_FORMAT || !Number.isSafeInteger(value["size"]) || !Array.isArray(value["parts"]) || !value["parts"].every(isByteRange)) {
-      throw new Error(`The record ${uploadRef(id)} on ${blobs.label} is not a record of an upload`);
+      throw new Error(`The record ${pool.upload} on ${blobs.label} is not a record of an upload`);
     }
     return { size: value["size"] as number, parts: value["parts"] as ByteRange[] };
   };
 
-  const writeUpload = (id: string, upload: UploadRecord): Promise<void> =>
-    refs.put(uploadRef(id), jsonBytes({ format: UPLOAD_FORMAT, size: upload.size, parts: [...upload.parts].sort(byStart) }));
+  const writeUpload = (pool: Pool, upload: UploadRecord): Promise<void> =>
+    refs.put(pool.upload, jsonBytes({ format: UPLOAD_FORMAT, size: upload.size, parts: [...upload.parts].sort(byStart) }));
+
+  /** This function reads a document and its owner. A plain document is from an earlier version: it has no owner. */
+  const readDocument = async (name: string): Promise<StoredDocument | undefined> => {
+    const value = await readJson(docRef(name));
+    if (value === undefined) return undefined;
+    if (isRecord(value) && value["format"] === OWNED_FORMAT) {
+      const owner = value["owner"];
+      if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) {
+        throw new Error(`The record ${docRef(name)} on ${blobs.label} is not a record of a document with an owner`);
+      }
+      return { owner, value: value["document"] };
+    }
+    return { owner: undefined, value };
+  };
+
+  /**
+   * This function tells if the token is the owner token of the document. A document with no owner takes each call. The
+   * compare runs also for a missing document, so the time does not tell if the name exists.
+   */
+  const ownedBy = (stored: StoredDocument | undefined, token: string | undefined): stored is StoredDocument => {
+    const same = sameOwner(stored?.owner ?? NO_OWNER, token === undefined ? NO_OWNER : ownerOf(token));
+    if (stored === undefined) return false;
+    return stored.owner === undefined || (same && token !== undefined);
+  };
+
+  /** This function tells if an owner waits for bytes of the file. */
+  const hasOwnedUpload = async (id: string): Promise<boolean> => {
+    for await (const name of refs.names(ownedPrefix(id))) if (name.endsWith("/upload")) return true;
+    return false;
+  };
+
+  const notOwner = (name: string): MediaStoreError =>
+    new MediaStoreError("NOT_OWNER", `The store gives and changes the document ${name} only with its owner token`);
 
   const writeFile = async (record: StoredBytes): Promise<void> => {
     const chunks: ChunkRef[] = record.chunks.map((chunk) => ({ id: chunk.id, size: chunk.size }));
     await refs.put(fileRef(record.id), jsonBytes({ id: record.id, size: record.size, chunks }));
   };
 
-  /** This function removes each part of the file: the parts of the record, and each part that a crash left. */
-  const dropParts = async (id: string): Promise<void> => {
+  /** This function removes each ref under the prefix. */
+  const dropAll = async (prefix: string): Promise<void> => {
     const names: string[] = [];
-    for await (const name of refs.names(partPrefix(id))) names.push(name);
+    for await (const name of refs.names(prefix)) names.push(name);
     for (const name of names) await refs.delete(name);
+  };
+
+  /** This function removes each part of an upload: the parts of the record, and each part that a crash left. */
+  const dropParts = (pool: Pool): Promise<void> => dropAll(pool.parts);
+
+  /** This function removes the uploads of a complete file: the upload of each owner and the upload with no owner. */
+  const dropUploads = async (id: string): Promise<void> => {
+    const legacy = legacyPool(id);
+    await dropAll(ownedPrefix(id));
+    await dropParts(legacy);
+    await refs.delete(legacy.upload);
   };
 
   const partial = (id: string, upload: UploadRecord): MediaChunkResult => {
@@ -148,30 +243,30 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
    * This function ends an upload with all its bytes. It checks the SHA-256 of the parts before a write of a blob.
    * A bad hash drops the parts, and the file is `pending` again.
    */
-  const finish = async (id: string, upload: UploadRecord): Promise<MediaChunkResult> => {
+  const finish = async (id: string, pool: Pool, upload: UploadRecord): Promise<MediaChunkResult> => {
     const parts = [...upload.parts].sort(byStart);
     const hash = createSha256();
     const lost: ByteRange[] = [];
     for (const part of parts) {
-      const bytes = await refs.get(partRef(id, part.start));
+      const bytes = await refs.get(partRef(pool, part.start));
       if (bytes === undefined || bytes.length !== part.end - part.start) lost.push(part);
       else hash.update(bytes);
     }
     if (lost.length > 0) {
       // A part that is not on the store goes out of the record, so the client sends it again.
       const kept = { size: upload.size, parts: parts.filter((part) => !lost.includes(part)) };
-      await writeUpload(id, kept);
+      await writeUpload(pool, kept);
       return partial(id, kept);
     }
     const reject = async (): Promise<never> => {
-      await dropParts(id);
-      await writeUpload(id, { size: upload.size, parts: [] });
+      await dropParts(pool);
+      await writeUpload(pool, { size: upload.size, parts: [] });
       throw new MediaStoreError("BAD_HASH", `The ${upload.size} bytes of the file ${id} do not have the SHA-256 of its id. The store dropped them.`);
     };
     if (hash.digest() !== id) return reject();
     async function* source(): AsyncGenerator<Uint8Array> {
       for (const part of parts) {
-        const bytes = await refs.get(partRef(id, part.start));
+        const bytes = await refs.get(partRef(pool, part.start));
         if (bytes === undefined) throw new MediaStoreError("BAD_CHUNK", `The part at ${part.start} of the file ${id} went from the store`);
         yield bytes;
       }
@@ -180,8 +275,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
     // A part that changed between the two reads gives a different hash: the blobs stay, and no record names them.
     if (stored.id !== id || stored.size !== upload.size) return reject();
     await writeFile(stored);
-    await dropParts(id);
-    await refs.delete(uploadRef(id));
+    await dropUploads(id);
     return complete(id, upload.size);
   };
 
@@ -199,56 +293,71 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
   };
 
   return {
-    async putDocument(name, value) {
+    async putDocument(name, value, token) {
       requireName(name);
+      if (token !== undefined && !isOwnerToken(token)) throw new RangeError("An owner token has 22 to 128 characters of A-Z a-z 0-9 _ -");
       const document = checkedDocument(value);
       const ids = mediaIds(document);
-      // The checks come before each write, so a refused document changes nothing.
-      for (const id of ids) {
-        const entry = document.$media[id]!;
-        if (entry.state === "embedded" && sha256Hex(decodeBase64(entry.base64)!) !== id) {
-          throw new MediaStoreError("BAD_HASH", `The embedded bytes of the file ${id} do not have the SHA-256 of its id`);
-        }
-        if (isStored(entry) && entry.size === 0 && id !== EMPTY_ID) {
-          throw new MediaStoreError("BAD_HASH", `The file ${id} has 0 bytes, but the SHA-256 of 0 bytes is ${EMPTY_ID}`);
-        }
-        if (isStored(entry)) {
-          const upload = await readUpload(id);
-          if (upload !== undefined && upload.size !== entry.size) {
-            throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+      // The lock of the name keeps the owner of a new document: two puts of one name in one process go in turn.
+      return lock.run(`doc/${name}`, async () => {
+        const before = await readDocument(name);
+        if (before?.owner !== undefined && !ownedBy(before, token)) throw notOwner(name);
+        // A name with no owner takes the token of the caller, so a new try after a lost answer has the same token.
+        const kept = token ?? createOwnerToken();
+        const owner = ownerOf(kept);
+        // The checks come before each write, so a refused document changes nothing.
+        for (const id of ids) {
+          const entry = document.$media[id]!;
+          if (entry.state === "embedded" && sha256Hex(decodeBase64(entry.base64)!) !== id) {
+            throw new MediaStoreError("BAD_HASH", `The embedded bytes of the file ${id} do not have the SHA-256 of its id`);
+          }
+          if (isStored(entry) && entry.size === 0 && id !== EMPTY_ID) {
+            throw new MediaStoreError("BAD_HASH", `The file ${id} has 0 bytes, but the SHA-256 of 0 bytes is ${EMPTY_ID}`);
+          }
+          if (isStored(entry)) {
+            const upload = await readUpload(ownedPool(id, owner));
+            if (upload !== undefined && upload.size !== entry.size) {
+              throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+            }
           }
         }
-      }
-      const missing: string[] = [];
-      let stored = document;
-      for (const id of ids) {
-        const entry = document.$media[id]!;
-        if (!isStored(entry)) continue;
-        stored = withReceived(stored, id, 0);
-        const has = await lock.run(id, async () => {
-          if ((await readFile(id)) !== undefined) return true;
-          if (entry.size === 0) {
-            await writeFile(await putChunks(blobs, [], chunkBytes));
-            return true;
-          }
-          const upload = await readUpload(id);
-          if (upload === undefined) await writeUpload(id, { size: entry.size, parts: [] });
-          else if (upload.size !== entry.size) throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
-          return false;
-        });
-        if (!has) missing.push(id);
-      }
-      await refs.put(docRef(name), jsonBytes(stored));
-      return { name, missing } satisfies MediaPutResult;
+        const missing: string[] = [];
+        let stored = document;
+        for (const id of ids) {
+          const entry = document.$media[id]!;
+          if (!isStored(entry)) continue;
+          stored = withReceived(stored, id, 0);
+          const pool = ownedPool(id, owner);
+          const has = await lock.run(id, async () => {
+            if ((await readFile(id)) !== undefined) return true;
+            if (entry.size === 0) {
+              await writeFile(await putChunks(blobs, [], chunkBytes));
+              return true;
+            }
+            const upload = await readUpload(pool);
+            if (upload === undefined) await writeUpload(pool, { size: entry.size, parts: [] });
+            else if (upload.size !== entry.size) throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+            return false;
+          });
+          if (!has) missing.push(id);
+        }
+        // One write keeps the document and its owner, so a crash leaves the old record or the new record.
+        await refs.put(docRef(name), jsonBytes({ format: OWNED_FORMAT, owner, document: stored }));
+        return { name, missing, token: kept } satisfies MediaPutResult;
+      });
     },
 
-    async putChunk(id, offset, bytes) {
+    async putChunk(id, offset, bytes, token) {
       if (!isMediaId(id)) throw new RangeError(`The id ${JSON.stringify(id)} is not a SHA-256 in 64 lowercase hex characters`);
       return lock.run(id, async () => {
         const file = await readFile(id);
         if (file !== undefined) return complete(id, file.size);
-        const upload = await readUpload(id);
-        if (upload === undefined) throw new MediaStoreError("NO_UPLOAD", `No document of the store names the file ${id}. Put a document with the file first.`);
+        // The token selects the upload of its owner. A call with no token goes to the upload of a document with no owner.
+        const pool = poolOf(id, token === undefined ? undefined : ownerOf(token));
+        const upload = await readUpload(pool);
+        if (upload === undefined) {
+          throw new MediaStoreError("NOT_OWNER", `The store takes the bytes of the file ${id} only with the owner token of a document that waits for them`);
+        }
         const end = offset + bytes.length;
         if (!Number.isSafeInteger(offset) || offset < 0 || bytes.length === 0 || end > upload.size) {
           throw new MediaStoreError("BAD_CHUNK", `A chunk of the file ${id} has 1 byte or more, from ${offset} to at most ${upload.size}, not ${bytes.length} bytes`);
@@ -263,19 +372,20 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
             throw new MediaStoreError("BAD_CHUNK", `The chunk from ${range.start} to ${range.end} of the file ${id} overlaps bytes that the store has: ${JSON.stringify(ranges)}`);
           }
           // The bytes go first, then the record. After a crash between them, a part that no record names stays until the drop.
-          await refs.put(partRef(id, offset), bytes);
+          await refs.put(partRef(pool, offset), bytes);
           next = { size: upload.size, parts: [...upload.parts, range] };
-          await writeUpload(id, next);
+          await writeUpload(pool, next);
         }
-        return rangeBytes(next.parts) === next.size ? finish(id, next) : partial(id, next);
+        return rangeBytes(next.parts) === next.size ? finish(id, pool, next) : partial(id, next);
       });
     },
 
-    async status(name) {
+    async status(name, token) {
       requireName(name);
-      const value = await readJson(docRef(name));
-      if (value === undefined) throw new MediaStoreError("NO_DOCUMENT", `The store has no document with the name ${name}`);
-      let document = checkedDocument(value);
+      const stored = await readDocument(name);
+      // A missing document and a wrong token give the same error, so the answer does not tell if the name exists.
+      if (!ownedBy(stored, token)) throw notOwner(name);
+      let document = checkedDocument(stored.value);
       const files: MediaFileStatus[] = [];
       const missing: string[] = [];
       for (const id of mediaIds(document)) {
@@ -289,7 +399,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
             const { path, type, size, sha256 } = entry;
             document = { $media: { ...document.$media, [id]: { path, type, size, sha256, state: "complete" } }, $data: document.$data };
           } else {
-            const upload = await readUpload(id);
+            const upload = await readUpload(poolOf(id, stored.owner));
             ranges = upload === undefined ? [] : normalizeRanges(upload.parts);
             // All bytes with no record of the file: the check of the hash did not end. The next chunk starts it again.
             if (rangeBytes(ranges) >= entry.size) ranges = [];
@@ -307,7 +417,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): R
       if (!isMediaId(id)) throw new RangeError(`The id ${JSON.stringify(id)} is not a SHA-256 in 64 lowercase hex characters`);
       const file = await readFile(id);
       if (file === undefined) {
-        if ((await readUpload(id)) !== undefined) throw new MediaStoreError("NOT_COMPLETE", `The store waits for bytes of the file ${id}, so a read of it is not possible yet`);
+        if ((await readUpload(legacyPool(id))) !== undefined || (await hasOwnedUpload(id))) throw new MediaStoreError("NOT_COMPLETE", `The store waits for bytes of the file ${id}, so a read of it is not possible yet`);
         throw new MediaStoreError("NO_FILE", `The store has no bytes of the file ${id}`);
       }
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size) {
