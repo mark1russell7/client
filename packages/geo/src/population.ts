@@ -1,0 +1,418 @@
+/**
+ * The people of each county of the United States, and of each public forecast zone of the National Weather Service.
+ * The caller downloads the public files one time: the county totals of the Census Population Estimates, and the zone-county correlation file of the NWS.
+ * Then these functions read the files, and give the people of a zone from the people of its counties.
+ * A state that changed its counties (Connecticut in 2022) also needs the town totals and the county change crosswalk of the Census Bureau.
+ * Then `oldCountyPeople` adds the people of the towns of each old county.
+ * The functions are pure and use no network, so a browser bundle can use them.
+ */
+
+/** A source of a population table, with its license. Each row of a table names its source by `id`. */
+export interface PopulationSource {
+  readonly id: string;
+  readonly title: string;
+  readonly url: string;
+  readonly by: string;
+  readonly license: "us-public-domain";
+  readonly terms: string;
+}
+
+/** The sources of the tables of this module, by id. */
+export const POPULATION_SOURCES = {
+  "census.pep-county": {
+    id: "census.pep-county",
+    title: "Annual Resident Population Estimates for Counties (co-est alldata), Population Estimates Program",
+    url: "https://www2.census.gov/programs-surveys/popest/datasets/",
+    by: "U.S. Census Bureau, Population Division",
+    license: "us-public-domain",
+    terms: "https://www.census.gov/about/policies/open-gov/open-data.html",
+  },
+  "census.pep-town": {
+    id: "census.pep-town",
+    title: "Annual Resident Population Estimates for Incorporated Places and Minor Civil Divisions (sub-est), Population Estimates Program",
+    url: "https://www2.census.gov/programs-surveys/popest/datasets/",
+    by: "U.S. Census Bureau, Population Division",
+    license: "us-public-domain",
+    terms: "https://www.census.gov/about/policies/open-gov/open-data.html",
+  },
+  "census.pep-pr": {
+    id: "census.pep-pr",
+    title: "Annual Estimates of the Resident Population by Age and Sex for Puerto Rico Municipios (cc-est agesex 72), Population Estimates Program",
+    url: "https://www2.census.gov/programs-surveys/popest/datasets/",
+    by: "U.S. Census Bureau, Population Division",
+    license: "us-public-domain",
+    terms: "https://www.census.gov/about/policies/open-gov/open-data.html",
+  },
+  "census.ct-crosswalk": {
+    id: "census.ct-crosswalk",
+    title: "Connecticut county to county subdivision crosswalk: the 8 old counties and the 9 planning regions (2022)",
+    url: "https://www2.census.gov/geo/docs/reference/ct_change/",
+    by: "U.S. Census Bureau, Geography Division",
+    license: "us-public-domain",
+    terms: "https://www.census.gov/about/policies/open-gov/open-data.html",
+  },
+  "nws.zone-county": {
+    id: "nws.zone-county",
+    title: "Zone-County Correlation File of the public forecast zones",
+    url: "https://www.weather.gov/gis/ZoneCounty",
+    by: "National Weather Service",
+    license: "us-public-domain",
+    terms: "https://www.weather.gov/disclaimer",
+  },
+} as const satisfies Readonly<Record<string, PopulationSource>>;
+
+/** The id of a source of `POPULATION_SOURCES`. */
+export type PopulationSourceId = keyof typeof POPULATION_SOURCES;
+
+/** The first vintage of the county totals at the URL of `countyEstimatesUrl`, and the last vintage of the same decade. */
+export const COUNTY_ESTIMATE_VINTAGES = { first: 2021, last: 2029 } as const;
+
+/**
+ * This function gives the URL of the county totals of the Census Population Estimates for a vintage.
+ * The file is CSV in Latin-1, approximately 2 MB. Decode it with `new TextDecoder("latin1")`, not as UTF-8.
+ * A vintage out of `COUNTY_ESTIMATE_VINTAGES` or not a whole number gives a `RangeError`. A future vintage gives a URL with no file.
+ */
+export function countyEstimatesUrl(vintage: number): string {
+  const { first, last } = COUNTY_ESTIMATE_VINTAGES;
+  if (!Number.isInteger(vintage) || vintage < first || vintage > last) throw new RangeError(`The vintage is not a whole number from ${first} to ${last}`);
+  return `https://www2.census.gov/programs-surveys/popest/datasets/2020-${vintage}/counties/totals/co-est${vintage}-alldata.csv`;
+}
+
+/** The people of one county on July 1 of a year. */
+export interface CountyPeople {
+  /** The 5 digits of the state and county FIPS code, for example `19149`. */
+  readonly fips: string;
+  readonly name: string;
+  readonly state: string;
+  readonly people: number;
+  /** The year of the estimate: the people on July 1 of this year. */
+  readonly year: number;
+  /** The sources of the row. A row of `oldCountyPeople` names the town totals and the crosswalk. */
+  readonly sources: readonly PopulationSourceId[];
+}
+
+/** The summary level of a county row in the county totals. The level `040` is a state row. */
+const COUNTY_LEVEL = "050";
+
+/**
+ * This function reads the text of the county totals of the Census Population Estimates.
+ * It gives the county rows, with the column `POPESTIMATE<year>`. The default year is the last estimate of the file.
+ * A text with no needed column gives an `Error`. A quoted field or a bad county row gives an `Error` with its line number.
+ */
+export function parseCountyEstimates(text: string, year?: number): CountyPeople[] {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  const header = (lines[0] ?? "").split(",").map((name) => name.trim());
+  const estimates = header.filter((name) => /^POPESTIMATE\d{4}$/.test(name)).map((name) => Number(name.slice(-4)));
+  const at = year ?? Math.max(...estimates);
+  const columns = ["SUMLEV", "STATE", "COUNTY", "STNAME", "CTYNAME", `POPESTIMATE${at}`];
+  const missing = columns.filter((name) => !header.includes(name));
+  if (missing.length > 0) throw new Error(`The text is not a county totals file of the Population Estimates: it has no column ${missing.join(", ")}`);
+  const [level, state, county, stateName, countyName, people] = columns.map((name) => header.indexOf(name)) as [number, number, number, number, number, number];
+  const rows: CountyPeople[] = [];
+  lines.forEach((line, index) => {
+    if (index === 0 || line.trim() === "") return;
+    if (line.includes('"')) throw new Error(`Line ${index + 1} of the county totals has a quoted field, and this reader reads no quotes`);
+    const cells = line.split(",");
+    if (cells[level] !== COUNTY_LEVEL) return;
+    const fips = `${cells[state] ?? ""}${cells[county] ?? ""}`;
+    const count = Number(cells[people]);
+    if (!/^\d{5}$/.test(fips) || cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error(`Line ${index + 1} of the county totals has a bad FIPS code or count`);
+    }
+    rows.push({ fips, name: cells[countyName] ?? "", state: cells[stateName] ?? "", people: count, year: at, sources: ["census.pep-county"] });
+  });
+  return rows;
+}
+
+/** The name of the current zone-county correlation file of the NWS. The NWS replaces the file a few times each year. */
+export const ZONE_COUNTY_FILE = "bp16ap26";
+
+/**
+ * This function gives the URL of a zone-county correlation file of the NWS. The file is text with the separator `|` and no header line.
+ * A name with a different form than `bpDDmmYY` gives a `RangeError`.
+ */
+export function zoneCountyUrl(file: string = ZONE_COUNTY_FILE): string {
+  if (!/^bp\d{2}[a-z]{2}\d{2}$/.test(file)) throw new RangeError(`The file name ${JSON.stringify(file)} does not have the form bpDDmmYY`);
+  return `https://www.weather.gov/source/gis/Shapefiles/County/${file}.dbx`;
+}
+
+/** One row of the zone-county correlation file: a public forecast zone and one county that it touches. */
+export interface ZoneCounty {
+  /** The state code and the 3 digits of the zone, for example `NM201`. */
+  readonly zone: string;
+  readonly name: string;
+  /** The forecast office of the zone, for example `ABQ`. */
+  readonly office: string;
+  readonly county: string;
+  readonly fips: string;
+  readonly source: "nws.zone-county";
+}
+
+/**
+ * This function reads the text of a zone-county correlation file of the NWS.
+ * It gives one row for each line. The function skips the empty lines.
+ * A line with fewer than 7 fields, a bad zone or a bad FIPS code gives an `Error` with its line number.
+ */
+export function parseZoneCounty(text: string): ZoneCounty[] {
+  const rows: ZoneCounty[] = [];
+  text.replace(/^﻿/, "").split(/\r?\n/).forEach((line, index) => {
+    if (line.trim() === "") return;
+    const cells = line.split("|").map((cell) => cell.trim());
+    const [, , office, name, zone, county, fips] = cells;
+    if (cells.length < 7 || !/^[A-Z]{2}\d{3}$/.test(zone ?? "") || !/^\d{5}$/.test(fips ?? "")) {
+      throw new Error(`Line ${index + 1} of the zone-county file has a bad zone or FIPS code`);
+    }
+    rows.push({ zone: zone ?? "", name: name ?? "", office: office ?? "", county: county ?? "", fips: fips ?? "", source: "nws.zone-county" });
+  });
+  return rows;
+}
+
+/** The part of the people of one county that `zonePeople` gives to a zone. */
+export interface ZoneCountyPart {
+  readonly fips: string;
+  /** The count of the zones that touch the county. */
+  readonly zones: number;
+  /** The people of the county. */
+  readonly people: number;
+}
+
+/**
+ * The people of one zone, as an interval.
+ *
+ * - `low` is the people of the counties that touch only this zone. Those people are surely in the zone.
+ * - `high` is the people of all the counties that the zone touches.
+ * - `value` splits the people of each county into equal parts, one for each zone that touches the county.
+ *
+ * The equal split is an estimate. The people of a county are not spread equally over its zones.
+ */
+export interface ZonePeople {
+  readonly read: true;
+  readonly zone: string;
+  readonly low: number;
+  readonly value: number;
+  readonly high: number;
+  readonly year: number;
+  readonly counties: readonly ZoneCountyPart[];
+  readonly method: "equal-split";
+  /** The sources of the zone: the zone-county file and the sources of each county row. */
+  readonly sources: readonly PopulationSourceId[];
+}
+
+/** No read of the people of a zone: a county of the zone has no row in the county table. */
+export interface NoZonePeople {
+  readonly read: false;
+  readonly zone: string;
+  /** The FIPS codes of the counties with no row, for example the old counties of Connecticut. */
+  readonly missing: readonly string[];
+}
+
+/**
+ * This function gives the people of each zone of the correlation rows, from the people of the counties.
+ * A zone with a county that has no row in `counties` gives a no read, not a part count.
+ * Two rows of `counties` with the same FIPS code, or rows of two years, give an `Error`.
+ */
+export function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople> {
+  const people = new Map<string, number>();
+  const sourcesOf = new Map<string, readonly PopulationSourceId[]>();
+  const years = new Set<number>();
+  for (const row of counties) {
+    if (people.has(row.fips)) throw new Error(`The county table has two rows for the FIPS code ${row.fips}`);
+    people.set(row.fips, row.people);
+    sourcesOf.set(row.fips, row.sources);
+    years.add(row.year);
+  }
+  if (years.size > 1) throw new Error(`The county table has the years ${[...years].sort().join(", ")}. Give the rows of one year`);
+  const year = [...years][0] ?? 0;
+  const zonesOf = new Map<string, Set<string>>();
+  const countiesOf = new Map<string, Set<string>>();
+  const add = (map: Map<string, Set<string>>, key: string, value: string) => {
+    const set = map.get(key) ?? new Set<string>();
+    set.add(value);
+    map.set(key, set);
+  };
+  for (const row of rows) {
+    add(zonesOf, row.fips, row.zone);
+    add(countiesOf, row.zone, row.fips);
+  }
+  const result = new Map<string, ZonePeople | NoZonePeople>();
+  for (const [zone, fipsSet] of countiesOf) {
+    const fips = [...fipsSet].sort();
+    const missing = fips.filter((code) => !people.has(code));
+    if (missing.length > 0) {
+      result.set(zone, { read: false, zone, missing });
+      continue;
+    }
+    const parts = fips.map((code): ZoneCountyPart => ({ fips: code, zones: zonesOf.get(code)?.size ?? 1, people: people.get(code) ?? 0 }));
+    result.set(zone, {
+      read: true,
+      zone,
+      low: parts.reduce((sum, part) => sum + (part.zones === 1 ? part.people : 0), 0),
+      value: parts.reduce((sum, part) => sum + part.people / part.zones, 0),
+      high: parts.reduce((sum, part) => sum + part.people, 0),
+      year,
+      counties: parts,
+      method: "equal-split",
+      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...fips.flatMap((code) => sourcesOf.get(code) ?? [])])],
+    });
+  }
+  return result;
+}
+
+/**
+ * This function gives the URL of the town totals of the Census Population Estimates for a vintage and a state.
+ * The file holds the places and the minor civil divisions (towns) of the state. It is CSV in Latin-1.
+ * A bad vintage gives a `RangeError`, as in `countyEstimatesUrl`. A state that is not 2 digits gives a `RangeError`.
+ */
+export function townEstimatesUrl(vintage: number, state: string): string {
+  countyEstimatesUrl(vintage);
+  if (!/^\d{2}$/.test(state)) throw new RangeError(`The state ${JSON.stringify(state)} is not a FIPS code of 2 digits`);
+  return `https://www2.census.gov/programs-surveys/popest/datasets/2020-${vintage}/cities/totals/sub-est${vintage}_${Number(state)}.csv`;
+}
+
+/** The people of one town (a county subdivision) on July 1 of a year. */
+export interface TownPeople {
+  /** The 5 digits of the state and the county of the town in the file, for example `09120`. */
+  readonly county: string;
+  /** The 5 digits of the town in its county, the column `COUSUB`. */
+  readonly town: string;
+  readonly name: string;
+  /** The name of the state, the column `STNAME`. */
+  readonly state: string;
+  readonly people: number;
+  readonly year: number;
+}
+
+/** The summary level of a town row (a minor civil division in its county) in the town totals. */
+const TOWN_LEVEL = "061";
+
+/**
+ * This function reads the text of the town totals of the Census Population Estimates.
+ * It gives the rows of the level `061`, with the column `POPESTIMATE<year>`. The default year is the last estimate of the file.
+ * A text with no needed column gives an `Error`. A quoted field or a bad town row gives an `Error` with its line number.
+ */
+export function parseTownEstimates(text: string, year?: number): TownPeople[] {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  const header = (lines[0] ?? "").split(",").map((name) => name.trim());
+  const estimates = header.filter((name) => /^POPESTIMATE\d{4}$/.test(name)).map((name) => Number(name.slice(-4)));
+  const at = year ?? Math.max(...estimates);
+  const columns = ["SUMLEV", "STATE", "COUNTY", "COUSUB", "NAME", "STNAME", `POPESTIMATE${at}`];
+  const missing = columns.filter((name) => !header.includes(name));
+  if (missing.length > 0) throw new Error(`The text is not a town totals file of the Population Estimates: it has no column ${missing.join(", ")}`);
+  const [level, state, county, town, name, stateName, people] = columns.map((column) => header.indexOf(column)) as [number, number, number, number, number, number, number];
+  const rows: TownPeople[] = [];
+  lines.forEach((line, index) => {
+    if (index === 0 || line.trim() === "") return;
+    if (line.includes('"')) throw new Error(`Line ${index + 1} of the town totals has a quoted field, and this reader reads no quotes`);
+    const cells = line.split(",");
+    if (cells[level] !== TOWN_LEVEL) return;
+    const fips = `${cells[state] ?? ""}${cells[county] ?? ""}`;
+    const count = Number(cells[people]);
+    if (!/^\d{5}$/.test(fips) || !/^\d{5}$/.test(cells[town] ?? "") || cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error(`Line ${index + 1} of the town totals has a bad FIPS code or count`);
+    }
+    rows.push({ county: fips, town: cells[town] ?? "", name: cells[name] ?? "", state: cells[stateName] ?? "", people: count, year: at });
+  });
+  return rows;
+}
+
+/** The URL of the crosswalk text of the Census Bureau from the 8 old counties of Connecticut to its 9 planning regions. */
+export const CT_CROSSWALK_URL = "https://www2.census.gov/geo/docs/reference/ct_change/ct_cou_to_cousub_crosswalk.txt";
+
+/** One row of a county change crosswalk: a town, its old county and its new county. */
+export interface CountyChange {
+  /** The 5 digits of the old county, for example `09001`. */
+  readonly old: string;
+  readonly oldName: string;
+  /** The 5 digits of the new county, for example `09120`. */
+  readonly new: string;
+  /** The 5 digits of the town in its county, the column `COUSUBFP`. */
+  readonly town: string;
+}
+
+/**
+ * This function reads the text of a county change crosswalk of the Census Bureau, with the separator `|`.
+ * It reads only the lines that start with a state, an old county and a name, so it skips the header and the notes.
+ * It skips the rows with the town `00000`: the parts of a county with no town. A text with no row gives an `Error`.
+ */
+export function parseCountyChange(text: string): CountyChange[] {
+  const rows: CountyChange[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!/^\d{2}\|\d{3}\|/.test(line)) continue;
+    const [state, old, oldName, next, , town] = line.split("|").map((cell) => cell.trim());
+    if (!/^\d{3}$/.test(next ?? "") || !/^\d{5}$/.test(town ?? "")) throw new Error(`The crosswalk line ${JSON.stringify(line.slice(0, 40))} has a bad county or town`);
+    if (town === "00000") continue;
+    rows.push({ old: `${state ?? ""}${old ?? ""}`, oldName: oldName ?? "", new: `${state ?? ""}${next ?? ""}`, town: town ?? "" });
+  }
+  if (rows.length === 0) throw new Error("The text is not a county change crosswalk: it has no row");
+  return rows;
+}
+
+/**
+ * This function gives the people of each old county: the sum of the people of its towns.
+ * Each town of `towns` must have one crosswalk row with the same new county and town. The towns of a state cover the state, so the sum is exact.
+ * A town with no crosswalk row, or two years in `towns`, gives an `Error`.
+ */
+export function oldCountyPeople(crosswalk: readonly CountyChange[], towns: readonly TownPeople[]): CountyPeople[] {
+  const oldOf = new Map<string, CountyChange>(crosswalk.map((row) => [`${row.new}:${row.town}`, row]));
+  const years = new Set(towns.map((town) => town.year));
+  if (years.size > 1) throw new Error(`The town table has the years ${[...years].sort().join(", ")}. Give the rows of one year`);
+  const sums = new Map<string, { name: string; state: string; people: number }>();
+  for (const town of towns) {
+    const change = oldOf.get(`${town.county}:${town.town}`);
+    if (change === undefined) throw new Error(`The town ${town.county}:${town.town} (${town.name}) has no row in the crosswalk`);
+    const sum = sums.get(change.old) ?? { name: change.oldName, state: town.state, people: 0 };
+    sums.set(change.old, { ...sum, people: sum.people + town.people });
+  }
+  const year = [...years][0] ?? 0;
+  return [...sums.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([fips, sum]): CountyPeople => ({ fips, name: sum.name, state: sum.state, people: sum.people, year, sources: ["census.pep-town", "census.ct-crosswalk"] }));
+}
+
+/**
+ * This function gives the URL of the municipio totals by age and sex of Puerto Rico, for a vintage.
+ * The county totals have no row for Puerto Rico. Each municipio of this file is a county of the zone-county file.
+ * A bad vintage gives a `RangeError`, as in `countyEstimatesUrl`.
+ */
+export function puertoRicoEstimatesUrl(vintage: number): string {
+  countyEstimatesUrl(vintage);
+  return `https://www2.census.gov/programs-surveys/popest/datasets/2020-${vintage}/puerto-rico/asrh/cc-est${vintage}-agesex-72.csv`;
+}
+
+/** The year code of the first July 1 estimate (2020) in the files by age and sex. The code 1 is the base of April 1, 2020. */
+const FIRST_JULY_CODE = 2;
+
+/**
+ * This function reads the text of the municipio totals by age and sex of Puerto Rico.
+ * It gives one row for each municipio, with the column `POPESTIMATE` of the year. The default year is the last estimate of the file.
+ * The column `YEAR` is a code: 2 is July 1, 2020, and each next code is the next July 1.
+ * A text with no needed column, a quoted field, a bad row or a year that the file does not have gives an `Error`.
+ */
+export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[] {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  const header = (lines[0] ?? "").split(",").map((name) => name.trim());
+  const columns = ["SUMLEV", "MUNICIPIO", "NAME", "YEAR", "POPESTIMATE"];
+  const missing = columns.filter((name) => !header.includes(name));
+  if (missing.length > 0) throw new Error(`The text is not a municipio file of the Population Estimates: it has no column ${missing.join(", ")}`);
+  const [level, municipio, name, code, people] = columns.map((column) => header.indexOf(column)) as [number, number, number, number, number];
+  const cells = lines.slice(1).flatMap((line, index) => {
+    if (line.trim() === "") return [];
+    if (line.includes('"')) throw new Error(`Line ${index + 2} of the municipio totals has a quoted field, and this reader reads no quotes`);
+    return [{ line: index + 2, cells: line.split(",") }];
+  });
+  const codes = cells.map((row) => Number(row.cells[code]));
+  const at = year ?? Math.max(...codes) - FIRST_JULY_CODE + 2020;
+  const want = at - 2020 + FIRST_JULY_CODE;
+  const rows: CountyPeople[] = [];
+  for (const row of cells) {
+    if (row.cells[level] !== COUNTY_LEVEL || Number(row.cells[code]) !== want) continue;
+    const fips = `72${row.cells[municipio] ?? ""}`;
+    const count = Number(row.cells[people]);
+    if (!/^72\d{3}$/.test(fips) || row.cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error(`Line ${row.line} of the municipio totals has a bad FIPS code or count`);
+    }
+    rows.push({ fips, name: row.cells[name] ?? "", state: "Puerto Rico", people: count, year: at, sources: ["census.pep-pr"] });
+  }
+  if (rows.length === 0) throw new Error(`The municipio totals have no row for July 1, ${at}`);
+  return rows;
+}

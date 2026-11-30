@@ -13,4 +13,5 @@ export * from "./geohash.js";
 export * from "./mercator.js";
 export * from "./address.js";
 export * from "./zcta.js";
+export * from "./population.js";
 export * from "./types.js";

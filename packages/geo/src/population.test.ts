@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import {
+  countyEstimatesUrl,
+  oldCountyPeople,
+  parseCountyChange,
+  parseCountyEstimates,
+  parsePuertoRicoEstimates,
+  parseTownEstimates,
+  parseZoneCounty,
+  POPULATION_SOURCES,
+  puertoRicoEstimatesUrl,
+  townEstimatesUrl,
+  zoneCountyUrl,
+  zonePeople,
+  type CountyPeople,
+} from "./population.js";
+
+// The lines have the columns of the real files, with fewer estimate columns.
+const COUNTIES = [
+  "SUMLEV,REGION,DIVISION,STATE,COUNTY,STNAME,CTYNAME,POPESTIMATE2024,POPESTIMATE2025",
+  "040,3,6,35,000,New Mexico,New Mexico,2130000,2135000",
+  "050,3,6,35,031,New Mexico,McKinley County,70000,70500",
+  "050,3,6,35,045,New Mexico,San Juan County,120000,121000",
+  "050,3,6,35,013,New Mexico,Doña Ana County,225000,226000",
+  "",
+].join("\r\n");
+
+const ZONES = [
+  "NM|201|ABQ|Northwest Plateau|NM201|McKinley|35031|M|nw|36.4270|-108.4064",
+  "NM|201|ABQ|Northwest Plateau|NM201|San Juan|35045|M|nw|36.4270|-108.4064",
+  "NM|202|ABQ|Chuska Mountains|NM202|McKinley|35031|M|nw|36.0409|-108.9296",
+  "NM|410|EPZ|Southern Dona Ana|NM410|Dona Ana|35013|M|s|32.3|-106.7",
+  "CT|009|OKX|Southern Fairfield|CT009|Fairfield|09001|E|sw|41.2|-73.3",
+  "",
+].join("\n");
+
+const TOWNS = [
+  "SUMLEV,STATE,COUNTY,PLACE,COUSUB,CONCIT,PRIMGEO_FLAG,FUNCSTAT,NAME,STNAME,POPESTIMATE2025",
+  "040,09,000,00000,00000,00000,0,A,Connecticut,Connecticut,3688496",
+  "162,09,000,08000,00000,00000,0,A,Bridgeport city,Connecticut,152273",
+  "061,09,120,00000,08070,00000,0,C,Bridgeport town,Connecticut,152273",
+  "061,09,120,00000,23890,00000,0,A,Easton town,Connecticut,7700",
+  "061,09,190,00000,56060,00000,0,C,Norwalk town,Connecticut,92000",
+  "061,09,140,00000,68170,00000,0,C,Shelton town,Connecticut,41000",
+].join("\n");
+
+const CROSSWALK = [
+  '﻿"STATEFP',
+  '(INCITS38)"|"OLD_COUNTYFP',
+  '(INCITS31)"|OLD_COUNTY_NAMELSAD|"NEW_COUNTYFP',
+  '(INCITS31)"|NEW_COUNTY_NAMELSAD|COUSUBFP|OLD_COUSUB_GEOID|NEW_COUSUB_GEOID|COUSUB_NAMELSAD|"COUSUBNS',
+  '(INCITS446)"|COUSUB_LSAD|COUSUB_FUNCSTAT|COUSUB_CLASSFP',
+  "09|001|Fairfield County|120|Greater Bridgeport Planning Region|08070|0900108070|0912008070|Bridgeport town|00213396|43|C|T5",
+  "09|001|Fairfield County|120|Greater Bridgeport Planning Region|23890|0900123890|0912023890|Easton town|00213427|43|A|T1",
+  "09|001|Fairfield County|120|Greater Bridgeport Planning Region|00000|0900100000|0912000000|County subdivisions not defined|00000000|00|F|Z9",
+  "09|001|Fairfield County|140|Naugatuck Valley Planning Region|68170|0900168170|0914068170|Shelton town|00213504|43|C|T5",
+  "09|001|Fairfield County|190|Western Connecticut Planning Region|56060|0900156060|0919056060|Norwalk town|00213481|43|C|T5",
+  "",
+  "FUNCSTAT = Functional Status",
+].join("\n");
+
+describe("the URLs of the population files", () => {
+  it("gives the county and town totals of a vintage, and the zone-county file", () => {
+    expect(countyEstimatesUrl(2025)).toBe("https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv");
+    expect(townEstimatesUrl(2025, "09")).toBe("https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025_9.csv");
+    expect(zoneCountyUrl()).toBe("https://www.weather.gov/source/gis/Shapefiles/County/bp16ap26.dbx");
+    expect(() => countyEstimatesUrl(2020)).toThrow(RangeError);
+    expect(() => countyEstimatesUrl(2025.5)).toThrow(RangeError);
+    expect(() => townEstimatesUrl(2025, "9")).toThrow(RangeError);
+    expect(() => zoneCountyUrl("../x")).toThrow(RangeError);
+  });
+
+  it("names a public-domain source for each table", () => {
+    for (const source of Object.values(POPULATION_SOURCES)) expect(source.license).toBe("us-public-domain");
+  });
+});
+
+describe("the county totals", () => {
+  it("reads the county rows of the last year, and skips the state rows", () => {
+    const rows = parseCountyEstimates(COUNTIES);
+    expect(rows.map((row) => [row.fips, row.people, row.year])).toEqual([
+      ["35031", 70500, 2025],
+      ["35045", 121000, 2025],
+      ["35013", 226000, 2025],
+    ]);
+    expect(rows[2]?.name).toBe("Doña Ana County");
+    expect(rows[0]?.sources).toEqual(["census.pep-county"]);
+    expect(parseCountyEstimates(COUNTIES, 2024)[0]?.people).toBe(70000);
+  });
+
+  it("refuses a file with no column, a quoted field and a bad count", () => {
+    expect(() => parseCountyEstimates("SUMLEV,STATE\n050,35")).toThrow(/no column/);
+    expect(() => parseCountyEstimates(COUNTIES, 2019)).toThrow(/POPESTIMATE2019/);
+    expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,"Bernalillo, County",1,2`)).toThrow(/quoted/);
+    expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,Bernalillo County,1,`)).toThrow(/line 6/i);
+  });
+});
+
+describe("the municipio totals of Puerto Rico", () => {
+  const TEXT = [
+    "SUMLEV,MUNICIPIO,NAME,YEAR,POPESTIMATE,POPEST_MALE",
+    "050,001,Adjuntas Municipio,1,18018,9000",
+    "050,001,Adjuntas Municipio,6,17982,9000",
+    "050,001,Adjuntas Municipio,7,17994,9000",
+    "050,003,Aguada Municipio,7,38000,19000",
+  ].join("\n");
+
+  it("reads the last July 1 of the file, and an earlier year by its code", () => {
+    expect(puertoRicoEstimatesUrl(2025)).toBe("https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/puerto-rico/asrh/cc-est2025-agesex-72.csv");
+    expect(parsePuertoRicoEstimates(TEXT)).toEqual([
+      { fips: "72001", name: "Adjuntas Municipio", state: "Puerto Rico", people: 17994, year: 2025, sources: ["census.pep-pr"] },
+      { fips: "72003", name: "Aguada Municipio", state: "Puerto Rico", people: 38000, year: 2025, sources: ["census.pep-pr"] },
+    ]);
+    expect(parsePuertoRicoEstimates(TEXT, 2024).map((row) => row.people)).toEqual([17982]);
+    expect(() => parsePuertoRicoEstimates(TEXT, 2021)).toThrow(/no row for July 1, 2021/);
+    expect(() => parsePuertoRicoEstimates("SUMLEV,NAME")).toThrow(/no column/);
+  });
+});
+
+describe("the people of each zone", () => {
+  const counties = parseCountyEstimates(COUNTIES);
+  const zones = zonePeople(parseZoneCounty(ZONES), counties);
+
+  it("gives an interval: the counties of one zone, an equal split, and all the counties that the zone touches", () => {
+    // McKinley touches NM201 and NM202. San Juan touches only NM201.
+    expect(zones.get("NM201")).toMatchObject({ read: true, low: 121000, value: 121000 + 70500 / 2, high: 191500, year: 2025, method: "equal-split" });
+    expect(zones.get("NM202")).toMatchObject({ read: true, low: 0, value: 35250, high: 70500 });
+    expect(zones.get("NM410")).toMatchObject({ read: true, low: 226000, value: 226000, high: 226000 });
+  });
+
+  it("keeps the people of each county: the sum of the zones is the sum of the counties", () => {
+    const total = [...zones.values()].reduce((sum, zone) => sum + (zone.read ? zone.value : 0), 0);
+    expect(total).toBe(70500 + 121000 + 226000);
+  });
+
+  it("gives a no read for a zone with a county that has no row", () => {
+    expect(zones.get("CT009")).toEqual({ read: false, zone: "CT009", missing: ["09001"] });
+  });
+
+  it("reads the old counties from the towns, so the zone has a read", () => {
+    const old = oldCountyPeople(parseCountyChange(CROSSWALK), parseTownEstimates(TOWNS));
+    expect(old).toEqual([
+      { fips: "09001", name: "Fairfield County", state: "Connecticut", people: 152273 + 7700 + 92000 + 41000, year: 2025, sources: ["census.pep-town", "census.ct-crosswalk"] },
+    ]);
+    const all = zonePeople(parseZoneCounty(ZONES), [...counties, ...old]);
+    expect(all.get("CT009")).toMatchObject({ read: true, value: 292973 });
+    expect(all.get("CT009")?.read && all.get("CT009")).toMatchObject({ sources: ["nws.zone-county", "census.pep-town", "census.ct-crosswalk"] });
+  });
+
+  it("refuses two rows of one county, two years and a town with no crosswalk row", () => {
+    const row = counties[0] as CountyPeople;
+    expect(() => zonePeople([], [row, row])).toThrow(/two rows/);
+    expect(() => zonePeople([], [row, { ...row, fips: "35999", year: 2024 }])).toThrow(/years/);
+    const towns = parseTownEstimates(`${TOWNS}\n061,09,110,00000,12345,00000,0,A,Other town,Connecticut,10`);
+    expect(() => oldCountyPeople(parseCountyChange(CROSSWALK), towns)).toThrow(/no row in the crosswalk/);
+    expect(() => parseCountyChange("no rows")).toThrow(/no row/);
+    expect(() => parseZoneCounty("NM|201|ABQ|x|NM2|y|35031")).toThrow(/line 1/i);
+  });
+});
