@@ -61,8 +61,9 @@ describe("pipeLauncher with a fake browser program", () => {
     const started = Date.now();
     await connection.transport.close(300);
     expect(Date.now() - started).toBeGreaterThanOrEqual(250);
-    // The kill of the tree is asynchronous on Windows (taskkill), so the test waits for the end at most 10 s
-    for (let tries = 0; tries < 100 && alive(pid); tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    // The kill of the tree is asynchronous on Windows (taskkill), so the test waits for the end at most 10 s. The pid can
+    // be gone before Node gives the exit event, and the end comes EXIT_DRAIN_MS after it, so the test waits for both
+    for (let tries = 0; tries < 100 && (alive(pid) || connection.closed === undefined); tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
     expect(alive(pid)).toBe(false);
     expect(connection.closed?.message).toMatch(/The browser stopped \(exit code/);
   }, 30_000);
