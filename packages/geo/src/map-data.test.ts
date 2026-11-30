@@ -288,7 +288,7 @@ describe("the map data procedures in a module", () => {
     const calls: Array<[string[], unknown]> = [
       [["geo", "osmFeatures"], { bbox: box, selectors: [{ key: "amenity" }], userAgent, baseUrl: "https://overpass.default.example.org/api/interpreter" }],
       [["geo", "arcgisFeatures"], { layerUrl: "https://gis.default.example.org/arcgis/rest/services/Zones/FeatureServer/0", bbox: box, userAgent }],
-      [["geo", "ogcFeatures"], { itemsUrl: "https://ogc.default.example.org/collections/lakes/items", bbox: box, userAgent }],
+      [["geo", "ogcFeatures"], { itemsUrl: "https://ogc.default.example.org/collections/lakes/items", bbox: box, params: { kind: "pond" }, userAgent }],
     ];
     for (const [path, input] of calls) await outputValue(await invokePath(path, input, { registry }), path);
     expect(urls.map((url) => new URL(url).host)).toEqual(["overpass.default.example.org", "gis.default.example.org", "ogc.default.example.org"]);
@@ -331,7 +331,7 @@ describe("the map data procedures in a module", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("refuse an input with no User-Agent, and a box with its south north of its north", async () => {
+  it("refuse an input with no User-Agent, a box with its south north of its north, and too many params", async () => {
     const fetch = vi.fn<GeoFetch>();
     const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
     const path = ["geo", "osmFeatures"];
@@ -339,6 +339,11 @@ describe("the map data procedures in a module", () => {
     await expect(
       invokePath(path, { bbox: { ...box, south: 0.02 }, selectors: [{ key: "amenity" }], userAgent }, { registry }).then((output) => outputValue(output, path))
     ).rejects.toThrow(/south/);
+    const many = Object.fromEntries(Array.from({ length: 31 }, (_, index) => [`p${index}`, "1"]));
+    const ogc = ["geo", "ogcFeatures"];
+    await expect(
+      invokePath(ogc, { itemsUrl: "https://ogc.example.org/collections/lakes/items", bbox: box, params: many, userAgent }, { registry }).then((output) => outputValue(output, ogc))
+    ).rejects.toThrow(/more than 30 parameters/);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
