@@ -1,5 +1,13 @@
 # @procedures/predicates
 
+## 0.69.2
+
+### Patch Changes
+
+- 72152a4: An automated dependency update changes the shipped files, so this PATCH ships them.
+- @procedures/client@0.69.2
+  - @procedures/compiler@0.69.2
+
 ## 0.69.1
 
 ### Patch Changes
