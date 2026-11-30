@@ -57,6 +57,24 @@ describe("imageSamplesExchange", () => {
     const many = Array.from({ length: MAX_URL_LENGTH / 10 }, (_, i) => ({ lon: -71 + i / 1e5, lat: 44 }));
     expect(() => imageSamplesExchange(many, "a")).toThrow(/send fewer points/);
   });
+
+  it("gives a POST of getSamples with the same parameters in a form body and no parameters in the URL", () => {
+    const get = new URL(imageSamplesExchange(points, "test-agent/1.0", { interpolation: "nearest" }).url);
+    const exchange = imageSamplesExchange(points, "test-agent/1.0", { interpolation: "nearest", method: "POST" });
+    expect(exchange.method).toBe("POST");
+    expect(exchange.url).toBe(`${ELEVATION_URL}/getSamples`);
+    expect(exchange.headers).toMatchObject({ "content-type": "application/x-www-form-urlencoded", "user-agent": "test-agent/1.0", accept: "application/json" });
+    const body = new URLSearchParams(typeof exchange.body === "string" ? exchange.body : "");
+    expect([...body.entries()]).toEqual([...get.searchParams.entries()]);
+  });
+
+  it("takes more points with a POST than a GET takes", () => {
+    const many = Array.from({ length: MAX_URL_LENGTH / 10 }, (_, i) => ({ lon: -97 + i / 1e5, lat: 38 }));
+    const exchange = imageSamplesExchange(many, "a", { method: "POST" });
+    expect(exchange.url.length).toBeLessThan(200);
+    expect(JSON.parse(new URLSearchParams(String(exchange.body)).get("geometry") ?? "").points).toHaveLength(many.length);
+    expect(() => imageSamplesExchange([], "a", { method: "POST" })).toThrow(RangeError);
+  });
 });
 
 describe("imageSamples", () => {
