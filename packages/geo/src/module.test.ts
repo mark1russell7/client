@@ -7,6 +7,20 @@ const registry = createRegistry(geoModule);
 const call = async <T>(name: string, input: unknown): Promise<T> =>
   (await outputValue(await invokePath(["geo", name], input, { registry }), ["geo", name])) as T;
 
+/**
+ * The functions of the home with an output that is not JSON. Each entry gives the reason, and the procedures that give
+ * the same result as JSON. An empty list tells that the home has no JSON form of the function.
+ */
+const NOT_JSON: Readonly<Record<string, { readonly why: string; readonly jsonForms: readonly string[] }>> = {
+  lineReference: { why: "The output holds functions of a plane.", jsonForms: ["nearestOnLine", "pointAlongLine"] },
+  parseGeoJson: { why: "The error of the output is an instance of the class GeoError.", jsonForms: [] },
+  parseGeometry: { why: "The error of the output is an instance of the class GeoError.", jsonForms: [] },
+  parseLatLon: { why: "The error of the output is an instance of the class GeoError.", jsonForms: ["latLon"] },
+  pointLocator: { why: "The output is an index with methods.", jsonForms: ["locatePoint"] },
+  regionSimplifier: { why: "The output is a function of the tolerance.", jsonForms: ["simplifyRegions"] },
+  simplifyRegionsSteps: { why: "The output is a Generator, so a caller can give the event loop a turn between steps.", jsonForms: ["simplifyRegions"] },
+};
+
 const boston = { lat: 42.3601, lon: -71.0589 };
 const newYork = { lat: 40.7128, lon: -74.006 };
 
@@ -33,7 +47,21 @@ describe("the generated procedures of @procedures/geo", () => {
   });
 
   it("names the functions with an output that is not JSON as exemptions", () => {
-    expect(geoManifest.exempt.map((exemption) => exemption.name)).toEqual(["geohash", "lineReference", "parseGeoJson", "parseGeometry", "parseLatLon", "pointLocator", "regionSimplifier"]);
+    // The generator exempts each function of the home with an output that is not JSON. This test fails for a new
+    // exemption with no entry in NOT_JSON: give the function a JSON form in the home, or add its reason here.
+    for (const exemption of geoManifest.exempt.filter((item) => item.reason === "output-not-json")) {
+      expect(NOT_JSON, `${exemption.name} (${exemption.detail}) has an output that is not JSON and no entry in NOT_JSON`).toHaveProperty(exemption.name);
+    }
+  });
+
+  it("gives the JSON form of each function with an output that is not JSON as a procedure", () => {
+    const procedures = geoManifest.procedures.map((procedure) => procedure.name);
+    const exempt = new Map(geoManifest.exempt.map((exemption) => [exemption.name, exemption.reason]));
+    // An entry for a function that the installed home does not have yet stays, so a new home can go in a later update.
+    for (const [name, entry] of Object.entries(NOT_JSON).filter(([name]) => name in home)) {
+      expect(exempt.get(name), `${name} is in NOT_JSON, but it is not an exemption of the type`).toBe("output-not-json");
+      for (const form of entry.jsonForms) expect(procedures, `the JSON form of ${name}`).toContain(form);
+    }
   });
 
   it("has a procedure with no effect for each other function of the home", () => {
