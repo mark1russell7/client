@@ -63,6 +63,19 @@ export interface MediaStatusResult {
   readonly missing: readonly string[];
 }
 
+/** The most bytes of one read: 4 MiB, the same limit as the bytes of one chunk. */
+export const MAX_READ_BYTES: number = 4 * 1024 * 1024;
+
+/** The answer of `read`: a range of the bytes of a complete file. */
+export interface MediaReadResult {
+  readonly id: string;
+  /** The number of bytes of all the file. */
+  readonly size: number;
+  /** The position of the first byte of `bytes` in the file. */
+  readonly offset: number;
+  readonly bytes: Uint8Array;
+}
+
 /** The store of media documents and of the bytes of their files. */
 export interface MediaStore {
   /**
@@ -74,6 +87,17 @@ export interface MediaStore {
   putChunk(id: string, offset: number, bytes: Uint8Array): Promise<MediaChunkResult>;
   /** This method gives the document of the name with the state of each file in the store. */
   status(name: string): Promise<MediaStatusResult>;
+  /**
+   * This method gives the bytes of a complete file from `offset` (default 0). Without `length`, it gives the bytes to
+   * the end, at most `MAX_READ_BYTES`. A range past the end of the file is refused. A store without it has no
+   * procedure `media.read`.
+   */
+  read?(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
+}
+
+/** A media store with the method `read`. The store of the entry `./store` is one. */
+export interface ReadableMediaStore extends MediaStore {
+  read(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
 }
 
 /** The kinds of the faults of a media store. */
@@ -89,7 +113,13 @@ export type MediaStoreErrorCode =
   /** A chunk is outside the file, is empty, or overlaps bytes that the store has. */
   | "BAD_CHUNK"
   /** Two documents give two sizes to the bytes of one id. */
-  | "SIZE_CONFLICT";
+  | "SIZE_CONFLICT"
+  /** The store has no bytes of the file and does not wait for them. */
+  | "NO_FILE"
+  /** The store waits for bytes of the file, so a read of it is not possible yet. */
+  | "NOT_COMPLETE"
+  /** A range of a read is not in the file, or has more than `MAX_READ_BYTES`. */
+  | "BAD_RANGE";
 
 /** The error of a media store. It has a code, so a caller can act on the kind of the fault. */
 export class MediaStoreError extends Error {

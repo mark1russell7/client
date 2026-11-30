@@ -20,6 +20,11 @@
       "types": "./dist/store.d.ts",
       "import": "./dist/store.js",
       "default": "./dist/store.js"
+    },
+    "./upload": {
+      "types": "./dist/upload.d.ts",
+      "import": "./dist/upload.js",
+      "default": "./dist/upload.js"
     }
   },
   "files": [
@@ -48,7 +53,8 @@
   "client": {
     "browser": [
       ".",
-      "./module"
+      "./module",
+      "./upload"
     ]
   },
   "dependencies": {
@@ -58,7 +64,8 @@
     "@procedures/json": "workspace:*",
     "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/rigor-generators": "^0.2.9",
-    "@procedures/fs": "workspace:*"
+    "@procedures/fs": "workspace:*",
+    "@mark1russell7/service": "^0.11.0"
   },
   "description": "Media documents: a JSON record with a table of its files, and the plan of each transfer in chunks that resume after a cut",
   "keywords": [

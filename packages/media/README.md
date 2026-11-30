@@ -59,14 +59,40 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 | `media.want` | `name` | the ids of the files that the store does not have |
 | `media.chunk` | `id`, `offset`, `base64` | the state of the file: `partial` or `complete`, and its ranges |
 | `media.status` | `name` | the document with the state of each file, and the ranges of each file |
+| `media.read` | `id`, `offset`, `length` | a range of the bytes of a complete file as base64 text, at most 4 MiB |
 
 - The store keeps the document at once. The state of each file comes from the store, not from the client.
 - Chunks go in parallel and in any order. A chunk that the store has changes nothing. A chunk that overlaps a part of the store is refused.
 - After a cut, the client gets the ranges from `media.status` and sends only the chunks of `planChunks(size, chunkSize, ranges)`.
 - After the last byte, the store checks the SHA-256 of the file. A wrong hash refuses the file, drops its bytes and makes it `pending` again.
 - A chunk has 1 byte to 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so send chunks of 512 KiB or fewer.
-- Each error of the store is a `MediaStoreError` with a code: `NO_DOCUMENT`, `NO_UPLOAD`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK` or `SIZE_CONFLICT`.
+- `media.read` gives the bytes of a complete file. Without `length`, it gives the bytes to the end, at most 4 MiB.
+- The method `read` of a `MediaStore` is optional. A store without it gets no `media.read`. The store of `./store` has it.
+- Each error of the store is a `MediaStoreError` with a code: `NO_DOCUMENT`, `NO_UPLOAD`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
+
+## The upload helper of a client
+
+The entry `./upload` has `uploadMedia(call, options)`. It operates in a browser and in Node.js. `call` starts a procedure: the helper has no transport.
+
+```ts
+import { uploadMedia } from "@procedures/media/upload";
+
+const call = (path: readonly string[], input: unknown) => client.call([...path], input);
+const bytesOf = async (id: string, range: { start: number; end: number }) =>
+  new Uint8Array(await fileOf(id).slice(range.start, range.end).arrayBuffer());
+const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, parallel: 3, signal });
+```
+
+1. The helper sends the document with `media.put`.
+2. It reads the ranges of the store with `media.status`, and sends only the missing chunks with `media.chunk`.
+3. Several files go in parallel (`parallel`, default 3). The chunks of one file go in order (`chunkBytes`, default 512 KiB).
+4. After a cut, it waits for a backoff of `@mark1russell7/service/backoff`, reads `media.status` again and sends only the missing ranges.
+5. A wrong SHA-256 stops the upload with a `MediaUploadError` with the code `BAD_HASH`. The helper does not send the same bytes again.
+
+- A step has 5 tries in a row (`tries`). An accepted chunk starts the count again.
+- `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
+- `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
 
 ## Limits of this version
 
