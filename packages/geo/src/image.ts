@@ -39,6 +39,12 @@ export interface ImageSamplesOptions {
   readonly serviceUrl?: string;
   /** This value is the way to give a value between the cells. The default is `bilinear`. */
   readonly interpolation?: ImageInterpolation;
+  /**
+   * This value is the way to send the points. The default is `GET`: the points are in the URL, up to `MAX_URL_LENGTH`.
+   * `POST` sends the same parameters in a form body, so the URL has no points. Some servers refuse a long URL.
+   * With `POST`, one request to such a server can hold more points. The POST only reads: give `readOnlyPost` to `geoSend`.
+   */
+  readonly method?: "GET" | "POST";
 }
 
 /** This function tells if a URL is the URL of an ArcGIS image service: a path that ends with `ImageServer`. */
@@ -49,11 +55,12 @@ export function isArcgisImageUrl(url: string): boolean {
 }
 
 /**
- * This function gives the GET exchange of the values of an image service at points. Each point
- * goes into the request only as two numbers with 6 decimals. The answer gives one value for each point.
+ * This function gives the exchange of the values of an image service at points: a GET, or a POST with the option `method`.
+ * Each point goes into the request only as two numbers with 6 decimals. The answer gives one value for each point.
  *
  * @throws RangeError when there is no point, or when a point is not on the map.
- * @throws RangeError when the URL is not the URL of an image service, or when the URL is longer than `MAX_URL_LENGTH`.
+ * @throws RangeError when the URL is not the URL of an image service.
+ * @throws RangeError when the exchange is a GET and its URL is longer than `MAX_URL_LENGTH`.
  */
 export function imageSamplesExchange(points: readonly ImagePoint[], userAgent: string, options: ImageSamplesOptions = {}): Exchange {
   const serviceUrl = options.serviceUrl ?? ELEVATION_URL;
@@ -74,6 +81,14 @@ export function imageSamplesExchange(points: readonly ImagePoint[], userAgent: s
     interpolation: INTERPOLATIONS[options.interpolation ?? "bilinear"],
     f: "json",
   };
+  if (options.method === "POST") {
+    return {
+      method: "POST",
+      url: url.toString(),
+      headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": userAgent },
+      body: new URLSearchParams(params).toString(),
+    };
+  }
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
   const text = url.toString();
   if (text.length > MAX_URL_LENGTH) throw new RangeError(`The points make a URL of ${text.length} characters, more than ${MAX_URL_LENGTH}: send fewer points in each request`);

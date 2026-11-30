@@ -574,6 +574,7 @@ export interface ImageSample {
 export interface ImageSamplesOptions {
     readonly serviceUrl?: string;
     readonly interpolation?: ImageInterpolation;
+    readonly method?: "GET" | "POST";
 }
 
 ### dist/image.d.ts#imageSamples
