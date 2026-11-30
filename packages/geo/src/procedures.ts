@@ -1,6 +1,6 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.distance` and
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.distance` and
  * `geo.geohash`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
@@ -18,6 +18,7 @@ import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
 import { geoGeohash } from "./procedures/geo/geohash.js";
+import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
@@ -28,10 +29,14 @@ import {
   type GeoAddressPointOutput,
   GeoArcgisFeaturesInputSchema,
   GeoArcgisFeaturesOutputSchema,
+  GeoOgcFeaturesInputSchema,
+  GeoOgcFeaturesOutputSchema,
   GeoOsmFeaturesInputSchema,
   GeoOsmFeaturesOutputSchema,
   type GeoArcgisFeaturesInput,
   type GeoArcgisFeaturesOutput,
+  type GeoOgcFeaturesInput,
+  type GeoOgcFeaturesOutput,
   type GeoOsmFeaturesInput,
   type GeoOsmFeaturesOutput,
   GeoDistanceInputSchema,
@@ -67,8 +72,8 @@ export interface GeoProceduresOptions {
    */
   readonly fetch?: GeoFetch | undefined;
   /**
-   * The pace of the map data procedures (`geo.osmFeatures`, `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint`,
-   * `geo.solarAtPoint`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * The pace of the map data procedures (`geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`,
+   * `geo.addressPoint`, `geo.solarAtPoint`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -160,7 +165,7 @@ function routeProcedure(fetch: GeoFetch | undefined): AnyProcedure {
 }
 
 // =============================================================================
-// geo.osmFeatures and geo.arcgisFeatures
+// geo.osmFeatures, geo.arcgisFeatures and geo.ogcFeatures
 // =============================================================================
 
 function osmFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
@@ -193,6 +198,23 @@ function arcgisFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undef
     .handler(
       async (input: GeoArcgisFeaturesInput, ctx?: ProcedureContext): Promise<GeoArcgisFeaturesOutput> =>
         geoArcgisFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+function ogcFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "ogcFeatures"])
+    .input(GeoOgcFeaturesInputSchema)
+    .output(GeoOgcFeaturesOutputSchema)
+    .meta({
+      description: "Give the items of an OGC API Features collection in a box as GeoJSON, for example the streams or the springs of a hydrography service",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoOgcFeaturesInput, ctx?: ProcedureContext): Promise<GeoOgcFeaturesOutput> =>
+        geoOgcFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
     )
     .build();
 }
@@ -259,6 +281,8 @@ export const geoOsmFeaturesProcedure: AnyProcedure = osmFeaturesProcedure(undefi
 
 export const geoArcgisFeaturesProcedure: AnyProcedure = arcgisFeaturesProcedure(undefined, undefined);
 
+export const geoOgcFeaturesProcedure: AnyProcedure = ogcFeaturesProcedure(undefined, undefined);
+
 export const geoSoilAtPointProcedure: AnyProcedure = soilAtPointProcedure(undefined, undefined);
 
 export const geoAddressPointProcedure: AnyProcedure = addressPointProcedure(undefined, undefined);
@@ -310,6 +334,7 @@ export const geoProcedures: AnyProcedure[] = [
   geoRouteProcedure,
   geoOsmFeaturesProcedure,
   geoArcgisFeaturesProcedure,
+  geoOgcFeaturesProcedure,
   geoSoilAtPointProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
@@ -328,6 +353,7 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     routeProcedure(options.fetch),
     osmFeaturesProcedure(options.fetch, options.pace),
     arcgisFeaturesProcedure(options.fetch, options.pace),
+    ogcFeaturesProcedure(options.fetch, options.pace),
     soilAtPointProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),

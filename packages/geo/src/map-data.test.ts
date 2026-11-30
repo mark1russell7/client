@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGeoModule } from "./module.js";
 import { DEFAULT_ATTEMPTS, TRANSIENT_STATUSES, fetchLikeOf, geoPace, geoSend, type GeoFetch, type GeoFetchResponse } from "./polite.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
+import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { createGeoProcedures, geoProcedures } from "./procedures.js";
 
@@ -180,6 +181,56 @@ describe("geo.arcgisFeatures", () => {
   });
 });
 
+describe("geo.ogcFeatures", () => {
+  // A made-up server, and a box in Kansas.
+  const itemsUrl = "https://ogc.example.org/collections/springs/items";
+  const kansas = { west: -97.4, south: 38.8, east: -97.3, north: 38.9 };
+  const ogcPage = (ids: number[], next: string | null) => ({
+    type: "FeatureCollection",
+    features: ids.map(feature),
+    links: next === null ? [] : [{ rel: "next", type: "application/geo+json", href: next }],
+  });
+
+  it("asks for the first page, follows each next link, and keeps each feature with an id one time", async () => {
+    const { fetch, urls, agents } = scriptedFetch([{ body: ogcPage([1, 2], "?offset=2&limit=2") }, { body: ogcPage([2, 3], null) }]);
+    const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, params: { site_type: "spring" }, properties: ["name"], userAgent, pageSize: 2 }, { fetch, pace: testPace() });
+    expect(output.requests).toBe(2);
+    expect(output.truncated).toBe(false);
+    expect(output.collection.features.map((item) => item.id)).toEqual([1, 2, 3]);
+    expect(Object.fromEntries(new URL(urls[0]!).searchParams)).toEqual({ site_type: "spring", bbox: "-97.4,38.8,-97.3,38.9", properties: "name", limit: "2" });
+    expect(urls[1]).toBe(`${itemsUrl}?offset=2&limit=2`);
+    expect(agents).toEqual([userAgent, userAgent]);
+  });
+
+  it("stops at maxFeatures, and tells that the output is truncated", async () => {
+    const { fetch, urls } = scriptedFetch([{ body: ogcPage([1, 2, 3], `${itemsUrl}?offset=3`) }]);
+    const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent, pageSize: 5, maxFeatures: 2 }, { fetch, pace: testPace() });
+    expect(output).toMatchObject({ requests: 1, truncated: true });
+    expect(output.collection.features).toHaveLength(2);
+    expect(new URL(urls[0]!).searchParams.get("limit")).toBe("2");
+    const full = scriptedFetch([{ body: ogcPage([1, 2], `${itemsUrl}?offset=2`) }]);
+    expect(await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent, maxFeatures: 2 }, { fetch: full.fetch, pace: testPace() })).toMatchObject({ requests: 1, truncated: true });
+  });
+
+  it("stops when a page tells of a next page but gives no feature, or when a next link comes again", async () => {
+    const empty = scriptedFetch([{ body: ogcPage([], `${itemsUrl}?offset=0`) }]);
+    expect(await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch: empty.fetch, pace: testPace() })).toMatchObject({ requests: 1, truncated: true });
+    const loop = scriptedFetch([{ body: ogcPage([1], `${itemsUrl}?offset=1`) }, { body: ogcPage([2], `${itemsUrl}?offset=1`) }]);
+    expect(await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch: loop.fetch, pace: testPace() })).toMatchObject({ requests: 2, truncated: true });
+  });
+
+  it("refuses a next link to another origin", async () => {
+    const { fetch, urls } = scriptedFetch([{ body: ogcPage([1], "https://other.example.org/collections/springs/items?offset=1") }]);
+    await expect(geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch, pace: testPace() })).rejects.toThrow(/another origin: https:\/\/other.example.org/);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("gives the exception of the server", async () => {
+    const { fetch } = scriptedFetch([{ body: { code: "InvalidParameterValue", description: "The bbox is not valid" } }]);
+    await expect(geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch, pace: testPace() })).rejects.toThrow(/refused the query: InvalidParameterValue/);
+  });
+});
+
 describe("the transport over the fetch of the module", () => {
   it("reads the headers of a Headers and of a record, and refuses a method that is not GET", async () => {
     const headers = new Headers({ "Retry-After": "5" });
@@ -230,16 +281,17 @@ describe("the map data procedures in a module", () => {
   });
 
   it("use the global fetch and the pace of the process by default", async () => {
-    const { fetch, urls } = scriptedFetch([{ body: overpassAnswer }, { body: page([1], false) }]);
+    const { fetch, urls } = scriptedFetch([{ body: overpassAnswer }, { body: page([1], false) }, { body: page([1], false) }]);
     vi.stubGlobal("fetch", fetch);
     expect(createGeoProcedures()).toBe(geoProcedures);
     const registry = createRegistry(createGeoModule());
     const calls: Array<[string[], unknown]> = [
       [["geo", "osmFeatures"], { bbox: box, selectors: [{ key: "amenity" }], userAgent, baseUrl: "https://overpass.default.example.org/api/interpreter" }],
       [["geo", "arcgisFeatures"], { layerUrl: "https://gis.default.example.org/arcgis/rest/services/Zones/FeatureServer/0", bbox: box, userAgent }],
+      [["geo", "ogcFeatures"], { itemsUrl: "https://ogc.default.example.org/collections/lakes/items", bbox: box, params: { kind: "pond" }, userAgent }],
     ];
     for (const [path, input] of calls) await outputValue(await invokePath(path, input, { registry }), path);
-    expect(urls.map((url) => new URL(url).host)).toEqual(["overpass.default.example.org", "gis.default.example.org"]);
+    expect(urls.map((url) => new URL(url).host)).toEqual(["overpass.default.example.org", "gis.default.example.org", "ogc.default.example.org"]);
   });
 
   it("use the global fetch with the pace of the host", async () => {
@@ -261,6 +313,7 @@ describe("the map data procedures in a module", () => {
     expect(output.collection.features).toHaveLength(1);
     expect(urls).toHaveLength(1);
     expect(registry.get(["geo", "arcgisFeatures"])?.metadata.effects).toEqual({ reads: ["network"], writes: [] });
+    expect(registry.get(["geo", "ogcFeatures"])?.metadata.effects).toEqual({ reads: ["network"], writes: [] });
   });
 
   it("keep the refusal of the host policy, with its code and its reason", async () => {
@@ -270,14 +323,15 @@ describe("the map data procedures in a module", () => {
     const calls: Array<[string[], unknown]> = [
       [["geo", "osmFeatures"], { bbox: box, selectors: [{ key: "amenity" }], userAgent, baseUrl: "http://10.0.0.5/api/interpreter" }],
       [["geo", "arcgisFeatures"], { layerUrl: "http://10.0.0.5/arcgis/rest/services/Zones/FeatureServer/0", bbox: box, userAgent }],
+      [["geo", "ogcFeatures"], { itemsUrl: "http://10.0.0.5/collections/lakes/items", bbox: box, userAgent }],
     ];
     for (const [path, input] of calls) {
       await expect(invokePath(path, input, { registry }).then((output) => outputValue(output, path))).rejects.toMatchObject({ code: "FORBIDDEN", reason: "host-not-allowed" });
     }
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("refuse an input with no User-Agent, and a box with its south north of its north", async () => {
+  it("refuse an input with no User-Agent, a box with its south north of its north, and too many params", async () => {
     const fetch = vi.fn<GeoFetch>();
     const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
     const path = ["geo", "osmFeatures"];
@@ -285,6 +339,11 @@ describe("the map data procedures in a module", () => {
     await expect(
       invokePath(path, { bbox: { ...box, south: 0.02 }, selectors: [{ key: "amenity" }], userAgent }, { registry }).then((output) => outputValue(output, path))
     ).rejects.toThrow(/south/);
+    const many = Object.fromEntries(Array.from({ length: 31 }, (_, index) => [`p${index}`, "1"]));
+    const ogc = ["geo", "ogcFeatures"];
+    await expect(
+      invokePath(ogc, { itemsUrl: "https://ogc.example.org/collections/lakes/items", bbox: box, params: many, userAgent }, { registry }).then((output) => outputValue(output, ogc))
+    ).rejects.toThrow(/more than 30 parameters/);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

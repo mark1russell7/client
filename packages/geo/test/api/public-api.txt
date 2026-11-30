@@ -52,6 +52,10 @@ GeoGeohashInput: dist/types.d.ts#GeoGeohashInput
 GeoGeohashInputSchema: dist/types.d.ts#GeoGeohashInputSchema
 GeoGeohashOutput: dist/types.d.ts#GeoGeohashOutput
 GeoGeohashOutputSchema: dist/types.d.ts#GeoGeohashOutputSchema
+GeoOgcFeaturesInput: dist/types.d.ts#GeoOgcFeaturesInput
+GeoOgcFeaturesInputSchema: dist/types.d.ts#GeoOgcFeaturesInputSchema
+GeoOgcFeaturesOutput: dist/types.d.ts#GeoOgcFeaturesOutput
+GeoOgcFeaturesOutputSchema: dist/types.d.ts#GeoOgcFeaturesOutputSchema
 GeoOsmFeaturesInput: dist/types.d.ts#GeoOsmFeaturesInput
 GeoOsmFeaturesInputSchema: dist/types.d.ts#GeoOsmFeaturesInputSchema
 GeoOsmFeaturesOutput: dist/types.d.ts#GeoOsmFeaturesOutput
@@ -78,10 +82,15 @@ MAX_URL_LENGTH: dist/features.d.ts#MAX_URL_LENGTH
 MapDataContext: dist/polite.d.ts#MapDataContext
 MapFeature: dist/address.d.ts#MapFeature
 NOMINATIM_URL: dist/geo.d.ts#NOMINATIM_URL
+OGC_RESERVED_PARAMS: dist/features.d.ts#OGC_RESERVED_PARAMS
 OSM_AREA_RULES: dist/features.d.ts#OSM_AREA_RULES
 OSM_ATTRIBUTION: dist/features.d.ts#OSM_ATTRIBUTION
 OSRM_URL: dist/geo.d.ts#OSRM_URL
 OVERPASS_URL: dist/features.d.ts#OVERPASS_URL
+OgcFeature: dist/features.d.ts#OgcFeature
+OgcFilterLang: dist/features.d.ts#OgcFilterLang
+OgcItemsQuery: dist/features.d.ts#OgcItemsQuery
+OgcPage: dist/features.d.ts#OgcPage
 OsmFeature: dist/features.d.ts#OsmFeature
 OsmFeatures: dist/features.d.ts#OsmFeatures
 OsmFeaturesOptions: dist/features.d.ts#OsmFeaturesOptions
@@ -142,6 +151,7 @@ geoGeohashProcedure: dist/procedures.d.ts#geoGeohashProcedure
 geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
 geoManifest: dist/manifest.d.ts#manifest
 geoModule: dist/module.d.ts#geoModule
+geoOgcFeaturesProcedure: dist/procedures.d.ts#geoOgcFeaturesProcedure
 geoOsmFeaturesProcedure: dist/procedures.d.ts#geoOsmFeaturesProcedure
 geoPace: dist/polite.d.ts#geoPace
 geoProcedures: dist/procedures.d.ts#geoProcedures
@@ -159,10 +169,14 @@ imageSamples: dist/image.d.ts#imageSamples
 imageSamplesExchange: dist/image.d.ts#imageSamplesExchange
 isArcgisImageUrl: dist/image.d.ts#isArcgisImageUrl
 isArcgisLayerUrl: dist/features.d.ts#isArcgisLayerUrl
+isOgcItemsUrl: dist/features.d.ts#isOgcItemsUrl
 isOsmArea: dist/features.d.ts#isOsmArea
 joinRings: dist/features.d.ts#joinRings
 locateAddress: dist/address.d.ts#locateAddress
 normalizeStreet: dist/address.d.ts#normalizeStreet
+ogcExchange: dist/features.d.ts#ogcExchange
+ogcItemsUrl: dist/features.d.ts#ogcItemsUrl
+ogcPage: dist/features.d.ts#ogcPage
 osmFeatures: dist/features.d.ts#osmFeatures
 overpassExchange: dist/features.d.ts#overpassExchange
 overpassQuery: dist/features.d.ts#overpassQuery
@@ -382,6 +396,9 @@ export interface ArcgisQuery {
 ### dist/features.d.ts#MAX_URL_LENGTH
 export declare const MAX_URL_LENGTH = 8000;
 
+### dist/features.d.ts#OGC_RESERVED_PARAMS
+export declare const OGC_RESERVED_PARAMS: readonly string[];
+
 ### dist/features.d.ts#OSM_AREA_RULES
 export declare const OSM_AREA_RULES: Readonly<Record<string, "all" | {
     readonly only: readonly string[];
@@ -394,6 +411,34 @@ export declare const OSM_ATTRIBUTION = "\u00A9 OpenStreetMap contributors, ODbL 
 
 ### dist/features.d.ts#OVERPASS_URL
 export declare const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+
+### dist/features.d.ts#OgcFeature
+export type OgcFeature = ArcgisFeature;
+
+### dist/features.d.ts#OgcFilterLang
+export type OgcFilterLang = "cql2-text" | "cql2-json";
+
+### dist/features.d.ts#OgcItemsQuery
+export interface OgcItemsQuery {
+    readonly itemsUrl: string;
+    readonly bbox?: BBox | undefined;
+    readonly params?: Readonly<Record<string, string>> | undefined;
+    readonly filter?: string | undefined;
+    readonly filterLang?: OgcFilterLang | undefined;
+    readonly datetime?: string | undefined;
+    readonly properties?: readonly string[] | undefined;
+    readonly limit: number;
+    readonly offset?: number | undefined;
+}
+
+### dist/features.d.ts#OgcPage
+export type OgcPage = {
+    readonly features: readonly OgcFeature[];
+    readonly next: string | null;
+    readonly more: boolean;
+    readonly numberMatched?: number | undefined;
+    readonly numberReturned?: number | undefined;
+};
 
 ### dist/features.d.ts#OsmFeature
 export type OsmFeature = {
@@ -447,6 +492,9 @@ export declare function bboxParts(box: BBox): BBox[];
 ### dist/features.d.ts#isArcgisLayerUrl
 export declare function isArcgisLayerUrl(url: string): boolean;
 
+### dist/features.d.ts#isOgcItemsUrl
+export declare function isOgcItemsUrl(url: string): boolean;
+
 ### dist/features.d.ts#isOsmArea
 export declare function isOsmArea(tags: Readonly<Record<string, string>>): boolean;
 
@@ -455,6 +503,15 @@ export declare function joinRings(lines: readonly (readonly Position[])[]): {
     rings: Position[][];
     open: number;
 };
+
+### dist/features.d.ts#ogcExchange
+export declare function ogcExchange(url: string, userAgent: string): Exchange;
+
+### dist/features.d.ts#ogcItemsUrl
+export declare function ogcItemsUrl(query: OgcItemsQuery): string;
+
+### dist/features.d.ts#ogcPage
+export declare function ogcPage(answer: unknown, pageUrl?: string): OgcPage;
 
 ### dist/features.d.ts#osmFeatures
 export declare function osmFeatures(answer: unknown, options?: OsmFeaturesOptions): OsmFeatures;
@@ -723,6 +780,9 @@ export declare const geoGeocodeProcedure: AnyProcedure;
 
 ### dist/procedures.d.ts#geoGeohashProcedure
 export declare const geoGeohashProcedure: AnyProcedure;
+
+### dist/procedures.d.ts#geoOgcFeaturesProcedure
+export declare const geoOgcFeaturesProcedure: AnyProcedure;
 
 ### dist/procedures.d.ts#geoOsmFeaturesProcedure
 export declare const geoOsmFeaturesProcedure: AnyProcedure;
@@ -1006,6 +1066,34 @@ export interface GeoGeohashOutput {
 
 ### dist/types.d.ts#GeoGeohashOutputSchema
 export declare const GeoGeohashOutputSchema: z.ZodType<GeoGeohashOutput>;
+
+### dist/types.d.ts#GeoOgcFeaturesInput
+export interface GeoOgcFeaturesInput {
+    itemsUrl: string;
+    bbox: GeoBox;
+    params?: Record<string, string> | undefined;
+    filter?: string | undefined;
+    filterLang?: "cql2-text" | "cql2-json" | undefined;
+    datetime?: string | undefined;
+    properties?: string[] | undefined;
+    userAgent: string;
+    pageSize?: number | undefined;
+    maxFeatures?: number | undefined;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#GeoOgcFeaturesInputSchema
+export declare const GeoOgcFeaturesInputSchema: z.ZodType<GeoOgcFeaturesInput>;
+
+### dist/types.d.ts#GeoOgcFeaturesOutput
+export interface GeoOgcFeaturesOutput {
+    collection: GeoFeatureCollectionOutput;
+    requests: number;
+    truncated: boolean;
+}
+
+### dist/types.d.ts#GeoOgcFeaturesOutputSchema
+export declare const GeoOgcFeaturesOutputSchema: z.ZodType<GeoOgcFeaturesOutput>;
 
 ### dist/types.d.ts#GeoOsmFeaturesInput
 export interface GeoOsmFeaturesInput {

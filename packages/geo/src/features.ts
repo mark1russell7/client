@@ -1,8 +1,8 @@
 /**
- * The map data of an area as GeoJSON: the features of OpenStreetMap (the Overpass API) and the
- * features of an ArcGIS feature layer. The request builders and the extractors are pure functions.
- * The procedures `geo.osmFeatures` and `geo.arcgisFeatures` send the requests through
- * `polite-crawler/api`.
+ * The map data of an area as GeoJSON. The sources are OpenStreetMap (the Overpass API), an ArcGIS
+ * feature layer and an OGC API Features collection. The request builders and the extractors are
+ * pure functions. The procedures `geo.osmFeatures`, `geo.arcgisFeatures` and `geo.ogcFeatures`
+ * send the requests through `polite-crawler/api`.
  */
 
 import { locatePoint, parseGeometry, rewind, type BBox, type Geometry, type MultiPolygon, type Polygon, type Position } from "@mark1russell7/geo";
@@ -393,20 +393,20 @@ export function arcgisExchange(query: ArcgisQuery): Exchange {
   return { method: "GET", url: text, headers: { accept: "application/geo+json, application/json", "user-agent": query.userAgent }, body: null };
 }
 
+/** This function tells if an answer is a GeoJSON feature collection: the type `FeatureCollection` and an array of features. */
+function isFeatureCollection(answer: unknown): answer is Readonly<Record<string, unknown>> & { readonly features: readonly unknown[] } {
+  return isObject(answer) && answer["type"] === "FeatureCollection" && Array.isArray(answer["features"]);
+}
+
 /**
- * This function gives the features of one page of an ArcGIS layer query (`f=geojson`), and tells
- * if the layer has more features (`exceededTransferLimit`).
+ * This function gives the features of a GeoJSON feature collection. A feature keeps its id when the id is a string or a
+ * number. A feature with no geometry has the geometry `null`.
  *
- * @throws Error when the answer is an ArcGIS error, or when it is not a GeoJSON feature collection.
+ * @throws Error when an item is not a feature, or when a geometry is not valid.
  */
-export function arcgisPage(answer: unknown): ArcgisPage {
-  if (isObject(answer) && isObject(answer["error"])) {
-    const error = answer["error"];
-    throw new Error(`The ArcGIS layer refused the query: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
-  }
-  if (!isObject(answer) || answer["type"] !== "FeatureCollection" || !Array.isArray(answer["features"])) throw new Error("The answer is not a GeoJSON feature collection");
+function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
   const features: ArcgisFeature[] = [];
-  for (const feature of answer["features"]) {
+  for (const feature of items) {
     if (!isObject(feature) || feature["type"] !== "Feature") throw new Error("The answer has an item that is not a GeoJSON feature");
     const { id, geometry, properties } = feature;
     const parsed = geometry === null || geometry === undefined ? undefined : parseGeometry(geometry);
@@ -418,6 +418,186 @@ export function arcgisPage(answer: unknown): ArcgisPage {
       properties: isObject(properties) ? properties : null,
     });
   }
+  return features;
+}
+
+/**
+ * This function gives the features of one page of an ArcGIS layer query (`f=geojson`), and tells
+ * if the layer has more features (`exceededTransferLimit`).
+ *
+ * @throws Error when the answer is an ArcGIS error, or when it is not a GeoJSON feature collection.
+ */
+export function arcgisPage(answer: unknown): ArcgisPage {
+  if (isObject(answer) && isObject(answer["error"])) {
+    const error = answer["error"];
+    throw new Error(`The ArcGIS layer refused the query: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
+  }
+  if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
+  const features = featuresOf(answer.features);
   const more = answer["exceededTransferLimit"] === true || (isObject(answer["properties"]) && answer["properties"]["exceededTransferLimit"] === true);
   return { features, more };
+}
+
+/** A feature of an OGC API Features collection, as the server gives it in GeoJSON. It has the form of `ArcgisFeature`. */
+export type OgcFeature = ArcgisFeature;
+
+/** One page of the items of an OGC API Features collection. */
+export type OgcPage = {
+  readonly features: readonly OgcFeature[];
+  /** This value is the URL of the next page (the link with the relation `next`), or `null` on the last page. */
+  readonly next: string | null;
+  /** This value is true when the page has a link to a next page. */
+  readonly more: boolean;
+  /** This value is the number of features that match the query, when the server gives it (`numberMatched`). */
+  readonly numberMatched?: number | undefined;
+  /** This value is the number of features in this page, when the server gives it (`numberReturned`). */
+  readonly numberReturned?: number | undefined;
+};
+
+/** The language of a filter of an OGC API Features query (OGC API Features Part 3, CQL2). */
+export type OgcFilterLang = "cql2-text" | "cql2-json";
+
+/** The options of one page of the items of an OGC API Features collection. */
+export interface OgcItemsQuery {
+  /** This value is the URL of the items of a collection, for example `https://host/ogcapi/collections/streams/items`. */
+  readonly itemsUrl: string;
+  /**
+   * This value is the box of the query in WGS84 longitude and latitude (CRS84). The default is no box. When `west` is more
+   * than `east`, the box crosses the antimeridian, as OGC API Features Part 1 permits.
+   */
+  readonly bbox?: BBox | undefined;
+  /**
+   * These are the other query parameters: for example a filter on a property (`site_type: "spring"`), `f` or `bbox-crs`.
+   * A parameter of another option is not permitted here.
+   */
+  readonly params?: Readonly<Record<string, string>> | undefined;
+  /** This value is a CQL2 filter (OGC API Features Part 3). The default is no filter. */
+  readonly filter?: string | undefined;
+  /** This value is the language of `filter`. The default is `cql2-text`. */
+  readonly filterLang?: OgcFilterLang | undefined;
+  /** This value is the time or the interval of the query, for example `2024-01-01T00:00:00Z/..`. The default is no time. */
+  readonly datetime?: string | undefined;
+  /** These are the properties of each feature (`properties`). The default is each property. */
+  readonly properties?: readonly string[] | undefined;
+  /** This value is the largest number of features of the page (`limit`). */
+  readonly limit: number;
+  /**
+   * This value is the number of features before this page (`offset`). Many servers accept it, but the standard pages
+   * use the `next` link. The default is no offset.
+   */
+  readonly offset?: number | undefined;
+}
+
+/** The query parameters that the options of `OgcItemsQuery` set. The option `params` cannot set them. */
+export const OGC_RESERVED_PARAMS: readonly string[] = ["bbox", "filter", "filter-lang", "datetime", "properties", "limit", "offset"];
+
+/**
+ * This function tells if a URL is the URL of the items of an OGC API Features collection: an HTTP or HTTPS URL that ends
+ * with `/collections/<id>/items`. The URL can have query parameters, for example a key.
+ */
+export function isOgcItemsUrl(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const parsed = new URL(url);
+  if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.hash !== "") return false;
+  const segments = parsed.pathname.split("/");
+  if (segments[segments.length - 1] === "") segments.pop();
+  const count = segments.length;
+  return count >= 3 && segments[count - 1] === "items" && segments[count - 2] !== "" && segments[count - 3] === "collections";
+}
+
+/**
+ * This function gives the URL of one page of the items of an OGC API Features collection. The URL has the box, the
+ * filter, the time, the properties and the page. It keeps the query parameters of `itemsUrl`, except the parameters that it sets.
+ *
+ * @throws RangeError when the URL is not the URL of the items of a collection, or when the box is not on the map.
+ * @throws RangeError when a parameter of `params` is not permitted, when the page is not valid, or when the URL is too long.
+ */
+export function ogcItemsUrl(query: OgcItemsQuery): string {
+  if (!isOgcItemsUrl(query.itemsUrl)) throw new RangeError("The URL is not the URL of the items of an OGC API Features collection (…/collections/<id>/items)");
+  if (query.bbox !== undefined) checkBox(query.bbox);
+  if (!Number.isInteger(query.limit) || query.limit < 1) throw new RangeError("The limit is not a whole number from 1");
+  if (query.offset !== undefined && (!Number.isInteger(query.offset) || query.offset < 0)) throw new RangeError("The offset is not a whole number from 0");
+  const url = new URL(query.itemsUrl);
+  for (const [name, value] of Object.entries(query.params ?? {})) {
+    if (name === "" || OGC_RESERVED_PARAMS.includes(name)) throw new RangeError(`The parameter "${name}" is not permitted in params: use its option`);
+    url.searchParams.set(name, value);
+  }
+  if (query.bbox !== undefined) {
+    const { west, south, east, north } = query.bbox;
+    url.searchParams.set("bbox", `${west},${south},${east},${north}`);
+  }
+  if (query.filter !== undefined) {
+    url.searchParams.set("filter", query.filter);
+    url.searchParams.set("filter-lang", query.filterLang ?? "cql2-text");
+  }
+  if (query.datetime !== undefined) url.searchParams.set("datetime", query.datetime);
+  if (query.properties !== undefined && query.properties.length > 0) url.searchParams.set("properties", query.properties.join(","));
+  url.searchParams.set("limit", String(query.limit));
+  if (query.offset !== undefined) url.searchParams.set("offset", String(query.offset));
+  const text = url.toString();
+  if (text.length > MAX_URL_LENGTH) throw new RangeError(`The query makes a URL of ${text.length} characters, more than ${MAX_URL_LENGTH}`);
+  return text;
+}
+
+/**
+ * This function gives the GET exchange of one page of an OGC API Features collection: the URL of `ogcItemsUrl`, or the
+ * `next` link of a page. It asks for GeoJSON.
+ *
+ * @throws RangeError when the URL is not an HTTP or HTTPS URL, or when it is too long.
+ */
+export function ogcExchange(url: string, userAgent: string): Exchange {
+  if (!URL.canParse(url) || !["https:", "http:"].includes(new URL(url).protocol)) throw new RangeError("The URL is not an HTTP or HTTPS URL");
+  if (url.length > MAX_URL_LENGTH) throw new RangeError(`The URL has ${url.length} characters, more than ${MAX_URL_LENGTH}`);
+  return { method: "GET", url, headers: { accept: "application/geo+json, application/json", "user-agent": userAgent }, body: null };
+}
+
+/** This function gives a count of an answer when it is a whole number from 0. */
+function countOf(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+/** This function tells if the media type of a link is JSON or GeoJSON, or if the link has no media type. */
+function isJsonLink(link: Readonly<Record<string, unknown>>): boolean {
+  const type = link["type"];
+  if (type === undefined) return true;
+  if (typeof type !== "string") return false;
+  const media = (type.split(";")[0] ?? "").trim().toLowerCase();
+  return media === "application/geo+json" || media === "application/json";
+}
+
+/**
+ * This function gives the features of one page of the items of an OGC API Features collection, and the URL of the next
+ * page. The next page is the link with the relation `next`. A link to JSON or GeoJSON comes before a link to another
+ * media type. A relative link takes its base from `pageUrl`, the URL of this page.
+ *
+ * @throws Error when the answer is an OGC API exception, when it is not a GeoJSON feature collection, or when a
+ * feature is not valid.
+ * @throws RangeError when the next link is not a URL, or when it is relative and there is no `pageUrl`.
+ */
+export function ogcPage(answer: unknown, pageUrl?: string): OgcPage {
+  if (isObject(answer) && answer["type"] !== "FeatureCollection" && typeof answer["code"] === "string") {
+    throw new Error(`The OGC API server refused the query: ${answer["code"]} ${String(answer["description"] ?? "").slice(0, 300)}`.trim());
+  }
+  if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
+  const features = featuresOf(answer.features);
+  const links = (Array.isArray(answer["links"]) ? answer["links"] : []).filter(
+    (link): link is Readonly<Record<string, unknown>> => isObject(link) && link["rel"] === "next" && typeof link["href"] === "string" && link["href"] !== ""
+  );
+  const link = links.find(isJsonLink) ?? links[0];
+  let next: string | null = null;
+  if (link !== undefined) {
+    const href = String(link["href"]);
+    if (URL.canParse(href)) next = new URL(href).toString();
+    else if (pageUrl !== undefined && URL.canParse(href, pageUrl)) next = new URL(href, pageUrl).toString();
+    else throw new RangeError("The next link is not a URL, or it is relative and there is no page URL");
+  }
+  const numberMatched = countOf(answer["numberMatched"]);
+  const numberReturned = countOf(answer["numberReturned"]);
+  return {
+    features,
+    next,
+    more: next !== null,
+    ...(numberMatched !== undefined ? { numberMatched } : {}),
+    ...(numberReturned !== undefined ? { numberReturned } : {}),
+  };
 }

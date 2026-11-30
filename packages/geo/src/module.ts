@@ -2,7 +2,7 @@
  * The procedures of @procedures/geo as data. Importing this file registers nothing.
  *
  * The module has two parts. The hand-written procedures call the network (`geo.geocode`,
- * `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`) or keep an older form (`geo.distance`, `geo.geohash`). The generated procedures
+ * `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`) or keep an older form (`geo.distance`, `geo.geohash`). The generated procedures
  * come from the types of `@mark1russell7/geo`: `node scripts/wraps.ts generate` writes
  * `src/manifest.ts`, so no generated procedure can drift from its function.
  */

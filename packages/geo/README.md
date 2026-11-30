@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/geo?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/geo)
 
-Map procedures. They give the coordinates of an address (OpenStreetMap Nominatim) and the time and the distance of a drive (OSRM). They also give the map data of a box as GeoJSON (OpenStreetMap and ArcGIS layers). The package also has a procedure for each function of [`@mark1russell7/geo`](https://github.com/mark1russell7/geo): distances, bearings, boxes, polygons, buffers and geohashes.
+Map procedures. They give the coordinates of an address (OpenStreetMap Nominatim) and the time and the distance of a drive (OSRM). They also give the map data of a box as GeoJSON (OpenStreetMap, ArcGIS layers and OGC API Features collections). The package also has a procedure for each function of [`@mark1russell7/geo`](https://github.com/mark1russell7/geo): distances, bearings, boxes, polygons, buffers and geohashes.
 
 ## Install
 
@@ -20,6 +20,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.route` | reads `network` | Gives the kilometres and the minutes of a drive between two points. With `line`, it also gives the points of the route. |
 | `geo.osmFeatures` | reads `network` | Gives the features of OpenStreetMap in a box, as GeoJSON. |
 | `geo.arcgisFeatures` | reads `network` | Gives the features of an ArcGIS layer in a box, as GeoJSON. |
+| `geo.ogcFeatures` | reads `network` | Gives the items of an OGC API Features collection in a box, as GeoJSON. |
 | `geo.soilAtPoint` | reads `network` | Gives the soil at a point, from USDA Soil Data Access (SSURGO): the septic rating, the slope, the drainage and the hydric rating of each major component. |
 | `geo.addressPoint` | reads `network` | Gives the point of a street address of the United States on its address range, from the Census Geocoder. The point is on the street line, near the road, not in the lot. |
 | `geo.solarAtPoint` | reads `network` | Gives the monthly solar irradiation at a point from PVGIS: on a horizontal plane, on the optimal plane and on a plane at an angle. |
@@ -76,7 +77,7 @@ node scripts/wraps.ts generate --package geo
 
 The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the share of the functions with a procedure falls.
 
-The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.soilAtPoint`, `geo.addressPoint` and `geo.solarAtPoint` read the network. They are not in the manifest, so the gate does not examine them.
+The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint` and `geo.solarAtPoint` read the network. They are not in the manifest, so the gate does not examine them.
 
 ## Distance and geohash
 
@@ -99,7 +100,7 @@ decodeGeohash("u09tunq"); // { south, west, north, east, center }
 
 ## The map data of a box
 
-Two procedures give the features of a box as a GeoJSON feature collection (RFC 7946), in WGS84 longitude and latitude. A printed map or a map on a screen draws them.
+Three procedures give the features of a box as a GeoJSON feature collection (RFC 7946), in WGS84 longitude and latitude. A printed map or a map on a screen draws them.
 
 ```ts
 const shelters = await client.exec(["geo", "osmFeatures"], {
@@ -111,6 +112,13 @@ const shelters = await client.exec(["geo", "osmFeatures"], {
 const zones = await client.exec(["geo", "arcgisFeatures"], {
   layerUrl: "https://gis.example.org/arcgis/rest/services/Zones/FeatureServer/0",
   bbox: { west: 10.0, south: 50.0, east: 10.05, north: 50.03 },
+  userAgent: "my-app/1.0 (me@example.org)",
+});
+
+const springs = await client.exec(["geo", "ogcFeatures"], {
+  itemsUrl: "https://ogc.example.org/collections/springs/items",
+  bbox: { west: -97.4, south: 38.8, east: -97.3, north: 38.9 },
+  params: { site_type: "spring" },
   userAgent: "my-app/1.0 (me@example.org)",
 });
 ```
@@ -131,7 +139,16 @@ const zones = await client.exec(["geo", "arcgisFeatures"], {
 - The procedure asks for the pages in sequence, until the last page or `maxFeatures` (default 10000). `truncated` tells if the limit stopped the pages.
 - An error of the layer, for example a bad condition or a token that it needs, is an error.
 
-A box that crosses the antimeridian has its `west` more than its `east`. It gives two queries.
+`geo.ogcFeatures` asks a collection of an OGC API Features server for the items in the box:
+
+- `itemsUrl` is the URL of the items of the collection: `…/collections/<id>/items`. It can have query parameters, for example a key.
+- `params` holds the other query parameters, for example a filter on a property. `filter` holds a CQL2 filter (Part 3), and `filterLang` its language.
+- `datetime` selects a time or an interval. `properties` selects the properties of each feature.
+- The procedure asks for the first page. Then it follows the `next` link of each page, until the last page or `maxFeatures` (default 10000).
+- A `next` link to another origin is an error. A page with no feature and a `next` link stops the pages, and `truncated` is `true`.
+- An exception of the server, for example a bad parameter, is an error.
+
+A box that crosses the antimeridian has its `west` more than its `east`. For ArcGIS and Overpass, it gives two queries. An OGC API Features server gets the box as one box, as the standard permits.
 
 `geo.soilAtPoint` asks USDA Soil Data Access for the major components of the map unit at a point:
 
@@ -207,13 +224,13 @@ const found = address && locateAddress({ address, addresses: numbers.collection.
 
 ### The pace of the requests
 
-Both procedures send their requests through `polite-crawler/api`:
+The map data procedures send their requests through `polite-crawler/api`:
 
 - The pace keeps one request in progress for each host, and a rest of at least one second between two requests.
 - A 429, 502, 503 or 504 parks the host for its `Retry-After`, or for a backoff. A 401 or a 403 stops the host for one hour.
 - After a 429, 502, 503 or 504, the procedure sends the request again when the park ends. It sends a request at most `DEFAULT_ATTEMPTS` (3) times.
 - `geoPace()` gives the pace of the process. Give your own pace to `createGeoModule({ pace })` to share it with your other API clients.
-- The pure parts have no network: `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage` and `bboxParts`.
+- The pure parts have no network: `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage`, `ogcItemsUrl`, `ogcExchange`, `ogcPage` and `bboxParts`.
 
 The public Overpass servers ask for moderate use and a `User-Agent` that names your application, so `userAgent` is necessary. Give `baseUrl` to use your own Overpass server.
 
