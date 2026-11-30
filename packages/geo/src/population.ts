@@ -19,7 +19,7 @@ export interface PopulationSource {
 }
 
 /** The sources of the tables of this module, by id. */
-export const POPULATION_SOURCES = {
+export const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationSource>> = {
   "census.pep-county": {
     id: "census.pep-county",
     title: "Annual Resident Population Estimates for Counties (co-est alldata), Population Estimates Program",
@@ -60,10 +60,10 @@ export const POPULATION_SOURCES = {
     license: "us-public-domain",
     terms: "https://www.weather.gov/disclaimer",
   },
-} as const satisfies Readonly<Record<string, PopulationSource>>;
+};
 
 /** The id of a source of `POPULATION_SOURCES`. */
-export type PopulationSourceId = keyof typeof POPULATION_SOURCES;
+export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "nws.zone-county";
 
 /** The first vintage of the county totals at the URL of `countyEstimatesUrl`, and the last vintage of the same decade. */
 export const COUNTY_ESTIMATE_VINTAGES = { first: 2021, last: 2029 } as const;

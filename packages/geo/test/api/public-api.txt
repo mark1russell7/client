@@ -826,48 +826,7 @@ export interface NoZonePeople {
 }
 
 ### dist/population.d.ts#POPULATION_SOURCES
-export declare const POPULATION_SOURCES: {
-    readonly "census.pep-county": {
-        readonly id: "census.pep-county";
-        readonly title: "Annual Resident Population Estimates for Counties (co-est alldata), Population Estimates Program";
-        readonly url: "https://www2.census.gov/programs-surveys/popest/datasets/";
-        readonly by: "U.S. Census Bureau, Population Division";
-        readonly license: "us-public-domain";
-        readonly terms: "https://www.census.gov/about/policies/open-gov/open-data.html";
-    };
-    readonly "census.pep-town": {
-        readonly id: "census.pep-town";
-        readonly title: "Annual Resident Population Estimates for Incorporated Places and Minor Civil Divisions (sub-est), Population Estimates Program";
-        readonly url: "https://www2.census.gov/programs-surveys/popest/datasets/";
-        readonly by: "U.S. Census Bureau, Population Division";
-        readonly license: "us-public-domain";
-        readonly terms: "https://www.census.gov/about/policies/open-gov/open-data.html";
-    };
-    readonly "census.pep-pr": {
-        readonly id: "census.pep-pr";
-        readonly title: "Annual Estimates of the Resident Population by Age and Sex for Puerto Rico Municipios (cc-est agesex 72), Population Estimates Program";
-        readonly url: "https://www2.census.gov/programs-surveys/popest/datasets/";
-        readonly by: "U.S. Census Bureau, Population Division";
-        readonly license: "us-public-domain";
-        readonly terms: "https://www.census.gov/about/policies/open-gov/open-data.html";
-    };
-    readonly "census.ct-crosswalk": {
-        readonly id: "census.ct-crosswalk";
-        readonly title: "Connecticut county to county subdivision crosswalk: the 8 old counties and the 9 planning regions (2022)";
-        readonly url: "https://www2.census.gov/geo/docs/reference/ct_change/";
-        readonly by: "U.S. Census Bureau, Geography Division";
-        readonly license: "us-public-domain";
-        readonly terms: "https://www.census.gov/about/policies/open-gov/open-data.html";
-    };
-    readonly "nws.zone-county": {
-        readonly id: "nws.zone-county";
-        readonly title: "Zone-County Correlation File of the public forecast zones";
-        readonly url: "https://www.weather.gov/gis/ZoneCounty";
-        readonly by: "National Weather Service";
-        readonly license: "us-public-domain";
-        readonly terms: "https://www.weather.gov/disclaimer";
-    };
-};
+export declare const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationSource>>;
 
 ### dist/population.d.ts#PopulationSource
 export interface PopulationSource {
@@ -880,7 +839,7 @@ export interface PopulationSource {
 }
 
 ### dist/population.d.ts#PopulationSourceId
-export type PopulationSourceId = keyof typeof POPULATION_SOURCES;
+export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "nws.zone-county";
 
 ### dist/population.d.ts#TownPeople
 export interface TownPeople {
