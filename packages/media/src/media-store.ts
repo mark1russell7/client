@@ -112,7 +112,7 @@ export function createOwnerToken(): string {
  */
 export interface MediaStore {
   /**
-   * This method checks and keeps a document under its name, and gives the ids of the files that the store does not
+   * This method checks and keeps a document under its name. It gives the ids of the files that the store does not
    * have, and the owner token. The document replaces a document with the same name. A document with an owner needs
    * its token. For a name with no owner, the store takes the token of the caller or makes a new token.
    */
@@ -140,8 +140,8 @@ export interface ReadableMediaStore extends MediaStore {
 /** The kinds of the faults of a media store. */
 export type MediaStoreErrorCode =
   /**
-   * The token is not the owner token of the document, or of an upload of the file. The store gives this code also
-   * for a name or a file that it does not have, so the code does not tell if a name exists.
+   * The token is not the owner token of the document, or of an upload of the file. The store also gives this code
+   * for a name or a file that it does not have. Thus the code does not tell if a name exists.
    */
   | "NOT_OWNER"
   /**
