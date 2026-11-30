@@ -1,11 +1,11 @@
 /**
- * The polite requests of the map data procedures: one pace for each host of the process, and a
- * transport of `polite-crawler/api` over the `fetch` of the module.
+ * The polite requests of the map data procedures. The process has one pace for each host. The
+ * transport of `polite-crawler/api` sends over the `fetch` of the module.
  */
 
 import { InvocationError } from "@procedures/client/browser";
 import { ApiError, fetchTransport, send, statusLine, type Exchange, type FetchLike, type Pace, type Reply, type Transport } from "polite-crawler/api";
-import { HostScheduler, realClock } from "polite-crawler/politeness";
+import { HostScheduler, realClock, type Clock } from "polite-crawler/politeness";
 
 /** The headers of a response: a `Headers` of `fetch`, or a record with names in lowercase. */
 export type GeoFetchHeaders =
@@ -33,11 +33,20 @@ export interface GeoFetchResponse {
  *
  * Only `geo.soilAtPoint` sends a `POST` with a body: a query that only reads. `createHostFetch()`
  * sends it only to a host of its option `readOnlyPost`.
+ *
+ * A fetch with a host policy can have the member `check`, as the fetch of `createHostFetch()` has.
+ * `geoSend` starts it before the pace, so a refusal takes no turn of the host.
  */
-export type GeoFetch = (
+export type GeoFetch = ((
   url: string,
   init: { headers: Record<string, string>; signal: AbortSignal; redirect?: "manual"; method?: "POST"; body?: string }
-) => Promise<GeoFetchResponse>;
+) => Promise<GeoFetchResponse>) & {
+  /**
+   * This method examines a URL with the host policy of the fetch, and sends nothing. It throws the
+   * refusal that the fetch throws, and nothing for each other fault.
+   */
+  readonly check?: ((url: string, init?: { readonly method?: "GET" | "POST" | undefined }) => Promise<void>) | undefined;
+};
 
 /** The User-Agent of the transport. Each exchange of this package sends its own User-Agent, from the input. */
 const TRANSPORT_AGENT = "@procedures/geo";
@@ -54,6 +63,12 @@ function eachHeader(headers: GeoFetchHeaders | undefined, callback: (value: stri
   }
 }
 
+/** This function gives the refusal of a method that the fetch of the module does not send, or `undefined`. */
+function methodRefusal(method: string, readOnlyPost: boolean): ApiError | undefined {
+  if (method === "GET" || (method === "POST" && readOnlyPost)) return undefined;
+  return new ApiError(`The fetch of @procedures/geo sends only GET requests, and a POST only for a query that only reads, not ${method}`);
+}
+
 /**
  * This function gives a `FetchLike` of `polite-crawler/api` over the `fetch` of the module. It
  * sends GET requests. With `readOnlyPost`, it also sends a POST with its body: the caller tells that
@@ -66,9 +81,8 @@ function eachHeader(headers: GeoFetchHeaders | undefined, callback: (value: stri
 export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false): FetchLike {
   return async (url, init) => {
     const post = init.method === "POST" && readOnlyPost;
-    if (init.method !== "GET" && !post) {
-      throw new ApiError(`The fetch of @procedures/geo sends only GET requests, and a POST only for a query that only reads, not ${init.method}`);
-    }
+    const refusal = methodRefusal(init.method, readOnlyPost);
+    if (refusal !== undefined) throw refusal;
     const response = await fetch(url, {
       headers: { ...init.headers },
       signal: init.signal,
@@ -101,12 +115,19 @@ export function geoTransport(fetch: GeoFetch, timeoutMs: number, readOnlyPost = 
 let processPace: Pace | undefined;
 
 /**
- * This function gives the pace of the process: one scheduler that keeps one request in progress
- * for each host, and a rest between two requests. Each module of this package without its own
- * pace uses it. The first call makes it.
+ * This function makes a pace: one scheduler that keeps one request in progress for each host, and
+ * a rest between two requests. A test gives a test clock. The default is the real clock.
+ */
+export function createGeoPace(clock: Clock = realClock): Pace {
+  return { scheduler: new HostScheduler(clock, 4), now: () => clock.now() };
+}
+
+/**
+ * This function gives the pace of the process (`createGeoPace` on the real clock). Each module of
+ * this package without its own pace uses it. The first call makes it.
  */
 export function geoPace(): Pace {
-  processPace ??= { scheduler: new HostScheduler(realClock, 4), now: () => realClock.now() };
+  processPace ??= createGeoPace();
   return processPace;
 }
 
@@ -142,6 +163,8 @@ export const DEFAULT_ATTEMPTS = 3;
  * This function sends one request at the pace of its host, and gives the reply. A refusal of the
  * host policy (an `InvocationError` with the code `FORBIDDEN`) keeps its code and its reason.
  *
+ * - Before the pace, the function examines the method and, with `check` of the fetch, the host
+ *   policy. A refusal then takes no turn of the host: it does not wait, and the host gets no rest.
  * - When the answer has a status of `TRANSIENT_STATUSES`, the function sends the request again, up
  *   to `attempts` sends. The pace parks the host before each new send: for the `Retry-After` of the
  *   server, or for a backoff with jitter.
@@ -164,7 +187,12 @@ export async function geoSend(context: MapDataContext, request: GeoRequest): Pro
   const { source, what, exchange } = request;
   const attempts = request.attempts ?? DEFAULT_ATTEMPTS;
   if (!Number.isInteger(attempts) || attempts < 1) throw new RangeError("The number of attempts is not a whole number from 1");
-  const transport = geoTransport(fetch, request.timeoutMs, request.readOnlyPost === true);
+  const readOnlyPost = request.readOnlyPost === true;
+  // A refused request takes no turn of the host: the checks come before the pace
+  const methodError = methodRefusal(exchange.method, readOnlyPost);
+  if (methodError !== undefined) throw methodError;
+  await context.fetch.check?.(exchange.url, { method: exchange.method === "POST" ? "POST" : "GET" });
+  const transport = geoTransport(fetch, request.timeoutMs, readOnlyPost);
   const host = new URL(exchange.url).host;
   try {
     for (let attempt = 1; ; attempt += 1) {

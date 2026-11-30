@@ -18,6 +18,7 @@ type FrameRefusal: dist/frame.d.ts#FrameRefusal
 HOST_NOT_ALLOWED: dist/policy.d.ts#HOST_NOT_ALLOWED
 type HeaderSource: dist/frame.d.ts#HeaderSource
 type HostFetch: dist/host-fetch.d.ts#HostFetch
+type HostFetchCheck: dist/host-fetch.d.ts#HostFetchCheck
 type HostFetchInit: dist/host-fetch.d.ts#HostFetchInit
 type HostFetchOptions: dist/host-fetch.d.ts#HostFetchOptions
 type HostFetchResponse: dist/host-fetch.d.ts#HostFetchResponse
@@ -177,7 +178,12 @@ export declare function sourceAllows(source: string, origin: string | URL, self:
 export declare function sourceListAllows(list: readonly string[], origin: string | URL, self: string | URL): boolean;
 
 ### dist/host-fetch.d.ts#HostFetch
-export type HostFetch = (url: string, init?: HostFetchInit) => Promise<HostFetchResponse>;
+export type HostFetch = ((url: string, init?: HostFetchInit) => Promise<HostFetchResponse>) & {
+    readonly check?: HostFetchCheck | undefined;
+};
+
+### dist/host-fetch.d.ts#HostFetchCheck
+export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method">) => Promise<void>;
 
 ### dist/host-fetch.d.ts#HostFetchInit
 export interface HostFetchInit {
@@ -203,7 +209,9 @@ export interface HostFetchResponse {
 }
 
 ### dist/host-fetch.d.ts#createHostFetch
-export declare function createHostFetch(options?: HostFetchOptions): HostFetch;
+export declare function createHostFetch(options?: HostFetchOptions): HostFetch & {
+    readonly check: HostFetchCheck;
+};
 
 ### dist/module.d.ts#HttpModuleOptions
 export interface HttpModuleOptions extends HostPolicyOptions {

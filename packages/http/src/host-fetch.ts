@@ -23,7 +23,7 @@
 
 import type { HttpModuleOptions } from "./module.js";
 import { httpSettings } from "./module.js";
-import { hostNotAllowed, portOf } from "./policy.js";
+import { checkHost, hostNotAllowed, isHostNotAllowed, portOf } from "./policy.js";
 import { httpRequest } from "./procedures/http/request.js";
 
 /** The longest time of a request of `http.request`: the signal of the caller is the real limit. */
@@ -106,8 +106,25 @@ export interface HostFetchResponse {
   json(): Promise<unknown>;
 }
 
-/** A `fetch` for GET and HEAD requests, and for a POST that only reads, through the host policy. */
-export type HostFetch = (url: string, init?: HostFetchInit) => Promise<HostFetchResponse>;
+/**
+ * This function examines a URL and a method with the host policy of a `HostFetch`, and sends no
+ * request. It throws the `FORBIDDEN` refusal that the fetch throws. For each other fault, for
+ * example a host with no address, it throws nothing: the fetch gives that error.
+ *
+ * A caller with a pace examines a URL before it takes a turn of the host. Thus a refusal does not wait, and the host gets no rest.
+ */
+export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method">) => Promise<void>;
+
+/**
+ * A `fetch` for GET and HEAD requests, and for a POST that only reads, through the host policy. The
+ * fetch of `createHostFetch()` has the member `check`. Another `HostFetch` can have no `check`.
+ */
+export type HostFetch = ((url: string, init?: HostFetchInit) => Promise<HostFetchResponse>) & {
+  readonly check?: HostFetchCheck | undefined;
+};
+
+/** The procedure of the refusals of `createHostFetch()`: the refusals of `http.request`. */
+const REQUEST_PATH = ["http", "request"];
 
 /**
  * This function gives a `fetch` for GET and HEAD requests through the host policy of the options. The
@@ -117,16 +134,34 @@ export type HostFetch = (url: string, init?: HostFetchInit) => Promise<HostFetch
  *
  * - The fetch throws `FORBIDDEN` with the reason `host-not-allowed` for a POST to a host that is not in `readOnlyPost`.
  * - The fetch throws an `Error` for a body with a method other than POST.
+ * - The member `check` examines a URL with the same rules, and sends nothing (`HostFetchCheck`).
  *
  * ```ts
  * const forecast = createWeatherModule({ fetch: createHostFetch({ allow: ["localhost:8080"] }) });
  * const soil = createGeoModule({ fetch: createHostFetch({ readOnlyPost: ["sdmdataaccess.sc.egov.usda.gov"] }) });
  * ```
  */
-export function createHostFetch(options: HostFetchOptions = {}): HostFetch {
+export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { readonly check: HostFetchCheck } {
   const settings = httpSettings(options);
   const postEntries = (options.readOnlyPost ?? []).map(parsePostEntry);
-  return async (url, init = {}) => {
+  const check: HostFetchCheck = async (url, init = {}) => {
+    let target: URL;
+    try {
+      target = new URL(url);
+    } catch {
+      return;
+    }
+    if (target.protocol !== "http:" && target.protocol !== "https:") return;
+    if (init.method === "POST" && !takesPost(postEntries, target)) {
+      throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
+    }
+    try {
+      await checkHost(settings.policy, target, REQUEST_PATH);
+    } catch (error) {
+      if (isHostNotAllowed(error)) throw error;
+    }
+  };
+  const hostFetch = async (url: string, init: HostFetchInit = {}): Promise<HostFetchResponse> => {
     const method = init.method ?? "GET";
     if (init.body !== undefined && method !== "POST") throw new Error(`A ${method} request of createHostFetch has no body: a body needs the method POST`);
     if (method === "POST") {
@@ -137,7 +172,7 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch {
         throw new Error(`The URL ${JSON.stringify(url)} of the POST is not a URL`, { cause: error });
       }
       if (!takesPost(postEntries, target)) {
-        throw hostNotAllowed(["http", "request"], `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
+        throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
       }
     }
     let output;
@@ -170,4 +205,5 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch {
       json: async () => JSON.parse(text) as unknown,
     };
   };
+  return Object.assign(hostFetch, { check });
 }
