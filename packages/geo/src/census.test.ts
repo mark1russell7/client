@@ -2,7 +2,7 @@
  * The request and the answer of the Census Geocoder, with no network.
  */
 import { describe, expect, it } from "vitest";
-import { CENSUS_BENCHMARK, CENSUS_GEOCODER_HOST, CENSUS_GEOCODER_URL, censusAddressExchange, censusMatches } from "./census.js";
+import { CENSUS_BENCHMARK, CENSUS_GEOCODER_HOST, CENSUS_GEOCODER_URL, censusAddressExchange, censusMatches, censusMatchesInZip } from "./census.js";
 
 const userAgent = "test-app/1.0 (test@example.org)";
 
@@ -54,5 +54,29 @@ describe("censusMatches", () => {
   it("fails for an answer that is not an answer of the geocoder", () => {
     expect(() => censusMatches({ errors: ["Specify street"] })).toThrow(/no list of address matches/);
     expect(() => censusMatches("<html>")).toThrow(/no list of address matches/);
+  });
+});
+
+describe("censusMatchesInZip", () => {
+  const at = (matchedAddress: string) => ({ lat: 38, lon: -97, matchedAddress, side: null, tigerLineId: null });
+  const near = at("200 SPRING ST, OTHERTOWN, KS, 67002");
+  const here = at("200 SPRINGS RD, SOMETOWN, KS, 67001");
+
+  it("keeps only the matches in the ZIP code of the input, in their order", () => {
+    expect(censusMatchesInZip([near, here], "67001")).toEqual([here]);
+    expect(censusMatchesInZip([here, at("1 MAIN ST, SOMETOWN, KS, 67001")], "67001")).toHaveLength(2);
+  });
+
+  it("uses the first five digits of a ZIP+4 code", () => {
+    expect(censusMatchesInZip([here], "67001-1234")).toEqual([here]);
+    expect(censusMatchesInZip([here], "670011234")).toEqual([here]);
+    expect(censusMatchesInZip([at("200 SPRINGS RD, SOMETOWN, KS, 67001-1234")], "67001")).toHaveLength(1);
+  });
+
+  it("gives no match for an input or a matched address with no ZIP code", () => {
+    expect(censusMatchesInZip([here], "")).toEqual([]);
+    expect(censusMatchesInZip([here], "KS")).toEqual([]);
+    expect(censusMatchesInZip([at("")], "67001")).toEqual([]);
+    expect(censusMatchesInZip([at("67001 MAIN ST, SOMETOWN, KS")], "67001")).toEqual([]);
   });
 });

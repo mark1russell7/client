@@ -15,6 +15,7 @@ ArcgisFeature: dist/features.d.ts#ArcgisFeature
 ArcgisPage: dist/features.d.ts#ArcgisPage
 ArcgisQuery: dist/features.d.ts#ArcgisQuery
 CENSUS_BENCHMARK: dist/census.d.ts#CENSUS_BENCHMARK
+CENSUS_BENCHMARK_2020: dist/census.d.ts#CENSUS_BENCHMARK_2020
 CENSUS_GEOCODER_ATTRIBUTION: dist/census.d.ts#CENSUS_GEOCODER_ATTRIBUTION
 CENSUS_GEOCODER_HOST: dist/census.d.ts#CENSUS_GEOCODER_HOST
 CENSUS_GEOCODER_URL: dist/census.d.ts#CENSUS_GEOCODER_URL
@@ -126,6 +127,7 @@ arcgisPage: dist/features.d.ts#arcgisPage
 bboxParts: dist/features.d.ts#bboxParts
 censusAddressExchange: dist/census.d.ts#censusAddressExchange
 censusMatches: dist/census.d.ts#censusMatches
+censusMatchesInZip: dist/census.d.ts#censusMatchesInZip
 createGeoModule: dist/module.d.ts#createGeoModule
 createGeoProcedures: dist/procedures.d.ts#createGeoProcedures
 decodeGeohash: dist/geohash.d.ts#decodeGeohash
@@ -306,6 +308,9 @@ export declare function townBox(boundaries: readonly MapFeature[], town: TownQue
 ### dist/census.d.ts#CENSUS_BENCHMARK
 export declare const CENSUS_BENCHMARK = "Public_AR_Current";
 
+### dist/census.d.ts#CENSUS_BENCHMARK_2020
+export declare const CENSUS_BENCHMARK_2020 = "Public_AR_Census2020";
+
 ### dist/census.d.ts#CENSUS_GEOCODER_ATTRIBUTION
 export declare const CENSUS_GEOCODER_ATTRIBUTION = "U.S. Census Bureau, Census Geocoder (TIGER/Line address ranges).";
 
@@ -337,6 +342,9 @@ export declare function censusAddressExchange(address: CensusAddress, userAgent:
 
 ### dist/census.d.ts#censusMatches
 export declare function censusMatches(answer: unknown): CensusMatch[];
+
+### dist/census.d.ts#censusMatchesInZip
+export declare function censusMatchesInZip(matches: readonly CensusMatch[], zip: string): CensusMatch[];
 
 ### dist/distance.d.ts#EARTH_RADIUS_KM
 export declare const EARTH_RADIUS_KM = 6371;

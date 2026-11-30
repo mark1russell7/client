@@ -159,6 +159,8 @@ const found = await client.exec(["geo", "addressPoint"], { street: "12 Main St",
 - The geocoder finds the address range of the street line that holds the number, and gives a point on that range. So the point is near the road, not in the lot.
 - An empty list of matches tells that no range holds the address. The input needs the city or the ZIP code.
 - The request is one GET, at the pace of the host. The address goes to the Census Bureau: send only an address that you can share.
+- The geocoder can match a similar street name in another town. `censusMatchesInZip(matches, zip)` keeps only the matches in the ZIP code of the input.
+- The current ranges do not hold some addresses. When they give no match, try the ranges of the 2020 Census: give `CENSUS_BENCHMARK_2020` to `censusAddressExchange`.
 
 - An empty list of components tells that the survey has no map unit at the point.
 - SSURGO is a work of the US government, in the public domain. The output has its citation in `attribution`.
