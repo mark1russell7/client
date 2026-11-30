@@ -92,6 +92,11 @@ export interface CountyPeople {
   readonly sources: readonly PopulationSourceId[];
 }
 
+/** This function gives the cell at an index of a split line, or an empty text past the end of the line. */
+function cell(cells: readonly string[], index: number): string {
+  return cells[index] ?? "";
+}
+
 /** The summary level of a county row in the county totals. The level `040` is a state row. */
 const COUNTY_LEVEL = "050";
 
@@ -102,7 +107,7 @@ const COUNTY_LEVEL = "050";
  */
 export function parseCountyEstimates(text: string, year?: number): CountyPeople[] {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
-  const header = (lines[0] ?? "").split(",").map((name) => name.trim());
+  const header = cell(lines, 0).split(",").map((name) => name.trim());
   const estimates = header.filter((name) => /^POPESTIMATE\d{4}$/.test(name)).map((name) => Number(name.slice(-4)));
   const at = year ?? Math.max(...estimates);
   const columns = ["SUMLEV", "STATE", "COUNTY", "STNAME", "CTYNAME", `POPESTIMATE${at}`];
@@ -115,12 +120,12 @@ export function parseCountyEstimates(text: string, year?: number): CountyPeople[
     if (line.includes('"')) throw new Error(`Line ${index + 1} of the county totals has a quoted field, and this reader reads no quotes`);
     const cells = line.split(",");
     if (cells[level] !== COUNTY_LEVEL) return;
-    const fips = `${cells[state] ?? ""}${cells[county] ?? ""}`;
+    const fips = `${cell(cells, state)}${cell(cells, county)}`;
     const count = Number(cells[people]);
     if (!/^\d{5}$/.test(fips) || cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
       throw new Error(`Line ${index + 1} of the county totals has a bad FIPS code or count`);
     }
-    rows.push({ fips, name: cells[countyName] ?? "", state: cells[stateName] ?? "", people: count, year: at, sources: ["census.pep-county"] });
+    rows.push({ fips, name: cell(cells, countyName), state: cell(cells, stateName), people: count, year: at, sources: ["census.pep-county"] });
   });
   return rows;
 }
@@ -159,11 +164,11 @@ export function parseZoneCounty(text: string): ZoneCounty[] {
   text.replace(/^﻿/, "").split(/\r?\n/).forEach((line, index) => {
     if (line.trim() === "") return;
     const cells = line.split("|").map((cell) => cell.trim());
-    const [, , office, name, zone, county, fips] = cells;
-    if (cells.length < 7 || !/^[A-Z]{2}\d{3}$/.test(zone ?? "") || !/^\d{5}$/.test(fips ?? "")) {
+    const [office, name, zone, county, fips] = [2, 3, 4, 5, 6].map((index) => cell(cells, index)) as [string, string, string, string, string];
+    if (!/^[A-Z]{2}\d{3}$/.test(zone) || !/^\d{5}$/.test(fips)) {
       throw new Error(`Line ${index + 1} of the zone-county file has a bad zone or FIPS code`);
     }
-    rows.push({ zone: zone ?? "", name: name ?? "", office: office ?? "", county: county ?? "", fips: fips ?? "", source: "nws.zone-county" });
+    rows.push({ zone, name, office, county, fips, source: "nws.zone-county" });
   });
   return rows;
 }
@@ -213,37 +218,34 @@ export interface NoZonePeople {
  * Two rows of `counties` with the same FIPS code, or rows of two years, give an `Error`.
  */
 export function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople> {
-  const people = new Map<string, number>();
-  const sourcesOf = new Map<string, readonly PopulationSourceId[]>();
+  const entries = new Map<string, { readonly row: CountyPeople; readonly zones: Set<string> }>();
   const years = new Set<number>();
   for (const row of counties) {
-    if (people.has(row.fips)) throw new Error(`The county table has two rows for the FIPS code ${row.fips}`);
-    people.set(row.fips, row.people);
-    sourcesOf.set(row.fips, row.sources);
+    if (entries.has(row.fips)) throw new Error(`The county table has two rows for the FIPS code ${row.fips}`);
+    entries.set(row.fips, { row, zones: new Set<string>() });
     years.add(row.year);
   }
   if (years.size > 1) throw new Error(`The county table has the years ${[...years].sort().join(", ")}. Give the rows of one year`);
   const year = [...years][0] ?? 0;
-  const zonesOf = new Map<string, Set<string>>();
   const countiesOf = new Map<string, Set<string>>();
-  const add = (map: Map<string, Set<string>>, key: string, value: string) => {
-    const set = map.get(key) ?? new Set<string>();
-    set.add(value);
-    map.set(key, set);
-  };
   for (const row of rows) {
-    add(zonesOf, row.fips, row.zone);
-    add(countiesOf, row.zone, row.fips);
+    entries.get(row.fips)?.zones.add(row.zone);
+    const set = countiesOf.get(row.zone) ?? new Set<string>();
+    set.add(row.fips);
+    countiesOf.set(row.zone, set);
   }
   const result = new Map<string, ZonePeople | NoZonePeople>();
   for (const [zone, fipsSet] of countiesOf) {
     const fips = [...fipsSet].sort();
-    const missing = fips.filter((code) => !people.has(code));
-    if (missing.length > 0) {
-      result.set(zone, { read: false, zone, missing });
+    const found = fips.flatMap((code) => {
+      const entry = entries.get(code);
+      return entry === undefined ? [] : [entry];
+    });
+    if (found.length < fips.length) {
+      result.set(zone, { read: false, zone, missing: fips.filter((code) => !entries.has(code)) });
       continue;
     }
-    const parts = fips.map((code): ZoneCountyPart => ({ fips: code, zones: zonesOf.get(code)?.size ?? 1, people: people.get(code) ?? 0 }));
+    const parts = found.map(({ row, zones }): ZoneCountyPart => ({ fips: row.fips, zones: zones.size, people: row.people }));
     result.set(zone, {
       read: true,
       zone,
@@ -253,7 +255,7 @@ export function zonePeople(rows: readonly ZoneCounty[], counties: readonly Count
       year,
       counties: parts,
       method: "equal-split",
-      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...fips.flatMap((code) => sourcesOf.get(code) ?? [])])],
+      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...found.flatMap(({ row }) => row.sources)])],
     });
   }
   return result;
@@ -293,7 +295,7 @@ const TOWN_LEVEL = "061";
  */
 export function parseTownEstimates(text: string, year?: number): TownPeople[] {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
-  const header = (lines[0] ?? "").split(",").map((name) => name.trim());
+  const header = cell(lines, 0).split(",").map((name) => name.trim());
   const estimates = header.filter((name) => /^POPESTIMATE\d{4}$/.test(name)).map((name) => Number(name.slice(-4)));
   const at = year ?? Math.max(...estimates);
   const columns = ["SUMLEV", "STATE", "COUNTY", "COUSUB", "NAME", "STNAME", `POPESTIMATE${at}`];
@@ -306,12 +308,12 @@ export function parseTownEstimates(text: string, year?: number): TownPeople[] {
     if (line.includes('"')) throw new Error(`Line ${index + 1} of the town totals has a quoted field, and this reader reads no quotes`);
     const cells = line.split(",");
     if (cells[level] !== TOWN_LEVEL) return;
-    const fips = `${cells[state] ?? ""}${cells[county] ?? ""}`;
+    const fips = `${cell(cells, state)}${cell(cells, county)}`;
     const count = Number(cells[people]);
-    if (!/^\d{5}$/.test(fips) || !/^\d{5}$/.test(cells[town] ?? "") || cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
+    if (!/^\d{5}$/.test(fips) || !/^\d{5}$/.test(cell(cells, town)) || cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
       throw new Error(`Line ${index + 1} of the town totals has a bad FIPS code or count`);
     }
-    rows.push({ county: fips, town: cells[town] ?? "", name: cells[name] ?? "", state: cells[stateName] ?? "", people: count, year: at });
+    rows.push({ county: fips, town: cell(cells, town), name: cell(cells, name), state: cell(cells, stateName), people: count, year: at });
   });
   return rows;
 }
@@ -339,10 +341,11 @@ export function parseCountyChange(text: string): CountyChange[] {
   const rows: CountyChange[] = [];
   for (const line of text.split(/\r?\n/)) {
     if (!/^\d{2}\|\d{3}\|/.test(line)) continue;
-    const [state, old, oldName, next, , town] = line.split("|").map((cell) => cell.trim());
-    if (!/^\d{3}$/.test(next ?? "") || !/^\d{5}$/.test(town ?? "")) throw new Error(`The crosswalk line ${JSON.stringify(line.slice(0, 40))} has a bad county or town`);
+    const parts = line.split("|").map((part) => part.trim());
+    const [state, old, oldName, next, town] = [0, 1, 2, 3, 5].map((index) => cell(parts, index)) as [string, string, string, string, string];
+    if (!/^\d{3}$/.test(next) || !/^\d{5}$/.test(town)) throw new Error(`The crosswalk line ${JSON.stringify(line.slice(0, 40))} has a bad county or town`);
     if (town === "00000") continue;
-    rows.push({ old: `${state ?? ""}${old ?? ""}`, oldName: oldName ?? "", new: `${state ?? ""}${next ?? ""}`, town: town ?? "" });
+    rows.push({ old: `${state}${old}`, oldName, new: `${state}${next}`, town });
   }
   if (rows.length === 0) throw new Error("The text is not a county change crosswalk: it has no row");
   return rows;
@@ -391,7 +394,7 @@ const FIRST_JULY_CODE = 2;
  */
 export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[] {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
-  const header = (lines[0] ?? "").split(",").map((name) => name.trim());
+  const header = cell(lines, 0).split(",").map((name) => name.trim());
   const columns = ["SUMLEV", "MUNICIPIO", "NAME", "YEAR", "POPESTIMATE"];
   const missing = columns.filter((name) => !header.includes(name));
   if (missing.length > 0) throw new Error(`The text is not a municipio file of the Population Estimates: it has no column ${missing.join(", ")}`);
@@ -399,20 +402,22 @@ export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeo
   const cells = lines.slice(1).flatMap((line, index) => {
     if (line.trim() === "") return [];
     if (line.includes('"')) throw new Error(`Line ${index + 2} of the municipio totals has a quoted field, and this reader reads no quotes`);
-    return [{ line: index + 2, cells: line.split(",") }];
+    const split = line.split(",");
+    if (!/^\d+$/.test(cell(split, code))) throw new Error(`Line ${index + 2} of the municipio totals has a bad year code`);
+    return [{ line: index + 2, cells: split, code: Number(cell(split, code)) }];
   });
-  const codes = cells.map((row) => Number(row.cells[code]));
-  const at = year ?? Math.max(...codes) - FIRST_JULY_CODE + 2020;
+  if (cells.length === 0) throw new Error("The municipio totals have no row");
+  const at = year ?? Math.max(...cells.map((row) => row.code)) - FIRST_JULY_CODE + 2020;
   const want = at - 2020 + FIRST_JULY_CODE;
   const rows: CountyPeople[] = [];
   for (const row of cells) {
-    if (row.cells[level] !== COUNTY_LEVEL || Number(row.cells[code]) !== want) continue;
-    const fips = `72${row.cells[municipio] ?? ""}`;
+    if (row.cells[level] !== COUNTY_LEVEL || row.code !== want) continue;
+    const fips = `72${cell(row.cells, municipio)}`;
     const count = Number(row.cells[people]);
     if (!/^72\d{3}$/.test(fips) || row.cells[people] === "" || !Number.isSafeInteger(count) || count < 0) {
       throw new Error(`Line ${row.line} of the municipio totals has a bad FIPS code or count`);
     }
-    rows.push({ fips, name: row.cells[name] ?? "", state: "Puerto Rico", people: count, year: at, sources: ["census.pep-pr"] });
+    rows.push({ fips, name: cell(row.cells, name), state: "Puerto Rico", people: count, year: at, sources: ["census.pep-pr"] });
   }
   if (rows.length === 0) throw new Error(`The municipio totals have no row for July 1, ${at}`);
   return rows;

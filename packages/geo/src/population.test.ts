@@ -94,6 +94,7 @@ describe("the county totals", () => {
     expect(() => parseCountyEstimates(COUNTIES, 2019)).toThrow(/POPESTIMATE2019/);
     expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,"Bernalillo, County",1,2`)).toThrow(/quoted/);
     expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,Bernalillo County,1,`)).toThrow(/line 6/i);
+    expect(() => parseCountyEstimates(`${COUNTIES}050,3,6`)).toThrow(/line 6/i);
   });
 });
 
@@ -115,6 +116,14 @@ describe("the municipio totals of Puerto Rico", () => {
     expect(parsePuertoRicoEstimates(TEXT, 2024).map((row) => row.people)).toEqual([17982]);
     expect(() => parsePuertoRicoEstimates(TEXT, 2021)).toThrow(/no row for July 1, 2021/);
     expect(() => parsePuertoRicoEstimates("SUMLEV,NAME")).toThrow(/no column/);
+  });
+
+  it("skips a blank line, and refuses a quoted field and a bad row", () => {
+    expect(parsePuertoRicoEstimates(`${TEXT.replace("\n", "\n\n")}`)).toHaveLength(2);
+    expect(() => parsePuertoRicoEstimates(`${TEXT}\n050,005,"Aguadilla, Municipio",7,1,1`)).toThrow(/line 6 .*quoted/i);
+    expect(() => parsePuertoRicoEstimates(`${TEXT}\n050,5,Aguadilla Municipio,7,1,1`)).toThrow(/line 6 .*bad/i);
+    expect(() => parsePuertoRicoEstimates(`${TEXT}\n050`)).toThrow(/line 6 .*bad year code/i);
+    expect(() => parsePuertoRicoEstimates(`${TEXT.split("\n")[0]}\n`)).toThrow(/no row$/);
   });
 });
 
@@ -156,6 +165,40 @@ describe("the people of each zone", () => {
     expect(() => oldCountyPeople(parseCountyChange(CROSSWALK), towns)).toThrow(/no row in the crosswalk/);
     expect(() => parseCountyChange("no rows")).toThrow(/no row/);
     expect(() => parseZoneCounty("NM|201|ABQ|x|NM2|y|35031")).toThrow(/line 1/i);
+    expect(() => parseZoneCounty("NM|201|ABQ")).toThrow(/line 1/i);
+  });
+
+  it("gives no zone for no rows", () => {
+    expect(zonePeople([], []).size).toBe(0);
+  });
+});
+
+describe("the town totals and the old counties", () => {
+  const NEW_HAVEN_TOWN = "061,09,170,00000,52280,00000,0,C,New Haven town,Connecticut,135000";
+  const NEW_HAVEN_ROW = "09|009|New Haven County|170|South Central Connecticut Planning Region|52280|0900952280|0917052280|New Haven town|00213473|43|C|T5";
+
+  it("sums the towns of each old county, in the order of the FIPS codes", () => {
+    const towns = parseTownEstimates([TOWNS.split("\n")[0], NEW_HAVEN_TOWN, ...TOWNS.split("\n").slice(1)].join("\n"));
+    const old = oldCountyPeople(parseCountyChange(`${NEW_HAVEN_ROW}\n${CROSSWALK}`), towns);
+    expect(old.map((row) => [row.fips, row.name, row.people])).toEqual([
+      ["09001", "Fairfield County", 152273 + 7700 + 92000 + 41000],
+      ["09009", "New Haven County", 135000],
+    ]);
+    expect(oldCountyPeople(parseCountyChange(CROSSWALK), [])).toEqual([]);
+  });
+
+  it("refuses two years of towns", () => {
+    const towns = parseTownEstimates(TOWNS);
+    const town = towns[0] as (typeof towns)[number];
+    expect(() => oldCountyPeople(parseCountyChange(CROSSWALK), [town, { ...town, year: 2024 }])).toThrow(/years 2024, 2025/);
+  });
+
+  it("refuses a file with no column, a quoted field, a bad row and a bad crosswalk line", () => {
+    expect(() => parseTownEstimates("SUMLEV,STATE\n061,09")).toThrow(/no column/);
+    expect(() => parseTownEstimates(`${TOWNS}\n061,09,120,00000,1,00000,0,A,"Other, town",Connecticut,10`)).toThrow(/line 8 .*quoted/i);
+    expect(() => parseTownEstimates(`${TOWNS}\n061,09,120,00000,1,00000,0,A,Other town,Connecticut,10`)).toThrow(/line 8 .*bad/i);
+    expect(() => parseTownEstimates(`${TOWNS}\n061,09`)).toThrow(/line 8 .*bad/i);
+    expect(() => parseCountyChange("09|001|Fairfield County|12|x|08070")).toThrow(/bad county or town/);
   });
 });
 
@@ -166,5 +209,11 @@ describe("the people of each UGC code", () => {
     expect(areas.get("NMZ201")).toMatchObject({ read: true, ugc: "NMZ201", low: 121000, value: 156250, high: 191500, method: "equal-split" });
     expect(areas.get("CTZ009")).toEqual({ read: false, ugc: "CTZ009", missing: ["09001"] });
     expect(areas.has("NM201")).toBe(false);
+  });
+
+  it("gives no code for a county of a state code that no state has", () => {
+    const [county] = parseCountyEstimates(COUNTIES);
+    const areas = ugcPeople([], [{ ...(county as CountyPeople), fips: "99031" }]);
+    expect(areas.size).toBe(0);
   });
 });
