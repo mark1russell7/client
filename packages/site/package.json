@@ -80,7 +80,7 @@
     "vitest": "^5.0.3"
   },
   "scripts": {
-    "build": "node scripts/gen-data.ts && vite build && node scripts/kpi.ts",
+    "build": "node scripts/gen-data.ts && vite build && node scripts/check-schema-chunks.ts && node scripts/kpi.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "dev": "node scripts/gen-data.ts && vite",

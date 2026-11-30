@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import catalogJson from "../src/data/generated/catalog.js";
+import { holdsText, packageTexts } from "../src/data/schema-texts.ts";
 
 /** The fixed pages and a sample of the procedure and package pages. */
 const ROUTES = [
@@ -141,25 +142,9 @@ test.describe("the procedure schemas", () => {
    */
   function schemaTexts(): Map<string, Set<string>> {
     const folder = fileURLToPath(new URL("../src/data/generated/schemas/", import.meta.url));
-    const summary = JSON.stringify(catalogJson);
-    const texts = new Map<string, Set<string>>();
-    const collect = (value: unknown, into: Set<string>): void => {
-      if (value === null || typeof value !== "object") return;
-      for (const [key, item] of Object.entries(value)) {
-        if (key === "description" && typeof item === "string") {
-          if (item.length >= 30 && /^[A-Za-z0-9 ,.:()/-]+$/.test(item) && !summary.includes(item)) into.add(item);
-        } else {
-          collect(item, into);
-        }
-      }
-    };
-    for (const file of readdirSync(folder).filter((name) => name.endsWith(".js"))) {
-      const source = readFileSync(join(folder, file), "utf8").replace(/^export default /, "").replace(/;\s*$/, "");
-      const found = new Set<string>();
-      collect(JSON.parse(source) as unknown, found);
-      texts.set(file.slice(0, -".js".length), found);
-    }
-    return texts;
+    const files = readdirSync(folder).filter((name) => name.endsWith(".js"));
+    const modules = files.map((file) => [file.slice(0, -".js".length), readFileSync(join(folder, file), "utf8")] as const);
+    return packageTexts(modules, JSON.stringify(catalogJson));
   }
 
   /** The scripts that each page loads first: the entry of the app and its static imports. */
@@ -180,7 +165,7 @@ test.describe("the procedure schemas", () => {
     const scripts = entryScripts(template);
     expect(scripts.length, "the scripts of 404.html").toBeGreaterThan(0);
     const main = (await Promise.all(scripts.map(async (url) => (await request.get(url)).text()))).join("\n");
-    expect(all.filter((text) => main.includes(text)), "schema text in the main bundle").toEqual([]);
+    expect(all.filter((text) => holdsText(main, text)), "schema text in the main bundle").toEqual([]);
   });
 
   test("the page of a procedure loads the schemas of its package only", async ({ page }) => {
@@ -198,9 +183,10 @@ test.describe("the procedure schemas", () => {
     await expect(page.getByRole("heading", { name: "Input", exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
     const loaded = (await Promise.all(bodies)).join("\n");
-    expect([...own].filter((text) => !loaded.includes(text)), `schema text of ${dir} that the page did not load`).toEqual([]);
+    expect([...own].filter((text) => !holdsText(loaded, text)), `schema text of ${dir} that the page did not load`).toEqual([]);
+    // A whole literal only: a text of another package can be the start of a longer text of this package
     const others = [...texts.entries()].filter(([other]) => other !== dir).flatMap(([, set]) => [...set].filter((text) => !own.has(text)));
-    expect(others.filter((text) => loaded.includes(text)), "schema text of other packages").toEqual([]);
+    expect(others.filter((text) => holdsText(loaded, text)), "schema text of other packages").toEqual([]);
   });
 });
 
