@@ -17,6 +17,12 @@ export const CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/lo
 /** The benchmark of the address ranges that the geocoder reads: the current public ranges. */
 export const CENSUS_BENCHMARK = "Public_AR_Current";
 
+/**
+ * The benchmark of the address ranges of the 2020 Census. The current ranges do not hold some addresses that it holds.
+ * A caller can try it after the current ranges give no match.
+ */
+export const CENSUS_BENCHMARK_2020 = "Public_AR_Census2020";
+
 /** The citation of the data of the Census Geocoder. */
 export const CENSUS_GEOCODER_ATTRIBUTION = "U.S. Census Bureau, Census Geocoder (TIGER/Line address ranges).";
 
@@ -86,4 +92,22 @@ export function censusMatches(answer: unknown): CensusMatch[] {
     });
   }
   return out;
+}
+
+/** This function gives the five digits of the ZIP code in a text, or `null` when the text has no ZIP code. */
+function zipOf(text: string): string | null {
+  const found = /(?:^|\D)(\d{5})(?:-\d{4})?\s*$/.exec(text.trim());
+  return found?.[1] ?? null;
+}
+
+/**
+ * This function gives the matches whose matched address has the ZIP code of the input, in the order of the matches.
+ * The geocoder can match a near street name in another town, for example "SPRING ST" in place of "SPRINGS ROAD".
+ * Such a match is far from the input address. A ZIP code with more than five digits uses its first five.
+ * An input with no ZIP code, or a matched address with no ZIP code at its end, gives no match.
+ */
+export function censusMatchesInZip(matches: readonly CensusMatch[], zip: string): CensusMatch[] {
+  const want = /^\s*(\d{5})(?:-?\d{4})?\s*$/.exec(zip)?.[1];
+  if (!want) return [];
+  return matches.filter((match) => zipOf(match.matchedAddress) === want);
 }
