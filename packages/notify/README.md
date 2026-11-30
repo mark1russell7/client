@@ -27,6 +27,7 @@ A host registers the procedures with `createRegistry(notifyModule)`, or with `im
 | `notify.pushover.cancel` | writes `network`, idempotent | Stops the repeats of an emergency message, by its receipt or by a tag. |
 | `notify.pushover.validate` | reads `network` | Examines a user key and gives its devices. It sends no message. |
 | `notify.pushover.limits` | reads `network` | Reads the monthly limit of messages of the application. |
+| `notify.email.send` | writes `network`, not destructive | Sends a plain text email through an SMTP server. The password comes from an environment variable. |
 
 ## Example
 
@@ -246,6 +247,36 @@ if (result.ok) console.log(`https://${result.domainName}/start`);
 ```
 
 A variable can hold a secret. Do not log a variable request, a variable read or its value.
+
+## Email
+
+`@procedures/notify/email` builds a plain text message (RFC 5322, UTF-8) and sends it through a transport. A browser can use the builder. `@procedures/notify/email-smtp` has the SMTP transport, on Node only (nodemailer).
+
+```ts
+import { sendEmail } from "@procedures/notify/email";
+import { smtpTransport } from "@procedures/notify/email-smtp";
+
+const transport = smtpTransport({ host: "smtp.example.org", port: 465, secure: true, user, password });
+const sent = await sendEmail(transport, {
+  from: { address: "alerts@example.org", name: "Alerts" },
+  to: [{ address: "me@example.org" }],
+  subject: "Check in",
+  text: "Reply OK.",
+  headers: { "X-Alert-Id": "inc-1" },
+});
+```
+
+- `emailProblem` refuses a line break in a header value, an address that is not valid and a header that the builder writes. Thus a value cannot add a header.
+- A subject or a name that is not ASCII becomes encoded words (RFC 2047). The body is base64.
+- The procedure `notify.email.send` reads the password from the variable that `passwordEnv` names. The name starts with `SMTP_` or `MAIL_`. The procedure refuses another name.
+
+### Failures of an email
+
+A failure is a value with `ok: false`. `sendEmail` throws only the reason of the caller's signal.
+
+- `connection`, `timeout` and `throttled` (an SMTP reply 4xx) are temporary. A later send can pass.
+- `auth` (535) needs a new password. `refused` (an SMTP reply 5xx, or no accepted recipient) needs other addresses.
+- `invalid` is a message that the builder refuses. Nothing goes to the server.
 
 ## Webhooks
 

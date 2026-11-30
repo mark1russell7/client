@@ -52,6 +52,16 @@
       "import": "./dist/webhook.js",
       "default": "./dist/webhook.js"
     },
+    "./email": {
+      "types": "./dist/email.d.ts",
+      "import": "./dist/email.js",
+      "default": "./dist/email.js"
+    },
+    "./email-smtp": {
+      "types": "./dist/email-smtp.d.ts",
+      "import": "./dist/email-smtp.js",
+      "default": "./dist/email-smtp.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
@@ -97,7 +107,8 @@
   "dependencies": {
     "@mark1russell7/text": "^0.0.6",
     "@procedures/client": "workspace:*",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "nodemailer": "^10.6.0"
   },
   "peerDependencies": {
     "@mark1russell7/rigor-testkit": "^0.1.7"
@@ -114,14 +125,16 @@
     "vitest": "^5.0.3",
     "@mark1russell7/rigor-testkit": "^0.1.7",
     "@procedures/compiler": "workspace:*",
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.10.2",
+    "@types/nodemailer": "^8.0.2"
   },
   "client": {
     "browser": [
       "./pushover",
       "./twilio",
       "./twilio-serverless",
-      "./webhook"
+      "./webhook",
+      "./email"
     ],
     "procedures": "./dist/register.js"
   }

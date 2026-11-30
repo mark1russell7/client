@@ -7,3 +7,6 @@ export * from "./pushover-procedures.js";
 export * from "./twilio.js";
 export * from "./twilio-serverless.js";
 export * from "./webhook.js";
+export * from "./email.js";
+export * from "./email-smtp.js";
+export * from "./email-procedures.js";
