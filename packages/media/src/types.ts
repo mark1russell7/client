@@ -179,3 +179,41 @@ export const MediaStatusOutputSchema: z.ZodType<MediaStatusOutput> = z.object({
     .describe("Each file of the document, in the sorted order of the ids"),
   missing: idsSchema,
 });
+
+// =============================================================================
+// media.read: a range of the bytes of a complete file
+// =============================================================================
+
+/** The input of `media.read`. */
+export interface MediaReadInput {
+  id: string;
+  offset?: number | undefined;
+  length?: number | undefined;
+}
+
+export const MediaReadInputSchema: z.ZodType<MediaReadInput> = z.object({
+  id: idSchema,
+  offset: z.number().int().min(0).optional().describe("The position of the first byte to read. The default is 0"),
+  length: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CHUNK_BYTES)
+    .optional()
+    .describe("The number of bytes to read, at most 4 MiB. The default is the bytes to the end, at most 4 MiB"),
+});
+
+/** The output of `media.read`. */
+export interface MediaReadOutput {
+  id: string;
+  size: number;
+  offset: number;
+  base64: string;
+}
+
+export const MediaReadOutputSchema: z.ZodType<MediaReadOutput> = z.object({
+  id: z.string().describe("The id of the file"),
+  size: z.number().int().describe("The number of bytes of all the file"),
+  offset: z.number().int().describe("The position of the first byte of the range in the file"),
+  base64: z.string().describe("The bytes of the range as canonical base64 text (RFC 4648, with padding)"),
+});

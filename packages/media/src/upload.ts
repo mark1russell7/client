@@ -1,0 +1,289 @@
+/**
+ * The upload of a media document by a client: the entry `./upload`. It operates in a browser and in Node.js.
+ *
+ * The helper has no transport. The caller gives a function that calls a procedure, for example over the HTTP or the
+ * WebSocket client of `@procedures/client`. The steps:
+ *
+ * 1. `media.put` keeps the document at once, and gives the ids of the missing files.
+ * 2. `media.status` gives the ranges that the store has, so a new upload after a crash sends only the other bytes.
+ * 3. `media.chunk` sends each missing range. Several files go in parallel, and the chunks of one file go in order.
+ * 4. After a cut, the helper waits for a backoff, reads `media.status` again and sends only the missing ranges.
+ *
+ * A wrong SHA-256 (`BAD_HASH`) stops the upload with a `MediaUploadError`: the same bytes give the same hash again.
+ */
+
+import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
+import { realClock, type Clock } from "@mark1russell7/service/clock";
+import { encodeBase64 } from "./base64.js";
+import type { MediaDocument } from "./document.js";
+import { MAX_READ_BYTES } from "./media-store.js";
+import { planChunks, type ByteRange } from "./ranges.js";
+import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
+
+/** This function starts a procedure by its path with an input, and gives its output. It throws the error of the call. */
+export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
+
+/** This function gives the bytes of a range of a file. A browser gives `file.slice(start, end).arrayBuffer()`. */
+export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promise<Uint8Array>;
+
+/** The part of an `AbortSignal` that the helper uses. */
+export interface MediaUploadSignal {
+  readonly aborted: boolean;
+  readonly reason?: unknown;
+  addEventListener(type: "abort", listener: () => void, options?: { readonly once?: boolean }): void;
+  removeEventListener(type: "abort", listener: () => void): void;
+}
+
+/** The progress of one file after each chunk. */
+export interface MediaUploadProgress {
+  /** The id of the file. */
+  readonly id: string;
+  readonly size: number;
+  /** The number of bytes of the file that the store has. */
+  readonly received: number;
+  readonly state: "partial" | "complete";
+  /** The number of files that the upload sends. */
+  readonly files: number;
+  /** The number of these files that are complete. */
+  readonly complete: number;
+}
+
+/** The options of `uploadMedia()`. */
+export interface UploadMediaOptions {
+  /** The name of the document in the store. */
+  readonly name: string;
+  /** The document. The helper sends it as it is: strip or embed the small files before. */
+  readonly document: MediaDocument;
+  /** This function gives the bytes of a range of a file. */
+  readonly bytesOf: MediaBytesOf;
+  /** The most bytes of one chunk: 1 byte to 4 MiB. The default is `DEFAULT_UPLOAD_CHUNK_BYTES`, 512 KiB. */
+  readonly chunkBytes?: number | undefined;
+  /** The number of files that go at the same time. The default is 3. */
+  readonly parallel?: number | undefined;
+  /** The most failed tries of one step in a row. An accepted chunk starts the count again. The default is 5. */
+  readonly tries?: number | undefined;
+  /** The wait before each new try. The default is `DEFAULT_UPLOAD_BACKOFF`. */
+  readonly backoff?: Backoff | undefined;
+  /** The clock of the waits. A test gives a fake clock. The default is the clock of the platform. */
+  readonly clock?: Clock | undefined;
+  /** The random numbers of the jitter, from 0 up to 1. The default is `Math.random`. */
+  readonly random?: (() => number) | undefined;
+  /** This signal stops the upload. The helper then throws the reason of the signal. */
+  readonly signal?: MediaUploadSignal | undefined;
+  /** This function gets the progress of a file after each chunk. */
+  readonly onProgress?: ((progress: MediaUploadProgress) => void) | undefined;
+  /** This function tells if a new try of a failed call can succeed. The default is `isRetryableUploadError`. */
+  readonly retryable?: ((error: unknown) => boolean) | undefined;
+}
+
+/** The answer of `uploadMedia()`. */
+export interface MediaUploadResult {
+  readonly name: string;
+  /** The ids of the files that the store did not have after `media.put`. At the end, the store has all of each file. */
+  readonly files: readonly string[];
+  /** The number of bytes of the chunks that got an answer of the store. A chunk with a lost answer does not count. */
+  readonly sentBytes: number;
+  /** The number of new tries after a failed call. */
+  readonly retries: number;
+}
+
+/** The kinds of the faults of an upload. */
+export type MediaUploadErrorCode =
+  /** The bytes of a file do not have the SHA-256 of its id. The store dropped them. */
+  | "BAD_HASH"
+  /** A step failed on each of its tries. The cause is the last error. */
+  | "TOO_MANY_TRIES"
+  /** The function `bytesOf` gave a wrong number of bytes for a range. */
+  | "BAD_BYTES"
+  /** The document of the store does not name a file of the upload. Another client replaced the document. */
+  | "NO_FILE"
+  /** The signal stopped the upload, and it had no reason. */
+  | "ABORTED";
+
+/** The error of an upload. It has a code, and the id of the file when the fault is in one file. */
+export class MediaUploadError extends Error {
+  readonly code: MediaUploadErrorCode;
+  /** The id of the file of the fault, when the fault is in one file. */
+  readonly id: string | undefined;
+  override readonly name: string = "MediaUploadError";
+
+  constructor(code: MediaUploadErrorCode, message: string, options: { readonly cause?: unknown; readonly id?: string | undefined } = {}) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause });
+    this.code = code;
+    this.id = options.id;
+  }
+}
+
+/** The default most bytes of one chunk: 512 KiB. Its base64 text is in the default HTTP limit of a body, 1 MiB. */
+export const DEFAULT_UPLOAD_CHUNK_BYTES: number = 512 * 1024;
+
+/** The default wait before each new try: 250 ms that doubles up to 8 s, with a jitter that subtracts up to half. */
+export const DEFAULT_UPLOAD_BACKOFF: Backoff = { base: 250, factor: 2, cap: 8000, jitter: { kind: "subtract", fraction: 0.5 } };
+
+/** The codes of a refusal that a new try does not change. */
+const FINAL_CODES: ReadonlySet<string> = new Set([
+  "BAD_DOCUMENT",
+  "SIZE_CONFLICT",
+  "NO_DOCUMENT",
+  "NO_UPLOAD",
+  "VALIDATION_ERROR",
+  "BAD_REQUEST",
+  "NOT_FOUND",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+]);
+
+function codeOf(error: unknown): unknown {
+  return typeof error === "object" && error !== null ? (error as { readonly code?: unknown }).code : undefined;
+}
+
+/**
+ * This function tells if a new try of a failed call can succeed. `BAD_CHUNK` gives true: the next try reads the ranges
+ * of the store first. A final code of the store or of the protocol gives false, and so does an error with
+ * `retryable: false`. Each other error gives true, for example a cut of the connection.
+ */
+export function isRetryableUploadError(error: unknown): boolean {
+  const code = codeOf(error);
+  if (code === "BAD_HASH") return false;
+  if (code === "BAD_CHUNK") return true;
+  if (typeof code === "string" && FINAL_CODES.has(code)) return false;
+  return !(typeof error === "object" && error !== null && (error as { readonly retryable?: unknown }).retryable === false);
+}
+
+function requireCount(label: string, value: number, low: number, high: number): number {
+  if (!Number.isSafeInteger(value) || value < low || value > high) throw new RangeError(`uploadMedia: ${label} is a safe integer from ${low} to ${high}, not ${String(value)}`);
+  return value;
+}
+
+/**
+ * This function uploads a media document and the bytes of each file that the store does not have. It gives the
+ * missing files, the sent bytes and the count of new tries. It throws a `MediaUploadError` for a wrong SHA-256, and
+ * the error of a call that a new try does not change.
+ */
+export async function uploadMedia(call: MediaCall, options: UploadMediaOptions): Promise<MediaUploadResult> {
+  const { name, document, bytesOf, signal, onProgress } = options;
+  const chunkBytes = requireCount("chunkBytes", options.chunkBytes ?? DEFAULT_UPLOAD_CHUNK_BYTES, 1, MAX_READ_BYTES);
+  const parallel = requireCount("parallel", options.parallel ?? 3, 1, Number.MAX_SAFE_INTEGER);
+  const tries = requireCount("tries", options.tries ?? 5, 1, Number.MAX_SAFE_INTEGER);
+  const backoff = options.backoff ?? DEFAULT_UPLOAD_BACKOFF;
+  const clock = options.clock ?? realClock;
+  const random = options.random ?? Math.random;
+  const retryable = options.retryable ?? isRetryableUploadError;
+
+  let retries = 0;
+  let sentBytes = 0;
+  let complete = 0;
+  /** The first fault of a file. The other files stop at their next step. */
+  let fault: { readonly error: unknown } | undefined;
+
+  const stopIfDone = (): void => {
+    if (signal?.aborted === true) throw signal.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`);
+    if (fault !== undefined) throw fault.error;
+  };
+
+  const pause = (tried: number): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+      const onAbort = (): void => {
+        cancel();
+        reject(signal?.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`));
+      };
+      const cancel = clock.after(backoffDelay(backoff, tried, random), () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      });
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+
+  /** This function gives the error of a failed call, or `undefined` when a new try can succeed. */
+  const finalError = (error: unknown, id?: string): unknown => {
+    // A stop of the signal or a fault of another file ends each step, with no new try.
+    if (signal?.aborted === true || fault !== undefined || error instanceof MediaUploadError) return error;
+    if (codeOf(error) === "BAD_HASH") {
+      return new MediaUploadError("BAD_HASH", `The bytes of the file ${id ?? "?"} do not have the SHA-256 of its id. The store dropped them.`, { cause: error, id });
+    }
+    return retryable(error) ? undefined : error;
+  };
+
+  /** This function makes a call with new tries after a backoff. */
+  const withTries = async <T>(step: () => Promise<T>): Promise<T> => {
+    for (let tried = 1; ; tried += 1) {
+      stopIfDone();
+      try {
+        return await step();
+      } catch (error) {
+        const final = finalError(error);
+        if (final !== undefined) throw final;
+        if (tried >= tries) throw new MediaUploadError("TOO_MANY_TRIES", `A call of the upload of ${name} failed ${tried} times`, { cause: error });
+        retries += 1;
+        await pause(tried);
+      }
+    }
+  };
+
+  const status = (): Promise<MediaStatusOutput> => withTries(async () => (await call(["media", "status"], { name })) as MediaStatusOutput);
+
+  const put = await withTries(async () => (await call(["media", "put"], { name, document })) as MediaPutOutput);
+  const missing = [...put.missing];
+  if (missing.length === 0) return { name, files: missing, sentBytes, retries };
+
+  const files = new Map((await status()).files.map((file) => [file.id, file]));
+
+  const progress = (id: string, size: number, received: number, state: "partial" | "complete"): void => {
+    if (state === "complete") complete += 1;
+    onProgress?.({ id, size, received, state, files: missing.length, complete });
+  };
+
+  /** This function sends the missing ranges of one file until the store has all of it. */
+  const sendFile = async (id: string): Promise<void> => {
+    let file = files.get(id);
+    let failures = 0;
+    let stalls = 0;
+    for (;;) {
+      if (file === undefined) throw new MediaUploadError("NO_FILE", `The document ${name} of the store does not name the file ${id}`, { id });
+      if (file.state === "complete") return progress(id, file.size, file.size, "complete");
+      const size = file.size;
+      try {
+        for (const range of planChunks(size, chunkBytes, file.ranges)) {
+          stopIfDone();
+          const bytes = await bytesOf(id, range);
+          if (bytes.length !== range.end - range.start) {
+            throw new MediaUploadError("BAD_BYTES", `bytesOf gave ${bytes.length} bytes of the file ${id} for the range ${range.start} to ${range.end}`, { id });
+          }
+          const answer = (await call(["media", "chunk"], { id, offset: range.start, base64: encodeBase64(bytes) })) as MediaChunkOutput;
+          sentBytes += bytes.length;
+          failures = 0;
+          progress(id, size, answer.received, answer.state);
+          if (answer.state === "complete") return;
+        }
+        // Each planned chunk went, but a part went from the store. The status gives the ranges again.
+        stalls += 1;
+        if (stalls >= tries) throw new MediaUploadError("TOO_MANY_TRIES", `The store did not keep all the bytes of the file ${id} after ${stalls} rounds`, { id });
+      } catch (error) {
+        const final = finalError(error, id);
+        if (final !== undefined) throw final;
+        failures += 1;
+        if (failures >= tries) throw new MediaUploadError("TOO_MANY_TRIES", `A chunk of the file ${id} failed ${failures} times`, { cause: error, id });
+        retries += 1;
+        await pause(failures);
+      }
+      file = (await status()).files.find((entry) => entry.id === id);
+    }
+  };
+
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < missing.length) {
+      const id = missing[next]!;
+      next += 1;
+      try {
+        await sendFile(id);
+      } catch (error) {
+        fault ??= { error };
+        return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, missing.length) }, worker));
+  if (fault !== undefined) throw fault.error;
+  return { name, files: missing, sentBytes, retries };
+}

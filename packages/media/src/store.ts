@@ -23,7 +23,17 @@ import { createSha256, sha256Hex } from "@mark1russell7/rigor-generators";
 import { KeyedLock } from "@procedures/fs/files";
 import { decodeBase64 } from "./base64.js";
 import { checkMediaDocument, isMediaId, MediaDocumentError, type MediaDocument, type MediaEntry } from "./document.js";
-import { isMediaName, MediaStoreError, type MediaChunkResult, type MediaFileStatus, type MediaPutResult, type MediaStatusResult, type MediaStore } from "./media-store.js";
+import {
+  isMediaName,
+  MAX_READ_BYTES,
+  MediaStoreError,
+  type MediaChunkResult,
+  type MediaFileStatus,
+  type MediaPutResult,
+  type MediaReadResult,
+  type MediaStatusResult,
+  type ReadableMediaStore,
+} from "./media-store.js";
 import { isByteRange, normalizeRanges, rangeBytes, type ByteRange } from "./ranges.js";
 import { isStored, mediaIds, withReceived } from "./transfer.js";
 import { utf8Bytes, utf8Text } from "./web.js";
@@ -77,7 +87,7 @@ function byStart(a: ByteRange, b: ByteRange): number {
  * This function makes the media store over a blob store. A test gives a blob store over a temporary folder
  * (`blobStore(folderBytes(folder))`) or over the memory (`blobStore(memoryBytes())`).
  */
-export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): MediaStore {
+export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): ReadableMediaStore {
   const chunkBytes = options.chunkBytes ?? DEFAULT_CHUNK_BYTES;
   if (!Number.isSafeInteger(chunkBytes) || chunkBytes < 1) throw new RangeError(`mediaStore: chunkBytes is a safe integer of 1 or more, not ${String(chunkBytes)}`);
   const lock = lockOf(blobs);
@@ -291,6 +301,37 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): M
         files.push({ id, path: now.path, type: now.type, size: now.size, state: now.state, received: isStored(now) ? rangeBytes(ranges) : 0, ranges });
       }
       return { name, document, files, missing } satisfies MediaStatusResult;
+    },
+
+    async read(id, offset = 0, length) {
+      if (!isMediaId(id)) throw new RangeError(`The id ${JSON.stringify(id)} is not a SHA-256 in 64 lowercase hex characters`);
+      const file = await readFile(id);
+      if (file === undefined) {
+        if ((await readUpload(id)) !== undefined) throw new MediaStoreError("NOT_COMPLETE", `The store waits for bytes of the file ${id}, so a read of it is not possible yet`);
+        throw new MediaStoreError("NO_FILE", `The store has no bytes of the file ${id}`);
+      }
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size) {
+        throw new MediaStoreError("BAD_RANGE", `A read of the file ${id} starts from 0 to ${file.size}, not ${offset}`);
+      }
+      const count = length ?? Math.min(file.size - offset, MAX_READ_BYTES);
+      if (!Number.isSafeInteger(count) || count < 0 || count > MAX_READ_BYTES || offset + count > file.size) {
+        throw new MediaStoreError("BAD_RANGE", `A read of the file ${id} from ${offset} has 0 to ${Math.min(file.size - offset, MAX_READ_BYTES)} bytes, not ${String(length)}`);
+      }
+      const end = offset + count;
+      const bytes = new Uint8Array(count);
+      let at = 0;
+      // Only the chunks that overlap the range are read. The blob store checks the SHA-256 of each chunk.
+      for (const chunk of file.chunks) {
+        const start = at;
+        at += chunk.size;
+        if (at <= offset || start >= end) continue;
+        const blob = await blobs.get(chunk.id);
+        if (blob === undefined || blob.length !== chunk.size) throw new Error(`The chunk ${chunk.id} of the file ${id} is not on ${blobs.label}`);
+        const from = Math.max(offset, start);
+        const to = Math.min(end, at);
+        bytes.set(blob.subarray(from - start, to - start), from - offset);
+      }
+      return { id, size: file.size, offset, bytes } satisfies MediaReadResult;
     },
   };
 }

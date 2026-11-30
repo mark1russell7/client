@@ -96,11 +96,11 @@ describe("the module", () => {
   it("declares the effects of each procedure", () => {
     const { registry } = setup(blobStore(memoryBytes()));
     const keys = registry.getByPrefix(["media"]).map((procedure) => procedure.path.join("."));
-    expect(keys.sort()).toEqual(["media.chunk", "media.put", "media.status", "media.want"]);
+    expect(keys.sort()).toEqual(["media.chunk", "media.put", "media.read", "media.status", "media.want"]);
     for (const procedure of registry.getByPrefix(["media"])) {
       const effects = effectsOf(procedure);
       expect(effects?.reads).toEqual(["media"]);
-      expect(effects?.writes).toEqual(procedure.path[1] === "want" || procedure.path[1] === "status" ? [] : ["media"]);
+      expect(effects?.writes).toEqual(["want", "status", "read"].includes(procedure.path[1]!) ? [] : ["media"]);
     }
   });
 });

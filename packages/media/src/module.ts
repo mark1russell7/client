@@ -30,11 +30,14 @@ import { mediaPut } from "./procedures/media/put.js";
 import { mediaWant } from "./procedures/media/want.js";
 import { mediaChunk } from "./procedures/media/chunk.js";
 import { mediaStatus } from "./procedures/media/status.js";
+import { mediaRead } from "./procedures/media/read.js";
 import {
   MediaChunkInputSchema,
   MediaChunkOutputSchema,
   MediaPutInputSchema,
   MediaPutOutputSchema,
+  MediaReadInputSchema,
+  MediaReadOutputSchema,
   MediaStatusInputSchema,
   MediaStatusOutputSchema,
   MediaWantInputSchema,
@@ -43,6 +46,8 @@ import {
   type MediaChunkOutput,
   type MediaPutInput,
   type MediaPutOutput,
+  type MediaReadInput,
+  type MediaReadOutput,
   type MediaStatusInput,
   type MediaStatusOutput,
   type MediaWantInput,
@@ -112,7 +117,26 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
     .handler(async (input: MediaStatusInput): Promise<MediaStatusOutput> => mediaStatus(input, store))
     .build();
 
-  return [mediaPutProcedure, mediaWantProcedure, mediaChunkProcedure, mediaStatusProcedure];
+  const procedures = [mediaPutProcedure, mediaWantProcedure, mediaChunkProcedure, mediaStatusProcedure];
+  // A store with no read keeps the procedures of step 3 only.
+  const read = store.read?.bind(store);
+  if (read === undefined) return procedures;
+
+  const mediaReadProcedure = createProcedure()
+    .path(["media", "read"])
+    .input(MediaReadInputSchema)
+    .output(MediaReadOutputSchema)
+    .meta({
+      description: "Give a range of the bytes of a complete file, at most 4 MiB in one call",
+      args: [],
+      shorts: {},
+      output: "json",
+      effects: READS_STORE,
+    })
+    .handler(async (input: MediaReadInput): Promise<MediaReadOutput> => mediaRead(input, { read }))
+    .build();
+
+  return [...procedures, mediaReadProcedure];
 }
 
 /** The module of this package with no store: it has no procedures. A host gives a store to `createMediaModule()`. */

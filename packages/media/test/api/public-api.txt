@@ -10,6 +10,7 @@ type ByteRange: dist/ranges.d.ts#ByteRange
 DEFAULT_MAX_EMBEDDED_BYTES: dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
 type EmbedOptions: dist/transfer.d.ts#EmbedOptions
 MAX_CHUNK_BYTES: dist/types.d.ts#MAX_CHUNK_BYTES
+MAX_READ_BYTES: dist/media-store.d.ts#MAX_READ_BYTES
 MEDIA_STATES: dist/document.d.ts#MEDIA_STATES
 MediaChunkInput: dist/types.d.ts#MediaChunkInput
 MediaChunkInputSchema: dist/types.d.ts#MediaChunkInputSchema
@@ -30,6 +31,11 @@ MediaPutInputSchema: dist/types.d.ts#MediaPutInputSchema
 MediaPutOutput: dist/types.d.ts#MediaPutOutput
 MediaPutOutputSchema: dist/types.d.ts#MediaPutOutputSchema
 type MediaPutResult: dist/media-store.d.ts#MediaPutResult
+MediaReadInput: dist/types.d.ts#MediaReadInput
+MediaReadInputSchema: dist/types.d.ts#MediaReadInputSchema
+MediaReadOutput: dist/types.d.ts#MediaReadOutput
+MediaReadOutputSchema: dist/types.d.ts#MediaReadOutputSchema
+type MediaReadResult: dist/media-store.d.ts#MediaReadResult
 type MediaState: dist/document.d.ts#MediaState
 MediaStatusFile: dist/types.d.ts#MediaStatusFile
 MediaStatusInput: dist/types.d.ts#MediaStatusInput
@@ -46,6 +52,7 @@ MediaWantInputSchema: dist/types.d.ts#MediaWantInputSchema
 MediaWantOutput: dist/types.d.ts#MediaWantOutput
 MediaWantOutputSchema: dist/types.d.ts#MediaWantOutputSchema
 type NewMedia: dist/transfer.d.ts#NewMedia
+type ReadableMediaStore: dist/media-store.d.ts#ReadableMediaStore
 type StrippedMedia: dist/transfer.d.ts#StrippedMedia
 addMedia: dist/transfer.d.ts#addMedia
 addRange: dist/ranges.d.ts#addRange
@@ -88,6 +95,21 @@ registerMediaProcedures: dist/module.d.ts#registerMediaProcedures
 
 MediaStoreOptions: dist/store.d.ts#MediaStoreOptions
 mediaStore: dist/store.d.ts#mediaStore
+
+## ./upload (dist/upload.d.ts): names
+
+DEFAULT_UPLOAD_BACKOFF: dist/upload.d.ts#DEFAULT_UPLOAD_BACKOFF
+DEFAULT_UPLOAD_CHUNK_BYTES: dist/upload.d.ts#DEFAULT_UPLOAD_CHUNK_BYTES
+MediaBytesOf: dist/upload.d.ts#MediaBytesOf
+MediaCall: dist/upload.d.ts#MediaCall
+MediaUploadError: dist/upload.d.ts#MediaUploadError
+MediaUploadErrorCode: dist/upload.d.ts#MediaUploadErrorCode
+MediaUploadProgress: dist/upload.d.ts#MediaUploadProgress
+MediaUploadResult: dist/upload.d.ts#MediaUploadResult
+MediaUploadSignal: dist/upload.d.ts#MediaUploadSignal
+UploadMediaOptions: dist/upload.d.ts#UploadMediaOptions
+isRetryableUploadError: dist/upload.d.ts#isRetryableUploadError
+uploadMedia: dist/upload.d.ts#uploadMedia
 
 ## Declarations
 
@@ -170,6 +192,9 @@ export declare function isMediaType(text: unknown): text is string;
 ### dist/document.d.ts#isMediaUrl
 export declare function isMediaUrl(text: unknown): text is string;
 
+### dist/media-store.d.ts#MAX_READ_BYTES
+export declare const MAX_READ_BYTES: number;
+
 ### dist/media-store.d.ts#MediaChunkResult
 export interface MediaChunkResult {
     readonly id: string;
@@ -196,6 +221,14 @@ export interface MediaPutResult {
     readonly missing: readonly string[];
 }
 
+### dist/media-store.d.ts#MediaReadResult
+export interface MediaReadResult {
+    readonly id: string;
+    readonly size: number;
+    readonly offset: number;
+    readonly bytes: Uint8Array;
+}
+
 ### dist/media-store.d.ts#MediaStatusResult
 export interface MediaStatusResult {
     readonly name: string;
@@ -209,6 +242,7 @@ export interface MediaStore {
     putDocument(name: string, document: unknown): Promise<MediaPutResult>;
     putChunk(id: string, offset: number, bytes: Uint8Array): Promise<MediaChunkResult>;
     status(name: string): Promise<MediaStatusResult>;
+    read?(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
 }
 
 ### dist/media-store.d.ts#MediaStoreError
@@ -227,7 +261,15 @@ export type MediaStoreErrorCode =
  | "BAD_DOCUMENT"
  | "BAD_HASH"
  | "BAD_CHUNK"
- | "SIZE_CONFLICT";
+ | "SIZE_CONFLICT"
+ | "NO_FILE"
+ | "NOT_COMPLETE"
+ | "BAD_RANGE";
+
+### dist/media-store.d.ts#ReadableMediaStore
+export interface ReadableMediaStore extends MediaStore {
+    read(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
+}
 
 ### dist/media-store.d.ts#isMediaName
 export declare function isMediaName(text: unknown): text is string;
@@ -279,7 +321,7 @@ export interface MediaStoreOptions {
 }
 
 ### dist/store.d.ts#mediaStore
-export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): MediaStore;
+export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): ReadableMediaStore;
 
 ### dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
 export declare const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
@@ -379,6 +421,27 @@ export interface MediaPutOutput {
 ### dist/types.d.ts#MediaPutOutputSchema
 export declare const MediaPutOutputSchema: z.ZodType<MediaPutOutput>;
 
+### dist/types.d.ts#MediaReadInput
+export interface MediaReadInput {
+    id: string;
+    offset?: number | undefined;
+    length?: number | undefined;
+}
+
+### dist/types.d.ts#MediaReadInputSchema
+export declare const MediaReadInputSchema: z.ZodType<MediaReadInput>;
+
+### dist/types.d.ts#MediaReadOutput
+export interface MediaReadOutput {
+    id: string;
+    size: number;
+    offset: number;
+    base64: string;
+}
+
+### dist/types.d.ts#MediaReadOutputSchema
+export declare const MediaReadOutputSchema: z.ZodType<MediaReadOutput>;
+
 ### dist/types.d.ts#MediaStatusFile
 export interface MediaStatusFile {
     id: string;
@@ -428,3 +491,84 @@ export interface MediaWantOutput {
 
 ### dist/types.d.ts#MediaWantOutputSchema
 export declare const MediaWantOutputSchema: z.ZodType<MediaWantOutput>;
+
+### dist/upload.d.ts#DEFAULT_UPLOAD_BACKOFF
+export declare const DEFAULT_UPLOAD_BACKOFF: Backoff;
+
+### dist/upload.d.ts#DEFAULT_UPLOAD_CHUNK_BYTES
+export declare const DEFAULT_UPLOAD_CHUNK_BYTES: number;
+
+### dist/upload.d.ts#MediaBytesOf
+export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promise<Uint8Array>;
+
+### dist/upload.d.ts#MediaCall
+export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
+
+### dist/upload.d.ts#MediaUploadError
+export declare class MediaUploadError extends Error {
+    readonly code: MediaUploadErrorCode;
+    readonly id: string | undefined;
+    readonly name: string;
+    constructor(code: MediaUploadErrorCode, message: string, options?: {
+        readonly cause?: unknown;
+        readonly id?: string | undefined;
+    });
+}
+
+### dist/upload.d.ts#MediaUploadErrorCode
+export type MediaUploadErrorCode =
+"BAD_HASH"
+ | "TOO_MANY_TRIES"
+ | "BAD_BYTES"
+ | "NO_FILE"
+ | "ABORTED";
+
+### dist/upload.d.ts#MediaUploadProgress
+export interface MediaUploadProgress {
+    readonly id: string;
+    readonly size: number;
+    readonly received: number;
+    readonly state: "partial" | "complete";
+    readonly files: number;
+    readonly complete: number;
+}
+
+### dist/upload.d.ts#MediaUploadResult
+export interface MediaUploadResult {
+    readonly name: string;
+    readonly files: readonly string[];
+    readonly sentBytes: number;
+    readonly retries: number;
+}
+
+### dist/upload.d.ts#MediaUploadSignal
+export interface MediaUploadSignal {
+    readonly aborted: boolean;
+    readonly reason?: unknown;
+    addEventListener(type: "abort", listener: () => void, options?: {
+        readonly once?: boolean;
+    }): void;
+    removeEventListener(type: "abort", listener: () => void): void;
+}
+
+### dist/upload.d.ts#UploadMediaOptions
+export interface UploadMediaOptions {
+    readonly name: string;
+    readonly document: MediaDocument;
+    readonly bytesOf: MediaBytesOf;
+    readonly chunkBytes?: number | undefined;
+    readonly parallel?: number | undefined;
+    readonly tries?: number | undefined;
+    readonly backoff?: Backoff | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
+    readonly signal?: MediaUploadSignal | undefined;
+    readonly onProgress?: ((progress: MediaUploadProgress) => void) | undefined;
+    readonly retryable?: ((error: unknown) => boolean) | undefined;
+}
+
+### dist/upload.d.ts#isRetryableUploadError
+export declare function isRetryableUploadError(error: unknown): boolean;
+
+### dist/upload.d.ts#uploadMedia
+export declare function uploadMedia(call: MediaCall, options: UploadMediaOptions): Promise<MediaUploadResult>;
