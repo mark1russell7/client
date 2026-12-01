@@ -1,5 +1,13 @@
 # @procedures/weather
 
+## 0.69.3
+
+### Patch Changes
+
+- Updated dependencies [2db33f1]
+  - @procedures/http@0.69.3
+  - @procedures/client@0.69.3
+
 ## 0.69.2
 
 ### Patch Changes
