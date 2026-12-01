@@ -16,6 +16,7 @@ const TOOLS = [
   "geo.distanceKm",
   "geo.geocode",
   "geo.geohash",
+  "geo.places",
   "geo.route",
   "geo.soilAtPoint",
   "geo.solarAtPoint",
