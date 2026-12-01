@@ -24,9 +24,9 @@ function job(name: string, block: Readonly<Record<number, number>>, cpu: string 
 const TODAY = { 1_000: 3.7, 10_000: 8.9, 100_000: 92 };
 
 describe("the block budget of the fan-out bench", () => {
-  it("gives each budget from the medians of 6 runs: the worst median plus the spread, rounded up", () => {
-    expect(BUDGET_RUNS).toHaveLength(6);
-    expect(BLOCK_BUDGET).toEqual({ 1_000: 5, 10_000: 11, 100_000: 97 });
+  it("gives each budget from the medians of 15 reads: the worst median plus the spread, rounded up", () => {
+    expect(BUDGET_RUNS).toHaveLength(15);
+    expect(BLOCK_BUDGET).toEqual({ 1_000: 6, 10_000: 12, 100_000: 108 });
     for (const [size, medians] of Object.entries(BLOCK_MEDIANS)) {
       expect(medians).toHaveLength(BUDGET_RUNS.length);
       expect(BLOCK_BUDGET[Number(size)]).toBe(runLimit(medians, { digits: 0 }).limit);
@@ -51,7 +51,7 @@ describe("the block budget of the fan-out bench", () => {
   it("blocks a sliced block past the budget, and names the size", () => {
     const budget = blockBudget(FIVE.map((name) => job(name, { ...TODAY, 100_000: 120 })));
     expect(budget.outcome).toBe("block");
-    expect(budget.reason).toBe("the sliced block goes past the budget: block-100000: 123.0 ms, budget 97 ms");
+    expect(budget.reason).toBe("the sliced block goes past the budget: block-100000: 123.0 ms, budget 108 ms");
     expect(budget.sizes.filter((size) => size.outcome === "beyond").map((size) => size.case)).toEqual(["block-100000"]);
   });
 
