@@ -174,5 +174,12 @@ describe("geo.table and geo.trip", () => {
     expect(requests).toHaveLength(0);
     const output = (await call(["geo", "trip"], { points, userAgent })) as { order: number[] };
     expect(output.order).toEqual([0, 2, 1]);
+    const tables = recordingFetch(tableAnswer);
+    const tableRegistry = createRegistry(createGeoModule({ fetch: tables.fetch, pace: testPace() }));
+    const matrix = (await invokePath(["geo", "table"], { points, userAgent }, { registry: tableRegistry }).then((result) => outputValue(result, ["geo", "table"]))) as {
+      seconds: (number | null)[][];
+    };
+    expect(matrix.seconds[2]?.[0]).toBe(415.7);
+    expect(tables.requests).toHaveLength(1);
   });
 });
