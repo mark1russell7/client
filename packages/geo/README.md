@@ -24,6 +24,8 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.soilAtPoint` | reads `network` | Gives the soil at a point, from USDA Soil Data Access (SSURGO): the septic rating, the slope, the drainage and the hydric rating of each major component. |
 | `geo.addressPoint` | reads `network` | Gives the point of a street address of the United States on its address range, from the Census Geocoder. The point is on the street line, near the road, not in the lot. |
 | `geo.solarAtPoint` | reads `network` | Gives the monthly solar irradiation at a point from PVGIS: on a horizontal plane, on the optimal plane and on a plane at an angle. |
+| `geo.table` | reads `network` | Gives the drive time and the distance between each pair of points in one request, from the OSRM table service. |
+| `geo.trip` | reads `network` | Gives the order of the points that makes the shortest drive from the first point, from the OSRM trip service: a round trip, or a trip to a fixed end. |
 | `geo.distance` | none | Gives the great-circle distance between two points, in kilometres. It is deprecated: use `geo.distanceKm`. |
 | `geo.geohash` | none | Gives the geohash of a point and the cell of that geohash. |
 | 45 generated procedures | none | Each one calls one function of `@mark1russell7/geo`, for example `geo.distanceKm`, `geo.destinationKm` and `geo.bboxOfPoints`. |
@@ -77,7 +79,7 @@ node scripts/wraps.ts generate --package geo
 
 The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the share of the functions with a procedure falls.
 
-The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint` and `geo.solarAtPoint` read the network. They are not in the manifest, so the gate does not examine them.
+The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.table` and `geo.trip` read the network. They are not in the manifest, so the gate does not examine them.
 
 ## Distance and geohash
 
@@ -198,6 +200,31 @@ const solar = await client.exec(["geo", "solarAtPoint"], { lat: 39.05, lon: -95.
 - `version: "5.3"` takes `PVGIS-ERA5` or `PVGIS-SARAH3`. Version 5.2 also takes `PVGIS-ERA5`. The procedure refuses another pair before the request.
 - The request is one GET to `re.jrc.ec.europa.eu`, at the pace of the host. The point goes into the URL only as two numbers.
 - PVGIS documents this API for scripts, with a limit of 30 calls each second for each address. The pace of this package keeps far below it.
+
+`geo.table` gives the drive time and the distance between each pair of points, in one request to the OSRM table service:
+
+```ts
+const stops = [{ lat: 52.5163, lon: 13.3777 }, { lat: 52.5219, lon: 13.41320 }, { lat: 52.5096, lon: 13.3759 }];
+const table = await client.exec(["geo", "table"], { points: stops, userAgent: "my-app/1.0 (me@example.org)" });
+// table.seconds[0][1]: the drive from stop 0 to stop 1, in seconds. null: no route
+```
+
+- Row i is the drive from point i, and column j is the drive to point j. A drive is not always the same in the two directions.
+- `snapped` gives the point on the road of each input point, and its distance from the input point. A large distance tells that a point is far from each road.
+- The matrix is the input of a solver of the order of stops with time windows.
+
+`geo.trip` gives the order of the points that makes the shortest drive. The first point is the start:
+
+```ts
+const trip = await client.exec(["geo", "trip"], { points: stops, userAgent: "my-app/1.0 (me@example.org)" });
+// trip.order: [0, 2, 1], the input indexes in the order of the trip; trip.legs: the drive of each leg
+```
+
+- The default is a round trip: the trip ends at its start. `roundtrip: false` with `fixedEnd: true` ends the trip at the last point. OSRM supports no other ends, so the procedure refuses them before the request.
+- OSRM finds the order with a heuristic: the order is good, but not always the best. The trip has no time windows: for the opening hours of each stop, give the matrix of `geo.table` to a solver with windows.
+- When a point has no route to the others, OSRM gives more than one trip. The procedure then fails with that reason.
+
+The two procedures send one GET to OSRM, at the pace of the host. The default server is the public demonstration server of OSRM (`router.project-osrm.org`). Its policy asks for a User-Agent that names the application, and at most one request each second. It serves only the profile `driving`. For heavy use, give the `baseUrl` of your own OSRM. The road data is © OpenStreetMap contributors (ODbL): the output has the text in `attribution`.
 - The data is © European Union, under the reuse policy of the Commission (CC BY 4.0). The output has the citation and the changes in `attribution`.
 
 ## The point of an address, with no geocoder

@@ -374,6 +374,104 @@ export const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput> = z
     path: ["database"],
   });
 
+// =============================================================================
+// geo.table and geo.trip Types - the drive-time matrix and the trip of OSRM
+// =============================================================================
+
+/** The common input of `geo.table` and `geo.trip`: the points, the server and the User-Agent. */
+export interface GeoOsrmInput {
+  points: Point[];
+  userAgent: string;
+  baseUrl?: string | undefined;
+  profile?: "driving" | "walking" | "cycling" | undefined;
+  timeoutMs?: number | undefined;
+}
+
+const osrmInput = {
+  points: z.array(point).min(2).max(100).describe("The points (degrees), from 2 to 100. The public server can have a smaller limit"),
+  userAgent,
+  baseUrl: z.url().optional().describe("Another OSRM server (default: the public demonstration server, with a fair-use limit)"),
+  profile: z.enum(["driving", "walking", "cycling"]).optional().describe("The profile (default: driving). The public demonstration server serves only driving"),
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+};
+
+/** The input of `geo.table`: the points. */
+export type GeoTableInput = GeoOsrmInput;
+
+export const GeoTableInputSchema: z.ZodType<GeoTableInput> = z.object(osrmInput);
+
+/** A point of the input after OSRM moved it onto the nearest road. */
+export interface GeoSnapOutput {
+  point: Point;
+  meters: number;
+  road: string;
+}
+
+const snapped = z
+  .array(
+    z.object({
+      point: point.describe("The point on the road"),
+      meters: z.number().describe("The distance from the input point to the point on the road, in metres"),
+      road: z.string().describe("The name of the road, or an empty string"),
+    })
+  )
+  .describe("The points on the road, in the order of the input. A large distance tells that an input point is far from each road");
+
+/** The output of `geo.table`: the matrices of time and distance, and the points on the road. */
+export interface GeoTableOutput {
+  seconds: (number | null)[][];
+  meters: (number | null)[][];
+  snapped: GeoSnapOutput[];
+  attribution: string;
+}
+
+const matrix = (what: string) => z.array(z.array(z.number().nullable())).describe(what);
+
+export const GeoTableOutputSchema: z.ZodType<GeoTableOutput> = z.object({
+  seconds: matrix("The drive times in seconds: row i is the drive from point i, column j the drive to point j. null: no route"),
+  meters: matrix("The drive distances in metres: row i is the drive from point i, column j the drive to point j. null: no route"),
+  snapped,
+  attribution: z.string().describe("The copyright text of the road data. A map or a list of the results shows it"),
+});
+
+/** The input of `geo.trip`: the points, with the first point as the start, and the ends of the trip. */
+export interface GeoTripInput extends GeoOsrmInput {
+  roundtrip?: boolean | undefined;
+  fixedEnd?: boolean | undefined;
+}
+
+export const GeoTripInputSchema: z.ZodType<GeoTripInput> = z
+  .object({
+    ...osrmInput,
+    roundtrip: z.boolean().optional().describe("True: the trip ends at its start, the first point (default: true)"),
+    fixedEnd: z.boolean().optional().describe("True: the trip ends at the last point. Give it with roundtrip false (default: false)"),
+  })
+  .refine((input) => (input.roundtrip ?? true) !== (input.fixedEnd ?? false), {
+    message: "A trip ends at its start (roundtrip) or at the last point (roundtrip false and fixedEnd true): OSRM supports no other ends",
+    path: ["fixedEnd"],
+  });
+
+/** The output of `geo.trip`: the order of the points, the legs, the totals and the points on the road. */
+export interface GeoTripOutput {
+  order: number[];
+  legs: { from: number; to: number; seconds: number; meters: number }[];
+  seconds: number;
+  meters: number;
+  snapped: GeoSnapOutput[];
+  attribution: string;
+}
+
+export const GeoTripOutputSchema: z.ZodType<GeoTripOutput> = z.object({
+  order: z.array(z.number().int()).describe("The indexes of the input points in the order of the trip, from the start. A round trip does not repeat the start"),
+  legs: z
+    .array(z.object({ from: z.number().int(), to: z.number().int(), seconds: z.number(), meters: z.number() }))
+    .describe("The legs in the order of the trip: the indexes of the two points in the input, the drive time in seconds and the distance in metres"),
+  seconds: z.number().describe("The drive time of the full trip, in seconds"),
+  meters: z.number().describe("The drive distance of the full trip, in metres"),
+  snapped,
+  attribution: z.string().describe("The copyright text of the road data. A map or a list of the results shows it"),
+});
+
 /** The output of `geo.solarAtPoint`: the monthly radiation at the point, and the citation of the data. */
 export interface GeoSolarAtPointOutput extends SolarRadiation {
   attribution: string;
