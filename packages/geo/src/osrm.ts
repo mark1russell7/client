@@ -8,6 +8,7 @@
  * The procedures `geo.table` and `geo.trip` send the requests through `polite-crawler/api`, at the pace of the host.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { Exchange, Reply } from "polite-crawler/api";
 import { OSRM_URL, type Point } from "./geo.js";
 
@@ -141,11 +142,6 @@ export function osrmTripExchange(points: readonly Point[], options: OsrmRequestO
   if (!roundtrip && !fixedEnd) throw new RangeError("OSRM finds a trip that does not end at its start only with a fixed end: give fixedEnd true");
   const query = [`roundtrip=${String(roundtrip)}`, "source=first", `destination=${fixedEnd ? "last" : "any"}`, "overview=false", "steps=false"];
   return osrmExchange("trip", points, query.join("&"), options);
-}
-
-/** This function tells if a value is an object that is not a list. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

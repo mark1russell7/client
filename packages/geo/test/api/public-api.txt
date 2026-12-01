@@ -64,8 +64,10 @@ GeoOsmFeaturesInput: dist/types.d.ts#GeoOsmFeaturesInput
 GeoOsmFeaturesInputSchema: dist/types.d.ts#GeoOsmFeaturesInputSchema
 GeoOsmFeaturesOutput: dist/types.d.ts#GeoOsmFeaturesOutput
 GeoOsmFeaturesOutputSchema: dist/types.d.ts#GeoOsmFeaturesOutputSchema
+GeoOsrmInput: dist/types.d.ts#GeoOsrmInput
 GeoProceduresOptions: dist/procedures.d.ts#GeoProceduresOptions
 GeoRequest: dist/polite.d.ts#GeoRequest
+GeoSnapOutput: dist/types.d.ts#GeoSnapOutput
 GeoSoilAtPointInput: dist/types.d.ts#GeoSoilAtPointInput
 GeoSoilAtPointInputSchema: dist/types.d.ts#GeoSoilAtPointInputSchema
 GeoSoilAtPointOutput: dist/types.d.ts#GeoSoilAtPointOutput
@@ -74,6 +76,14 @@ GeoSolarAtPointInput: dist/types.d.ts#GeoSolarAtPointInput
 GeoSolarAtPointInputSchema: dist/types.d.ts#GeoSolarAtPointInputSchema
 GeoSolarAtPointOutput: dist/types.d.ts#GeoSolarAtPointOutput
 GeoSolarAtPointOutputSchema: dist/types.d.ts#GeoSolarAtPointOutputSchema
+GeoTableInput: dist/types.d.ts#GeoTableInput
+GeoTableInputSchema: dist/types.d.ts#GeoTableInputSchema
+GeoTableOutput: dist/types.d.ts#GeoTableOutput
+GeoTableOutputSchema: dist/types.d.ts#GeoTableOutputSchema
+GeoTripInput: dist/types.d.ts#GeoTripInput
+GeoTripInputSchema: dist/types.d.ts#GeoTripInputSchema
+GeoTripOutput: dist/types.d.ts#GeoTripOutput
+GeoTripOutputSchema: dist/types.d.ts#GeoTripOutputSchema
 GeocodeResult: dist/geo.d.ts#GeocodeResult
 GeohashCell: dist/geohash.d.ts#GeohashCell
 ImageInterpolation: dist/image.d.ts#ImageInterpolation
@@ -91,6 +101,9 @@ NoZonePeople: dist/population.d.ts#NoZonePeople
 OGC_RESERVED_PARAMS: dist/features.d.ts#OGC_RESERVED_PARAMS
 OSM_AREA_RULES: dist/features.d.ts#OSM_AREA_RULES
 OSM_ATTRIBUTION: dist/features.d.ts#OSM_ATTRIBUTION
+OSRM_ATTRIBUTION: dist/osrm.d.ts#OSRM_ATTRIBUTION
+OSRM_MAX_TABLE_POINTS: dist/osrm.d.ts#OSRM_MAX_TABLE_POINTS
+OSRM_MAX_TRIP_POINTS: dist/osrm.d.ts#OSRM_MAX_TRIP_POINTS
 OSRM_URL: dist/geo.d.ts#OSRM_URL
 OVERPASS_URL: dist/features.d.ts#OVERPASS_URL
 OgcFeature: dist/features.d.ts#OgcFeature
@@ -102,6 +115,13 @@ OsmFeatures: dist/features.d.ts#OsmFeatures
 OsmFeaturesOptions: dist/features.d.ts#OsmFeaturesOptions
 OsmKind: dist/features.d.ts#OsmKind
 OsmSelector: dist/features.d.ts#OsmSelector
+OsrmLeg: dist/osrm.d.ts#OsrmLeg
+OsrmProfile: dist/osrm.d.ts#OsrmProfile
+OsrmRequestOptions: dist/osrm.d.ts#OsrmRequestOptions
+OsrmSnap: dist/osrm.d.ts#OsrmSnap
+OsrmTable: dist/osrm.d.ts#OsrmTable
+OsrmTrip: dist/osrm.d.ts#OsrmTrip
+OsrmTripEnds: dist/osrm.d.ts#OsrmTripEnds
 POPULATION_SOURCES: dist/population.d.ts#POPULATION_SOURCES
 PVGIS_API_URL: dist/solar.d.ts#PVGIS_API_URL
 PVGIS_ATTRIBUTION: dist/solar.d.ts#PVGIS_ATTRIBUTION
@@ -176,7 +196,9 @@ geoRouteProcedure: dist/procedures.d.ts#geoRouteProcedure
 geoSend: dist/polite.d.ts#geoSend
 geoSoilAtPointProcedure: dist/procedures.d.ts#geoSoilAtPointProcedure
 geoSolarAtPointProcedure: dist/procedures.d.ts#geoSolarAtPointProcedure
+geoTableProcedure: dist/procedures.d.ts#geoTableProcedure
 geoTransport: dist/polite.d.ts#geoTransport
+geoTripProcedure: dist/procedures.d.ts#geoTripProcedure
 geocode: dist/geo.d.ts#geocode
 geohash: dist/geohash.d.ts#geohash
 getJson: dist/geo.d.ts#getJson
@@ -196,6 +218,11 @@ ogcItemsUrl: dist/features.d.ts#ogcItemsUrl
 ogcPage: dist/features.d.ts#ogcPage
 oldCountyPeople: dist/population.d.ts#oldCountyPeople
 osmFeatures: dist/features.d.ts#osmFeatures
+osrmAnswer: dist/osrm.d.ts#osrmAnswer
+osrmTable: dist/osrm.d.ts#osrmTable
+osrmTableExchange: dist/osrm.d.ts#osrmTableExchange
+osrmTrip: dist/osrm.d.ts#osrmTrip
+osrmTripExchange: dist/osrm.d.ts#osrmTripExchange
 overpassExchange: dist/features.d.ts#overpassExchange
 overpassQuery: dist/features.d.ts#overpassQuery
 parseCountyChange: dist/population.d.ts#parseCountyChange
@@ -723,6 +750,77 @@ export declare const geoModule: ProcedureModule;
 ### dist/module.d.ts#registerGeoProcedures
 export declare const registerGeoProcedures: PackageDefinition["register"];
 
+### dist/osrm.d.ts#OSRM_ATTRIBUTION
+export declare const OSRM_ATTRIBUTION = "Routes \u00A9 OpenStreetMap contributors (ODbL), OSRM";
+
+### dist/osrm.d.ts#OSRM_MAX_TABLE_POINTS
+export declare const OSRM_MAX_TABLE_POINTS = 100;
+
+### dist/osrm.d.ts#OSRM_MAX_TRIP_POINTS
+export declare const OSRM_MAX_TRIP_POINTS = 100;
+
+### dist/osrm.d.ts#OsrmLeg
+export interface OsrmLeg {
+    readonly from: number;
+    readonly to: number;
+    readonly seconds: number;
+    readonly meters: number;
+}
+
+### dist/osrm.d.ts#OsrmProfile
+export type OsrmProfile = "driving" | "walking" | "cycling";
+
+### dist/osrm.d.ts#OsrmRequestOptions
+export interface OsrmRequestOptions {
+    readonly userAgent: string;
+    readonly baseUrl?: string | undefined;
+    readonly profile?: OsrmProfile | undefined;
+}
+
+### dist/osrm.d.ts#OsrmSnap
+export interface OsrmSnap {
+    readonly point: Point;
+    readonly meters: number;
+    readonly road: string;
+}
+
+### dist/osrm.d.ts#OsrmTable
+export interface OsrmTable {
+    readonly seconds: readonly (readonly (number | null)[])[];
+    readonly meters: readonly (readonly (number | null)[])[];
+    readonly snapped: readonly OsrmSnap[];
+}
+
+### dist/osrm.d.ts#OsrmTrip
+export interface OsrmTrip {
+    readonly order: readonly number[];
+    readonly legs: readonly OsrmLeg[];
+    readonly seconds: number;
+    readonly meters: number;
+    readonly snapped: readonly OsrmSnap[];
+}
+
+### dist/osrm.d.ts#OsrmTripEnds
+export interface OsrmTripEnds {
+    readonly roundtrip?: boolean | undefined;
+    readonly fixedEnd?: boolean | undefined;
+}
+
+### dist/osrm.d.ts#osrmAnswer
+export declare function osrmAnswer(reply: Reply): Record<string, unknown>;
+
+### dist/osrm.d.ts#osrmTable
+export declare function osrmTable(reply: Reply, count: number): OsrmTable;
+
+### dist/osrm.d.ts#osrmTableExchange
+export declare function osrmTableExchange(points: readonly Point[], options: OsrmRequestOptions): Exchange;
+
+### dist/osrm.d.ts#osrmTrip
+export declare function osrmTrip(reply: Reply, count: number, roundtrip: boolean): OsrmTrip;
+
+### dist/osrm.d.ts#osrmTripExchange
+export declare function osrmTripExchange(points: readonly Point[], options: OsrmRequestOptions & OsrmTripEnds): Exchange;
+
 ### dist/polite.d.ts#DEFAULT_ATTEMPTS
 export declare const DEFAULT_ATTEMPTS = 3;
 
@@ -982,6 +1080,12 @@ export declare const geoSoilAtPointProcedure: AnyProcedure;
 
 ### dist/procedures.d.ts#geoSolarAtPointProcedure
 export declare const geoSolarAtPointProcedure: AnyProcedure;
+
+### dist/procedures.d.ts#geoTableProcedure
+export declare const geoTableProcedure: AnyProcedure;
+
+### dist/procedures.d.ts#geoTripProcedure
+export declare const geoTripProcedure: AnyProcedure;
 
 ### dist/soil.d.ts#SEPTIC_RULE
 export declare const SEPTIC_RULE = "ENG - Septic Tank Absorption Fields";
@@ -1309,6 +1413,22 @@ export interface GeoOsmFeaturesOutput {
 ### dist/types.d.ts#GeoOsmFeaturesOutputSchema
 export declare const GeoOsmFeaturesOutputSchema: z.ZodType<GeoOsmFeaturesOutput>;
 
+### dist/types.d.ts#GeoOsrmInput
+export interface GeoOsrmInput {
+    points: Point[];
+    userAgent: string;
+    baseUrl?: string | undefined;
+    profile?: "driving" | "walking" | "cycling" | undefined;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#GeoSnapOutput
+export interface GeoSnapOutput {
+    point: Point;
+    meters: number;
+    road: string;
+}
+
 ### dist/types.d.ts#GeoSoilAtPointInput
 export interface GeoSoilAtPointInput {
     lat: number;
@@ -1350,6 +1470,50 @@ export interface GeoSolarAtPointOutput extends SolarRadiation {
 
 ### dist/types.d.ts#GeoSolarAtPointOutputSchema
 export declare const GeoSolarAtPointOutputSchema: z.ZodType<GeoSolarAtPointOutput>;
+
+### dist/types.d.ts#GeoTableInput
+export type GeoTableInput = GeoOsrmInput;
+
+### dist/types.d.ts#GeoTableInputSchema
+export declare const GeoTableInputSchema: z.ZodType<GeoTableInput>;
+
+### dist/types.d.ts#GeoTableOutput
+export interface GeoTableOutput {
+    seconds: (number | null)[][];
+    meters: (number | null)[][];
+    snapped: GeoSnapOutput[];
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoTableOutputSchema
+export declare const GeoTableOutputSchema: z.ZodType<GeoTableOutput>;
+
+### dist/types.d.ts#GeoTripInput
+export interface GeoTripInput extends GeoOsrmInput {
+    roundtrip?: boolean | undefined;
+    fixedEnd?: boolean | undefined;
+}
+
+### dist/types.d.ts#GeoTripInputSchema
+export declare const GeoTripInputSchema: z.ZodType<GeoTripInput>;
+
+### dist/types.d.ts#GeoTripOutput
+export interface GeoTripOutput {
+    order: number[];
+    legs: {
+        from: number;
+        to: number;
+        seconds: number;
+        meters: number;
+    }[];
+    seconds: number;
+    meters: number;
+    snapped: GeoSnapOutput[];
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoTripOutputSchema
+export declare const GeoTripOutputSchema: z.ZodType<GeoTripOutput>;
 
 ### dist/zcta.d.ts#FIRST_ZCTA_GAZETTEER_YEAR
 export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;

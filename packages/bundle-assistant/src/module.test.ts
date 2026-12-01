@@ -19,6 +19,8 @@ const TOOLS = [
   "geo.route",
   "geo.soilAtPoint",
   "geo.solarAtPoint",
+  "geo.table",
+  "geo.trip",
   "ics.occurrences",
   "ics.parse",
   "ics.write",

@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 649 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 651 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -23,7 +23,7 @@
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
 - [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 81 procedure(s)
+- [`geo.*`](#geo) — 83 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -378,9 +378,11 @@
 | `geo.sunDay` | This function gives the sunrise, the solar noon and the sunset at a point on a date, or a polar day or night. |
 | `geo.sunPath` | This function gives the place of the sun at each step of the solar time on a day, when the sun is above the horizon. |
 | `geo.sunPosition` | This function gives the place of the sun at an instant, with the low-precision formulas of The Astronomical Almanac. |
+| `geo.table` | Give the drive time and the distance between each pair of points in one request (the OSRM table service), for example the matrix of a trip of errands |
 | `geo.toGeoJsonBBox` | This function gives the GeoJSON form `[west, south, east, north]` of a box. |
 | `geo.toPosition` | This function gives the GeoJSON position `[lon, lat]` of a point. |
 | `geo.toUnitVector` | This function gives the unit vector of a point, from the center of a sphere to the point. A drawing in 3D multiplies the vector by its radius. |
+| `geo.trip` | Give the order of the points that makes the shortest drive from the first point (the OSRM trip service): a round trip, or a trip to a fixed end. It has no time windows |
 | `geo.usState` | This function finds a state, the district or a territory by its FIPS code (`"06"`) or its postal code (`"CA"` or `"ca"`). |
 | `geo.viewshed` | This function gives the sight of each target from a set of eyes over a grid of heights. A target is `visible` when one or more eyes see it. With no eye, each target is `hidden`. The module documentation gives the rules. |
 | `geo.wayAccess` | This function gives the directions of a way for a travel mode, from the tags of the way. |

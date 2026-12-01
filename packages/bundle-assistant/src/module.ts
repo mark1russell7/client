@@ -7,7 +7,8 @@
  *
  * - `ics.parse`, `ics.occurrences`, `ics.write`, `mail.parse`, `geo.distance`, `geo.distanceKm`,
  *   `geo.geohash`: pure. `geo.distance` is deprecated, and `geo.distanceKm` replaces it.
- * - `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.solarAtPoint`, `weather.forecast`: they read one public service each.
+ * - `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.solarAtPoint`, `geo.table`, `geo.trip`, `weather.forecast`: they
+ *   read one public service each.
  * - `exif.read`: it reads a file of the host.
  *
  * These procedures are not tools:
