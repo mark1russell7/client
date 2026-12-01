@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 651 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 652 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -23,7 +23,7 @@
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
 - [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 83 procedure(s)
+- [`geo.*`](#geo) — 84 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -359,6 +359,7 @@
 | `geo.ogcFeatures` | Give the items of an OGC API Features collection in a box as GeoJSON, for example the streams or the springs of a hydrography service |
 | `geo.osmFeatures` | Give the features of OpenStreetMap in a box as GeoJSON (the Overpass API), for example the shelters or the roads of a town |
 | `geo.overlapAreaSquareMeters` | This function gives the area of the overlap of two Polygons or MultiPolygons on an ellipsoid, in square metres. It is `commonAreaSquareMeters([a, b], ellipsoid)`. |
+| `geo.places` | Give the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap (the Overpass API): name, brand, address, opening hours and distance, for example each Pandora shop within 10 km |
 | `geo.planeFit` | This function gives the plane of least squares `z = a + east * x + north * y` through points, or `null`. |
 | `geo.pointAlongLine` | This function gives the point at a distance along a line, moved by an offset to the left or to the right. For many points on one line, use `lineReference`. Its rules apply. |
 | `geo.polygonIntersectsBBox` | This function gives `true` when a closed polygon and a closed box have a common point. A box that crosses the antimeridian is two rectangles, one on each side. |

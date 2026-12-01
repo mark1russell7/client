@@ -65,6 +65,11 @@ GeoOsmFeaturesInputSchema: dist/types.d.ts#GeoOsmFeaturesInputSchema
 GeoOsmFeaturesOutput: dist/types.d.ts#GeoOsmFeaturesOutput
 GeoOsmFeaturesOutputSchema: dist/types.d.ts#GeoOsmFeaturesOutputSchema
 GeoOsrmInput: dist/types.d.ts#GeoOsrmInput
+GeoPlaceOutput: dist/types.d.ts#GeoPlaceOutput
+GeoPlacesInput: dist/types.d.ts#GeoPlacesInput
+GeoPlacesInputSchema: dist/types.d.ts#GeoPlacesInputSchema
+GeoPlacesOutput: dist/types.d.ts#GeoPlacesOutput
+GeoPlacesOutputSchema: dist/types.d.ts#GeoPlacesOutputSchema
 GeoProceduresOptions: dist/procedures.d.ts#GeoProceduresOptions
 GeoRequest: dist/polite.d.ts#GeoRequest
 GeoSnapOutput: dist/types.d.ts#GeoSnapOutput
@@ -92,6 +97,7 @@ ImageSample: dist/image.d.ts#ImageSample
 ImageSamplesOptions: dist/image.d.ts#ImageSamplesOptions
 LocateAddressInput: dist/address.d.ts#LocateAddressInput
 MAX_GEOHASH_PRECISION: dist/geohash.d.ts#MAX_GEOHASH_PRECISION
+MAX_PLACES_RADIUS_KM: dist/places.d.ts#MAX_PLACES_RADIUS_KM
 MAX_URL_LENGTH: dist/features.d.ts#MAX_URL_LENGTH
 MapDataContext: dist/polite.d.ts#MapDataContext
 MapFeature: dist/address.d.ts#MapFeature
@@ -122,6 +128,7 @@ OsrmSnap: dist/osrm.d.ts#OsrmSnap
 OsrmTable: dist/osrm.d.ts#OsrmTable
 OsrmTrip: dist/osrm.d.ts#OsrmTrip
 OsrmTripEnds: dist/osrm.d.ts#OsrmTripEnds
+PLACE_KIND_KEYS: dist/places.d.ts#PLACE_KIND_KEYS
 POPULATION_SOURCES: dist/population.d.ts#POPULATION_SOURCES
 PVGIS_API_URL: dist/solar.d.ts#PVGIS_API_URL
 PVGIS_ATTRIBUTION: dist/solar.d.ts#PVGIS_ATTRIBUTION
@@ -132,6 +139,9 @@ PVGIS_HOST: dist/solar.d.ts#PVGIS_HOST
 PVGIS_VERSIONS: dist/solar.d.ts#PVGIS_VERSIONS
 ParseStreetAddressOptions: dist/address.d.ts#ParseStreetAddressOptions
 Pixel: dist/mercator.d.ts#Pixel
+Place: dist/places.d.ts#Place
+PlaceAddress: dist/places.d.ts#PlaceAddress
+Places: dist/places.d.ts#Places
 Point: dist/geo.d.ts#Point
 PopulationSource: dist/population.d.ts#PopulationSource
 PopulationSourceId: dist/population.d.ts#PopulationSourceId
@@ -191,6 +201,7 @@ geoModule: dist/module.d.ts#geoModule
 geoOgcFeaturesProcedure: dist/procedures.d.ts#geoOgcFeaturesProcedure
 geoOsmFeaturesProcedure: dist/procedures.d.ts#geoOsmFeaturesProcedure
 geoPace: dist/polite.d.ts#geoPace
+geoPlacesProcedure: dist/procedures.d.ts#geoPlacesProcedure
 geoProcedures: dist/procedures.d.ts#geoProcedures
 geoRouteProcedure: dist/procedures.d.ts#geoRouteProcedure
 geoSend: dist/polite.d.ts#geoSend
@@ -218,6 +229,7 @@ ogcItemsUrl: dist/features.d.ts#ogcItemsUrl
 ogcPage: dist/features.d.ts#ogcPage
 oldCountyPeople: dist/population.d.ts#oldCountyPeople
 osmFeatures: dist/features.d.ts#osmFeatures
+osmPlaces: dist/places.d.ts#osmPlaces
 osrmAnswer: dist/osrm.d.ts#osrmAnswer
 osrmTable: dist/osrm.d.ts#osrmTable
 osrmTableExchange: dist/osrm.d.ts#osrmTableExchange
@@ -232,6 +244,7 @@ parseStreetAddress: dist/address.d.ts#parseStreetAddress
 parseTownEstimates: dist/population.d.ts#parseTownEstimates
 parseZctaGazetteer: dist/zcta.d.ts#parseZctaGazetteer
 parseZoneCounty: dist/population.d.ts#parseZoneCounty
+placesBox: dist/places.d.ts#placesBox
 project: dist/mercator.d.ts#project
 puertoRicoEstimatesUrl: dist/population.d.ts#puertoRicoEstimatesUrl
 pvgisHasDatabase: dist/solar.d.ts#pvgisHasDatabase
@@ -821,6 +834,52 @@ export declare function osrmTrip(reply: Reply, count: number, roundtrip: boolean
 ### dist/osrm.d.ts#osrmTripExchange
 export declare function osrmTripExchange(points: readonly Point[], options: OsrmRequestOptions & OsrmTripEnds): Exchange;
 
+### dist/places.d.ts#MAX_PLACES_RADIUS_KM
+export declare const MAX_PLACES_RADIUS_KM = 50;
+
+### dist/places.d.ts#PLACE_KIND_KEYS
+export declare const PLACE_KIND_KEYS: readonly string[];
+
+### dist/places.d.ts#Place
+export interface Place {
+    readonly id: string;
+    readonly name?: string | undefined;
+    readonly brand?: string | undefined;
+    readonly kind?: string | undefined;
+    readonly point: Point;
+    readonly km: number;
+    readonly address: PlaceAddress;
+    readonly openingHours?: string | undefined;
+    readonly phone?: string | undefined;
+    readonly website?: string | undefined;
+    readonly tags: Readonly<Record<string, string>>;
+}
+
+### dist/places.d.ts#PlaceAddress
+export interface PlaceAddress {
+    readonly housenumber?: string | undefined;
+    readonly street?: string | undefined;
+    readonly city?: string | undefined;
+    readonly state?: string | undefined;
+    readonly postcode?: string | undefined;
+    readonly text: string;
+}
+
+### dist/places.d.ts#Places
+export interface Places {
+    readonly places: readonly Place[];
+    readonly skipped: readonly SkippedElement[];
+    readonly truncated: boolean;
+    readonly dataAt?: string | undefined;
+    readonly attribution: string;
+}
+
+### dist/places.d.ts#osmPlaces
+export declare function osmPlaces(features: OsmFeatures, center: Point, radiusKm: number, limit?: number): Places;
+
+### dist/places.d.ts#placesBox
+export declare function placesBox(center: Point, radiusKm: number): BBox;
+
 ### dist/polite.d.ts#DEFAULT_ATTEMPTS
 export declare const DEFAULT_ATTEMPTS = 3;
 
@@ -1068,6 +1127,9 @@ export declare const geoOgcFeaturesProcedure: AnyProcedure;
 
 ### dist/procedures.d.ts#geoOsmFeaturesProcedure
 export declare const geoOsmFeaturesProcedure: AnyProcedure;
+
+### dist/procedures.d.ts#geoPlacesProcedure
+export declare const geoPlacesProcedure: AnyProcedure;
 
 ### dist/procedures.d.ts#geoProcedures
 export declare const geoProcedures: AnyProcedure[];
@@ -1421,6 +1483,61 @@ export interface GeoOsrmInput {
     profile?: "driving" | "walking" | "cycling" | undefined;
     timeoutMs?: number | undefined;
 }
+
+### dist/types.d.ts#GeoPlaceOutput
+export interface GeoPlaceOutput {
+    id: string;
+    name?: string | undefined;
+    brand?: string | undefined;
+    kind?: string | undefined;
+    point: Point;
+    km: number;
+    address: {
+        housenumber?: string | undefined;
+        street?: string | undefined;
+        city?: string | undefined;
+        state?: string | undefined;
+        postcode?: string | undefined;
+        text: string;
+    };
+    openingHours?: string | undefined;
+    phone?: string | undefined;
+    website?: string | undefined;
+    tags: Record<string, string>;
+}
+
+### dist/types.d.ts#GeoPlacesInput
+export interface GeoPlacesInput {
+    center: Point;
+    radiusKm: number;
+    selectors: {
+        key: string;
+        values?: string[] | undefined;
+        kinds?: ("node" | "way" | "relation")[] | undefined;
+    }[];
+    limit?: number | undefined;
+    userAgent: string;
+    baseUrl?: string | undefined;
+    timeoutSeconds?: number | undefined;
+}
+
+### dist/types.d.ts#GeoPlacesInputSchema
+export declare const GeoPlacesInputSchema: z.ZodType<GeoPlacesInput>;
+
+### dist/types.d.ts#GeoPlacesOutput
+export interface GeoPlacesOutput {
+    places: GeoPlaceOutput[];
+    skipped: {
+        id: string;
+        reason: string;
+    }[];
+    truncated: boolean;
+    dataAt?: string | undefined;
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoPlacesOutputSchema
+export declare const GeoPlacesOutputSchema: z.ZodType<GeoPlacesOutput>;
 
 ### dist/types.d.ts#GeoSnapOutput
 export interface GeoSnapOutput {
