@@ -64,6 +64,24 @@ describe("parseStreetAddress", () => {
     expect(parseStreetAddress("12 ,")).toBeUndefined();
   });
 
+  it("reads a house number with a hyphen, as in Queens, New York", () => {
+    expect(parseStreetAddress("79-01 Elm Street")).toEqual({ number: "79-01", street: "Elm Street" });
+    expect(parseStreetAddress("12A-3B Oak Road")).toEqual({ number: "12A-3B", street: "Oak Road" });
+    expect(parseStreetAddress("Lindenstrasse 5-7", { order: "number-last" })).toEqual({ number: "5-7", street: "Lindenstrasse" });
+    expect(parseStreetAddress("79- Elm Street")).toBeUndefined();
+    expect(parseStreetAddress("-01 Elm Street")).toBeUndefined();
+    expect(parseStreetAddress("1-2-3 Elm Street")).toBeUndefined();
+  });
+
+  it("reads a number word only with the option numberWords", () => {
+    expect(parseStreetAddress("One Main Plaza")).toBeUndefined();
+    expect(parseStreetAddress("One Main Plaza", { numberWords: true })).toEqual({ number: "1", street: "Main Plaza" });
+    expect(parseStreetAddress("TWENTY Oak Road", { numberWords: true })).toEqual({ number: "20", street: "Oak Road" });
+    expect(parseStreetAddress("Lindenstrasse zero", { order: "number-last", numberWords: true })).toEqual({ number: "0", street: "Lindenstrasse" });
+    expect(parseStreetAddress("Thirty Oak Road", { numberWords: true })).toBeUndefined();
+    expect(parseStreetAddress("One", { numberWords: true })).toBeUndefined();
+  });
+
   it("reads a long text of separators (a quadratic parse goes past the time limit of the test)", () => {
     const tabs = "\t".repeat(200_000);
     expect(parseStreetAddress(`0${tabs}a`)).toEqual({ number: "0", street: "a" });

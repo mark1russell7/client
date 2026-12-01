@@ -312,6 +312,7 @@ export interface MapFeature {
 ### dist/address.d.ts#ParseStreetAddressOptions
 export interface ParseStreetAddressOptions {
     readonly order?: "number-first" | "number-last" | undefined;
+    readonly numberWords?: boolean | undefined;
 }
 
 ### dist/address.d.ts#STREET_WORDS

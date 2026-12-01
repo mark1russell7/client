@@ -213,6 +213,7 @@ const address = parseStreetAddress("24 Elm Street");
 const found = address && locateAddress({ address, addresses: numbers.collection.features, streets: roads.collection.features });
 ```
 
+- `parseStreetAddress` reads a house number with a hyphen, as `79-01` in Queens. With the option `numberWords`, "One Main Plaza" gives the number `1`.
 - `normalizeStreet` writes each street name in one form, so "St. Mark's Avenue" and "Saint Marks Ave" are equal. `STREET_WORDS` is the table of the street words of the United States. A caller gives a different table for a different country.
 - `townBox` gives the box of the administrative boundaries with the name of a town, and the areas with its postal code.
 - An element with the street and the number gives the point. The result has the kind `match`, the ids of the elements, and their spread in metres.
