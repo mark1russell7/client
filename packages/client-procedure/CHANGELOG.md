@@ -1,5 +1,11 @@
 # @procedures/procedure
 
+## 0.69.4
+
+### Patch Changes
+
+- @procedures/client@0.69.4
+
 ## 0.69.3
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @procedures/bundle-dev
 
+## 0.69.4
+
+### Patch Changes
+
+- @procedures/client@0.69.4
+  - @procedures/cli-run@0.69.4
+  - @procedures/dag@0.69.4
+  - @procedures/fs@0.69.4
+  - @procedures/git@0.69.4
+  - @procedures/lib@0.69.4
+  - @procedures/pnpm@0.69.4
+  - @procedures/procedure@0.69.4
+  - @procedures/shell@0.69.4
+  - @procedures/compiler@0.69.4
+
 ## 0.69.3
 
 ### Patch Changes
