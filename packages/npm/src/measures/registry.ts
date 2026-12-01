@@ -5,6 +5,7 @@
  * - The version document of a tag gives the version, its deprecation, its repository and its license.
  * - The same document gives the URL, the hashes and the size of the tarball of the version.
  * - The abbreviated document gives the tags, the count of versions and the time of the last change.
+ * - The full document gives the publish time of each version.
  */
 import { isPlainObject, parseJsonOrUndefined } from "@procedures/json";
 import { type Extracted, type MeasureRequest, nameSegment, pathAfter, shapeError } from "./shared.js";
@@ -58,6 +59,14 @@ export interface RegistryDocument {
   readonly latestDeprecated: string | null;
 }
 
+/** One published version of a package, with the time of its publish. */
+export interface RegistryRelease {
+  readonly package: string;
+  readonly version: string;
+  /** The ISO 8601 time of the publish of the version. */
+  readonly published: string;
+}
+
 /** This function gives the request for the version document of a tag of a package. */
 export function registryVersionRequest(name: string, tag = "latest"): MeasureRequest {
   if (tag.trim() === "") throw new Error("The tag of a version request is empty.");
@@ -67,6 +76,11 @@ export function registryVersionRequest(name: string, tag = "latest"): MeasureReq
 /** This function gives the request for the abbreviated document of a package. */
 export function registryDocumentRequest(name: string): MeasureRequest {
   return { url: `https://registry.npmjs.org/${nameSegment(name)}`, accept: ACCEPT_ABBREVIATED };
+}
+
+/** This function gives the request for the full document of a package, which has the publish time of each version. */
+export function registryReleasesRequest(name: string): MeasureRequest {
+  return { url: `https://registry.npmjs.org/${nameSegment(name)}`, accept: "application/json" };
 }
 
 /** This function gives the name of a package from the path segments of a registry URL. */
@@ -161,4 +175,23 @@ export function extractRegistryDocument(text: string, url: string): Extracted<Re
     ],
     missing: [],
   };
+}
+
+/**
+ * This function reads the response of `registryReleasesRequest`. It gives one row for each version that the document
+ * has, oldest first. A version that was unpublished is not in the rows. A package that the registry does not know is
+ * in `missing`.
+ */
+export function extractRegistryReleases(text: string, url: string): Extracted<RegistryRelease> {
+  const { name } = nameOf(pathAfter(url, "/"));
+  const json = parseJsonOrUndefined(text);
+  if (isPlainObject(json) && typeof json["error"] === "string" && /not found/i.test(json["error"])) return { rows: [], missing: [name] };
+  if (!isPlainObject(json) || !isPlainObject(json["versions"]) || !isPlainObject(json["time"])) throw shapeError(url, "a full npm document", text);
+  const versions = json["versions"];
+  const rows: RegistryRelease[] = [];
+  for (const [version, published] of Object.entries(json["time"])) {
+    if (Object.hasOwn(versions, version) && typeof published === "string" && published !== "") rows.push({ package: name, version, published });
+  }
+  rows.sort((a, b) => (a.published < b.published ? -1 : a.published > b.published ? 1 : 0));
+  return { rows, missing: [] };
 }

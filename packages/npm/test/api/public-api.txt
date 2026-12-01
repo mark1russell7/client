@@ -70,6 +70,7 @@ type MeasureFetch: dist/measures/shared.d.ts#MeasureFetch
 type MeasureRequest: dist/measures/shared.d.ts#MeasureRequest
 RegistryDist: dist/measures/registry.d.ts#RegistryDist
 RegistryDocument: dist/measures/registry.d.ts#RegistryDocument
+RegistryRelease: dist/measures/registry.d.ts#RegistryRelease
 RegistryVersion: dist/measures/registry.d.ts#RegistryVersion
 assertExistingPackageName: dist/measures/shared.d.ts#assertExistingPackageName
 checkIntegrity: dist/measures/integrity.d.ts#checkIntegrity
@@ -82,10 +83,12 @@ extractDownloads: dist/measures/downloads.d.ts#extractDownloads
 extractJsdelivrHits: dist/measures/jsdelivr.d.ts#extractJsdelivrHits
 extractRegistryDist: dist/measures/registry.d.ts#extractRegistryDist
 extractRegistryDocument: dist/measures/registry.d.ts#extractRegistryDocument
+extractRegistryReleases: dist/measures/registry.d.ts#extractRegistryReleases
 extractRegistryVersion: dist/measures/registry.d.ts#extractRegistryVersion
 jsdelivrHitsRequest: dist/measures/jsdelivr.d.ts#jsdelivrHitsRequest
 measure: dist/measures/shared.d.ts#measure
 registryDocumentRequest: dist/measures/registry.d.ts#registryDocumentRequest
+registryReleasesRequest: dist/measures/registry.d.ts#registryReleasesRequest
 registryVersionRequest: dist/measures/registry.d.ts#registryVersionRequest
 tarballIntegrity: dist/measures/integrity.d.ts#tarballIntegrity
 
@@ -221,6 +224,13 @@ export interface RegistryDocument {
     readonly latestDeprecated: string | null;
 }
 
+### dist/measures/registry.d.ts#RegistryRelease
+export interface RegistryRelease {
+    readonly package: string;
+    readonly version: string;
+    readonly published: string;
+}
+
 ### dist/measures/registry.d.ts#RegistryVersion
 export interface RegistryVersion {
     readonly package: string;
@@ -237,11 +247,17 @@ export declare function extractRegistryDist(text: string, url: string): Extracte
 ### dist/measures/registry.d.ts#extractRegistryDocument
 export declare function extractRegistryDocument(text: string, url: string): Extracted<RegistryDocument>;
 
+### dist/measures/registry.d.ts#extractRegistryReleases
+export declare function extractRegistryReleases(text: string, url: string): Extracted<RegistryRelease>;
+
 ### dist/measures/registry.d.ts#extractRegistryVersion
 export declare function extractRegistryVersion(text: string, url: string): Extracted<RegistryVersion>;
 
 ### dist/measures/registry.d.ts#registryDocumentRequest
 export declare function registryDocumentRequest(name: string): MeasureRequest;
+
+### dist/measures/registry.d.ts#registryReleasesRequest
+export declare function registryReleasesRequest(name: string): MeasureRequest;
 
 ### dist/measures/registry.d.ts#registryVersionRequest
 export declare function registryVersionRequest(name: string, tag?: string): MeasureRequest;

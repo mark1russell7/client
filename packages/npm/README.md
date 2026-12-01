@@ -71,6 +71,7 @@ Each measure is a pair of pure functions. The request builder gives the URL and 
 | jsDelivr hits | `jsdelivrHitsRequest(name, period)` | `extractJsdelivrHits` | `JsdelivrHits` |
 | The version of a tag | `registryVersionRequest(name, tag)` | `extractRegistryVersion` | `RegistryVersion` |
 | The abbreviated document | `registryDocumentRequest(name)` | `extractRegistryDocument` | `RegistryDocument` |
+| The publish time of each version | `registryReleasesRequest(name)` | `extractRegistryReleases` | `RegistryRelease` |
 
 - The npm downloads include the installs through other packages. The deps.dev dependents include the indirect dependents. Thus both measures include transitive use.
 - `downloadsRequests` puts up to 128 packages without a scope into one bulk request. Each package with a scope gets its own request.

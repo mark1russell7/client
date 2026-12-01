@@ -19,10 +19,12 @@ import {
   extractDownloads,
   extractJsdelivrHits,
   extractRegistryDocument,
+  extractRegistryReleases,
   extractRegistryVersion,
   jsdelivrHitsRequest,
   measure,
   registryDocumentRequest,
+  registryReleasesRequest,
   registryVersionRequest,
 } from "./index.js";
 
@@ -184,10 +186,36 @@ describe("the npm registry", () => {
     expect(row?.versions).toBeGreaterThan(5);
   });
 
+  it("reads the publish time of each version, oldest first", () => {
+    const request = registryReleasesRequest("sockette");
+    expect(request).toEqual({ url: "https://registry.npmjs.org/sockette", accept: "application/json" });
+    const { rows, missing } = extractRegistryReleases(recorded("registry-releases.200.json"), request.url);
+    expect(missing).toEqual([]);
+    expect(rows).toHaveLength(11);
+    expect(rows[0]).toEqual({ package: "sockette", version: "0.0.0", published: "2017-05-06T01:32:39.495Z" });
+    expect(rows.at(-1)).toEqual({ package: "sockette", version: "2.0.6", published: "2019-06-16T06:16:33.497Z" });
+    expect(rows.map((row) => row.version)).not.toContain("created");
+    expect(rows.map((row) => row.version)).not.toContain("modified");
+  });
+
+  it("leaves out an unpublished version and sorts by the publish time", () => {
+    const text = JSON.stringify({
+      versions: { "1.1.0": {}, "1.0.0": {} },
+      time: { created: "2026-01-01T00:00:00.000Z", modified: "2026-03-01T00:00:00.000Z", "1.1.0": "2026-02-01T00:00:00.000Z", "1.0.0": "2026-01-01T00:00:00.000Z", "0.9.0": "2025-12-01T00:00:00.000Z" },
+    });
+    const { rows } = extractRegistryReleases(text, registryReleasesRequest("@scope/pkg").url);
+    expect(rows).toEqual([
+      { package: "@scope/pkg", version: "1.0.0", published: "2026-01-01T00:00:00.000Z" },
+      { package: "@scope/pkg", version: "1.1.0", published: "2026-02-01T00:00:00.000Z" },
+    ]);
+    expect(() => extractRegistryReleases(JSON.stringify({ versions: {} }), registryReleasesRequest("sockette").url)).toThrow(/a full npm document/);
+  });
+
   it("puts a package that the registry does not know in missing", () => {
     const name = "no-such-package-wirelab-x";
     expect(extractRegistryVersion(recorded("registry-version-missing.404.json"), registryVersionRequest(name).url).missing).toEqual([name]);
     expect(extractRegistryDocument(recorded("registry-document-missing.404.json"), registryDocumentRequest(name).url).missing).toEqual([name]);
+    expect(extractRegistryReleases(recorded("registry-document-missing.404.json"), registryReleasesRequest(name).url).missing).toEqual([name]);
   });
 });
 
