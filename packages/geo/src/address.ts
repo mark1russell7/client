@@ -98,11 +98,17 @@ export interface StreetAddress {
 export interface ParseStreetAddressOptions {
   /** The place of the house number in the text. The default is `number-first`, as in "12 Elm Street". */
   readonly order?: "number-first" | "number-last" | undefined;
+  /**
+   * When `true`, the function reads a number word as a house number: "One Main Plaza" gives `1`. The words are `zero` to `twenty`.
+   * The default is `false`, because a street name can start with a number word: "Two Rivers Road" has no house number.
+   */
+  readonly numberWords?: boolean | undefined;
 }
 
 /**
  * This function divides the street line of an address into the house number and the street name.
- * A number is digits with one letter or no letter, for example `12` or `12B`. A text with no number gives `undefined`.
+ * A number is digits with one letter or no letter, for example `12` or `12B`.
+ * A number can also have two such parts with a hyphen: `79-01` is the form of Queens, New York. A text with no number gives `undefined`.
  */
 export function parseStreetAddress(text: string, options: ParseStreetAddressOptions = {}): StreetAddress | undefined {
   // The function cuts the text with index loops, not with a regular expression: the time is linear in each text.
@@ -121,11 +127,20 @@ export function parseStreetAddress(text: string, options: ParseStreetAddressOpti
     number = line.slice(0, cut);
     street = trimSeparators(line.slice(cut));
   }
-  return HOUSE_NUMBER.test(number) && street !== "" ? { number, street } : undefined;
+  if (street === "") return undefined;
+  if (HOUSE_NUMBER.test(number)) return { number, street };
+  const word = options.numberWords === true ? NUMBER_WORDS.indexOf(number.toLowerCase()) : -1;
+  return word >= 0 ? { number: String(word), street } : undefined;
 }
 
-/** A house number of a street line: digits with one letter or no letter. */
-const HOUSE_NUMBER = /^\d+[a-z]?$/i;
+/** A house number of a street line: digits with one letter or no letter, and a second such part after a hyphen. */
+const HOUSE_NUMBER = /^\d+[a-z]?(?:-\d+[a-z]?)?$/i;
+
+/** The number words that the option `numberWords` reads. The index of a word is its value. */
+const NUMBER_WORDS: readonly string[] = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+];
 
 /** This function gives `true` for a character that divides the parts of a street line: a space or a comma. */
 function isSeparator(char: string | undefined): boolean {
@@ -444,8 +459,8 @@ function meanAlongs(known: readonly Known[]): Map<number, number> {
 
 /**
  * This function gives the distance along the line of a number from a straight-line fit of all known numbers.
- * The fit is `leastSquares` of `@mark1russell7/rigor-statistics`. With fewer than 3 known numbers, or with a fit of no full rank,
- * the function uses the line through the lowest and the highest number. With one number, it gives its distance.
+ * The fit is `leastSquares` of `@mark1russell7/rigor-statistics`. A fit needs 3 known numbers and full rank.
+ * Else the function uses the line through the lowest and the highest number. With one number, it gives its distance.
  */
 function fitAlong(known: readonly Known[], target: number): number {
   if (known.length >= 3) {
