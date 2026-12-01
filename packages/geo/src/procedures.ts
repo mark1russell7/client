@@ -1,7 +1,7 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.distance` and
- * `geo.geohash`.
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.table`,
+ * `geo.trip`, `geo.distance` and `geo.geohash`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
  * the global `fetch`, so the root stays safe for a browser. A Node host that takes calls from
@@ -22,7 +22,17 @@ import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
+import { geoTable } from "./procedures/geo/table.js";
+import { geoTrip } from "./procedures/geo/trip.js";
 import {
+  GeoTableInputSchema,
+  GeoTableOutputSchema,
+  type GeoTableInput,
+  type GeoTableOutput,
+  GeoTripInputSchema,
+  GeoTripOutputSchema,
+  type GeoTripInput,
+  type GeoTripOutput,
   GeoAddressPointInputSchema,
   GeoAddressPointOutputSchema,
   type GeoAddressPointInput,
@@ -255,6 +265,42 @@ function addressPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     .build();
 }
 
+function tableProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "table"])
+    .input(GeoTableInputSchema)
+    .output(GeoTableOutputSchema)
+    .meta({
+      description:
+        "Give the drive time and the distance between each pair of points in one request (the OSRM table service), for example the matrix of a trip of errands",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoTableInput, ctx?: ProcedureContext): Promise<GeoTableOutput> =>
+        geoTable(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+function tripProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "trip"])
+    .input(GeoTripInputSchema)
+    .output(GeoTripOutputSchema)
+    .meta({
+      description:
+        "Give the order of the points that makes the shortest drive from the first point (the OSRM trip service): a round trip, or a trip to a fixed end. It has no time windows",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoTripInput, ctx?: ProcedureContext): Promise<GeoTripOutput> =>
+        geoTrip(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
 function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
   return createProcedure()
     .path(["geo", "solarAtPoint"])
@@ -288,6 +334,10 @@ export const geoSoilAtPointProcedure: AnyProcedure = soilAtPointProcedure(undefi
 export const geoAddressPointProcedure: AnyProcedure = addressPointProcedure(undefined, undefined);
 
 export const geoSolarAtPointProcedure: AnyProcedure = solarAtPointProcedure(undefined, undefined);
+
+export const geoTableProcedure: AnyProcedure = tableProcedure(undefined, undefined);
+
+export const geoTripProcedure: AnyProcedure = tripProcedure(undefined, undefined);
 
 // =============================================================================
 // geo.distance
@@ -338,6 +388,8 @@ export const geoProcedures: AnyProcedure[] = [
   geoSoilAtPointProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
+  geoTableProcedure,
+  geoTripProcedure,
   geoDistanceProcedure,
   geoGeohashProcedure,
 ];
@@ -357,6 +409,8 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     soilAtPointProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),
+    tableProcedure(options.fetch, options.pace),
+    tripProcedure(options.fetch, options.pace),
     geoDistanceProcedure,
     geoGeohashProcedure,
   ];

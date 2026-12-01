@@ -9,6 +9,8 @@ import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
+import { geoTable } from "./procedures/geo/table.js";
+import { geoTrip } from "./procedures/geo/trip.js";
 
 // The probe of one class of fault: a request that the host policy refuses must take no turn of the pace.
 // The pace runs on the test clock of @mark1russell7/algebra. The clock moves only when a test advances it,
@@ -143,7 +145,7 @@ describe("the pace and a refusal of the host policy", () => {
     expect(clock.pending).toBe(0);
   });
 
-  // Each procedure that sends through geoSend: osm, arcgis, ogc, soil, address and solar
+  // Each procedure that sends through geoSend: osm, arcgis, ogc, soil, address, solar, table and trip
   const procedures: readonly [string, (context: MapDataContext) => Promise<unknown>, "GET" | "POST"][] = [
     ["geo.osmFeatures", (context) => geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent, baseUrl: "http://10.0.0.5/api/interpreter" }, context), "GET"],
     ["geo.arcgisFeatures", arcgis, "GET"],
@@ -151,6 +153,8 @@ describe("the pace and a refusal of the host policy", () => {
     ["geo.soilAtPoint", (context) => geoSoilAtPoint({ lat: 44.9, lon: -69.2, userAgent }, context), "POST"],
     ["geo.addressPoint", (context) => geoAddressPoint({ street: "12 Made Up Rd", city: "Sometown", state: "VT", userAgent }, context), "GET"],
     ["geo.solarAtPoint", (context) => geoSolarAtPoint({ lat: 39.05, lon: -95.68, userAgent }, context), "GET"],
+    ["geo.table", (context) => geoTable({ points: [{ lat: 52.52, lon: 13.38 }, { lat: 52.51, lon: 13.41 }], userAgent }, context), "GET"],
+    ["geo.trip", (context) => geoTrip({ points: [{ lat: 52.52, lon: 13.38 }, { lat: 52.51, lon: 13.41 }], userAgent }, context), "GET"],
   ];
 
   it.each(procedures)("%s examines the host policy before the pace", async (_name, call, method) => {
