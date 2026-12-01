@@ -6,6 +6,19 @@
 
 ## . (dist/index.d.ts): names
 
+EMAIL_BUILDER_HEADERS: dist/email.d.ts#EMAIL_BUILDER_HEADERS
+EMAIL_MAX_RECIPIENTS: dist/email.d.ts#EMAIL_MAX_RECIPIENTS
+EMAIL_TIMEOUT_MS: dist/email.d.ts#EMAIL_TIMEOUT_MS
+EmailAddress: dist/email.d.ts#EmailAddress
+EmailEnvelope: dist/email.d.ts#EmailEnvelope
+EmailFailure: dist/email.d.ts#EmailFailure
+EmailFailureKind: dist/email.d.ts#EmailFailureKind
+EmailMessage: dist/email.d.ts#EmailMessage
+EmailRaw: dist/email.d.ts#EmailRaw
+EmailRawOptions: dist/email.d.ts#EmailRawOptions
+EmailSent: dist/email.d.ts#EmailSent
+EmailTransport: dist/email.d.ts#EmailTransport
+EmailTransportReply: dist/email.d.ts#EmailTransportReply
 FetchPost: dist/notify.d.ts#FetchPost
 NOTIFY_TOKEN_ENV: dist/procedures.d.ts#NOTIFY_TOKEN_ENV
 NTFY_URL: dist/notify.d.ts#NTFY_URL
@@ -32,6 +45,10 @@ PushoverRequest: dist/pushover.d.ts#PushoverRequest
 PushoverResponse: dist/pushover.d.ts#PushoverResponse
 PushoverSent: dist/pushover.d.ts#PushoverSent
 PushoverValidated: dist/pushover.d.ts#PushoverValidated
+SMTP_PASSWORD_ENV: dist/email-procedures.d.ts#SMTP_PASSWORD_ENV
+SmtpClientFactory: dist/email-smtp.d.ts#SmtpClientFactory
+SmtpClientLike: dist/email-smtp.d.ts#SmtpClientLike
+SmtpConnection: dist/email-smtp.d.ts#SmtpConnection
 TWILIO_ACCOUNT_SID: dist/twilio-common.d.ts#TWILIO_ACCOUNT_SID
 TWILIO_API: dist/twilio.d.ts#TWILIO_API
 TWILIO_HELP_KEYWORDS: dist/twilio.d.ts#TWILIO_HELP_KEYWORDS
@@ -111,6 +128,13 @@ WebhookSecretResult: dist/webhook.d.ts#WebhookSecretResult
 WebhookSent: dist/webhook.d.ts#WebhookSent
 callPushover: dist/pushover.d.ts#callPushover
 callTwilio: dist/twilio.d.ts#callTwilio
+emailDate: dist/email.d.ts#emailDate
+emailFailure: dist/email.d.ts#emailFailure
+emailProblem: dist/email.d.ts#emailProblem
+emailProcedures: dist/email-procedures.d.ts#emailProcedures
+emailRaw: dist/email.d.ts#emailRaw
+emailSendProcedure: dist/email-procedures.d.ts#emailSendProcedure
+encodeHeaderText: dist/email.d.ts#encodeHeaderText
 extractPushoverCallback: dist/pushover.d.ts#extractPushoverCallback
 extractPushoverCancelled: dist/pushover.d.ts#extractPushoverCancelled
 extractPushoverLimits: dist/pushover.d.ts#extractPushoverLimits
@@ -134,6 +158,7 @@ extractTwilioServerlessVersion: dist/twilio-serverless.d.ts#extractTwilioServerl
 extractTwilioText: dist/twilio.d.ts#extractTwilioText
 extractTwilioUsageRecords: dist/twilio.d.ts#extractTwilioUsageRecords
 extractWebhookSent: dist/webhook.d.ts#extractWebhookSent
+formatAddress: dist/email.d.ts#formatAddress
 headerSafe: dist/notify.d.ts#headerSafe
 notifyModule: dist/module.d.ts#notifyModule
 notifyProcedures: dist/procedures.d.ts#notifyProcedures
@@ -152,9 +177,12 @@ pushoverSendRequest: dist/pushover.d.ts#pushoverSendRequest
 pushoverValidateProcedure: dist/pushover-procedures.d.ts#pushoverValidateProcedure
 pushoverValidateRequest: dist/pushover.d.ts#pushoverValidateRequest
 registerNotifyProcedures: dist/module.d.ts#registerNotifyProcedures
+sendEmail: dist/email.d.ts#sendEmail
 sendNotification: dist/notify.d.ts#sendNotification
 sendWebhook: dist/webhook.d.ts#sendWebhook
+setSmtpClientFactory: dist/email-procedures.d.ts#setSmtpClientFactory
 signWebhook: dist/webhook.d.ts#signWebhook
+smtpTransport: dist/email-smtp.d.ts#smtpTransport
 twilioBalanceRequest: dist/twilio.d.ts#twilioBalanceRequest
 twilioCallRequest: dist/twilio.d.ts#twilioCallRequest
 twilioCallState: dist/twilio.d.ts#twilioCallState
@@ -374,6 +402,36 @@ webhookBody: dist/webhook.d.ts#webhookBody
 webhookRequest: dist/webhook.d.ts#webhookRequest
 webhookSecretText: dist/webhook.d.ts#webhookSecretText
 
+## ./email (dist/email.d.ts): names
+
+EMAIL_BUILDER_HEADERS: dist/email.d.ts#EMAIL_BUILDER_HEADERS
+EMAIL_MAX_RECIPIENTS: dist/email.d.ts#EMAIL_MAX_RECIPIENTS
+EMAIL_TIMEOUT_MS: dist/email.d.ts#EMAIL_TIMEOUT_MS
+EmailAddress: dist/email.d.ts#EmailAddress
+EmailEnvelope: dist/email.d.ts#EmailEnvelope
+EmailFailure: dist/email.d.ts#EmailFailure
+EmailFailureKind: dist/email.d.ts#EmailFailureKind
+EmailMessage: dist/email.d.ts#EmailMessage
+EmailRaw: dist/email.d.ts#EmailRaw
+EmailRawOptions: dist/email.d.ts#EmailRawOptions
+EmailSent: dist/email.d.ts#EmailSent
+EmailTransport: dist/email.d.ts#EmailTransport
+EmailTransportReply: dist/email.d.ts#EmailTransportReply
+emailDate: dist/email.d.ts#emailDate
+emailFailure: dist/email.d.ts#emailFailure
+emailProblem: dist/email.d.ts#emailProblem
+emailRaw: dist/email.d.ts#emailRaw
+encodeHeaderText: dist/email.d.ts#encodeHeaderText
+formatAddress: dist/email.d.ts#formatAddress
+sendEmail: dist/email.d.ts#sendEmail
+
+## ./email-smtp (dist/email-smtp.d.ts): names
+
+SmtpClientFactory: dist/email-smtp.d.ts#SmtpClientFactory
+SmtpClientLike: dist/email-smtp.d.ts#SmtpClientLike
+SmtpConnection: dist/email-smtp.d.ts#SmtpConnection
+smtpTransport: dist/email-smtp.d.ts#smtpTransport
+
 ## ./testing (dist/testing/index.d.ts): names
 
 PushoverApiOptions: dist/testing/index.d.ts#PushoverApiOptions
@@ -398,6 +456,149 @@ notifyModule: dist/module.d.ts#notifyModule
 registerNotifyProcedures: dist/module.d.ts#registerNotifyProcedures
 
 ## Declarations
+
+### dist/email-procedures.d.ts#SMTP_PASSWORD_ENV
+export declare const SMTP_PASSWORD_ENV: RegExp;
+
+### dist/email-procedures.d.ts#emailProcedures
+export declare const emailProcedures: AnyProcedure[];
+
+### dist/email-procedures.d.ts#emailSendProcedure
+export declare const emailSendProcedure: AnyProcedure;
+
+### dist/email-procedures.d.ts#setSmtpClientFactory
+export declare function setSmtpClientFactory(factory: SmtpClientFactory | undefined): void;
+
+### dist/email-smtp.d.ts#SmtpClientFactory
+export type SmtpClientFactory = (connection: SmtpConnection, timeoutMs: number) => Promise<SmtpClientLike>;
+
+### dist/email-smtp.d.ts#SmtpClientLike
+export interface SmtpClientLike {
+    sendMail(mail: {
+        envelope: {
+            from: string;
+            to: string[];
+        };
+        raw: string;
+    }): Promise<{
+        accepted?: unknown[] | undefined;
+        rejected?: unknown[] | undefined;
+        response?: string | undefined;
+    }>;
+    close(): void;
+}
+
+### dist/email-smtp.d.ts#SmtpConnection
+export interface SmtpConnection {
+    readonly host: string;
+    readonly port: number;
+    readonly secure: boolean;
+    readonly user: string;
+    readonly password: string;
+}
+
+### dist/email-smtp.d.ts#smtpTransport
+export declare function smtpTransport(connection: SmtpConnection, factory?: SmtpClientFactory | undefined): EmailTransport;
+
+### dist/email.d.ts#EMAIL_BUILDER_HEADERS
+export declare const EMAIL_BUILDER_HEADERS: readonly string[];
+
+### dist/email.d.ts#EMAIL_MAX_RECIPIENTS
+export declare const EMAIL_MAX_RECIPIENTS = 50;
+
+### dist/email.d.ts#EMAIL_TIMEOUT_MS
+export declare const EMAIL_TIMEOUT_MS = 30000;
+
+### dist/email.d.ts#EmailAddress
+export interface EmailAddress {
+    readonly address: string;
+    readonly name?: string | undefined;
+}
+
+### dist/email.d.ts#EmailEnvelope
+export interface EmailEnvelope {
+    readonly from: string;
+    readonly to: readonly string[];
+}
+
+### dist/email.d.ts#EmailFailure
+export interface EmailFailure {
+    readonly ok: false;
+    readonly kind: EmailFailureKind;
+    readonly status?: number | undefined;
+    readonly error: string;
+}
+
+### dist/email.d.ts#EmailFailureKind
+export type EmailFailureKind = "invalid" | "auth" | "connection" | "timeout" | "throttled" | "refused";
+
+### dist/email.d.ts#EmailMessage
+export interface EmailMessage {
+    readonly from: EmailAddress;
+    readonly to: readonly EmailAddress[];
+    readonly subject: string;
+    readonly text: string;
+    readonly replyTo?: EmailAddress | undefined;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}
+
+### dist/email.d.ts#EmailRaw
+export interface EmailRaw {
+    readonly envelope: EmailEnvelope;
+    readonly id: string;
+    readonly text: string;
+}
+
+### dist/email.d.ts#EmailRawOptions
+export interface EmailRawOptions {
+    readonly nowMs?: number | undefined;
+    readonly id?: string | undefined;
+}
+
+### dist/email.d.ts#EmailSent
+export interface EmailSent {
+    readonly ok: true;
+    readonly id: string;
+    readonly accepted: readonly string[];
+    readonly rejected: readonly string[];
+}
+
+### dist/email.d.ts#EmailTransport
+export type EmailTransport = (raw: EmailRaw, options: {
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}) => Promise<EmailTransportReply>;
+
+### dist/email.d.ts#EmailTransportReply
+export interface EmailTransportReply {
+    readonly accepted: readonly string[];
+    readonly rejected: readonly string[];
+    readonly response?: string | undefined;
+}
+
+### dist/email.d.ts#emailDate
+export declare function emailDate(ms: number): string;
+
+### dist/email.d.ts#emailFailure
+export declare function emailFailure(error: unknown): EmailFailure;
+
+### dist/email.d.ts#emailProblem
+export declare function emailProblem(message: EmailMessage): string | undefined;
+
+### dist/email.d.ts#emailRaw
+export declare function emailRaw(message: EmailMessage, options?: EmailRawOptions): EmailRaw;
+
+### dist/email.d.ts#encodeHeaderText
+export declare function encodeHeaderText(text: string): string;
+
+### dist/email.d.ts#formatAddress
+export declare function formatAddress(person: EmailAddress): string;
+
+### dist/email.d.ts#sendEmail
+export declare function sendEmail(transport: EmailTransport, message: EmailMessage, options?: EmailRawOptions & {
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+}): Promise<EmailSent | EmailFailure>;
 
 ### dist/module.d.ts#notifyModule
 export declare const notifyModule: ProcedureModule;

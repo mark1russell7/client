@@ -5,6 +5,7 @@
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
 import * as z from "zod";
 import { sendNotification } from "./notify.js";
+import { emailProcedures } from "./email-procedures.js";
 import { pushoverProcedures } from "./pushover-procedures.js";
 
 /**
@@ -58,5 +59,5 @@ export const notifySendProcedure: AnyProcedure = createProcedure()
   })
   .build();
 
-/** The procedures of the package: `notify.send` (ntfy) and the Pushover procedures. */
-export const notifyProcedures: AnyProcedure[] = [notifySendProcedure, ...pushoverProcedures];
+/** The procedures of the package: `notify.send` (ntfy), the Pushover procedures and `notify.email.send`. */
+export const notifyProcedures: AnyProcedure[] = [notifySendProcedure, ...pushoverProcedures, ...emailProcedures];

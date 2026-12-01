@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 648 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 649 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -39,7 +39,7 @@
 - [`mcp.*`](#mcp) — 2 procedure(s)
 - [`mongo.*`](#mongo) — 20 procedure(s)
 - [`node.*`](#node) — 5 procedure(s)
-- [`notify.*`](#notify) — 6 procedure(s)
+- [`notify.*`](#notify) — 7 procedure(s)
 - [`npm.*`](#npm) — 7 procedure(s)
 - [`ocr.*`](#ocr) — 3 procedure(s)
 - [`optional.*`](#optional) — 20 procedure(s)
@@ -585,6 +585,7 @@
 
 | Procedure | Description |
 |-----------|-------------|
+| `notify.email.send` | Send a plain text email through an SMTP server |
 | `notify.pushover.cancel` | Stop the repeats of a Pushover emergency message, by its receipt or by a tag |
 | `notify.pushover.limits` | Read the monthly message limit of the Pushover application, the messages left and the reset time |
 | `notify.pushover.receipt` | Read the receipt of a Pushover emergency message: acknowledged, by which device, expired. Read it at most once in 5 s. |
