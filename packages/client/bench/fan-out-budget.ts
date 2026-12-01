@@ -15,21 +15,39 @@ import { parseCase } from "./fan-out-cases.js";
 import { type GrowthJob, MIN_JOBS } from "./fan-out-growth.js";
 
 /**
- * The scheduled runs of the budget. Each run has 5 jobs of 6 rounds on the bus code of db1bcaaf2. The scheduled run
- * 42443307703 is older than that code, so it is not in the list. The last 3 runs have the GC probe, which adds approximately 1.5 ms at 100,000.
+ * The scheduled reads of the budget. Each read has 5 jobs of 6 rounds. The first 6 are on the bus code of db1bcaaf2. The scheduled
+ * run 42443307703 is older than that code, so it is not in the list. Each read from 44011175830 has the GC probe, which adds
+ * approximately 1.5 ms at 100,000. The last 9 reads are the scheduled runs of 11-17 to 12-01: the 6 first reads did not hold the
+ * tail of the runners, and the run 46570882076 went past 97 ms at 98.11 ms (attempt 1), then read 95.23 ms (attempt 3).
  */
-export const BUDGET_RUNS = ["42750370538", "43149179338", "43359868280", "44011175830", "44231384878", "44452405113"] as const;
+export const BUDGET_RUNS = [
+  "42750370538",
+  "43149179338",
+  "43359868280",
+  "44011175830",
+  "44231384878",
+  "44452405113",
+  "45320509701",
+  "45541080384",
+  "45749808592",
+  "45935019773",
+  "46103518743",
+  "46221009203",
+  "46348399591",
+  "46570882076/1",
+  "46570882076/3",
+] as const;
 
 /** The median of the sliced block of each run of `BUDGET_RUNS` over its 30 children, in milliseconds, in the order of the runs. */
 export const BLOCK_MEDIANS: Readonly<Record<number, readonly number[]>> = {
-  1_000: [3.575, 3.504, 3.083, 3.94, 3.825, 3.73],
-  10_000: [8.863, 8.972, 8.448, 9.617, 8.916, 8.89],
-  100_000: [91.022, 91.368, 90.299, 92.597, 93.19, 92.418],
+  1_000: [3.575, 3.504, 3.083, 3.94, 3.825, 3.73, 4.14, 3.77, 3.85, 4.37, 3.05, 3.63, 3.94, 3.97, 3.77],
+  10_000: [8.863, 8.972, 8.448, 9.617, 8.916, 8.89, 9.54, 8.97, 8.96, 8.96, 8.12, 8.69, 8.82, 9.23, 8.99],
+  100_000: [91.022, 91.368, 90.299, 92.597, 93.19, 92.418, 94.71, 95.13, 95.17, 94.66, 89.17, 92.67, 90.98, 98.11, 95.23],
 };
 
 /**
  * The budget of each size in milliseconds: the worst median of the runs plus their spread, rounded up to
- * a whole number (`runLimit`). At 100,000 subscribers: 93.19 + (93.19 - 90.299) = 96.081, so 97.
+ * a whole number (`runLimit`). At 100,000 subscribers: 98.11 + (98.11 - 89.17) = 107.05, so 108.
  */
 export const BLOCK_BUDGET: Readonly<Record<number, number>> = Object.fromEntries(
   Object.entries(BLOCK_MEDIANS).map(([size, medians]) => [Number(size), runLimit(medians, { digits: 0 }).limit]),
