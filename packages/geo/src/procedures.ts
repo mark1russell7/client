@@ -1,6 +1,6 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.table`,
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`,
  * `geo.trip`, `geo.distance` and `geo.geohash`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
@@ -22,9 +22,14 @@ import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
+import { geoPlaces } from "./procedures/geo/places.js";
 import { geoTable } from "./procedures/geo/table.js";
 import { geoTrip } from "./procedures/geo/trip.js";
 import {
+  GeoPlacesInputSchema,
+  GeoPlacesOutputSchema,
+  type GeoPlacesInput,
+  type GeoPlacesOutput,
   GeoTableInputSchema,
   GeoTableOutputSchema,
   type GeoTableInput,
@@ -265,6 +270,24 @@ function addressPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     .build();
 }
 
+function placesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "places"])
+    .input(GeoPlacesInputSchema)
+    .output(GeoPlacesOutputSchema)
+    .meta({
+      description:
+        "Give the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap (the Overpass API): name, brand, address, opening hours and distance, for example each Pandora shop within 10 km",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoPlacesInput, ctx?: ProcedureContext): Promise<GeoPlacesOutput> =>
+        geoPlaces(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
 function tableProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
   return createProcedure()
     .path(["geo", "table"])
@@ -335,6 +358,8 @@ export const geoAddressPointProcedure: AnyProcedure = addressPointProcedure(unde
 
 export const geoSolarAtPointProcedure: AnyProcedure = solarAtPointProcedure(undefined, undefined);
 
+export const geoPlacesProcedure: AnyProcedure = placesProcedure(undefined, undefined);
+
 export const geoTableProcedure: AnyProcedure = tableProcedure(undefined, undefined);
 
 export const geoTripProcedure: AnyProcedure = tripProcedure(undefined, undefined);
@@ -388,6 +413,7 @@ export const geoProcedures: AnyProcedure[] = [
   geoSoilAtPointProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
+  geoPlacesProcedure,
   geoTableProcedure,
   geoTripProcedure,
   geoDistanceProcedure,
@@ -409,6 +435,7 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     soilAtPointProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),
+    placesProcedure(options.fetch, options.pace),
     tableProcedure(options.fetch, options.pace),
     tripProcedure(options.fetch, options.pace),
     geoDistanceProcedure,
