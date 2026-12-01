@@ -1,5 +1,18 @@
 # @procedures/bundle-assistant
 
+## 0.69.3
+
+### Patch Changes
+
+- Updated dependencies [2db33f1]
+  - @procedures/geo@0.69.3
+  - @procedures/http@0.69.3
+  - @procedures/weather@0.69.3
+  - @procedures/client@0.69.3
+  - @procedures/exif@0.69.3
+  - @procedures/ics@0.69.3
+  - @procedures/mail@0.69.3
+
 ## 0.69.2
 
 ### Patch Changes

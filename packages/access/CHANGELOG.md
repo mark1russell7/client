@@ -1,5 +1,11 @@
 # @procedures/access
 
+## 0.69.3
+
+### Patch Changes
+
+- @procedures/client@0.69.3
+
 ## 0.69.2
 
 ### Patch Changes
