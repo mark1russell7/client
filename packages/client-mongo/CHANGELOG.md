@@ -1,5 +1,12 @@
 # @procedures/mongo
 
+## 0.69.4
+
+### Patch Changes
+
+- @procedures/client@0.69.4
+  - @procedures/collections@0.69.4
+
 ## 0.69.3
 
 ### Patch Changes

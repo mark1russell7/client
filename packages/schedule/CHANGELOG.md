@@ -1,5 +1,13 @@
 # @procedures/schedule
 
+## 0.69.4
+
+### Patch Changes
+
+- @procedures/client@0.69.4
+  - @procedures/fs@0.69.4
+  - @procedures/store@0.69.4
+
 ## 0.69.3
 
 ### Patch Changes

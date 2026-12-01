@@ -1,5 +1,14 @@
 # @procedures/npm
 
+## 0.69.4
+
+### Patch Changes
+
+- f0c9f3a: `@procedures/npm` reads the publish time of each version of a package. `registryReleasesRequest(name)` asks for the full registry document, and `extractRegistryReleases` gives one row for each published version, oldest first. An unpublished version is not in the rows.
+- @procedures/client@0.69.4
+  - @procedures/shell@0.69.4
+  - @procedures/json@0.69.4
+
 ## 0.69.3
 
 ### Patch Changes

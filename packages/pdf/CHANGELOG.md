@@ -1,5 +1,14 @@
 # @procedures/pdf
 
+## 0.69.4
+
+### Patch Changes
+
+- Updated dependencies [140afd7]
+  - @procedures/browser@0.69.4
+  - @procedures/client@0.69.4
+  - @procedures/shell@0.69.4
+
 ## 0.69.3
 
 ### Patch Changes
