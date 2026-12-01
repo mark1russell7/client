@@ -167,6 +167,35 @@ describe("smtpTransport", () => {
     expect(client.sent[0]?.raw).toContain("Message-ID: <t@example.org>");
     expect(client.closed).toBeGreaterThanOrEqual(1);
   });
+
+  it("closes the connection when the caller aborts", async () => {
+    let closeConnection = (): void => undefined;
+    const client: SmtpClientLike & { closed: number } = {
+      closed: 0,
+      sendMail: () =>
+        new Promise<never>((_, reject) => {
+          closeConnection = () => reject(new Error("closed"));
+        }),
+      close() {
+        client.closed += 1;
+        closeConnection();
+      },
+    };
+    const transport = smtpTransport({ host: "smtp.example.org", port: 465, secure: true, user: "u", password: "p" }, async () => client);
+    const controller = new AbortController();
+    const sent = sendEmail(transport, message, { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.abort(new Error("stop"));
+    await expect(sent).rejects.toThrow("stop");
+    expect(client.closed).toBeGreaterThanOrEqual(1);
+  });
+
+  it("uses nodemailer when no factory is given, and sorts a refused connection", async () => {
+    // Port 1 of the loopback address has no server, so the connection fails at once.
+    const transport = smtpTransport({ host: "127.0.0.1", port: 1, secure: true, user: "u", password: "p" });
+    const result = await sendEmail(transport, message, { timeoutMs: 10_000 });
+    expect(result).toMatchObject({ ok: false, kind: "connection" });
+  });
 });
 
 describe("notify.email.send", () => {
