@@ -133,19 +133,22 @@ export interface GeoOsmFeaturesInput {
   timeoutSeconds?: number | undefined;
 }
 
+/** The selectors of OpenStreetMap elements of `geo.osmFeatures` and `geo.places`. */
+const osmSelectors = z
+  .array(
+    z.object({
+      key: z.string().min(1).max(100).regex(noControl).describe("A tag key, for example amenity"),
+      values: z.array(z.string().min(1).max(255).regex(noControl)).min(1).max(50).optional().describe("The values of the key (default: each value)"),
+      kinds: z.array(z.enum(["node", "way", "relation"])).min(1).optional().describe("The kinds of elements (default: each kind)"),
+    })
+  )
+  .min(1)
+  .max(20)
+  .describe("The selectors. An element that one selector selects is in the output");
+
 export const GeoOsmFeaturesInputSchema: z.ZodType<GeoOsmFeaturesInput> = z.object({
   bbox: box,
-  selectors: z
-    .array(
-      z.object({
-        key: z.string().min(1).max(100).regex(noControl).describe("A tag key, for example amenity"),
-        values: z.array(z.string().min(1).max(255).regex(noControl)).min(1).max(50).optional().describe("The values of the key (default: each value)"),
-        kinds: z.array(z.enum(["node", "way", "relation"])).min(1).optional().describe("The kinds of elements (default: each kind)"),
-      })
-    )
-    .min(1)
-    .max(20)
-    .describe("The selectors. An element that one selector selects is in the output"),
+  selectors: osmSelectors,
   userAgent,
   baseUrl: z.url().optional().describe("Another Overpass server (default: the main public server)"),
   timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60)"),
@@ -373,6 +376,90 @@ export const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput> = z
     message: "This version of the PVGIS API has no such database: PVGIS-NSRDB needs version 5.2, and PVGIS-SARAH3 needs version 5.3",
     path: ["database"],
   });
+
+// =============================================================================
+// geo.places Types - the places of a kind or a brand near a point
+// =============================================================================
+
+/** The input of `geo.places`: the center, the radius, the selectors, the limit and the server. */
+export interface GeoPlacesInput {
+  center: Point;
+  radiusKm: number;
+  selectors: { key: string; values?: string[] | undefined; kinds?: ("node" | "way" | "relation")[] | undefined }[];
+  limit?: number | undefined;
+  userAgent: string;
+  baseUrl?: string | undefined;
+  timeoutSeconds?: number | undefined;
+}
+
+export const GeoPlacesInputSchema: z.ZodType<GeoPlacesInput> = z.object({
+  center: point.describe("The center of the search (degrees)"),
+  radiusKm: z.number().positive().max(50).describe("The radius of the search, in kilometres, at most 50"),
+  selectors: osmSelectors.describe(
+    "The selectors, for example [{ key: \"brand\", values: [\"Pandora\"] }] or [{ key: \"shop\", values: [\"cosmetics\", \"perfumery\"] }]. A place that one selector selects is in the output"
+  ),
+  limit: z.number().int().min(1).max(500).optional().describe("The largest number of places, nearest first (default: 50)"),
+  userAgent,
+  baseUrl: z.url().optional().describe("Another Overpass server (default: the main public server)"),
+  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60)"),
+});
+
+/** A place in the output of `geo.places`. */
+export interface GeoPlaceOutput {
+  id: string;
+  name?: string | undefined;
+  brand?: string | undefined;
+  kind?: string | undefined;
+  point: Point;
+  km: number;
+  address: { housenumber?: string | undefined; street?: string | undefined; city?: string | undefined; state?: string | undefined; postcode?: string | undefined; text: string };
+  openingHours?: string | undefined;
+  phone?: string | undefined;
+  website?: string | undefined;
+  tags: Record<string, string>;
+}
+
+/** The output of `geo.places`: the places nearest first, the elements with no place, and the facts of the data. */
+export interface GeoPlacesOutput {
+  places: GeoPlaceOutput[];
+  skipped: { id: string; reason: string }[];
+  truncated: boolean;
+  dataAt?: string | undefined;
+  attribution: string;
+}
+
+export const GeoPlacesOutputSchema: z.ZodType<GeoPlacesOutput> = z.object({
+  places: z
+    .array(
+      z.object({
+        id: z.string().describe("The OpenStreetMap id, for example node/123 or way/456"),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        kind: z.string().optional().describe("The kind of the place as key=value, for example shop=cosmetics"),
+        point: point.describe("A point of the place: the node, or the center of the box of a building or an area"),
+        km: z.number().describe("The distance from the center of the search, in kilometres: 0 when the center is in the area of the place"),
+        address: z
+          .object({
+            housenumber: z.string().optional(),
+            street: z.string().optional(),
+            city: z.string().optional(),
+            state: z.string().optional(),
+            postcode: z.string().optional(),
+            text: z.string().describe("The parts in one line, or an empty text"),
+          })
+          .describe("The address from the addr:* tags"),
+        openingHours: z.string().optional().describe("The opening_hours tag as the map has it, not parsed"),
+        phone: z.string().optional(),
+        website: z.string().optional(),
+        tags: z.record(z.string(), z.string()).describe("Each tag of the element"),
+      })
+    )
+    .describe("The places within the radius, nearest first"),
+  skipped: z.array(z.object({ id: z.string(), reason: z.string() })).describe("The elements with no place, and the reason"),
+  truncated: z.boolean().describe("True when more places were in the radius than the limit"),
+  dataAt: z.string().optional().describe("The time of the OpenStreetMap data of the server"),
+  attribution: z.string().describe("The copyright text of the data. A map or a list of the places shows it"),
+});
 
 // =============================================================================
 // geo.table and geo.trip Types - the drive-time matrix and the trip of OSRM

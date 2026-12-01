@@ -24,6 +24,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.soilAtPoint` | reads `network` | Gives the soil at a point, from USDA Soil Data Access (SSURGO): the septic rating, the slope, the drainage and the hydric rating of each major component. |
 | `geo.addressPoint` | reads `network` | Gives the point of a street address of the United States on its address range, from the Census Geocoder. The point is on the street line, near the road, not in the lot. |
 | `geo.solarAtPoint` | reads `network` | Gives the monthly solar irradiation at a point from PVGIS: on a horizontal plane, on the optimal plane and on a plane at an angle. |
+| `geo.places` | reads `network` | Gives the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap: name, brand, address, opening hours and distance. |
 | `geo.table` | reads `network` | Gives the drive time and the distance between each pair of points in one request, from the OSRM table service. |
 | `geo.trip` | reads `network` | Gives the order of the points that makes the shortest drive from the first point, from the OSRM trip service: a round trip, or a trip to a fixed end. |
 | `geo.distance` | none | Gives the great-circle distance between two points, in kilometres. It is deprecated: use `geo.distanceKm`. |
@@ -79,7 +80,7 @@ node scripts/wraps.ts generate --package geo
 
 The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the share of the functions with a procedure falls.
 
-The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.table` and `geo.trip` read the network. They are not in the manifest, so the gate does not examine them.
+The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table` and `geo.trip` read the network. They are not in the manifest, so the gate does not examine them.
 
 ## Distance and geohash
 
@@ -200,6 +201,7 @@ const solar = await client.exec(["geo", "solarAtPoint"], { lat: 39.05, lon: -95.
 - `version: "5.3"` takes `PVGIS-ERA5` or `PVGIS-SARAH3`. Version 5.2 also takes `PVGIS-ERA5`. The procedure refuses another pair before the request.
 - The request is one GET to `re.jrc.ec.europa.eu`, at the pace of the host. The point goes into the URL only as two numbers.
 - PVGIS documents this API for scripts, with a limit of 30 calls each second for each address. The pace of this package keeps far below it.
+- The data is © European Union, under the reuse policy of the Commission (CC BY 4.0). The output has the citation and the changes in `attribution`.
 
 `geo.table` gives the drive time and the distance between each pair of points, in one request to the OSRM table service:
 
@@ -225,7 +227,24 @@ const trip = await client.exec(["geo", "trip"], { points: stops, userAgent: "my-
 - When a point has no route to the others, OSRM gives more than one trip. The procedure then fails with that reason.
 
 The two procedures send one GET to OSRM, at the pace of the host. The default server is the public demonstration server of OSRM (`router.project-osrm.org`). Its policy asks for a User-Agent that names the application, and at most one request each second. It serves only the profile `driving`. For heavy use, give the `baseUrl` of your own OSRM. The road data is © OpenStreetMap contributors (ODbL): the output has the text in `attribution`.
-- The data is © European Union, under the reuse policy of the Commission (CC BY 4.0). The output has the citation and the changes in `attribution`.
+
+`geo.places` gives the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap:
+
+```ts
+const shops = await client.exec(["geo", "places"], {
+  center: { lat: 52.5163, lon: 13.3777 },
+  radiusKm: 10,
+  selectors: [{ key: "brand", values: ["Pandora"] }, { key: "shop", values: ["jewelry"] }],
+  userAgent: "my-app/1.0 (me@example.org)",
+});
+// shops.places[0]: { id, name, brand, kind: "shop=jewelry", point, km, address: { text }, openingHours, phone, website, tags }
+```
+
+- It sends one Overpass query, for the box of the circle, at the pace of the host. Then it keeps the places in the circle. The radius is at most 50 km.
+- A building or an area gives the center of its box as its point. Its distance is to its outline, so it is 0 when the center is in it.
+- `openingHours` is the `opening_hours` tag as the map has it, not parsed. OpenStreetMap often has no hours, or old hours: examine the hours of the store before a trip.
+- The default limit is 50 places. `truncated` tells that more places were in the circle.
+- The data is © OpenStreetMap contributors (ODbL): the output has the text in `attribution`.
 
 ## The point of an address, with no geocoder
 
