@@ -1,5 +1,5 @@
 import { deflateSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pdfPageCount } from "./pdf-pages.js";
 
 /** This function makes the bytes of a made-up PDF file from its parts. A part is text or bytes. */
@@ -197,6 +197,42 @@ describe("pdfPageCount on a large damaged file", () => {
     const streams = "7 0 obj\n<< /Length 1 >>\nstream\nx\nendstream\nendobj\n".repeat(100_000);
     const file = pdf(catalog, pages(6), trailer(3), streams, "trailer 0\n".repeat(100_000));
     expect(pdfPageCount(file)).toBe(6);
+  });
+
+  it("makes no string of the file or of a stream, so a file past the longest string of the engine has a count (the probe of the class)", () => {
+    // A file of more than 512 MB made one string, and the engine refused it (ERR_STRING_TOO_LONG). This file has 8 MB of stream data.
+    const data = Buffer.alloc(8 * 1024 * 1024, 0x41);
+    const file = pdf(stream(4, "/Subtype /Image", data), catalog, pages(9), trailer(5));
+    // The spy calls the real method and records each string that it gives.
+    const spy = vi.spyOn(Buffer.prototype, "toString");
+    let lengths: number[] = [];
+    try {
+      expect(pdfPageCount(file)).toBe(9);
+      lengths = spy.mock.results.map((result) => String(result.value).length);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lengths.length).toBeGreaterThan(0);
+    expect(Math.max(...lengths)).toBeLessThan(1024);
+  });
+
+  it("reads the keywords obj and trailer only as whole words", () => {
+    const file = pdf(
+      stream(4, "", Buffer.from("x")),
+      "1 0 obj\n<< /Type /Catalog /Pages 3 0 R >>\nendobj",
+      ">>3 0 obj\n<< /Type /Pages /Kids [] /Count 5 >>\nendobj",
+      // If the scan reads one of these words, the count is 99 or the catalog is object 9.
+      "3 0 objx\n<< /Type /Pages /Kids [] /Count 99 >>\nendobj",
+      "3 0 obj_\n<< /Type /Pages /Kids [] /Count 99 >>\nendobj",
+      // These have a space before the keyword, but not two numbers with spaces: a space and no generation, a generation with no space, a space and no number.
+      "3 x obj\n<< /Type /Pages /Kids [] /Count 99 >>\nendobj",
+      "3 x0 obj\n<< /Type /Pages /Kids [] /Count 99 >>\nendobj",
+      "3x 0 obj\n<< /Type /Pages /Kids [] /Count 99 >>\nendobj",
+      "xref\ntrailer\n<< /Root 1 0 R >>",
+      "trailer2 << /Root 9 0 R >>",
+      "xtrailer << /Root 9 0 R >>",
+    );
+    expect(pdfPageCount(file)).toBe(5);
   });
 
   it("stops with an error when the scan of many damaged objects needs too many steps", () => {
