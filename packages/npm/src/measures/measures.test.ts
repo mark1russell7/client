@@ -209,6 +209,17 @@ describe("the npm registry", () => {
       { package: "@scope/pkg", version: "1.1.0", published: "2026-02-01T00:00:00.000Z" },
     ]);
     expect(() => extractRegistryReleases(JSON.stringify({ versions: {} }), registryReleasesRequest("sockette").url)).toThrow(/a full npm document/);
+    // An error that is not "not found" is not a missing package: it is a wrong shape.
+    expect(() => extractRegistryReleases(JSON.stringify({ error: "internal server error" }), registryReleasesRequest("sockette").url)).toThrow(/a full npm document/);
+  });
+
+  it("leaves out a version with no usable time, and keeps the document order for an equal time", () => {
+    const text = JSON.stringify({
+      versions: { "1.9.0": {}, "2.0.0": {}, "2.0.1": {}, "2.1.0": {}, "2.2.0": {} },
+      time: { "2.0.0": "2026-04-01T00:00:00.000Z", "2.0.1": "2026-04-01T00:00:00.000Z", "1.9.0": "2026-03-01T00:00:00.000Z", "2.1.0": "", "2.2.0": 1767225600000 },
+    });
+    const { rows } = extractRegistryReleases(text, registryReleasesRequest("pkg").url);
+    expect(rows.map((row) => row.version)).toEqual(["1.9.0", "2.0.0", "2.0.1"]);
   });
 
   it("puts a package that the registry does not know in missing", () => {
