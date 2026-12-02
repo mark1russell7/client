@@ -1,5 +1,13 @@
 # @procedures/cue
 
+## 0.69.6
+
+### Patch Changes
+
+- @procedures/client@0.69.6
+  - @procedures/fs@0.69.6
+  - @procedures/shell@0.69.6
+
 ## 0.69.5
 
 ### Patch Changes

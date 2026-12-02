@@ -1,5 +1,13 @@
 # @procedures/pdf
 
+## 0.69.6
+
+### Patch Changes
+
+- @procedures/browser@0.69.6
+  - @procedures/client@0.69.6
+  - @procedures/shell@0.69.6
+
 ## 0.69.5
 
 ### Patch Changes
