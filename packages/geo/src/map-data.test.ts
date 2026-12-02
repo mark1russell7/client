@@ -263,9 +263,10 @@ describe("the transport over the fetch of the module", () => {
     await expect(geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent }, { fetch, pace: testPace() })).rejects.toThrow(/Overpass API gave no answer/);
   });
 
-  it("refuses a fetch with no text()", async () => {
+  it("reads the body of a fetch with no text() through json()", async () => {
+    // A FetchJson has only json(): the transport reads the body as JSON text. An empty object is not an Overpass answer
     const jsonOnly: GeoFetch = async (): Promise<GeoFetchResponse> => ({ ok: true, status: 200, json: async () => ({}) });
-    await expect(geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent }, { fetch: jsonOnly, pace: testPace() })).rejects.toThrow(/no text\(\)/);
+    await expect(geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent }, { fetch: jsonOnly, pace: testPace() })).rejects.toThrow(/not an Overpass answer/);
   });
 
   it("gives one pace for the process, on the real clock", () => {
