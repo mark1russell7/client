@@ -1,5 +1,14 @@
 # @procedures/geo
 
+## 0.69.7
+
+### Patch Changes
+
+- 7fd7985: `parseIslandAreaCounts` and `islandAreaCountsUrl` read table 1 of the 2020 Census of each island area: American Samoa, Guam, the Northern Mariana Islands and the Virgin Islands. Each county of the zone-county file gets its people of April 1, 2020. The reader checks that the sum of the county rows equals the total of the area. The new source is `census.island-areas-2020`.
+- @procedures/client@0.69.7
+  - @procedures/compiler@0.69.7
+  - @procedures/json@0.69.7
+
 ## 0.69.6
 
 ### Patch Changes

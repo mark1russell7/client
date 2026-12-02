@@ -1,5 +1,11 @@
 # @procedures/better-auth
 
+## 0.69.7
+
+### Patch Changes
+
+- @procedures/client@0.69.7
+
 ## 0.69.6
 
 ### Patch Changes
