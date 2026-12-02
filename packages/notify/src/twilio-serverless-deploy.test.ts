@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TwilioCredentials, TwilioFetch } from "./twilio.js";
 import {
   TWILIO_SERVERLESS_API,
+  TWILIO_SERVERLESS_ORDER_KEY,
   TWILIO_SERVERLESS_UPLOAD_API,
   TWILIO_SERVERLESS_VERSION_KEY,
   twilioServerlessDeploy,
@@ -319,6 +320,72 @@ describe("twilioServerlessDeploy", () => {
     await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, assets: [{ ...PLAN.assets![0]!, path: "/start" }] })).rejects.toThrow("same path");
     await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, variables: { [TWILIO_SERVERLESS_VERSION_KEY]: "x" } })).rejects.toThrow("key of the version");
     await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, version: "" })).rejects.toThrow("version of the plan");
+    expect(fake.requests).toEqual([]);
+  });
+
+  it("writes the order after the deployment, and keeps a live build with a higher order (one writer)", async () => {
+    const fake = new FakeServerless();
+    const newer = { ...PLAN, version: "v2", order: 2_000 };
+    const first = await twilioServerlessDeploy(ports(fake), CREDENTIALS, newer);
+    expect(first).toMatchObject({ ok: true, changed: true });
+    expect(fake.variable(TWILIO_SERVERLESS_ORDER_KEY)).toBe("2000");
+    const before = fake.requests.length;
+    const effects = ports(fake);
+    const older = await twilioServerlessDeploy(effects, CREDENTIALS, { ...PLAN, variables: { ...PLAN.variables, TOKEN: "made-up-token-0001" }, order: 1_999 });
+    expect(older).toEqual({ ...first, changed: false, newer: 2_000 });
+    // The older deploy reads the service, the environments and the variables. It writes nothing.
+    expect(fake.requests.slice(before).map((line) => line.split(" ")[0])).toEqual(["GET", "GET", "GET"]);
+    expect([fake.variable("TOKEN"), fake.variable(TWILIO_SERVERLESS_VERSION_KEY)]).toEqual([SECRET_VALUE, "v2"]);
+    expect(fake.builds).toHaveLength(1);
+    expect(fake.deployments).toHaveLength(1);
+    expect(effects.lines.join("\n")).toContain("order 2000 is higher than the order 1999");
+  });
+
+  it("deploys a plan with the same or a higher order, and writes the higher order", async () => {
+    const fake = new FakeServerless();
+    await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: 5 });
+    const same = await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, variables: { ...PLAN.variables, TOKEN: "made-up-token-0001" }, order: 5 });
+    expect(same).toMatchObject({ ok: true, changed: true });
+    expect(same).not.toHaveProperty("newer");
+    const higher = await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, version: "v2", order: 6 });
+    expect(higher).toMatchObject({ ok: true, changed: true, buildSid: fake.builds[1]!.sid });
+    expect(fake.variable(TWILIO_SERVERLESS_ORDER_KEY)).toBe("6");
+    expect(fake.variables.filter((row) => row["key"] === TWILIO_SERVERLESS_ORDER_KEY)).toHaveLength(1);
+  });
+
+  it("writes a missing order with no deployment when the environment already has the version", async () => {
+    const fake = new FakeServerless();
+    await twilioServerlessDeploy(ports(fake), CREDENTIALS, PLAN);
+    const result = await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: 7, orderKey: "MADE_UP_ORDER" });
+    expect(result).toMatchObject({ ok: true, changed: false });
+    expect(fake.variable("MADE_UP_ORDER")).toBe("7");
+    expect(fake.variable(TWILIO_SERVERLESS_ORDER_KEY)).toBeUndefined();
+    expect(fake.deployments).toHaveLength(1);
+  });
+
+  it("deploys over a live order that is not a whole number, and over a higher order with no live build", async () => {
+    const fake = new FakeServerless();
+    await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, variables: { ...PLAN.variables, OTHER: "x" } });
+    const row = fake.variables.find((found) => found["key"] === "OTHER")!;
+    row["key"] = TWILIO_SERVERLESS_ORDER_KEY;
+    row["value"] = "not-a-number";
+    const result = await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, version: "v2", order: 1 });
+    expect(result).toMatchObject({ ok: true, changed: true });
+    expect(fake.variable(TWILIO_SERVERLESS_ORDER_KEY)).toBe("1");
+    fake.environments[0]!["build_sid"] = null;
+    row["value"] = "99";
+    const unbuilt = await twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, version: "v3", order: 1 });
+    expect(unbuilt).toMatchObject({ ok: true, changed: true });
+    expect(unbuilt).not.toHaveProperty("newer");
+  });
+
+  it("throws for an order that breaks a rule", async () => {
+    const fake = new FakeServerless();
+    await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: -1 })).rejects.toThrow("whole number");
+    await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: 1.5 })).rejects.toThrow("whole number");
+    await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: 1, orderKey: TWILIO_SERVERLESS_VERSION_KEY })).rejects.toThrow("key of the version");
+    await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: 1, variables: { [TWILIO_SERVERLESS_ORDER_KEY]: "x" } })).rejects.toThrow("key of the order");
+    await expect(twilioServerlessDeploy(ports(fake), CREDENTIALS, { ...PLAN, order: 1, orderKey: "" })).rejects.toThrow();
     expect(fake.requests).toEqual([]);
   });
 
