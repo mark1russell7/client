@@ -60,6 +60,7 @@ TWILIO_RING_MAX_MS: dist/twilio.d.ts#TWILIO_RING_MAX_MS
 TWILIO_SERVERLESS_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_API
 TWILIO_SERVERLESS_BUILD_POLL: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_BUILD_POLL
 TWILIO_SERVERLESS_LIMITS: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_LIMITS
+TWILIO_SERVERLESS_ORDER_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
 TWILIO_SERVERLESS_UPLOAD_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
 TWILIO_SERVERLESS_VERSION_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_VERSION_KEY
 TWILIO_VALIDITY_MAX_MS: dist/twilio.d.ts#TWILIO_VALIDITY_MAX_MS
@@ -317,6 +318,7 @@ twilioUsageRecordsRequest: dist/twilio.d.ts#twilioUsageRecordsRequest
 TWILIO_SERVERLESS_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_API
 TWILIO_SERVERLESS_BUILD_POLL: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_BUILD_POLL
 TWILIO_SERVERLESS_LIMITS: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_LIMITS
+TWILIO_SERVERLESS_ORDER_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
 TWILIO_SERVERLESS_UPLOAD_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
 TWILIO_SERVERLESS_VERSION_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_VERSION_KEY
 TwilioServerlessBuild: dist/twilio-serverless.d.ts#TwilioServerlessBuild
@@ -993,6 +995,9 @@ export declare const TWILIO_SERVERLESS_LIMITS: {
     readonly pageSize: 1000;
 };
 
+### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
+export declare const TWILIO_SERVERLESS_ORDER_KEY = "DEPLOY_ORDER";
+
 ### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
 export declare const TWILIO_SERVERLESS_UPLOAD_API = "https://serverless-upload.twilio.com/v1";
 
@@ -1053,6 +1058,8 @@ export interface TwilioServerlessDeployPlan {
     readonly variables?: Readonly<Record<string, string>> | undefined;
     readonly version: string;
     readonly versionKey?: string | undefined;
+    readonly order?: number | undefined;
+    readonly orderKey?: string | undefined;
 }
 
 ### dist/twilio-serverless.d.ts#TwilioServerlessDeployPorts
@@ -1073,6 +1080,7 @@ export type TwilioServerlessDeployResult = {
     readonly environmentSid: string;
     readonly domainName: string;
     readonly buildSid: string;
+    readonly newer?: number | undefined;
 } | {
     readonly ok: false;
     readonly stage: TwilioServerlessDeployStage;
