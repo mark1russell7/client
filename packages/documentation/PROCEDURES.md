@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 652 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 654 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -23,7 +23,7 @@
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
 - [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 84 procedure(s)
+- [`geo.*`](#geo) — 86 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -308,6 +308,8 @@
 | `geo.areaSquareMeters` | This function gives the area of a Polygon or a MultiPolygon on an ellipsoid, in square metres. An edge is a straight line in longitude and latitude, as RFC 7946 tells. The direction of a ring does not change the result. |
 | `geo.bboxCenter` | This function gives the middle of a box. Its latitude is the middle of the latitudes of the box. Its longitude is the middle of the arc of longitudes from the west to the east. For a box that crosses the antimeridian, the middle is on the arc across the antimeridian. |
 | `geo.bboxContains` | This function gives `true` when the closed box has the point. A box that reaches a pole has the pole for each longitude. |
+| `geo.bboxGrowKm` | This function gives the smallest box that has each point within a great-circle distance of the box. The distance is in kilometres. `bboxGrowMeters` gives the rules. |
+| `geo.bboxGrowMeters` | This function gives the smallest box that has each point within a great-circle distance of the box. The distance is in metres. |
 | `geo.bboxIntersects` | This function gives `true` when the two closed boxes have a common point. Two boxes that touch on an edge have a common point. Two boxes that reach the same pole have the pole. |
 | `geo.bboxOfGeoJson` | This function gives the smallest bounding box of a GeoJSON object. It reads the coordinates, not the member `bbox`. |
 | `geo.bboxOfPoints` | This function gives the smallest bounding box of the points. A box crosses the antimeridian when that makes it narrower. For an empty array, the result is `undefined`. |

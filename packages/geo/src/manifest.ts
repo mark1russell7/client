@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/geo 0.5.27, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/geo 0.5.28, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/geo",
-  "version": "0.5.27",
+  "version": "0.5.28",
   "entry": ".",
   "namespace": [
     "geo"
@@ -2560,6 +2560,88 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bboxGrowKm",
+      "path": [
+        "geo",
+        "bboxGrowKm"
+      ],
+      "description": "This function gives the smallest box that has each point within a great-circle distance of the box. The distance is in kilometres. `bboxGrowMeters` gives the rules.",
+      "params": [
+        "box",
+        "distance",
+        "radiusKm"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "box": {
+            "$ref": "#/$defs/BBox"
+          },
+          "distance": {
+            "type": "number",
+            "description": "The distance in kilometres, 0 or more."
+          },
+          "radiusKm": {
+            "type": "number",
+            "description": "The radius of the sphere, more than 0. The default is `EARTH_MEAN_RADIUS_KM`."
+          }
+        },
+        "required": [
+          "box",
+          "distance"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BBox"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bboxGrowMeters",
+      "path": [
+        "geo",
+        "bboxGrowMeters"
+      ],
+      "description": "This function gives the smallest box that has each point within a great-circle distance of the box. The distance is in metres.",
+      "params": [
+        "box",
+        "distance",
+        "radiusMeters"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "box": {
+            "$ref": "#/$defs/BBox"
+          },
+          "distance": {
+            "type": "number",
+            "description": "The distance in metres, 0 or more."
+          },
+          "radiusMeters": {
+            "type": "number",
+            "description": "The radius of the sphere, more than 0. The default is `EARTH_MEAN_RADIUS_METERS`."
+          }
+        },
+        "required": [
+          "box",
+          "distance"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BBox"
       },
       "effects": {
         "reads": [],
