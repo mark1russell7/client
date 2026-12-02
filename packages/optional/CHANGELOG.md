@@ -1,5 +1,13 @@
 # @procedures/optional
 
+## 0.69.7
+
+### Patch Changes
+
+- 20475b6: An automated dependency update changes the shipped files, so this PATCH ships them.
+- @procedures/client@0.69.7
+  - @procedures/compiler@0.69.7
+
 ## 0.69.6
 
 ### Patch Changes
