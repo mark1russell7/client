@@ -212,7 +212,10 @@ async function follower(host: Host, seen: Seen, family: IdFamily, row: RowCount,
   };
 }
 
-/** This function reads a cursor until `done`, and then reads one more time. */
+/**
+ * This function takes the first version of a cursor. It gives the loop that reads the cursor until `done`, and then reads one
+ * more time. The first read counts no write, so the writes start after it ends. Else a write in its list is a lost write.
+ */
 async function poller(
   host: Host,
   seen: Seen,
@@ -222,20 +225,22 @@ async function poller(
   row: RowCount,
   count: HoldCount,
   isDone: () => boolean,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const first = await host.changes();
   for (const { id, value } of first.changed) seen.last.set(id, value.v);
   let cursor = first.version;
-  for (;;) {
-    const lastRead = isDone();
-    noteRead(row, count);
-    const changes = await host.changes(cursor);
-    seen.trace.push(`read ${cursor}>${changes.version}${changes.full ? " full" : ""}:${changes.changed.map(({ id }) => id).join(",")}`);
-    applyRead(seen, family, changes);
-    cursor = changes.version;
-    if (lastRead) return;
-    await wait(draw.pick(POLL_SIZES));
-  }
+  return async () => {
+    for (;;) {
+      const lastRead = isDone();
+      noteRead(row, count);
+      const changes = await host.changes(cursor);
+      seen.trace.push(`read ${cursor}>${changes.version}${changes.full ? " full" : ""}:${changes.changed.map(({ id }) => id).join(",")}`);
+      applyRead(seen, family, changes);
+      cursor = changes.version;
+      if (lastRead) return;
+      await wait(draw.pick(POLL_SIZES));
+    }
+  };
 }
 
 /** This function sends the writes of one writer. A half of the writes do not wait for the write before them. */
@@ -270,11 +275,16 @@ interface Schedule {
   readonly family: IdFamily;
   readonly writes: number;
   readonly count: HoldCount;
+  /**
+   * True for the fault of the harness of 12-02: the writes start before the first read of each poller ends. On MongoDB the
+   * first read of the last poller then listed the first write one time in 80 runs, and the row told a lost write.
+   */
+  readonly lateFirstRead?: boolean;
 }
 
 /** This function starts one schedule and adds what each subscriber lost or saw twice to the row. */
 async function race(schedule: Schedule, row: RowCount): Promise<void> {
-  const { seed, hosts, wait, family, writes, count } = schedule;
+  const { seed, hosts, wait, family, writes, count, lateFirstRead = false } = schedule;
   const draw = random(seed);
   if (family === "rewrite") {
     // Each id exists before the race: two first writes of one id are a race of the upsert, not of a cursor
@@ -282,12 +292,15 @@ async function race(schedule: Schedule, row: RowCount): Promise<void> {
   }
   let done = false;
   const seens: Seen[] = [];
-  const started: Array<Promise<void>> = [];
+  const firsts: Array<Promise<() => Promise<void>>> = [];
   const drains: Array<() => Promise<void>> = [];
   for (const [index, host] of hosts.entries()) {
     const polled = new Seen();
     seens.push(polled);
-    started.push(poller(host, polled, family, draw.fork(`poll${index}`), wait, row, count, () => done));
+    const first = poller(host, polled, family, draw.fork(`poll${index}`), wait, row, count, () => done);
+    // The first read of each poller ends before the writes start, so each write comes after the first version
+    if (!lateFirstRead) await first;
+    firsts.push(first);
     // A follower gets its ids from the events, so it has no value to compare with the store
     if (family === "new") {
       const followed = new Seen();
@@ -295,6 +308,7 @@ async function race(schedule: Schedule, row: RowCount): Promise<void> {
       drains.push(await follower(host, followed, family, row, count));
     }
   }
+  const started = firsts.map(async (first) => (await first)());
   const sent = await Promise.all(hosts.map((host, index) => writer(host, index, writes, family, draw.fork(`write${index}`), wait)));
   done = true;
   await Promise.all(started);
@@ -396,6 +410,10 @@ const turns: Wait = async (size) => {
 const MEMORY_SCHEDULES = 200;
 const MEMORY_HOSTS = 2;
 const MEMORY_WRITES = 12;
+/** The schedules of the rows of a slow first read. */
+const SLOW_FIRST_SCHEDULES = 20;
+/** The turns that the first read of a poller waits in those rows: more than the first write of a writer takes. */
+const SLOW_FIRST_TURNS = 20;
 
 describe("the race of a change cursor and a write in flight, on memory (CLI-102)", () => {
   const EXPECTED_WRITES = MEMORY_SCHEDULES * MEMORY_HOSTS * MEMORY_WRITES;
@@ -435,6 +453,44 @@ describe("the race of a change cursor and a write in flight, on memory (CLI-102)
     }
     printRow(`memory storage ${family}`, row);
     expectClean(row, MEMORY_SCHEDULES, EXPECTED_WRITES);
+  });
+
+  // On 12-02 the row transaction-new on MongoDB told one lost write: the first write, at the poller of the last host. The first
+  // read of a poller counts no write, and the writes started before it ended, so the write was in its list.
+  it.each([
+    { name: "the writes start after each first read, so a slow first read loses no write", lateFirstRead: false },
+    { name: "with the start of 12-02, the same schedules lose a write", lateFirstRead: true },
+  ])("a slow first read of a poller: $name", async ({ lateFirstRead }) => {
+    const row = newRow();
+    for (let n = 0; n < SLOW_FIRST_SCHEDULES; n += 1) {
+      const seed = `memory-slow-first-${n}`;
+      const count: HoldCount = { held: 0, readsDuringHold: 0 };
+      const store = new InMemoryStorage<Item>();
+      const hosts = Array.from({ length: MEMORY_HOSTS }, () => {
+        // The first call of a host is the first read of its poller. Only that call is slow.
+        let slow = true;
+        const view: RaceStorage = {
+          set: (id, value) => store.set(id, value),
+          getChangesSince: async (since) => {
+            if (slow) {
+              slow = false;
+              await turns(SLOW_FIRST_TURNS);
+            }
+            return store.getChangesSince(since);
+          },
+        };
+        return new Host(view);
+      });
+      await race({ seed, hosts, wait: turns, family: "new", writes: MEMORY_WRITES, count, lateFirstRead }, row);
+    }
+    printRow(`memory slow first read${lateFirstRead ? " late" : ""}`, row);
+    if (lateFirstRead) {
+      expect(row.lost.length).toBeGreaterThan(0);
+      return;
+    }
+    expect(row.lost).toEqual([]);
+    expect(row.twice).toEqual([]);
+    expect(row.writes).toBe(SLOW_FIRST_SCHEDULES * MEMORY_HOSTS * MEMORY_WRITES);
   });
 
   it("one seed gives one result, so a failure replays from its seed", async () => {
