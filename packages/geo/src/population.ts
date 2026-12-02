@@ -496,22 +496,23 @@ export function islandAreaCountsUrl(area: IslandArea): string {
 export function parseIslandAreaCounts(text: string, area: IslandArea): CountyPeople[] {
   const table = ISLAND_TABLES[area];
   const lines = parseCsv(text);
-  const at = lines.findIndex((line) => line[0]?.trim() === "Geographic area");
-  const column = at < 0 ? -1 : (lines[at] ?? []).findIndex((name) => name.trim() === String(ISLAND_COUNT_YEAR));
+  const at = lines.findIndex((line) => cell(line, 0).trim() === "Geographic area");
+  const column = lines[at]?.findIndex((name) => name.trim() === String(ISLAND_COUNT_YEAR)) ?? -1;
   if (column < 0) throw new Error(`The text is not table 1 of the 2020 Census of ${table.state}: it has no header row with the column 2020`);
   const counted = (line: readonly string[]): number => {
-    const value = (line[column] ?? "").trim().replaceAll(",", "");
+    const value = cell(line, column).trim().replaceAll(",", "");
     const count = Number(value);
-    if (!/^\d+$/.test(value) || !Number.isSafeInteger(count)) throw new Error(`The row ${line[0] ?? ""} of the 2020 Census of ${table.state} has a bad count`);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(count)) throw new Error(`The row ${cell(line, 0)} of the 2020 Census of ${table.state} has a bad count`);
     return count;
   };
-  const named = lines.slice(at + 1).filter((line) => (line[0] ?? "").trim() !== "" && (line[column] ?? "").trim() !== "");
+  const named = lines.slice(at + 1).filter((line) => cell(line, 0).trim() !== "" && cell(line, column).trim() !== "");
   const total = named[0];
   if (total === undefined) throw new Error(`The 2020 Census of ${table.state} has no total row`);
   const rows: CountyPeople[] = Object.entries(table.counties).map(([name, fips]) => {
-    const found = named.filter((line) => line[0]?.trim() === name);
-    if (found.length !== 1) throw new Error(`The 2020 Census of ${table.state} has ${found.length} rows ${name}, not 1`);
-    return { fips, name, state: table.state, people: counted(found[0] ?? []), year: ISLAND_COUNT_YEAR, sources: ["census.island-areas-2020"] };
+    const found = named.filter((line) => cell(line, 0).trim() === name);
+    const only = found.length === 1 ? found[0] : undefined;
+    if (only === undefined) throw new Error(`The 2020 Census of ${table.state} has ${found.length} rows ${name}, not 1`);
+    return { fips, name, state: table.state, people: counted(only), year: ISLAND_COUNT_YEAR, sources: ["census.island-areas-2020"] };
   });
   const sum = rows.reduce((all, row) => all + row.people, 0);
   if (sum !== counted(total)) throw new Error(`The county rows of the 2020 Census of ${table.state} add to ${sum}, not to the total ${counted(total)}`);
