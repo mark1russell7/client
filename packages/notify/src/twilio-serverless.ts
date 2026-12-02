@@ -742,6 +742,9 @@ export function extractTwilioServerlessDeployment(response: TwilioResponse): Twi
 /** The default name of the variable that holds the version of the last deployment. */
 export const TWILIO_SERVERLESS_VERSION_KEY = "DEPLOY_VERSION";
 
+/** The default name of the variable that holds the order of the last deployment. */
+export const TWILIO_SERVERLESS_ORDER_KEY = "DEPLOY_ORDER";
+
 /** The most pages that the deploy reads of one list. */
 const MAX_PAGES = 100;
 
@@ -766,6 +769,14 @@ export interface TwilioServerlessDeployPlan {
   readonly version: string;
   /** The variable that holds the version. The default is `TWILIO_SERVERLESS_VERSION_KEY`. */
   readonly versionKey?: string | undefined;
+  /**
+   * The order of the plan: a whole number that is higher for newer code, for example the commit time in seconds.
+   * When two writers deploy to one environment, the deploy keeps a live build with a higher order. Then it
+   * changes nothing and gives the live order in `newer`. Without an order, the deploy does not compare.
+   */
+  readonly order?: number | undefined;
+  /** The variable that holds the order. The default is `TWILIO_SERVERLESS_ORDER_KEY`. */
+  readonly orderKey?: string | undefined;
 }
 
 /** The effects of a deploy. A test gives fakes. */
@@ -797,6 +808,8 @@ export type TwilioServerlessDeployResult =
       readonly domainName: string;
       /** The build that the environment runs. */
       readonly buildSid: string;
+      /** The order of the live build, when it is higher than the order of the plan. Then the deploy changed nothing. */
+      readonly newer?: number | undefined;
     }
   | {
       readonly ok: false;
@@ -818,13 +831,24 @@ class DeployStop extends Error {
 }
 
 /** This function throws an error when the plan breaks a rule. The builders check the rest of each input. */
-function assertPlan(plan: TwilioServerlessDeployPlan, versionKey: string): void {
+function assertPlan(plan: TwilioServerlessDeployPlan, versionKey: string, orderKey: string): void {
   if (plan.functions.length === 0) throw new Error("The plan has no function.");
   const paths = [...plan.functions, ...(plan.assets ?? [])].map((file) => file.path);
   if (new Set(paths).size !== paths.length) throw new Error("Two files of the plan have the same path.");
   named(plan.version, TWILIO_SERVERLESS_LIMITS.variableValueBytes, "version of the plan");
   named(versionKey, TWILIO_SERVERLESS_LIMITS.variableKey, "key of the version");
   if (Object.keys(plan.variables ?? {}).includes(versionKey)) throw new Error(`The variables of the plan have the key of the version, ${versionKey}.`);
+  if (plan.order === undefined) return;
+  if (!Number.isSafeInteger(plan.order) || plan.order < 0) throw new Error("The order of the plan is not a whole number of 0 or more.");
+  named(orderKey, TWILIO_SERVERLESS_LIMITS.variableKey, "key of the order");
+  if (orderKey === versionKey) throw new Error("The key of the order is the key of the version.");
+  if (Object.keys(plan.variables ?? {}).includes(orderKey)) throw new Error(`The variables of the plan have the key of the order, ${orderKey}.`);
+}
+
+/** This function reads the order in the value of a variable. It gives undefined for a value that is not a whole number. */
+function orderOf(value: string | undefined): number | undefined {
+  if (value === undefined || !/^[0-9]{1,15}$/u.test(value)) return undefined;
+  return Number(value);
 }
 
 /**
@@ -836,7 +860,10 @@ function assertPlan(plan: TwilioServerlessDeployPlan, versionKey: string): void 
  * 3. It makes or changes each variable of the plan.
  * 4. When the environment does not have the version, it uploads each file, it starts a build and polls it.
  * 5. It deploys the build. A change of a variable alone deploys the build that the environment has.
- * 6. Then it writes the version to the variable `versionKey`.
+ * 6. Then it writes the version to the variable `versionKey`, and the order to the variable `orderKey`.
+ *
+ * When the plan has an order and the live build has a higher order, the deploy stops after step 2. It writes
+ * no variable and no file, and it gives the live order in `newer`. So older code does not replace newer code.
  *
  * Each step can go again, so a caller starts the deploy again after a failure. The function throws an
  * error only for a plan that breaks a rule.
@@ -847,7 +874,8 @@ export async function twilioServerlessDeploy(
   plan: TwilioServerlessDeployPlan,
 ): Promise<TwilioServerlessDeployResult> {
   const versionKey = plan.versionKey ?? TWILIO_SERVERLESS_VERSION_KEY;
-  assertPlan(plan, versionKey);
+  const orderKey = plan.orderKey ?? TWILIO_SERVERLESS_ORDER_KEY;
+  assertPlan(plan, versionKey, orderKey);
   const log = ports.log ?? (() => undefined);
   const options = { timeoutMs: ports.timeoutMs ?? 30_000, signal: ports.signal };
   const call = async <Result>(stage: TwilioServerlessDeployStage, request: TwilioRequest, extract: (response: TwilioResponse) => Result | TwilioFailure): Promise<Result> => {
@@ -878,6 +906,21 @@ export async function twilioServerlessDeploy(
     const environmentSid = environment.sid;
     const variables = await all("variables", twilioServerlessVariableListRequest(credentials, service.sid, environmentSid, { pageSize: 50 }), extractTwilioServerlessVariables);
     const byKey = new Map(variables.map((variable) => [variable.key, variable]));
+    const current = environment.buildSid;
+    const done = { serviceSid: service.sid, environmentSid, domainName: environment.domainName };
+    const liveOrder = orderOf(byKey.get(orderKey)?.value);
+    if (plan.order !== undefined && liveOrder !== undefined && liveOrder > plan.order && current !== undefined) {
+      log(`The deploy kept the live build ${current}: its order ${liveOrder} is higher than the order ${plan.order} of the plan.`);
+      return { ok: true, changed: false, ...done, buildSid: current, newer: liveOrder };
+    }
+    const writeOrder = async (): Promise<void> => {
+      if (plan.order === undefined || liveOrder === plan.order) return;
+      const value = String(plan.order);
+      const found = byKey.get(orderKey);
+      if (found === undefined) await call("version", twilioServerlessVariableRequest(credentials, service.sid, environmentSid, { key: orderKey, value }), extractTwilioServerlessVariable);
+      else await call("version", twilioServerlessVariableUpdateRequest(credentials, service.sid, environmentSid, found.sid, value), extractTwilioServerlessVariable);
+      log(`The deploy wrote the order ${value}.`);
+    };
     let changedVariables = 0;
     for (const [key, value] of Object.entries(plan.variables ?? {})) {
       const found = byKey.get(key);
@@ -887,10 +930,11 @@ export async function twilioServerlessDeploy(
       log(`The deploy wrote the variable ${key}.`);
       changedVariables += 1;
     }
-    const current = environment.buildSid;
     const same = current !== undefined && byKey.get(versionKey)?.value === plan.version;
-    const done = { serviceSid: service.sid, environmentSid, domainName: environment.domainName };
-    if (same && changedVariables === 0) return { ok: true, changed: false, ...done, buildSid: current };
+    if (same && changedVariables === 0) {
+      await writeOrder();
+      return { ok: true, changed: false, ...done, buildSid: current };
+    }
 
     const buildSid = same ? current : await buildOf(ports, credentials, plan, service.sid, call, all, log);
     await call("deployment", twilioServerlessDeploymentRequest(credentials, service.sid, environmentSid, buildSid), extractTwilioServerlessDeployment);
@@ -900,6 +944,7 @@ export async function twilioServerlessDeploy(
       if (found === undefined) await call("version", twilioServerlessVariableRequest(credentials, service.sid, environmentSid, { key: versionKey, value: plan.version }), extractTwilioServerlessVariable);
       else await call("version", twilioServerlessVariableUpdateRequest(credentials, service.sid, environmentSid, found.sid, plan.version), extractTwilioServerlessVariable);
     }
+    await writeOrder();
     return { ok: true, changed: true, ...done, buildSid };
   } catch (error) {
     if (error instanceof DeployStop) return error.result;
