@@ -1,5 +1,12 @@
 # @procedures/docker
 
+## 0.69.8
+
+### Patch Changes
+
+- @procedures/client@0.69.8
+  - @procedures/shell@0.69.8
+
 ## 0.69.7
 
 ### Patch Changes
