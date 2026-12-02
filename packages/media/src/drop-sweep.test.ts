@@ -162,7 +162,9 @@ describe("the hook before", () => {
     };
     const registry = createRegistry(createMediaModule({ store, before }));
     const document = documentWith(bytesOf(40, 11));
-    await expect(outputValue(await invokePath(["media", "put"], { name: "x", document }, { registry }), ["media", "put"])).rejects.toThrow(/refuses this caller/);
+    // The throw of the hook ends the call: the promise of the call rejects, so the store gets nothing.
+    const refused = (async () => outputValue(await invokePath(["media", "put"], { name: "x", document }, { registry }), ["media", "put"]))();
+    await expect(refused).rejects.toThrow(/refuses this caller/);
     expect(await names(blobs, "media/")).toEqual([]);
     const output = await outputValue(await invokePath<{ token: string }>(["media", "put"], { name: "x", document }, { registry, metadata: { user: "allowed" } }), ["media", "put"]);
     await outputValue(await invokePath(["media", "status"], { name: "x", token: output.token }, { registry }), ["media", "status"]);
