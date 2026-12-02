@@ -89,8 +89,10 @@ export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false): FetchLike {
       redirect: init.redirect,
       ...(post ? { method: "POST" as const, ...(init.body !== undefined ? { body: init.body } : {}) } : {}),
     });
-    const text = response.text;
-    if (typeof text !== "function") throw new ApiError("The fetch of the module gives no text(): give the global fetch or createHostFetch() of @procedures/http");
+    // A `FetchJson` has only json(): the transport then reads the body as JSON text, as `geo.geocode` and `geo.route` did before the pace
+    const json = response.json;
+    const text: () => Promise<string> =
+      typeof response.text === "function" ? response.text : async () => JSON.stringify(await json.call(response)) ?? "";
     const arrayBuffer = response.arrayBuffer;
     return {
       status: response.status,

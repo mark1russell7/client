@@ -12,17 +12,19 @@
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import * as z from "zod";
 import type { Pace } from "polite-crawler/api";
-import { drivingRoute, geocode, type GeocodeResult } from "./geo.js";
+import type { GeocodeResult } from "./geo.js";
 import { geoPace, type GeoFetch } from "./polite.js";
 import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
+import { geoGeocode } from "./procedures/geo/geocode.js";
 import { geoGeohash } from "./procedures/geo/geohash.js";
 import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
 import { geoPlaces } from "./procedures/geo/places.js";
+import { geoRoute } from "./procedures/geo/route.js";
 import { geoTable } from "./procedures/geo/table.js";
 import { geoTrip } from "./procedures/geo/trip.js";
 import {
@@ -82,13 +84,13 @@ export interface GeoProceduresOptions {
   /**
    * The function that sends the requests of the procedures that use the network. The default is
    * the global `fetch`. A Node host gives `createHostFetch()` of `@procedures/http`. A
-   * `FetchJson` is sufficient for `geo.geocode` and `geo.route`. The map data procedures also read
-   * `text()` and the headers.
+   * `FetchJson` is sufficient for `geo.geocode` and `geo.route`: the transport reads the body with
+   * `json()` when the response has no `text()`. The map data procedures also read `text()` and the headers.
    */
   readonly fetch?: GeoFetch | undefined;
   /**
-   * The pace of the map data procedures (`geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`,
-   * `geo.addressPoint`, `geo.solarAtPoint`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
+   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -122,7 +124,7 @@ const GeocodeOutputSchema = z.object({
   result: z.object({ lat: z.number(), lon: z.number(), displayName: z.string() }).optional(),
 });
 
-function geocodeProcedure(fetch: GeoFetch | undefined): AnyProcedure {
+function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
   return createProcedure()
     .path(["geo", "geocode"])
     .input(GeocodeInputSchema)
@@ -134,7 +136,7 @@ function geocodeProcedure(fetch: GeoFetch | undefined): AnyProcedure {
       effects: NETWORK_READ,
     })
     .handler(async (input: GeocodeInput, ctx?: ProcedureContext): Promise<GeocodeOutput> => {
-      const result = await geocode(input.query, { ...input, signal: ctx?.signal, fetch });
+      const result = await geoGeocode(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
       return result === undefined ? { found: false } : { found: true, result };
     })
     .build();
@@ -149,6 +151,7 @@ const RouteInputSchema = z.object({
   to: point.describe("The destination"),
   baseUrl: z.url().optional().describe("Another OSRM server (default: the public demonstration server)"),
   line: z.enum(["full", "simplified"]).optional().describe("Also give the points of the route: each point of the road (full) or fewer points (simplified)"),
+  userAgent: z.string().min(3).optional().describe("The User-Agent that names your application (default: @procedures/geo). The policy of the public OSRM server asks for it."),
   timeoutMs,
 });
 type RouteInput = z.infer<typeof RouteInputSchema>;
@@ -159,7 +162,7 @@ const RouteOutputSchema = z.object({
 });
 type RouteOutput = z.infer<typeof RouteOutputSchema>;
 
-function routeProcedure(fetch: GeoFetch | undefined): AnyProcedure {
+function routeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
   return createProcedure()
     .path(["geo", "route"])
     .input(RouteInputSchema)
@@ -171,7 +174,7 @@ function routeProcedure(fetch: GeoFetch | undefined): AnyProcedure {
     })
     .handler(
       async (input: RouteInput, ctx?: ProcedureContext): Promise<RouteOutput> => {
-        const route = await drivingRoute(input.from, input.to, { baseUrl: input.baseUrl, timeoutMs: input.timeoutMs, signal: ctx?.signal, fetch, line: input.line });
+        const route = await geoRoute(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
         // The output schema has a mutable array, so the line is a copy of the readonly line of the result.
         return route.line ? { km: route.km, minutes: route.minutes, line: [...route.line] } : { km: route.km, minutes: route.minutes };
       }
@@ -342,9 +345,9 @@ function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     .build();
 }
 
-export const geoGeocodeProcedure: AnyProcedure = geocodeProcedure(undefined);
+export const geoGeocodeProcedure: AnyProcedure = geocodeProcedure(undefined, undefined);
 
-export const geoRouteProcedure: AnyProcedure = routeProcedure(undefined);
+export const geoRouteProcedure: AnyProcedure = routeProcedure(undefined, undefined);
 
 export const geoOsmFeaturesProcedure: AnyProcedure = osmFeaturesProcedure(undefined, undefined);
 
@@ -427,8 +430,8 @@ export const geoProcedures: AnyProcedure[] = [
 export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProcedure[] {
   if (options.fetch === undefined && options.pace === undefined) return geoProcedures;
   return [
-    geocodeProcedure(options.fetch),
-    routeProcedure(options.fetch),
+    geocodeProcedure(options.fetch, options.pace),
+    routeProcedure(options.fetch, options.pace),
     osmFeaturesProcedure(options.fetch, options.pace),
     arcgisFeaturesProcedure(options.fetch, options.pace),
     ogcFeaturesProcedure(options.fetch, options.pace),

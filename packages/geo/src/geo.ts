@@ -66,9 +66,77 @@ export async function getJson(
   return response.json();
 }
 
+/** The options of a search of Nominatim. */
+export interface NominatimSearchOptions {
+  /** Find only in these countries (ISO 3166-1 codes, for example `us,ca`). */
+  readonly countryCodes?: string | undefined;
+  /** Another Nominatim server. The default is `NOMINATIM_URL`. */
+  readonly baseUrl?: string | undefined;
+}
+
+/** This function gives the URL of a search of Nominatim for the first place of a query. It uses no network. */
+export function nominatimSearchUrl(query: string, options: NominatimSearchOptions = {}): string {
+  const params = new URLSearchParams({ format: "jsonv2", limit: "1", q: query });
+  if (options.countryCodes !== undefined) params.set("countrycodes", options.countryCodes);
+  return `${options.baseUrl ?? NOMINATIM_URL}/search?${params.toString()}`;
+}
+
+/**
+ * This function reads the first place of an answer of a Nominatim search, or gives `undefined` when the answer has no
+ * place with a valid point. A place with no name gets the query as its name. It uses no network.
+ */
+export function nominatimFirst(rows: unknown, query: string): GeocodeResult | undefined {
+  const first = Array.isArray(rows) ? (rows[0] as { lat?: unknown; lon?: unknown; display_name?: unknown } | undefined) : undefined;
+  if (first === undefined || first === null || typeof first !== "object") return undefined;
+  const lat = Number(first.lat);
+  const lon = Number(first.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
+  return { lat, lon, displayName: typeof first.display_name === "string" ? first.display_name : query };
+}
+
+/** The options of a route of OSRM. */
+export interface OsrmRouteOptions {
+  /** Another OSRM server. The default is `OSRM_URL`. */
+  readonly baseUrl?: string | undefined;
+  /** Also give the points of the route. */
+  readonly line?: RouteLine | undefined;
+}
+
+/** This function gives the URL of the drive from one point to another, on the route service of OSRM. It uses no network. */
+export function osrmRouteUrl(from: Point, to: Point, options: OsrmRouteOptions = {}): string {
+  const overview = options.line === undefined ? "overview=false" : `overview=${options.line}&geometries=geojson`;
+  return `${options.baseUrl ?? OSRM_URL}/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?${overview}`;
+}
+
+/**
+ * This function reads the first route of an answer of the route service of OSRM. It uses no network.
+ *
+ * @param line - The line that the request asked for. Without it, the result has no line.
+ * @throws Error when the answer has no route, or no line when the request asked for the line.
+ */
+export function osrmRouteResult(body: unknown, line?: RouteLine): RouteResult {
+  const answer = (body !== null && typeof body === "object" ? body : {}) as {
+    code?: unknown;
+    routes?: Array<{ duration?: number; distance?: number; geometry?: { coordinates?: unknown } }>;
+  };
+  const route = Array.isArray(answer.routes) ? answer.routes[0] : undefined;
+  if (answer.code !== "Ok" || typeof route?.duration !== "number" || typeof route.distance !== "number") {
+    throw new Error(`OSRM found no route (${typeof answer.code === "string" ? answer.code : "no code"})`);
+  }
+  const result = {
+    km: Math.round((route.distance / 1000) * 10) / 10,
+    minutes: Math.max(1, Math.round(route.duration / 60)),
+  };
+  if (line === undefined) return result;
+  const points = routeLine(route.geometry?.coordinates);
+  if (points === undefined) throw new Error("OSRM gave no line for the route");
+  return { ...result, line: points };
+}
+
 /**
  * This function gives the coordinates of an address or a place name, or undefined when Nominatim
- * finds nothing. A caller that geocodes many places must wait one second between calls.
+ * finds nothing. It sends the request at once, with no pace: a caller that geocodes many places must
+ * wait one second between calls. The procedure `geo.geocode` sends at the pace of the host.
  */
 export async function geocode(
   query: string,
@@ -81,23 +149,18 @@ export async function geocode(
     fetch?: FetchJson | undefined;
   }
 ): Promise<GeocodeResult | undefined> {
-  const params = new URLSearchParams({ format: "jsonv2", limit: "1", q: query });
-  if (options.countryCodes !== undefined) params.set("countrycodes", options.countryCodes);
-  const rows = (await getJson(
-    `${options.baseUrl ?? NOMINATIM_URL}/search?${params.toString()}`,
+  const rows = await getJson(
+    nominatimSearchUrl(query, options),
     { timeoutMs: options.timeoutMs, signal: options.signal, headers: { "user-agent": options.userAgent }, fetch: options.fetch },
     "Nominatim"
-  )) as Array<{ lat?: string; lon?: string; display_name?: string }>;
-  const first = Array.isArray(rows) ? rows[0] : undefined;
-  const lat = Number(first?.lat);
-  const lon = Number(first?.lon);
-  if (first === undefined || !Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
-  return { lat, lon, displayName: first.display_name ?? query };
+  );
+  return nominatimFirst(rows, query);
 }
 
 /**
  * This function gives the time and the distance of a drive from one point to another.
  * With the option `line`, it also gives the points of the route, for example to find the bridges on it.
+ * It sends the request at once, with no pace. The procedure `geo.route` sends at the pace of the host.
  */
 export async function drivingRoute(
   from: Point,
@@ -110,24 +173,8 @@ export async function drivingRoute(
     line?: RouteLine | undefined;
   }
 ): Promise<RouteResult> {
-  const overview = options.line === undefined ? "overview=false" : `overview=${options.line}&geometries=geojson`;
-  const body = (await getJson(
-    `${options.baseUrl ?? OSRM_URL}/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?${overview}`,
-    { timeoutMs: options.timeoutMs, signal: options.signal, fetch: options.fetch },
-    "OSRM"
-  )) as { code?: string; routes?: Array<{ duration?: number; distance?: number; geometry?: { coordinates?: unknown } }> };
-  const route = body.routes?.[0];
-  if (body.code !== "Ok" || route?.duration === undefined || route.distance === undefined) {
-    throw new Error(`OSRM found no route (${body.code ?? "no code"})`);
-  }
-  const result = {
-    km: Math.round((route.distance / 1000) * 10) / 10,
-    minutes: Math.max(1, Math.round(route.duration / 60)),
-  };
-  if (options.line === undefined) return result;
-  const line = routeLine(route.geometry?.coordinates);
-  if (line === undefined) throw new Error("OSRM gave no line for the route");
-  return { ...result, line };
+  const body = await getJson(osrmRouteUrl(from, to, options), { timeoutMs: options.timeoutMs, signal: options.signal, fetch: options.fetch }, "OSRM");
+  return osrmRouteResult(body, options.line);
 }
 
 /** This function reads the GeoJSON positions of a route line, or gives `undefined` when a position is not two finite numbers. */
