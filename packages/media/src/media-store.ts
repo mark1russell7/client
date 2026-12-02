@@ -137,6 +137,41 @@ export interface ReadableMediaStore extends MediaStore {
   read(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
 }
 
+/** The result of `dropDocument()`. */
+export interface MediaDropResult {
+  readonly name: string;
+  /** The ids of the files whose upload of the owner the store dropped: the files that the document waited for. */
+  readonly dropped: readonly string[];
+}
+
+/** The result of `sweep()`. */
+export interface MediaSweepResult {
+  /** The count of the uploads that the store dropped. */
+  readonly uploads: number;
+  /** The count of the parts of files that the store dropped, also the parts that a crash left with no upload. */
+  readonly parts: number;
+  /** The count of the uploads with no time, from an earlier version of the store. The sweep gave each one the current time. */
+  readonly stamped: number;
+}
+
+/**
+ * A media store that drops a document and old uploads. The store of the entry `./store` is one.
+ *
+ * A drop does not remove the bytes of a complete file: a file is content-addressed, so other documents can name it.
+ */
+export interface ManagedMediaStore extends ReadableMediaStore {
+  /**
+   * This method removes the document of the name, and the uploads of its owner for the files that the document waits
+   * for. A document with an owner needs its token.
+   */
+  dropDocument(name: string, token?: string): Promise<MediaDropResult>;
+  /**
+   * This method removes each upload that received no write for `olderThanMs` milliseconds or more, with its parts.
+   * Then the store waits for no bytes of that file. A client puts its document again to resume.
+   */
+  sweep(olderThanMs: number): Promise<MediaSweepResult>;
+}
+
 /** The kinds of the faults of a media store. */
 export type MediaStoreErrorCode =
   /**

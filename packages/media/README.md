@@ -84,6 +84,27 @@ The owner token binds each upload to its owner. A name of a document is not a se
 - `media.read` needs no token. The host guards `media.read`, for example with the access rules of its documents.
 - A document of an earlier version has no owner. It takes calls with no token until its next put, which gives it an owner.
 
+## The rules of a host, and old uploads
+
+A host gives its own rules to the hook `before(ctx, call)` of `createMediaModule()`. The hook runs before each call.
+
+```ts
+const store = mediaStore(blobStore(folderBytes(folder)));
+createMediaModule({
+  store,
+  before(ctx, call) {
+    if (call.procedure === "put" && !mayUpload(ctx.metadata)) throw new Error("This caller cannot upload");
+  },
+});
+```
+
+- `ctx` is the context of the call: its metadata (the caller) and its path. `call` has the procedure and its input.
+- A throw refuses the call. The store changes nothing.
+- `dropDocument(name, token)` of the store removes a document and the uploads of its owner. The bytes of complete files stay, because other documents can name them.
+- `sweep(olderThanMs)` removes each upload with no write for that time, and the parts that a crash left. A host starts it from a loop of its service.
+- After a sweep, the store waits for no bytes of that file. The client puts its document again to resume.
+- The option `clock` of `mediaStore()` gives the clock of the time of each write. A test gives `fakeWallClock()` of `@mark1russell7/algebra/clock`.
+
 ## The upload helper of a client
 
 The entry `./upload` has `uploadMedia(call, options)`. It operates in a browser and in Node.js. `call` starts a procedure: the helper has no transport.
