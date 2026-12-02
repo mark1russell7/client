@@ -1,5 +1,22 @@
 # @procedures/bundle-mcp
 
+## 0.69.8
+
+### Patch Changes
+
+- @procedures/client@0.69.8
+  - @procedures/cue@0.69.8
+  - @procedures/dag@0.69.8
+  - @procedures/docker@0.69.8
+  - @procedures/lib@0.69.8
+  - @procedures/mongo@0.69.8
+  - @procedures/procedure@0.69.8
+  - @procedures/sqlite@0.69.8
+  - @procedures/vitest@0.69.8
+  - @procedures/compiler@0.69.8
+  - @procedures/json@0.69.8
+  - @procedures/sink@0.69.8
+
 ## 0.69.7
 
 ### Patch Changes

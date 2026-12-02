@@ -1,5 +1,12 @@
 # @procedures/notify
 
+## 0.69.8
+
+### Patch Changes
+
+- d85d869: `twilioServerlessDeploy` takes an optional `order` in the plan. When the live build has a higher order, the deploy changes nothing and gives the live order in `newer`. So older code does not replace newer code.
+- @procedures/client@0.69.8
+
 ## 0.69.7
 
 ### Patch Changes
