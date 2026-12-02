@@ -16,6 +16,9 @@
  * `media.want` need it for a document with an owner. A wrong or missing token gives `NOT_OWNER`, also for an unknown
  * name. `media.read` needs no token: the host guards it, for example with the access rules of its documents.
  *
+ * The option `before` gives a host its own rules. It runs before each call, with the context of the call: the caller,
+ * a quota or a size limit. A throw refuses the call.
+ *
  * Scaffold a procedure with: mark procedure new <name> --path packages/media
  */
 
@@ -25,6 +28,7 @@ import {
   PROCEDURE_REGISTRY,
   type AnyProcedure,
   type Effects,
+  type ProcedureContext,
   type ProcedureModule,
   type ProcedureRegistry,
   createProcedure,
@@ -61,8 +65,26 @@ import {
 // The host chooses the kind of the store (a folder, the S3 API), so the effects name the store as one resource.
 const READS_STORE: Effects = { reads: ["media"], writes: [], idempotent: true, destructive: false };
 
+/** A call of a procedure of this package: the last part of its path, and its input. The hook `before` gets it. */
+export type MediaCall =
+  | { readonly procedure: "put"; readonly input: MediaPutInput }
+  | { readonly procedure: "want"; readonly input: MediaWantInput }
+  | { readonly procedure: "chunk"; readonly input: MediaChunkInput }
+  | { readonly procedure: "status"; readonly input: MediaStatusInput }
+  | { readonly procedure: "read"; readonly input: MediaReadInput };
+
+/** The options of `mediaProcedures()`. */
+export interface MediaProceduresOptions {
+  /**
+   * This function runs before each call, with the context of the call and the call. A throw refuses the call, and the
+   * store changes nothing. A host checks its own rules here, for example the caller of `media.put`.
+   */
+  readonly before?: ((ctx: ProcedureContext, call: MediaCall) => void | Promise<void>) | undefined;
+}
+
 /** This function gives the procedures of this package over the store. */
-export function mediaProcedures(store: MediaStore): AnyProcedure[] {
+export function mediaProcedures(store: MediaStore, options: MediaProceduresOptions = {}): AnyProcedure[] {
+  const before = options.before;
   const mediaPutProcedure = createProcedure()
     .path(["media", "put"])
     .input(MediaPutInputSchema)
@@ -75,7 +97,10 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
       // The document replaces a document with the same name, so the procedure is destructive.
       effects: { reads: ["media"], writes: ["media"], idempotent: true, destructive: true },
     })
-    .handler(async (input: MediaPutInput): Promise<MediaPutOutput> => mediaPut(input, store))
+    .handler(async (input: MediaPutInput, ctx: ProcedureContext): Promise<MediaPutOutput> => {
+      await before?.(ctx, { procedure: "put", input });
+      return mediaPut(input, store);
+    })
     .build();
 
   const mediaWantProcedure = createProcedure()
@@ -89,7 +114,10 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
       output: "json",
       effects: READS_STORE,
     })
-    .handler(async (input: MediaWantInput): Promise<MediaWantOutput> => mediaWant(input, store))
+    .handler(async (input: MediaWantInput, ctx: ProcedureContext): Promise<MediaWantOutput> => {
+      await before?.(ctx, { procedure: "want", input });
+      return mediaWant(input, store);
+    })
     .build();
 
   const mediaChunkProcedure = createProcedure()
@@ -104,7 +132,10 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
       // A wrong SHA-256 drops all the parts of the upload of the owner, so the procedure is destructive.
       effects: { reads: ["media"], writes: ["media"], idempotent: true, destructive: true },
     })
-    .handler(async (input: MediaChunkInput): Promise<MediaChunkOutput> => mediaChunk(input, store))
+    .handler(async (input: MediaChunkInput, ctx: ProcedureContext): Promise<MediaChunkOutput> => {
+      await before?.(ctx, { procedure: "chunk", input });
+      return mediaChunk(input, store);
+    })
     .build();
 
   const mediaStatusProcedure = createProcedure()
@@ -118,7 +149,10 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
       output: "json",
       effects: READS_STORE,
     })
-    .handler(async (input: MediaStatusInput): Promise<MediaStatusOutput> => mediaStatus(input, store))
+    .handler(async (input: MediaStatusInput, ctx: ProcedureContext): Promise<MediaStatusOutput> => {
+      await before?.(ctx, { procedure: "status", input });
+      return mediaStatus(input, store);
+    })
     .build();
 
   const procedures = [mediaPutProcedure, mediaWantProcedure, mediaChunkProcedure, mediaStatusProcedure];
@@ -137,7 +171,10 @@ export function mediaProcedures(store: MediaStore): AnyProcedure[] {
       output: "json",
       effects: READS_STORE,
     })
-    .handler(async (input: MediaReadInput): Promise<MediaReadOutput> => mediaRead(input, { read }))
+    .handler(async (input: MediaReadInput, ctx: ProcedureContext): Promise<MediaReadOutput> => {
+      await before?.(ctx, { procedure: "read", input });
+      return mediaRead(input, { read });
+    })
     .build();
 
   return [...procedures, mediaReadProcedure];
@@ -149,14 +186,14 @@ export const mediaModule: ProcedureModule = defineModule("@procedures/media", []
 export default mediaModule;
 
 /** The options of `createMediaModule()`. */
-export interface MediaModuleOptions {
+export interface MediaModuleOptions extends MediaProceduresOptions {
   /** The store of the documents and of the bytes of their files. The entry `./store` makes one over a blob store. */
   readonly store: MediaStore;
 }
 
 /** This function gives the module of this package with the procedures over the store. */
 export function createMediaModule(options: MediaModuleOptions): ProcedureModule {
-  return defineModule("@procedures/media", mediaProcedures(options.store));
+  return defineModule("@procedures/media", mediaProcedures(options.store, options));
 }
 
 /**
