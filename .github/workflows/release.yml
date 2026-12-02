@@ -162,18 +162,29 @@ jobs:
             # branch changeset-release/main of the Changesets action, or release/<version> of a
             # local `pnpm changeset version`. A change of the version in a different pull request,
             # or in a push with no pull request, is an error, and the run publishes nothing.
-            # Just after a merge, GitHub can give an empty list of the pull requests of the commit.
-            # So the step reads the list up to three times, 10 seconds apart.
+            # GitHub links a commit to its pull request late. In an incident, the list of the pull
+            # requests of a commit stays empty for minutes after the merge (12-02: #864). So each
+            # attempt has two reads. The first is that list. The second reads each pull request that
+            # the commit message names (#<number>). It counts only when the merge commit of that pull
+            # request is this commit, so a number in a message gives no false release.
+            # The step tries up to 5 times, 30 seconds apart.
             from_version_pr=false
-            for attempt in 1 2 3; do
+            message=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.commit.message')
+            numbers=$(grep -oE '#[0-9]+' <<< "$message" | tr -d '#' | sort -u | head -n 5 || true)
+            for attempt in 1 2 3 4 5; do
               branches=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merged_at != null and .base.ref == "main") | .head.ref')
+              for number in $numbers; do
+                named=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq 'select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == env.GITHUB_SHA) | .head.ref' 2> /dev/null || true)
+                branches+=$'\n'"$named"
+              done
               while read -r branch; do
                 case "$branch" in
                   changeset-release/main | release/*) from_version_pr=true ;;
                 esac
               done <<< "$branches"
-              if [ "$from_version_pr" = true ] || [ "$attempt" = 3 ]; then break; fi
-              sleep 10
+              if [ "$from_version_pr" = true ] || [ "$attempt" = 5 ]; then break; fi
+              echo "Attempt $attempt: GitHub links no merged version pull request to $GITHUB_SHA yet. The step reads again in 30 seconds."
+              sleep 30
             done
             if [ "$from_version_pr" != true ]; then
               echo "::error::The version in $file changed from $old to $new at $GITHUB_SHA, but no merged version pull request (branch changeset-release/main or release/<version>) made the commit. The run publishes nothing. To publish this commit, start release.yml by hand."
