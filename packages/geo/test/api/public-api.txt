@@ -104,6 +104,7 @@ MapFeature: dist/address.d.ts#MapFeature
 NOMINATIM_URL: dist/geo.d.ts#NOMINATIM_URL
 NoUgcPeople: dist/population.d.ts#NoUgcPeople
 NoZonePeople: dist/population.d.ts#NoZonePeople
+NominatimSearchOptions: dist/geo.d.ts#NominatimSearchOptions
 OGC_RESERVED_PARAMS: dist/features.d.ts#OGC_RESERVED_PARAMS
 OSM_AREA_RULES: dist/features.d.ts#OSM_AREA_RULES
 OSM_ATTRIBUTION: dist/features.d.ts#OSM_ATTRIBUTION
@@ -124,6 +125,7 @@ OsmSelector: dist/features.d.ts#OsmSelector
 OsrmLeg: dist/osrm.d.ts#OsrmLeg
 OsrmProfile: dist/osrm.d.ts#OsrmProfile
 OsrmRequestOptions: dist/osrm.d.ts#OsrmRequestOptions
+OsrmRouteOptions: dist/geo.d.ts#OsrmRouteOptions
 OsrmSnap: dist/osrm.d.ts#OsrmSnap
 OsrmTable: dist/osrm.d.ts#OsrmTable
 OsrmTrip: dist/osrm.d.ts#OsrmTrip
@@ -223,6 +225,8 @@ isOgcItemsUrl: dist/features.d.ts#isOgcItemsUrl
 isOsmArea: dist/features.d.ts#isOsmArea
 joinRings: dist/features.d.ts#joinRings
 locateAddress: dist/address.d.ts#locateAddress
+nominatimFirst: dist/geo.d.ts#nominatimFirst
+nominatimSearchUrl: dist/geo.d.ts#nominatimSearchUrl
 normalizeStreet: dist/address.d.ts#normalizeStreet
 ogcExchange: dist/features.d.ts#ogcExchange
 ogcItemsUrl: dist/features.d.ts#ogcItemsUrl
@@ -231,6 +235,8 @@ oldCountyPeople: dist/population.d.ts#oldCountyPeople
 osmFeatures: dist/features.d.ts#osmFeatures
 osmPlaces: dist/places.d.ts#osmPlaces
 osrmAnswer: dist/osrm.d.ts#osrmAnswer
+osrmRouteResult: dist/geo.d.ts#osrmRouteResult
+osrmRouteUrl: dist/geo.d.ts#osrmRouteUrl
 osrmTable: dist/osrm.d.ts#osrmTable
 osrmTableExchange: dist/osrm.d.ts#osrmTableExchange
 osrmTrip: dist/osrm.d.ts#osrmTrip
@@ -609,8 +615,20 @@ export interface GeocodeResult extends Point {
 ### dist/geo.d.ts#NOMINATIM_URL
 export declare const NOMINATIM_URL = "https://nominatim.openstreetmap.org";
 
+### dist/geo.d.ts#NominatimSearchOptions
+export interface NominatimSearchOptions {
+    readonly countryCodes?: string | undefined;
+    readonly baseUrl?: string | undefined;
+}
+
 ### dist/geo.d.ts#OSRM_URL
 export declare const OSRM_URL = "https://router.project-osrm.org";
+
+### dist/geo.d.ts#OsrmRouteOptions
+export interface OsrmRouteOptions {
+    readonly baseUrl?: string | undefined;
+    readonly line?: RouteLine | undefined;
+}
 
 ### dist/geo.d.ts#Point
 export interface Point {
@@ -654,6 +672,18 @@ export declare function getJson(url: string, options: {
     headers?: Record<string, string>;
     fetch?: FetchJson | undefined;
 }, service: string): Promise<unknown>;
+
+### dist/geo.d.ts#nominatimFirst
+export declare function nominatimFirst(rows: unknown, query: string): GeocodeResult | undefined;
+
+### dist/geo.d.ts#nominatimSearchUrl
+export declare function nominatimSearchUrl(query: string, options?: NominatimSearchOptions): string;
+
+### dist/geo.d.ts#osrmRouteResult
+export declare function osrmRouteResult(body: unknown, line?: RouteLine): RouteResult;
+
+### dist/geo.d.ts#osrmRouteUrl
+export declare function osrmRouteUrl(from: Point, to: Point, options?: OsrmRouteOptions): string;
 
 ### dist/geohash.d.ts#DEFAULT_GEOHASH_PRECISION
 export declare const DEFAULT_GEOHASH_PRECISION: typeof GEO_DEFAULT_GEOHASH_PRECISION;

@@ -271,7 +271,7 @@ const found = address && locateAddress({ address, addresses: numbers.collection.
 
 ### The pace of the requests
 
-The map data procedures send their requests through `polite-crawler/api`:
+Each procedure that uses the network sends its requests through `polite-crawler/api`, also `geo.geocode` and `geo.route`:
 
 - The pace keeps one request in progress for each host, and a rest of at least one second between two requests.
 - A 429, 502, 503 or 504 parks the host for its `Retry-After`, or for a backoff. A 401 or a 403 stops the host for one hour.
@@ -279,7 +279,8 @@ The map data procedures send their requests through `polite-crawler/api`:
 - `geoPace()` gives the pace of the process. Give your own pace to `createGeoModule({ pace })` to share it with your other API clients.
 - `createGeoPace(clock)` makes a pace on a clock. The default is the real clock. A test gives a test clock.
 - A request that the host policy refuses takes no turn of the pace. Before the pace, `geoSend` starts `check` of the fetch, if the fetch has it. The fetch of `createHostFetch()` has it.
-- The pure parts have no network: `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage`, `ogcItemsUrl`, `ogcExchange`, `ogcPage` and `bboxParts`.
+- `geocode` and `drivingRoute` are functions that send at once, with no pace. A caller of them keeps the rest of one second.
+- The pure parts have no network: `nominatimSearchUrl`, `nominatimFirst`, `osrmRouteUrl`, `osrmRouteResult`, `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage`, `ogcItemsUrl`, `ogcExchange`, `ogcPage` and `bboxParts`.
 
 The public Overpass servers ask for moderate use and a `User-Agent` that names your application, so `userAgent` is necessary. Give `baseUrl` to use your own Overpass server.
 
@@ -336,7 +337,7 @@ const zone = zones.get("NM201"); // { read: true, low, value, high, year, counti
 
 ## The policy of the public servers
 
-The Nominatim policy permits at most one request each second. A `User-Agent` that names your application is necessary, so `geo.geocode` has the field `userAgent`. The OSRM demonstration server has a fair-use limit. Give `baseUrl` to use your own server of either kind.
+The Nominatim policy permits at most one request each second. The pace of the host keeps this rule for `geo.geocode`. A `User-Agent` that names your application is necessary, so `geo.geocode` has the field `userAgent`. `geo.route` has the optional field `userAgent`: the default is `@procedures/geo`. The OSRM demonstration server has a fair-use limit. Give `baseUrl` to use your own server of either kind.
 
 ## The host policy
 

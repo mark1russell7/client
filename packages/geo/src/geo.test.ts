@@ -1,11 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InvocationError, ProcedureRegistry, createRegistry, invokePath, outputValue } from "@procedures/client";
+import type { Pace } from "polite-crawler/api";
+import { HostScheduler } from "polite-crawler/politeness";
 import { drivingRoute, geocode, type FetchJson } from "./geo.js";
 import { createGeoModule, geoModule } from "./module.js";
-import { geoProcedures } from "./procedures.js";
+import { createGeoProcedures } from "./procedures.js";
 
+/** A pace on a test clock: each rest moves the clock, and no test waits. */
+function testPace(): Pace {
+  let time = 1_000_000;
+  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
+  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
+}
+
+// The procedures send with the global fetch of the time of the call, so each test stubs it
 const registry = new ProcedureRegistry();
-for (const procedure of geoProcedures) registry.register(procedure);
+for (const procedure of createGeoProcedures({ pace: testPace() })) registry.register(procedure);
 const call = async <T>(path: string[], input: unknown): Promise<T> =>
   (await outputValue(await invokePath(path, input, { registry }), path)) as T;
 
@@ -42,7 +52,7 @@ describe("geo.geocode", () => {
           new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)))
       )
     );
-    await expect(call(["geo", "geocode"], { query: "x", userAgent: "my-app/1.0", timeoutMs: 20 })).rejects.toThrow(/no answer in 20 ms/);
+    await expect(call(["geo", "geocode"], { query: "x", userAgent: "my-app/1.0", timeoutMs: 20 })).rejects.toThrow(/Nominatim gave no answer to the search of a place: no answer in 1 s/);
   });
 });
 
