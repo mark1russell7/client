@@ -20,7 +20,9 @@ import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput, MediaWantOutp
 const folders: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })));
+  // On Windows a file that a test just closed can stay open for a short time, so rm can fail with ENOTEMPTY.
+  // The retries let the folder go.
+  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })));
 });
 
 async function folderStore(): Promise<BlobStore> {
@@ -122,7 +124,9 @@ describe("the module", () => {
   });
 });
 
-describe("an upload over a folder store", () => {
+// The folder store of backup syncs each write to the disk (flush: true). On the Windows runners each sync is slow, and
+// one test of this group took 5.5 s against the default limit of 5 s. So the group has a longer limit.
+describe("an upload over a folder store", { timeout: 30_000 }, () => {
   it("keeps the document at once, takes the chunks in any order and checks the SHA-256", async () => {
     const blobs = await folderStore();
     const { call, chunk } = setup(blobs, 1000);
