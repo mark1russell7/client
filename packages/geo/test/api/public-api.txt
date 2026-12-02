@@ -91,10 +91,13 @@ GeoTripOutput: dist/types.d.ts#GeoTripOutput
 GeoTripOutputSchema: dist/types.d.ts#GeoTripOutputSchema
 GeocodeResult: dist/geo.d.ts#GeocodeResult
 GeohashCell: dist/geohash.d.ts#GeohashCell
+ISLAND_AREAS: dist/population.d.ts#ISLAND_AREAS
+ISLAND_COUNT_YEAR: dist/population.d.ts#ISLAND_COUNT_YEAR
 ImageInterpolation: dist/image.d.ts#ImageInterpolation
 ImagePoint: dist/image.d.ts#ImagePoint
 ImageSample: dist/image.d.ts#ImageSample
 ImageSamplesOptions: dist/image.d.ts#ImageSamplesOptions
+IslandArea: dist/population.d.ts#IslandArea
 LocateAddressInput: dist/address.d.ts#LocateAddressInput
 MAX_GEOHASH_PRECISION: dist/geohash.d.ts#MAX_GEOHASH_PRECISION
 MAX_PLACES_RADIUS_KM: dist/places.d.ts#MAX_PLACES_RADIUS_KM
@@ -223,6 +226,7 @@ isArcgisImageUrl: dist/image.d.ts#isArcgisImageUrl
 isArcgisLayerUrl: dist/features.d.ts#isArcgisLayerUrl
 isOgcItemsUrl: dist/features.d.ts#isOgcItemsUrl
 isOsmArea: dist/features.d.ts#isOsmArea
+islandAreaCountsUrl: dist/population.d.ts#islandAreaCountsUrl
 joinRings: dist/features.d.ts#joinRings
 locateAddress: dist/address.d.ts#locateAddress
 nominatimFirst: dist/geo.d.ts#nominatimFirst
@@ -245,6 +249,7 @@ overpassExchange: dist/features.d.ts#overpassExchange
 overpassQuery: dist/features.d.ts#overpassQuery
 parseCountyChange: dist/population.d.ts#parseCountyChange
 parseCountyEstimates: dist/population.d.ts#parseCountyEstimates
+parseIslandAreaCounts: dist/population.d.ts#parseIslandAreaCounts
 parsePuertoRicoEstimates: dist/population.d.ts#parsePuertoRicoEstimates
 parseStreetAddress: dist/address.d.ts#parseStreetAddress
 parseTownEstimates: dist/population.d.ts#parseTownEstimates
@@ -1007,6 +1012,15 @@ export interface CountyPeople {
     readonly sources: readonly PopulationSourceId[];
 }
 
+### dist/population.d.ts#ISLAND_AREAS
+export declare const ISLAND_AREAS: readonly IslandArea[];
+
+### dist/population.d.ts#ISLAND_COUNT_YEAR
+export declare const ISLAND_COUNT_YEAR = 2020;
+
+### dist/population.d.ts#IslandArea
+export type IslandArea = "american-samoa" | "guam" | "northern-mariana-islands" | "virgin-islands";
+
 ### dist/population.d.ts#NoUgcPeople
 export interface NoUgcPeople {
     readonly read: false;
@@ -1035,7 +1049,7 @@ export interface PopulationSource {
 }
 
 ### dist/population.d.ts#PopulationSourceId
-export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "nws.zone-county";
+export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "census.island-areas-2020" | "nws.zone-county";
 
 ### dist/population.d.ts#TownPeople
 export interface TownPeople {
@@ -1095,6 +1109,9 @@ export interface ZonePeople {
 ### dist/population.d.ts#countyEstimatesUrl
 export declare function countyEstimatesUrl(vintage: number): string;
 
+### dist/population.d.ts#islandAreaCountsUrl
+export declare function islandAreaCountsUrl(area: IslandArea): string;
+
 ### dist/population.d.ts#oldCountyPeople
 export declare function oldCountyPeople(crosswalk: readonly CountyChange[], towns: readonly TownPeople[]): CountyPeople[];
 
@@ -1103,6 +1120,9 @@ export declare function parseCountyChange(text: string): CountyChange[];
 
 ### dist/population.d.ts#parseCountyEstimates
 export declare function parseCountyEstimates(text: string, year?: number): CountyPeople[];
+
+### dist/population.d.ts#parseIslandAreaCounts
+export declare function parseIslandAreaCounts(text: string, area: IslandArea): CountyPeople[];
 
 ### dist/population.d.ts#parsePuertoRicoEstimates
 export declare function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[];

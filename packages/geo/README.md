@@ -330,7 +330,9 @@ const zone = zones.get("NM201"); // { read: true, low, value, high, year, counti
 - A zone with a county that has no row gives a no read with the missing FIPS codes.
 - `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count.
 - The county totals have no row for Puerto Rico. `parsePuertoRicoEstimates` of `puertoRicoEstimatesUrl(2025)` gives its municipios, in the same form.
-- This package has no reader for the island areas (60, 66, 69 and 78) and the freely associated states (64, 68 and 70). Their zones give a no read.
+- The island areas (60, 66, 69 and 78) have no Population Estimates. `parseIslandAreaCounts` of `islandAreaCountsUrl(area)` gives the counties of each area from the 2020 Census, with the year 2020.
+- `ISLAND_AREAS` names the four areas. The reader checks that the sum of the county rows equals the total of the area.
+- This package has no reader for the freely associated states (64, 68 and 70). Their zones give a no read.
 - Connecticut changed its 8 counties to 9 planning regions in 2022. The NWS file names the old counties, and the county totals name the regions.
 - `oldCountyPeople` adds the people of the towns of each old county, from `parseTownEstimates` of `townEstimatesUrl(2025, "09")` and `parseCountyChange` of `CT_CROSSWALK_URL`. The towns cover the state, so the sum is exact.
 - Each row names its sources. `POPULATION_SOURCES` gives the title, the publisher, the license and the terms of each source. All the sources are public domain.

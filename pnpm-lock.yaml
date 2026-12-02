@@ -1512,6 +1512,9 @@ importers:
       '@procedures/compiler':
         specifier: workspace:*
         version: link:../compiler
+      '@procedures/json':
+        specifier: workspace:*
+        version: link:../json
       polite-crawler:
         specifier: ^0.7.10
         version: 0.7.10(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.0)(ws@8.23.0)(zod@4.6.7)

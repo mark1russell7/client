@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   countyEstimatesUrl,
+  ISLAND_AREAS,
+  islandAreaCountsUrl,
   oldCountyPeople,
   parseCountyChange,
   parseCountyEstimates,
+  parseIslandAreaCounts,
   parsePuertoRicoEstimates,
   parseTownEstimates,
   parseZoneCounty,
@@ -216,5 +219,48 @@ describe("the people of each UGC code", () => {
     const [county] = parseCountyEstimates(COUNTIES);
     const areas = ugcPeople([], [{ ...(county as CountyPeople), fips: "99031" }]);
     expect(areas.size).toBe(0);
+  });
+});
+
+describe("the 2020 Census counts of the island areas", () => {
+  // The lines have the form of the real table 1: a title, a header in two rows with a quoted line break, CRLF and a byte order mark.
+  const head = (title: string): string[] => [`﻿${title},,,,,`, ",,,,,", ',Population,,"Change \n(2020 less 2010)",,', "Geographic area,2010,2020,Number,Percent,", ", ,,,,"];
+  const VIRGIN = [
+    ...head("Population of the United States Virgin Islands:  2010 and 2020"),
+    'United States Virgin Islands,"106,405","87,146","-19,259",-18.1,',
+    ",,,,,",
+    "Island and Subdistrict,,,,,",
+    'St. Croix Island,"50,601","41,004","-9,597",-19.0,',
+    'Christiansted subdistrict,"2,626","1,866",-760,-28.9,',
+    'St. John Island,"4,170","3,881",-289,-6.9,',
+    'St. Thomas Island,"51,634","42,261","-9,373",-18.2,',
+  ].join("\r\n");
+
+  it("gives the URL of each area", () => {
+    expect(ISLAND_AREAS.map((area) => islandAreaCountsUrl(area).split("/island-areas/")[1])).toEqual([
+      "american-samoa/population-and-housing-unit-counts/american-samoa-phc-table01.csv",
+      "guam/population-and-housing-unit-counts/guam-phc-table01.csv",
+      "commonwealth-of-the-northern-mariana-islands/population-and-housing-unit-counts/commonwealth-northern-mariana-islands-phc-table01.csv",
+      "us-virgin-islands/population-and-housing-unit-counts/us-virgin-islands-phc-table01.csv",
+    ]);
+  });
+
+  it("reads the county rows of the column 2020, and skips the parts of a county", () => {
+    expect(parseIslandAreaCounts(VIRGIN, "virgin-islands")).toEqual([
+      { fips: "78010", name: "St. Croix Island", state: "Virgin Islands", people: 41004, year: 2020, sources: ["census.island-areas-2020"] },
+      { fips: "78020", name: "St. John Island", state: "Virgin Islands", people: 3881, year: 2020, sources: ["census.island-areas-2020"] },
+      { fips: "78030", name: "St. Thomas Island", state: "Virgin Islands", people: 42261, year: 2020, sources: ["census.island-areas-2020"] },
+    ]);
+    const guam = [...head("Population of Guam:  2010 and 2020"), 'Guam,"159,358","153,836","-5,522",-3.5', ",,,,", 'Dededo municipality,"44,943","44,908",-35,-0.1'].join("\n");
+    expect(parseIslandAreaCounts(guam, "guam").map((row) => [row.fips, row.people])).toEqual([["66010", 153836]]);
+  });
+
+  it("refuses a text with no header, a missing or repeated county, a bad count and a wrong sum", () => {
+    expect(() => parseIslandAreaCounts("a,b\n1,2", "guam")).toThrow(/no header row/);
+    expect(() => parseIslandAreaCounts(head("Guam").join("\n"), "guam")).toThrow(/no total row/);
+    expect(() => parseIslandAreaCounts(VIRGIN.replace("St. John Island", "St. John"), "virgin-islands")).toThrow(/0 rows St. John Island, not 1/);
+    expect(() => parseIslandAreaCounts(`${VIRGIN}\r\nSt. John Island,1,1,0,0,`, "virgin-islands")).toThrow(/2 rows St. John Island/);
+    expect(() => parseIslandAreaCounts(VIRGIN.replace('"3,881"', "X"), "virgin-islands")).toThrow(/St. John Island .*bad count/);
+    expect(() => parseIslandAreaCounts(VIRGIN.replace('"42,261"', "42260"), "virgin-islands")).toThrow(/add to 87145, not to the total 87146/);
   });
 });

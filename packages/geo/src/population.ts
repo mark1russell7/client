@@ -7,6 +7,7 @@
  * The functions are pure and use no network, so a browser bundle can use them.
  */
 import { usState } from "@mark1russell7/geo";
+import { parseCsv } from "@procedures/json/csv";
 
 /** A source of a population table, with its license. Each row of a table names its source by `id`. */
 export interface PopulationSource {
@@ -52,6 +53,14 @@ export const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationS
     license: "us-public-domain",
     terms: "https://www.census.gov/about/policies/open-gov/open-data.html",
   },
+  "census.island-areas-2020": {
+    id: "census.island-areas-2020",
+    title: "2020 Census of the Island Areas: Population and Housing Unit Counts, table 1 (population of each area, 2010 and 2020)",
+    url: "https://www2.census.gov/programs-surveys/decennial/2020/data/island-areas/",
+    by: "U.S. Census Bureau",
+    license: "us-public-domain",
+    terms: "https://www.census.gov/about/policies/open-gov/open-data.html",
+  },
   "nws.zone-county": {
     id: "nws.zone-county",
     title: "Zone-County Correlation File of the public forecast zones",
@@ -63,7 +72,13 @@ export const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationS
 };
 
 /** The id of a source of `POPULATION_SOURCES`. */
-export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "nws.zone-county";
+export type PopulationSourceId =
+  | "census.pep-county"
+  | "census.pep-town"
+  | "census.pep-pr"
+  | "census.ct-crosswalk"
+  | "census.island-areas-2020"
+  | "nws.zone-county";
 
 /** The first vintage of the county totals at the URL of `countyEstimatesUrl`, and the last vintage of the same decade. */
 export const COUNTY_ESTIMATE_VINTAGES = { first: 2021, last: 2029 } as const;
@@ -86,7 +101,7 @@ export interface CountyPeople {
   readonly name: string;
   readonly state: string;
   readonly people: number;
-  /** The year of the estimate: the people on July 1 of this year. */
+  /** The year of the estimate: the people on July 1 of this year. A row of `parseIslandAreaCounts` has the count of April 1, 2020. */
   readonly year: number;
   /** The sources of the row. A row of `oldCountyPeople` names the town totals and the crosswalk. */
   readonly sources: readonly PopulationSourceId[];
@@ -420,6 +435,86 @@ export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeo
     rows.push({ fips, name: cell(row.cells, name), state: "Puerto Rico", people: count, year: at, sources: ["census.pep-pr"] });
   }
   if (rows.length === 0) throw new Error(`The municipio totals have no row for July 1, ${at}`);
+  return rows;
+}
+
+/** An island area of the United States with its own tables in the 2020 Census. The Population Estimates have no rows for these areas. */
+export type IslandArea = "american-samoa" | "guam" | "northern-mariana-islands" | "virgin-islands";
+
+/** The file of an island area, its name, and the FIPS code of each county row by its exact name in the table. */
+interface IslandTable {
+  readonly folder: string;
+  readonly file: string;
+  readonly state: string;
+  readonly counties: Readonly<Record<string, string>>;
+}
+
+/** The tables of the island areas. The counties are those of the zone-county file of the NWS. */
+const ISLAND_TABLES: Readonly<Record<IslandArea, IslandTable>> = {
+  "american-samoa": {
+    folder: "american-samoa",
+    file: "american-samoa",
+    state: "American Samoa",
+    counties: { "Eastern District": "60010", "Manu'a District": "60020", "Rose Island": "60030", "Swains Island": "60040", "Western District": "60050" },
+  },
+  guam: { folder: "guam", file: "guam", state: "Guam", counties: { Guam: "66010" } },
+  "northern-mariana-islands": {
+    folder: "commonwealth-of-the-northern-mariana-islands",
+    file: "commonwealth-northern-mariana-islands",
+    state: "Northern Mariana Islands",
+    counties: { "Northern Islands Municipality": "69085", "Rota Municipality": "69100", "Saipan Municipality": "69110", "Tinian Municipality": "69120" },
+  },
+  "virgin-islands": {
+    folder: "us-virgin-islands",
+    file: "us-virgin-islands",
+    state: "Virgin Islands",
+    counties: { "St. Croix Island": "78010", "St. John Island": "78020", "St. Thomas Island": "78030" },
+  },
+};
+
+/** The island areas of `parseIslandAreaCounts`, in a fixed order. */
+export const ISLAND_AREAS: readonly IslandArea[] = ["american-samoa", "guam", "northern-mariana-islands", "virgin-islands"];
+
+/** The year of the island area counts: the 2020 Census counted the people on April 1, 2020. */
+export const ISLAND_COUNT_YEAR = 2020;
+
+/**
+ * This function gives the URL of table 1 of the 2020 Census population counts of an island area.
+ * The file is CSV in UTF-8, approximately 2 KB. Its rows give the people of 2010 and 2020 for the area and its parts.
+ */
+export function islandAreaCountsUrl(area: IslandArea): string {
+  const { folder, file } = ISLAND_TABLES[area];
+  return `https://www2.census.gov/programs-surveys/decennial/2020/data/island-areas/${folder}/population-and-housing-unit-counts/${file}-phc-table01.csv`;
+}
+
+/**
+ * This function reads table 1 of the 2020 Census population counts of an island area.
+ * It gives one row for each county of the zone-county file, with the people of the column `2020` and the year 2020.
+ * The first data row is the total of the area. The sum of the county rows must equal it.
+ * A text with no header row, a missing or repeated county row, a bad count or a wrong sum gives an `Error`.
+ */
+export function parseIslandAreaCounts(text: string, area: IslandArea): CountyPeople[] {
+  const table = ISLAND_TABLES[area];
+  const lines = parseCsv(text);
+  const at = lines.findIndex((line) => line[0]?.trim() === "Geographic area");
+  const column = at < 0 ? -1 : (lines[at] ?? []).findIndex((name) => name.trim() === String(ISLAND_COUNT_YEAR));
+  if (column < 0) throw new Error(`The text is not table 1 of the 2020 Census of ${table.state}: it has no header row with the column 2020`);
+  const counted = (line: readonly string[]): number => {
+    const value = (line[column] ?? "").trim().replaceAll(",", "");
+    const count = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(count)) throw new Error(`The row ${line[0] ?? ""} of the 2020 Census of ${table.state} has a bad count`);
+    return count;
+  };
+  const named = lines.slice(at + 1).filter((line) => (line[0] ?? "").trim() !== "" && (line[column] ?? "").trim() !== "");
+  const total = named[0];
+  if (total === undefined) throw new Error(`The 2020 Census of ${table.state} has no total row`);
+  const rows: CountyPeople[] = Object.entries(table.counties).map(([name, fips]) => {
+    const found = named.filter((line) => line[0]?.trim() === name);
+    if (found.length !== 1) throw new Error(`The 2020 Census of ${table.state} has ${found.length} rows ${name}, not 1`);
+    return { fips, name, state: table.state, people: counted(found[0] ?? []), year: ISLAND_COUNT_YEAR, sources: ["census.island-areas-2020"] };
+  });
+  const sum = rows.reduce((all, row) => all + row.people, 0);
+  if (sum !== counted(total)) throw new Error(`The county rows of the 2020 Census of ${table.state} add to ${sum}, not to the total ${counted(total)}`);
   return rows;
 }
 
