@@ -78,7 +78,7 @@
     "@procedures/git": "workspace:*",
     "@procedures/pnpm": "workspace:*",
     "@procedures/s3": "workspace:*",
-    "tar": "^7.5.0",
+    "tar": "^8.0.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {

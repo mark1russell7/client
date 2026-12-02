@@ -77,7 +77,7 @@
     "@mark1russell7/files": "^0.0.4",
     "@procedures/client": "workspace:*",
     "@procedures/fs": "workspace:*",
-    "tar": "^7.5.0",
+    "tar": "^8.0.0",
     "zod": "^4.6.5"
   },
   "publishConfig": {
