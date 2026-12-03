@@ -206,8 +206,8 @@ function baseOf(baseUrl: string): string {
 }
 
 /**
- * This function gives the request of one query. It throws a `SinkInputError` for a bad window, a bad trace id, a bad
- * name, a bad key, a bad severity or a bad base URL. The default base URL is `DEFAULT_SINK_URL`.
+ * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
+ * trace id, the name, the key, the severity or the base URL. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
