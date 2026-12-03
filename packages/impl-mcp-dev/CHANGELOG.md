@@ -1,5 +1,15 @@
 # @procedures/mcp-dev-tools
 
+## 0.69.9
+
+### Patch Changes
+
+- @procedures/bundle-mcp@0.69.9
+  - @procedures/client@0.69.9
+  - @procedures/fs@0.69.9
+  - @procedures/mcp-server@0.69.9
+  - @procedures/compiler@0.69.9
+
 ## 0.69.8
 
 ### Patch Changes
