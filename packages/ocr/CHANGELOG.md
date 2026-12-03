@@ -1,5 +1,13 @@
 # @procedures/ocr
 
+## 0.69.10
+
+### Patch Changes
+
+- Updated dependencies [cce6d48]
+  - @procedures/shell@0.69.10
+  - @procedures/client@0.69.10
+
 ## 0.69.9
 
 ### Patch Changes

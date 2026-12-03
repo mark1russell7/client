@@ -1,5 +1,21 @@
 # @procedures/bundle-dev
 
+## 0.69.10
+
+### Patch Changes
+
+- Updated dependencies [cce6d48]
+  - @procedures/shell@0.69.10
+  - @procedures/cli-run@0.69.10
+  - @procedures/git@0.69.10
+  - @procedures/lib@0.69.10
+  - @procedures/pnpm@0.69.10
+  - @procedures/client@0.69.10
+  - @procedures/dag@0.69.10
+  - @procedures/fs@0.69.10
+  - @procedures/procedure@0.69.10
+  - @procedures/compiler@0.69.10
+
 ## 0.69.9
 
 ### Patch Changes
