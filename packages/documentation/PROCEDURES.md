@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 660 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 662 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -23,7 +23,7 @@
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
 - [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 86 procedure(s)
+- [`geo.*`](#geo) — 88 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -387,6 +387,8 @@
 | `geo.toUnitVector` | This function gives the unit vector of a point, from the center of a sphere to the point. A drawing in 3D multiplies the vector by its radius. |
 | `geo.trip` | Give the order of the points that makes the shortest drive from the first point (the OSRM trip service): a round trip, or a trip to a fixed end. It has no time windows |
 | `geo.usState` | This function finds a state, the district or a territory by its FIPS code (`"06"`) or its postal code (`"CA"` or `"ca"`). |
+| `geo.usStateBox` | This function gives the box of a state, the district or a territory, by its FIPS code or its postal code. The box holds the extreme points of the state and a margin of `US_STATE_BOX_MARGIN_KM`. The box of Alaska crosses the antimeridian, thus its west is more than its east. |
+| `geo.usStatesNear` | This function gives the states, the district and the territories whose box is at `km` or less from a point. The order is the order of the FIPS codes. A state that contains the point is always in the result. The result can also have a state that is farther than `km`, because a box is larger than its state. |
 | `geo.viewshed` | This function gives the sight of each target from a set of eyes over a grid of heights. A target is `visible` when one or more eyes see it. With no eye, each target is `hidden`. The module documentation gives the rules. |
 | `geo.wayAccess` | This function gives the directions of a way for a travel mode, from the tags of the way. |
 

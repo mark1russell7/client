@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/geo 0.5.28, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/geo 0.5.29, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/geo",
-  "version": "0.5.28",
+  "version": "0.5.29",
   "entry": ".",
   "namespace": [
     "geo"
@@ -5534,6 +5534,83 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "usStateBox",
+      "path": [
+        "geo",
+        "usStateBox"
+      ],
+      "description": "This function gives the box of a state, the district or a territory, by its FIPS code or its postal code. The box holds the extreme points of the state and a margin of `US_STATE_BOX_MARGIN_KM`. The box of Alaska crosses the antimeridian, thus its west is more than its east.",
+      "params": [
+        "code"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/BBox"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "usStatesNear",
+      "path": [
+        "geo",
+        "usStatesNear"
+      ],
+      "description": "This function gives the states, the district and the territories whose box is at `km` or less from a point. The order is the order of the FIPS codes. A state that contains the point is always in the result. The result can also have a state that is farther than `km`, because a box is larger than its state.",
+      "params": [
+        "point",
+        "km"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
+          },
+          "km": {
+            "type": "number",
+            "description": "The distance in kilometres, 0 or more."
+          }
+        },
+        "required": [
+          "point",
+          "km"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/UsState"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "viewshed",
       "path": [
         "geo",
@@ -5688,7 +5765,7 @@ export const manifest: ExportsManifest = {
     "classes": [
       "GeoError"
     ],
-    "values": 26,
+    "values": 27,
     "types": 74
   }
 };
