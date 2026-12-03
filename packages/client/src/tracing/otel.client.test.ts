@@ -13,7 +13,7 @@ import * as z from "zod";
 import { context, propagation, ROOT_CONTEXT, SpanKind, trace, type Context, type TextMapPropagator, type TextMapSetter } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { CompositePropagator, W3CBaggagePropagator, W3CTraceContextPropagator } from "@opentelemetry/core";
-import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
 import { isInternalCall, withInternalCall } from "@mark1russell7/otel-ts/context";
 import { Client } from "../client/client.js";
 import { createProcedure } from "../procedures/define.js";
@@ -46,7 +46,7 @@ const recording = (): TextMapPropagator => {
 
 beforeEach(() => {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-  trace.setGlobalTracerProvider(new BasicTracerProvider({ spanProcessors: [new SimpleSpanProcessor(exporter)] }));
+  trace.setGlobalTracerProvider(new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] }));
   propagation.setGlobalPropagator(recording());
 });
 

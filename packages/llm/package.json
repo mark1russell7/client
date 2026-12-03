@@ -77,7 +77,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@mark1russell7/service": "^0.11.0",
+    "@mark1russell7/service": "^0.13.7",
     "@procedures/client": "workspace:*",
     "@procedures/http": "workspace:*",
     "@procedures/json": "workspace:*",
