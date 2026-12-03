@@ -1,5 +1,13 @@
 # @procedures/sink
 
+## 0.69.9
+
+### Patch Changes
+
+- 55a2a7e: Six new procedures read the other query routes of the sink: `sink.events`, `sink.points`, `sink.logs`, `sink.slo`, `sink.metrics` and `sink.links`. The window takes an optional `until`. A log record keeps its `eventName`. Thus the procedures cover each query route of the sink.
+- @procedures/client@0.69.9
+  - @procedures/http@0.69.9
+
 ## 0.69.8
 
 ### Patch Changes

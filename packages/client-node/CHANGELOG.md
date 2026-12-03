@@ -1,5 +1,13 @@
 # @procedures/node
 
+## 0.69.9
+
+### Patch Changes
+
+- @procedures/client@0.69.9
+  - @procedures/fs@0.69.9
+  - @procedures/shell@0.69.9
+
 ## 0.69.8
 
 ### Patch Changes
