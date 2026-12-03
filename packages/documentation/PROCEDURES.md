@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 654 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 660 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -57,7 +57,7 @@
 - [`sdk.*`](#sdk) — 2 procedure(s)
 - [`server.*`](#server) — 8 procedure(s)
 - [`shell.*`](#shell) — 4 procedure(s)
-- [`sink.*`](#sink) — 5 procedure(s)
+- [`sink.*`](#sink) — 11 procedure(s)
 - [`snapshot.*`](#snapshot) — 5 procedure(s)
 - [`splay.*`](#splay) — 2 procedure(s)
 - [`sqlite.*`](#sqlite) — 16 procedure(s)
@@ -851,7 +851,13 @@
 | Procedure | Description |
 |-----------|-------------|
 | `sink.errors` | Give the failed spans and the error logs of a window from the OTLP sink, the newest first |
+| `sink.events` | Give the event records whose name matches from the OTLP sink, the newest first |
+| `sink.links` | Give the links between the signals of the OTLP sink, with the key and the state of each link |
+| `sink.logs` | Give the log records and the event records of a window from the OTLP sink, the newest first |
+| `sink.metrics` | Give the readings of the metrics of the OTLP sink itself: its rows, its bytes and its deletions |
+| `sink.points` | Give the metric points whose name matches from the OTLP sink, the newest first |
 | `sink.services` | Give the span counts and the error rate of each service in a window from the OTLP sink |
+| `sink.slo` | Give the error budget and the burn rates of each SLO of the OTLP sink |
 | `sink.slowest` | Give the slowest spans of a window from the OTLP sink, the slowest first |
 | `sink.stats` | Give how much telemetry the OTLP sink stores: the rows and bytes of each signal, the file size and the retention rules |
 | `sink.trace` | Give the spans and the logs of one trace from the OTLP sink, in the order of their times |
