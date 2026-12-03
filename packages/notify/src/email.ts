@@ -5,6 +5,8 @@
  * `./email-smtp` sends through an SMTP server, and a test gives a fake. A failure is a value with `ok: false`.
  */
 
+import { utcText } from "@mark1russell7/algebra/clock";
+
 /** An address and its display name. */
 export interface EmailAddress {
   readonly address: string;
@@ -163,9 +165,14 @@ export function formatAddress(person: EmailAddress): string {
   return `${name} <${person.address}>`;
 }
 
-/** This function gives the date of a header (RFC 5322) in UTC. */
+/**
+ * This function gives the date of a header (RFC 5322) in UTC, from `utcText` of `@mark1russell7/algebra/clock`. It throws
+ * a `RangeError` for an instant with no such date: an instant that is not finite, or not in the years 1900 to 9999.
+ */
 export function emailDate(ms: number): string {
-  return new Date(ms).toUTCString().replace(/GMT$/, "+0000");
+  const text = utcText(ms, "rfc5322");
+  if (text === undefined) throw new RangeError(`The instant ${String(ms)} has no date of a mail header (RFC 5322).`);
+  return text;
 }
 
 /** This function gives the body: the text with CRLF line ends, as UTF-8 in base64 lines of 76 characters. */
@@ -246,6 +253,9 @@ export async function sendEmail(
 ): Promise<EmailSent | EmailFailure> {
   const problem = emailProblem(message);
   if (problem !== undefined) return { ok: false, kind: "invalid", error: problem };
+  if (options.nowMs !== undefined && utcText(options.nowMs, "rfc5322") === undefined) {
+    return { ok: false, kind: "invalid", error: `The instant ${String(options.nowMs)} has no date of a mail header (RFC 5322).` };
+  }
   const raw = emailRaw(message, options);
   const timeoutMs = options.timeoutMs ?? EMAIL_TIMEOUT_MS;
   const limit = new AbortController();

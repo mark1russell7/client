@@ -2,6 +2,7 @@ import { ProcedureRegistry, invokePath, outputValue } from "@procedures/client";
 import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  emailDate,
   emailFailure,
   emailProblem,
   emailRaw,
@@ -246,3 +247,31 @@ describe("notify.email.send", () => {
     expect(connected).toBe(false);
   });
 });
+
+describe("emailDate", () => {
+  const dated: EmailMessage = { from: { address: "a@example.com" }, to: [{ address: "b@example.com" }], subject: "s", text: "t" };
+
+  it("gives the date of a header in UTC, with the zone +0000", () => {
+    expect(emailDate(Date.UTC(2026, 10, 30, 23, 41, 18, 999))).toBe("Mon, 30 Nov 2026 23:41:18 +0000");
+    expect(emailDate(Date.UTC(1900, 0, 1))).toBe("Mon, 01 Jan 1900 00:00:00 +0000");
+  });
+
+  it("throws for an instant with no date of a header, so no message gets the header Date: Invalid Date", () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Date.UTC(1900, 0, 1) - 1, Date.UTC(10000, 0, 1)]) {
+      expect(() => emailDate(bad)).toThrow(RangeError);
+    }
+    expect(() => emailRaw(dated, { id: "x", nowMs: Number.NaN })).toThrow(RangeError);
+  });
+
+  it("gives a bad instant to sendEmail as a failure of the kind invalid, and does not call the transport", async () => {
+    let calls = 0;
+    const transport: EmailTransport = async () => {
+      calls += 1;
+      return { accepted: [], rejected: [] };
+    };
+    const sent = await sendEmail(transport, dated, { nowMs: Number.NaN });
+    expect(sent).toMatchObject({ ok: false, kind: "invalid" });
+    expect(calls).toBe(0);
+  });
+});
+
