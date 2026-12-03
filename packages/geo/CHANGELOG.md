@@ -1,5 +1,14 @@
 # @procedures/geo
 
+## 0.69.10
+
+### Patch Changes
+
+- 5e657d6: An automated dependency update changes the shipped files, so this PATCH ships them.
+- @procedures/client@0.69.10
+  - @procedures/compiler@0.69.10
+  - @procedures/json@0.69.10
+
 ## 0.69.9
 
 ### Patch Changes
