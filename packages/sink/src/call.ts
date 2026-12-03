@@ -32,7 +32,7 @@ export interface SinkContext {
 
 /** This function gives the window of the input of a window procedure. */
 export function windowOf(input: SinkWindowInput): SinkWindow {
-  return { since: input.since, limit: input.limit, service: input.service };
+  return { since: input.since, until: input.until, limit: input.limit, service: input.service };
 }
 
 /** The settings of one query: the base URL, the time limit and the signal of the caller */

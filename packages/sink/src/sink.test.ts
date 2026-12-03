@@ -20,7 +20,19 @@ import { createSinkModule, sinkModule, SINK_EFFECTS } from "./module.js";
 import { DEFAULT_SINK_URL } from "./types.js";
 
 /** The query routes of the sink, as `QUERY_ROUTES` of `@mark1russell7/otel-sink` names them */
-const SINK_QUERY_ROUTES = ["GET /api/slowest", "GET /api/errors", "GET /api/services", "GET /api/trace", "GET /api/stats"] as const;
+const SINK_QUERY_ROUTES = [
+  "GET /api/slowest",
+  "GET /api/errors",
+  "GET /api/services",
+  "GET /api/trace",
+  "GET /api/events",
+  "GET /api/points",
+  "GET /api/stats",
+  "GET /api/metrics",
+  "GET /api/slo",
+  "GET /api/logs",
+  "GET /api/links",
+] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 
@@ -59,20 +71,71 @@ const stats = {
   },
 };
 
+const event = {
+  timeMs: 1_764_000_000_200,
+  service: "alerts-runtime",
+  severity: 9,
+  body: null,
+  traceId: null,
+  spanId: null,
+  attributes: { "alerts.check": "joint", "alerts.window": "7d", "alerts.share": 0.846 },
+  eventName: "alerts.uptime.window",
+};
+
+const point = { timeMs: 1_764_000_000_300, service: "shop", metric: "nodejs.eventloop.delay.p99", attributes: {}, value: 0.012, histogram: null };
+const histogramPoint = {
+  timeMs: 1_764_000_000_300,
+  service: "shop",
+  metric: "http.server.request.duration",
+  attributes: { "http.route": "/cart" },
+  value: 4.2,
+  histogram: { count: 3, explicitBounds: [0.5, 1], bucketCounts: [1, 1, 1] },
+};
+
+const budget = {
+  id: "alerts-joint",
+  service: "alerts-runtime",
+  objective: 0.999,
+  windowMs: 604_800_000,
+  unit: "ms",
+  bad: 0,
+  total: 0,
+  complete: false,
+  good: null,
+  spent: null,
+  burn: { "5m": null, "30m": null, "1h": null, "6h": null },
+  fastBurn: false,
+  slowBurn: false,
+};
+
+const reading = { series: 'otel_sink.store.bytes{signal="logs"}', at: "2026-12-03T02:36:37.997Z", value: 120 };
+
+const linkRow = { from: "traces", to: "profiles", key: "span id on sample", precision: "exact", state: "missing", reason: "the sink stores no profiles" };
+
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slowest: [span],
   errors: { spans: [span], logs: [log] },
   services: [serviceRow],
   trace: { spans: [span], logs: [log] },
+  events: [event],
+  points: [point, histogramPoint],
   stats,
+  metrics: { readings: [reading] },
+  slo: [budget],
+  logs: [event, log],
+  links: [linkRow],
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
 function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "trace") return { route, id: TRACE };
-  if (route === "stats") return { route };
-  return { route, window: { since: 1_764_000_000_000, limit: 7, service: "shop" } };
+  if (route === "stats" || route === "metrics" || route === "slo" || route === "links") return { route };
+  const window = { since: 1_764_000_000_000, until: 1_764_000_600_000, limit: 7, service: "shop" };
+  if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window" };
+  if (route === "points") return { route, window, name: "nodejs.*" };
+  if (route === "logs") return { route, window, severity: 9 };
+  return { route, window };
 }
 
 describe("sinkRequest", () => {
@@ -85,6 +148,12 @@ describe("sinkRequest", () => {
     expect(sinkRequest({ route: "trace", id: TRACE.toUpperCase() }).url).toBe(`http://127.0.0.1:4328/api/trace?id=${TRACE}`);
     expect(sinkRequest({ route: "stats" }).url).toBe("http://127.0.0.1:4328/api/stats");
     expect(sinkRequest({ route: "stats" }).headers).toEqual({ accept: "application/json" });
+    expect(sinkRequest({ route: "events", name: "deploy.*", distinct: "deploy.id" }).url).toBe(
+      "http://127.0.0.1:4328/api/events?name=deploy.*&distinct=deploy.id",
+    );
+    expect(sinkRequest({ route: "points", window: { since: 5, until: 9 }, name: "*" }).url).toBe("http://127.0.0.1:4328/api/points?since=5&until=9&name=*");
+    expect(sinkRequest({ route: "logs", severity: 17 }).url).toBe("http://127.0.0.1:4328/api/logs?severity=17");
+    for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
   });
 
@@ -103,6 +172,16 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "errors", window: { limit: 2.5 } })).toThrow(SinkInputError);
     expect(() => sinkRequest({ route: "services", window: { since: -1 } })).toThrow(/since must be a time/);
     expect(() => sinkRequest({ route: "services", window: { service: "" } })).toThrow(/service must not be empty/);
+    expect(() => sinkRequest({ route: "slowest", window: { since: 10, until: 10 } })).toThrow(/until must be a time in milliseconds after since/);
+    expect(() => sinkRequest({ route: "errors", window: { until: -1 } })).toThrow(/until must be/);
+    expect(() => sinkRequest({ route: "events", name: "" })).toThrow(/name must be an event name/);
+    expect(() => sinkRequest({ route: "events", name: "a*b" })).toThrow(/name must be an event name/);
+    expect(() => sinkRequest({ route: "points", name: "**" })).toThrow(/name must be a metric name/);
+    expect(() => sinkRequest({ route: "events", name: "a", distinct: 'x"y' })).toThrow(/no double quote/);
+    expect(() => sinkRequest({ route: "events", name: "a", distinct: "" })).toThrow(/no double quote/);
+    expect(() => sinkRequest({ route: "logs", severity: 0 })).toThrow(/severity must be a severity number of OTLP from 1 to 24/);
+    expect(() => sinkRequest({ route: "logs", severity: 25 })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "logs", severity: 9.5 })).toThrow(SinkInputError);
     expect(() => sinkRequest({ route: "stats" }, "not a url")).toThrow(/is not a URL/);
     expect(() => sinkRequest({ route: "stats" }, "ftp://127.0.0.1:4328")).toThrow(/http: or https:/);
     expect(() => sinkRequest({ route: "stats" }, "http://127.0.0.1:4328/?x=1")).toThrow(/no query/);
@@ -130,6 +209,25 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("services", 200, JSON.stringify(BODIES.services))).toEqual({ services: [serviceRow] });
     expect(readSinkAnswer("trace", 200, JSON.stringify(BODIES.trace))).toEqual({ spans: [span], logs: [log] });
     expect(readSinkAnswer("stats", 200, JSON.stringify(BODIES.stats))).toEqual(stats);
+    expect(readSinkAnswer("events", 200, JSON.stringify(BODIES.events))).toEqual({ events: [event] });
+    expect(readSinkAnswer("points", 200, JSON.stringify(BODIES.points))).toEqual({ points: [point, histogramPoint] });
+    expect(readSinkAnswer("metrics", 200, JSON.stringify(BODIES.metrics))).toEqual({ readings: [reading] });
+    expect(readSinkAnswer("slo", 200, JSON.stringify(BODIES.slo))).toEqual({ budgets: [budget] });
+    expect(readSinkAnswer("logs", 200, JSON.stringify(BODIES.logs))).toEqual({ logs: [event, log] });
+    expect(readSinkAnswer("links", 200, JSON.stringify(BODIES.links))).toEqual({ links: [linkRow] });
+  });
+
+  it("keeps the event name of a record, and reads a record of an older sink with no event name", () => {
+    const [record] = readSinkAnswer("logs", 200, JSON.stringify([event])).logs;
+    expect(record?.eventName).toBe("alerts.uptime.window");
+    expect(readSinkAnswer("errors", 200, JSON.stringify(BODIES.errors)).logs[0]).not.toHaveProperty("eventName");
+  });
+
+  it("throws for a body of a new route with an unknown shape", () => {
+    expect(() => readSinkAnswer("points", 200, JSON.stringify([{ ...point, value: "high" }]))).toThrow(/unknown shape/);
+    expect(() => readSinkAnswer("slo", 200, JSON.stringify({ budgets: [budget] }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("links", 200, JSON.stringify([{ ...linkRow, state: "late" }]))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("metrics", 200, JSON.stringify([reading]))).toThrow(SinkAnswerError);
   });
 
   it("throws the problems of a 400 answer of the sink", () => {
@@ -178,7 +276,7 @@ describe("the procedures", () => {
   });
 
   it("declares the same read-only network effects for each procedure", () => {
-    expect(sinkModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["sink.slowest", "sink.errors", "sink.services", "sink.trace", "sink.stats"]);
+    expect(sinkModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(SINK_ROUTE_NAMES.map((route) => `sink.${route}`));
     for (const procedure of sinkModule.procedures) expect(procedure.metadata.effects).toEqual(SINK_EFFECTS);
     expect(SINK_EFFECTS).toEqual({ reads: ["network"], writes: [], idempotent: true });
   });
@@ -191,12 +289,24 @@ describe("the procedures", () => {
     expect(await call(["sink", "services"], { baseUrl: "http://localhost:4400" })).toEqual({ services: [serviceRow] });
     expect(await call(["sink", "trace"], { id: TRACE })).toEqual({ spans: [span], logs: [log] });
     expect(await call(["sink", "stats"], {})).toEqual(stats);
+    expect(await call(["sink", "events"], { name: "alerts.uptime.*", distinct: "alerts.window", until: 20 })).toEqual({ events: [event] });
+    expect(await call(["sink", "points"], { name: "nodejs.*", service: "shop" })).toEqual({ points: [point, histogramPoint] });
+    expect(await call(["sink", "logs"], { severity: 9 })).toEqual({ logs: [event, log] });
+    expect(await call(["sink", "slo"], {})).toEqual({ budgets: [budget] });
+    expect(await call(["sink", "metrics"], {})).toEqual({ readings: [reading] });
+    expect(await call(["sink", "links"], {})).toEqual({ links: [linkRow] });
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
       "http://localhost:4400/api/services",
       `http://127.0.0.1:4328/api/trace?id=${TRACE}`,
       "http://127.0.0.1:4328/api/stats",
+      "http://127.0.0.1:4328/api/events?until=20&name=alerts.uptime.*&distinct=alerts.window",
+      "http://127.0.0.1:4328/api/points?service=shop&name=nodejs.*",
+      "http://127.0.0.1:4328/api/logs?severity=9",
+      "http://127.0.0.1:4328/api/slo",
+      "http://127.0.0.1:4328/api/metrics",
+      "http://127.0.0.1:4328/api/links",
     ]);
   });
 

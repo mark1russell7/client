@@ -17,13 +17,31 @@ import {
 } from "@procedures/client";
 import { defaultSinkFetch, type SinkContext, type SinkFetch } from "./call.js";
 import { sinkErrors } from "./procedures/sink/errors.js";
+import { sinkEvents } from "./procedures/sink/events.js";
+import { sinkLinks } from "./procedures/sink/links.js";
+import { sinkLogs } from "./procedures/sink/logs.js";
+import { sinkMetrics } from "./procedures/sink/metrics.js";
+import { sinkPoints } from "./procedures/sink/points.js";
 import { sinkServices } from "./procedures/sink/services.js";
+import { sinkSlo } from "./procedures/sink/slo.js";
 import { sinkSlowest } from "./procedures/sink/slowest.js";
 import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
 import {
   SinkErrorsInputSchema,
   SinkErrorsOutputSchema,
+  SinkEventsInputSchema,
+  SinkEventsOutputSchema,
+  SinkPointsInputSchema,
+  SinkPointsOutputSchema,
+  SinkLogsInputSchema,
+  SinkLogsOutputSchema,
+  SinkSloInputSchema,
+  SinkSloOutputSchema,
+  SinkMetricsInputSchema,
+  SinkMetricsOutputSchema,
+  SinkLinksInputSchema,
+  SinkLinksOutputSchema,
   SinkServicesInputSchema,
   SinkServicesOutputSchema,
   SinkSlowestInputSchema,
@@ -34,6 +52,18 @@ import {
   SinkTraceOutputSchema,
   type SinkErrorsInput,
   type SinkErrorsOutput,
+  type SinkEventsInput,
+  type SinkEventsOutput,
+  type SinkPointsInput,
+  type SinkPointsOutput,
+  type SinkLogsInput,
+  type SinkLogsOutput,
+  type SinkSloInput,
+  type SinkSloOutput,
+  type SinkMetricsInput,
+  type SinkMetricsOutput,
+  type SinkLinksInput,
+  type SinkLinksOutput,
   type SinkServicesInput,
   type SinkServicesOutput,
   type SinkSlowestInput,
@@ -126,7 +156,81 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkStatsInput, ctx?: ProcedureContext): Promise<SinkStatsOutput> => sinkStats(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, stats];
+  const events = createProcedure()
+    .path(["sink", "events"])
+    .input(SinkEventsInputSchema)
+    .output(SinkEventsOutputSchema)
+    .meta({
+      description: "Give the event records whose name matches from the OTLP sink, the newest first",
+      args: ["name"],
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkEventsInput, ctx?: ProcedureContext): Promise<SinkEventsOutput> => sinkEvents(input, context(ctx)))
+    .build();
+
+  const points = createProcedure()
+    .path(["sink", "points"])
+    .input(SinkPointsInputSchema)
+    .output(SinkPointsOutputSchema)
+    .meta({
+      description: "Give the metric points whose name matches from the OTLP sink, the newest first",
+      args: ["name"],
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkPointsInput, ctx?: ProcedureContext): Promise<SinkPointsOutput> => sinkPoints(input, context(ctx)))
+    .build();
+
+  const logs = createProcedure()
+    .path(["sink", "logs"])
+    .input(SinkLogsInputSchema)
+    .output(SinkLogsOutputSchema)
+    .meta({
+      description: "Give the log records and the event records of a window from the OTLP sink, the newest first",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkLogsInput, ctx?: ProcedureContext): Promise<SinkLogsOutput> => sinkLogs(input, context(ctx)))
+    .build();
+
+  const slo = createProcedure()
+    .path(["sink", "slo"])
+    .input(SinkSloInputSchema)
+    .output(SinkSloOutputSchema)
+    .meta({
+      description: "Give the error budget and the burn rates of each SLO of the OTLP sink",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkSloInput, ctx?: ProcedureContext): Promise<SinkSloOutput> => sinkSlo(input, context(ctx)))
+    .build();
+
+  const metrics = createProcedure()
+    .path(["sink", "metrics"])
+    .input(SinkMetricsInputSchema)
+    .output(SinkMetricsOutputSchema)
+    .meta({
+      description: "Give the readings of the metrics of the OTLP sink itself: its rows, its bytes and its deletions",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkMetricsInput, ctx?: ProcedureContext): Promise<SinkMetricsOutput> => sinkMetrics(input, context(ctx)))
+    .build();
+
+  const links = createProcedure()
+    .path(["sink", "links"])
+    .input(SinkLinksInputSchema)
+    .output(SinkLinksOutputSchema)
+    .meta({
+      description: "Give the links between the signals of the OTLP sink, with the key and the state of each link",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkLinksInput, ctx?: ProcedureContext): Promise<SinkLinksOutput> => sinkLinks(input, context(ctx)))
+    .build();
+
+  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());

@@ -1,5 +1,5 @@
 /**
- * The types and the Zod schemas of the procedures of this package: the inputs of the five queries, and the answers
+ * The types and the Zod schemas of the procedures of this package: the inputs of the eleven queries, and the answers
  * of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
  */
 
@@ -19,6 +19,12 @@ export const DEFAULT_TIMEOUT_MS = 10_000;
 
 /** The pattern of a trace id: 32 hex digits, in lowercase or in uppercase */
 export const TRACE_ID_INPUT: RegExp = /^[0-9a-fA-F]{32}$/;
+
+/** The pattern of an event name or a metric name: one name, or a prefix with a last `*`, for example `deploy.*` */
+export const NAME_PATTERN: RegExp = /^(?:[^*]+\*?|\*)$/;
+
+/** The pattern of the attribute key of `distinct`: no double quote */
+export const DISTINCT_KEY: RegExp = /^[^"]+$/;
 
 /** The attributes of a span or of a log record. Each value is a JSON value. */
 export type Attributes = { readonly [key: string]: unknown };
@@ -48,6 +54,75 @@ export interface LogView {
   readonly traceId: string | null;
   readonly spanId: string | null;
   readonly attributes: Attributes;
+  /** The event name of an event record, or null for a log record. An older sink gives no event name. */
+  readonly eventName?: string | null | undefined;
+}
+
+/** The count and the buckets of a histogram point */
+export interface HistogramView {
+  readonly count: number;
+  readonly explicitBounds: readonly number[];
+  readonly bucketCounts: readonly number[];
+}
+
+/** A metric point in an answer of the sink */
+export interface PointView {
+  readonly timeMs: number;
+  readonly service: string;
+  readonly metric: string;
+  readonly attributes: Attributes;
+  /** The value of a sum or a gauge, or the sum of a histogram */
+  readonly value: number | null;
+  /** The count and the buckets of a histogram, or null for a sum or a gauge */
+  readonly histogram: HistogramView | null;
+}
+
+/** The error budget of one SLO at the time of the query */
+export interface BudgetView {
+  readonly id: string;
+  readonly service: string;
+  /** The target share of good time or of good spans, for example 0.999 */
+  readonly objective: number;
+  readonly windowMs: number;
+  /** The unit of `bad` and `total`: milliseconds of down time, or spans */
+  readonly unit: "ms" | "spans";
+  readonly bad: number;
+  readonly total: number;
+  /** True when the records cover the whole window */
+  readonly complete: boolean;
+  /** The share of good time or of good spans, or null with no records */
+  readonly good: number | null;
+  /** The share of the budget that the window spent, or null with no records */
+  readonly spent: number | null;
+  /** The burn rate of each burn window, for example `1h`, or null with no records */
+  readonly burn: { readonly [window: string]: number | null };
+  readonly fastBurn: boolean;
+  readonly slowBurn: boolean;
+}
+
+/** One reading of a metric series of the sink itself */
+export interface MetricReading {
+  /** The series: the metric name and its attributes, for example `otel_sink.store.bytes{signal="spans"}` */
+  readonly series: string;
+  /** The time of the reading, as an ISO 8601 text */
+  readonly at: string;
+  readonly value: number;
+}
+
+/** The signals of a link */
+export type LinkSignal = "logs" | "metrics" | "traces" | "profiles";
+
+/** One directed link from a record of a signal to the records of another signal */
+export interface LinkView {
+  readonly from: LinkSignal;
+  readonly to: LinkSignal;
+  /** The key of the link, for example `trace id` */
+  readonly key: string;
+  /** `exact` for a key, `window` for a time window around the record */
+  readonly precision: "exact" | "window";
+  readonly state: "live" | "missing";
+  /** Why a missing link is missing, or null */
+  readonly reason: string | null;
 }
 
 /** The counts of the spans of one service */
@@ -104,11 +179,43 @@ export interface SinkStatsOutput {
   readonly rules: { readonly [signal in Signal]: RetentionRule };
 }
 
+/** The output of `sink.events`: the event records whose name matches, the newest first */
+export interface SinkEventsOutput {
+  readonly events: readonly LogView[];
+}
+
+/** The output of `sink.points`: the metric points whose name matches, the newest first */
+export interface SinkPointsOutput {
+  readonly points: readonly PointView[];
+}
+
+/** The output of `sink.logs`: the log records and the event records of the window, the newest first */
+export interface SinkLogsOutput {
+  readonly logs: readonly LogView[];
+}
+
+/** The output of `sink.slo`: the error budget of each SLO of the sink */
+export interface SinkSloOutput {
+  readonly budgets: readonly BudgetView[];
+}
+
+/** The output of `sink.metrics`: the readings of the metrics of the sink itself */
+export interface SinkMetricsOutput {
+  readonly readings: readonly MetricReading[];
+}
+
+/** The output of `sink.links`: the links between the signals, with the state of each one */
+export interface SinkLinksOutput {
+  readonly links: readonly LinkView[];
+}
+
 /** The input of `sink.slowest`, `sink.errors` and `sink.services`: a window of the store */
 export interface SinkWindowInput {
   readonly baseUrl?: string | undefined;
   /** The start of the window, in milliseconds since the epoch. The sink uses the last hour without it. */
   readonly since?: number | undefined;
+  /** The end of the window, in milliseconds since the epoch. The sink uses no end without it. */
+  readonly until?: number | undefined;
   /** The most rows of the answer. The sink uses 50 without it. */
   readonly limit?: number | undefined;
   /** Only the rows of this service */
@@ -130,9 +237,38 @@ export interface SinkStatsInput {
   readonly timeoutMs: number;
 }
 
+/** The input of `sink.events`: a window and the event names */
+export interface SinkEventsInput extends SinkWindowInput {
+  /** The event names: one name, or a prefix with a last `*` */
+  readonly name: string;
+  /** An attribute key. With it, the answer has only the newest event of each event name and each value of the key. */
+  readonly distinct?: string | undefined;
+}
+
+/** The input of `sink.points`: a window and the metric names */
+export interface SinkPointsInput extends SinkWindowInput {
+  /** The metric names: one name, or a prefix with a last `*` */
+  readonly name: string;
+}
+
+/** The input of `sink.logs`: a window and the lowest severity */
+export interface SinkLogsInput extends SinkWindowInput {
+  /** Only the records from this severity number of OTLP, from 1 to 24 */
+  readonly severity?: number | undefined;
+}
+
+/** The input of a query with no parameter: `sink.slo`, `sink.metrics` and `sink.links` */
+export interface SinkPlainInput {
+  readonly baseUrl?: string | undefined;
+  readonly timeoutMs: number;
+}
+
 export type SinkSlowestInput = SinkWindowInput;
 export type SinkErrorsInput = SinkWindowInput;
 export type SinkServicesInput = SinkWindowInput;
+export type SinkSloInput = SinkPlainInput;
+export type SinkMetricsInput = SinkPlainInput;
+export type SinkLinksInput = SinkPlainInput;
 
 /** The input of a procedure before the defaults */
 type Given<T extends { timeoutMs: number }> = Omit<T, "timeoutMs"> & { readonly timeoutMs?: number | undefined };
@@ -153,6 +289,7 @@ const timeoutMs = z
 const windowShape = {
   baseUrl,
   since: z.number().int().min(0).optional().describe("The start of the window, in milliseconds since the epoch (default: one hour ago)"),
+  until: z.number().int().min(0).optional().describe("The end of the window, in milliseconds since the epoch (default: no end)"),
   limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`The most rows of the answer, from 1 to ${MAX_LIMIT} (default: 50)`),
   service: z.string().min(1).optional().describe("Only the rows of this service (default: each service)"),
   timeoutMs,
@@ -169,6 +306,37 @@ export const SinkTraceInputSchema: z.ZodType<SinkTraceInput, Given<SinkTraceInpu
 });
 
 export const SinkStatsInputSchema: z.ZodType<SinkStatsInput, Given<SinkStatsInput>> = z.object({ baseUrl, timeoutMs });
+
+const namePattern = (kind: string) =>
+  z
+    .string()
+    .regex(NAME_PATTERN, `The name must be ${kind}, or a prefix with a last *`)
+    .describe(`The ${kind}s: one name, or a prefix with a last *, for example deploy.*`);
+
+export const SinkEventsInputSchema: z.ZodType<SinkEventsInput, Given<SinkEventsInput>> = z.object({
+  ...windowShape,
+  name: namePattern("event name"),
+  distinct: z
+    .string()
+    .regex(DISTINCT_KEY, "The key must have no double quote")
+    .optional()
+    .describe("An attribute key: only the newest event of each name and each value of the key"),
+});
+
+export const SinkPointsInputSchema: z.ZodType<SinkPointsInput, Given<SinkPointsInput>> = z.object({
+  ...windowShape,
+  name: namePattern("metric name"),
+});
+
+export const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>> = z.object({
+  ...windowShape,
+  severity: z.number().int().min(1).max(24).optional().describe("Only the records from this severity number of OTLP, from 1 to 24 (default: each record)"),
+});
+
+const plainInput: z.ZodType<SinkPlainInput, Given<SinkPlainInput>> = z.object({ baseUrl, timeoutMs });
+export const SinkSloInputSchema: z.ZodType<SinkSloInput, Given<SinkSloInput>> = plainInput;
+export const SinkMetricsInputSchema: z.ZodType<SinkMetricsInput, Given<SinkMetricsInput>> = plainInput;
+export const SinkLinksInputSchema: z.ZodType<SinkLinksInput, Given<SinkLinksInput>> = plainInput;
 
 const attributes = z.record(z.string(), z.unknown());
 
@@ -193,6 +361,50 @@ const log: z.ZodType<LogView> = z.object({
   traceId: z.string().nullable(),
   spanId: z.string().nullable(),
   attributes,
+  eventName: z.string().nullable().optional(),
+});
+
+const histogram: z.ZodType<HistogramView> = z.object({
+  count: z.number(),
+  explicitBounds: z.array(z.number()),
+  bucketCounts: z.array(z.number()),
+});
+
+const point: z.ZodType<PointView> = z.object({
+  timeMs: z.number(),
+  service: z.string(),
+  metric: z.string(),
+  attributes,
+  value: z.number().nullable(),
+  histogram: histogram.nullable(),
+});
+
+const budgetView: z.ZodType<BudgetView> = z.object({
+  id: z.string(),
+  service: z.string(),
+  objective: z.number(),
+  windowMs: z.number(),
+  unit: z.enum(["ms", "spans"]),
+  bad: z.number(),
+  total: z.number(),
+  complete: z.boolean(),
+  good: z.number().nullable(),
+  spent: z.number().nullable(),
+  burn: z.record(z.string(), z.number().nullable()),
+  fastBurn: z.boolean(),
+  slowBurn: z.boolean(),
+});
+
+const reading: z.ZodType<MetricReading> = z.object({ series: z.string(), at: z.string(), value: z.number() });
+
+const signal = z.enum(["logs", "metrics", "traces", "profiles"]);
+const link: z.ZodType<LinkView> = z.object({
+  from: signal,
+  to: signal,
+  key: z.string(),
+  precision: z.enum(["exact", "window"]),
+  state: z.enum(["live", "missing"]),
+  reason: z.string().nullable(),
 });
 
 const serviceView: z.ZodType<ServiceView> = z.object({
@@ -231,4 +443,28 @@ export const SinkStatsOutputSchema: z.ZodType<SinkStatsOutput> = z.object({
   sizes: z.object({ spans: signalSize, logs: signalSize, points: signalSize }).describe("The rows and bytes of each signal: spans, logs and metric points"),
   fileBytes: z.number().describe("The size of the database file of the sink, in bytes"),
   rules: z.object({ spans: retentionRule, logs: retentionRule, points: retentionRule }).describe("The retention rule of each signal: the most age and the most bytes"),
+});
+
+export const PointViewSchema: z.ZodType<PointView> = point;
+export const BudgetViewSchema: z.ZodType<BudgetView> = budgetView;
+export const MetricReadingSchema: z.ZodType<MetricReading> = reading;
+export const LinkViewSchema: z.ZodType<LinkView> = link;
+
+export const SinkEventsOutputSchema: z.ZodType<SinkEventsOutput> = z.object({
+  events: logs.describe("The event records whose name matches, the newest first"),
+});
+export const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput> = z.object({
+  points: z.array(point).describe("The metric points whose name matches, the newest first"),
+});
+export const SinkLogsOutputSchema: z.ZodType<SinkLogsOutput> = z.object({
+  logs: logs.describe("The log records and the event records of the window, the newest first"),
+});
+export const SinkSloOutputSchema: z.ZodType<SinkSloOutput> = z.object({
+  budgets: z.array(budgetView).describe("The error budget of each SLO of the sink, with its burn rates"),
+});
+export const SinkMetricsOutputSchema: z.ZodType<SinkMetricsOutput> = z.object({
+  readings: z.array(reading).describe("The readings of the metrics of the sink itself: each series with its time and value"),
+});
+export const SinkLinksOutputSchema: z.ZodType<SinkLinksOutput> = z.object({
+  links: z.array(link).describe("The links between the signals: the key, the precision and the state of each link"),
 });
