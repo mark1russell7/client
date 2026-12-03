@@ -21,14 +21,25 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.slowest` | `GET /api/slowest` | The slowest spans of a window, the slowest first. |
 | `sink.errors` | `GET /api/errors` | The failed spans and the error logs of a window, the newest first. |
 | `sink.services` | `GET /api/services` | The span count, the failed spans, the error rate and the slowest span of each service. |
-| `sink.trace` | `GET /api/trace/:id` | The spans and the logs of one trace, in the order of their times. |
+| `sink.trace` | `GET /api/trace?id=` | The spans and the logs of one trace, in the order of their times. |
+| `sink.events` | `GET /api/events` | The event records whose name matches `name`, the newest first. |
+| `sink.points` | `GET /api/points` | The metric points whose name matches `name`, the newest first. |
 | `sink.stats` | `GET /api/stats` | The rows and bytes of each signal, the file size and the retention rules. |
+| `sink.metrics` | `GET /api/metrics` | The readings of the metrics of the sink itself. |
+| `sink.slo` | `GET /api/slo` | The error budget and the burn rates of each SLO of the sink. |
+| `sink.logs` | `GET /api/logs` | The log records and the event records of a window, the newest first. |
+| `sink.links` | `GET /api/links` | The links between the signals, with the key, the precision and the state of each link. |
 
-The window has three optional fields:
+The window has four optional fields:
 
 - `since`: the start, in milliseconds since the epoch. The default is one hour ago.
+- `until`: the end, in milliseconds since the epoch, after `since`. The default is no end.
 - `limit`: the most rows, from 1 to 1000. The default is 50.
 - `service`: only the rows of this service.
+
+The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24.
+
+The procedures `sink.stats`, `sink.metrics`, `sink.slo` and `sink.links` take no window.
 
 Each procedure also takes `baseUrl` (the default is `http://127.0.0.1:4328`) and `timeoutMs` (the default is 10000).
 
@@ -44,13 +55,14 @@ From the command line:
 ```bash
 mark sink slowest --limit 5 --service web
 mark sink trace 0af7651916cd43dd8448eb211c80319c
+mark sink events 'alerts.uptime.*' --distinct alerts.window
 ```
 
 ## A pure builder and a pure reader
 
 The HTTP call has two pure parts, and the fetch is a parameter:
 
-- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. It refuses a bad trace id, a bad window or a bad base URL with a `SinkInputError`, before any call.
+- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. It refuses a bad trace id, window, name, key, severity or base URL with a `SinkInputError`, before any call.
 - `readSinkAnswer(route, status, text)` gives the typed body of an answer. A `400` with problems gives a `SinkQueryError`. Another status, a body that is not JSON, or a body of an unknown shape gives a `SinkAnswerError`.
 
 ```ts

@@ -9,15 +9,28 @@
 import * as z from "zod";
 import {
   DEFAULT_SINK_URL,
+  DISTINCT_KEY,
+  LogViewSchema,
   MAX_LIMIT,
+  NAME_PATTERN,
   TRACE_ID_INPUT,
+  BudgetViewSchema,
+  LinkViewSchema,
+  PointViewSchema,
   ServiceViewSchema,
   SinkErrorsOutputSchema,
+  SinkMetricsOutputSchema,
   SinkStatsOutputSchema,
   SinkTraceOutputSchema,
   SpanViewSchema,
   type SinkErrorsOutput,
+  type SinkEventsOutput,
+  type SinkLinksOutput,
+  type SinkLogsOutput,
+  type SinkMetricsOutput,
+  type SinkPointsOutput,
   type SinkServicesOutput,
+  type SinkSloOutput,
   type SinkSlowestOutput,
   type SinkStatsOutput,
   type SinkTraceOutput,
@@ -29,42 +42,64 @@ export const SINK_ROUTES = {
   errors: "/api/errors",
   services: "/api/services",
   trace: "/api/trace",
+  events: "/api/events",
+  points: "/api/points",
   stats: "/api/stats",
+  metrics: "/api/metrics",
+  slo: "/api/slo",
+  logs: "/api/logs",
+  links: "/api/links",
 } as const;
 
 /** The name of a query route */
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "stats"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links"];
+
+const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
 /**
- * The query parameters that the request of each route sends. The sink also examines a window for `stats`, but its
- * answer does not use the window. Thus the request of `stats` sends no parameter.
+ * The query parameters that the request of each route sends. The sink also examines a window for `stats`, `metrics`,
+ * `slo` and `links`, but their answers do not use the window. Thus their requests send no parameter.
  */
 export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } = {
-  slowest: ["since", "limit", "service"],
-  errors: ["since", "limit", "service"],
-  services: ["since", "limit", "service"],
+  slowest: WINDOW_PARAMS,
+  errors: WINDOW_PARAMS,
+  services: WINDOW_PARAMS,
   trace: ["id"],
+  events: [...WINDOW_PARAMS, "name", "distinct"],
+  points: [...WINDOW_PARAMS, "name"],
   stats: [],
+  metrics: [],
+  slo: [],
+  logs: [...WINDOW_PARAMS, "severity"],
+  links: [],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
 export interface SinkWindow {
   /** The start of the window, in milliseconds since the epoch. The default of the sink is one hour ago. */
   readonly since?: number | undefined;
+  /** The end of the window, in milliseconds since the epoch, after `since`. The default of the sink is no end. */
+  readonly until?: number | undefined;
   /** The most rows of the answer, from 1 to `MAX_LIMIT`. The default of the sink is 50. */
   readonly limit?: number | undefined;
   /** Only the rows of this service */
   readonly service?: string | undefined;
 }
 
+/** A route with no parameter: the sink gives the same answer for each window */
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links";
+
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
   | { readonly route: "slowest" | "errors" | "services"; readonly window?: SinkWindow | undefined }
   | { readonly route: "trace"; readonly id: string }
-  | { readonly route: "stats" };
+  | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
+  | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
+  | { readonly route: "logs"; readonly window?: SinkWindow | undefined; readonly severity?: number | undefined }
+  | { readonly route: SinkPlainRoute };
 
 /** One request to the sink. Its fields fit the `init` of `fetch`. */
 export interface SinkRequest {
@@ -78,7 +113,13 @@ export interface SinkAnswers {
   readonly errors: SinkErrorsOutput;
   readonly services: SinkServicesOutput;
   readonly trace: SinkTraceOutput;
+  readonly events: SinkEventsOutput;
+  readonly points: SinkPointsOutput;
   readonly stats: SinkStatsOutput;
+  readonly metrics: SinkMetricsOutput;
+  readonly slo: SinkSloOutput;
+  readonly logs: SinkLogsOutput;
+  readonly links: SinkLinksOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -117,11 +158,35 @@ export class SinkAnswerError extends Error {
 /** This function gives the problems of a window, with the rules of the sink. An empty list is a good window. */
 export function windowProblems(window: SinkWindow): string[] {
   const problems: string[] = [];
-  const { since, limit, service } = window;
+  const { since, until, limit, service } = window;
   if (since !== undefined && (!Number.isFinite(since) || since < 0)) problems.push("since must be a time in milliseconds from 0");
+  if (until !== undefined && (!Number.isFinite(until) || until < 0 || (since !== undefined && until <= since))) problems.push("until must be a time in milliseconds after since");
   if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT)) problems.push(`limit must be a whole number from 1 to ${MAX_LIMIT}`);
   if (service === "") problems.push("service must not be empty");
   return problems;
+}
+
+/** This function gives the problems of the parameters of a query that are not in its window. */
+function paramProblems(query: SinkQuery): string[] {
+  const problems: string[] = [];
+  if (query.route === "events" || query.route === "points") {
+    const kind = query.route === "events" ? "an event name" : "a metric name";
+    if (!NAME_PATTERN.test(query.name)) problems.push(`name must be ${kind}, or a prefix with a last *`);
+  }
+  if (query.route === "events" && query.distinct !== undefined && !DISTINCT_KEY.test(query.distinct)) {
+    problems.push("distinct must be an attribute key with no double quote");
+  }
+  if (query.route === "logs" && query.severity !== undefined && !(Number.isSafeInteger(query.severity) && query.severity >= 1 && query.severity <= 24)) {
+    problems.push("severity must be a severity number of OTLP from 1 to 24");
+  }
+  return problems;
+}
+
+const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "links"]);
+
+/** This function tells if a query has no parameter. */
+function isPlain(query: SinkQuery): query is Extract<SinkQuery, { readonly route: SinkPlainRoute }> {
+  return PLAIN_ROUTES.has(query.route);
 }
 
 /** This function gives the base URL without a final slash. It throws a `SinkInputError` for a bad URL. */
@@ -141,21 +206,25 @@ function baseOf(baseUrl: string): string {
 }
 
 /**
- * This function gives the request of one query. It throws a `SinkInputError` for a bad window, a bad trace id or a
- * bad base URL. The default base URL is `DEFAULT_SINK_URL`.
+ * This function gives the request of one query. It throws a `SinkInputError` for a bad window, a bad trace id, a bad
+ * name, a bad key, a bad severity or a bad base URL. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
   if (query.route === "trace") {
     if (!TRACE_ID_INPUT.test(query.id)) throw new SinkInputError(["id must be a trace id of 32 hex digits"]);
     params.set("id", query.id.toLowerCase());
-  } else if (query.route !== "stats") {
+  } else if (!isPlain(query)) {
     const window = query.window ?? {};
-    const problems = windowProblems(window);
+    const problems = [...windowProblems(window), ...paramProblems(query)];
     if (problems.length > 0) throw new SinkInputError(problems);
     if (window.since !== undefined) params.set("since", String(window.since));
+    if (window.until !== undefined) params.set("until", String(window.until));
     if (window.limit !== undefined) params.set("limit", String(window.limit));
     if (window.service !== undefined) params.set("service", window.service);
+    if (query.route === "events" || query.route === "points") params.set("name", query.name);
+    if (query.route === "events" && query.distinct !== undefined) params.set("distinct", query.distinct);
+    if (query.route === "logs" && query.severity !== undefined) params.set("severity", String(query.severity));
   }
   const search = params.toString();
   return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
@@ -163,6 +232,7 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
 
 const spans = z.array(SpanViewSchema);
 const services = z.array(ServiceViewSchema);
+const logs = z.array(LogViewSchema);
 const problemsBody = z.object({ problems: z.array(z.string()).min(1) });
 
 /** The reader of the body of each route: the body of the sink to the output of the procedure */
@@ -171,7 +241,13 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   errors: (body) => SinkErrorsOutputSchema.parse(body),
   services: (body) => ({ services: services.parse(body) }),
   trace: (body) => SinkTraceOutputSchema.parse(body),
+  events: (body) => ({ events: logs.parse(body) }),
+  points: (body) => ({ points: z.array(PointViewSchema).parse(body) }),
   stats: (body) => SinkStatsOutputSchema.parse(body),
+  metrics: (body) => SinkMetricsOutputSchema.parse(body),
+  slo: (body) => ({ budgets: z.array(BudgetViewSchema).parse(body) }),
+  logs: (body) => ({ logs: logs.parse(body) }),
+  links: (body) => ({ links: z.array(LinkViewSchema).parse(body) }),
 };
 
 /** This function gives the first characters of a body for a message. */
