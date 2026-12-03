@@ -152,7 +152,13 @@ function samples(): Record<string, unknown> {
     "procedure.new": { name: "callsTest", path: join(workspace, "packages", "calls-a") },
     // The sink tools make no nested call. The host policy refuses this port before a connection.
     "sink.errors": { baseUrl: "http://127.0.0.1:9" },
+    "sink.events": { baseUrl: "http://127.0.0.1:9", name: "alerts.uptime.*" },
+    "sink.links": { baseUrl: "http://127.0.0.1:9" },
+    "sink.logs": { baseUrl: "http://127.0.0.1:9" },
+    "sink.metrics": { baseUrl: "http://127.0.0.1:9" },
+    "sink.points": { baseUrl: "http://127.0.0.1:9", name: "nodejs.*" },
     "sink.services": { baseUrl: "http://127.0.0.1:9" },
+    "sink.slo": { baseUrl: "http://127.0.0.1:9" },
     "sink.slowest": { baseUrl: "http://127.0.0.1:9" },
     "sink.stats": { baseUrl: "http://127.0.0.1:9" },
     "sink.trace": { baseUrl: "http://127.0.0.1:9", id: "0af7651916cd43dd8448eb211c80319c" },

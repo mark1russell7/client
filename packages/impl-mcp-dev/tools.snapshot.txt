@@ -87,7 +87,13 @@ program.compile
 program.diagram
 program.explain
 sink.errors
+sink.events
+sink.links
+sink.logs
+sink.metrics
+sink.points
 sink.services
+sink.slo
 sink.slowest
 sink.stats
 sink.trace
