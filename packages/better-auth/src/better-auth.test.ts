@@ -264,8 +264,10 @@ describe("createBetterAuth", () => {
       { port: 9999, trustedOrigins: ["http://localhost:4200"], appName: "Test" },
     );
     if (typeof config === "string") throw new Error(config);
-    // The routes below do not read the database
-    const auth = createBetterAuth({} as Db, {} as MongoClient, config);
+    // The routes below do not read the database. The mongo adapter starts a best-effort index setup when it is made
+    // (better-auth 1.7.29), so the fake database answers collection().createIndex().
+    const db = { collection: () => ({ createIndex: () => Promise.resolve("") }) } as unknown as Db;
+    const auth = createBetterAuth(db, {} as MongoClient, config);
     const ok = await auth.handler(new Request("http://localhost:9999/auth/ok"));
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ ok: true });
