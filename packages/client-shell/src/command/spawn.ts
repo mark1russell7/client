@@ -20,8 +20,18 @@ export interface SpawnOptions {
   args?: readonly string[] | undefined;
   /** The working directory (default: the current directory of the host). */
   cwd?: string | undefined;
-  /** Environment variables to add to the environment of the host. */
+  /**
+   * Environment variables of the child. By default they add to the environment of the host. A value of `undefined`
+   * removes the variable of the host.
+   */
   env?: Record<string, string | undefined> | undefined;
+  /**
+   * When this value is `false`, the child gets only the variables of `env`, and no variable of the host. On POSIX, a
+   * command with no folder then needs `PATH` in `env`. On Windows, libuv also copies the variables that each program
+   * needs from the host when `env` does not have them, for example `PATH`, `SYSTEMROOT` and `USERPROFILE`. The default
+   * is `true`.
+   */
+  inheritEnv?: boolean | undefined;
   /**
    * On Windows, pass the arguments without quotes. Only `shell.exec` sets it, for the command
    * line of `cmd.exe`.
@@ -37,9 +47,11 @@ export interface SpawnOptions {
  * On Windows, a command with no folder starts from a folder of `PATH` only (`startFile`), never
  * from the working folder. When no folder of `PATH` has it, the start fails with ENOENT, as for
  * a missing program. The error names the command, as before.
+ *
+ * The child gets the environment of the host with `env` added, or only `env` when `inheritEnv` is `false`.
  */
 export function startChild(command: string, options: SpawnOptions, stdin: "pipe" | "ignore"): ChildProcess {
-  const env = options.env ? { ...process.env, ...options.env } : process.env;
+  const env = options.inheritEnv === false ? { ...options.env } : options.env ? { ...process.env, ...options.env } : process.env;
   const file = startFile(command, env);
   const spawnOptions: NodeSpawnOptions = {
     cwd: options.cwd,

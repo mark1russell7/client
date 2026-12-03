@@ -487,6 +487,7 @@ export interface SpawnOptions {
     args?: readonly string[] | undefined;
     cwd?: string | undefined;
     env?: Record<string, string | undefined> | undefined;
+    inheritEnv?: boolean | undefined;
     windowsVerbatimArguments?: boolean | undefined;
 }
 

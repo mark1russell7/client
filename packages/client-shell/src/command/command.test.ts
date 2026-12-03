@@ -194,6 +194,26 @@ describe("runCommand", () => {
     expect(tail.stdout).not.toContain("line 0\n");
   });
 
+  it("adds env to the environment of the host, and gives only env when inheritEnv is false", async () => {
+    const names = "process.stdout.write(JSON.stringify(Object.keys(process.env).sort()))";
+    // On Windows, libuv copies these variables from the host when env does not have them (make_program_env)
+    const libuvWindows = ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATH", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERDOMAIN", "USERNAME", "USERPROFILE", "WINDIR"];
+    process.env["SHELL_TEST_HOST"] = "host";
+    try {
+      const added = JSON.parse((await runCommand(process.execPath, { args: ["-e", names], env: { SHELL_TEST_ADDED: "added", SHELL_TEST_HOST: undefined } })).stdout) as string[];
+      expect(added).toContain("SHELL_TEST_ADDED");
+      expect(added).not.toContain("SHELL_TEST_HOST");
+      expect(added.length).toBeGreaterThan(1);
+      const only = JSON.parse((await runCommand(process.execPath, { args: ["-e", names], env: { SHELL_TEST_ONLY: "only" }, inheritEnv: false })).stdout) as string[];
+      const others = only.filter((name) => name !== "SHELL_TEST_ONLY");
+      expect(only).toContain("SHELL_TEST_ONLY");
+      if (process.platform === "win32") expect(others.filter((name) => !libuvWindows.includes(name.toUpperCase()))).toEqual([]);
+      else expect(others).toEqual([]);
+    } finally {
+      delete process.env["SHELL_TEST_HOST"];
+    }
+  });
+
   it("reports a program that cannot start, and does not throw", async () => {
     const result = await runCommand("no-such-program-xyz", {});
     expect(result.success).toBe(false);
