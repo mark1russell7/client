@@ -147,10 +147,10 @@ On Windows, gh starts `tzutil` two times to find the local time zone when `TZ` i
 - Each gh procedure gives `TZ=UTC` to gh on Windows when the host sets no `TZ`. Then gh starts only itself.
 - A `TZ` of the host stays. On the other systems, the procedures add no variable.
 - `ghTimeZoneEnv()` gives the variables to add, and `ghChildEnv()` gives the full environment of a gh child process.
-- A program that starts gh with its own environment uses `ghChildEnv()`:
+- A program that starts gh with its own environment uses `ghChildEnv()`. The entry `@procedures/gh/time-zone` imports no other module:
 
 ```typescript
-import { ghChildEnv } from "@procedures/gh";
+import { ghChildEnv } from "@procedures/gh/time-zone";
 
 execFileSync("gh", ["pr", "list", "--json", "number"], { env: ghChildEnv({ ...process.env, GH_PROMPT_DISABLED: "1" }) });
 ```
