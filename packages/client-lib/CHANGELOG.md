@@ -1,5 +1,17 @@
 # @procedures/lib
 
+## 0.70.1
+
+### Patch Changes
+
+- Updated dependencies [1aff15d]
+  - @procedures/shell@0.70.1
+  - @procedures/git@0.70.1
+  - @procedures/pnpm@0.70.1
+  - @procedures/client@0.70.1
+  - @procedures/dag@0.70.1
+  - @procedures/fs@0.70.1
+
 ## 0.70.0
 
 ### Patch Changes

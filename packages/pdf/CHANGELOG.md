@@ -1,5 +1,14 @@
 # @procedures/pdf
 
+## 0.70.1
+
+### Patch Changes
+
+- Updated dependencies [1aff15d]
+  - @procedures/shell@0.70.1
+  - @procedures/browser@0.70.1
+  - @procedures/client@0.70.1
+
 ## 0.70.0
 
 ### Patch Changes
