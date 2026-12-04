@@ -455,6 +455,7 @@ export interface CommandOptions extends SpawnOptions {
     timeout?: number | undefined;
     signal?: AbortSignal | undefined;
     maxOutputBytes?: number | undefined;
+    maxStdoutBytes?: number | undefined;
     keep?: "head" | "tail" | undefined;
     onLimit?: "keep" | "stop" | undefined;
     stdoutTo?: Writable | undefined;

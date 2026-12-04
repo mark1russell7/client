@@ -24,15 +24,21 @@ export interface CommandOptions extends SpawnOptions {
   /** When the signal aborts, the process tree is killed, and the command ends. An aborted signal starts nothing. */
   signal?: AbortSignal | undefined;
   /**
-   * The most bytes kept of each output stream (default: 64 MiB). With `stdoutTo`, the limit counts the bytes of stdout
-   * that go to the stream.
+   * The most bytes kept of each output stream (default: 64 MiB). The option `maxStdoutBytes` can give stdout another
+   * limit.
    */
   maxOutputBytes?: number | undefined;
+  /**
+   * The most bytes of stdout, kept or given to `stdoutTo`. The default is `maxOutputBytes`. A large output can go to a
+   * file through `stdoutTo`, while stderr keeps a small limit in memory.
+   */
+  maxStdoutBytes?: number | undefined;
   /** Past the limit, keep the first bytes ("head", the default) or the last bytes ("tail"). */
   keep?: "head" | "tail" | undefined;
   /**
-   * The action when an output stream passes `maxOutputBytes`. With "keep" (the default), the program runs on, and the
-   * helper drops the bytes past the limit. With "stop", the helper kills the process tree at once.
+   * The action when an output stream passes its limit (`maxStdoutBytes` or `maxOutputBytes`). With "keep" (the default),
+   * the program runs on, and the helper drops the bytes past the limit. With "stop", the helper kills the process tree at
+   * once.
    */
   onLimit?: "keep" | "stop" | undefined;
   /**
@@ -60,9 +66,9 @@ export interface CommandResult {
   timedOut?: boolean;
   /** True when the signal aborted the command. */
   aborted?: boolean;
-  /** Present when an output stream was longer than `maxOutputBytes`: which one lost bytes. */
+  /** Present when an output stream was longer than its limit: which one lost bytes. */
   truncated?: { stdout: boolean; stderr: boolean };
-  /** True when an output stream passed `maxOutputBytes`, and the option `onLimit: "stop"` killed the process tree. */
+  /** True when an output stream passed its limit, and the option `onLimit: "stop"` killed the process tree. */
   stoppedAtLimit?: boolean;
   /** The error of the stream of `stdoutTo`. At this error, the helper kills the process tree. */
   outputError?: string;
@@ -110,7 +116,8 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     return early({ exitCode: 1, stdout: "", stderr: TAIL_TO_STREAM, success: false, duration: 0, error: TAIL_TO_STREAM });
   }
   const limit = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-  const stdout = new OutputCollector(limit, options.keep);
+  const stdoutLimit = options.maxStdoutBytes ?? limit;
+  const stdout = new OutputCollector(stdoutLimit, options.keep);
   const stderr = new OutputCollector(limit, options.keep);
 
   return new Promise((resolve) => {
@@ -179,7 +186,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       });
       child.stdout!.on("data", (chunk: Buffer) => {
         if (outputError !== undefined) return;
-        const room = Math.max(0, limit - passed);
+        const room = Math.max(0, stdoutLimit - passed);
         const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
         if (part.length < chunk.length) {
           sinkTruncated = true;

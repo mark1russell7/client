@@ -285,6 +285,19 @@ describe("runCommand", () => {
     expect(bytes().toString()).toBe("x".repeat(1000));
   }, 20_000);
 
+  it("gives stdout its own limit with maxStdoutBytes, and stderr keeps maxOutputBytes", async () => {
+    const script = "process.stdout.write('o'.repeat(3000)); process.stderr.write('e'.repeat(3000))";
+    const { sink, bytes } = keeper();
+    const streamed = await runCommand(process.execPath, { args: ["-e", script], maxOutputBytes: 1000, maxStdoutBytes: 5000, stdoutTo: sink });
+    expect(bytes().length).toBe(3000);
+    expect(streamed.stderr.length).toBe(1000);
+    expect(streamed.truncated).toEqual({ stdout: false, stderr: true });
+
+    const kept = await runCommand(process.execPath, { args: ["-e", script], maxOutputBytes: 1000, maxStdoutBytes: 2000 });
+    expect([kept.stdout.length, kept.stderr.length]).toEqual([2000, 1000]);
+    expect(kept.truncated).toEqual({ stdout: true, stderr: true });
+  }, 20_000);
+
   it("kills the process tree at an error of the stream of stdoutTo, and gives the error", async () => {
     const script = "process.stdout.write('x'.repeat(100)); setTimeout(() => {}, 60000)";
     const sink = new Writable({
