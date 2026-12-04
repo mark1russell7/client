@@ -6,7 +6,16 @@
 
 ## . (dist/index.d.ts): names
 
+BEHIND_MERGE_DEFAULTS: dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
 BILLING_PERMISSIONS: dist/billing.d.ts#BILLING_PERMISSIONS
+BackstopAction: dist/behind-merge.d.ts#BackstopAction
+BehindMergeCode: dist/behind-merge.d.ts#BehindMergeCode
+BehindMergeFacts: dist/behind-merge.d.ts#BehindMergeFacts
+BehindMergeGet: dist/behind-merge.d.ts#BehindMergeGet
+BehindMergeIo: dist/behind-merge.d.ts#BehindMergeIo
+BehindMergePolicy: dist/behind-merge.d.ts#BehindMergePolicy
+BehindMergeTarget: dist/behind-merge.d.ts#BehindMergeTarget
+BehindMergeVerdict: dist/behind-merge.d.ts#BehindMergeVerdict
 BillingAccount: dist/billing.d.ts#BillingAccount
 BillingAmounts: dist/billing.d.ts#BillingAmounts
 BillingBudget: dist/billing.d.ts#BillingBudget
@@ -14,6 +23,8 @@ BillingEndpoint: dist/billing.d.ts#BillingEndpoint
 BillingPermission: dist/billing.d.ts#BillingPermission
 BillingUsageItem: dist/billing.d.ts#BillingUsageItem
 BillingUsagePeriod: dist/billing.d.ts#BillingUsagePeriod
+COMPARE_FILES_MAX: dist/behind-merge.d.ts#COMPARE_FILES_MAX
+CommitCi: dist/behind-merge.d.ts#CommitCi
 GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
 GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
@@ -68,7 +79,14 @@ RestRateError: dist/rest.d.ts#RestRateError
 RestReply: dist/rest.d.ts#RestReply
 RestRequest: dist/rest.d.ts#RestRequest
 RestTransport: dist/rest.d.ts#RestTransport
+backstopAction: dist/behind-merge.d.ts#backstopAction
+baseAgeHours: dist/behind-merge.d.ts#baseAgeHours
+behindMerge: dist/behind-merge.d.ts#behindMerge
+behindMergeNoRead: dist/behind-merge.d.ts#behindMergeNoRead
+behindMergeTargetOf: dist/behind-merge.d.ts#behindMergeTargetOf
 billingUsageRequest: dist/billing.d.ts#billingUsageRequest
+blockedFiles: dist/behind-merge.d.ts#blockedFiles
+comparePath: dist/behind-merge.d.ts#comparePath
 createRestClient: dist/rest.d.ts#createRestClient
 extractBillingUsage: dist/billing.d.ts#extractBillingUsage
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
@@ -78,9 +96,11 @@ isRateRefusal: dist/rest.d.ts#isRateRefusal
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
 rateWaitMs: dist/rest.d.ts#rateWaitMs
+readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
+restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
 usageAmounts: dist/billing.d.ts#usageAmounts
 usageAmountsBy: dist/billing.d.ts#usageAmountsBy
 usageDay: dist/billing.d.ts#usageDay
@@ -97,6 +117,99 @@ ghModule: dist/module.d.ts#ghModule
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 
 ## Declarations
+
+### dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
+export declare const BEHIND_MERGE_DEFAULTS: BehindMergePolicy;
+
+### dist/behind-merge.d.ts#BackstopAction
+export type BackstopAction = "revert" | "clear-green" | "clear-main-red" | "clear-window" | "wait";
+
+### dist/behind-merge.d.ts#BehindMergeCode
+export type BehindMergeCode = "behind-merge" | "base-age-no-read" | "too-old" | "main-files-no-read" | "main-files-cut" | "blocked-file" | "mergeable-unknown" | "not-mergeable" | "test-merge-no-read" | "test-merge-stale";
+
+### dist/behind-merge.d.ts#BehindMergeFacts
+export interface BehindMergeFacts {
+    readonly behind: number;
+    readonly baseAgeHours: number | null;
+    readonly mainFiles?: readonly string[] | null | undefined;
+    readonly mainFilesCut?: boolean | undefined;
+    readonly mergeable?: boolean | null | undefined;
+    readonly testMergeCurrent?: boolean | null | undefined;
+}
+
+### dist/behind-merge.d.ts#BehindMergeGet
+export type BehindMergeGet = (path: string) => Promise<{
+    readonly ok: boolean;
+    readonly data: unknown;
+}>;
+
+### dist/behind-merge.d.ts#BehindMergeIo
+export interface BehindMergeIo {
+    readonly get: BehindMergeGet;
+    readonly clock: Clock;
+}
+
+### dist/behind-merge.d.ts#BehindMergePolicy
+export interface BehindMergePolicy {
+    readonly maxBaseAgeHours: number;
+    readonly blockedNames: readonly string[];
+    readonly blockedFolders: readonly string[];
+    readonly mergeableReads: number;
+    readonly mergeableBackoff: Backoff;
+    readonly backstopDays: number;
+}
+
+### dist/behind-merge.d.ts#BehindMergeTarget
+export interface BehindMergeTarget {
+    readonly repoPath: string;
+    readonly number: number;
+    readonly behind: number;
+    readonly baseAgeHours: number | null;
+    readonly mergeBase: string | null;
+    readonly mainHead: string | null;
+    readonly filesMax: number;
+}
+
+### dist/behind-merge.d.ts#BehindMergeVerdict
+export interface BehindMergeVerdict {
+    readonly merge: boolean;
+    readonly code: BehindMergeCode;
+    readonly reason: string;
+    readonly files?: readonly string[];
+}
+
+### dist/behind-merge.d.ts#COMPARE_FILES_MAX
+export declare const COMPARE_FILES_MAX = 300;
+
+### dist/behind-merge.d.ts#CommitCi
+export type CommitCi = "none" | "running" | "failed" | "green" | "unread";
+
+### dist/behind-merge.d.ts#backstopAction
+export declare function backstopAction(policy: BehindMergePolicy, merge: CommitCi, parent: CommitCi, ageDays: number): BackstopAction;
+
+### dist/behind-merge.d.ts#baseAgeHours
+export declare function baseAgeHours(mergeBaseAt: string | null | undefined, nowMs: number): number | null;
+
+### dist/behind-merge.d.ts#behindMerge
+export declare function behindMerge(policy: BehindMergePolicy, f: BehindMergeFacts): BehindMergeVerdict | null;
+
+### dist/behind-merge.d.ts#behindMergeNoRead
+export declare function behindMergeNoRead(policy: BehindMergePolicy, t: Pick<BehindMergeTarget, "behind" | "baseAgeHours" | "mergeBase" | "mainHead">): BehindMergeVerdict | null;
+
+### dist/behind-merge.d.ts#behindMergeTargetOf
+export declare function behindMergeTargetOf(repoPath: string, number: number, body: unknown, nowMs: number, filesMax?: number): BehindMergeTarget | undefined;
+
+### dist/behind-merge.d.ts#blockedFiles
+export declare function blockedFiles(policy: BehindMergePolicy, files: readonly string[]): string[];
+
+### dist/behind-merge.d.ts#comparePath
+export declare function comparePath(repoPath: string, base: string, head: string): string;
+
+### dist/behind-merge.d.ts#readBehindMerge
+export declare function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict>;
+
+### dist/behind-merge.d.ts#restBehindMergeGet
+export declare function restBehindMergeGet(client: RestClient, signal: AbortSignal): BehindMergeGet;
 
 ### dist/billing.d.ts#BILLING_PERMISSIONS
 export declare const BILLING_PERMISSIONS: Readonly<Record<BillingEndpoint, BillingPermission>>;
