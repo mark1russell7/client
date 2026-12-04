@@ -1,8 +1,9 @@
 /**
  * Tar and tar.gz archives with `tar` (node-tar), the tar library of npm.
  *
- * - The list reads the headers with a `Parser`. It stops at the limit of entries or of bytes, so a
- *   compressed archive with a very large content stops early.
+ * - The list reads the headers with the reader `entries` of node-tar. The reader reads the input
+ *   only when the loop asks for the next entry, and it skips each body. The list stops at the
+ *   limit of entries or of bytes, so a compressed archive with a very large content stops early.
  * - The extract runs after the check of `planExtract()`. It keeps the protections of node-tar:
  *   no absolute path, no `..`, and no write through a symbolic link. Its filter lets only the
  *   checked entries through, and `strict` makes each warning an error.
@@ -11,7 +12,7 @@
 import { createReadStream } from "node:fs";
 import { createGunzip, gzipSync } from "node:zlib";
 import { open, writeFile } from "node:fs/promises";
-import { create, extract, Parser, type ReadEntry } from "tar";
+import { create, entries, extract } from "tar";
 import { ArchiveError } from "./errors.js";
 import type { ArchiveEntryKind } from "./types.js";
 
@@ -95,62 +96,36 @@ export async function readTarEntries(path: string, limits: { maxEntries: number;
 }
 
 async function parseTarEntries(path: string, limits: { maxEntries: number; maxBytes: number }): Promise<TarEntryInfo[]> {
-  const entries: TarEntryInfo[] = [];
+  const found: TarEntryInfo[] = [];
   let bytes = 0;
-  await new Promise<void>((resolve, reject) => {
-    let settled = false;
-    const input = createReadStream(path);
-    const finish = (error?: unknown): void => {
-      if (settled) return;
-      settled = true;
-      if (error === undefined) {
-        resolve();
-        return;
+  const input = createReadStream(path);
+  try {
+    // With `strict`, each warning of node-tar is an error, and the loop stops at the first one.
+    // The loop also stops at the header of an entry over a limit, before its body is read.
+    for await (const entry of entries(input, { strict: true })) {
+      const kind = kindOf(entry.type);
+      if (kind === "file") bytes += entry.size;
+      if (found.length >= limits.maxEntries) {
+        throw new ArchiveError("TOO_LARGE", `The archive has more entries than the limit of ${limits.maxEntries}`);
       }
-      input.destroy();
-      reject(archiveErrorOf(error));
-    };
-    const parser = new Parser({
-      strict: true,
-      onReadEntry: (entry: ReadEntry) => {
-        entry.resume();
-        if (settled) return;
-        const kind = kindOf(entry.type);
-        if (kind === "file") bytes += entry.size;
-        if (entries.length >= limits.maxEntries) {
-          finish(new ArchiveError("TOO_LARGE", `The archive has more entries than the limit of ${limits.maxEntries}`));
-          return;
-        }
-        if (bytes > limits.maxBytes) {
-          finish(new ArchiveError("TOO_LARGE", `The files of the archive have more than ${limits.maxBytes} bytes`, entry.path));
-          return;
-        }
-        entries.push({
-          name: entry.path,
-          kind,
-          size: entry.size,
-          mode: entry.mode,
-          mtime: entry.mtime,
-          linkTarget: entry.linkpath === undefined || entry.linkpath === "" ? undefined : entry.linkpath,
-        });
-      },
-    });
-    parser.on("warn", (code: string, message: string | Error) => finish(new ArchiveError("BAD_ARCHIVE", `The tar archive is damaged: ${code} ${message instanceof Error ? message.message : message}`)));
-    parser.on("error", (error: unknown) => finish(error));
-    parser.on("end", () => finish());
-    input.on("error", (error) => finish(error));
-    input.on("data", (chunk) => {
-      if (settled) return;
-      if (!parser.write(chunk as Buffer)) {
-        input.pause();
-        parser.once("drain", () => input.resume());
+      if (bytes > limits.maxBytes) {
+        throw new ArchiveError("TOO_LARGE", `The files of the archive have more than ${limits.maxBytes} bytes`, entry.path);
       }
-    });
-    input.on("end", () => {
-      if (!settled) parser.end();
-    });
-  });
-  return entries;
+      found.push({
+        name: entry.path,
+        kind,
+        size: entry.size,
+        mode: entry.mode,
+        mtime: entry.mtime,
+        linkTarget: entry.linkpath === undefined || entry.linkpath === "" ? undefined : entry.linkpath,
+      });
+    }
+  } catch (error) {
+    throw archiveErrorOf(error);
+  } finally {
+    input.destroy();
+  }
+  return found;
 }
 
 /**

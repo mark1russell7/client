@@ -1,5 +1,17 @@
 # @procedures/snapshot
 
+## 0.70.2
+
+### Patch Changes
+
+- 71e46d7: The packages use `tar` 8 (8.0.4), which fixes CVE-2026-140252 (GHSA-25mm-r35j-6hgm). The list of a tar archive uses the new reader `entries` of `tar` 8. The procedures do not change.
+- Updated dependencies [1bb5517]
+  - @procedures/s3@0.70.2
+  - @procedures/client@0.70.2
+  - @procedures/fs@0.70.2
+  - @procedures/git@0.70.2
+  - @procedures/pnpm@0.70.2
+
 ## 0.70.1
 
 ### Patch Changes
