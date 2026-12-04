@@ -54,7 +54,7 @@ jobs:
     name: Changesets
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -523,7 +523,7 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     needs: [mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - uses: mark1russell7/template/.github/actions/gate-summary@582c5e5b056a2cf41be64536778e4d76d4a08b79 # main
@@ -584,7 +584,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - name: Each job passed

@@ -51,7 +51,7 @@ jobs:
   refs:
     name: Resolve the base and the head
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       base: ${{ steps.resolve.outputs.base }}
       head: ${{ steps.resolve.outputs.head }}
@@ -144,7 +144,7 @@ jobs:
     needs: paired
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     # actions: read for the records of earlier runs (the input with_runs)
     permissions:
       contents: read

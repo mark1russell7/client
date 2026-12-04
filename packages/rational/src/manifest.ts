@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rational 0.1.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rational 0.1.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rational",
-  "version": "0.1.3",
+  "version": "0.1.5",
   "entry": ".",
   "namespace": [
     "rational"
@@ -400,7 +400,7 @@ export const manifest: ExportsManifest = {
         "rational",
         "gcd"
       ],
-      "description": "This function gives the greatest common divisor of `|a|` and `|b|`. The result for `0` and `0` is `0`.",
+      "description": "This function gives the greatest common divisor of `a` and `b`. The divisor is not negative, and the divisor of 0 and 0 is 0.",
       "params": [
         "a",
         "b"
@@ -411,14 +411,12 @@ export const manifest: ExportsManifest = {
           "a": {
             "type": "string",
             "pattern": "^-?(0|[1-9][0-9]*)$",
-            "x-procedures-codec": "bigint",
-            "description": "An integer."
+            "x-procedures-codec": "bigint"
           },
           "b": {
             "type": "string",
             "pattern": "^-?(0|[1-9][0-9]*)$",
-            "x-procedures-codec": "bigint",
-            "description": "An integer."
+            "x-procedures-codec": "bigint"
           }
         },
         "required": [
