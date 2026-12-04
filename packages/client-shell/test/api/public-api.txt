@@ -451,7 +451,7 @@ export declare const processes: ProcessRegistry;
 
 ### dist/command/run.d.ts#CommandOptions
 export interface CommandOptions extends SpawnOptions {
-    input?: string | Buffer | undefined;
+    input?: string | Buffer | Readable | undefined;
     timeout?: number | undefined;
     signal?: AbortSignal | undefined;
     maxOutputBytes?: number | undefined;

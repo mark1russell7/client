@@ -6,13 +6,16 @@
  * signal (`git`, `cue`), and `spawn` calls that killed only the direct child.
  */
 
-import { finished, type Writable } from "node:stream";
+import { finished, type Readable, type Writable } from "node:stream";
 import { DEFAULT_MAX_OUTPUT_BYTES, OutputCollector } from "./output.js";
 import { endCommand, startChild, startError, type SpawnOptions } from "./spawn.js";
 
 export interface CommandOptions extends SpawnOptions {
-  /** Text or bytes to write to stdin. Without it, stdin is empty (the program reads its end at once). */
-  input?: string | Buffer | undefined;
+  /**
+   * The stdin of the program: text, bytes, or a stream that the helper pipes to stdin. The end of the stream ends stdin.
+   * The helper does not end or destroy the stream. Without it, stdin is empty (the program reads its end at once).
+   */
+  input?: string | Buffer | Readable | undefined;
   /**
    * After this many milliseconds, the process tree is killed, and the command ends. A descendant
    * that keeps the output pipes does not hold the command.
@@ -120,6 +123,9 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     // The bytes of stdout that went to the stream, and true when bytes past the limit did not go.
     let passed = 0;
     let sinkTruncated = false;
+    // A stream input goes to stdin through a pipe, and text or bytes go at once
+    const input = options.input;
+    const piped = input !== undefined && typeof input !== "string" && !Buffer.isBuffer(input) ? input : undefined;
 
     const timer = options.timeout !== undefined
       ? setTimeout(() => {
@@ -143,6 +149,8 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      // The stream of the caller stays open when the program ends first
+      if (piped) piped.unpipe(child.stdin!);
       options.signal?.removeEventListener("abort", onAbort);
       if (sink === undefined) {
         resolve(result);
@@ -190,10 +198,11 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       stderr.add(chunk);
       if (stderr.truncated) atLimit();
     });
-    if (options.input !== undefined) {
+    if (input !== undefined) {
       // A program that ends before it reads its input closes the pipe: that is not an error here
       child.stdin!.on("error", () => {});
-      child.stdin!.end(options.input);
+      if (piped) piped.pipe(child.stdin!);
+      else child.stdin!.end(input);
     }
 
     child.on("error", (error) => {

@@ -306,6 +306,26 @@ describe("runCommand", () => {
     expect(sink.writableFinished).toBe(true);
   });
 
+  it("pipes a stream to stdin in chunks, and the end of the stream ends stdin", async () => {
+    // 64 chunks of 64 KiB: the program counts the bytes and sums their values
+    const count = "let n = 0, sum = 0; process.stdin.on('data', (d) => { n += d.length; for (const v of d) sum += v; }); process.stdin.on('end', () => console.log(n + ' ' + sum))";
+    const chunk = Buffer.alloc(65536, 7);
+    const input = Readable.from(Array.from({ length: 64 }, () => chunk));
+    const result = await runCommand(process.execPath, { args: ["-e", count], input });
+    expect(result.success).toBe(true);
+    expect(result.stdout.trim()).toBe(`${String(64 * 65536)} ${String(64 * 65536 * 7)}`);
+  }, 20_000);
+
+  it("leaves the stream input of the caller open when the program ends first", async () => {
+    const input = new PassThrough();
+    input.write("x\n");
+    const result = await runCommand(process.execPath, { args: ["-e", "process.exit(0)"], input });
+    expect(result.exitCode).toBe(0);
+    expect(input.destroyed).toBe(false);
+    expect(input.listenerCount("data")).toBe(0);
+    input.end();
+  });
+
   it("adds env to the environment of the host, and gives only env when inheritEnv is false", async () => {
     const names = "process.stdout.write(JSON.stringify(Object.keys(process.env).sort()))";
     // On Windows, libuv copies these variables from the host when env does not have them (make_program_env)
