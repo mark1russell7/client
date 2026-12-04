@@ -456,6 +456,8 @@ export interface CommandOptions extends SpawnOptions {
     signal?: AbortSignal | undefined;
     maxOutputBytes?: number | undefined;
     keep?: "head" | "tail" | undefined;
+    onLimit?: "keep" | "stop" | undefined;
+    stdoutTo?: Writable | undefined;
     encoding?: BufferEncoding | undefined;
 }
 
@@ -473,6 +475,8 @@ export interface CommandResult {
         stdout: boolean;
         stderr: boolean;
     };
+    stoppedAtLimit?: boolean;
+    outputError?: string;
     error?: string;
 }
 

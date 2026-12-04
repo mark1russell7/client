@@ -6,6 +6,7 @@
  * signal (`git`, `cue`), and `spawn` calls that killed only the direct child.
  */
 
+import { finished, type Writable } from "node:stream";
 import { DEFAULT_MAX_OUTPUT_BYTES, OutputCollector } from "./output.js";
 import { endCommand, startChild, startError, type SpawnOptions } from "./spawn.js";
 
@@ -19,10 +20,24 @@ export interface CommandOptions extends SpawnOptions {
   timeout?: number | undefined;
   /** When the signal aborts, the process tree is killed, and the command ends. An aborted signal starts nothing. */
   signal?: AbortSignal | undefined;
-  /** The most bytes kept of each output stream (default: 64 MiB). */
+  /**
+   * The most bytes kept of each output stream (default: 64 MiB). With `stdoutTo`, the limit counts the bytes of stdout
+   * that go to the stream.
+   */
   maxOutputBytes?: number | undefined;
   /** Past the limit, keep the first bytes ("head", the default) or the last bytes ("tail"). */
   keep?: "head" | "tail" | undefined;
+  /**
+   * The action when an output stream passes `maxOutputBytes`. With "keep" (the default), the program runs on, and the
+   * helper drops the bytes past the limit. With "stop", the helper kills the process tree at once.
+   */
+  onLimit?: "keep" | "stop" | undefined;
+  /**
+   * This stream gets the bytes of stdout, and the result gets none. While the stream is full, the helper does not read
+   * the pipe, so the program waits in its next write. The helper ends the stream. The result comes after the stream
+   * finishes. This option does not go with `keep: "tail"`.
+   */
+  stdoutTo?: Writable | undefined;
   /** The encoding of the output (default: utf8). */
   encoding?: BufferEncoding | undefined;
 }
@@ -44,6 +59,10 @@ export interface CommandResult {
   aborted?: boolean;
   /** Present when an output stream was longer than `maxOutputBytes`: which one lost bytes. */
   truncated?: { stdout: boolean; stderr: boolean };
+  /** True when an output stream passed `maxOutputBytes`, and the option `onLimit: "stop"` killed the process tree. */
+  stoppedAtLimit?: boolean;
+  /** The error of the stream of `stdoutTo`. At this error, the helper kills the process tree. */
+  outputError?: string;
   /** The error that kept the program from starting, for example `spawn x ENOENT`. */
   error?: string;
 }
@@ -53,18 +72,39 @@ export function unknownEncoding(encoding: unknown): string {
   return `Unknown encoding: ${JSON.stringify(encoding)}`;
 }
 
+/** The error text of the options `stdoutTo` and `keep: "tail"` together. */
+const TAIL_TO_STREAM = 'The option keep: "tail" does not go with stdoutTo. A stream cannot take back the bytes that it got.';
+
+/** This function ends `stream` and waits until it finishes. It gives the text of its error, or `undefined`. It does not throw. */
+function endStream(stream: Writable): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    if (stream.writableFinished) {
+      resolve(undefined);
+      return;
+    }
+    finished(stream, (error) => resolve(error ? startError(error) : undefined));
+    if (!stream.writableEnded && !stream.destroyed) stream.end();
+  });
+}
+
 /** This function runs `command` with `options.args`. It does not throw: a failure is in the result. */
 export function runCommand(command: string, options: CommandOptions = {}): Promise<CommandResult> {
   const started = Date.now();
+  const sink = options.stdoutTo;
+  // A command that does not start also ends the stream of the caller.
+  const early = (result: CommandResult): Promise<CommandResult> => (sink === undefined ? Promise.resolve(result) : endStream(sink).then(() => result));
   if (options.signal?.aborted) {
-    return Promise.resolve({ exitCode: 1, stdout: "", stderr: "", success: false, duration: 0, aborted: true });
+    return early({ exitCode: 1, stdout: "", stderr: "", success: false, duration: 0, aborted: true });
   }
   const encoding = options.encoding ?? "utf8";
   // An unknown encoding starts nothing. (Before, the decode threw in the "close" listener: the
   // exception ended the host, and the promise never settled: audit O56.)
   if (!Buffer.isEncoding(encoding)) {
     const error = unknownEncoding(encoding);
-    return Promise.resolve({ exitCode: 1, stdout: "", stderr: error, success: false, duration: 0, error });
+    return early({ exitCode: 1, stdout: "", stderr: error, success: false, duration: 0, error });
+  }
+  if (sink !== undefined && options.keep === "tail") {
+    return early({ exitCode: 1, stdout: "", stderr: TAIL_TO_STREAM, success: false, duration: 0, error: TAIL_TO_STREAM });
   }
   const limit = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const stdout = new OutputCollector(limit, options.keep);
@@ -75,6 +115,11 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     let timedOut = false;
     let aborted = false;
     let settled = false;
+    let stoppedAtLimit = false;
+    let outputError: string | undefined;
+    // The bytes of stdout that went to the stream, and true when bytes past the limit did not go.
+    let passed = 0;
+    let sinkTruncated = false;
 
     const timer = options.timeout !== undefined
       ? setTimeout(() => {
@@ -88,16 +133,63 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     };
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
+    const atLimit = (): void => {
+      if (options.onLimit !== "stop" || stoppedAtLimit) return;
+      stoppedAtLimit = true;
+      endCommand(child);
+    };
+
     const finish = (result: CommandResult): void => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
       options.signal?.removeEventListener("abort", onAbort);
-      resolve(result);
+      if (sink === undefined) {
+        resolve(result);
+        return;
+      }
+      void endStream(sink).then((error) => {
+        const streamError = outputError ?? error;
+        if (streamError !== undefined) {
+          result.outputError = streamError;
+          result.success = false;
+        }
+        resolve(result);
+      });
     };
 
-    child.stdout!.on("data", (chunk: Buffer) => stdout.add(chunk));
-    child.stderr!.on("data", (chunk: Buffer) => stderr.add(chunk));
+    if (sink === undefined) {
+      child.stdout!.on("data", (chunk: Buffer) => {
+        stdout.add(chunk);
+        if (stdout.truncated) atLimit();
+      });
+    } else {
+      sink.on("error", (error) => {
+        if (outputError !== undefined) return;
+        outputError = startError(error);
+        endCommand(child);
+      });
+      child.stdout!.on("data", (chunk: Buffer) => {
+        if (outputError !== undefined) return;
+        const room = Math.max(0, limit - passed);
+        const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+        if (part.length < chunk.length) {
+          sinkTruncated = true;
+          atLimit();
+        }
+        if (part.length === 0) return;
+        passed += part.length;
+        // A full stream pauses the pipe, so the program waits in its next write (back-pressure)
+        if (!sink.write(part)) {
+          child.stdout!.pause();
+          sink.once("drain", () => child.stdout!.resume());
+        }
+      });
+    }
+    child.stderr!.on("data", (chunk: Buffer) => {
+      stderr.add(chunk);
+      if (stderr.truncated) atLimit();
+    });
     if (options.input !== undefined) {
       // A program that ends before it reads its input closes the pipe: that is not an error here
       child.stdin!.on("error", () => {});
@@ -123,16 +215,18 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
         exitCode: code ?? 1,
         stdout: stdout.text(encoding),
         stderr: stderr.text(encoding),
-        success: code === 0 && !timedOut && !aborted,
+        success: code === 0 && !timedOut && !aborted && !stoppedAtLimit,
         duration: Date.now() - started,
       };
       // On Windows, taskkill ends the process with an exit code and no signal
-      const endSignal = signal ?? (timedOut || aborted ? "SIGTERM" : undefined);
+      const endSignal = signal ?? (timedOut || aborted || stoppedAtLimit || outputError !== undefined ? "SIGTERM" : undefined);
       if (endSignal) result.signal = endSignal;
       if (timedOut) result.timedOut = true;
       if (aborted) result.aborted = true;
-      if (stdout.truncated || stderr.truncated) {
-        result.truncated = { stdout: stdout.truncated, stderr: stderr.truncated };
+      if (stoppedAtLimit) result.stoppedAtLimit = true;
+      const outTruncated = sink === undefined ? stdout.truncated : sinkTruncated;
+      if (outTruncated || stderr.truncated) {
+        result.truncated = { stdout: outTruncated, stderr: stderr.truncated };
       }
       finish(result);
     });
