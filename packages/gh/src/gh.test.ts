@@ -3,13 +3,17 @@
  * failures, and the values that must not become options.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeShell, type FakeShellInput, type FakeShellResult } from "@procedures/shell/testing";
 import { createRegistry, effectsOf, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { ghModule } from "./module.js";
 import { existsSync, readFileSync } from "node:fs";
 import { GhError, urlOf } from "./procedures/gh/shared.js";
 import { jsonValues, parseGhApiOutput } from "./procedures/gh/api.js";
+
+// A set TZ: gh gets no time zone from the procedures, so these tests give the same env on each system (time-zone.test.ts).
+beforeEach(() => vi.stubEnv("TZ", "UTC"));
+afterEach(() => vi.unstubAllEnvs());
 
 /** A registry whose shell.run records each call and answers with the next scripted result (stdout "[]" by default). */
 function fake(results: FakeShellResult[] = [], inspect?: (call: FakeShellInput) => void) {

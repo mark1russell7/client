@@ -24,6 +24,7 @@ BillingPermission: dist/billing.d.ts#BillingPermission
 BillingUsageItem: dist/billing.d.ts#BillingUsageItem
 BillingUsagePeriod: dist/billing.d.ts#BillingUsagePeriod
 COMPARE_FILES_MAX: dist/behind-merge.d.ts#COMPARE_FILES_MAX
+ChildEnv: dist/time-zone.d.ts#ChildEnv
 CommitCi: dist/behind-merge.d.ts#CommitCi
 GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
@@ -90,7 +91,9 @@ comparePath: dist/behind-merge.d.ts#comparePath
 createRestClient: dist/rest.d.ts#createRestClient
 extractBillingUsage: dist/billing.d.ts#extractBillingUsage
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
+ghChildEnv: dist/time-zone.d.ts#ghChildEnv
 ghModule: dist/module.d.ts#ghModule
+ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
 httpTransport: dist/rest.d.ts#httpTransport
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
@@ -411,6 +414,15 @@ export declare function isRateRefusal(reply: RestReply): boolean;
 
 ### dist/rest.d.ts#rateWaitMs
 export declare function rateWaitMs(reply: RestReply, strikes: number): number;
+
+### dist/time-zone.d.ts#ChildEnv
+export type ChildEnv = Record<string, string | undefined>;
+
+### dist/time-zone.d.ts#ghChildEnv
+export declare function ghChildEnv(env?: Readonly<ChildEnv>, platform?: string): ChildEnv;
+
+### dist/time-zone.d.ts#ghTimeZoneEnv
+export declare function ghTimeZoneEnv(env?: Readonly<ChildEnv>, platform?: string): Record<string, string>;
 
 ### dist/types.d.ts#GhApiFieldValue
 export type GhApiFieldValue = string | number | boolean | null;
