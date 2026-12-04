@@ -7,25 +7,20 @@
  * each card with `window.__card(card)` and takes a screenshot.
  */
 
-import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH, type SiteFacts } from "./head-tags";
-import { escapeHtml, type StaticRoute } from "./static-routes";
-
-/** The text of one Open Graph image. */
-export interface OgCard {
-  /** The line above the title, for example "Procedures / client-git". */
-  eyebrow: string;
-  title: string;
-  description: string;
-  siteName: string;
-  /** The site address without the protocol, for example "mark1russell7.github.io/client". */
-  address: string;
-}
-
-/** The web fonts of the image, as `src` values of `@font-face`. */
-export interface OgFonts {
-  sans: readonly string[];
-  mono: readonly string[];
-}
+import {
+  defaultImageAlt,
+  fitTitleFunction,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  ogFontFaces,
+  siteAddress,
+  type OgCard,
+  type OgFonts,
+  type SiteFacts,
+  type StaticRoute,
+} from "@mark1russell7/site-pages";
+import { escapeHtml } from "@mark1russell7/text";
+import type { PageMeta } from "../lib/seo";
 
 /** The light theme colors of `styles/tokens.css`. */
 const COLORS = {
@@ -42,10 +37,13 @@ const COLORS = {
   good: "#006300",
 };
 
+/** The text alternative of the Open Graph image of a route. */
+export function ogImageAlt(route: StaticRoute, site: SiteFacts): string {
+  return `${defaultImageAlt(route, site)} A program of procedure calls as a tree on graph paper.`;
+}
+
 /** The text of the image of a route. */
-export function ogCard(route: StaticRoute, site: SiteFacts): OgCard {
-  const url = new URL(site.url);
-  const address = `${url.host}${url.pathname}`.replace(/\/$/, "");
+export function ogCard(route: PageMeta, site: SiteFacts): OgCard {
   let eyebrow: string;
   if (route.path === "") eyebrow = `TypeScript library · ${site.license} license`;
   else if (route.path.startsWith("catalog/")) eyebrow = "Procedures";
@@ -54,11 +52,7 @@ export function ogCard(route: StaticRoute, site: SiteFacts): OgCard {
   else if (route.path.startsWith("docs/")) eyebrow = "Docs";
   else eyebrow = route.section || route.heading;
   // A zero-width space after each slash: a package name breaks after its scope, not in a word
-  return { eyebrow, title: route.heading.replace(/\//g, "/​"), description: route.description, siteName: site.name, address };
-}
-
-function fontFaces(family: string, sources: readonly string[]): string {
-  return sources.map((source) => `@font-face{font-family:"${family}";src:${source};font-weight:200 800;font-style:normal;font-display:block}`).join("\n");
+  return { eyebrow, title: route.heading.replace(/\//g, "/​"), description: route.description, siteName: site.name, address: siteAddress(site.url) };
 }
 
 interface Node {
@@ -129,8 +123,7 @@ export function ogImageHtml(fonts: OgFonts): string {
 <head>
 <meta charset="utf-8" />
 <style>
-${fontFaces("Atkinson Hyperlegible Next", fonts.sans)}
-${fontFaces("Atkinson Hyperlegible Mono", fonts.mono)}
+${ogFontFaces(fonts)}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: ${OG_IMAGE_WIDTH}px; height: ${OG_IMAGE_HEIGHT}px; overflow: hidden; }
 body {
@@ -193,12 +186,7 @@ body {
       var title = document.getElementById("title");
       title.textContent = card.title;
       return document.fonts.ready.then(function () {
-        var size = 68;
-        title.style.fontSize = size + "px";
-        while (size > 36 && (title.getBoundingClientRect().height > size * 1.06 * 3 + 2 || title.scrollWidth > title.clientWidth)) {
-          size -= 2;
-          title.style.fontSize = size + "px";
-        }
+        (${fitTitleFunction({ size: 68, minimum: 36, lines: 3, lineHeight: 1.06 })})(title, null);
       });
     };
   </script>

@@ -1,29 +1,128 @@
+/// <reference types="node" />
 /**
- * The static pages of the site, and the HTML file of each (from the AsyncBrowserContext site).
+ * The static pages of the site and the options of the static site plugin of `@mark1russell7/site-pages`. After the
+ * build, the plugin writes these files:
+ *
+ * - An HTML file for each page (refer to `lib/seo.ts`), with the head tags of the page and, from Chromium, the full
+ *   HTML of the page. Search engines and link previews read it with no JavaScript. The app replaces it with no
+ *   flash (refer to `lib/prerender-handoff.ts`).
+ * - `404.html`: the app with an empty root element. For any other path, GitHub Pages serves this file, and the
+ *   router shows the page.
+ * - An Open Graph image for each page, in `og/`.
+ * - `sitemap.xml` and `llms.txt`.
+ *
+ * `SITE_URL` sets the absolute URL of the site. `SITE_PRERENDER=0` builds without Chromium (no page HTML and no
+ * images). `SITE_PRERENDER=1` makes Chromium necessary. Without the variable, the build prerenders when Chromium
+ * starts, and warns when it does not.
  */
 
-import type { PageMeta } from "../lib/seo";
-import { escapeAttribute as escapeHtml } from "@mark1russell7/text";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  colorTokens,
+  headTags,
+  ogImageFile,
+  resolveSiteUrl,
+  siteFonts,
+  type HeadOptions,
+  type PrerenderBrowser,
+  type SiteFacts,
+  type StaticSiteBuild,
+  type StaticSiteOptions,
+  type StaticSitePages,
+} from "@mark1russell7/site-pages";
+import { packages, procedures } from "../data";
+import { build } from "../data/site";
+import { docs } from "../data/docs";
+import { LOADING_SELECTOR } from "../lib/readiness";
+import { LIBRARY_NAME, REPOSITORY_URL, SITE_NAME, SITE_TAGLINE, SITE_URL, registerDocDescriptions, staticPages } from "../lib/seo";
+import { llmsTxt } from "./llms";
+import { ogCard, ogImageAlt, ogImageHtml } from "./og-image";
 
-/** One page that the build writes as its own HTML file. */
-export type StaticRoute = PageMeta;
+/** The fields of `packages/client/package.json` that the site reads. */
+export interface LibraryPackage {
+  version?: string;
+  /** The author in the npm form `Name <email> (url)`. */
+  author?: string;
+}
 
-export { escapeHtml };
-
-/**
- * This function gives the HTML of one route: the HTML of the app with the title and the
- * description of the route. The app sets both again when it starts. A search engine and a link
- * preview read them before that.
- */
-export function routeHtml(template: string, route: StaticRoute): string {
-  const html = template.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(route.title)}</title>`);
-  return html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${escapeHtml(route.description)}" />`);
+/** The facts of the site and the library. `SITE_URL` sets the absolute URL of the site. */
+export function siteFacts(library: LibraryPackage, siteUrl: string | undefined): SiteFacts {
+  // The structured data gives the name of the author only, with no email address and no URL.
+  const author = library.author?.replace(/\s*[<(].*$/, "").trim();
+  return {
+    url: resolveSiteUrl(siteUrl, SITE_URL),
+    name: SITE_NAME,
+    libraryName: LIBRARY_NAME,
+    softwareDescription: `${SITE_TAGLINE}. One procedure registry for your code, a CLI, HTTP, WebSocket and the MCP tools of Claude Code, with streaming, middleware and a visual composer.`,
+    repository: REPOSITORY_URL,
+    license: "MIT",
+    ...(library.version === undefined ? {} : { version: library.version }),
+    ...(author === undefined || author === "" ? {} : { author }),
+    keywords: ["typescript", "rpc", "procedures", "json", "mcp", "model context protocol", "claude code", "cli", "websocket", "streaming", "middleware", "workflow"],
+  };
 }
 
 /**
- * The files of one route. GitHub Pages serves "lab.html" for the path "lab", and
- * "catalog/index.html" for "catalog/". So a route gets both files. The home page is "index.html".
+ * The options of the head tags. `images` is false when the build makes no Open Graph images. The library operates in
+ * Node.js and in browsers. The URL of each page except the home page has a slash at the end, as the links of the app.
+ * The breadcrumbs are the home page, the section and the page.
  */
-export function routeFiles(route: Pick<StaticRoute, "path">): string[] {
-  return route.path === "" ? ["index.html"] : [`${route.path}.html`, `${route.path}/index.html`];
+export function siteHeadOptions(images: boolean): HeadOptions {
+  return { images, imageAlt: ogImageAlt, runtimePlatforms: ["Node.js", "Web browsers"], trailingSlash: true, breadcrumbs: "section" };
 }
+
+async function launchChromium(): Promise<PrerenderBrowser & { close(): Promise<unknown> }> {
+  const { chromium } = await import("@playwright/test");
+  try {
+    return await chromium.launch();
+  } catch (error) {
+    throw new Error(
+      [
+        "The site build renders each page in Chromium, but Chromium did not start.",
+        'Install it with "pnpm --filter @procedures/site exec playwright install chromium", or set SITE_PRERENDER=0 to build without prerendered pages.',
+        error instanceof Error ? error.message : String(error),
+      ].join("\n"),
+    );
+  }
+}
+
+/** This function gives the facts, the pages, the color tokens, the head tags and the Open Graph images of one build. */
+async function sitePages(output: StaticSiteBuild): Promise<StaticSitePages> {
+  const library = JSON.parse(await readFile(path.resolve(output.root, "..", "client", "package.json"), "utf8")) as LibraryPackage;
+  const site = siteFacts(library, output.env["SITE_URL"]);
+  // The head tags of the docs pages get their real descriptions (the main bundle has none)
+  registerDocDescriptions(docs.map((doc) => [doc.slug, doc.description] as const));
+  const routes = staticPages({ procedures, packages });
+  const tokens = colorTokens(await readFile(path.join(output.root, "src", "styles", "tokens.css"), "utf8"));
+  return {
+    site,
+    routes,
+    tokens,
+    head: (route, { images }) => headTags(route, routes, site, siteHeadOptions(images)),
+    images: async () => ({
+      page: ogImageHtml(await siteFonts(output.root)),
+      jobs: routes.map((route) => ({ file: ogImageFile(route), card: ogCard(route, site) })),
+    }),
+  };
+}
+
+/** The options of the static site plugin. */
+export const STATIC_SITE: StaticSiteOptions = {
+  name: "client-site:static-site",
+  pages: sitePages,
+  launch: launchChromium,
+  prerenderFallback: "auto",
+  prerender: {
+    loadingSelector: LOADING_SELECTOR,
+    // A page with another title than its route stops the build.
+    titleMismatch: "fail",
+    // Each worker opens one page and renders its routes in it, one after the other.
+    pagePerRoute: false,
+  },
+  trailingSlash: true,
+  // The HTML of the theme button shows the system theme. A prerendered page hides it until the app shows its own HTML.
+  page: { themeToggle: ".theme-toggle" },
+  sitemap: { lastModified: build.date ?? undefined },
+  done: (result) => result.write("llms.txt", llmsTxt(result.routes, result.site)),
+};
