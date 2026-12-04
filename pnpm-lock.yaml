@@ -2569,8 +2569,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.5
       '@mark1russell7/site-pages':
-        specifier: ^0.8.1
-        version: 0.8.14
+        specifier: ^0.8.19
+        version: 0.8.19(@types/react@19.3.3)(react@19.3.1)
       '@mark1russell7/text':
         specifier: ^0.0.5
         version: 0.0.5
@@ -4416,10 +4416,18 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/site-pages@0.8.14':
-    resolution: {integrity: sha512-anPTKTWBR/jkgwkZnXGSEPkMyy+fEzKnridy4ztaRR4M2TOdFmpC35VZc4xQSVbVuFSjztDCkpt9HE7ltoevNw==}
+  '@mark1russell7/site-pages@0.8.19':
+    resolution: {integrity: sha512-/tr8+b577LBULSTzp5zsvENmhN/odBbyaUweOZbYROaUTjAupk9/QGUL0LaSl1lUPvefvayVNgH81zHkNbz/6Q==}
     engines: {node: '>=22'}
     hasBin: true
+    peerDependencies:
+      '@types/react': ^19.0.0
+      react: ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      react:
+        optional: true
 
   '@mark1russell7/splay@0.2.3':
     resolution: {integrity: sha512-4wD550dtBiz1RNswLazzNmchbuJJulQwBbDcrsq74E8f+380hi2lC3IvzRvX0jCZT81/3JnagucZBRe3O13ing==}
@@ -4448,6 +4456,10 @@ packages:
 
   '@mark1russell7/text@0.0.30':
     resolution: {integrity: sha512-QGryxFTutzBexpnOS/rZFs0fDpTH3XB+Vv+DbN6p87ftvnfNU4NZ/SPY0FXKUYRnoXtvq1mxgYiaCZ7faQaJgA==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.32':
+    resolution: {integrity: sha512-4y7tHHvGDLDIOlhBj+WY0c0PuIPemCiE0wC4bTdjMokrXLHAt69urBLzodHNPOrMUu++fH+0n1o4BITgs3GpNg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.5':
@@ -8444,9 +8456,14 @@ snapshots:
       ws: 8.23.1
       zod: 4.6.7
 
-  '@mark1russell7/site-pages@0.8.14':
+  '@mark1russell7/site-pages@0.8.19(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
+      '@mark1russell7/optional': 1.6.0
       '@mark1russell7/rigor-statistics': 0.2.35
+      '@mark1russell7/text': 0.0.32
+    optionalDependencies:
+      '@types/react': 19.3.3
+      react: 19.3.1
 
   '@mark1russell7/splay@0.2.3': {}
 
@@ -8467,6 +8484,8 @@ snapshots:
   '@mark1russell7/text@0.0.26': {}
 
   '@mark1russell7/text@0.0.30': {}
+
+  '@mark1russell7/text@0.0.32': {}
 
   '@mark1russell7/text@0.0.5': {}
 
