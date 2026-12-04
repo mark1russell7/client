@@ -1525,8 +1525,8 @@ importers:
         specifier: workspace:*
         version: link:../json
       polite-crawler:
-        specifier: ^0.7.10
-        version: 0.7.10(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
+        specifier: ^0.8.0
+        version: 0.8.1(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
       zod:
         specifier: ^4.6.5
         version: 4.6.7
@@ -4433,6 +4433,10 @@ packages:
     resolution: {integrity: sha512-/3iuf69GeXj+ikMXkdjGzysTlwj+nfcCL/fwXELeYIi4VKJEhxYJnSBUAD90aY26p62hLHAwEb4W+mzG46Kriw==}
     engines: {node: '>=22.12'}
 
+  '@mark1russell7/text@0.0.28':
+    resolution: {integrity: sha512-U8yHa7xHpvb//aLjTyowHF4hksms/VKGyDKsyj+2sQcmFZWEUfluUilbhVsj7TxruMb/yv8tp65TtU8ZFAWgbw==}
+    engines: {node: '>=22.12'}
+
   '@mark1russell7/text@0.0.30':
     resolution: {integrity: sha512-QGryxFTutzBexpnOS/rZFs0fDpTH3XB+Vv+DbN6p87ftvnfNU4NZ/SPY0FXKUYRnoXtvq1mxgYiaCZ7faQaJgA==}
     engines: {node: '>=22.12'}
@@ -6401,8 +6405,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  polite-crawler@0.7.10:
-    resolution: {integrity: sha512-oKftcpa+CiNyxs5nc+r1cdmJwIdavBPipBJfW2e/IgxzaOXfAfkKglKKlduNYoK72ocw/5YYx1A8tohmSHXuBg==}
+  polite-crawler@0.7.14:
+    resolution: {integrity: sha512-OI00DyKt/p1MAE3FCvW7xvB1hmqSLI3U03NHRKlYWKCnqSkgZxBi23ZFiNHnCsUAmY56sag4J7wXTrL75Tv9Kw==}
     engines: {node: '>=22.19'}
     hasBin: true
     peerDependencies:
@@ -6414,8 +6418,8 @@ packages:
       playwright-core:
         optional: true
 
-  polite-crawler@0.7.14:
-    resolution: {integrity: sha512-OI00DyKt/p1MAE3FCvW7xvB1hmqSLI3U03NHRKlYWKCnqSkgZxBi23ZFiNHnCsUAmY56sag4J7wXTrL75Tv9Kw==}
+  polite-crawler@0.8.1:
+    resolution: {integrity: sha512-W8GlDrwmxwMnr90w9nQh2Wptsu0Xn2UAHt0fq0V0dzckIHo40KvtL4HKz/iuUpD6ES4hMVAElPlYru7FmYg+aA==}
     engines: {node: '>=22.19'}
     hasBin: true
     peerDependencies:
@@ -8509,6 +8513,8 @@ snapshots:
 
   '@mark1russell7/text@0.0.26': {}
 
+  '@mark1russell7/text@0.0.28': {}
+
   '@mark1russell7/text@0.0.30': {}
 
   '@mark1russell7/text@0.0.5': {}
@@ -10434,7 +10440,7 @@ snapshots:
     dependencies:
       playwright-core: 1.65.1
 
-  polite-crawler@0.7.10(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7):
+  polite-crawler@0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7):
     dependencies:
       '@mark1russell7/service': 0.8.20(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite': 0.3.12
@@ -10456,10 +10462,11 @@ snapshots:
       - ws
       - zod
 
-  polite-crawler@0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7):
+  polite-crawler@0.8.1(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7):
     dependencies:
       '@mark1russell7/service': 0.8.20(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/sqlite': 0.3.12
+      '@mark1russell7/text': 0.0.28
       '@mozilla/readability': 0.6.0
       linkedom: 0.18.15
       undici: 8.13.0
