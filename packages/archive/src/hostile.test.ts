@@ -69,7 +69,7 @@ interface TarSpec {
 
 /** A tar.gz with the entries as given: no check, no normalization. */
 function hostileTar(entries: TarSpec[], gzip = true): Buffer {
-  const blocks: Buffer[] = [];
+  const blocks: Uint8Array[] = [];
   for (const entry of entries) {
     const data = Buffer.from(entry.data ?? "");
     const header = new Header({
