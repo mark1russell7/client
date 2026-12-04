@@ -1,5 +1,15 @@
 # @procedures/mcp-dev-tools
 
+## 0.70.1
+
+### Patch Changes
+
+- @procedures/bundle-mcp@0.70.1
+  - @procedures/client@0.70.1
+  - @procedures/fs@0.70.1
+  - @procedures/mcp-server@0.70.1
+  - @procedures/compiler@0.70.1
+
 ## 0.70.0
 
 ### Minor Changes

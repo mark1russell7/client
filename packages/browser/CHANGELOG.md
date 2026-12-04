@@ -1,5 +1,13 @@
 # @procedures/browser
 
+## 0.70.1
+
+### Patch Changes
+
+- Updated dependencies [1aff15d]
+  - @procedures/shell@0.70.1
+  - @procedures/http@0.70.1
+
 ## 0.70.0
 
 ### Patch Changes

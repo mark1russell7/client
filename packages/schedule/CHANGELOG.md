@@ -1,5 +1,13 @@
 # @procedures/schedule
 
+## 0.70.1
+
+### Patch Changes
+
+- @procedures/client@0.70.1
+  - @procedures/fs@0.70.1
+  - @procedures/store@0.70.1
+
 ## 0.70.0
 
 ### Patch Changes
