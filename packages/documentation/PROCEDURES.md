@@ -772,7 +772,7 @@
 | `rational.fromDecimal` | This function reads a decimal from its text, exactly. The text `"0.0254"` gives 127/5000, and `"1e-9"` gives 1/10^9. |
 | `rational.fromFloat` | This function gives the exact value of a finite double. Thus `0.1` gives 3602879701896397/2^55. The value `-0` gives 0. |
 | `rational.fromNumber` | This function reads a finite number as JavaScript prints it. That text is the shortest decimal that reads back as the same number. Thus `0.1` gives 1/10, not the exact value of the double. Use `fromFloat` for the exact value. |
-| `rational.gcd` | This function gives the greatest common divisor of `\|a\|` and `\|b\|`. The result for `0` and `0` is `0`. |
+| `rational.gcd` | This function gives the greatest common divisor of `a` and `b`. The divisor is not negative, and the divisor of 0 and 0 is 0. |
 | `rational.integerRoot` | This function gives the floor of the `k`-th root of `n`: the largest integer `r` with `r^k <= n`. The result is exact. The search starts above the root, from the bit length of `n`, and the Newton steps go down to the root. |
 | `rational.inverse` | This function gives `1 / a`. The result is exact. |
 | `rational.isInteger` | This function tells if the value is an integer. |

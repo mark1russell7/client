@@ -107,7 +107,7 @@ jobs:
   gate:
     name: Version commit or not
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       # The two versions of packages/client/package.json, from the GitHub API
       contents: read
@@ -424,7 +424,7 @@ jobs:
     needs: [build, github-release]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'publish' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

@@ -106,7 +106,7 @@ defaults:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       runs: ${{ steps.plan.outputs.runs }}
       cases: ${{ steps.plan.outputs.cases }}

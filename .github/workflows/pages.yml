@@ -60,7 +60,7 @@ jobs:
   # keeps a missing record red: no nightly run of main yet, a failed nightly, or an expired artifact.
   measured-record:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: read
     steps:

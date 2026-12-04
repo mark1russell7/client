@@ -52,7 +52,7 @@ defaults:
 jobs:
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -72,7 +72,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.match == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       shards: ${{ steps.shards.outputs.list }}
       count: ${{ steps.shards.outputs.count }}
@@ -230,7 +230,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [changes, plan, cells, verdicts]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - uses: mark1russell7/template/.github/actions/gate-summary@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
