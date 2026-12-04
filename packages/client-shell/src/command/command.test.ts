@@ -7,7 +7,7 @@ import { afterEach, describe, it, expect } from "vitest";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough, Readable } from "node:stream";
+import { PassThrough, Readable, Writable } from "node:stream";
 import { ProcessRegistry, runCommand, streamCommand, type CommandStreamItem } from "./index.js";
 
 function alive(pid: number): boolean {
@@ -192,6 +192,151 @@ describe("runCommand", () => {
     expect(tail.truncated).toEqual({ stdout: true, stderr: false });
     expect(tail.stdout.endsWith("line 999\n")).toBe(true);
     expect(tail.stdout).not.toContain("line 0\n");
+  });
+
+  /** This function gives a stream that keeps each chunk that it gets. */
+  function keeper(): { sink: Writable; bytes: () => Buffer } {
+    const chunks: Buffer[] = [];
+    const sink = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        chunks.push(chunk);
+        done();
+      },
+    });
+    return { sink, bytes: () => Buffer.concat(chunks) };
+  }
+
+  it("gives each byte of stdout to the stream of stdoutTo, and ends the stream", async () => {
+    // Each byte value, 4096 times: 1 MiB in 16 writes. A decode as text changes some of these bytes.
+    const script = "const b = Buffer.alloc(65536); for (let i = 0; i < b.length; i++) b[i] = i % 256; for (let n = 0; n < 16; n++) process.stdout.write(b)";
+    const { sink, bytes } = keeper();
+    const result = await runCommand(process.execPath, { args: ["-e", script], stdoutTo: sink });
+    expect(result.success).toBe(true);
+    expect(result.stdout).toBe("");
+    expect(result.truncated).toBeUndefined();
+    expect(sink.writableFinished).toBe(true);
+    const got = bytes();
+    expect(got.length).toBe(16 * 65536);
+    expect(got.every((value, index) => value === index % 256)).toBe(true);
+  }, 20_000);
+
+  it("does not read the pipe while the stream of stdoutTo is full, so the program waits", async () => {
+    const marker = join(mkdtempSync(join(tmpdir(), "run-command-")), "done");
+    // The script writes 16 MiB and respects back-pressure: it writes the marker only when the pipe took all the data
+    const script = [
+      "const b = Buffer.alloc(65536, 120); let n = 0;",
+      "function go() {",
+      "  while (n < 256) { n++; if (!process.stdout.write(b)) { process.stdout.once('drain', go); return; } }",
+      `  require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'done');`,
+      "}",
+      "go();",
+    ].join("\n");
+    // The first write callback of the stream, held until the test lets it go
+    const gate: { held?: () => void; holding: boolean } = { holding: true };
+    let got = 0;
+    const sink = new Writable({
+      highWaterMark: 65536,
+      write(chunk: Buffer, _encoding, done) {
+        got += chunk.length;
+        if (gate.holding && gate.held === undefined) gate.held = done;
+        else done();
+      },
+    });
+    const run = runCommand(process.execPath, { args: ["-e", script], stdoutTo: sink, maxOutputBytes: 32 * 1024 * 1024 });
+    await until(() => gate.held !== undefined);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // A paused pipe holds the program back. The stream holds about one chunk past its limit, not 16 MiB.
+    expect(existsSync(marker)).toBe(false);
+    expect(sink.writableLength).toBeLessThan(1024 * 1024);
+    gate.holding = false;
+    gate.held?.();
+    const result = await run;
+    expect(result.success).toBe(true);
+    expect(got).toBe(256 * 65536);
+    expect(existsSync(marker)).toBe(true);
+  }, 20_000);
+
+  it("kills the process tree at once when an output passes the limit, with onLimit: stop", async () => {
+    // The script writes 1 byte past the limit, then waits for 60 s
+    const script = "process.stdout.write('x'.repeat(1001)); setTimeout(() => {}, 60000)";
+    const { sink, bytes } = keeper();
+    const streamed = await runCommand(process.execPath, { args: ["-e", script], maxOutputBytes: 1000, onLimit: "stop", stdoutTo: sink });
+    expect(streamed.duration).toBeLessThan(15_000);
+    expect(streamed.stoppedAtLimit).toBe(true);
+    expect(streamed.success).toBe(false);
+    expect(streamed.truncated).toEqual({ stdout: true, stderr: false });
+    expect(bytes().length).toBe(1000);
+    expect(sink.writableFinished).toBe(true);
+
+    const kept = await runCommand(process.execPath, { args: ["-e", script.replace("stdout", "stderr")], maxOutputBytes: 1000, onLimit: "stop" });
+    expect(kept.duration).toBeLessThan(15_000);
+    expect(kept.stoppedAtLimit).toBe(true);
+    expect(kept.truncated).toEqual({ stdout: false, stderr: true });
+    expect(kept.stderr.length).toBe(1000);
+  }, 40_000);
+
+  it("keeps the program to its end at the limit without onLimit: stop", async () => {
+    const script = "process.stdout.write('x'.repeat(1001)); setTimeout(() => process.stdout.write('y'), 300)";
+    const { sink, bytes } = keeper();
+    const result = await runCommand(process.execPath, { args: ["-e", script], maxOutputBytes: 1000, stdoutTo: sink });
+    expect(result.success).toBe(true);
+    expect(result.stoppedAtLimit).toBeUndefined();
+    expect(result.truncated).toEqual({ stdout: true, stderr: false });
+    expect(bytes().toString()).toBe("x".repeat(1000));
+  }, 20_000);
+
+  it("gives stdout its own limit with maxStdoutBytes, and stderr keeps maxOutputBytes", async () => {
+    const script = "process.stdout.write('o'.repeat(3000)); process.stderr.write('e'.repeat(3000))";
+    const { sink, bytes } = keeper();
+    const streamed = await runCommand(process.execPath, { args: ["-e", script], maxOutputBytes: 1000, maxStdoutBytes: 5000, stdoutTo: sink });
+    expect(bytes().length).toBe(3000);
+    expect(streamed.stderr.length).toBe(1000);
+    expect(streamed.truncated).toEqual({ stdout: false, stderr: true });
+
+    const kept = await runCommand(process.execPath, { args: ["-e", script], maxOutputBytes: 1000, maxStdoutBytes: 2000 });
+    expect([kept.stdout.length, kept.stderr.length]).toEqual([2000, 1000]);
+    expect(kept.truncated).toEqual({ stdout: true, stderr: true });
+  }, 20_000);
+
+  it("kills the process tree at an error of the stream of stdoutTo, and gives the error", async () => {
+    const script = "process.stdout.write('x'.repeat(100)); setTimeout(() => {}, 60000)";
+    const sink = new Writable({
+      write(_chunk: Buffer, _encoding, done) {
+        done(new Error("no space left on the disk"));
+      },
+    });
+    const result = await runCommand(process.execPath, { args: ["-e", script], stdoutTo: sink });
+    expect(result.duration).toBeLessThan(15_000);
+    expect(result.success).toBe(false);
+    expect(result.outputError).toContain("no space left on the disk");
+  }, 20_000);
+
+  it("refuses keep: tail with stdoutTo, starts nothing, and ends the stream", async () => {
+    const { sink } = keeper();
+    const result = await runCommand(process.execPath, { args: ["-e", "process.stdout.write('x')"], stdoutTo: sink, keep: "tail" });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('keep: "tail"');
+    expect(sink.writableFinished).toBe(true);
+  });
+
+  it("pipes a stream to stdin in chunks, and the end of the stream ends stdin", async () => {
+    // 64 chunks of 64 KiB: the program counts the bytes and sums their values
+    const count = "let n = 0, sum = 0; process.stdin.on('data', (d) => { n += d.length; for (const v of d) sum += v; }); process.stdin.on('end', () => console.log(n + ' ' + sum))";
+    const chunk = Buffer.alloc(65536, 7);
+    const input = Readable.from(Array.from({ length: 64 }, () => chunk));
+    const result = await runCommand(process.execPath, { args: ["-e", count], input });
+    expect(result.success).toBe(true);
+    expect(result.stdout.trim()).toBe(`${String(64 * 65536)} ${String(64 * 65536 * 7)}`);
+  }, 20_000);
+
+  it("leaves the stream input of the caller open when the program ends first", async () => {
+    const input = new PassThrough();
+    input.write("x\n");
+    const result = await runCommand(process.execPath, { args: ["-e", "process.exit(0)"], input });
+    expect(result.exitCode).toBe(0);
+    expect(input.destroyed).toBe(false);
+    expect(input.listenerCount("data")).toBe(0);
+    input.end();
   });
 
   it("adds env to the environment of the host, and gives only env when inheritEnv is false", async () => {

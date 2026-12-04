@@ -62,8 +62,12 @@ The rules of the helpers:
 - A helper passes the arguments as a list. No shell reads them.
 - The `timeout` and the `signal` kill the whole process tree. Windows uses `taskkill /T /F`. The other systems use a process group.
 - Each output stream has a limit (`maxOutputBytes`, 64 MiB by default). The helper keeps the first bytes, or the last bytes with `keep: "tail"`.
+- `maxStdoutBytes` gives stdout its own limit. So a large output goes to a file through `stdoutTo`, and stderr keeps a small limit.
+- With `onLimit: "stop"`, the helper stops the process tree at once when an output stream passes its limit. The result has `stoppedAtLimit`.
+- With `stdoutTo`, `runCommand` writes the bytes of stdout to a writable stream, not to the result. While the stream is full, the program waits.
+- The helper ends the stream of `stdoutTo`. At an error of the stream, it stops the process tree, and the result has `outputError`.
 - A program without an `input` gets an empty stdin.
-- `streamCommand` pipes an `input` stream to stdin. The end of the stream ends stdin. The helper does not destroy the stream.
+- `runCommand` and `streamCommand` pipe an `input` stream to stdin. The end of the stream ends stdin. The helper does not destroy the stream.
 - A line ends at `\n` or `\r\n`. A line longer than `maxLineLength` comes out in parts.
 - When the reader of `streamCommand` is slow, the helper stops reading the pipes, so the program waits.
 - When the host ends, the helpers kill each child that still runs. `spawnProgram` and `spawnProgramSync` do not record the child, so the caller decides when it stops.
