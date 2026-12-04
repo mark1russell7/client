@@ -2,6 +2,7 @@
  * The time zone of a gh child process: on Windows with no `TZ`, gh gets `TZ=UTC` and starts no `tzutil`.
  * The tests of the procedures set the platform of the process to `win32` and back.
  */
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { fakeShell } from "@procedures/shell/testing";
@@ -79,5 +80,17 @@ describe("the gh procedures on Windows", () => {
     const { calls, call } = fake();
     await call("gh.pr.list", { repo: "owner/name" });
     expect(calls[0]?.env).toBeUndefined();
+  });
+});
+
+describe("the entry ./time-zone", () => {
+  // A script that starts gh imports this entry. An import here loads the procedures, zod and the client into each script.
+  it("imports no module, and the package exports it", () => {
+    const source = readFileSync(new URL("./time-zone.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/^\s*import[\s{*"']/mu);
+    expect(source).not.toMatch(/^\s*export\s[^;]*\sfrom\s*["']/mu);
+    expect(source).not.toMatch(/\bimport\s*\(/u);
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { exports: Record<string, { import: string }> };
+    expect(pkg.exports["./time-zone"]?.import).toBe("./dist/time-zone.js");
   });
 });

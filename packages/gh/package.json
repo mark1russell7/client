@@ -32,6 +32,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./time-zone": {
+      "types": "./dist/time-zone.d.ts",
+      "import": "./dist/time-zone.js",
+      "default": "./dist/time-zone.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
