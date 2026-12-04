@@ -381,6 +381,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       changed: ${{ steps.store.outputs.changed }}
+      # The summary job MongoDB speed OK reads match: "false" lets it pass the skipped jobs of the gate
+      match: ${{ steps.store.outputs.changed == 'true' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -513,6 +515,25 @@ jobs:
             packages/client-mongo/gate-report.json
           if-no-files-found: warn
 
+  # The summary of the speed gate of the store, with the kind of the gate for the tools that read the
+  # gates. It passes when each job of the gate passed, or when no file of the store changed and the
+  # jobs of the gate were skipped. A push has no gate, so the job runs only on a pull request.
+  mongo-speed-ok:
+    name: MongoDB speed OK
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    needs: [mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@582c5e5b056a2cf41be64536778e4d76d4a08b79 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          changes: mongo-speed-plan
+          # The second look runs only for the cases with no outcome after the first look
+          allow-skip: mongo-speed-more
+          gate: speed
+
   # The shared site check of the template (reusable-pages-check.yml, its CI.md "The site config").
   # It reads .github/site.json, as pages.yml does, so it builds the site that main deploys: the
   # measured record, the prerendered pages, the browser smoke test of packages/site (the examples,
@@ -561,7 +582,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: ${{ !cancelled() }}
-    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, site, windows]
+    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
@@ -570,7 +591,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           # The jobs that their own if may skip, separated by spaces. Each other job must pass.
-          ALLOW_SKIP: "changesets mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict"
+          ALLOW_SKIP: "changesets mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
           cat results
