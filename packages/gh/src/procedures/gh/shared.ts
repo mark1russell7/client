@@ -9,6 +9,7 @@ import { devNull } from "node:os";
 import type { ProcedureContext } from "@procedures/client";
 import { defineCliTool, type CliRunOptions } from "@procedures/shell/cli";
 import type { GhCommonInput } from "../../types.js";
+import { ghTimeZoneEnv } from "../../time-zone.js";
 
 /** A failed gh command: its exit code and its error text. */
 export class GhError extends Error {
@@ -43,10 +44,13 @@ export function repoArgs(input: GhCommonInput): string[] {
 /**
  * The options of a gh command. Under a root of the files (`ctx.fsRoot`), `GIT_DIR` is the null
  * device. Then the git commands of gh find no repository, and the configuration of a repository
- * in the root starts no program.
+ * in the root starts no program. On Windows with no `TZ`, `TZ` is `UTC` (ghTimeZoneEnv), so gh starts no
+ * `tzutil`. A variable of `env` stays.
  */
 function runOptions(input: GhCommonInput, ctx: ProcedureContext, env?: Record<string, string>): CliRunOptions {
-  return { cwd: input.cwd, timeout: input.timeoutMs, env: ctx.fsRoot === undefined ? env : { ...env, GIT_DIR: devNull } };
+  const zone = ghTimeZoneEnv();
+  const added = Object.keys(zone).length === 0 ? env : { ...zone, ...env };
+  return { cwd: input.cwd, timeout: input.timeoutMs, env: ctx.fsRoot === undefined ? added : { ...added, GIT_DIR: devNull } };
 }
 
 /**

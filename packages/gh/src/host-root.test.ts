@@ -6,7 +6,7 @@
  * of the real one records each call. Without a root, nothing changes.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,10 +22,13 @@ beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), "gh-host-root-"));
   root = join(base, "root");
   mkdirSync(root);
+  // A set TZ: gh gets no time zone from the procedures, so these tests give the same env on each system (time-zone.test.ts).
+  vi.stubEnv("TZ", "UTC");
 });
 
 afterEach(() => {
   rmSync(base, { recursive: true, force: true });
+  vi.unstubAllEnvs();
 });
 
 /** A registry with a fake shell.run that has the rules of the real one, with or without a root. */

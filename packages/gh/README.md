@@ -140,6 +140,23 @@ The caller reads the checks of the head first. Then the rule merges only when ea
 - `backstopAction` gives the action after such a merge, from the CI of the merge commit and of its first parent.
 - A red merge commit on a green parent gets the action `revert`. A red parent did not come from the merge.
 
+### The time zone of gh on Windows
+
+On Windows, gh starts `tzutil` two times to find the local time zone when `TZ` is not set. Thus each start of gh starts 3 processes.
+
+- Each gh procedure gives `TZ=UTC` to gh on Windows when the host sets no `TZ`. Then gh starts only itself.
+- A `TZ` of the host stays. On the other systems, the procedures add no variable.
+- `ghTimeZoneEnv()` gives the variables to add, and `ghChildEnv()` gives the full environment of a gh child process.
+- A program that starts gh with its own environment uses `ghChildEnv()`:
+
+```typescript
+import { ghChildEnv } from "@procedures/gh";
+
+execFileSync("gh", ["pr", "list", "--json", "number"], { env: ghChildEnv({ ...process.env, GH_PROMPT_DISABLED: "1" }) });
+```
+
+- With `TZ=UTC`, the times in the text of gh are in UTC. The JSON of gh has the same times as before.
+
 ## Use
 
 ```typescript
@@ -170,3 +187,5 @@ Under the root of a host (`mark --fs-root`, `procedure-server --fs-root`, `MCP_F
 The tests of the REST client use a fake transport and a fake clock. They examine the headers, the stored answers, the window of points, the waits after a refusal and the checks of a path.
 
 The tests of the merge rule examine each combination of the facts. A fake reader on a fake clock examines the order of the reads and the waits.
+
+The tests of the time zone set the platform of the process to `win32`. They examine the environment that each gh procedure gives to gh.
