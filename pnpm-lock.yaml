@@ -1568,6 +1568,9 @@ importers:
 
   packages/gh:
     dependencies:
+      '@mark1russell7/optional':
+        specifier: ^1.5.0
+        version: 1.6.0
       '@mark1russell7/service':
         specifier: ^0.13.7
         version: 0.13.7(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.1(d929bc462a3c8d4bc39a200afb03c76a))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)

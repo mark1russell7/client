@@ -112,6 +112,34 @@ const cost = items === undefined ? undefined : netAmountByProduct(items).get("ac
 - A builder throws a `RangeError` for a text that is not a valid login of GitHub, or for a period that is not valid. Thus a request stays on its endpoint.
 - GitHub gives the usage report only to an account on the enhanced billing platform.
 
+### The merge rule of a branch that is behind
+
+A green pull request that is behind its base branch has CI on an old base. `readBehindMerge` tells if a merge with no new build is safe.
+
+```typescript
+import { BEHIND_MERGE_DEFAULTS, behindMergeTargetOf, comparePath, readBehindMerge, restBehindMergeGet } from "@procedures/gh";
+import { realClock } from "@mark1russell7/service/clock";
+
+const get = restBehindMergeGet(github, signal);
+const compare = await get(comparePath("/repos/owner/name", "main", headSha));
+const target = behindMergeTargetOf("/repos/owner/name", 42, compare.data, Date.now());
+const verdict = target === undefined ? undefined : await readBehindMerge(BEHIND_MERGE_DEFAULTS, { get, clock: realClock }, target);
+```
+
+The caller reads the checks of the head first. Then the rule merges only when each of these facts holds:
+
+1. The commit of the merge base is 24 hours old or newer. The count of the commits behind is no limit.
+2. The commits behind change no blocked file. The default policy blocks the install files of npm and pnpm, and the workflow files.
+3. GitHub can merge the branch. The reader reads `mergeable` again for a null, at most 5 times, with 10 seconds between the reads.
+4. The first parent of the test merge commit is the current head of the base branch.
+
+- A list of 300 files or more can leave out files, so the rule counts it as a change.
+- A failed read stops the merge. Each decision has a code and a reason.
+- `BehindMergePolicy` gives the limits, the blocked files, the reads and the backoff. A caller gives its own policy.
+- `behindMerge` is the pure rule. `behindMergeNoRead` gives the decisions that need no read.
+- `backstopAction` gives the action after such a merge, from the CI of the merge commit and of its first parent.
+- A red merge commit on a green parent gets the action `revert`. A red parent did not come from the merge.
+
 ## Use
 
 ```typescript
@@ -140,3 +168,5 @@ Under the root of a host (`mark --fs-root`, `procedure-server --fs-root`, `MCP_F
 `pnpm --filter @procedures/gh test` runs the procedures with a fake shell. The tests examine each argument list, the JSON of `gh`, the failures and the values that cannot become options.
 
 The tests of the REST client use a fake transport and a fake clock. They examine the headers, the stored answers, the window of points, the waits after a refusal and the checks of a path.
+
+The tests of the merge rule examine each combination of the facts. A fake reader on a fake clock examines the order of the reads and the waits.
