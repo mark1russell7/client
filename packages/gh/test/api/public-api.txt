@@ -108,6 +108,12 @@ usageAmounts: dist/billing.d.ts#usageAmounts
 usageAmountsBy: dist/billing.d.ts#usageAmountsBy
 usageDay: dist/billing.d.ts#usageDay
 
+## ./time-zone (dist/time-zone.d.ts): names
+
+ChildEnv: dist/time-zone.d.ts#ChildEnv
+ghChildEnv: dist/time-zone.d.ts#ghChildEnv
+ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
+
 ## ./module (dist/module.d.ts): names
 
 default: dist/module.d.ts#ghModule
