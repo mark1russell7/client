@@ -1,5 +1,13 @@
 # @procedures/gh
 
+## 0.70.2
+
+### Patch Changes
+
+- @procedures/client@0.70.2
+  - @procedures/shell@0.70.2
+  - @procedures/http@0.70.2
+
 ## 0.70.1
 
 ### Patch Changes

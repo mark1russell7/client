@@ -1,5 +1,12 @@
 # @procedures/s3
 
+## 0.70.2
+
+### Patch Changes
+
+- 1bb5517: An automated dependency update changes the shipped files, so this PATCH ships them.
+- @procedures/client@0.70.2
+
 ## 0.70.1
 
 ### Patch Changes
