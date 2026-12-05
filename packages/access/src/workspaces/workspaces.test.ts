@@ -1,4 +1,5 @@
 // Workspaces as a policy of the engine: the lists, the subjects, default deny, and the checks of a host.
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { Access, subjectOf, type AccessLists } from "../index.js";
 import {
@@ -258,5 +259,66 @@ describe("the label of a record", () => {
     const label = labelOf(MODEL, { type: "folder", folder: "unknown" });
     expect(label.workspace).toBe("vault");
     expect(sorted(readersOf(MODEL, [label.workspace]))).toEqual(["ada"]);
+  });
+});
+
+describe("the pins of the policy", () => {
+  it("has no parent and no implicit rights, so no scope inherits a right from another scope", () => {
+    expect(WORKSPACE_POLICY.parent).toBeUndefined();
+    expect(WORKSPACE_POLICY.implicit).toBeUndefined();
+    const lists = workspaceLists(MODEL);
+    // A scope under the scope of lab has no list, so it gives no right, also to the owner of lab.
+    expect(sorted(workspaceAccess.rightsOn(`${workspaceScope("lab")}/notes`, { user: "ada" }, lists))).toEqual([]);
+    expect(sorted(workspaceAccess.rightsOn(`${workspaceScope("lab")}/notes`, workspaceSubject("lab"), lists))).toEqual([]);
+  });
+
+  // The engine gives each right to "anyone", to "signed-in" and to the owner of a list. A list with one of them opens a workspace.
+  const ids = fc.constantFrom("a", "b", "c", "d", "anyone", "signed-in", "");
+  const roles = fc.constantFrom("owner", "member", "reader", "admin", "");
+  const accessKinds = fc.subarray(["read", "write", "share", "admin", "anyone"]);
+  const models = fc
+    .record({
+      workspaces: fc.array(fc.record({ id: ids, members: fc.array(fc.record({ person: ids, role: roles }), { maxLength: 4 }) }), { maxLength: 5 }),
+      grants: fc.array(fc.record({ from: ids, to: ids, access: accessKinds }), { maxLength: 6 }),
+    })
+    .map(
+      ({ workspaces, grants }) =>
+        ({
+          people: [],
+          workspaces: workspaces.map((space) => ({ ...space, title: space.id, budget: { share: 0 } })),
+          grants,
+          labels: { rules: [], fallback: "a" },
+        }) as unknown as WorkspaceModel,
+    );
+
+  it("gives lists of user and workspace principals only, with no owner, no condition and no right but read, write and admin", () => {
+    fc.assert(
+      fc.property(models, (model) => {
+        for (const [scope, list] of workspaceLists(model)) {
+          expect(scope.startsWith("workspace:")).toBe(true);
+          expect(list.owner).toBeUndefined();
+          for (const entry of list.access ?? []) {
+            expect(entry.principal).toMatch(/^(?:user|workspace):/);
+            expect(entry.when).toBeUndefined();
+            for (const right of entry.rights ?? []) expect(["read", "write", "admin"]).toContain(right);
+          }
+        }
+      }),
+    );
+  });
+
+  it("gives no right to an anonymous subject, to an agent with no user and to a person who is not a member", () => {
+    fc.assert(
+      fc.property(models, ids, (model, person) => {
+        const lists = workspaceLists(model);
+        for (const scope of [...lists.keys(), workspaceScope("unknown")]) {
+          expect(sorted(workspaceAccess.rightsOn(scope, {}, lists))).toEqual([]);
+          expect(sorted(workspaceAccess.rightsOn(scope, { agent: true }, lists))).toEqual([]);
+          const id = scope.slice("workspace:".length);
+          const member = model.workspaces.some((space) => space.id === id && space.members.some((one) => one.person === person && Object.hasOwn(ROLE_RIGHTS, one.role) && ROLE_RIGHTS[one.role].length > 0));
+          if (!member) expect(sorted(workspaceAccess.rightsOn(scope, { user: person }, lists))).toEqual([]);
+        }
+      }),
+    );
   });
 });
