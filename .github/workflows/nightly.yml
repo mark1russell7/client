@@ -249,7 +249,10 @@ jobs:
       - run: pnpm build
       # The typecheck of each package also examines its tests (tsconfig.test.json)
       - run: pnpm typecheck
-      - run: pnpm test
+      # One package at a time: the root script starts 4 packages at once, each vitest starts about
+      # 3 workers, and the runner has 4 cores. Under that load a different test timed out at 5 s in
+      # 3 runs: the nights of 11-30 and 12-02 and a dispatch (browser, media, sqlite). The step took 4 to 6 min.
+      - run: pnpm -r --workspace-concurrency=1 run test
       - run: pnpm --filter @procedures/mark test:e2e
 
   # The coverage check of the CI workflow, once for each item of the input `runs` (roadmap O85).
