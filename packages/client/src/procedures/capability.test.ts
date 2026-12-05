@@ -14,6 +14,7 @@ import {
   explainInvocation,
   ladder,
   narrowCapability,
+  permitsEffects,
   toolHints,
 } from "./capability.js";
 import { InvocationError, invokePath, outputItems, outputValue, type Interceptor, type InvokeOptions } from "./invoke.js";
@@ -24,7 +25,7 @@ import { coreProcedures, allCoreProcedures } from "./core/index.js";
 import { createRegistry } from "./module.js";
 import { RUNS_REFS_TAG } from "./ref.js";
 import { metaProcedures } from "./define-procedure.js";
-import type { AnyProcedure, Capability, Effects, ProcedureContext } from "./types.js";
+import type { AnyProcedure, Capability, Effects, PermittedEffects, ProcedureContext } from "./types.js";
 import { ProcedureServer } from "../server/procedure-server.js";
 import { hostPolicy, procedureServerOptions } from "../server/host-policy.js";
 import { timeoutInterceptor } from "./interceptors.js";
@@ -215,6 +216,43 @@ describe("capabilityRefusal", () => {
   it("refuses a call after its deadline", () => {
     const capability = narrowCapability(undefined, { timeoutMs: 10 }, undefined, 0);
     expect(capabilityRefusal(get("files.read"), capability, 20)).toMatchObject({ reason: "deadline" });
+  });
+});
+
+describe("permitsEffects", () => {
+  const permitting = (effects: PermittedEffects): Capability => ({ effects });
+  const all: Effects = { reads: ["fs", "network"], writes: ["process"] };
+
+  it("permits everything without a capability or without permitted effects", () => {
+    expect(permitsEffects(undefined, all)).toBe(true);
+    expect(permitsEffects(UNLIMITED_CAPABILITY, all)).toBe(true);
+  });
+
+  it("permits each kind that has no permitted field, or the value any", () => {
+    expect(permitsEffects(permitting({ writes: ["process"] }), all)).toBe(true);
+    expect(permitsEffects(permitting({ reads: "any", writes: "any" }), all)).toBe(true);
+  });
+
+  it("needs each named resource in the permitted list, not only one of them", () => {
+    const fsOnly = permitting({ reads: ["fs"], writes: ["fs"] });
+    expect(permitsEffects(fsOnly, { reads: ["fs"], writes: ["fs"] })).toBe(true);
+    expect(permitsEffects(fsOnly, { reads: ["fs"], writes: ["fs", "process"] })).toBe(false);
+    expect(permitsEffects(fsOnly, { reads: ["fs", "network"], writes: ["fs"] })).toBe(false);
+  });
+
+  it("refuses when one kind is refused, also when the other kind is permitted", () => {
+    expect(permitsEffects(permitting({ reads: "any", writes: [] }), all)).toBe(false);
+    expect(permitsEffects(permitting({ reads: [], writes: "any" }), all)).toBe(false);
+  });
+
+  it("permits a kind that the effects do not name, also under an empty list", () => {
+    expect(permitsEffects(READ_ONLY, { reads: ["fs"] })).toBe(true);
+    expect(permitsEffects(permitting({ reads: [], writes: [] }), {})).toBe(true);
+  });
+
+  it("decides a step that starts a program: read only refuses process", () => {
+    expect(permitsEffects(READ_ONLY, { writes: ["process"] })).toBe(false);
+    expect(permitsEffects(permitting({ reads: "any", writes: ["fs", "process"] }), { writes: ["process"] })).toBe(true);
   });
 });
 
