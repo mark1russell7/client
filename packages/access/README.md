@@ -110,3 +110,43 @@ const procedures = createCollectionProcedures("notes", {
 - The guard gets the stored document (`prev`) and the new document (`doc`). Its `scopeOf` reads a document.
 - A `when` condition of the guard gets `op`: `write` for a `set` and a `patch`, and `delete` for a `delete`.
 - A write that moves a document to another scope needs the right on the two scopes. A write with no document is refused.
+
+## Workspaces
+
+The entry `@procedures/access/workspaces` is an add-on. A workspace is a scope of records with members. A grant lets one workspace read or write another workspace. Label rules give each record its workspace.
+
+```ts
+import { canReadDoc, labelOf, modelProblems } from "@procedures/access/workspaces";
+
+const model = {
+  people: [{ id: "ada", title: "Ada", identities: ["ada@example.com"], home: "ada" }],
+  workspaces: [
+    { id: "ada", title: "Ada", members: [{ person: "ada", role: "owner" }], budget: { share: 60 } },
+    { id: "vault", title: "Vault", members: [{ person: "ada", role: "owner" }], budget: { share: 40 } },
+  ],
+  grants: [],
+  labels: { rules: [{ when: { folder: "notes-*" }, workspace: "ada", why: "Notes of Ada" }], fallback: "vault" },
+};
+
+modelProblems(model); // => []
+const folder = labelOf(model, { folder: "notes-2026" }).workspace; // => "ada"
+const doc = labelOf(model, { folder: "notes-2026", doc: "page-1" }).workspace; // => "ada"
+canReadDoc(model, "ada", folder, doc); // => true
+canReadDoc(model, undefined, folder, doc); // => false
+```
+
+`canReadDoc` and `canWriteDoc` take the label of the folder and the label of the document. The person must have the right in the two workspaces.
+
+| Member role | Rights in the workspace |
+| --- | --- |
+| `owner` | `admin`, which gives `share`, `write` and `read` |
+| `member` | `read` and `write` |
+| `reader` | `read` |
+
+- The engine gives each decision. Each workspace is the scope `workspace:<id>`, with an access list from the model.
+- A grant gives a person no right. Only an automation that runs as a workspace (`workspaceSubject(id)`) uses a grant. A chain of grants gives no access.
+- The policy has no superuser. An agent with no user gets only the rights that a list gives it.
+- A scope with no list gives no right. An unknown person reads nothing.
+- In this rights model, `write` does not give `read`, and `share` gives no other right.
+- A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
+- A caller that gets a problem from `modelProblems` uses no part of the model.

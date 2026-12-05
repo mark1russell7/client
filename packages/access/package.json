@@ -10,7 +10,8 @@
     "acl",
     "permissions",
     "rights",
-    "principal"
+    "principal",
+    "workspaces"
   ],
   "homepage": "https://mark1russell7.github.io/client/",
   "bugs": {
@@ -31,6 +32,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./workspaces": {
+      "types": "./dist/workspaces/index.d.ts",
+      "import": "./dist/workspaces/index.js",
+      "default": "./dist/workspaces/index.js"
     }
   },
   "files": [
@@ -47,9 +53,10 @@
   },
   "sideEffects": false,
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
+    "@types/node": "^22.0.0",
+    "fast-check": "^4.11.0",
+    "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },
   "engines": {
@@ -57,6 +64,7 @@
   },
   "client": null,
   "dependencies": {
+    "@mark1russell7/files": "^0.0.4",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   }
