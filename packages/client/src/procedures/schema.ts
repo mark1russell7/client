@@ -248,3 +248,37 @@ function withoutDialect(schema: JsonSchema): JsonSchema {
   const { $schema: _dialect, ...rest } = schema;
   return rest;
 }
+
+// =============================================================================
+// Workspace inputs
+// =============================================================================
+
+/**
+ * The JSON Schema keyword of an input that names a workspace. Its value is the access of the call
+ * to that workspace. A workflow check reads it from the manifest, and compares it with the grants.
+ */
+export const WORKSPACE_KEYWORD = "x-workspace";
+
+/** The access of a call to the workspace that an input names. */
+export type WorkspaceAccess = "read" | "write";
+
+/**
+ * This function marks a zod 4 input schema as the name of a workspace. The JSON Schema of the
+ * input then has the keyword `x-workspace` with the access, and so has the manifest.
+ *
+ * The mark is metadata of this schema instance. A zod method after it makes a new instance, so
+ * call this function last: `workspaceInput(z.string().min(1).describe("The workspace"), "read")`.
+ *
+ * @param schema - A zod 4 schema of one input field.
+ * @param access - `read` when the call reads the workspace, `write` when it changes it.
+ * @returns The schema with the mark. The other metadata, for example the description, stays.
+ * @throws TypeError when the schema is not a zod 4 schema, or the access is not `read` or `write`.
+ */
+export function workspaceInput<S extends ProcedureSchema>(schema: S, access: WorkspaceAccess): S {
+  const zod = schema as { _zod?: unknown; meta?: unknown };
+  if (zod._zod === undefined || typeof zod.meta !== "function") throw new TypeError("workspaceInput needs a zod 4 schema.");
+  if (access !== "read" && access !== "write") throw new TypeError(`The access of a workspace input is read or write, not ${String(access)}.`);
+  const meta = zod.meta as (this: unknown, data?: Record<string, unknown>) => unknown;
+  const own = meta.call(schema) as Record<string, unknown> | undefined;
+  return meta.call(schema, { ...own, [WORKSPACE_KEYWORD]: access }) as S;
+}

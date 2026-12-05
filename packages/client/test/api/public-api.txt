@@ -434,10 +434,12 @@ WEBSOCKET_CONNECTION_MACHINE: dist/machines.d.ts#WEBSOCKET_CONNECTION_MACHINE
 WHEN_IMMEDIATE: dist/procedures/ref.d.ts#WHEN_IMMEDIATE
 WHEN_NEVER: dist/procedures/ref.d.ts#WHEN_NEVER
 WHEN_PARENT: dist/procedures/ref.d.ts#WHEN_PARENT
+WORKSPACE_KEYWORD: dist/procedures/schema.d.ts#WORKSPACE_KEYWORD
 WebSocketState: dist/adapters/websocket/client/types.d.ts#WebSocketState
 WebSocketTransport: dist/adapters/websocket/client/transport.d.ts#WebSocketTransport
 type WebSocketTransportOptions: dist/adapters/websocket/client/types.d.ts#WebSocketTransportOptions
 type WireNarrowing: dist/procedures/narrowing.d.ts#WireNarrowing
+type WorkspaceAccess: dist/procedures/schema.d.ts#WorkspaceAccess
 type ZodLikeSchema: dist/procedures/core/schemas.d.ts#ZodLikeSchema
 addNarrowing: dist/procedures/narrowing.d.ts#addNarrowing
 admitsRow: dist/procedures/collection/admission.d.ts#admitsRow
@@ -723,6 +725,7 @@ withEventBusSignal: dist/events/bus.d.ts#withEventBusSignal
 withHintImages: dist/procedures/collection/hint-filter.d.ts#withHintImages
 withScope: dist/procedures/ref.d.ts#withScope
 withoutSecretHeaders: dist/server/request-auth.d.ts#withoutSecretHeaders
+workspaceInput: dist/procedures/schema.d.ts#workspaceInput
 writeLog: dist/logger.d.ts#writeLog
 zodAdapter: dist/procedures/core/schemas.d.ts#zodAdapter
 
@@ -1151,10 +1154,12 @@ WEBSOCKET_CONNECTION_MACHINE: dist/machines.d.ts#WEBSOCKET_CONNECTION_MACHINE
 WHEN_IMMEDIATE: dist/procedures/ref.d.ts#WHEN_IMMEDIATE
 WHEN_NEVER: dist/procedures/ref.d.ts#WHEN_NEVER
 WHEN_PARENT: dist/procedures/ref.d.ts#WHEN_PARENT
+WORKSPACE_KEYWORD: dist/procedures/schema.d.ts#WORKSPACE_KEYWORD
 WebSocketState: dist/adapters/websocket/client/types.d.ts#WebSocketState
 WebSocketTransport: dist/adapters/websocket/client/transport.d.ts#WebSocketTransport
 type WebSocketTransportOptions: dist/adapters/websocket/client/types.d.ts#WebSocketTransportOptions
 type WireNarrowing: dist/procedures/narrowing.d.ts#WireNarrowing
+type WorkspaceAccess: dist/procedures/schema.d.ts#WorkspaceAccess
 type ZodLikeSchema: dist/procedures/core/schemas.d.ts#ZodLikeSchema
 addNarrowing: dist/procedures/narrowing.d.ts#addNarrowing
 admitsRow: dist/procedures/collection/admission.d.ts#admitsRow
@@ -1433,6 +1438,7 @@ withEventBusSignal: dist/events/bus.d.ts#withEventBusSignal
 withHintImages: dist/procedures/collection/hint-filter.d.ts#withHintImages
 withScope: dist/procedures/ref.d.ts#withScope
 withoutSecretHeaders: dist/server/request-auth.d.ts#withoutSecretHeaders
+workspaceInput: dist/procedures/schema.d.ts#workspaceInput
 writeLog: dist/logger.d.ts#writeLog
 zodAdapter: dist/procedures/core/schemas.d.ts#zodAdapter
 
@@ -1913,7 +1919,9 @@ type VersionOf: dist/procedures/collection/precondition.d.ts#VersionOf
 WHEN_IMMEDIATE: dist/procedures/ref.d.ts#WHEN_IMMEDIATE
 WHEN_NEVER: dist/procedures/ref.d.ts#WHEN_NEVER
 WHEN_PARENT: dist/procedures/ref.d.ts#WHEN_PARENT
+WORKSPACE_KEYWORD: dist/procedures/schema.d.ts#WORKSPACE_KEYWORD
 type WireNarrowing: dist/procedures/narrowing.d.ts#WireNarrowing
+type WorkspaceAccess: dist/procedures/schema.d.ts#WorkspaceAccess
 type ZodLikeSchema: dist/procedures/core/schemas.d.ts#ZodLikeSchema
 addNarrowing: dist/procedures/narrowing.d.ts#addNarrowing
 admitsRow: dist/procedures/collection/admission.d.ts#admitsRow
@@ -2107,6 +2115,7 @@ versionConflictsOf: dist/procedures/collection/precondition.d.ts#versionConflict
 withEffects: dist/procedures/effects.d.ts#withEffects
 withHintImages: dist/procedures/collection/hint-filter.d.ts#withHintImages
 withScope: dist/procedures/ref.d.ts#withScope
+workspaceInput: dist/procedures/schema.d.ts#workspaceInput
 zodAdapter: dist/procedures/core/schemas.d.ts#zodAdapter
 
 ## ./middleware (dist/middleware/index.d.ts): names
@@ -6245,6 +6254,12 @@ export declare namespace StandardSchemaV1 {
     type InferOutput<Schema extends StandardSchemaV1> = NonNullable<Schema["~standard"]["types"]>["output"];
 }
 
+### dist/procedures/schema.d.ts#WORKSPACE_KEYWORD
+export declare const WORKSPACE_KEYWORD = "x-workspace";
+
+### dist/procedures/schema.d.ts#WorkspaceAccess
+export type WorkspaceAccess = "read" | "write";
+
 ### dist/procedures/schema.d.ts#describeIssues
 export declare function describeIssues(issues: ReadonlyArray<StandardSchemaV1.Issue>): string;
 
@@ -6262,6 +6277,9 @@ export declare function validateSchema<T>(schema: ProcedureSchema<T>, value: unk
 
 ### dist/procedures/schema.d.ts#validateSchemaAsync
 export declare function validateSchemaAsync<T>(schema: ProcedureSchema<T>, value: unknown): Promise<SchemaResult<T>>;
+
+### dist/procedures/schema.d.ts#workspaceInput
+export declare function workspaceInput<S extends ProcedureSchema>(schema: S, access: WorkspaceAccess): S;
 
 ### dist/procedures/search.d.ts#SEARCH_LIMIT
 export declare const SEARCH_LIMIT = 10;
