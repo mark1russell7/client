@@ -1577,6 +1577,9 @@ importers:
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/fs':
+        specifier: workspace:*
+        version: link:../client-fs
       '@procedures/http':
         specifier: workspace:*
         version: link:../http
@@ -1590,9 +1593,6 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
-      '@procedures/fs':
-        specifier: workspace:*
-        version: link:../client-fs
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7

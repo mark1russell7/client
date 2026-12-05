@@ -80,6 +80,36 @@ const answer = await github.request({ method: "GET", path: "/repos/owner/name/ac
 - No error text of the client has the token or the body of an answer.
 - `state()` gives the counts of the client: the requests, the answers 304, the refusals for the rate and the wait.
 
+### The conditional GET client of a script
+
+`createConditionalGet` is a client for a script that reads the REST API in many calls. The entry `@procedures/gh/conditional-get` holds it.
+
+```typescript
+import { createConditionalGet } from "@procedures/gh/conditional-get";
+import { fileCountSink, fileEtagStore } from "@procedures/gh/conditional-get/node";
+
+const github = createConditionalGet({
+  by: "nightly-report",
+  token: () => readToken(),
+  store: fileEtagStore({ dir: etagFolder }),
+  sink: fileCountSink(countFile),
+});
+const runs = await github.get("repos/owner/name/actions/runs?per_page=100");
+await github.flush();
+```
+
+- The caller gives the token and the fetch. The default fetch is the global `fetch`. The client does not print the token at any time.
+- Each GET sends `If-None-Match` with the stored ETag of its URL. An answer 304 gives the stored body, and GitHub does not count it.
+- The store is the interface `EtagStore`. `memoryEtagStore` is the default. `fileEtagStore` keeps one file for each URL in a folder.
+- Processes can share one folder. A prune keeps the newest 3,000 files and 128 MiB.
+- Each answer gives the budget in `x-ratelimit-remaining`. Under the floor (1,000 calls), the next GET throws `RestFloorError` before its call.
+- The hold goes to `onHold` first, so a host can record it. After the reset of the window, the GETs start again.
+- `guard(what, cost)` reads `rate_limit`, which does not count. It throws `RestFloorError` when fewer than `floor + cost` calls are left.
+- The client counts its calls and its answers 304 for its caller name `by`. Each minute, it gives a `CallCountRecord` to the sink.
+- `flush()` writes the record of the open span. `fileCountSink` adds each record to a file as one JSON line.
+- A meter reads the file with `readCallCountFile`, and `callsByCaller` adds the calls of each caller name in a span.
+- `conditionalGetRequest`, `readConditionalReply`, `rateBudgetOf` and `rateLimitResources` are the pure parts. They need no fetch.
+
 ### The billing reads
 
 The billing reads give the usage report of an account and the budgets of an organization. Each read has a request builder and an extractor, so a caller can send the request with its own client.
@@ -185,6 +215,8 @@ Under the root of a host (`mark --fs-root`, `procedure-server --fs-root`, `MCP_F
 `pnpm --filter @procedures/gh test` runs the procedures with a fake shell. The tests examine each argument list, the JSON of `gh`, the failures and the values that cannot become options.
 
 The tests of the REST client use a fake transport and a fake clock. They examine the headers, the stored answers, the window of points, the waits after a refusal and the checks of a path.
+
+The tests of the conditional GET client use a fake fetch, a fake clock and a temporary folder. They examine the ETags, the floor and the count records.
 
 The tests of the merge rule examine each combination of the facts. A fake reader on a fake clock examines the order of the reads and the waits.
 
