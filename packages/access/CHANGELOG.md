@@ -1,5 +1,12 @@
 # @procedures/access
 
+## 0.70.4
+
+### Patch Changes
+
+- e98b2f5: The new entry `@procedures/access/workspaces` puts the model of workspaces on the engine. Each workspace is a scope with an access list. The checks tell who reads a record, who writes it, and how data moves between workspaces. The change adds an entry and changes no export, so it is a PATCH.
+- @procedures/client@0.70.4
+
 ## 0.70.3
 
 ### Patch Changes

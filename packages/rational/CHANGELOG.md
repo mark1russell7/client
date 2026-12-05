@@ -1,5 +1,13 @@
 # @procedures/rational
 
+## 0.70.4
+
+### Patch Changes
+
+- 24a04ff: An automated dependency update changes the shipped files, so this PATCH ships them.
+- @procedures/client@0.70.4
+  - @procedures/compiler@0.70.4
+
 ## 0.70.3
 
 ### Patch Changes

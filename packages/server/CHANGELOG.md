@@ -1,5 +1,14 @@
 # @procedures/server
 
+## 0.70.4
+
+### Patch Changes
+
+- @procedures/client@0.70.4
+  - @procedures/fs@0.70.4
+  - @procedures/peer@0.70.4
+  - @procedures/shell@0.70.4
+
 ## 0.70.3
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @procedures/store
 
+## 0.70.4
+
+### Patch Changes
+
+- @procedures/client@0.70.4
+  - @procedures/collections@0.70.4
+
 ## 0.70.3
 
 ### Patch Changes
