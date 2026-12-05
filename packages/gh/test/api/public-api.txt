@@ -114,6 +114,53 @@ ChildEnv: dist/time-zone.d.ts#ChildEnv
 ghChildEnv: dist/time-zone.d.ts#ghChildEnv
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
 
+## ./conditional-get (dist/conditional-get.d.ts): names
+
+COUNT_EVERY_MS: dist/conditional-get.d.ts#COUNT_EVERY_MS
+CallCountRecord: dist/conditional-get.d.ts#CallCountRecord
+CallCountSink: dist/conditional-get.d.ts#CallCountSink
+ConditionalGetClient: dist/conditional-get.d.ts#ConditionalGetClient
+ConditionalGetInput: dist/conditional-get.d.ts#ConditionalGetInput
+ConditionalGetOptions: dist/conditional-get.d.ts#ConditionalGetOptions
+ConditionalGetRequest: dist/conditional-get.d.ts#ConditionalGetRequest
+ConditionalGetStats: dist/conditional-get.d.ts#ConditionalGetStats
+ConditionalReply: dist/conditional-get.d.ts#ConditionalReply
+EtagEntry: dist/conditional-get.d.ts#EtagEntry
+EtagStore: dist/conditional-get.d.ts#EtagStore
+FetchGet: dist/conditional-get.d.ts#FetchGet
+FetchGetInit: dist/conditional-get.d.ts#FetchGetInit
+FetchGetResponse: dist/conditional-get.d.ts#FetchGetResponse
+FloorHold: dist/conditional-get.d.ts#FloorHold
+GET_TIMEOUT_MS: dist/conditional-get.d.ts#GET_TIMEOUT_MS
+GetOptions: dist/conditional-get.d.ts#GetOptions
+HeaderReader: dist/conditional-get.d.ts#HeaderReader
+REST_FLOOR: dist/conditional-get.d.ts#REST_FLOOR
+RateBudget: dist/conditional-get.d.ts#RateBudget
+RateLimitResources: dist/conditional-get.d.ts#RateLimitResources
+RestFloorError: dist/conditional-get.d.ts#RestFloorError
+RestGetError: dist/conditional-get.d.ts#RestGetError
+TEXT_MAX: dist/conditional-get.d.ts#TEXT_MAX
+callsByCaller: dist/conditional-get.d.ts#callsByCaller
+conditionalGetRequest: dist/conditional-get.d.ts#conditionalGetRequest
+createConditionalGet: dist/conditional-get.d.ts#createConditionalGet
+floorHolds: dist/conditional-get.d.ts#floorHolds
+floorText: dist/conditional-get.d.ts#floorText
+memoryEtagStore: dist/conditional-get.d.ts#memoryEtagStore
+parseCallCounts: dist/conditional-get.d.ts#parseCallCounts
+rateBudgetOf: dist/conditional-get.d.ts#rateBudgetOf
+rateLimitResources: dist/conditional-get.d.ts#rateLimitResources
+readConditionalReply: dist/conditional-get.d.ts#readConditionalReply
+
+## ./conditional-get/node (dist/conditional-get-node.d.ts): names
+
+FileCountSinkOptions: dist/conditional-get-node.d.ts#FileCountSinkOptions
+FileEtagStoreOptions: dist/conditional-get-node.d.ts#FileEtagStoreOptions
+etagFileName: dist/conditional-get-node.d.ts#etagFileName
+fileCountSink: dist/conditional-get-node.d.ts#fileCountSink
+fileEtagStore: dist/conditional-get-node.d.ts#fileEtagStore
+parseEtagFile: dist/conditional-get-node.d.ts#parseEtagFile
+readCallCountFile: dist/conditional-get-node.d.ts#readCallCountFile
+
 ## ./module (dist/module.d.ts): names
 
 default: dist/module.d.ts#ghModule
@@ -306,6 +353,232 @@ export declare function usageAmountsBy(items: readonly BillingUsageItem[], key: 
 
 ### dist/billing.d.ts#usageDay
 export declare function usageDay(item: Pick<BillingUsageItem, "date">): string | undefined;
+
+### dist/conditional-get-node.d.ts#FileCountSinkOptions
+export interface FileCountSinkOptions {
+    readonly maxBytes?: number | undefined;
+}
+
+### dist/conditional-get-node.d.ts#FileEtagStoreOptions
+export interface FileEtagStoreOptions {
+    readonly dir: string;
+    readonly maxEntries?: number | undefined;
+    readonly maxBytes?: number | undefined;
+    readonly pruneEvery?: number | undefined;
+}
+
+### dist/conditional-get-node.d.ts#etagFileName
+export declare function etagFileName(key: string): string;
+
+### dist/conditional-get-node.d.ts#fileCountSink
+export declare function fileCountSink(file: string, options?: FileCountSinkOptions): CallCountSink;
+
+### dist/conditional-get-node.d.ts#fileEtagStore
+export declare function fileEtagStore(options: FileEtagStoreOptions): EtagStore;
+
+### dist/conditional-get-node.d.ts#parseEtagFile
+export declare function parseEtagFile(text: string): EtagEntry | undefined;
+
+### dist/conditional-get-node.d.ts#readCallCountFile
+export declare function readCallCountFile(file: string): Promise<CallCountRecord[]>;
+
+### dist/conditional-get.d.ts#COUNT_EVERY_MS
+export declare const COUNT_EVERY_MS: number;
+
+### dist/conditional-get.d.ts#CallCountRecord
+export interface CallCountRecord {
+    readonly from: string;
+    readonly at: string;
+    readonly by: string;
+    readonly calls: number;
+    readonly notModified: number;
+}
+
+### dist/conditional-get.d.ts#CallCountSink
+export type CallCountSink = (record: CallCountRecord) => void | Promise<void>;
+
+### dist/conditional-get.d.ts#ConditionalGetClient
+export interface ConditionalGetClient {
+    get(path: string, options?: GetOptions): Promise<unknown>;
+    text(path: string, options?: GetOptions & {
+        readonly maxChars?: number | undefined;
+    }): Promise<string>;
+    budget(signal?: AbortSignal): Promise<RateLimitResources>;
+    guard(what: string, cost?: number, signal?: AbortSignal): Promise<RateBudget>;
+    stats(): ConditionalGetStats;
+    flush(): Promise<CallCountRecord | null>;
+}
+
+### dist/conditional-get.d.ts#ConditionalGetInput
+export interface ConditionalGetInput {
+    readonly path: string;
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly token: string;
+    readonly etag?: string | undefined;
+    readonly baseUrl?: string | undefined;
+    readonly apiVersion?: string | undefined;
+    readonly userAgent?: string | undefined;
+}
+
+### dist/conditional-get.d.ts#ConditionalGetOptions
+export interface ConditionalGetOptions {
+    readonly by: string;
+    readonly token: string | (() => string | Promise<string>);
+    readonly fetch?: FetchGet | undefined;
+    readonly store?: EtagStore | undefined;
+    readonly floor?: number | undefined;
+    readonly onHold?: ((hold: FloorHold) => void) | undefined;
+    readonly onBudget?: ((budget: RateBudget, atMs: number) => void) | undefined;
+    readonly sink?: CallCountSink | undefined;
+    readonly countEveryMs?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly baseUrl?: string | undefined;
+    readonly apiVersion?: string | undefined;
+    readonly userAgent?: string | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/conditional-get.d.ts#ConditionalGetRequest
+export interface ConditionalGetRequest {
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+}
+
+### dist/conditional-get.d.ts#ConditionalGetStats
+export interface ConditionalGetStats {
+    readonly calls: number;
+    readonly notModified: number;
+    readonly holds: number;
+    readonly budget: RateBudget | null;
+}
+
+### dist/conditional-get.d.ts#ConditionalReply
+export interface ConditionalReply {
+    readonly status: number;
+    readonly notModified: boolean;
+    readonly text: string;
+    readonly etag: string | null;
+    readonly budget: RateBudget | null;
+}
+
+### dist/conditional-get.d.ts#EtagEntry
+export interface EtagEntry {
+    readonly etag: string;
+    readonly text: string;
+}
+
+### dist/conditional-get.d.ts#EtagStore
+export interface EtagStore {
+    get(key: string): EtagEntry | undefined | Promise<EtagEntry | undefined>;
+    set(key: string, entry: EtagEntry): void | Promise<void>;
+    touch?(key: string): void | Promise<void>;
+    flush?(): void | Promise<void>;
+}
+
+### dist/conditional-get.d.ts#FetchGet
+export type FetchGet = (url: string, init: FetchGetInit) => Promise<FetchGetResponse>;
+
+### dist/conditional-get.d.ts#FetchGetInit
+export interface FetchGetInit {
+    readonly method: "GET";
+    readonly headers: Record<string, string>;
+    readonly signal: AbortSignal;
+}
+
+### dist/conditional-get.d.ts#FetchGetResponse
+export interface FetchGetResponse {
+    readonly status: number;
+    readonly headers: HeaderReader;
+    text(): Promise<string>;
+}
+
+### dist/conditional-get.d.ts#FloorHold
+export interface FloorHold {
+    readonly at: string;
+    readonly by: string;
+    readonly what: string;
+    readonly remaining: number;
+    readonly limit: number;
+    readonly reset: string;
+    readonly floor: number;
+    readonly cost: number;
+}
+
+### dist/conditional-get.d.ts#GET_TIMEOUT_MS
+export declare const GET_TIMEOUT_MS: number;
+
+### dist/conditional-get.d.ts#GetOptions
+export interface GetOptions {
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/conditional-get.d.ts#HeaderReader
+export interface HeaderReader {
+    get(name: string): string | null;
+}
+
+### dist/conditional-get.d.ts#REST_FLOOR
+export declare const REST_FLOOR: number;
+
+### dist/conditional-get.d.ts#RateBudget
+export interface RateBudget {
+    readonly resource: string;
+    readonly remaining: number;
+    readonly limit: number;
+    readonly used: number | null;
+    readonly reset: number;
+}
+
+### dist/conditional-get.d.ts#RateLimitResources
+export type RateLimitResources = Readonly<Record<string, RateBudget>>;
+
+### dist/conditional-get.d.ts#RestFloorError
+export declare class RestFloorError extends Error {
+    readonly name = "RestFloorError";
+    readonly hold: FloorHold;
+    constructor(hold: FloorHold);
+}
+
+### dist/conditional-get.d.ts#RestGetError
+export declare class RestGetError extends Error {
+    readonly name = "RestGetError";
+    readonly status: number;
+    constructor(message: string, status: number);
+}
+
+### dist/conditional-get.d.ts#TEXT_MAX
+export declare const TEXT_MAX: number;
+
+### dist/conditional-get.d.ts#callsByCaller
+export declare function callsByCaller(records: readonly CallCountRecord[], from?: string, to?: string): Record<string, number>;
+
+### dist/conditional-get.d.ts#conditionalGetRequest
+export declare function conditionalGetRequest(input: ConditionalGetInput): ConditionalGetRequest;
+
+### dist/conditional-get.d.ts#createConditionalGet
+export declare function createConditionalGet(options: ConditionalGetOptions): ConditionalGetClient;
+
+### dist/conditional-get.d.ts#floorHolds
+export declare function floorHolds(budget: RateBudget | null, floor: number, nowMs: number, cost?: number): boolean;
+
+### dist/conditional-get.d.ts#floorText
+export declare function floorText(hold: FloorHold): string;
+
+### dist/conditional-get.d.ts#memoryEtagStore
+export declare function memoryEtagStore(maxEntries?: number): EtagStore;
+
+### dist/conditional-get.d.ts#parseCallCounts
+export declare function parseCallCounts(text: string): CallCountRecord[];
+
+### dist/conditional-get.d.ts#rateBudgetOf
+export declare function rateBudgetOf(headers: HeaderReader): RateBudget | null;
+
+### dist/conditional-get.d.ts#rateLimitResources
+export declare function rateLimitResources(body: unknown): RateLimitResources;
+
+### dist/conditional-get.d.ts#readConditionalReply
+export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
 
 ### dist/module.d.ts#ghModule
 export declare const ghModule: ProcedureModule;
