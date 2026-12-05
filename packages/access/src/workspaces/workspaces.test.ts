@@ -10,12 +10,14 @@ import {
   canReadDoc,
   canWrite,
   canWriteDoc,
+  countLabels,
   flowTable,
   labelOf,
   linkView,
   memberships,
   mixedLabels,
   modelProblems,
+  personOf,
   pickWorkspace,
   PRIVATE_ITEM,
   reach,
@@ -30,6 +32,7 @@ import {
   workspaceSubject,
   writable,
   writeChoices,
+  type Workspace,
   type WorkspaceModel,
 } from "./index.js";
 
@@ -259,6 +262,100 @@ describe("the label of a record", () => {
     const label = labelOf(MODEL, { type: "folder", folder: "unknown" });
     expect(label.workspace).toBe("vault");
     expect(sorted(readersOf(MODEL, [label.workspace]))).toEqual(["ada"]);
+  });
+});
+
+describe("the model check", () => {
+  // Each case changes one part of the good model. A bad shape that the types refuse is cast, because the data of a caller is not checked by types.
+  const withPeople = (...people: readonly unknown[]): WorkspaceModel => ({ ...MODEL, people: [...MODEL.people, ...people] as WorkspaceModel["people"] });
+  const withHome = (id: string, home: string): WorkspaceModel => ({ ...MODEL, people: MODEL.people.map((person) => (person.id === id ? { ...person, home } : person)) });
+  const withWorkspace = (id: string, change: Record<string, unknown>): WorkspaceModel => ({
+    ...MODEL,
+    workspaces: MODEL.workspaces.map((workspace) => (workspace.id === id ? ({ ...workspace, ...change } as Workspace) : workspace)),
+  });
+  const withGrant = (grant: unknown): WorkspaceModel => ({ ...MODEL, grants: [...MODEL.grants, grant] as WorkspaceModel["grants"] });
+  const withRule = (rule: unknown): WorkspaceModel => ({ ...MODEL, labels: { ...MODEL.labels, rules: [...MODEL.labels.rules, rule] as WorkspaceModel["labels"]["rules"] } });
+  const ada = { person: "ada", role: "owner" };
+
+  const cases: readonly (readonly [string, WorkspaceModel, readonly string[]])[] = [
+    ["a bad person id", withPeople({ id: "Dee X", title: "Dee", identities: ["dee"] }), ['person "Dee X": the id must be small letters']],
+    ["a person id two times", withPeople({ id: "cai", title: "Cai 2", identities: ["cai-2"] }), ['person "cai": the id is used two times']],
+    ["a person with no title", withPeople({ id: "dee", title: " ", identities: ["dee"] }), ['person "dee": give the person a title.']],
+    ["an empty identity", withPeople({ id: "dee", title: "Dee", identities: [" "] }), ['person "dee": an identity is empty.']],
+    ["an identity of two people", withPeople({ id: "dee", title: "Dee", identities: ["DEE", "dee", "ben@example.test"] }), ['identity "ben@example.test": it is of "ben" and of "dee".']],
+    ["a bad workspace id", withWorkspace("tools", { id: "Tools!" }), ['workspace "Tools!": the id must be small letters']],
+    ["a workspace id two times", withWorkspace("tools", { id: "lab" }), ['workspace "lab": the id is used two times']],
+    ["a workspace with no title", withWorkspace("tools", { title: "" }), ['workspace "tools": give the workspace a title.']],
+    ["a member who is not a person", withWorkspace("tools", { members: [ada, { person: "zed", role: "reader" }] }), ['workspace "tools": the member "zed" is not a person of the model.']],
+    ["a member two times", withWorkspace("tools", { members: [ada, { person: "ben", role: "reader" }, { person: "ben", role: "member" }] }), ['workspace "tools": the member "ben" is there two times.']],
+    ["a role that is not a role", withWorkspace("tools", { members: [ada, { person: "ben", role: "admin" }] }), ['workspace "tools": the role "admin" of "ben" is not owner, member, reader.']],
+    ["a workspace with no owner", withWorkspace("tools", { members: [{ person: "ada", role: "reader" }] }), ['workspace "tools": give the workspace at least one owner.']],
+    ["a priority who is not a member", withWorkspace("tools", { priority: "cai" }), ['workspace "tools": the priority "cai" is not a member.']],
+    ["a share over 100", withWorkspace("tools", { budget: { share: 101 } }), ['workspace "tools": the share must be a number from 0 to 100.']],
+    ["a share plus a flex over 100", withWorkspace("lab", { budget: { share: 50, flex: 60 } }), ['workspace "lab": the flex must be 0 or more, and the share plus the flex 100 or less.']],
+    ["shares that do not add up to 100", withWorkspace("tools", { budget: { share: 5 } }), ["The shares add up to 105, not 100."]],
+    ["a grant from an unknown workspace", withGrant({ from: "gone", to: "shop", access: ["read"] }), ['grant "gone" to "shop": "gone" is not a workspace.']],
+    ["a grant to an unknown workspace", withGrant({ from: "lab", to: "gone", access: ["read"] }), ['grant "lab" to "gone": "gone" is not a workspace.']],
+    ["a grant of a workspace to itself", withGrant({ from: "lab", to: "lab", access: ["read"] }), ['grant "lab" to "lab": a workspace always reads and writes itself.']],
+    ["a pair two times", withGrant({ from: "shop-lab", to: "shop", access: ["write"] }), ['grant "shop-lab" to "shop": the pair is there two times.']],
+    ["a grant with no access", withGrant({ from: "lab", to: "shop", access: [] }), ['grant "lab" to "shop": give at least one access (read, write)']],
+    ["an access that is not an access", withGrant({ from: "lab", to: "shop", access: ["admin"] }), ['grant "lab" to "shop": the access "admin" is not read or write.']],
+    ["an access two times", withGrant({ from: "lab", to: "shop", access: ["read", "read"] }), ['grant "lab" to "shop": an access is there two times.']],
+    ["a home that is not a workspace", withHome("ben", "gone"), ['person "ben": the home "gone" is not a workspace.']],
+    ["a home that the person only reads", withHome("cai", "lab"), ['person "cai": the person does not write the home "lab".']],
+    ["a fallback that is not a workspace", { ...MODEL, labels: { ...MODEL.labels, fallback: "gone" } }, ['The fallback "gone" of the label rules is not a workspace.']],
+    ["a fallback with two members", withWorkspace("vault", { members: [ada, { person: "ben", role: "reader" }] }), ['The fallback "vault" of the label rules has 2 members.']],
+    ["a fallback with one reader", withWorkspace("vault", { members: [{ person: "ada", role: "reader" }] }), ['workspace "vault": give the workspace at least one owner.', 'The fallback "vault" of the label rules has 1 reader.']],
+    [
+      "a fallback with one member and no role",
+      withWorkspace("vault", { members: [{ person: "ada" }] }),
+      ['workspace "vault": the role "undefined" of "ada"', 'workspace "vault": give the workspace at least one owner.', 'The fallback "vault" of the label rules has 1 . Give it one member'],
+    ],
+    ["a grant to the fallback", withGrant({ from: "lab", to: "vault", access: ["read"] }), ['grant "lab" to "vault": no grant can reach the fallback']],
+    ["a rule of an unknown workspace", withRule({ when: { type: "doc" }, workspace: "gone", why: "x" }), ['label rule 4: "gone" is not a workspace.']],
+    ["a rule with no attribute", withRule({ when: {}, workspace: "lab", why: "x" }), ['label rule 4: give at least one attribute in "when".']],
+    [
+      "a rule with empty patterns",
+      withRule({ when: { folder: "", role: [] }, workspace: "lab", why: "x" }),
+      ['label rule 4: the attribute "folder" needs a pattern with text.', 'label rule 4: the attribute "role" needs a pattern with text.'],
+    ],
+    ["a rule with no reason", withRule({ when: { type: "doc" }, workspace: "lab", why: " " }), ['label rule 4: tell why in "why".']],
+  ];
+
+  it.each(cases)("finds %s, and only that", (_name, model, expected) => {
+    const problems = modelProblems(model);
+    expect(problems).toHaveLength(expected.length);
+    expected.forEach((part, index) => expect(problems[index]).toContain(part));
+  });
+
+  it("accepts a priority who is a member, a flex inside 100, a home that the person writes and an identity two times for one person", () => {
+    const good: WorkspaceModel = {
+      ...MODEL,
+      people: MODEL.people.map((person) => (person.id === "ben" ? { ...person, identities: ["ben@example.test", "BEN@example.test"], home: "lab" } : person)),
+      workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "lab" ? { ...workspace, priority: "ben", budget: { share: 50, flex: 10 } } : workspace)),
+    };
+    expect(modelProblems(good)).toEqual([]);
+  });
+
+  it("finds the person of an identity with no regard to case and spaces, and no person for an empty identity", () => {
+    expect(personOf(MODEL, " ADA@example.TEST ")?.id).toBe("ada");
+    expect(personOf(MODEL, "zed")).toBeUndefined();
+    expect(personOf(MODEL, "  ")).toBeUndefined();
+  });
+
+  it("counts the labels by workspace and by source", () => {
+    const rule = labelOf(MODEL, { type: "folder", folder: "journal" });
+    const labels = [labelOf(MODEL, { type: "doc" }, { explicit: "shop" }), rule, labelOf(MODEL, { type: "doc" }, { parent: rule }), labelOf(MODEL, { type: "doc", folder: "a" }), labelOf(MODEL, { type: "doc" }, { explicit: "gone" })];
+    expect(countLabels(labels)).toEqual({ byWorkspace: { shop: 1, ada: 2, vault: 2 }, bySource: { explicit: 1, rule: 1, parent: 1, fallback: 2 } });
+    expect(countLabels([])).toEqual({ byWorkspace: {}, bySource: { explicit: 0, rule: 0, parent: 0, fallback: 0 } });
+  });
+
+  it("gives the memberships of a person once for each model, with the first membership of a pair, and none for no person", () => {
+    const doubled: WorkspaceModel = withWorkspace("shop", { members: [{ person: "ben", role: "owner" }, { person: "ada", role: "member" }, ada] });
+    expect(memberships(doubled, "ada").get("shop")).toBe("member");
+    expect(memberships(doubled, "ada")).toBe(memberships(doubled, "ada"));
+    expect(memberships(MODEL, undefined).size).toBe(0);
+    expect(memberships(MODEL, "zed").size).toBe(0);
   });
 });
 

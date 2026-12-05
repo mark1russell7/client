@@ -10,7 +10,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 
 | Package | Folder | Description | Procedures | Depends on |
 |---|---|---|---|---|
-| `@procedures/access` | `packages/access` | The rights of a principal on a scope: access lists, owners, implied rights and conditions over a document, with the rules of the app as a policy, and the output filter of a host. | — | `client` |
+| `@procedures/access` | `packages/access` | The rights of a principal on a scope: access lists, owners, implied rights and conditions over a document, with the rules of the app as a policy, and the output filter of a host. | — | `@mark1russell7/files` *(general)*, `client` |
 | `@procedures/algebra` | `packages/algebra` | The functions of @mark1russell7/algebra as procedures, made from its types: state machines, timers, failure detection and replay as typed calls, MCP tools and CLI commands. | `algebra.*` (44) | `@mark1russell7/algebra` *(general)*, `client`, `compiler` |
 | `@procedures/archive` | `packages/archive` | Archives as procedures: make, list and extract tar.gz and zip, with a check of each path against zip slip and links out of the target. | `archive.*` (3) | `@mark1russell7/files` *(general)*, `client`, `fs` |
 | `@procedures/better-auth` | `packages/better-auth` | Better Auth for a procedures server: the sign-in with GitHub, Google and passkeys over MongoDB, and a request hook that gives the principal of a session or of an agent token. | — | `client` |
