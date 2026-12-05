@@ -24,6 +24,73 @@ accessWriteGuard: dist/admit.d.ts#accessWriteGuard
 asAccessList: dist/access.d.ts#asAccessList
 subjectOf: dist/admit.d.ts#subjectOf
 
+## ./workspaces (dist/workspaces/index.d.ts): names
+
+ACCESS: dist/workspaces/model.d.ts#ACCESS
+ALL: dist/workspaces/checks.d.ts#ALL
+type AccessDecision: dist/workspaces/checks.d.ts#AccessDecision
+type Budget: dist/workspaces/model.d.ts#Budget
+type FlowCheck: dist/workspaces/checks.d.ts#FlowCheck
+type FlowRow: dist/workspaces/checks.d.ts#FlowRow
+type Grant: dist/workspaces/model.d.ts#Grant
+type GrantAccess: dist/workspaces/model.d.ts#GrantAccess
+ID_PATTERN: dist/workspaces/model.d.ts#ID_PATTERN
+type Label: dist/workspaces/labels.d.ts#Label
+type LabelCounts: dist/workspaces/labels.d.ts#LabelCounts
+type LabelOptions: dist/workspaces/labels.d.ts#LabelOptions
+type LabelRule: dist/workspaces/model.d.ts#LabelRule
+type LabelRules: dist/workspaces/model.d.ts#LabelRules
+type LabelSource: dist/workspaces/labels.d.ts#LabelSource
+type LinkTarget: dist/workspaces/checks.d.ts#LinkTarget
+type LinkView: dist/workspaces/checks.d.ts#LinkView
+MEMBER_ROLES: dist/workspaces/model.d.ts#MEMBER_ROLES
+type Member: dist/workspaces/model.d.ts#Member
+type MemberRole: dist/workspaces/model.d.ts#MemberRole
+PRIVATE_ITEM: dist/workspaces/checks.d.ts#PRIVATE_ITEM
+type Person: dist/workspaces/model.d.ts#Person
+type PickResult: dist/workspaces/checks.d.ts#PickResult
+ROLE_RIGHTS: dist/workspaces/policy.d.ts#ROLE_RIGHTS
+type RulePattern: dist/workspaces/model.d.ts#RulePattern
+type Subject: dist/workspaces/labels.d.ts#Subject
+WORKSPACE_POLICY: dist/workspaces/policy.d.ts#WORKSPACE_POLICY
+WORKSPACE_PREFIX: dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
+WORKSPACE_RIGHTS: dist/workspaces/policy.d.ts#WORKSPACE_RIGHTS
+type Workspace: dist/workspaces/model.d.ts#Workspace
+type WorkspaceModel: dist/workspaces/model.d.ts#WorkspaceModel
+type WorkspaceSubject: dist/workspaces/policy.d.ts#WorkspaceSubject
+type WriteChoice: dist/workspaces/checks.d.ts#WriteChoice
+canAccess: dist/workspaces/checks.d.ts#canAccess
+canFlow: dist/workspaces/checks.d.ts#canFlow
+canIn: dist/workspaces/policy.d.ts#canIn
+canRead: dist/workspaces/checks.d.ts#canRead
+canReadDoc: dist/workspaces/checks.d.ts#canReadDoc
+canWrite: dist/workspaces/checks.d.ts#canWrite
+canWriteDoc: dist/workspaces/checks.d.ts#canWriteDoc
+countLabels: dist/workspaces/labels.d.ts#countLabels
+flowPaths: dist/workspaces/checks.d.ts#flowPaths
+flowTable: dist/workspaces/checks.d.ts#flowTable
+labelOf: dist/workspaces/labels.d.ts#labelOf
+linkView: dist/workspaces/checks.d.ts#linkView
+memberships: dist/workspaces/checks.d.ts#memberships
+mixedLabels: dist/workspaces/checks.d.ts#mixedLabels
+modelProblems: dist/workspaces/model.d.ts#modelProblems
+personOf: dist/workspaces/model.d.ts#personOf
+personSubject: dist/workspaces/policy.d.ts#personSubject
+pickWorkspace: dist/workspaces/checks.d.ts#pickWorkspace
+reach: dist/workspaces/checks.d.ts#reach
+readable: dist/workspaces/checks.d.ts#readable
+readersOf: dist/workspaces/checks.d.ts#readersOf
+ruleMatches: dist/workspaces/labels.d.ts#ruleMatches
+selectionOf: dist/workspaces/checks.d.ts#selectionOf
+valueMatches: dist/workspaces/labels.d.ts#valueMatches
+workspaceAccess: dist/workspaces/policy.d.ts#workspaceAccess
+workspaceById: dist/workspaces/model.d.ts#workspaceById
+workspaceLists: dist/workspaces/policy.d.ts#workspaceLists
+workspaceScope: dist/workspaces/policy.d.ts#workspaceScope
+workspaceSubject: dist/workspaces/policy.d.ts#workspaceSubject
+writable: dist/workspaces/checks.d.ts#writable
+writeChoices: dist/workspaces/checks.d.ts#writeChoices
+
 ## Declarations
 
 ### dist/access.d.ts#Access
@@ -131,3 +198,283 @@ export declare function accessWriteGuard(options: AccessWriteGuardOptions): Coll
 
 ### dist/admit.d.ts#subjectOf
 export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
+
+### dist/workspaces/checks.d.ts#ALL
+export declare const ALL = "all";
+
+### dist/workspaces/checks.d.ts#AccessDecision
+export interface AccessDecision {
+    readonly ok: boolean;
+    readonly why: string;
+    readonly grant?: Grant | undefined;
+}
+
+### dist/workspaces/checks.d.ts#FlowCheck
+export interface FlowCheck {
+    readonly ok: boolean;
+    readonly via: string;
+    readonly read: AccessDecision;
+    readonly write: AccessDecision;
+}
+
+### dist/workspaces/checks.d.ts#FlowRow
+export interface FlowRow {
+    readonly source: string;
+    readonly target: string;
+    readonly paths: readonly FlowCheck[];
+    readonly widens: readonly string[];
+}
+
+### dist/workspaces/checks.d.ts#LinkTarget
+export interface LinkTarget {
+    readonly title: string;
+    readonly href: string;
+    readonly labels: readonly string[];
+}
+
+### dist/workspaces/checks.d.ts#LinkView
+export type LinkView = {
+    readonly private: false;
+    readonly title: string;
+    readonly href: string;
+} | {
+    readonly private: true;
+    readonly title: typeof PRIVATE_ITEM;
+    readonly href: null;
+};
+
+### dist/workspaces/checks.d.ts#PRIVATE_ITEM
+export declare const PRIVATE_ITEM = "A private item";
+
+### dist/workspaces/checks.d.ts#PickResult
+export type PickResult = {
+    readonly workspace: string | null;
+    readonly problem?: undefined;
+} | {
+    readonly workspace?: undefined;
+    readonly problem: string;
+};
+
+### dist/workspaces/checks.d.ts#WriteChoice
+export interface WriteChoice {
+    readonly choices: readonly string[];
+    readonly preset: string | null;
+}
+
+### dist/workspaces/checks.d.ts#canAccess
+export declare function canAccess(model: WorkspaceModel, from: string, access: GrantAccess, target: string): AccessDecision;
+
+### dist/workspaces/checks.d.ts#canFlow
+export declare function canFlow(model: WorkspaceModel, via: string, source: string, target: string): FlowCheck;
+
+### dist/workspaces/checks.d.ts#canRead
+export declare function canRead(model: WorkspaceModel, person: string | undefined, labels: readonly string[], selection?: ReadonlySet<string>): boolean;
+
+### dist/workspaces/checks.d.ts#canReadDoc
+export declare function canReadDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string, selection?: ReadonlySet<string>): boolean;
+
+### dist/workspaces/checks.d.ts#canWrite
+export declare function canWrite(model: WorkspaceModel, person: string | undefined, label: string): boolean;
+
+### dist/workspaces/checks.d.ts#canWriteDoc
+export declare function canWriteDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string): boolean;
+
+### dist/workspaces/checks.d.ts#flowPaths
+export declare function flowPaths(model: WorkspaceModel, source: string, target: string): readonly FlowCheck[];
+
+### dist/workspaces/checks.d.ts#flowTable
+export declare function flowTable(model: WorkspaceModel): readonly FlowRow[];
+
+### dist/workspaces/checks.d.ts#linkView
+export declare function linkView(model: WorkspaceModel, person: string | undefined, target: LinkTarget, selection?: ReadonlySet<string>): LinkView;
+
+### dist/workspaces/checks.d.ts#memberships
+export declare function memberships(model: WorkspaceModel, person: string | undefined): ReadonlyMap<string, MemberRole>;
+
+### dist/workspaces/checks.d.ts#mixedLabels
+export declare function mixedLabels(...inputs: readonly (readonly string[])[]): readonly string[];
+
+### dist/workspaces/checks.d.ts#pickWorkspace
+export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick: string | undefined, selected?: string): PickResult;
+
+### dist/workspaces/checks.d.ts#reach
+export declare function reach(model: WorkspaceModel, from: string): {
+    readonly read: ReadonlySet<string>;
+    readonly write: ReadonlySet<string>;
+};
+
+### dist/workspaces/checks.d.ts#readable
+export declare function readable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
+
+### dist/workspaces/checks.d.ts#readersOf
+export declare function readersOf(model: WorkspaceModel, labels: readonly string[]): ReadonlySet<string>;
+
+### dist/workspaces/checks.d.ts#selectionOf
+export declare function selectionOf(model: WorkspaceModel, person: string | undefined, choice?: string): ReadonlySet<string>;
+
+### dist/workspaces/checks.d.ts#writable
+export declare function writable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
+
+### dist/workspaces/checks.d.ts#writeChoices
+export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;
+
+### dist/workspaces/labels.d.ts#Label
+export interface Label {
+    readonly workspace: string;
+    readonly by: LabelSource;
+    readonly rule?: number | undefined;
+    readonly why: string;
+}
+
+### dist/workspaces/labels.d.ts#LabelCounts
+export interface LabelCounts {
+    readonly byWorkspace: Readonly<Record<string, number>>;
+    readonly bySource: Readonly<Record<LabelSource, number>>;
+}
+
+### dist/workspaces/labels.d.ts#LabelOptions
+export interface LabelOptions {
+    readonly explicit?: unknown;
+    readonly parent?: Label | undefined;
+}
+
+### dist/workspaces/labels.d.ts#LabelSource
+export type LabelSource = "explicit" | "rule" | "parent" | "fallback";
+
+### dist/workspaces/labels.d.ts#Subject
+export type Subject = Readonly<Record<string, string | undefined>>;
+
+### dist/workspaces/labels.d.ts#countLabels
+export declare function countLabels(labels: Iterable<Label>): LabelCounts;
+
+### dist/workspaces/labels.d.ts#labelOf
+export declare function labelOf(model: WorkspaceModel, subject: Subject, options?: LabelOptions): Label;
+
+### dist/workspaces/labels.d.ts#ruleMatches
+export declare function ruleMatches(rule: LabelRule, subject: Subject): boolean;
+
+### dist/workspaces/labels.d.ts#valueMatches
+export declare function valueMatches(value: string | undefined, pattern: RulePattern): boolean;
+
+### dist/workspaces/model.d.ts#ACCESS
+export declare const ACCESS: readonly ["read", "write"];
+
+### dist/workspaces/model.d.ts#Budget
+export interface Budget {
+    readonly share: number;
+    readonly flex?: number | undefined;
+}
+
+### dist/workspaces/model.d.ts#Grant
+export interface Grant {
+    readonly from: string;
+    readonly to: string;
+    readonly access: readonly GrantAccess[];
+    readonly why?: string | undefined;
+}
+
+### dist/workspaces/model.d.ts#GrantAccess
+export type GrantAccess = (typeof ACCESS)[number];
+
+### dist/workspaces/model.d.ts#ID_PATTERN
+export declare const ID_PATTERN: RegExp;
+
+### dist/workspaces/model.d.ts#LabelRule
+export interface LabelRule {
+    readonly when: Readonly<Record<string, RulePattern>>;
+    readonly workspace: string;
+    readonly why: string;
+}
+
+### dist/workspaces/model.d.ts#LabelRules
+export interface LabelRules {
+    readonly rules: readonly LabelRule[];
+    readonly fallback: string;
+}
+
+### dist/workspaces/model.d.ts#MEMBER_ROLES
+export declare const MEMBER_ROLES: readonly ["owner", "member", "reader"];
+
+### dist/workspaces/model.d.ts#Member
+export interface Member {
+    readonly person: string;
+    readonly role: MemberRole;
+}
+
+### dist/workspaces/model.d.ts#MemberRole
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+### dist/workspaces/model.d.ts#Person
+export interface Person {
+    readonly id: string;
+    readonly title: string;
+    readonly identities: readonly string[];
+    readonly home?: string | undefined;
+}
+
+### dist/workspaces/model.d.ts#RulePattern
+export type RulePattern = string | readonly string[];
+
+### dist/workspaces/model.d.ts#Workspace
+export interface Workspace {
+    readonly id: string;
+    readonly title: string;
+    readonly summary?: string | undefined;
+    readonly members: readonly Member[];
+    readonly priority?: string | undefined;
+    readonly budget: Budget;
+    readonly responder?: string | undefined;
+    readonly everywhere?: boolean | undefined;
+}
+
+### dist/workspaces/model.d.ts#WorkspaceModel
+export interface WorkspaceModel {
+    readonly people: readonly Person[];
+    readonly workspaces: readonly Workspace[];
+    readonly grants: readonly Grant[];
+    readonly labels: LabelRules;
+}
+
+### dist/workspaces/model.d.ts#modelProblems
+export declare function modelProblems(model: WorkspaceModel): string[];
+
+### dist/workspaces/model.d.ts#personOf
+export declare function personOf(model: WorkspaceModel, identity: string): Person | undefined;
+
+### dist/workspaces/model.d.ts#workspaceById
+export declare function workspaceById(model: WorkspaceModel, id: string): Workspace | undefined;
+
+### dist/workspaces/policy.d.ts#ROLE_RIGHTS
+export declare const ROLE_RIGHTS: Readonly<Record<MemberRole, readonly Right[]>>;
+
+### dist/workspaces/policy.d.ts#WORKSPACE_POLICY
+export declare const WORKSPACE_POLICY: AccessPolicy;
+
+### dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
+export declare const WORKSPACE_PREFIX = "workspace:";
+
+### dist/workspaces/policy.d.ts#WORKSPACE_RIGHTS
+export declare const WORKSPACE_RIGHTS: RightsModel;
+
+### dist/workspaces/policy.d.ts#WorkspaceSubject
+export interface WorkspaceSubject extends AccessSubject {
+    readonly workspace?: string | undefined;
+}
+
+### dist/workspaces/policy.d.ts#canIn
+export declare function canIn(model: WorkspaceModel, right: Right, id: string, subject: AccessSubject): boolean;
+
+### dist/workspaces/policy.d.ts#personSubject
+export declare function personSubject(person: string | undefined): AccessSubject;
+
+### dist/workspaces/policy.d.ts#workspaceAccess
+export declare const workspaceAccess: Access;
+
+### dist/workspaces/policy.d.ts#workspaceLists
+export declare function workspaceLists(model: WorkspaceModel): AccessLists;
+
+### dist/workspaces/policy.d.ts#workspaceScope
+export declare function workspaceScope(id: string): string;
+
+### dist/workspaces/policy.d.ts#workspaceSubject
+export declare function workspaceSubject(id: string): WorkspaceSubject;

@@ -251,6 +251,9 @@ importers:
 
   packages/access:
     dependencies:
+      '@mark1russell7/files':
+        specifier: ^0.0.4
+        version: 0.0.4
       '@procedures/client':
         specifier: workspace:*
         version: link:../client

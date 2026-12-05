@@ -70,6 +70,7 @@
     "packages/client-mcp/README.md",
     "packages/better-auth/README.md",
     "packages/access/README.md",
+    "packages/access/src/workspaces/**/*.ts",
     "packages/cli-kit/README.md",
     "packages/cli-kit/src/cli.ts",
     "packages/signaldb/README.md",
