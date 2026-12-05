@@ -8,7 +8,7 @@ import * as z from "zod";
 import { defineProcedure } from "./define.js";
 import { invokeProcedure, outputValue } from "./invoke.js";
 import { anySchema, outputSchema, typed, typedAnySchema, zodAdapter } from "./core/schemas.js";
-import { describeIssues, jsonSchemaOf, validateSchema, type StandardSchemaV1 } from "./schema.js";
+import { describeIssues, jsonSchemaOf, validateSchema, workspaceInput, WORKSPACE_KEYWORD, type StandardSchemaV1 } from "./schema.js";
 
 /** A Standard Schema with no zod: a positive number (the shape valibot and arktype give). */
 function positiveNumber(asynchronous = false): StandardSchemaV1<unknown, number> {
@@ -127,6 +127,39 @@ describe("jsonSchemaOf", () => {
       },
     };
     expect(jsonSchemaOf(schema)).toEqual({ type: "number", exclusiveMinimum: 0 });
+  });
+});
+
+describe("workspaceInput: the mark of an input that names a workspace", () => {
+  it("adds the keyword x-workspace to the JSON Schema of the field, and keeps its description", () => {
+    const schema = z.object({
+      from: workspaceInput(z.string().min(1).describe("The workspace to read"), "read"),
+      to: workspaceInput(z.string(), "write").optional(),
+      mode: z.enum(["copy", "link"]),
+    });
+    expect(jsonSchemaOf(schema)).toEqual({
+      type: "object",
+      properties: {
+        from: { type: "string", minLength: 1, description: "The workspace to read", [WORKSPACE_KEYWORD]: "read" },
+        to: { type: "string", [WORKSPACE_KEYWORD]: "write" },
+        mode: { type: "string", enum: ["copy", "link"] },
+      },
+      required: ["from", "mode"],
+    });
+    expect(WORKSPACE_KEYWORD).toBe("x-workspace");
+  });
+
+  it("keeps the validation of the schema, and a second mark replaces the first", () => {
+    const field = workspaceInput(workspaceInput(z.string().min(1), "read"), "write");
+    expect(validateSchema(field, "")).toMatchObject({ ok: false });
+    expect(validateSchema(field, "product")).toEqual({ ok: true, value: "product" });
+    expect(jsonSchemaOf(field)).toEqual({ type: "string", minLength: 1, [WORKSPACE_KEYWORD]: "write" });
+  });
+
+  it("refuses a schema that is not a zod 4 schema, and an access that is not read or write", () => {
+    expect(() => workspaceInput(positiveNumber(), "read")).toThrow(TypeError);
+    expect(() => workspaceInput({ _zod: {} } as never, "read")).toThrow(/zod 4 schema/);
+    expect(() => workspaceInput(z.string(), "admin" as never)).toThrow(/read or write, not admin/);
   });
 });
 

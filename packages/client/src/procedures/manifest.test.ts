@@ -8,6 +8,7 @@ import * as z from "zod";
 import { createProcedure } from "./define.js";
 import { createRegistry } from "./module.js";
 import { MANIFEST_FORMAT, describeRegistry } from "./manifest.js";
+import { workspaceInput, WORKSPACE_KEYWORD } from "./schema.js";
 import { ProcedureServer } from "../server/procedure-server.js";
 import { pathToMethod } from "../server/method.js";
 import type { ServerResponse } from "../server/types.js";
@@ -60,6 +61,22 @@ describe("describeRegistry (R17)", () => {
     expect(shopOnly.procedures.map((entry) => entry.key)).toEqual(["shop.price"]);
     expect(shopOnly.hash).not.toBe(all.hash);
     expect(describeRegistry(registry()).hash).toBe(all.hash);
+  });
+
+  it("gives the mark x-workspace of each workspace input in the input schema, so a workflow check reads it", () => {
+    const copy = createProcedure()
+      .path(["space", "copy"])
+      .input(z.object({ from: workspaceInput(z.string(), "read"), to: workspaceInput(z.string(), "write"), note: z.string().optional() }))
+      .output(z.boolean())
+      .meta({ description: "Copy the records of one workspace into another", effects: { writes: ["records"] } })
+      .handler(async () => true)
+      .build();
+    const manifest = describeRegistry(createRegistry({ name: "space", procedures: [copy] }), { include: (procedure) => procedure.path[0] === "space" });
+    expect(manifest.procedures[0]?.input).toEqual({
+      type: "object",
+      properties: { from: { type: "string", [WORKSPACE_KEYWORD]: "read" }, to: { type: "string", [WORKSPACE_KEYWORD]: "write" }, note: { type: "string" } },
+      required: ["from", "to"],
+    });
   });
 });
 

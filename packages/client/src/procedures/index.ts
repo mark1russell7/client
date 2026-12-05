@@ -386,6 +386,8 @@ export {
   jsonSchemaOf,
   isStandardSchema,
   describeIssues,
+  workspaceInput,
+  WORKSPACE_KEYWORD,
 } from "./schema.js";
 export type {
   StandardSchemaV1,
@@ -396,6 +398,7 @@ export type {
   JsonSchema,
   JsonSchemaTarget,
   JsonSchemaSource,
+  WorkspaceAccess,
 } from "./schema.js";
 
 // Meta-procedures for runtime procedure definition

@@ -696,6 +696,8 @@ export {
   jsonSchemaOf,
   isStandardSchema,
   describeIssues,
+  workspaceInput,
+  WORKSPACE_KEYWORD,
 } from "./procedures/index.js";
 export type {
   StandardSchemaV1,
@@ -706,4 +708,5 @@ export type {
   JsonSchema,
   JsonSchemaTarget,
   JsonSchemaSource,
+  WorkspaceAccess,
 } from "./procedures/index.js";
