@@ -129,6 +129,27 @@ const zones = await client.exec(["geo", "arcgisFeatures"], {
 
 A box that crosses the antimeridian has its `west` more than its `east`. It gives two queries.
 
+## The point of an address from the map data
+
+`locateAddress` finds the point of a street address in the map data of a box, on the computer of the caller. The address does not go to a geocoder. Only the box goes to the Overpass server.
+
+```ts
+const address = parseStreetAddress("12 Elm Street")!; // { number: "12", street: "Elm Street" }
+const boundaries = await client.exec(["geo", "osmFeatures"], { bbox: cell, selectors: [{ key: "boundary", kinds: ["relation"] }], userAgent });
+const box = townBox(boundaries.collection.features, { name: "Elmfield" })!; // undefined when no boundary matches
+const addresses = await client.exec(["geo", "osmFeatures"], { bbox: box, selectors: [{ key: "addr:housenumber", kinds: ["node", "way"] }], userAgent });
+const streets = await client.exec(["geo", "osmFeatures"], { bbox: box, selectors: [{ key: "highway", kinds: ["way"] }], userAgent });
+const found = locateAddress({ address, addresses: addresses.collection.features, streets: streets.collection.features });
+```
+
+- `normalizeStreet` compares the street names. "St. Mark's Avenue" and "Saint Marks Ave" are the same street. `STREET_WORDS` has the English street words. A caller gives its own table for another language.
+- An element with the street and the number gives the kind `match`, and its point is the center of the element.
+- Else the kind is `interpolation`. The ways of the street join into lines, and the line with the most known numbers gives the point.
+- A lower and a higher number of the same parity give the length along the line. Else a straight-line fit of all the numbers gives it.
+- The numbers of the same parity give the side of the street and the distance from the line.
+- `errorMeters` is the error of the method on the known numbers. Each known element is removed in turn, and the method finds its point from the others.
+- The kind `none` has the reason: the address has no number, the street has no line, or the line has fewer than 2 known numbers.
+
 ### The pace of the requests
 
 Both procedures send their requests through `polite-crawler/api`:
