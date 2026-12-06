@@ -9,7 +9,7 @@ import { Server, type ServerOptions } from "./server.js";
 import { errorResponse } from "./error-response.js";
 
 export { errorResponse };
-import type { Admission, AmbientCredentials, Credentials, Method, Principal, PrincipalOf, RequestIdentity, ServerHandler, ServerRequest, ServerResponse } from "./types.js";
+import { HandlerNotFoundError, type Admission, type AmbientCredentials, type Credentials, type Method, type Principal, type PrincipalOf, type RequestIdentity, type ServerHandler, type ServerRequest, type ServerResponse } from "./types.js";
 import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
@@ -110,6 +110,22 @@ export interface ProcedureServerOptions extends ServerOptions {
    * exposes every procedure. See `procedures/policy.ts` (deep dive MCP-3).
    */
   expose?: ((path: ProcedurePath) => boolean) | undefined;
+
+  /**
+   * The expose rule of each principal: the procedures that a caller can reach. The server meets it
+   * with `expose` and with the rule of the face, for the call and for each nested call. Thus
+   * `procedure.list`, `procedure.manifest` and `procedure.search` show a caller only its procedures.
+   * A call outside the rule gets `NOT_FOUND`, with the message of a path that has no procedure.
+   * The rule gets `undefined` for a call with no principal. An `alwaysOn` pin is outside the rule.
+   * When the function gives `undefined`, the server adds no limit.
+   *
+   * @example
+   * ```ts
+   * // Each workspace reaches only its own workflows.
+   * exposeTo: (principal) => (path) => path[0] !== "workflow" || path[1] === principal?.claims?.["workspace"]
+   * ```
+   */
+  exposeTo?: ((principal: Principal | undefined) => ((path: ProcedurePath) => boolean) | undefined) | undefined;
 
   /**
    * True: a procedure of code without `metadata.calls` can call only the exposed procedures.
@@ -470,6 +486,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    */
   private servesRegistry = false;
   private readonly expose: ((path: ProcedurePath) => boolean) | undefined;
+  private readonly exposeTo: ProcedureServerOptions["exposeTo"];
   private readonly strictCalls: boolean;
   private readonly maxDepth: number | undefined;
   private readonly interceptors: readonly Interceptor[];
@@ -529,6 +546,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     this.procedureRegistry = options.registry ?? PROCEDURE_REGISTRY;
     this.clock = options.clock ?? realClock;
     this.expose = options.expose;
+    this.exposeTo = options.exposeTo;
     this.strictCalls = options.strictCalls ?? false;
     if (options.maxDepth !== undefined && (!Number.isSafeInteger(options.maxDepth) || options.maxDepth < 0)) {
       throw new TypeError(`The option maxDepth is a whole number of 0 or more, not ${String(options.maxDepth)}`);
@@ -904,7 +922,13 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       const target = { path: methodToPath(method) };
       return async (request) => {
         const admission = await this.admitCall(target, request);
-        return admission.refusal ?? (await this.tracked(() => handler(request), admission.release));
+        if (admission.refusal) return admission.refusal;
+        const hidden = this.hiddenFrom(request, target.path, method);
+        if (hidden) {
+          await admission.release?.();
+          return hidden;
+        }
+        return this.tracked(() => handler(request), admission.release);
       };
     }
     const procedure = this.resolveProcedure(method);
@@ -941,6 +965,13 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
   private async invoke(procedure: AnyProcedure, request: ServerRequest<unknown>): Promise<ServerResponse<unknown>> {
     const admission = await this.admitCall(procedure, request);
     if (admission.refusal) return admission.refusal;
+    // An alwaysOn pin is outside each expose rule, also the rule of the principal
+    const pin = this.pinnedProcedures.get(pathToKey(procedure.path));
+    const hidden = pin?.alwaysOn === true && pin.procedure === procedure ? undefined : this.hiddenFrom(request, procedure.path, request.method);
+    if (hidden) {
+      await admission.release?.();
+      return hidden;
+    }
     return this.tracked(() => {
       const key = this.idempotency ? idempotencyKeyOf(request.metadata) : undefined;
       // The key of the cache has the principal: another caller with the same key does not get the
@@ -950,6 +981,25 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         ? this.run(procedure, request, joinSignals(request.signal, this.lifetime.signal))
         : this.runKeyed(procedure, request, `${pathToKey(procedure.path)}\u0000${principal}\u0000${key}`);
     }, admission.release);
+  }
+
+  /** The expose rule of the principal of a request, or undefined when the server has none. */
+  private ruleOf(request: ServerRequest<unknown>): ((path: ProcedurePath) => boolean) | undefined {
+    return this.exposeTo?.(request.principal);
+  }
+
+  /**
+   * The `NOT_FOUND` response of a path outside the expose rule of the principal, or undefined. Its
+   * message is the message of a path with no procedure, so the caller does not learn that it exists.
+   */
+  private hiddenFrom(request: ServerRequest<unknown>, path: ProcedurePath, method: Method): ServerResponse<unknown> | undefined {
+    const rule = this.ruleOf(request);
+    if (!rule || rule(path) === true) return undefined;
+    return {
+      id: request.id,
+      status: { type: "error", code: "NOT_FOUND", message: new HandlerNotFoundError(method).message, retryable: false },
+      metadata: {},
+    };
   }
 
   /**
@@ -1316,7 +1366,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         ...(request.progress ? { progress: request.progress } : {}),
         repository,
         // The rule of the face of the request meets the rule of the server, also for each nested call (AG1-B)
-        expose: request.expose !== undefined ? meetExpose(this.expose, request.expose) : this.expose,
+        // The rule of the principal meets the two rules too
+        expose: meetExpose(request.expose !== undefined ? meetExpose(this.expose, request.expose) : this.expose, this.ruleOf(request)),
         strictCalls: this.strictCalls,
         // The depth limit of the nested calls: a procedure that calls itself stops there
         ...(this.maxDepth !== undefined ? { maxDepth: this.maxDepth } : {}),

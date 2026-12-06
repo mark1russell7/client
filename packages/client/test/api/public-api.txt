@@ -6880,6 +6880,7 @@ export interface ProcedureServerOptions extends ServerOptions {
     collections?: Record<string, CollectionStorage<unknown>>;
     clock?: Clock | undefined;
     expose?: ((path: ProcedurePath) => boolean) | undefined;
+    exposeTo?: ((principal: Principal | undefined) => ((path: ProcedurePath) => boolean) | undefined) | undefined;
     strictCalls?: boolean | undefined;
     maxDepth?: number | undefined;
     interceptors?: readonly Interceptor[] | undefined;
