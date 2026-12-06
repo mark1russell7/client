@@ -1,5 +1,15 @@
 # @procedures/snapshot
 
+## 0.70.10
+
+### Patch Changes
+
+- @procedures/client@0.70.10
+  - @procedures/fs@0.70.10
+  - @procedures/git@0.70.10
+  - @procedures/pnpm@0.70.10
+  - @procedures/s3@0.70.10
+
 ## 0.70.9
 
 ### Patch Changes

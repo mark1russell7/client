@@ -1,5 +1,17 @@
 # @procedures/lib
 
+## 0.70.10
+
+### Patch Changes
+
+- 87cffa2: `lib new` copies the publish fields of the group package (`homepage`, `bugs`, `license`, `author`, `publishConfig`, and `repository` with the folder of the new package) and its license file. Each entry gets the condition `default`. Before, the package check and the conventions refused each new package. A patch: a bug fix.
+- @procedures/client@0.70.10
+  - @procedures/dag@0.70.10
+  - @procedures/fs@0.70.10
+  - @procedures/git@0.70.10
+  - @procedures/pnpm@0.70.10
+  - @procedures/shell@0.70.10
+
 ## 0.70.9
 
 ### Patch Changes
