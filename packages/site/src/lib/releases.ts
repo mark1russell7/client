@@ -82,10 +82,13 @@ export function oldestFirst<T extends ReleasePoint>(releases: readonly T[]): T[]
 export interface TimelineOptions {
   /** The width of the SVG, in pixels. */
   width: number;
-  /** The space at each side, for the labels of the first and the last mark. */
+  /** The minimum space at each side. The layout makes the space larger when the widest mark needs more. */
   padX?: number;
   laneHeight?: number;
-  /** The width of one character of a label (12 px monospace). */
+  /**
+   * The width of one character of a label. The default is 7.6 px. The label font
+   * (Atkinson Hyperlegible Mono, 12 px) has an advance of 632 units of 1000, or 7.584 px.
+   */
   charWidth?: number;
   /** The minimum space between two labels in one lane. */
   gap?: number;
@@ -132,6 +135,15 @@ export interface TimelineLayout<T extends ReleasePoint = ReleasePoint> {
 export const PLOT_TOP = 6;
 export const AXIS_HEIGHT = 46;
 
+/** The target of the pointer is this much wider than the label at each side. */
+export const HIT_PAD = 4;
+
+/**
+ * The space between the target of a mark and the edge of the SVG. The focus ring (1 px)
+ * goes outside the target. The browser also rounds the scroll position and the box width.
+ */
+export const EDGE_MARGIN = 4;
+
 /** This function gives the center line of a lane. */
 export function laneCenter(layout: { plotBottom: number; laneHeight: number }, lane: number): number {
   return layout.plotBottom - (lane + 0.5) * layout.laneHeight;
@@ -139,11 +151,20 @@ export function laneCenter(layout: { plotBottom: number; laneHeight: number }, l
 
 /** The layout of the timeline at a width. */
 export function timelineLayout<T extends ReleasePoint>(releases: readonly T[], options: TimelineOptions): TimelineLayout<T> {
-  const { width, padX = 30, laneHeight = 38, charWidth = 7.4, gap = 8, emptyWeight = 0.6 } = options;
+  const { padX = 30, laneHeight = 38, charWidth = 7.6, gap = 8, emptyWeight = 0.6 } = options;
   const ordered = oldestFirst(releases).filter((release) => Number.isFinite(Date.parse(release.date)));
   if (ordered.length === 0) {
+    const width = options.width;
     return { width, height: PLOT_TOP + laneHeight + AXIS_HEIGHT, plotTop: PLOT_TOP, plotBottom: PLOT_TOP + laneHeight, laneHeight, lanes: 0, bands: [], marks: [] };
   }
+
+  // The space at each side holds the target of the widest mark, because each mark can be at an end of the axis.
+  // A fixed space let a long version (0.70.10) go past the edge of the SVG.
+  const halfOf = (release: ReleasePoint): number => Math.max(release.version.length * charWidth, 24) / 2;
+  const widest = Math.max(...ordered.map(halfOf));
+  const pad = Math.max(padX, Math.ceil(widest + HIT_PAD + EDGE_MARGIN));
+  // The SVG is never narrower than the two spaces, so that each target stays inside it.
+  const width = Math.max(options.width, 2 * pad);
 
   // The bands: each day with releases, and each run of days without
   const counts = new Map<number, number>();
@@ -160,8 +181,8 @@ export function timelineLayout<T extends ReleasePoint>(releases: readonly T[], o
     if (count === 0 && previous?.empty) previous.end = day + DAY_MS;
     else raw.push({ start: day, end: day + DAY_MS, count, empty: count === 0, weight: count === 0 ? emptyWeight : 1 });
   }
-  const unit = (width - 2 * padX) / raw.reduce((sum, band) => sum + band.weight, 0);
-  let cursor = padX;
+  const unit = (width - 2 * pad) / raw.reduce((sum, band) => sum + band.weight, 0);
+  let cursor = pad;
   const bands: TimelineBand[] = raw.map((band) => {
     const x0 = cursor;
     cursor += band.weight * unit;
@@ -177,7 +198,7 @@ export function timelineLayout<T extends ReleasePoint>(releases: readonly T[], o
   const marks: Array<TimelineMark<T>> = ordered.map((release) => {
     const time = Date.parse(release.date);
     const x = xOf(time);
-    const half = Math.max(release.version.length * charWidth, 24) / 2;
+    const half = halfOf(release);
     let lane = laneEnds.findIndex((end) => end + gap <= x - half);
     if (lane === -1) {
       lane = laneEnds.length;

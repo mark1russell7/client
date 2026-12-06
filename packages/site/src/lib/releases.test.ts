@@ -120,6 +120,33 @@ describe("the timeline layout", () => {
     expect(layout.marks[layout.marks.length - 1]!.lane).toBe(0);
   });
 
+  it("keeps the target of each mark inside the width, also for long versions at the two ends", () => {
+    const versions = (oldest: string, newest: string): Release[] => {
+      const releases = at([12, 3], [14, 5], [18, 23]);
+      releases[0]!.version = oldest;
+      releases[2]!.version = newest;
+      return releases;
+    };
+    for (const [oldest, newest] of [["0.70.10", "10.100.100"], ["10.100.100", "0.70.10"]] as const) {
+      for (const width of [320, 640, 960]) {
+        const layout = timelineLayout(versions(oldest, newest), { width });
+        expect(layout.width).toBeGreaterThanOrEqual(width);
+        expect(layout.marks.map((mark) => mark.release.version)).toEqual([oldest, "0.2.0", newest]);
+        for (const mark of layout.marks) {
+          expect(mark.x - mark.half - 4).toBeGreaterThanOrEqual(0);
+          expect(mark.x + mark.half + 4).toBeLessThanOrEqual(layout.width);
+        }
+      }
+    }
+  });
+
+  it("keeps the minimum space at each side when the marks are short", () => {
+    const layout = timelineLayout(at([12, 0], [18, 23]), { width: 600 });
+    expect(layout.width).toBe(600);
+    expect(layout.bands[0]!.x0).toBe(30);
+    expect(layout.bands[layout.bands.length - 1]!.x1).toBeCloseTo(570);
+  });
+
   it("has no mark and no band without a release", () => {
     const layout = timelineLayout([], { width: 400 });
     expect(layout.marks).toEqual([]);
