@@ -26,6 +26,8 @@ BillingUsagePeriod: dist/billing.d.ts#BillingUsagePeriod
 COMPARE_FILES_MAX: dist/behind-merge.d.ts#COMPARE_FILES_MAX
 ChildEnv: dist/time-zone.d.ts#ChildEnv
 CommitCi: dist/behind-merge.d.ts#CommitCi
+CommitPlace: dist/states.d.ts#CommitPlace
+FileRef: dist/states.d.ts#FileRef
 GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
 GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
@@ -69,6 +71,8 @@ GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
 GhWorkflowRunInput: dist/types.d.ts#GhWorkflowRunInput
 GhWorkflowRunOutput: dist/types.d.ts#GhWorkflowRunOutput
 LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
+PullRef: dist/states.d.ts#PullRef
+PullState: dist/states.d.ts#PullState
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
 RestAnswer: dist/rest.d.ts#RestAnswer
 RestClient: dist/rest.d.ts#RestClient
@@ -80,6 +84,8 @@ RestRateError: dist/rest.d.ts#RestRateError
 RestReply: dist/rest.d.ts#RestReply
 RestRequest: dist/rest.d.ts#RestRequest
 RestTransport: dist/rest.d.ts#RestTransport
+STATES_BATCH: dist/states.d.ts#STATES_BATCH
+StatesQuery: dist/states.d.ts#StatesQuery
 backstopAction: dist/behind-merge.d.ts#backstopAction
 baseAgeHours: dist/behind-merge.d.ts#baseAgeHours
 behindMerge: dist/behind-merge.d.ts#behindMerge
@@ -87,17 +93,27 @@ behindMergeNoRead: dist/behind-merge.d.ts#behindMergeNoRead
 behindMergeTargetOf: dist/behind-merge.d.ts#behindMergeTargetOf
 billingUsageRequest: dist/billing.d.ts#billingUsageRequest
 blockedFiles: dist/behind-merge.d.ts#blockedFiles
+commitComparePath: dist/states.d.ts#commitComparePath
+commitPlaceOf: dist/states.d.ts#commitPlaceOf
+commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
 comparePath: dist/behind-merge.d.ts#comparePath
 createRestClient: dist/rest.d.ts#createRestClient
 extractBillingUsage: dist/billing.d.ts#extractBillingUsage
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
+fileKey: dist/states.d.ts#fileKey
+fileStatesOf: dist/states.d.ts#fileStatesOf
+fileStatesQuery: dist/states.d.ts#fileStatesQuery
 ghChildEnv: dist/time-zone.d.ts#ghChildEnv
 ghModule: dist/module.d.ts#ghModule
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
 httpTransport: dist/rest.d.ts#httpTransport
+inBatches: dist/states.d.ts#inBatches
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
+pullKey: dist/states.d.ts#pullKey
+pullStatesOf: dist/states.d.ts#pullStatesOf
+pullStatesQuery: dist/states.d.ts#pullStatesQuery
 rateWaitMs: dist/rest.d.ts#rateWaitMs
 readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
@@ -113,6 +129,25 @@ usageDay: dist/billing.d.ts#usageDay
 ChildEnv: dist/time-zone.d.ts#ChildEnv
 ghChildEnv: dist/time-zone.d.ts#ghChildEnv
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
+
+## ./states (dist/states.d.ts): names
+
+CommitPlace: dist/states.d.ts#CommitPlace
+FileRef: dist/states.d.ts#FileRef
+PullRef: dist/states.d.ts#PullRef
+PullState: dist/states.d.ts#PullState
+STATES_BATCH: dist/states.d.ts#STATES_BATCH
+StatesQuery: dist/states.d.ts#StatesQuery
+commitComparePath: dist/states.d.ts#commitComparePath
+commitPlaceOf: dist/states.d.ts#commitPlaceOf
+commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
+fileKey: dist/states.d.ts#fileKey
+fileStatesOf: dist/states.d.ts#fileStatesOf
+fileStatesQuery: dist/states.d.ts#fileStatesQuery
+inBatches: dist/states.d.ts#inBatches
+pullKey: dist/states.d.ts#pullKey
+pullStatesOf: dist/states.d.ts#pullStatesOf
+pullStatesQuery: dist/states.d.ts#pullStatesQuery
 
 ## ./conditional-get (dist/conditional-get.d.ts): names
 
@@ -693,6 +728,63 @@ export declare function isRateRefusal(reply: RestReply): boolean;
 
 ### dist/rest.d.ts#rateWaitMs
 export declare function rateWaitMs(reply: RestReply, strikes: number): number;
+
+### dist/states.d.ts#CommitPlace
+export type CommitPlace = "on-main" | "off-main" | "missing" | null;
+
+### dist/states.d.ts#FileRef
+export interface FileRef {
+    readonly repo: string;
+    readonly path: string;
+}
+
+### dist/states.d.ts#PullRef
+export interface PullRef {
+    readonly repo: string;
+    readonly number: number;
+}
+
+### dist/states.d.ts#PullState
+export type PullState = "merged" | "open" | "closed" | "missing" | null;
+
+### dist/states.d.ts#STATES_BATCH
+export declare const STATES_BATCH = 50;
+
+### dist/states.d.ts#StatesQuery
+export interface StatesQuery {
+    readonly query: string;
+    readonly keys: ReadonlyMap<string, string>;
+}
+
+### dist/states.d.ts#commitComparePath
+export declare function commitComparePath(repo: string, sha: string): string;
+
+### dist/states.d.ts#commitPlaceOf
+export declare function commitPlaceOf(status: unknown): CommitPlace;
+
+### dist/states.d.ts#commitPlaceOfRefusal
+export declare function commitPlaceOfRefusal(httpStatus: number): CommitPlace;
+
+### dist/states.d.ts#fileKey
+export declare function fileKey(file: FileRef): string;
+
+### dist/states.d.ts#fileStatesOf
+export declare function fileStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, boolean | null>;
+
+### dist/states.d.ts#fileStatesQuery
+export declare function fileStatesQuery(files: readonly FileRef[]): StatesQuery;
+
+### dist/states.d.ts#inBatches
+export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
+
+### dist/states.d.ts#pullKey
+export declare function pullKey(pull: PullRef): string;
+
+### dist/states.d.ts#pullStatesOf
+export declare function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullState>;
+
+### dist/states.d.ts#pullStatesQuery
+export declare function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery;
 
 ### dist/time-zone.d.ts#ChildEnv
 export type ChildEnv = Record<string, string | undefined>;

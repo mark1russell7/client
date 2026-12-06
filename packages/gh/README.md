@@ -187,6 +187,28 @@ execFileSync("gh", ["pr", "list", "--json", "number"], { env: ghChildEnv({ ...pr
 
 - With `TZ=UTC`, the times in the text of gh are in UTC. The JSON of gh has the same times as before.
 
+### The states of many pull requests, files and commits
+
+The entry `@procedures/gh/states` reads the states of many pull requests or files with one GraphQL query. It has pure functions only, and it imports no other module.
+
+- `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
+- `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
+- `fileStatesQuery(files)` and `fileStatesOf(answer, keys)` tell if the default branch has each path.
+- `commitComparePath(repo, sha)` gives the REST path of the compare of a commit with the default branch. `commitPlaceOf(status)` reads its field `status`.
+- `inBatches(list)` splits a list into batches of `STATES_BATCH` items, one query each.
+
+The caller sends each query with its own transport:
+
+```typescript
+import { inBatches, pullStatesOf, pullStatesQuery } from "@procedures/gh/states";
+
+for (const batch of inBatches(pulls)) {
+  const { query, keys } = pullStatesQuery(batch);
+  const answer = JSON.parse(execFileSync("gh", ["api", "graphql", "-f", `query=${query}`], { encoding: "utf8" }));
+  for (const [key, state] of pullStatesOf(answer, keys)) states.set(key, state);
+}
+```
+
 ## Use
 
 ```typescript

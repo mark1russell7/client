@@ -37,6 +37,11 @@
       "import": "./dist/time-zone.js",
       "default": "./dist/time-zone.js"
     },
+    "./states": {
+      "types": "./dist/states.d.ts",
+      "import": "./dist/states.js",
+      "default": "./dist/states.js"
+    },
     "./conditional-get": {
       "types": "./dist/conditional-get.d.ts",
       "import": "./dist/conditional-get.js",
