@@ -300,7 +300,7 @@ jobs:
       # The shared action retries the download, keeps the archive in a cache, and checks its SHA-256 also on a cache hit.
       # The SHA-256 is the digest that GitHub records for the Linux amd64 asset (CUE publishes no checksums file).
       - name: Install CUE
-        uses: mark1russell7/template/.github/actions/setup-cue@9c0601049ac1c5120cb3195f22a5e467e6c43a6d # main
+        uses: mark1russell7/template/.github/actions/setup-cue@1c012ca75898046cf806b464c99514d0b2fade3d # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
@@ -397,7 +397,7 @@ jobs:
       # skips each version that is on npm, so a new start after a partial publish is safe.
       # A push run has no inputs, so it gets the default "error".
       - id: publish
-        uses: mark1russell7/template/.github/actions/npm-publish@9c0601049ac1c5120cb3195f22a5e467e6c43a6d # main
+        uses: mark1russell7/template/.github/actions/npm-publish@1c012ca75898046cf806b464c99514d0b2fade3d # main
         with:
           new-packages: ${{ inputs.new-packages || 'error' }}
 
@@ -411,7 +411,7 @@ jobs:
     # this repository. It skips each tag that exists. GitHub refuses (HTTP 403) a tag from the
     # workflow token on a commit whose workflow files match no branch. Then the summary of the run
     # has the command for the owner, or start scripts/release-tags.ts.
-    uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@9c0601049ac1c5120cb3195f22a5e467e6c43a6d # main
+    uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@1c012ca75898046cf806b464c99514d0b2fade3d # main
     permissions:
       contents: write
     with:
