@@ -1,5 +1,13 @@
 # @procedures/mcp-server
 
+## 0.70.11
+
+### Patch Changes
+
+- Updated dependencies [092ddd9]
+  - @procedures/client@0.70.11
+  - @procedures/mcp@0.70.11
+
 ## 0.70.10
 
 ### Patch Changes

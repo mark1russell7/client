@@ -1,5 +1,21 @@
 # @procedures/bundle-dev
 
+## 0.70.11
+
+### Patch Changes
+
+- Updated dependencies [092ddd9]
+  - @procedures/client@0.70.11
+  - @procedures/cli-run@0.70.11
+  - @procedures/dag@0.70.11
+  - @procedures/fs@0.70.11
+  - @procedures/git@0.70.11
+  - @procedures/lib@0.70.11
+  - @procedures/pnpm@0.70.11
+  - @procedures/procedure@0.70.11
+  - @procedures/shell@0.70.11
+  - @procedures/compiler@0.70.11
+
 ## 0.70.10
 
 ### Patch Changes
