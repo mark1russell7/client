@@ -1,5 +1,12 @@
 # @procedures/browser
 
+## 0.70.8
+
+### Patch Changes
+
+- @procedures/shell@0.70.8
+  - @procedures/http@0.70.8
+
 ## 0.70.7
 
 ### Patch Changes
