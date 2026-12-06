@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@procedures/rtc",
+  "version": "0.70.7",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js"
+    },
+    "./relay": {
+      "types": "./dist/relay.d.ts",
+      "import": "./dist/relay.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "clean": "rm -rf dist .tsbuildinfo",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "sideEffects": false,
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@mark1russell7/cue": "^2.1.0",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "client": {
+    "browser": [
+      ".",
+      "./module",
+      "./browser"
+    ]
+  },
+  "dependencies": {
+    "@mark1russell7/algebra": "^0.9.6",
+    "@mark1russell7/optional": "^1.6.0",
+    "@procedures/client": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "description": "Real-time calls in the browser: the signal model, perfect negotiation, a relay with a long poll and an RTCPeerConnection mesh"
+}
