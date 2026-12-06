@@ -1067,6 +1067,7 @@ graph LR
 
 - **`@procedures/client`** - Core client library providing the procedure system
 - **`zod`** - Schema validation library
+- **`@mark1russell7/files`** - The rules of `.gitignore` files, for the entry `@procedures/git/repo-files`
 
 ## Integration with Ecosystem
 
@@ -1162,6 +1163,30 @@ import { git, parsePorcelainV1 } from "@procedures/git";
 const output = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "ledger"], { cwd: "./repo" });
 const untracked = parsePorcelainV1(output).filter((entry) => entry.status === "untracked");
 ```
+
+### The facts of git from its files, with no process
+
+The entry `@procedures/git/repo-files` reads the facts of a repository from the files of git, with no git process. A scan of many working trees thus starts no process for each tree. The reads are synchronous, through a `GitFileAccess`. `nodeGitFileAccess()` reads the local disk.
+
+- `GitRepoFiles` reads the refs, the loose objects and the pack files with their deltas. `unpushed(commit)` counts the commits on no remote, as `git rev-list --count <commit> --not --remotes` does.
+- `worktreesFromFiles(main, repo, files)` gives the worktrees, as `git worktree list --porcelain` gives them.
+- `cleanFromFiles(tree, repo, files)` tells if a linked tree is clean, as `git status --porcelain` gives no line. It reads the index and the rules of each `.gitignore` file.
+- `parseIndex(bytes)` reads the index of git, versions 2, 3 and 4. `applyDelta(base, delta)` applies a delta of a pack.
+
+Each read gives a fact only when it is sure. Otherwise it gives `null`, and the caller asks git. A test compares each fact with the answer of git.
+
+```typescript
+import { cleanFromFiles, GitRepoFiles, nodeGitFileAccess, worktreesFromFiles } from "@procedures/git/repo-files";
+
+const files = nodeGitFileAccess();
+const repo = new GitRepoFiles("/work/app/.git", files);
+for (const tree of worktreesFromFiles("/work/app", repo, files) ?? []) {
+  const clean = cleanFromFiles(tree.path, repo, files); // true, false, or null: then ask git status
+  const ahead = tree.head === null ? null : repo.unpushed(tree.head);
+}
+```
+
+The rules of `.gitignore` files come from `@mark1russell7/files/ignore`.
 
 ### Custom Registration
 

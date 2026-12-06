@@ -70,6 +70,22 @@ default: dist/module.d.ts#gitModule
 gitModule: dist/module.d.ts#gitModule
 registerGitProcedures: dist/module.d.ts#registerGitProcedures
 
+## ./repo-files (dist/repo-files.d.ts): names
+
+GitFileAccess: dist/repo-files.d.ts#GitFileAccess
+GitFileStat: dist/repo-files.d.ts#GitFileStat
+GitIndex: dist/repo-files.d.ts#GitIndex
+GitObject: dist/repo-files.d.ts#GitObject
+GitRepoFiles: dist/repo-files.d.ts#GitRepoFiles
+GitWorktreeEntry: dist/repo-files.d.ts#GitWorktreeEntry
+IndexEntry: dist/repo-files.d.ts#IndexEntry
+REMOTE_WALK_MAX: dist/repo-files.d.ts#REMOTE_WALK_MAX
+applyDelta: dist/repo-files.d.ts#applyDelta
+cleanFromFiles: dist/repo-files.d.ts#cleanFromFiles
+nodeGitFileAccess: dist/repo-files.d.ts#nodeGitFileAccess
+parseIndex: dist/repo-files.d.ts#parseIndex
+worktreesFromFiles: dist/repo-files.d.ts#worktreesFromFiles
+
 ## ./register (dist/register.d.ts): names
 
 gitModule: dist/module.d.ts#gitModule
@@ -268,3 +284,96 @@ export declare function gitWorktreeList(input: GitWorktreeListInput, ctx?: GitCo
 
 ### dist/procedures/git/worktree/remove.d.ts#gitWorktreeRemove
 export declare function gitWorktreeRemove(input: GitWorktreeRemoveInput, ctx?: GitContext): Promise<GitWorktreeRemoveOutput>;
+
+### dist/repo-files.d.ts#GitFileAccess
+export interface GitFileAccess {
+    entries(path: string): readonly {
+        readonly name: string;
+        readonly kind: "dir" | "file" | "link";
+    }[] | null;
+    readText(path: string): string | null;
+    readAt(path: string, position: number, length: number): Uint8Array | null;
+    fileStat(path: string): GitFileStat | null;
+}
+
+### dist/repo-files.d.ts#GitFileStat
+export interface GitFileStat {
+    readonly kind: "dir" | "file" | "link";
+    readonly size: number;
+    readonly mtimeNs: bigint;
+    readonly ctimeNs: bigint;
+}
+
+### dist/repo-files.d.ts#GitIndex
+export interface GitIndex {
+    readonly entries: readonly IndexEntry[];
+    readonly rootTree: string | null;
+    readonly unsure: boolean;
+}
+
+### dist/repo-files.d.ts#GitObject
+export interface GitObject {
+    readonly type: "commit" | "tree" | "blob" | "tag";
+    readonly body: Buffer;
+}
+
+### dist/repo-files.d.ts#GitRepoFiles
+export declare class GitRepoFiles {
+    readonly common: string;
+    constructor(common: string, files: GitFileAccess);
+    ref(name: string): string | null;
+    packedRefs(): Map<string, string>;
+    remoteTips(): Set<string>;
+    object(id: string, depth?: number): GitObject | null;
+    commit(id: string): {
+        tree: string;
+        parents: string[];
+    } | null;
+    remoteHistory(): {
+        set: ReadonlySet<string>;
+        complete: boolean;
+    };
+    unpushed(head: string): number | null;
+}
+
+### dist/repo-files.d.ts#GitWorktreeEntry
+export interface GitWorktreeEntry {
+    readonly path: string;
+    readonly head: string | null;
+    readonly branch: string | null;
+    readonly bare: boolean;
+    readonly locked: boolean;
+    readonly prunable: boolean;
+}
+
+### dist/repo-files.d.ts#IndexEntry
+export interface IndexEntry {
+    readonly path: string;
+    readonly ctimeS: number;
+    readonly ctimeNs: number;
+    readonly mtimeS: number;
+    readonly mtimeNs: number;
+    readonly mode: number;
+    readonly size: number;
+    readonly stage: number;
+    readonly skipWorktree: boolean;
+    readonly intentToAdd: boolean;
+}
+
+### dist/repo-files.d.ts#REMOTE_WALK_MAX
+export declare const REMOTE_WALK_MAX = 5000;
+
+### dist/repo-files.d.ts#applyDelta
+export declare function applyDelta(base: Buffer, delta: Buffer): Buffer | null;
+
+### dist/repo-files.d.ts#cleanFromFiles
+export declare function cleanFromFiles(tree: string, repo: GitRepoFiles, files: GitFileAccess): boolean | null;
+
+### dist/repo-files.d.ts#nodeGitFileAccess
+export declare function nodeGitFileAccess(platform?: NodeJS.Platform): GitFileAccess;
+
+### dist/repo-files.d.ts#parseIndex
+export declare function parseIndex(data: Buffer, hashLength?: number): GitIndex | null;
+
+### dist/repo-files.d.ts#worktreesFromFiles
+export declare function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitFileAccess): GitWorktreeEntry[] | null;
