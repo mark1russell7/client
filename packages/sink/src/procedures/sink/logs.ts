@@ -7,5 +7,5 @@ import type { SinkLogsInput, SinkLogsOutput } from "../../types.js";
 
 /** This function gives the log records and the event records of the window, the newest first. */
 export async function sinkLogs(input: SinkLogsInput, context: SinkContext): Promise<SinkLogsOutput> {
-  return querySink(context.fetch, { route: "logs", window: windowOf(input), severity: input.severity }, { ...input, signal: context.signal });
+  return querySink(context.fetch, { route: "logs", window: windowOf(input), severity: input.severity, text: input.text }, { ...input, signal: context.signal });
 }

@@ -12,7 +12,14 @@ import {
   DISTINCT_KEY,
   LogViewSchema,
   MAX_LIMIT,
+  MAX_TEXT,
   NAME_PATTERN,
+  NAME_SIGNALS,
+  NameViewSchema,
+  TraceViewSchema,
+  type NameSignal,
+  type SinkNamesOutput,
+  type SinkTracesOutput,
   TRACE_ID_INPUT,
   BudgetViewSchema,
   LinkViewSchema,
@@ -49,13 +56,15 @@ export const SINK_ROUTES = {
   slo: "/api/slo",
   logs: "/api/logs",
   links: "/api/links",
+  traces: "/api/traces",
+  names: "/api/names",
 } as const;
 
 /** The name of a query route */
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names"];
 
 const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
@@ -73,8 +82,10 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   stats: [],
   metrics: [],
   slo: [],
-  logs: [...WINDOW_PARAMS, "severity"],
+  logs: [...WINDOW_PARAMS, "severity", "text"],
   links: [],
+  traces: [...WINDOW_PARAMS, "name", "minMs", "status"],
+  names: [...WINDOW_PARAMS, "of"],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
@@ -98,7 +109,15 @@ export type SinkQuery =
   | { readonly route: "trace"; readonly id: string }
   | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
-  | { readonly route: "logs"; readonly window?: SinkWindow | undefined; readonly severity?: number | undefined }
+  | { readonly route: "logs"; readonly window?: SinkWindow | undefined; readonly severity?: number | undefined; readonly text?: string | undefined }
+  | {
+      readonly route: "traces";
+      readonly window?: SinkWindow | undefined;
+      readonly name?: string | undefined;
+      readonly minMs?: number | undefined;
+      readonly status?: number | undefined;
+    }
+  | { readonly route: "names"; readonly window?: SinkWindow | undefined; readonly of: NameSignal }
   | { readonly route: SinkPlainRoute };
 
 /** One request to the sink. Its fields fit the `init` of `fetch`. */
@@ -120,6 +139,8 @@ export interface SinkAnswers {
   readonly slo: SinkSloOutput;
   readonly logs: SinkLogsOutput;
   readonly links: SinkLinksOutput;
+  readonly traces: SinkTracesOutput;
+  readonly names: SinkNamesOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -179,6 +200,15 @@ function paramProblems(query: SinkQuery): string[] {
   if (query.route === "logs" && query.severity !== undefined && !(Number.isSafeInteger(query.severity) && query.severity >= 1 && query.severity <= 24)) {
     problems.push("severity must be a severity number of OTLP from 1 to 24");
   }
+  if (query.route === "logs" && query.text !== undefined && (query.text === "" || query.text.length > MAX_TEXT)) {
+    problems.push(`text must have from 1 to ${MAX_TEXT} characters`);
+  }
+  if (query.route === "traces") {
+    if (query.name !== undefined && !NAME_PATTERN.test(query.name)) problems.push("name must be a span name, or a prefix with a last *");
+    if (query.minMs !== undefined && !(Number.isFinite(query.minMs) && query.minMs >= 0)) problems.push("minMs must be a duration in milliseconds from 0");
+    if (query.status !== undefined && ![0, 1, 2].includes(query.status)) problems.push("status must be a status code of OTLP: 0, 1 or 2");
+  }
+  if (query.route === "names" && !(NAME_SIGNALS as readonly string[]).includes(query.of)) problems.push(`of must be one of ${NAME_SIGNALS.join(", ")}`);
   return problems;
 }
 
@@ -225,6 +255,11 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "events" || query.route === "points") params.set("name", query.name);
     if (query.route === "events" && query.distinct !== undefined) params.set("distinct", query.distinct);
     if (query.route === "logs" && query.severity !== undefined) params.set("severity", String(query.severity));
+    if (query.route === "logs" && query.text !== undefined) params.set("text", query.text);
+    if (query.route === "traces" && query.name !== undefined) params.set("name", query.name);
+    if (query.route === "traces" && query.minMs !== undefined) params.set("minMs", String(query.minMs));
+    if (query.route === "traces" && query.status !== undefined) params.set("status", String(query.status));
+    if (query.route === "names") params.set("of", query.of);
   }
   const search = params.toString();
   return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
@@ -248,6 +283,8 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   slo: (body) => ({ budgets: z.array(BudgetViewSchema).parse(body) }),
   logs: (body) => ({ logs: logs.parse(body) }),
   links: (body) => ({ links: z.array(LinkViewSchema).parse(body) }),
+  traces: (body) => ({ traces: z.array(TraceViewSchema).parse(body) }),
+  names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
 };
 
 /** This function gives the first characters of a body for a message. */

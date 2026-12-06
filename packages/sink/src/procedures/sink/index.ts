@@ -9,3 +9,5 @@ export { sinkLogs } from "./logs.js";
 export { sinkSlo } from "./slo.js";
 export { sinkMetrics } from "./metrics.js";
 export { sinkLinks } from "./links.js";
+export { sinkTraces } from "./traces.js";
+export { sinkNames } from "./names.js";

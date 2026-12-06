@@ -1229,45 +1229,45 @@
         "description": "The folder of the sources, for example packages/web/src"
       },
       "mode": {
+        "description": "The edges to count: runtime (after the import elision, the default), declared or raw",
         "type": "string",
         "enum": [
           "runtime",
           "declared",
           "raw"
-        ],
-        "description": "The edges to count: runtime (after the import elision, the default), declared or raw"
-      },
-      "exclude": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        },
-        "description": "The glob patterns of the files to leave out (default: node_modules, declarations and tests)"
+        ]
       },
       "diDecorators": {
+        "description": "The decorators whose class keeps the types of its constructor parameters at runtime (Angular: Injectable, Component, Directive, Pipe, NgModule)",
         "type": "array",
         "items": {
           "type": "string"
-        },
-        "description": "The decorators whose class keeps the types of its constructor parameters at runtime (Angular: Injectable, Component, Directive, Pipe, NgModule)"
+        }
+      },
+      "exclude": {
+        "description": "The glob patterns of the files to leave out (default: node_modules, declarations and tests)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "limits": {
+        "description": "Lower limits than the defaults. A higher value is refused.",
         "type": "object",
         "properties": {
           "maxFiles": {
+            "description": "The most files of the call: 20000 at most, and the default. A call with more files is refused before it reads a file.",
             "type": "integer",
             "exclusiveMinimum": 0,
-            "maximum": 20000,
-            "description": "The most files of the call: 20000 at most, and the default. A call with more files is refused before it reads a file."
+            "maximum": 20000
           },
           "maxFileBytes": {
+            "description": "The largest file that the call reads, in bytes: 1 MiB at most, and the default. The result lists each larger file.",
             "type": "integer",
             "exclusiveMinimum": 0,
-            "maximum": 1048576,
-            "description": "The largest file that the call reads, in bytes: 1 MiB at most, and the default. The result lists each larger file."
+            "maximum": 1048576
           }
-        },
-        "description": "Lower limits than the defaults. A higher value is refused."
+        }
       }
     },
     "required": [
@@ -2810,6 +2810,12 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 24
+      },
+      "text": {
+        "description": "Only the records whose body contains this text, from 1 to 200 characters; case is ignored for A to Z (default: each record)",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
       }
     }
   },
@@ -2829,6 +2835,58 @@
         "maximum": 120000
       }
     }
+  },
+  "sink.names": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "since": {
+        "description": "The start of the window, in milliseconds since the epoch (default: one hour ago)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "until": {
+        "description": "The end of the window, in milliseconds since the epoch (default: no end)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "limit": {
+        "description": "The most rows of the answer, from 1 to 1000 (default: 50)",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "service": {
+        "description": "Only the rows of this service (default: each service)",
+        "type": "string",
+        "minLength": 1
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      },
+      "of": {
+        "type": "string",
+        "enum": [
+          "metrics",
+          "spans",
+          "events"
+        ],
+        "description": "The signal of the names: metrics, spans or events"
+      }
+    },
+    "required": [
+      "of"
+    ]
   },
   "sink.points": {
     "type": "object",
@@ -3016,6 +3074,62 @@
     "required": [
       "id"
     ]
+  },
+  "sink.traces": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "description": "The base URL of the sink, http: or https: (default: http://127.0.0.1:4328). The host must allow its host and port.",
+        "type": "string",
+        "format": "uri"
+      },
+      "since": {
+        "description": "The start of the window, in milliseconds since the epoch (default: one hour ago)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "until": {
+        "description": "The end of the window, in milliseconds since the epoch (default: no end)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "limit": {
+        "description": "The most rows of the answer, from 1 to 1000 (default: 50)",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "service": {
+        "description": "Only the rows of this service (default: each service)",
+        "type": "string",
+        "minLength": 1
+      },
+      "timeoutMs": {
+        "default": 10000,
+        "description": "The time limit, in milliseconds (default: 10000)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 120000
+      },
+      "name": {
+        "type": "string",
+        "pattern": "^(?:[^*]+\\*?|\\*)$",
+        "description": "The span names: one name, or a prefix with a last *, for example deploy.*"
+      },
+      "minMs": {
+        "description": "The least duration of the matching span, in milliseconds (default: each duration)",
+        "type": "number",
+        "minimum": 0
+      },
+      "status": {
+        "description": "The status code of OTLP of the matching span: 0 unset, 1 ok, 2 error (default: each status)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2
+      }
+    }
   },
   "sqlite.addMissingColumns": {
     "type": "object",

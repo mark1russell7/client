@@ -32,6 +32,8 @@ const SINK_QUERY_ROUTES = [
   "GET /api/slo",
   "GET /api/logs",
   "GET /api/links",
+  "GET /api/traces",
+  "GET /api/names",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -112,6 +114,9 @@ const reading = { series: 'otel_sink.store.bytes{signal="logs"}', at: "2026-12-0
 
 const linkRow = { from: "traces", to: "profiles", key: "span id on sample", precision: "exact", state: "missing", reason: "the sink stores no profiles" };
 
+const traceRow = { traceId: TRACE, service: "shop", name: "POST /checkout", startMs: 1_764_000_000_000, durationMs: 900, spans: 2, failed: 0, services: ["payments", "shop"] };
+const nameRow = { name: "charge", count: 3, lastMs: 1_764_000_000_100, services: ["payments"] };
+
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slowest: [span],
@@ -125,6 +130,8 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slo: [budget],
   logs: [event, log],
   links: [linkRow],
+  traces: [traceRow],
+  names: [nameRow],
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
@@ -134,7 +141,9 @@ function fullQuery(route: SinkRoute): SinkQuery {
   const window = { since: 1_764_000_000_000, until: 1_764_000_600_000, limit: 7, service: "shop" };
   if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window" };
   if (route === "points") return { route, window, name: "nodejs.*" };
-  if (route === "logs") return { route, window, severity: 9 };
+  if (route === "logs") return { route, window, severity: 9, text: "card declined" };
+  if (route === "traces") return { route, window, name: "POST *", minMs: 250, status: 2 };
+  if (route === "names") return { route, window, of: "spans" };
   return { route, window };
 }
 
@@ -153,6 +162,10 @@ describe("sinkRequest", () => {
     );
     expect(sinkRequest({ route: "points", window: { since: 5, until: 9 }, name: "*" }).url).toBe("http://127.0.0.1:4328/api/points?since=5&until=9&name=*");
     expect(sinkRequest({ route: "logs", severity: 17 }).url).toBe("http://127.0.0.1:4328/api/logs?severity=17");
+    expect(sinkRequest({ route: "logs", text: "100% a_b" }).url).toBe("http://127.0.0.1:4328/api/logs?text=100%25+a_b");
+    expect(sinkRequest({ route: "traces", name: "GET *", minMs: 0.5, status: 0 }).url).toBe("http://127.0.0.1:4328/api/traces?name=GET+*&minMs=0.5&status=0");
+    expect(sinkRequest({ route: "traces" }).url).toBe("http://127.0.0.1:4328/api/traces");
+    expect(sinkRequest({ route: "names", window: { limit: 1000 }, of: "metrics" }).url).toBe("http://127.0.0.1:4328/api/names?limit=1000&of=metrics");
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
   });
@@ -182,6 +195,13 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "logs", severity: 0 })).toThrow(/severity must be a severity number of OTLP from 1 to 24/);
     expect(() => sinkRequest({ route: "logs", severity: 25 })).toThrow(SinkInputError);
     expect(() => sinkRequest({ route: "logs", severity: 9.5 })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "logs", text: "" })).toThrow(/text must have from 1 to 200 characters/);
+    expect(() => sinkRequest({ route: "logs", text: "x".repeat(201) })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "traces", name: "a*b" })).toThrow(/name must be a span name/);
+    expect(() => sinkRequest({ route: "traces", minMs: -1 })).toThrow(/minMs must be a duration/);
+    expect(() => sinkRequest({ route: "traces", minMs: Number.NaN })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "traces", status: 3 })).toThrow(/status must be a status code of OTLP/);
+    expect(() => sinkRequest({ route: "names", of: "profiles" as "spans" })).toThrow(/of must be one of metrics, spans, events/);
     expect(() => sinkRequest({ route: "stats" }, "not a url")).toThrow(/is not a URL/);
     expect(() => sinkRequest({ route: "stats" }, "ftp://127.0.0.1:4328")).toThrow(/http: or https:/);
     expect(() => sinkRequest({ route: "stats" }, "http://127.0.0.1:4328/?x=1")).toThrow(/no query/);
@@ -215,6 +235,8 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("slo", 200, JSON.stringify(BODIES.slo))).toEqual({ budgets: [budget] });
     expect(readSinkAnswer("logs", 200, JSON.stringify(BODIES.logs))).toEqual({ logs: [event, log] });
     expect(readSinkAnswer("links", 200, JSON.stringify(BODIES.links))).toEqual({ links: [linkRow] });
+    expect(readSinkAnswer("traces", 200, JSON.stringify(BODIES.traces))).toEqual({ traces: [traceRow] });
+    expect(readSinkAnswer("names", 200, JSON.stringify(BODIES.names))).toEqual({ names: [nameRow] });
   });
 
   it("keeps the event name of a record, and reads a record of an older sink with no event name", () => {
@@ -295,6 +317,9 @@ describe("the procedures", () => {
     expect(await call(["sink", "slo"], {})).toEqual({ budgets: [budget] });
     expect(await call(["sink", "metrics"], {})).toEqual({ readings: [reading] });
     expect(await call(["sink", "links"], {})).toEqual({ links: [linkRow] });
+    expect(await call(["sink", "traces"], { service: "payments", name: "char*", minMs: 700, status: 0 })).toEqual({ traces: [traceRow] });
+    expect(await call(["sink", "names"], { of: "events", limit: 1000 })).toEqual({ names: [nameRow] });
+    expect(await call(["sink", "logs"], { text: "declined" })).toEqual({ logs: [event, log] });
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -307,6 +332,9 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/slo",
       "http://127.0.0.1:4328/api/metrics",
       "http://127.0.0.1:4328/api/links",
+      "http://127.0.0.1:4328/api/traces?service=payments&name=char*&minMs=700&status=0",
+      "http://127.0.0.1:4328/api/names?limit=1000&of=events",
+      "http://127.0.0.1:4328/api/logs?text=declined",
     ]);
   });
 
