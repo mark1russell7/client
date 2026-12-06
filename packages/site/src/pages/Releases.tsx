@@ -12,7 +12,7 @@ import "../styles/releases.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import type { ReleaseChange, ReleaseEntry, ReleaseKind } from "../data";
 import { releases as data } from "../data/releases";
-import { laneCenter, longDate, oldestFirst, releaseSummary, shortDate, timelineLayout, type TimelineLayout } from "../lib/releases";
+import { HIT_PAD, laneCenter, longDate, oldestFirst, releaseSummary, shortDate, timelineLayout, type TimelineLayout } from "../lib/releases";
 import { InlineMarkdown } from "../components/InlineMarkdown";
 
 const REPOSITORY = "https://github.com/mark1russell7/client";
@@ -203,7 +203,7 @@ function Timeline({ releases, selected, onSelect, onApproach }: TimelineProps): 
               onClick={() => select(position)}
               onKeyDown={(event) => onKey(event, position)}
             >
-              <rect className="release-hit" x={-mark.half - 4} y={-layout.laneHeight / 2 + 1} width={mark.half * 2 + 8} height={layout.laneHeight - 2} rx={4} />
+              <rect className="release-hit" x={-mark.half - HIT_PAD} y={-layout.laneHeight / 2 + 1} width={(mark.half + HIT_PAD) * 2} height={layout.laneHeight - 2} rx={4} />
               {isSelected ? <circle className="release-halo" cy={MARK_Y} r={11} /> : null}
               <MarkShape kind={release.kind} y={MARK_Y} />
               <text className="release-label" y={-3} textAnchor="middle">
