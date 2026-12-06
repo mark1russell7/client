@@ -144,5 +144,7 @@ withMongo("the bound of the writes in flight of a client (CLI-96)", () => {
     expect(await mostOpen(1)).toBe(1);
     // Without a bound, the partitions open more transactions at once than the bound of 3: so the count sees the bound
     expect(await mostOpen(Infinity)).toBeGreaterThan(3);
-  });
+    // Three bounds write 24 partitions each, and a bound of 1 runs the transactions one by one. The coverage run
+    // of CI passed 5 s on 2026-12-06, so this row has the limit of the other replica set rows.
+  }, 30_000);
 });
