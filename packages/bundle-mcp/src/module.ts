@@ -111,6 +111,8 @@ export const mcpNamespaces: readonly string[] = [
  *   The names stay here: if a host adds the package, they stay out of the tools. They work only on
  *   a registry that has a store, and `procedure.register` with no store declares a procedure
  *   with no handler (deep dive CORE-16, DATA-10).
+ * - `sink.promql` reads the sink and changes nothing. It stays out of the tools until a separate change adds it to the
+ *   pins of the tool list, the schemas and the listing cost.
  */
 export const mcpExclude: readonly string[] = [
   "docker.prune",
@@ -131,6 +133,7 @@ export const mcpExclude: readonly string[] = [
   "procedure.sync",
   "procedure.remote",
   "procedure.register",
+  "sink.promql",
 ];
 
 /**

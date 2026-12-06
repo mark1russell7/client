@@ -32,6 +32,7 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.traces` | `GET /api/traces` | The traces of a window with a span that matches each filter, the newest first. Each trace has its root span, its time, its counts and its services. |
 | `sink.names` | `GET /api/names` | The names of the metrics, the spans or the events of a window, with the count, the newest time and the services of each name. |
 | `sink.logql` | `GET /api/logql` | The answer of a LogQL query on the log records of a window: the records of a log query, or the series of a metric query. |
+| `sink.promql` | `GET /api/promql` | The series of a PromQL query on the metric points of a window, or one point for each series at a time. |
 
 The window has four optional fields:
 
@@ -50,6 +51,17 @@ The procedure `sink.logql` also takes `query`: a LogQL query of 1 to 4096 charac
 - `series`: a metric query. `series` has the labels and the points of each series, and `stepMs` has the step. `truncated` is true when the query gave more series than `limit`.
 
 The sink supports a subset of LogQL. A log query has stream selectors, line filters, the parsers `json` and `logfmt`, and label filters. A metric query adds `count_over_time`, `rate` or `bytes_over_time`, and `sum`, `avg` or `max` by labels. A query with a different function or stage gets a `400` with its position.
+
+The procedure `sink.promql` also takes `query`: a PromQL query of 1 to 4096 characters. It also takes `step` and `time`:
+
+- Without `time`, the query is a range query over the window. `step` is the time between two points of a series, in milliseconds. A series has at most 1000 points. The default step gives approximately 100 points.
+- With `time`, the query is an instant query at that time, in milliseconds since the epoch. Each series has one point, and `stepMs` is 0. The sink ignores `since`, `until` and `step`.
+
+The answer has the shape of a LogQL metric query: `kind` is `series`, with `stepMs`, `series` and `truncated`. The series are in the order of the text of their labels. Each series has the labels `__name__` and `service`, and a label for each attribute. A histogram gives the series `<name>_count`, `<name>_sum` and `<name>_bucket`.
+
+The sink supports a subset of PromQL. It has selectors, `rate`, `irate`, `increase` and `histogram_quantile`. It also has the aggregations `sum`, `avg`, `min`, `max` and `count`, `offset`, and operators between a series and a number. A query with a different part gets a `400` with its position.
+
+`sink.promql` is not an MCP tool of `@procedures/bundle-mcp`.
 
 The procedures `sink.stats`, `sink.metrics`, `sink.slo` and `sink.links` take no window.
 
@@ -74,7 +86,7 @@ mark sink events 'alerts.uptime.*' --distinct alerts.window
 
 The HTTP call has two pure parts, and the fetch is a parameter:
 
-- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. It refuses a bad trace id, window, name, key, severity, text, duration, status, signal or base URL with a `SinkInputError`, before any call.
+- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. Before any call, it refuses a bad trace id, window, name, key, severity, text, duration, status, signal, query, step, time or base URL. The error is a `SinkInputError`.
 - `readSinkAnswer(route, status, text)` gives the typed body of an answer. A `400` with problems gives a `SinkQueryError`. Another status, a body that is not JSON, or a body of an unknown shape gives a `SinkAnswerError`.
 
 ```ts
@@ -102,4 +114,4 @@ const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allo
 
 - A sink that does not answer gives an error that names the base URL and the time limit.
 - An unknown route gives a `404`. The error tells you that the sink is older, or that another server is on the port.
-- The sink refuses a bad query with `400` and its problems. The procedure gives a `SinkQueryError` with `problems`. For a LogQL query with an error, `position` is the index of the problem in the query, from 0.
+- The sink refuses a bad query with `400` and its problems. The procedure gives a `SinkQueryError` with `problems`. For a LogQL or PromQL query with an error, `position` is the index of the problem in the query, from 0.
