@@ -1,5 +1,0 @@
----
-"@procedures/rtc": patch
----
-
-The new package `@procedures/rtc` gives real-time calls on WebRTC. The root has the signal model, perfect negotiation and the room view as pure functions. The entry `./relay` has `RtcRelay` (rooms, a mailbox for each peer and a long poll) and the procedures `rtc.join`, `rtc.signal`, `rtc.wait` and `rtc.leave` under a room rule of the host. The entry `./browser` has `startCall()`, a mesh of `RTCPeerConnection`s that joins again after a lost relay. A patch, as the rule for 0.x gives for a new feature.
