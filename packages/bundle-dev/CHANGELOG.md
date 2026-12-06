@@ -1,5 +1,21 @@
 # @procedures/bundle-dev
 
+## 0.70.5
+
+### Patch Changes
+
+- Updated dependencies [a580544]
+  - @procedures/client@0.70.5
+  - @procedures/cli-run@0.70.5
+  - @procedures/dag@0.70.5
+  - @procedures/fs@0.70.5
+  - @procedures/git@0.70.5
+  - @procedures/lib@0.70.5
+  - @procedures/pnpm@0.70.5
+  - @procedures/procedure@0.70.5
+  - @procedures/shell@0.70.5
+  - @procedures/compiler@0.70.5
+
 ## 0.70.4
 
 ### Patch Changes

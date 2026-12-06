@@ -1,5 +1,15 @@
 # @procedures/server
 
+## 0.70.5
+
+### Patch Changes
+
+- Updated dependencies [a580544]
+  - @procedures/client@0.70.5
+  - @procedures/fs@0.70.5
+  - @procedures/peer@0.70.5
+  - @procedures/shell@0.70.5
+
 ## 0.70.4
 
 ### Patch Changes
