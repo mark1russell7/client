@@ -19,6 +19,7 @@ import { defaultSinkFetch, type SinkContext, type SinkFetch } from "./call.js";
 import { sinkErrors } from "./procedures/sink/errors.js";
 import { sinkEvents } from "./procedures/sink/events.js";
 import { sinkLinks } from "./procedures/sink/links.js";
+import { sinkLogql } from "./procedures/sink/logql.js";
 import { sinkLogs } from "./procedures/sink/logs.js";
 import { sinkMetrics } from "./procedures/sink/metrics.js";
 import { sinkNames } from "./procedures/sink/names.js";
@@ -36,6 +37,8 @@ import {
   SinkEventsOutputSchema,
   SinkPointsInputSchema,
   SinkPointsOutputSchema,
+  SinkLogqlInputSchema,
+  SinkLogqlOutputSchema,
   SinkLogsInputSchema,
   SinkLogsOutputSchema,
   SinkSloInputSchema,
@@ -62,6 +65,8 @@ import {
   type SinkEventsOutput,
   type SinkPointsInput,
   type SinkPointsOutput,
+  type SinkLogqlInput,
+  type SinkLogqlOutput,
   type SinkLogsInput,
   type SinkLogsOutput,
   type SinkSloInput,
@@ -265,7 +270,20 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkNamesInput, ctx?: ProcedureContext): Promise<SinkNamesOutput> => sinkNames(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names];
+  const logql = createProcedure()
+    .path(["sink", "logql"])
+    .input(SinkLogqlInputSchema)
+    .output(SinkLogqlOutputSchema)
+    .meta({
+      description:
+        "Run a LogQL query on the log records of a window in the OTLP sink: a log query gives the records, and a metric query gives series on a step",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkLogqlInput, ctx?: ProcedureContext): Promise<SinkLogqlOutput> => sinkLogql(input, context(ctx)))
+    .build();
+
+  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());

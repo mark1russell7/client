@@ -18,7 +18,11 @@ LinkView: dist/types.d.ts#LinkView
 LinkViewSchema: dist/types.d.ts#LinkViewSchema
 LogView: dist/types.d.ts#LogView
 LogViewSchema: dist/types.d.ts#LogViewSchema
+LogqlLogs: dist/types.d.ts#LogqlLogs
+LogqlSeries: dist/types.d.ts#LogqlSeries
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
+MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
+MAX_LOGQL_QUERY: dist/types.d.ts#MAX_LOGQL_QUERY
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
 MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
 MetricReading: dist/types.d.ts#MetricReading
@@ -36,6 +40,10 @@ SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
 SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
 SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
 SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
+SampleView: dist/types.d.ts#SampleView
+SampleViewSchema: dist/types.d.ts#SampleViewSchema
+SeriesView: dist/types.d.ts#SeriesView
+SeriesViewSchema: dist/types.d.ts#SeriesViewSchema
 ServiceView: dist/types.d.ts#ServiceView
 ServiceViewSchema: dist/types.d.ts#ServiceViewSchema
 Signal: dist/types.d.ts#Signal
@@ -58,6 +66,10 @@ SinkLinksInput: dist/types.d.ts#SinkLinksInput
 SinkLinksInputSchema: dist/types.d.ts#SinkLinksInputSchema
 SinkLinksOutput: dist/types.d.ts#SinkLinksOutput
 SinkLinksOutputSchema: dist/types.d.ts#SinkLinksOutputSchema
+SinkLogqlInput: dist/types.d.ts#SinkLogqlInput
+SinkLogqlInputSchema: dist/types.d.ts#SinkLogqlInputSchema
+SinkLogqlOutput: dist/types.d.ts#SinkLogqlOutput
+SinkLogqlOutputSchema: dist/types.d.ts#SinkLogqlOutputSchema
 SinkLogsInput: dist/types.d.ts#SinkLogsInput
 SinkLogsInputSchema: dist/types.d.ts#SinkLogsInputSchema
 SinkLogsOutput: dist/types.d.ts#SinkLogsOutput
@@ -121,6 +133,7 @@ registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
 sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
 sinkEvents: dist/procedures/sink/events.d.ts#sinkEvents
 sinkLinks: dist/procedures/sink/links.d.ts#sinkLinks
+sinkLogql: dist/procedures/sink/logql.d.ts#sinkLogql
 sinkLogs: dist/procedures/sink/logs.d.ts#sinkLogs
 sinkMetrics: dist/procedures/sink/metrics.d.ts#sinkMetrics
 sinkModule: dist/module.d.ts#sinkModule
@@ -177,6 +190,7 @@ export declare const SINK_ROUTES: {
     readonly links: "/api/links";
     readonly traces: "/api/traces";
     readonly names: "/api/names";
+    readonly logql: "/api/logql";
 };
 
 ### dist/api.d.ts#SINK_ROUTE_NAMES
@@ -204,6 +218,7 @@ export interface SinkAnswers {
     readonly links: SinkLinksOutput;
     readonly traces: SinkTracesOutput;
     readonly names: SinkNamesOutput;
+    readonly logql: SinkLogqlOutput;
 }
 
 ### dist/api.d.ts#SinkInputError
@@ -248,6 +263,11 @@ export type SinkQuery = {
     readonly window?: SinkWindow | undefined;
     readonly of: NameSignal;
 } | {
+    readonly route: "logql";
+    readonly window?: SinkWindow | undefined;
+    readonly query: string;
+    readonly step?: number | undefined;
+} | {
     readonly route: SinkPlainRoute;
 };
 
@@ -255,7 +275,8 @@ export type SinkQuery = {
 export declare class SinkQueryError extends Error {
     readonly name = "SinkQueryError";
     readonly problems: readonly string[];
-    constructor(path: string, problems: readonly string[]);
+    readonly position: number | undefined;
+    constructor(path: string, problems: readonly string[], position?: number | undefined);
 }
 
 ### dist/api.d.ts#SinkRequest
@@ -350,6 +371,9 @@ export declare function sinkEvents(input: SinkEventsInput, context: SinkContext)
 
 ### dist/procedures/sink/links.d.ts#sinkLinks
 export declare function sinkLinks(input: SinkLinksInput, context: SinkContext): Promise<SinkLinksOutput>;
+
+### dist/procedures/sink/logql.d.ts#sinkLogql
+export declare function sinkLogql(input: SinkLogqlInput, context: SinkContext): Promise<SinkLogqlOutput>;
 
 ### dist/procedures/sink/logs.d.ts#sinkLogs
 export declare function sinkLogs(input: SinkLogsInput, context: SinkContext): Promise<SinkLogsOutput>;
@@ -455,8 +479,28 @@ export interface LogView {
 ### dist/types.d.ts#LogViewSchema
 export declare const LogViewSchema: z.ZodType<LogView>;
 
+### dist/types.d.ts#LogqlLogs
+export interface LogqlLogs {
+    readonly kind: "logs";
+    readonly records: readonly LogView[];
+}
+
+### dist/types.d.ts#LogqlSeries
+export interface LogqlSeries {
+    readonly kind: "series";
+    readonly stepMs: number;
+    readonly series: readonly SeriesView[];
+    readonly truncated: boolean;
+}
+
 ### dist/types.d.ts#MAX_LIMIT
 export declare const MAX_LIMIT = 1000;
+
+### dist/types.d.ts#MAX_LOGQL_POINTS
+export declare const MAX_LOGQL_POINTS = 1000;
+
+### dist/types.d.ts#MAX_LOGQL_QUERY
+export declare const MAX_LOGQL_QUERY = 4096;
 
 ### dist/types.d.ts#MAX_TEXT
 export declare const MAX_TEXT = 200;
@@ -512,6 +556,26 @@ export interface RetentionRule {
     readonly maxAgeMs: number;
     readonly maxBytes: number;
 }
+
+### dist/types.d.ts#SampleView
+export interface SampleView {
+    readonly timeMs: number;
+    readonly value: number;
+}
+
+### dist/types.d.ts#SampleViewSchema
+export declare const SampleViewSchema: z.ZodType<SampleView>;
+
+### dist/types.d.ts#SeriesView
+export interface SeriesView {
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly points: readonly SampleView[];
+}
+
+### dist/types.d.ts#SeriesViewSchema
+export declare const SeriesViewSchema: z.ZodType<SeriesView>;
 
 ### dist/types.d.ts#ServiceView
 export interface ServiceView {
@@ -579,6 +643,21 @@ export interface SinkLinksOutput {
 
 ### dist/types.d.ts#SinkLinksOutputSchema
 export declare const SinkLinksOutputSchema: z.ZodType<SinkLinksOutput>;
+
+### dist/types.d.ts#SinkLogqlInput
+export interface SinkLogqlInput extends SinkWindowInput {
+    readonly query: string;
+    readonly step?: number | undefined;
+}
+
+### dist/types.d.ts#SinkLogqlInputSchema
+export declare const SinkLogqlInputSchema: z.ZodType<SinkLogqlInput, Given<SinkLogqlInput>>;
+
+### dist/types.d.ts#SinkLogqlOutput
+export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
+
+### dist/types.d.ts#SinkLogqlOutputSchema
+export declare const SinkLogqlOutputSchema: z.ZodType<SinkLogqlOutput>;
 
 ### dist/types.d.ts#SinkLogsInput
 export interface SinkLogsInput extends SinkWindowInput {
