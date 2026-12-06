@@ -410,7 +410,8 @@ writeFileSync(join(PUBLIC_DATA, "releases.json"), JSON.stringify(releases.releas
 const manifest = repositoryManifest(
   procedures.map((info) => {
     const name = byDir.get(info.package)?.name ?? info.package;
-    return { entry: client.describeProcedureEntry(procedureOf.get(info.key)!), package: name, host: hostOf(name, info.cli, info.package === "client") };
+    // The spread makes an object type: the interface ProcedureEntry has no index signature, so it is not a record.
+    return { entry: { ...client.describeProcedureEntry(procedureOf.get(info.key)!) }, package: name, host: hostOf(name, info.cli, info.package === "client") };
   }),
   { format: client.MANIFEST_FORMAT, hashOf: client.hashOf, commit },
 );
