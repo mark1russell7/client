@@ -1,5 +1,5 @@
 /**
- * The types and the Zod schemas of the procedures of this package: the inputs of the thirteen queries, and the answers
+ * The types and the Zod schemas of the procedures of this package: the inputs of the fourteen queries, and the answers
  * of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
  */
 
@@ -28,6 +28,12 @@ export const DISTINCT_KEY: RegExp = /^[^"]+$/;
 
 /** The most characters of the text of a log search */
 export const MAX_TEXT = 200;
+
+/** The most characters of a LogQL query */
+export const MAX_LOGQL_QUERY = 4096;
+
+/** The most points of one series of a LogQL metric query */
+export const MAX_LOGQL_POINTS = 1000;
 
 /** The signals of `sink.names` */
 export const NAME_SIGNALS = ["metrics", "spans", "events"] as const;
@@ -173,6 +179,35 @@ export interface NameView {
   readonly services: readonly string[];
 }
 
+/** One point of a series of a LogQL metric query */
+export interface SampleView {
+  /** The start of the step of the point */
+  readonly timeMs: number;
+  readonly value: number;
+}
+
+/** One series of a LogQL metric query: its labels and its points, in the order of their times */
+export interface SeriesView {
+  readonly labels: { readonly [name: string]: string };
+  readonly points: readonly SampleView[];
+}
+
+/** The answer of a LogQL log query: the log records of the window, the newest first */
+export interface LogqlLogs {
+  readonly kind: "logs";
+  readonly records: readonly LogView[];
+}
+
+/** The answer of a LogQL metric query: the series, in the order of their labels */
+export interface LogqlSeries {
+  readonly kind: "series";
+  /** The time between two points of a series, in milliseconds */
+  readonly stepMs: number;
+  readonly series: readonly SeriesView[];
+  /** True when the query gave more series than `limit`. The answer has the first `limit` series. */
+  readonly truncated: boolean;
+}
+
 /** The rows and the bytes of one signal in the store */
 export interface SignalSize {
   readonly rows: number;
@@ -236,6 +271,9 @@ export interface SinkLogsOutput {
 export interface SinkTracesOutput {
   readonly traces: readonly TraceView[];
 }
+
+/** The output of `sink.logql`: the log records of a log query, or the series of a metric query */
+export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
 
 /** The output of `sink.names`: the names of a signal in the window, in the order of the names */
 export interface SinkNamesOutput {
@@ -315,6 +353,14 @@ export interface SinkTracesInput extends SinkWindowInput {
   readonly minMs?: number | undefined;
   /** The status code of OTLP of the span: 0 unset, 1 ok, 2 error */
   readonly status?: number | undefined;
+}
+
+/** The input of `sink.logql`: a window, a LogQL query and the step of a metric query */
+export interface SinkLogqlInput extends SinkWindowInput {
+  /** The LogQL query, from 1 to `MAX_LOGQL_QUERY` characters */
+  readonly query: string;
+  /** The time between two points of a series, in milliseconds. The sink makes approximately 100 points without it. */
+  readonly step?: number | undefined;
 }
 
 /** The input of `sink.names`: a window and a signal */
@@ -410,6 +456,22 @@ export const SinkTracesInputSchema: z.ZodType<SinkTracesInput, Given<SinkTracesI
   name: namePattern("span name").optional(),
   minMs: z.number().min(0).optional().describe("The least duration of the matching span, in milliseconds (default: each duration)"),
   status: z.number().int().min(0).max(2).optional().describe("The status code of OTLP of the matching span: 0 unset, 1 ok, 2 error (default: each status)"),
+});
+
+export const SinkLogqlInputSchema: z.ZodType<SinkLogqlInput, Given<SinkLogqlInput>> = z.object({
+  ...windowShape,
+  query: z
+    .string()
+    .min(1)
+    .max(MAX_LOGQL_QUERY)
+    .refine((text) => text.trim() !== "", "The query must not be only spaces")
+    .describe(`The LogQL query, from 1 to ${MAX_LOGQL_QUERY} characters, for example {service="shop"} |= "declined"`),
+  step: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(`The time between two points of a series of a metric query, in milliseconds, at most ${MAX_LOGQL_POINTS} points (default: approximately 100 points)`),
 });
 
 export const SinkNamesInputSchema: z.ZodType<SinkNamesInput, Given<SinkNamesInput>> = z.object({
@@ -564,6 +626,23 @@ export const SinkTracesOutputSchema: z.ZodType<SinkTracesOutput> = z.object({
 export const SinkNamesOutputSchema: z.ZodType<SinkNamesOutput> = z.object({
   names: z.array(nameView).describe("The names of the signal in the window, in the order of the names, each with its count, its newest time and its services"),
 });
+const sampleView: z.ZodType<SampleView> = z.object({ timeMs: z.number(), value: z.number() });
+const seriesView: z.ZodType<SeriesView> = z.object({ labels: z.record(z.string(), z.string()), points: z.array(sampleView) });
+
+export const SampleViewSchema: z.ZodType<SampleView> = sampleView;
+export const SeriesViewSchema: z.ZodType<SeriesView> = seriesView;
+export const SinkLogqlOutputSchema: z.ZodType<SinkLogqlOutput> = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("logs").describe("A log query: the answer has log records"),
+    records: logs.describe("The log records and the event records of the window that the query selects, the newest first"),
+  }),
+  z.object({
+    kind: z.literal("series").describe("A metric query: the answer has series on a step"),
+    stepMs: z.number().describe("The time between two points of a series, in milliseconds"),
+    series: z.array(seriesView).describe("The series of the query, in the order of their labels, each with a point at each step"),
+    truncated: z.boolean().describe("True when the query gave more series than limit: the answer has the first limit series"),
+  }),
+]);
 export const SinkSloOutputSchema: z.ZodType<SinkSloOutput> = z.object({
   budgets: z.array(budgetView).describe("The error budget of each SLO of the sink, with its burn rates"),
 });

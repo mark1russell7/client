@@ -31,6 +31,7 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.links` | `GET /api/links` | The links between the signals, with the key, the precision and the state of each link. |
 | `sink.traces` | `GET /api/traces` | The traces of a window with a span that matches each filter, the newest first. Each trace has its root span, its time, its counts and its services. |
 | `sink.names` | `GET /api/names` | The names of the metrics, the spans or the events of a window, with the count, the newest time and the services of each name. |
+| `sink.logql` | `GET /api/logql` | The answer of a LogQL query on the log records of a window: the records of a log query, or the series of a metric query. |
 
 The window has four optional fields:
 
@@ -42,6 +43,13 @@ The window has four optional fields:
 The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
 
 The procedure `sink.traces` also takes `name` (a span name, or a prefix with a last `*`), `minMs` (the least duration of the span) and `status` (0, 1 or 2). A trace matches when one of its spans matches each filter. The procedure `sink.names` also takes `of`: `metrics`, `spans` or `events`.
+
+The procedure `sink.logql` also takes `query`: a LogQL query of 1 to 4096 characters. It also takes `step`: the time between two points of a series, in milliseconds. A series has at most 1000 points. The default step gives approximately 100 points. The answer has the field `kind`:
+
+- `logs`: a log query. `records` has the log records, the newest first.
+- `series`: a metric query. `series` has the labels and the points of each series, and `stepMs` has the step. `truncated` is true when the query gave more series than `limit`.
+
+The sink supports a subset of LogQL. A log query has stream selectors, line filters, the parsers `json` and `logfmt`, and label filters. A metric query adds `count_over_time`, `rate` or `bytes_over_time`, and `sum`, `avg` or `max` by labels. A query with a different function or stage gets a `400` with its position.
 
 The procedures `sink.stats`, `sink.metrics`, `sink.slo` and `sink.links` take no window.
 
@@ -94,3 +102,4 @@ const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allo
 
 - A sink that does not answer gives an error that names the base URL and the time limit.
 - An unknown route gives a `404`. The error tells you that the sink is older, or that another server is on the port.
+- The sink refuses a bad query with `400` and its problems. The procedure gives a `SinkQueryError` with `problems`. For a LogQL query with an error, `position` is the index of the problem in the query, from 0.

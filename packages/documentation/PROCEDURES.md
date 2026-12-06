@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 664 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 665 across 60 namespaces. Loaded 56 package register(s).
 
 ## Namespaces
 
@@ -57,7 +57,7 @@
 - [`sdk.*`](#sdk) — 2 procedure(s)
 - [`server.*`](#server) — 8 procedure(s)
 - [`shell.*`](#shell) — 4 procedure(s)
-- [`sink.*`](#sink) — 13 procedure(s)
+- [`sink.*`](#sink) — 14 procedure(s)
 - [`snapshot.*`](#snapshot) — 5 procedure(s)
 - [`splay.*`](#splay) — 2 procedure(s)
 - [`sqlite.*`](#sqlite) — 16 procedure(s)
@@ -855,6 +855,7 @@
 | `sink.errors` | Give the failed spans and the error logs of a window from the OTLP sink, the newest first |
 | `sink.events` | Give the event records whose name matches from the OTLP sink, the newest first |
 | `sink.links` | Give the links between the signals of the OTLP sink, with the key and the state of each link |
+| `sink.logql` | Query the log records of a window in the OTLP sink with LogQL: a log query gives the records, and a metric query gives series on a step. The sink supports stream selectors, \|= != \|~ !~ filters, json, logfmt, label filters, count_over_time, rate, bytes_over_time, and sum, avg or max by labels. |
 | `sink.logs` | Give the log records and the event records of a window from the OTLP sink, the newest first |
 | `sink.metrics` | Give the readings of the metrics of the OTLP sink itself: its rows, its bytes and its deletions |
 | `sink.names` | Give the names of the metrics, the spans or the events of a window in the OTLP sink, with the count, the newest time and the services of each name |

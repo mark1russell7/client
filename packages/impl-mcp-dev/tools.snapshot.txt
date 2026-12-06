@@ -89,6 +89,7 @@ program.explain
 sink.errors
 sink.events
 sink.links
+sink.logql
 sink.logs
 sink.metrics
 sink.names

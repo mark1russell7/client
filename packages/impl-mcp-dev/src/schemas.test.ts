@@ -26,12 +26,12 @@ interface Property {
 }
 
 describe("the input schemas of the MCP tools", () => {
-  it("has the 116 tools of the snapshot", () => {
+  it("has the 117 tools of the snapshot", () => {
     // procedure.manifest is the 63rd (roadmap R17), program.check and program.compile came with R22,
     // program.diagram and program.explain with R23, client.trace with AG1-B, procedure.search with d40,
-    // handle.list, handle.close and seven generated sqlite procedures with d40-handles, and the eleven
+    // handle.list, handle.close and seven generated sqlite procedures with d40-handles, and the fourteen
     // reads of the OTLP sink (sink.*), one for each query route of the sink
-    expect(tools.length).toBe(116);
+    expect(tools.length).toBe(117);
   });
 
   for (const procedure of tools) {
