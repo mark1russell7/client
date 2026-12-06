@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { runChecks, type RuleResult } from "@mark1russell7/conventions";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { libModule } from "../../module.js";
-import { joinGroup } from "./new.js";
+import { joinGroup, publishFieldsOf } from "./new.js";
 import type { LibNewOutput } from "../../types.js";
 
 const root = mkdtempSync(join(tmpdir(), "client-lib-new-"));
@@ -108,6 +108,32 @@ describe("lib.new", () => {
     expect(JSON.parse(readFileSync(configPath, "utf8"))).toEqual({ fixed: [["@procedures/other"]] });
     rmSync(join(root, ".changeset"), { recursive: true, force: true });
     rmSync(join(root, "packages", "client"), { recursive: true, force: true });
+  });
+
+  it("copies the publish fields and the license file of the group package, with the folder of the new package", async () => {
+    mkdirSync(join(root, ".changeset"));
+    mkdirSync(join(root, "packages", "client"));
+    const repository = { type: "git", url: "git+https://github.com/example/client.git", directory: "packages/client" };
+    const group = { name: "@procedures/client", version: "0.60.1", license: "MIT", author: "Ann", homepage: "https://example.org/", bugs: { url: "https://example.org/issues" }, publishConfig: { access: "public" }, repository };
+    writeFileSync(join(root, "packages", "client", "package.json"), `${JSON.stringify(group)}\n`);
+    writeFileSync(join(root, "packages", "client", "LICENSE"), "MIT License\n\nCopyright (c) Ann\n");
+    writeFileSync(join(root, ".changeset", "config.json"), `${JSON.stringify({ fixed: [["@procedures/client"]] })}\n`);
+
+    const manifest = manifestOf(await libNew("published", ["dist", "src"]));
+    expect(manifest).toMatchObject({ license: "MIT", author: "Ann", homepage: "https://example.org/", bugs: { url: "https://example.org/issues" }, publishConfig: { access: "public" } });
+    expect(manifest["repository"]).toEqual({ ...repository, directory: "packages/published" });
+    expect(readFileSync(join(root, "packages", "published", "LICENSE"), "utf8")).toBe("MIT License\n\nCopyright (c) Ann\n");
+    // Each entry resolves for require too
+    for (const entry of Object.values(manifest["exports"] as Record<string, Record<string, string>>)) expect(entry["default"]).toBe(entry["import"]);
+    rmSync(join(root, ".changeset"), { recursive: true, force: true });
+    rmSync(join(root, "packages", "client"), { recursive: true, force: true });
+  });
+});
+
+describe("publishFieldsOf", () => {
+  it("keeps only the fields that the group package has, and gives no repository for a text", () => {
+    expect(publishFieldsOf({ license: "MIT", repository: "github:example/client", name: "x" }, "packages/y")).toEqual({ license: "MIT" });
+    expect(publishFieldsOf({}, "packages/y")).toEqual({});
   });
 });
 
