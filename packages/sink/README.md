@@ -29,6 +29,8 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.slo` | `GET /api/slo` | The error budget and the burn rates of each SLO of the sink. |
 | `sink.logs` | `GET /api/logs` | The log records and the event records of a window, the newest first. |
 | `sink.links` | `GET /api/links` | The links between the signals, with the key, the precision and the state of each link. |
+| `sink.traces` | `GET /api/traces` | The traces of a window with a span that matches each filter, the newest first. Each trace has its root span, its time, its counts and its services. |
+| `sink.names` | `GET /api/names` | The names of the metrics, the spans or the events of a window, with the count, the newest time and the services of each name. |
 
 The window has four optional fields:
 
@@ -37,7 +39,9 @@ The window has four optional fields:
 - `limit`: the most rows, from 1 to 1000. The default is 50.
 - `service`: only the rows of this service.
 
-The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24.
+The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
+
+The procedure `sink.traces` also takes `name` (a span name, or a prefix with a last `*`), `minMs` (the least duration of the span) and `status` (0, 1 or 2). A trace matches when one of its spans matches each filter. The procedure `sink.names` also takes `of`: `metrics`, `spans` or `events`.
 
 The procedures `sink.stats`, `sink.metrics`, `sink.slo` and `sink.links` take no window.
 
@@ -62,7 +66,7 @@ mark sink events 'alerts.uptime.*' --distinct alerts.window
 
 The HTTP call has two pure parts, and the fetch is a parameter:
 
-- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. It refuses a bad trace id, window, name, key, severity or base URL with a `SinkInputError`, before any call.
+- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. It refuses a bad trace id, window, name, key, severity, text, duration, status, signal or base URL with a `SinkInputError`, before any call.
 - `readSinkAnswer(route, status, text)` gives the typed body of an answer. A `400` with problems gives a `SinkQueryError`. Another status, a body that is not JSON, or a body of an unknown shape gives a `SinkAnswerError`.
 
 ```ts

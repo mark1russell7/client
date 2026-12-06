@@ -91,12 +91,14 @@ sink.events
 sink.links
 sink.logs
 sink.metrics
+sink.names
 sink.points
 sink.services
 sink.slo
 sink.slowest
 sink.stats
 sink.trace
+sink.traces
 sqlite.addMissingColumns
 sqlite.checkIntegrity
 sqlite.checkpoint

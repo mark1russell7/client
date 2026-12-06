@@ -1,5 +1,5 @@
 /**
- * The types and the Zod schemas of the procedures of this package: the inputs of the eleven queries, and the answers
+ * The types and the Zod schemas of the procedures of this package: the inputs of the thirteen queries, and the answers
  * of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
  */
 
@@ -25,6 +25,15 @@ export const NAME_PATTERN: RegExp = /^(?:[^*]+\*?|\*)$/;
 
 /** The pattern of the attribute key of `distinct`: no double quote */
 export const DISTINCT_KEY: RegExp = /^[^"]+$/;
+
+/** The most characters of the text of a log search */
+export const MAX_TEXT = 200;
+
+/** The signals of `sink.names` */
+export const NAME_SIGNALS = ["metrics", "spans", "events"] as const;
+
+/** A signal of `sink.names` */
+export type NameSignal = (typeof NAME_SIGNALS)[number];
 
 /** The attributes of a span or of a log record. Each value is a JSON value. */
 export type Attributes = { readonly [key: string]: unknown };
@@ -135,6 +144,35 @@ export interface ServiceView {
   readonly slowestMs: number;
 }
 
+/** A trace in the answer of a trace search */
+export interface TraceView {
+  readonly traceId: string;
+  /** The service of the root span: the span with no parent, or else the first span */
+  readonly service: string;
+  /** The name of the root span */
+  readonly name: string;
+  /** The start of the first span */
+  readonly startMs: number;
+  /** The time from the start of the first span to the end of the last span */
+  readonly durationMs: number;
+  readonly spans: number;
+  /** The count of the spans with the status error */
+  readonly failed: number;
+  /** The services of the spans, in the order of their names */
+  readonly services: readonly string[];
+}
+
+/** A name of a signal in the answer of `sink.names` */
+export interface NameView {
+  readonly name: string;
+  /** The count of the rows with the name in the window */
+  readonly count: number;
+  /** The time of the newest row with the name */
+  readonly lastMs: number;
+  /** The services of the rows, in the order of their names */
+  readonly services: readonly string[];
+}
+
 /** The rows and the bytes of one signal in the store */
 export interface SignalSize {
   readonly rows: number;
@@ -194,6 +232,16 @@ export interface SinkLogsOutput {
   readonly logs: readonly LogView[];
 }
 
+/** The output of `sink.traces`: the traces with a span that matches each filter, the newest first */
+export interface SinkTracesOutput {
+  readonly traces: readonly TraceView[];
+}
+
+/** The output of `sink.names`: the names of a signal in the window, in the order of the names */
+export interface SinkNamesOutput {
+  readonly names: readonly NameView[];
+}
+
 /** The output of `sink.slo`: the error budget of each SLO of the sink */
 export interface SinkSloOutput {
   readonly budgets: readonly BudgetView[];
@@ -251,10 +299,28 @@ export interface SinkPointsInput extends SinkWindowInput {
   readonly name: string;
 }
 
-/** The input of `sink.logs`: a window and the lowest severity */
+/** The input of `sink.logs`: a window, the lowest severity and a text */
 export interface SinkLogsInput extends SinkWindowInput {
   /** Only the records from this severity number of OTLP, from 1 to 24 */
   readonly severity?: number | undefined;
+  /** Only the records whose body contains this text, from 1 to `MAX_TEXT` characters. Case is ignored for A to Z. */
+  readonly text?: string | undefined;
+}
+
+/** The input of `sink.traces`: a window and the filters of a span. A trace matches when one of its spans matches each filter. */
+export interface SinkTracesInput extends SinkWindowInput {
+  /** The span names: one name, or a prefix with a last `*` */
+  readonly name?: string | undefined;
+  /** The least duration of the span, in milliseconds */
+  readonly minMs?: number | undefined;
+  /** The status code of OTLP of the span: 0 unset, 1 ok, 2 error */
+  readonly status?: number | undefined;
+}
+
+/** The input of `sink.names`: a window and a signal */
+export interface SinkNamesInput extends SinkWindowInput {
+  /** The signal of the names: metrics, spans or events */
+  readonly of: NameSignal;
 }
 
 /** The input of a query with no parameter: `sink.slo`, `sink.metrics` and `sink.links` */
@@ -331,6 +397,24 @@ export const SinkPointsInputSchema: z.ZodType<SinkPointsInput, Given<SinkPointsI
 export const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>> = z.object({
   ...windowShape,
   severity: z.number().int().min(1).max(24).optional().describe("Only the records from this severity number of OTLP, from 1 to 24 (default: each record)"),
+  text: z
+    .string()
+    .min(1)
+    .max(MAX_TEXT)
+    .optional()
+    .describe(`Only the records whose body contains this text, from 1 to ${MAX_TEXT} characters; case is ignored for A to Z (default: each record)`),
+});
+
+export const SinkTracesInputSchema: z.ZodType<SinkTracesInput, Given<SinkTracesInput>> = z.object({
+  ...windowShape,
+  name: namePattern("span name").optional(),
+  minMs: z.number().min(0).optional().describe("The least duration of the matching span, in milliseconds (default: each duration)"),
+  status: z.number().int().min(0).max(2).optional().describe("The status code of OTLP of the matching span: 0 unset, 1 ok, 2 error (default: each status)"),
+});
+
+export const SinkNamesInputSchema: z.ZodType<SinkNamesInput, Given<SinkNamesInput>> = z.object({
+  ...windowShape,
+  of: z.enum(NAME_SIGNALS).describe("The signal of the names: metrics, spans or events"),
 });
 
 const plainInput: z.ZodType<SinkPlainInput, Given<SinkPlainInput>> = z.object({ baseUrl, timeoutMs });
@@ -415,6 +499,19 @@ const serviceView: z.ZodType<ServiceView> = z.object({
   slowestMs: z.number(),
 });
 
+const traceView: z.ZodType<TraceView> = z.object({
+  traceId: z.string(),
+  service: z.string(),
+  name: z.string(),
+  startMs: z.number(),
+  durationMs: z.number(),
+  spans: z.number(),
+  failed: z.number(),
+  services: z.array(z.string()),
+});
+
+const nameView: z.ZodType<NameView> = z.object({ name: z.string(), count: z.number(), lastMs: z.number(), services: z.array(z.string()) });
+
 const signalSize = z.object({ rows: z.number(), bytes: z.number() });
 const retentionRule = z.object({ maxAgeMs: z.number(), maxBytes: z.number() });
 
@@ -458,6 +555,14 @@ export const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput> = z.object({
 });
 export const SinkLogsOutputSchema: z.ZodType<SinkLogsOutput> = z.object({
   logs: logs.describe("The log records and the event records of the window, the newest first"),
+});
+export const TraceViewSchema: z.ZodType<TraceView> = traceView;
+export const NameViewSchema: z.ZodType<NameView> = nameView;
+export const SinkTracesOutputSchema: z.ZodType<SinkTracesOutput> = z.object({
+  traces: z.array(traceView).describe("The traces with a span that matches each filter, the newest first, each with its root span, its time, its counts and its services"),
+});
+export const SinkNamesOutputSchema: z.ZodType<SinkNamesOutput> = z.object({
+  names: z.array(nameView).describe("The names of the signal in the window, in the order of the names, each with its count, its newest time and its services"),
 });
 export const SinkSloOutputSchema: z.ZodType<SinkSloOutput> = z.object({
   budgets: z.array(budgetView).describe("The error budget of each SLO of the sink, with its burn rates"),

@@ -91,12 +91,14 @@ sink.events: read only, open world
 sink.links: read only, open world
 sink.logs: read only, open world
 sink.metrics: read only, open world
+sink.names: read only, open world
 sink.points: read only, open world
 sink.services: read only, open world
 sink.slo: read only, open world
 sink.slowest: read only, open world
 sink.stats: read only, open world
 sink.trace: read only, open world
+sink.traces: read only, open world
 sqlite.addMissingColumns: additive, idempotent
 sqlite.checkIntegrity: read only
 sqlite.checkpoint: additive, idempotent
