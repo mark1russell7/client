@@ -1,5 +1,12 @@
 # @procedures/statistics
 
+## 0.70.6
+
+### Patch Changes
+
+- @procedures/client@0.70.6
+  - @procedures/compiler@0.70.6
+
 ## 0.70.5
 
 ### Patch Changes
