@@ -1,5 +1,23 @@
 # @procedures/bundle-mcp
 
+## 0.70.6
+
+### Patch Changes
+
+- Updated dependencies [7fe94aa]
+  - @procedures/sink@0.70.6
+  - @procedures/client@0.70.6
+  - @procedures/cue@0.70.6
+  - @procedures/dag@0.70.6
+  - @procedures/docker@0.70.6
+  - @procedures/lib@0.70.6
+  - @procedures/mongo@0.70.6
+  - @procedures/procedure@0.70.6
+  - @procedures/sqlite@0.70.6
+  - @procedures/vitest@0.70.6
+  - @procedures/compiler@0.70.6
+  - @procedures/json@0.70.6
+
 ## 0.70.5
 
 ### Patch Changes
