@@ -276,7 +276,7 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .output(SinkLogqlOutputSchema)
     .meta({
       description:
-        "Run a LogQL query on the log records of a window in the OTLP sink: a log query gives the records, and a metric query gives series on a step",
+        "Run a LogQL query on the log records of a window in the OTLP sink: a log query gives the records, and a metric query gives series on a step. The sink supports stream selectors, line filters, json, logfmt, label filters, count_over_time, rate, bytes_over_time, and sum, avg or max by labels.",
       output: "json",
       effects: SINK_EFFECTS,
     })

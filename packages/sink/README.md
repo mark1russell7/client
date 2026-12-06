@@ -49,7 +49,7 @@ The procedure `sink.logql` also takes `query`: a LogQL query of 1 to 4096 charac
 - `logs`: a log query. `records` has the log records, the newest first.
 - `series`: a metric query. `series` has the labels and the points of each series, and `stepMs` has the step. `truncated` is true when the query gave more series than `limit`.
 
-`sink.logql` is not an MCP tool of `@procedures/bundle-mcp`.
+The sink supports a subset of LogQL. A log query has stream selectors, line filters, the parsers `json` and `logfmt`, and label filters. A metric query adds `count_over_time`, `rate` or `bytes_over_time`, and `sum`, `avg` or `max` by labels. A query with a different function or stage gets a `400` with its position.
 
 The procedures `sink.stats`, `sink.metrics`, `sink.slo` and `sink.links` take no window.
 

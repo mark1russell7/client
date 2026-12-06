@@ -154,6 +154,7 @@ function samples(): Record<string, unknown> {
     "sink.errors": { baseUrl: "http://127.0.0.1:9" },
     "sink.events": { baseUrl: "http://127.0.0.1:9", name: "alerts.uptime.*" },
     "sink.links": { baseUrl: "http://127.0.0.1:9" },
+    "sink.logql": { baseUrl: "http://127.0.0.1:9", query: '{service="shop"}' },
     "sink.logs": { baseUrl: "http://127.0.0.1:9" },
     "sink.metrics": { baseUrl: "http://127.0.0.1:9" },
     "sink.names": { baseUrl: "http://127.0.0.1:9", of: "spans" },

@@ -89,6 +89,7 @@ program.explain: read only
 sink.errors: read only, open world
 sink.events: read only, open world
 sink.links: read only, open world
+sink.logql: read only, open world
 sink.logs: read only, open world
 sink.metrics: read only, open world
 sink.names: read only, open world
