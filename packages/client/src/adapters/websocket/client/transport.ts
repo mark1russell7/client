@@ -5,7 +5,8 @@
  * Supports automatic reconnection, heartbeats, and streaming.
  */
 
-import { ClientError, type Transport, type Message, type ResponseItem } from "../../../client/types.js";
+import { ClientError, type Transport, type Message, type ResponseItem, type ServerAddress } from "../../../client/types.js";
+import { serverAddressOf } from "../../../tracing/otel.js";
 import type { WebSocketTransportOptions, WebSocketMessage, ServerRequestHandler, EventHandler, WebSocketClass } from "./types.js";
 import { WebSocketState } from "./types.js";
 import { wireMetadata, withoutInternalKeys } from "../../metadata.js";
@@ -223,6 +224,8 @@ export function reconnectDelay(
 
 export class WebSocketTransport implements Transport {
   readonly name = "websocket";
+  /** The host and the port of the URL of the server */
+  readonly serverAddress: ServerAddress | undefined;
 
   private ws: WebSocket | null = null;
   private state: WebSocketState = WebSocketState.DISCONNECTED;
@@ -291,6 +294,7 @@ export class WebSocketTransport implements Transport {
   private readonly subscriptions = new AbortController();
 
   constructor(options: WebSocketTransportOptions) {
+    this.serverAddress = serverAddressOf(options.url);
     this.options = {
       url: options.url,
       reconnect: {

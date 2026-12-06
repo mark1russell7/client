@@ -175,9 +175,23 @@ export interface ResponseItem<TPayload = unknown> {
  * - Single response = stream with 1 item
  * - Streaming response = stream with N items
  */
+/** The address of the server of a transport, for the span attributes `server.address` and `server.port` */
+export interface ServerAddress {
+  /** The host name, or the IP address with no brackets */
+  readonly address: string;
+  /** The port of the server */
+  readonly port?: number | undefined;
+}
+
 export interface Transport {
   /** Transport name (e.g., "http", "grpc", "websocket", "local") */
   readonly name: string;
+
+  /**
+   * The address of the server, when the transport knows it. The client span of each call gets it
+   * as `server.address` and `server.port`. A transport in the process has no address.
+   */
+  readonly serverAddress?: ServerAddress | undefined;
 
   /**
    * Send a message and receive response stream.

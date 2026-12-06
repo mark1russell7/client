@@ -10,10 +10,96 @@
  *   before (D6).
  */
 import { context, createContextKey, isSpanContextValid, propagation, ROOT_CONTEXT, SpanStatusCode, trace } from "@opentelemetry/api";
-import type { Context, Span, SpanKind, TextMapSetter } from "@opentelemetry/api";
+import type { Attributes, Context, Span, SpanKind, TextMapSetter } from "@opentelemetry/api";
+import type { ServerAddress } from "../client/types.js";
 
 /** The name of the tracer of the spans of this package */
 export const TRACER_NAME = "@procedures/client";
+
+/**
+ * The value of `rpc.system.name` for the spans of this package. The semantic conventions define
+ * no value for this RPC system, and `procedures` is not one of the defined values.
+ */
+export const RPC_SYSTEM_NAME = "procedures";
+
+/**
+ * The names of the span attributes. The names of `rpc.*`, `server.*` and `error.type` are the
+ * stable RPC names of `@opentelemetry/semantic-conventions` 1.45. The source copies them, because
+ * that package is not a dependency of the published code. The names of `procedure.*` are of
+ * this package: the conventions define no RPC attribute for them.
+ */
+export const SPAN_ATTRIBUTES = {
+  /** The RPC system: always `RPC_SYSTEM_NAME` */
+  rpcSystemName: "rpc.system.name",
+  /** The fully-qualified name of the procedure, with dots: `users.get` */
+  rpcMethod: "rpc.method",
+  /** The error code of a failed call, the same as `procedure.error.code` */
+  rpcStatusCode: "rpc.status_code",
+  /** The host name or the IP address of the server of a client span */
+  serverAddress: "server.address",
+  /** The port of the server of a client span */
+  serverPort: "server.port",
+  /** The class of the error of a failed span: the error code, else the name of the error class */
+  errorType: "error.type",
+  /** The error code of a failed call */
+  errorCode: "procedure.error.code",
+  /** The number of the resend of a client span: 1 for the first retry. The first try has no value. */
+  resendCount: "procedure.request.resend_count",
+} as const;
+
+/** The value of `error.type` for an error with no code and no class name */
+const OTHER_ERROR_TYPE = "_OTHER";
+
+/** The default port of each URL scheme of a transport */
+const DEFAULT_PORTS: Readonly<Record<string, number>> = { "http:": 80, "https:": 443, "ws:": 80, "wss:": 443 };
+
+/**
+ * This function gives the server address of an absolute URL, or undefined for a relative URL or a
+ * URL with no host. The port is the port of the URL, else the default port of its scheme.
+ */
+export function serverAddressOf(url: string): ServerAddress | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  const address = parsed.hostname.replace(/^\[(.*)\]$/, "$1");
+  if (address === "") return undefined;
+  const port = parsed.port === "" ? DEFAULT_PORTS[parsed.protocol] : Number(parsed.port);
+  return port === undefined ? { address } : { address, port };
+}
+
+/** This function gives the RPC attributes of a span of the procedure `method` (a name with dots) */
+export function rpcAttributes(method: string, server?: ServerAddress): Attributes {
+  return {
+    [SPAN_ATTRIBUTES.rpcSystemName]: RPC_SYSTEM_NAME,
+    [SPAN_ATTRIBUTES.rpcMethod]: method,
+    ...(server === undefined ? {} : { [SPAN_ATTRIBUTES.serverAddress]: server.address }),
+    ...(server?.port === undefined ? {} : { [SPAN_ATTRIBUTES.serverPort]: server.port }),
+  };
+}
+
+/** This function gives the value of `error.type` of `error`: its code, else the name of its class, else `_OTHER` */
+export function errorTypeOf(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && code !== "") return code;
+  if (error instanceof Error && error.name !== "") return error.name;
+  return OTHER_ERROR_TYPE;
+}
+
+/**
+ * This function gives `span` the status of an error, with the attributes `error.type`, and
+ * `rpc.status_code` and `procedure.error.code` when the error has a code.
+ */
+export function failApiSpan(span: Span, type: string, message: string, code?: string): void {
+  span.setStatus({ code: SpanStatusCode.ERROR, message });
+  span.setAttribute(SPAN_ATTRIBUTES.errorType, type);
+  if (code !== undefined) {
+    span.setAttribute(SPAN_ATTRIBUTES.rpcStatusCode, code);
+    span.setAttribute(SPAN_ATTRIBUTES.errorCode, code);
+  }
+}
 
 /**
  * The key of the mark `internal call`. It is the same key as the key of `withInternalCall` of
@@ -32,24 +118,52 @@ export function asInternalCall(from: Context): Context {
  * This function starts a span of the API, or gives undefined when no SDK gives the span ids of
  * its own. With no SDK, the API gives a span with no ids, or with the ids of its parent.
  */
-export function startApiSpan(name: string, kind: SpanKind, parent: Context): Span | undefined {
+export function startApiSpan(name: string, kind: SpanKind, parent: Context, attributes?: Attributes): Span | undefined {
   const parentSpan = trace.getSpanContext(parent);
-  const span = trace.getTracer(TRACER_NAME).startSpan(name, { kind }, parent);
+  const span = trace.getTracer(TRACER_NAME).startSpan(name, attributes === undefined ? { kind } : { kind, attributes }, parent);
   const own = span.spanContext();
   if (isSpanContextValid(own) && own.spanId !== parentSpan?.spanId) return span;
   span.end();
   return undefined;
 }
 
-/** This function ends `span`, with the status of `error` when the call failed. */
+/** This function ends `span`, with the status and the attributes of `error` when the call failed. */
 export function endApiSpan(span: Span, error?: unknown): void {
   if (error !== undefined) {
     span.recordException(error instanceof Error ? error : String(error));
-    span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
     const code = (error as { code?: unknown } | null)?.code;
-    if (typeof code === "string") span.setAttribute("procedure.error.code", code);
+    failApiSpan(span, errorTypeOf(error), error instanceof Error ? error.message : String(error), typeof code === "string" ? code : undefined);
   }
   span.end();
+}
+
+/**
+ * This function gives the items of `source`, and makes `active` the active context during each
+ * step of it: the start, each `next()` and the `return()` of an early stop. Thus the work of a
+ * transport for one call, for example a handler in the process, runs in the span of the call.
+ */
+export async function* bindIterable<T>(active: Context, source: AsyncIterable<T>): AsyncGenerator<T, void, undefined> {
+  const iterator = context.with(active, () => source[Symbol.asyncIterator]());
+  let finished = false;
+  try {
+    for (;;) {
+      let result: IteratorResult<T>;
+      try {
+        result = await context.with(active, () => iterator.next());
+      } catch (error) {
+        finished = true;
+        throw error;
+      }
+      if (result.done === true) {
+        finished = true;
+        return;
+      }
+      yield result.value;
+    }
+  } finally {
+    // A consumer that stops early stops the source too, as `yield*` does
+    if (!finished && iterator.return !== undefined) await context.with(active, () => iterator.return!());
+  }
 }
 
 const metadataSetter: TextMapSetter<Record<string, unknown>> = {

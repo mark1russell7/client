@@ -142,6 +142,10 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 
 - With an SDK, each try of a call is a client span. The registered propagator writes `traceparent`, `tracestate` and `baggage` into the metadata of the call.
 - The parent of the client span is the active span. When no span is active, the parent is the `traceparent` and `tracestate` that the caller gave in the metadata of the call. For example, `mark` gives the variables `TRACEPARENT` and `TRACESTATE` of its environment there.
+- The client span of a try is active while the transport sends. A handler in the process and the instrumentation of the network become its children.
+- Each span has the attributes of the stable RPC semantic conventions: `rpc.system.name` (`procedures`) and `rpc.method` (the procedure name, for example `users.get`).
+- A client span has `server.address` and `server.port` when its transport has a `serverAddress`. Each retry has `procedure.request.resend_count`.
+- A failed span has `error.type`: the error code, else the name of the error class. A failed call with a code also has `rpc.status_code` and `procedure.error.code`.
 - The client marks each call as an internal call. The propagator of otel-ts sends the baggage only on an internal call.
 - With an SDK, `tracingInterceptor` makes a host span for a call of a host, and an internal span for a nested call. The handler runs in the context of its span.
 - The host reads no baggage from the metadata. `@procedures/peer` reads it from a trusted caller.

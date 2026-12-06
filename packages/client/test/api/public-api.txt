@@ -354,6 +354,7 @@ type SearchOptions: dist/procedures/search.d.ts#SearchOptions
 type SearchResult: dist/procedures/search.d.ts#SearchResult
 Semaphore: dist/client/batch-executor.d.ts#Semaphore
 Server: dist/server/server.d.ts#Server
+type ServerAddress: dist/client/types.d.ts#ServerAddress
 type ServerContext: dist/server/types.d.ts#ServerContext
 type ServerDebugReport: dist/server/types.d.ts#ServerDebugReport
 ServerError: dist/server/types.d.ts#ServerError
@@ -1074,6 +1075,7 @@ type SearchOptions: dist/procedures/search.d.ts#SearchOptions
 type SearchResult: dist/procedures/search.d.ts#SearchResult
 Semaphore: dist/client/batch-executor.d.ts#Semaphore
 Server: dist/server/server.d.ts#Server
+type ServerAddress: dist/client/types.d.ts#ServerAddress
 type ServerContext: dist/server/types.d.ts#ServerContext
 type ServerDebugReport: dist/server/types.d.ts#ServerDebugReport
 ServerError: dist/server/types.d.ts#ServerError
@@ -1551,6 +1553,7 @@ type RetryOptions: dist/client/middleware/retry.d.ts#RetryOptions
 type RichError: dist/client/errors/types.d.ts#RichError
 type SchemaDefinition: dist/client/validation/types.d.ts#SchemaDefinition
 type SchemaOverride: dist/client/context.d.ts#SchemaOverride
+type ServerAddress: dist/client/types.d.ts#ServerAddress
 type Status: dist/client/types.d.ts#Status
 TIMEOUT_METADATA_KEY: dist/client/deadline.d.ts#TIMEOUT_METADATA_KEY
 type TimeoutOptions: dist/client/middleware/timeout.d.ts#TimeoutOptions
@@ -2260,6 +2263,7 @@ export interface HttpBatchOptions {
 ### dist/adapters/http/client/transport.d.ts#HttpTransport
 export declare class HttpTransport implements Transport {
     readonly name: typeof HTTP;
+    readonly serverAddress: ServerAddress | undefined;
     constructor(options: HttpTransportOptions);
     send<TReq, TRes>(message: Message<TReq>): AsyncIterable<ResponseItem<TRes>>;
     close(): Promise<void>;
@@ -2607,6 +2611,7 @@ export declare class WebSocketTransport extends PortableWebSocketTransport {
 ### dist/adapters/websocket/client/transport.d.ts#WebSocketTransport
 export declare class WebSocketTransport implements Transport {
     readonly name = "websocket";
+    readonly serverAddress: ServerAddress | undefined;
     constructor(options: WebSocketTransportOptions);
     send<TReq, TRes>(message: Message<TReq>): AsyncIterable<ResponseItem<TRes>>;
     subscribe<T = unknown>(topics: string | readonly string[], handler: RemoteEventHandler<T>, options?: SubscribeOptions): Subscription;
@@ -3557,6 +3562,12 @@ export interface ResponseItem<TPayload = unknown> {
     metadata: Metadata;
 }
 
+### dist/client/types.d.ts#ServerAddress
+export interface ServerAddress {
+    readonly address: string;
+    readonly port?: number | undefined;
+}
+
 ### dist/client/types.d.ts#Status
 export type Status = {
     type: "success";
@@ -3572,6 +3583,7 @@ export type Status = {
 ### dist/client/types.d.ts#Transport
 export interface Transport {
     readonly name: string;
+    readonly serverAddress?: ServerAddress | undefined;
     send<TReq, TRes>(message: Message<TReq>): AsyncIterable<ResponseItem<TRes>>;
     close(): Promise<void>;
 }

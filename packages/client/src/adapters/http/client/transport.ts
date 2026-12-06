@@ -9,7 +9,9 @@ import type {
   Transport,
   Message,
   ResponseItem,
+  ServerAddress,
 } from "../../../client/types.js";
+import { serverAddressOf } from "../../../tracing/otel.js";
 
 import type { HttpTransportOptions } from "./types.js";
 import { DELIVERY_METADATA_KEY, RETRY_AFTER_METADATA_KEY, capacityFieldsOf, isNotSentError } from "../../../client/middleware/items.js";
@@ -78,6 +80,8 @@ import { PROTOCOL_HEADER, PROTOCOL_VERSION, foldedErrorCode } from "../../../pro
  */
 export class HttpTransport implements Transport {
   readonly name: typeof HTTP = HTTP;
+  /** The host and the port of the base URL, or undefined for a relative base URL */
+  readonly serverAddress: ServerAddress | undefined;
 
   private readonly baseUrl: string;
   private readonly urlStrategy: UrlStrategy;
@@ -92,6 +96,7 @@ export class HttpTransport implements Transport {
 
   constructor(options: HttpTransportOptions) {
     this.baseUrl = options.baseUrl;
+    this.serverAddress = serverAddressOf(options.baseUrl);
     this.urlStrategy = options.urlStrategy || defaultUrlPattern.format;
     this.httpMethodStrategy =
       options.httpMethodStrategy || postOnlyStrategy;

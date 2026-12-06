@@ -39,7 +39,7 @@ import type {
 } from "./types.js";
 import { ClientError } from "./types.js";
 import { compose } from "@mark1russell7/collections/layers";
-import { pathToMethod } from "../server/method.js";
+import { methodName, pathToMethod } from "../server/method.js";
 import type { CallOptions, ClientContextInput } from "./context.js";
 import { mergeContext, normalizeCallOptions } from "./context.js";
 import type { SchemaDefinition, ZodLike } from "./validation/types.js";
@@ -71,7 +71,19 @@ import { narrowCapability } from "../procedures/capability.js";
 import { DEADLINE_METADATA_KEY, TIMEOUT_METADATA_KEY, absorbTimeout, writeRemainingTime } from "./deadline.js";
 import { ms } from "../duration.js";
 import { context as otelContext, SpanKind, trace } from "@opentelemetry/api";
-import { asInternalCall, callParent, callerTraceOf, endApiSpan, injectContext, startApiSpan, type CallerTrace } from "../tracing/otel.js";
+import {
+  asInternalCall,
+  bindIterable,
+  callParent,
+  callerTraceOf,
+  endApiSpan,
+  failApiSpan,
+  injectContext,
+  rpcAttributes,
+  SPAN_ATTRIBUTES,
+  startApiSpan,
+  type CallerTrace,
+} from "../tracing/otel.js";
 import type { Capability, ClearanceOrder, NestedCallOptions } from "../procedures/types.js";
 import { PROCEDURE_REGISTRY } from "../procedures/registry.js";
 import { validateSchema } from "../procedures/schema.js";
@@ -923,26 +935,43 @@ export class Client<TContext = {}> {
   private composeMiddleware<TReq, TRes>(caller: CallerTrace): ClientRunner<TReq, TRes> {
     // Innermost function: call transport
     const self = this;
+    /** The number of tries of this call so far: a retry middleware runs the transport again */
+    let tries = 0;
     const transportRunner: ClientRunner<TReq, TRes> = async function* (context: ClientContext<TReq>) {
+      const resends = tries++;
       // The remaining time of the deadline goes with each try, so the server stops the handler
       // when this client stops waiting (roadmap R10)
       writeRemainingTime(context.message.metadata);
       // With an SDK of OpenTelemetry, each try is a span of the API, and the propagator writes its
-      // context into the metadata, with the mark of an internal call (roadmap C8 of otel-ts)
+      // context into the metadata, with the mark of an internal call (roadmap C8 of otel-ts).
+      // The span has the attributes of the RPC semantic conventions.
       const { metadata, method } = context.message;
       const active = callParent(caller, otelContext.active());
-      const span = startApiSpan(`${method.service}.${method.operation}`, SpanKind.CLIENT, active);
+      const name = methodName(method);
+      const attributes = rpcAttributes(name, self.transport.serverAddress);
+      if (resends > 0) attributes[SPAN_ATTRIBUTES.resendCount] = resends;
+      const span = startApiSpan(name, SpanKind.CLIENT, active, attributes);
       if (span === undefined) {
         yield* self.transport.send<TReq, TRes>(context.message);
         return;
       }
       const own = span.spanContext();
       const parent = trace.getSpanContext(active);
+      const tried = trace.setSpan(active, span);
       metadata.tracing = { traceId: own.traceId, spanId: own.spanId, ...(parent ? { parentSpanId: parent.spanId } : {}) };
-      injectContext(asInternalCall(trace.setSpan(active, span)), metadata as Record<string, unknown>);
+      injectContext(asInternalCall(tried), metadata as Record<string, unknown>);
       let failure: unknown;
+      let failed = false;
       try {
-        yield* self.transport.send<TReq, TRes>(context.message);
+        // The span of the try is active while the transport sends: a handler in the process and
+        // the instrumentation of the network get it as their parent
+        for await (const item of bindIterable(tried, self.transport.send<TReq, TRes>(context.message))) {
+          if (item.status.type === "error" && !failed) {
+            failed = true;
+            failApiSpan(span, item.status.code, item.status.message, item.status.code);
+          }
+          yield item;
+        }
       } catch (error) {
         failure = error;
         throw error;
