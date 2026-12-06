@@ -1,5 +1,28 @@
 # @procedures/mark
 
+## 0.70.10
+
+### Patch Changes
+
+- Updated dependencies [87cffa2]
+  - @procedures/lib@0.70.10
+  - @procedures/mcp-dev-tools@0.70.10
+  - @procedures/algebra@0.70.10
+  - @procedures/cli-kit@0.70.10
+  - @procedures/client@0.70.10
+  - @procedures/cli-run@0.70.10
+  - @procedures/fs@0.70.10
+  - @procedures/pnpm@0.70.10
+  - @procedures/procedure@0.70.10
+  - @procedures/peer@0.70.10
+  - @procedures/shell@0.70.10
+  - @procedures/vitest@0.70.10
+  - @procedures/optional@0.70.10
+  - @procedures/predicates@0.70.10
+  - @procedures/quantity@0.70.10
+  - @procedures/rational@0.70.10
+  - @procedures/server@0.70.10
+
 ## 0.70.9
 
 ### Patch Changes

@@ -1,5 +1,27 @@
 # @procedures/bundle-mcp
 
+## 0.70.10
+
+### Patch Changes
+
+- 6bd9498: The new procedure `sink.promql` reads the route `GET /api/promql` of the OTLP sink. It takes a window, a PromQL `query`, an optional `step` in milliseconds and an optional `time`. Without `time`, the answer has the series of a range query. With `time`, each series has one point at that time. `sinkRequest` refuses an empty or long query, a bad step and a bad time before the request.
+  
+  A `SinkQueryError` also has the `position` of a PromQL problem. The bundle `@procedures/bundle-mcp` keeps `sink.promql` out of its MCP tools. A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [87cffa2]
+- Updated dependencies [6bd9498]
+  - @procedures/lib@0.70.10
+  - @procedures/sink@0.70.10
+  - @procedures/client@0.70.10
+  - @procedures/cue@0.70.10
+  - @procedures/dag@0.70.10
+  - @procedures/docker@0.70.10
+  - @procedures/mongo@0.70.10
+  - @procedures/procedure@0.70.10
+  - @procedures/sqlite@0.70.10
+  - @procedures/vitest@0.70.10
+  - @procedures/compiler@0.70.10
+  - @procedures/json@0.70.10
+
 ## 0.70.9
 
 ### Patch Changes

@@ -1,5 +1,9 @@
 # @procedures/client
 
+## 0.70.10
+
+No changes in this release.
+
 ## 0.70.9
 
 ### Patch Changes
