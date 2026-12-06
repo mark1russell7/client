@@ -847,6 +847,9 @@ importers:
 
   packages/client-git:
     dependencies:
+      '@mark1russell7/files':
+        specifier: ^0.0.13
+        version: 0.0.13
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -4065,6 +4068,10 @@ packages:
 
   '@mark1russell7/files@0.0.12':
     resolution: {integrity: sha512-u/aUPKB5CCJNiEskNRLnF004Yf6ykdcQX0SW9lPBPMsb2BcQNUTslKxLMoXrM2GFf65MvAdlNfV34+4IiRM3fg==}
+    engines: {node: '>=22'}
+
+  '@mark1russell7/files@0.0.13':
+    resolution: {integrity: sha512-i43ZLUa2jfIqz3FHm89S226usUWvgQ2dw7Vf58oGifLDNOWdOZAJ7H6ULKeYPpZItKJQkLn97RKxfC53QTZw9w==}
     engines: {node: '>=22'}
 
   '@mark1russell7/files@0.0.3':
@@ -8260,6 +8267,8 @@ snapshots:
   '@mark1russell7/files@0.0.11': {}
 
   '@mark1russell7/files@0.0.12': {}
+
+  '@mark1russell7/files@0.0.13': {}
 
   '@mark1russell7/files@0.0.3': {}
 
