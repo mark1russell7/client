@@ -1,5 +1,16 @@
 # @procedures/mcp-dev-tools
 
+## 0.70.9
+
+### Patch Changes
+
+- Updated dependencies [1818948]
+  - @procedures/client@0.70.9
+  - @procedures/bundle-mcp@0.70.9
+  - @procedures/fs@0.70.9
+  - @procedures/mcp-server@0.70.9
+  - @procedures/compiler@0.70.9
+
 ## 0.70.8
 
 ### Patch Changes

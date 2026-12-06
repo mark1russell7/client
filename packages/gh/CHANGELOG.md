@@ -1,5 +1,15 @@
 # @procedures/gh
 
+## 0.70.9
+
+### Patch Changes
+
+- Updated dependencies [1818948]
+  - @procedures/client@0.70.9
+  - @procedures/fs@0.70.9
+  - @procedures/shell@0.70.9
+  - @procedures/http@0.70.9
+
 ## 0.70.8
 
 ### Patch Changes
