@@ -12,7 +12,7 @@
  * After it, run `pnpm install` and `pnpm build` in the workspace root.
  */
 
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import type { LibNewInput, LibNewOutput } from "../../types.js";
 import { packagesDir, resolveWorkspaceRoot } from "../../workspace.js";
@@ -56,6 +56,25 @@ interface Group {
   readonly config: Record<string, unknown>;
   readonly joined: JoinedGroups;
   readonly version: string;
+  /** The manifest of `GROUP_PACKAGE`: the source of the publish fields of a new package. */
+  readonly manifest: Record<string, unknown>;
+  /** The folder of `GROUP_PACKAGE`: the source of the license file of a new package. */
+  readonly folder: string;
+}
+
+/** The fields of a published package that each package of the group has with the same value. */
+export const PUBLISH_FIELDS = ["homepage", "bugs", "license", "author", "publishConfig"] as const;
+
+/**
+ * This function gives the publish fields of a new package from the manifest of the group package.
+ * The field `repository` keeps its URL and gets the folder of the new package. A field that the group package does not have stays out.
+ */
+export function publishFieldsOf(groupManifest: Record<string, unknown>, folder: string): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  for (const key of PUBLISH_FIELDS) if (groupManifest[key] !== undefined) fields[key] = groupManifest[key];
+  const repository = groupManifest["repository"];
+  if (repository !== null && typeof repository === "object" && !Array.isArray(repository)) fields["repository"] = { ...repository, directory: folder };
+  return fields;
 }
 
 /**
@@ -78,7 +97,7 @@ async function groupOf(rootPath: string, packageName: string, ctx: ProcedureCont
   for (const path of matches) {
     const { data: manifest } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path });
     const { name, version } = (manifest ?? {}) as { name?: unknown; version?: unknown };
-    if (name === GROUP_PACKAGE && typeof version === "string") return { configPath, config, joined, version };
+    if (name === GROUP_PACKAGE && typeof version === "string") return { configPath, config, joined, version, manifest: (manifest ?? {}) as Record<string, unknown>, folder: dirname(path) };
   }
   return undefined;
 }
@@ -303,9 +322,9 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
     const pkgJson = (pkgReadResult.data ?? {}) as Record<string, unknown>;
     pkgJson["name"] = packageName;
     pkgJson["exports"] = {
-      ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
-      "./module": { types: "./dist/module.d.ts", import: "./dist/module.js" },
-      "./register": { types: "./dist/register.d.ts", import: "./dist/register.js" },
+      ".": { types: "./dist/index.d.ts", import: "./dist/index.js", default: "./dist/index.js" },
+      "./module": { types: "./dist/module.d.ts", import: "./dist/module.js", default: "./dist/module.js" },
+      "./register": { types: "./dist/register.d.ts", import: "./dist/register.js", default: "./dist/register.js" },
     };
     // Only the register entry has a side effect, so a bundler can drop the rest
     pkgJson["sideEffects"] = ["./dist/register.js"];
@@ -323,6 +342,16 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
     if (group !== undefined) {
       pkgJson["version"] = group.version;
       operations.push(`Setting the version to ${group.version}, the version of the fixed group of ${GROUP_PACKAGE}`);
+      // The package check and the conventions refuse a public package with no license, repository, homepage or author.
+      Object.assign(pkgJson, publishFieldsOf(group.manifest, `packages/${input.name}`));
+      operations.push(`Copying the publish fields of ${GROUP_PACKAGE}`);
+      const licensePath = join(group.folder, "LICENSE");
+      const { exists: hasLicense } = await ctx.client.call<{ path: string }, { exists: boolean }>(["fs", "exists"], { path: licensePath });
+      if (hasLicense) {
+        const { content } = await ctx.client.call<{ path: string }, { content: string }>(["fs", "read"], { path: licensePath });
+        await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(["fs", "write"], { path: join(packagePath, "LICENSE"), content });
+        created.push(join(packagePath, "LICENSE"));
+      }
     }
     await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
       ["fs", "write"],
