@@ -1,5 +1,12 @@
 # @procedures/dag
 
+## 0.70.8
+
+### Patch Changes
+
+- @procedures/client@0.70.8
+  - @procedures/compiler@0.70.8
+
 ## 0.70.7
 
 ### Patch Changes
