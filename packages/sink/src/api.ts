@@ -3,7 +3,8 @@
  * sends a request. The caller gives the fetch, so a test needs no network.
  *
  * The sink answers a good query with 200 and the JSON of the answer. It answers bad parameters with 400 and the
- * body `{ "problems": [...] }`.
+ * body `{ "problems": [...] }`. A LogQL query with an error also gets 400, with the `position` of the error in the
+ * query.
  */
 
 import * as z from "zod";
@@ -21,6 +22,10 @@ import {
   type SinkNamesOutput,
   type SinkTracesOutput,
   TRACE_ID_INPUT,
+  MAX_LOGQL_POINTS,
+  MAX_LOGQL_QUERY,
+  SinkLogqlOutputSchema,
+  type SinkLogqlOutput,
   BudgetViewSchema,
   LinkViewSchema,
   PointViewSchema,
@@ -58,13 +63,14 @@ export const SINK_ROUTES = {
   links: "/api/links",
   traces: "/api/traces",
   names: "/api/names",
+  logql: "/api/logql",
 } as const;
 
 /** The name of a query route */
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql"];
 
 const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
@@ -86,6 +92,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   links: [],
   traces: [...WINDOW_PARAMS, "name", "minMs", "status"],
   names: [...WINDOW_PARAMS, "of"],
+  logql: [...WINDOW_PARAMS, "query", "step"],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
@@ -118,6 +125,7 @@ export type SinkQuery =
       readonly status?: number | undefined;
     }
   | { readonly route: "names"; readonly window?: SinkWindow | undefined; readonly of: NameSignal }
+  | { readonly route: "logql"; readonly window?: SinkWindow | undefined; readonly query: string; readonly step?: number | undefined }
   | { readonly route: SinkPlainRoute };
 
 /** One request to the sink. Its fields fit the `init` of `fetch`. */
@@ -141,6 +149,7 @@ export interface SinkAnswers {
   readonly links: SinkLinksOutput;
   readonly traces: SinkTracesOutput;
   readonly names: SinkNamesOutput;
+  readonly logql: SinkLogqlOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -154,14 +163,19 @@ export class SinkInputError extends Error {
   }
 }
 
-/** The extractor throws this error when the sink refuses a query with 400 and its problems. */
+/**
+ * The extractor throws this error when the sink refuses a query with 400 and its problems. For a LogQL query with an
+ * error, `position` is the index of the first character of the error in the query, from 0.
+ */
 export class SinkQueryError extends Error {
   override readonly name = "SinkQueryError";
   readonly problems: readonly string[];
+  readonly position: number | undefined;
 
-  constructor(path: string, problems: readonly string[]) {
+  constructor(path: string, problems: readonly string[], position?: number | undefined) {
     super(`The sink refused the query ${path}: ${problems.join(". ")}`);
     this.problems = problems;
+    this.position = position;
   }
 }
 
@@ -209,6 +223,23 @@ function paramProblems(query: SinkQuery): string[] {
     if (query.status !== undefined && ![0, 1, 2].includes(query.status)) problems.push("status must be a status code of OTLP: 0, 1 or 2");
   }
   if (query.route === "names" && !(NAME_SIGNALS as readonly string[]).includes(query.of)) problems.push(`of must be one of ${NAME_SIGNALS.join(", ")}`);
+  if (query.route === "logql") problems.push(...logqlProblems(query.query, query.step, query.window ?? {}));
+  return problems;
+}
+
+/**
+ * This function gives the problems of the query and the step of a LogQL query, with the rules of the sink. The sink
+ * also counts the points of a window with no end. This function counts them only for a window with `since` and `until`.
+ */
+function logqlProblems(query: string, step: number | undefined, window: SinkWindow): string[] {
+  const problems: string[] = [];
+  if (query.trim() === "" || query.length > MAX_LOGQL_QUERY) problems.push(`query must be a LogQL query of 1 to ${MAX_LOGQL_QUERY} characters`);
+  if (step === undefined) return problems;
+  if (!(Number.isSafeInteger(step) && step >= 1)) {
+    problems.push("step must be a whole number of milliseconds from 1");
+  } else if (window.since !== undefined && window.until !== undefined && window.until > window.since) {
+    if (Math.floor((window.until - window.since) / step) + 1 > MAX_LOGQL_POINTS) problems.push(`step must give at most ${MAX_LOGQL_POINTS} points in the window`);
+  }
   return problems;
 }
 
@@ -237,7 +268,8 @@ function baseOf(baseUrl: string): string {
 
 /**
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
- * trace id, the name, the key, the severity or the base URL. The default base URL is `DEFAULT_SINK_URL`.
+ * trace id, the name, the key, the severity or the base URL. It also examines the LogQL query and the step. The
+ * default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -260,6 +292,8 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "traces" && query.minMs !== undefined) params.set("minMs", String(query.minMs));
     if (query.route === "traces" && query.status !== undefined) params.set("status", String(query.status));
     if (query.route === "names") params.set("of", query.of);
+    if (query.route === "logql") params.set("query", query.query);
+    if (query.route === "logql" && query.step !== undefined) params.set("step", String(query.step));
   }
   const search = params.toString();
   return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
@@ -268,7 +302,7 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
 const spans = z.array(SpanViewSchema);
 const services = z.array(ServiceViewSchema);
 const logs = z.array(LogViewSchema);
-const problemsBody = z.object({ problems: z.array(z.string()).min(1) });
+const problemsBody = z.object({ problems: z.array(z.string()).min(1), position: z.number().int().min(0).optional() });
 
 /** The reader of the body of each route: the body of the sink to the output of the procedure */
 const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } = {
@@ -285,6 +319,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   links: (body) => ({ links: z.array(LinkViewSchema).parse(body) }),
   traces: (body) => ({ traces: z.array(TraceViewSchema).parse(body) }),
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
+  logql: (body) => SinkLogqlOutputSchema.parse(body),
 };
 
 /** This function gives the first characters of a body for a message. */
@@ -306,7 +341,7 @@ function parseJson(text: string): unknown {
  * This function reads the answer of the sink to a query of one route: its HTTP status and its body text.
  *
  * - A 200 with a body of the known shape gives the output of the procedure.
- * - A 400 with problems throws a `SinkQueryError` with the problems of the sink.
+ * - A 400 with problems throws a `SinkQueryError` with the problems of the sink, and the position of a LogQL problem.
  * - Another status, or a body of an unknown shape, throws a `SinkAnswerError`.
  */
 export function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R] {
@@ -314,7 +349,7 @@ export function readSinkAnswer<R extends SinkRoute>(route: R, status: number, te
   const body = parseJson(text);
   if (status === 400) {
     const refused = problemsBody.safeParse(body);
-    if (refused.success) throw new SinkQueryError(path, refused.data.problems);
+    if (refused.success) throw new SinkQueryError(path, refused.data.problems, refused.data.position);
   }
   if (status !== 200) {
     const hint = status === 404 ? " The sink has no such route: it is an older sink, or another server is on the port." : "";

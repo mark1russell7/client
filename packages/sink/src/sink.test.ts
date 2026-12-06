@@ -34,6 +34,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/links",
   "GET /api/traces",
   "GET /api/names",
+  "GET /api/logql",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -116,6 +117,17 @@ const linkRow = { from: "traces", to: "profiles", key: "span id on sample", prec
 
 const traceRow = { traceId: TRACE, service: "shop", name: "POST /checkout", startMs: 1_764_000_000_000, durationMs: 900, spans: 2, failed: 0, services: ["payments", "shop"] };
 const nameRow = { name: "charge", count: 3, lastMs: 1_764_000_000_100, services: ["payments"] };
+const logqlLogs = { kind: "logs", records: [log] };
+const logqlSeries = {
+  kind: "series",
+  stepMs: 60_000,
+  series: [
+    { labels: { service: "shop" }, points: [{ timeMs: 1_764_000_000_000, value: 2 }, { timeMs: 1_764_000_060_000, value: 0 }] },
+    { labels: { service: "payments" }, points: [{ timeMs: 1_764_000_000_000, value: 0.5 }] },
+  ],
+  truncated: true,
+};
+const LOGQL = '{service="shop"} |= "declined"';
 
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
@@ -132,6 +144,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   links: [linkRow],
   traces: [traceRow],
   names: [nameRow],
+  logql: logqlLogs,
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
@@ -144,6 +157,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "logs") return { route, window, severity: 9, text: "card declined" };
   if (route === "traces") return { route, window, name: "POST *", minMs: 250, status: 2 };
   if (route === "names") return { route, window, of: "spans" };
+  if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   return { route, window };
 }
 
@@ -166,6 +180,10 @@ describe("sinkRequest", () => {
     expect(sinkRequest({ route: "traces", name: "GET *", minMs: 0.5, status: 0 }).url).toBe("http://127.0.0.1:4328/api/traces?name=GET+*&minMs=0.5&status=0");
     expect(sinkRequest({ route: "traces" }).url).toBe("http://127.0.0.1:4328/api/traces");
     expect(sinkRequest({ route: "names", window: { limit: 1000 }, of: "metrics" }).url).toBe("http://127.0.0.1:4328/api/names?limit=1000&of=metrics");
+    expect(sinkRequest({ route: "logql", query: LOGQL }).url).toBe("http://127.0.0.1:4328/api/logql?query=%7Bservice%3D%22shop%22%7D+%7C%3D+%22declined%22");
+    expect(sinkRequest({ route: "logql", window: { since: 0, until: 999_000 }, query: "sum(rate({service=~\".+\"}[5m]))", step: 1000 }).url).toBe(
+      "http://127.0.0.1:4328/api/logql?since=0&until=999000&query=sum%28rate%28%7Bservice%3D%7E%22.%2B%22%7D%5B5m%5D%29%29&step=1000",
+    );
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
   });
@@ -202,6 +220,14 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "traces", minMs: Number.NaN })).toThrow(SinkInputError);
     expect(() => sinkRequest({ route: "traces", status: 3 })).toThrow(/status must be a status code of OTLP/);
     expect(() => sinkRequest({ route: "names", of: "profiles" as "spans" })).toThrow(/of must be one of metrics, spans, events/);
+    expect(() => sinkRequest({ route: "logql", query: "" })).toThrow(/query must be a LogQL query of 1 to 4096 characters/);
+    expect(() => sinkRequest({ route: "logql", query: "  " })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "logql", query: "x".repeat(4097) })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "logql", query: "x".repeat(4096) })).not.toThrow();
+    expect(() => sinkRequest({ route: "logql", query: LOGQL, step: 0 })).toThrow(/step must be a whole number of milliseconds from 1/);
+    expect(() => sinkRequest({ route: "logql", query: LOGQL, step: 1.5 })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "logql", window: { since: 0, until: 1_000_000 }, query: LOGQL, step: 1000 })).toThrow(/step must give at most 1000 points/);
+    expect(() => sinkRequest({ route: "logql", window: { since: 0, until: 999_999 }, query: LOGQL, step: 1000 })).not.toThrow();
     expect(() => sinkRequest({ route: "stats" }, "not a url")).toThrow(/is not a URL/);
     expect(() => sinkRequest({ route: "stats" }, "ftp://127.0.0.1:4328")).toThrow(/http: or https:/);
     expect(() => sinkRequest({ route: "stats" }, "http://127.0.0.1:4328/?x=1")).toThrow(/no query/);
@@ -237,6 +263,34 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("links", 200, JSON.stringify(BODIES.links))).toEqual({ links: [linkRow] });
     expect(readSinkAnswer("traces", 200, JSON.stringify(BODIES.traces))).toEqual({ traces: [traceRow] });
     expect(readSinkAnswer("names", 200, JSON.stringify(BODIES.names))).toEqual({ names: [nameRow] });
+    expect(readSinkAnswer("logql", 200, JSON.stringify(BODIES.logql))).toEqual(logqlLogs);
+  });
+
+  it("reads the two kinds of answer of a LogQL query, and refuses an unknown kind", () => {
+    const logs = readSinkAnswer("logql", 200, JSON.stringify(logqlLogs));
+    expect(logs.kind === "logs" && logs.records).toEqual([log]);
+    const series = readSinkAnswer("logql", 200, JSON.stringify(logqlSeries));
+    expect(series).toEqual(logqlSeries);
+    expect(series.kind === "series" && series.series[0]?.labels).toEqual({ service: "shop" });
+    expect(() => readSinkAnswer("logql", 200, JSON.stringify({ kind: "table", rows: [] }))).toThrow(/unknown shape/);
+    expect(() => readSinkAnswer("logql", 200, JSON.stringify([log]))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("logql", 200, JSON.stringify({ ...logqlSeries, truncated: undefined }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("logql", 200, JSON.stringify({ ...logqlSeries, series: [{ labels: { service: 1 }, points: [] }] }))).toThrow(SinkAnswerError);
+  });
+
+  it("throws the problems and the position of a LogQL query that the sink refuses", () => {
+    const body = JSON.stringify({ problems: ["the selector must have a matcher (at position 1)"], position: 1 });
+    let caught: unknown;
+    try {
+      readSinkAnswer("logql", 400, body);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SinkQueryError);
+    expect((caught as SinkQueryError).problems).toEqual(["the selector must have a matcher (at position 1)"]);
+    expect((caught as SinkQueryError).position).toBe(1);
+    expect((caught as SinkQueryError).message).toMatch(/GET \/api\/logql: the selector must have a matcher \(at position 1\)/);
+    expect(() => readSinkAnswer("logql", 400, JSON.stringify({ problems: ["x"], position: -1 }))).toThrow(SinkAnswerError);
   });
 
   it("keeps the event name of a record, and reads a record of an older sink with no event name", () => {
@@ -263,6 +317,7 @@ describe("readSinkAnswer", () => {
     expect(caught).toBeInstanceOf(SinkQueryError);
     expect((caught as SinkQueryError).problems).toHaveLength(2);
     expect((caught as SinkQueryError).message).toMatch(/GET \/api\/slowest: since must be a time/);
+    expect((caught as SinkQueryError).position).toBeUndefined();
   });
 
   it("throws for another status, a body that is not JSON and a body of an unknown shape", () => {
@@ -320,6 +375,7 @@ describe("the procedures", () => {
     expect(await call(["sink", "traces"], { service: "payments", name: "char*", minMs: 700, status: 0 })).toEqual({ traces: [traceRow] });
     expect(await call(["sink", "names"], { of: "events", limit: 1000 })).toEqual({ names: [nameRow] });
     expect(await call(["sink", "logs"], { text: "declined" })).toEqual({ logs: [event, log] });
+    expect(await call(["sink", "logql"], { query: LOGQL, since: 0, until: 600_000, step: 60_000 })).toEqual(logqlLogs);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -335,6 +391,7 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/traces?service=payments&name=char*&minMs=700&status=0",
       "http://127.0.0.1:4328/api/names?limit=1000&of=events",
       "http://127.0.0.1:4328/api/logs?text=declined",
+      "http://127.0.0.1:4328/api/logql?since=0&until=600000&query=%7Bservice%3D%22shop%22%7D+%7C%3D+%22declined%22&step=60000",
     ]);
   });
 
@@ -343,12 +400,21 @@ describe("the procedures", () => {
     const call = caller(fetch);
     await expect(call(["sink", "trace"], { id: "not-a-trace" })).rejects.toThrow(/32 hex digits/);
     await expect(call(["sink", "slowest"], { limit: 5000 })).rejects.toThrow();
+    await expect(call(["sink", "logql"], { query: "" })).rejects.toThrow();
+    await expect(call(["sink", "logql"], { query: " " })).rejects.toThrow();
+    await expect(call(["sink", "logql"], { query: LOGQL, step: 0 })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("gives the problems of the sink, and a clear error when the sink does not answer", async () => {
     const refused = caller(async () => ({ status: 400, text: async () => JSON.stringify({ problems: ["limit must be a whole number from 1 to 1000"] }) }));
     await expect(refused(["sink", "services"], {})).rejects.toThrow(/refused the query GET \/api\/services/);
+    const badQuery = caller(async () => ({ status: 400, text: async () => JSON.stringify({ problems: ["unknown function (at position 4)"], position: 4 }) }));
+    await expect(badQuery(["sink", "logql"], { query: "sum(nope({a=\"b\"}))" })).rejects.toMatchObject({
+      name: "SinkQueryError",
+      problems: ["unknown function (at position 4)"],
+      position: 4,
+    });
     const down = caller(async () => {
       throw new TypeError("fetch failed");
     });
