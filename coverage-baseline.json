@@ -418,5 +418,11 @@
     "statements": 100,
     "functions": 100,
     "branches": 100
+  },
+  "@procedures/rtc": {
+    "lines": 96.3,
+    "statements": 91.5,
+    "functions": 94.4,
+    "branches": 84.5
   }
 }
