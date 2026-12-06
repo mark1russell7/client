@@ -8,19 +8,23 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./module": {
       "types": "./dist/module.d.ts",
-      "import": "./dist/module.js"
+      "import": "./dist/module.js",
+      "default": "./dist/module.js"
     },
     "./relay": {
       "types": "./dist/relay.d.ts",
-      "import": "./dist/relay.js"
+      "import": "./dist/relay.js",
+      "default": "./dist/relay.js"
     },
     "./browser": {
       "types": "./dist/browser.d.ts",
-      "import": "./dist/browser.js"
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
     }
   },
   "files": [
@@ -57,5 +61,28 @@
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   },
-  "description": "Real-time calls in the browser: the signal model, perfect negotiation, a relay with a long poll and an RTCPeerConnection mesh"
+  "description": "Real-time calls in the browser: the signal model, perfect negotiation, a relay with a long poll and an RTCPeerConnection mesh",
+  "keywords": [
+    "webrtc",
+    "call",
+    "perfect-negotiation",
+    "signaling",
+    "relay",
+    "procedures"
+  ],
+  "homepage": "https://mark1russell7.github.io/client/",
+  "bugs": {
+    "url": "https://github.com/mark1russell7/client/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mark1russell7/client.git",
+    "directory": "packages/rtc"
+  },
+  "license": "MIT",
+  "author": "Mark Russell (https://github.com/mark1russell7)",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }
