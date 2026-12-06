@@ -33,6 +33,7 @@ import { docModuleName, readDocs, type DocsData } from "./docs-data.ts";
 import { fillMeasured, joinStamps, readMeasured, stampOfPage, type MeasuredStampRun } from "./measured.ts";
 import { countTests, npmVersion } from "./site-metrics.ts";
 import type { JsonSchema, LoadFailure, PackageInfo, ProcedureInfo, StatusData } from "../src/data/index.ts";
+import { hostOf, manifestProblems, repositoryManifest } from "../src/lib/procedures-manifest.ts";
 
 /** The fields of a `package.json` that this script reads. */
 interface Manifest {
@@ -224,9 +225,12 @@ const coreFields = readCoreFields(PACKAGES);
 // The Composer's runtime (src/lib/runtime.ts) has the core procedures and procedure.define/get/list/delete
 const browserKeys = new Set([...client.allCoreProcedures, ...client.metaProcedures].map((proc) => keyOf(proc)));
 const all = new Map<string, ProcedureInfo>();
+// The procedure of each key, for the manifest of all the procedures (see Output)
+const procedureOf = new Map<string, Client.AnyProcedure>();
 for (const proc of [...registry.getAll(), ...client.allCoreProcedures]) {
   const key = keyOf(proc);
   if (all.has(key)) continue;
+  procedureOf.set(key, proc);
   all.set(key, {
     key,
     path: proc.path,
@@ -400,6 +404,21 @@ const PUBLIC_DATA = join(SITE, "public", "data");
 mkdirSync(PUBLIC_DATA, { recursive: true });
 writeFileSync(join(PUBLIC_DATA, "status.json"), JSON.stringify(board, null, 2) + "\n");
 writeFileSync(join(PUBLIC_DATA, "releases.json"), JSON.stringify(releases.releases, null, 2) + "\n");
+// The manifest of all the procedures (src/lib/procedures-manifest.ts), at <base>data/procedures.manifest.json: the
+// format procedures.manifest/1 with the schemas, and the package and the host of each procedure. A workflow builder
+// lists each procedure from it. The gate: one entry for each procedure that the registry and the core have.
+const manifest = repositoryManifest(
+  procedures.map((info) => {
+    const name = byDir.get(info.package)?.name ?? info.package;
+    // The spread makes an object type: the interface ProcedureEntry has no index signature, so it is not a record.
+    return { entry: { ...client.describeProcedureEntry(procedureOf.get(info.key)!) }, package: name, host: hostOf(name, info.cli, info.package === "client") };
+  }),
+  { format: client.MANIFEST_FORMAT, hashOf: client.hashOf, commit },
+);
+const registryCount = new Set([...registry.getAll(), ...client.allCoreProcedures].map((proc) => keyOf(proc))).size;
+const manifestGate = manifestProblems(manifest, registryCount);
+if (manifestGate.length > 0) fail(`the manifest of the procedures is not whole: ${manifestGate.join(" ")}`);
+writeFileSync(join(PUBLIC_DATA, "procedures.manifest.json"), JSON.stringify(manifest) + "\n");
 // The data stamps of the measured pages: the fixed studies of data-stamps.json, and a stamp for each page
 // with measured numbers. The Pages gate reads this file (data/data-stamps.json of the built site).
 try {
