@@ -111,6 +111,7 @@ export function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>)
       out.set(key, null);
       continue;
     }
+    // path-check: the alias is the GraphQL selection r<i>.p<j>, not a procedure path.
     const [r, p] = alias.split(".") as [string, string];
     const item = data[r]?.[p];
     const state = item && typeof item === "object" ? (item as { state?: unknown }).state : undefined;
@@ -131,6 +132,7 @@ export function fileStatesOf(answer: unknown, keys: ReadonlyMap<string, string>)
       out.set(key, null);
       continue;
     }
+    // path-check: the alias is the GraphQL selection r<i>.f<j>, not a procedure path.
     const [r, f] = alias.split(".") as [string, string];
     out.set(key, data[r]?.[f] != null);
   }
