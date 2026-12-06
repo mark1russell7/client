@@ -37,6 +37,7 @@ export {
 } from "./client/index.js";
 export type {
   Transport,
+  ServerAddress,
   Method,
   Metadata,
   Message,

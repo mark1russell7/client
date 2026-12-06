@@ -12,7 +12,7 @@ import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
 import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "../tracing/traceparent.js";
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Span } from "@opentelemetry/api";
-import { endApiSpan, remoteParent, startApiSpan } from "../tracing/otel.js";
+import { endApiSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
 
 // =============================================================================
 // Timeout
@@ -216,7 +216,9 @@ export function tracingInterceptor(options: TracingInterceptorOptions): Intercep
     // span of the parent invocation, else the span of the traceparent of the call.
     const parentApi = invocation.parent ? apiOpen.get(invocation.parent.id) : undefined;
     const apiParent = parentApi !== undefined ? trace.setSpan(otelContext.active(), parentApi) : remoteParent(invocation.metadata);
-    const apiSpan = options.apiSpans === false ? undefined : startApiSpan(key, invocation.parent ? SpanKind.INTERNAL : SpanKind.SERVER, apiParent);
+    // The span has the attributes of the RPC semantic conventions: the system and the method
+    const apiSpan =
+      options.apiSpans === false ? undefined : startApiSpan(key, invocation.parent ? SpanKind.INTERNAL : SpanKind.SERVER, apiParent, rpcAttributes(key));
     const apiParentSpan = apiSpan === undefined ? undefined : trace.getSpanContext(apiParent);
     // With no SDK: a call of a host continues the trace of its caller (W3C traceparent, roadmap R16)
     const remote = parent || apiSpan ? undefined : parseTraceparent(invocation.metadata[TRACEPARENT_METADATA_KEY]);

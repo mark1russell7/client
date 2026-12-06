@@ -120,6 +120,7 @@ export type { CallOptions, ClientContextInput, MiddlewareContextFields, SchemaOv
 // Core Types
 export type {
   Transport,
+  ServerAddress,
   Method,
   Metadata,
   Message,
