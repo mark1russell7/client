@@ -1,5 +1,15 @@
 # @procedures/gh
 
+## 0.70.7
+
+### Patch Changes
+
+- 6a885f2: The new entry `@procedures/gh/states` reads the states of many pull requests and files with one GraphQL query. It has pure query builders and readers of the answers: `pullStatesQuery`, `pullStatesOf`, `fileStatesQuery` and `fileStatesOf`. It also has the compare path of a commit and the readers of its status: `commitComparePath`, `commitPlaceOf` and `commitPlaceOfRefusal`. `inBatches` splits a list for one query each. A patch, as the rule for 0.x gives for a new feature.
+- @procedures/client@0.70.7
+  - @procedures/fs@0.70.7
+  - @procedures/shell@0.70.7
+  - @procedures/http@0.70.7
+
 ## 0.70.6
 
 ### Patch Changes
