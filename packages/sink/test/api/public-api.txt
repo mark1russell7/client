@@ -23,6 +23,8 @@ LogqlSeries: dist/types.d.ts#LogqlSeries
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
 MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
 MAX_LOGQL_QUERY: dist/types.d.ts#MAX_LOGQL_QUERY
+MAX_PROMQL_POINTS: dist/types.d.ts#MAX_PROMQL_POINTS
+MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
 MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
 MetricReading: dist/types.d.ts#MetricReading
@@ -89,6 +91,10 @@ SinkPointsInputSchema: dist/types.d.ts#SinkPointsInputSchema
 SinkPointsOutput: dist/types.d.ts#SinkPointsOutput
 SinkPointsOutputSchema: dist/types.d.ts#SinkPointsOutputSchema
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+SinkPromqlInput: dist/types.d.ts#SinkPromqlInput
+SinkPromqlInputSchema: dist/types.d.ts#SinkPromqlInputSchema
+SinkPromqlOutput: dist/types.d.ts#SinkPromqlOutput
+SinkPromqlOutputSchema: dist/types.d.ts#SinkPromqlOutputSchema
 SinkQuery: dist/api.d.ts#SinkQuery
 SinkQueryError: dist/api.d.ts#SinkQueryError
 SinkRequest: dist/api.d.ts#SinkRequest
@@ -139,6 +145,7 @@ sinkMetrics: dist/procedures/sink/metrics.d.ts#sinkMetrics
 sinkModule: dist/module.d.ts#sinkModule
 sinkNames: dist/procedures/sink/names.d.ts#sinkNames
 sinkPoints: dist/procedures/sink/points.d.ts#sinkPoints
+sinkPromql: dist/procedures/sink/promql.d.ts#sinkPromql
 sinkRequest: dist/api.d.ts#sinkRequest
 sinkServices: dist/procedures/sink/services.d.ts#sinkServices
 sinkSlo: dist/procedures/sink/slo.d.ts#sinkSlo
@@ -191,6 +198,7 @@ export declare const SINK_ROUTES: {
     readonly traces: "/api/traces";
     readonly names: "/api/names";
     readonly logql: "/api/logql";
+    readonly promql: "/api/promql";
 };
 
 ### dist/api.d.ts#SINK_ROUTE_NAMES
@@ -219,6 +227,7 @@ export interface SinkAnswers {
     readonly traces: SinkTracesOutput;
     readonly names: SinkNamesOutput;
     readonly logql: SinkLogqlOutput;
+    readonly promql: SinkPromqlOutput;
 }
 
 ### dist/api.d.ts#SinkInputError
@@ -267,6 +276,12 @@ export type SinkQuery = {
     readonly window?: SinkWindow | undefined;
     readonly query: string;
     readonly step?: number | undefined;
+} | {
+    readonly route: "promql";
+    readonly window?: SinkWindow | undefined;
+    readonly query: string;
+    readonly step?: number | undefined;
+    readonly time?: number | undefined;
 } | {
     readonly route: SinkPlainRoute;
 };
@@ -387,6 +402,9 @@ export declare function sinkNames(input: SinkNamesInput, context: SinkContext): 
 ### dist/procedures/sink/points.d.ts#sinkPoints
 export declare function sinkPoints(input: SinkPointsInput, context: SinkContext): Promise<SinkPointsOutput>;
 
+### dist/procedures/sink/promql.d.ts#sinkPromql
+export declare function sinkPromql(input: SinkPromqlInput, context: SinkContext): Promise<SinkPromqlOutput>;
+
 ### dist/procedures/sink/services.d.ts#sinkServices
 export declare function sinkServices(input: SinkServicesInput, context: SinkContext): Promise<SinkServicesOutput>;
 
@@ -501,6 +519,12 @@ export declare const MAX_LOGQL_POINTS = 1000;
 
 ### dist/types.d.ts#MAX_LOGQL_QUERY
 export declare const MAX_LOGQL_QUERY = 4096;
+
+### dist/types.d.ts#MAX_PROMQL_POINTS
+export declare const MAX_PROMQL_POINTS = 1000;
+
+### dist/types.d.ts#MAX_PROMQL_QUERY
+export declare const MAX_PROMQL_QUERY = 4096;
 
 ### dist/types.d.ts#MAX_TEXT
 export declare const MAX_TEXT = 200;
@@ -727,6 +751,22 @@ export interface SinkPointsOutput {
 
 ### dist/types.d.ts#SinkPointsOutputSchema
 export declare const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput>;
+
+### dist/types.d.ts#SinkPromqlInput
+export interface SinkPromqlInput extends SinkWindowInput {
+    readonly query: string;
+    readonly step?: number | undefined;
+    readonly time?: number | undefined;
+}
+
+### dist/types.d.ts#SinkPromqlInputSchema
+export declare const SinkPromqlInputSchema: z.ZodType<SinkPromqlInput, Given<SinkPromqlInput>>;
+
+### dist/types.d.ts#SinkPromqlOutput
+export type SinkPromqlOutput = LogqlSeries;
+
+### dist/types.d.ts#SinkPromqlOutputSchema
+export declare const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput>;
 
 ### dist/types.d.ts#SinkServicesInput
 export type SinkServicesInput = SinkWindowInput;

@@ -24,6 +24,7 @@ import { sinkLogs } from "./procedures/sink/logs.js";
 import { sinkMetrics } from "./procedures/sink/metrics.js";
 import { sinkNames } from "./procedures/sink/names.js";
 import { sinkPoints } from "./procedures/sink/points.js";
+import { sinkPromql } from "./procedures/sink/promql.js";
 import { sinkServices } from "./procedures/sink/services.js";
 import { sinkSlo } from "./procedures/sink/slo.js";
 import { sinkSlowest } from "./procedures/sink/slowest.js";
@@ -39,6 +40,8 @@ import {
   SinkPointsOutputSchema,
   SinkLogqlInputSchema,
   SinkLogqlOutputSchema,
+  SinkPromqlInputSchema,
+  SinkPromqlOutputSchema,
   SinkLogsInputSchema,
   SinkLogsOutputSchema,
   SinkSloInputSchema,
@@ -67,6 +70,8 @@ import {
   type SinkPointsOutput,
   type SinkLogqlInput,
   type SinkLogqlOutput,
+  type SinkPromqlInput,
+  type SinkPromqlOutput,
   type SinkLogsInput,
   type SinkLogsOutput,
   type SinkSloInput,
@@ -283,7 +288,20 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkLogqlInput, ctx?: ProcedureContext): Promise<SinkLogqlOutput> => sinkLogql(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql];
+  const promql = createProcedure()
+    .path(["sink", "promql"])
+    .input(SinkPromqlInputSchema)
+    .output(SinkPromqlOutputSchema)
+    .meta({
+      description:
+        "Query the metric points of a window in the OTLP sink with PromQL: a range query gives series on a step, and an instant query at a time gives one point for each series. The sink supports selectors, rate, irate, increase, sum, avg, min, max, count, histogram_quantile, offset, and operators with a number.",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkPromqlInput, ctx?: ProcedureContext): Promise<SinkPromqlOutput> => sinkPromql(input, context(ctx)))
+    .build();
+
+  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());

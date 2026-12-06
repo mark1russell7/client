@@ -30,6 +30,9 @@ describe("bundle-mcp", () => {
       expect(procedure?.metadata.effects?.writes, key).toEqual([]);
       expect(mcpExclude, key).not.toContain(key);
     }
+    // sink.promql is in the registry, but it is not a tool
+    expect(PROCEDURE_REGISTRY.get(["sink", "promql"])?.handler).toBeDefined();
+    expect(mcpExclude).toContain("sink.promql");
   });
 
   it("exposes the sqlite namespace, not the removed db names or dag", () => {

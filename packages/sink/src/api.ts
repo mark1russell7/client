@@ -3,8 +3,8 @@
  * sends a request. The caller gives the fetch, so a test needs no network.
  *
  * The sink answers a good query with 200 and the JSON of the answer. It answers bad parameters with 400 and the
- * body `{ "problems": [...] }`. A LogQL query with an error also gets 400, with the `position` of the error in the
- * query.
+ * body `{ "problems": [...] }`. A LogQL or PromQL query with an error also gets 400, with the `position` of the error
+ * in the query.
  */
 
 import * as z from "zod";
@@ -26,6 +26,10 @@ import {
   MAX_LOGQL_QUERY,
   SinkLogqlOutputSchema,
   type SinkLogqlOutput,
+  MAX_PROMQL_POINTS,
+  MAX_PROMQL_QUERY,
+  SinkPromqlOutputSchema,
+  type SinkPromqlOutput,
   BudgetViewSchema,
   LinkViewSchema,
   PointViewSchema,
@@ -64,13 +68,14 @@ export const SINK_ROUTES = {
   traces: "/api/traces",
   names: "/api/names",
   logql: "/api/logql",
+  promql: "/api/promql",
 } as const;
 
 /** The name of a query route */
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql"];
 
 const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
@@ -93,6 +98,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   traces: [...WINDOW_PARAMS, "name", "minMs", "status"],
   names: [...WINDOW_PARAMS, "of"],
   logql: [...WINDOW_PARAMS, "query", "step"],
+  promql: [...WINDOW_PARAMS, "query", "step", "time"],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
@@ -126,6 +132,13 @@ export type SinkQuery =
     }
   | { readonly route: "names"; readonly window?: SinkWindow | undefined; readonly of: NameSignal }
   | { readonly route: "logql"; readonly window?: SinkWindow | undefined; readonly query: string; readonly step?: number | undefined }
+  | {
+      readonly route: "promql";
+      readonly window?: SinkWindow | undefined;
+      readonly query: string;
+      readonly step?: number | undefined;
+      readonly time?: number | undefined;
+    }
   | { readonly route: SinkPlainRoute };
 
 /** One request to the sink. Its fields fit the `init` of `fetch`. */
@@ -150,6 +163,7 @@ export interface SinkAnswers {
   readonly traces: SinkTracesOutput;
   readonly names: SinkNamesOutput;
   readonly logql: SinkLogqlOutput;
+  readonly promql: SinkPromqlOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -164,8 +178,8 @@ export class SinkInputError extends Error {
 }
 
 /**
- * The extractor throws this error when the sink refuses a query with 400 and its problems. For a LogQL query with an
- * error, `position` is the index of the first character of the error in the query, from 0.
+ * The extractor throws this error when the sink refuses a query with 400 and its problems. For a LogQL or PromQL query
+ * with an error, `position` is the index of the first character of the error in the query, from 0.
  */
 export class SinkQueryError extends Error {
   override readonly name = "SinkQueryError";
@@ -224,6 +238,7 @@ function paramProblems(query: SinkQuery): string[] {
   }
   if (query.route === "names" && !(NAME_SIGNALS as readonly string[]).includes(query.of)) problems.push(`of must be one of ${NAME_SIGNALS.join(", ")}`);
   if (query.route === "logql") problems.push(...logqlProblems(query.query, query.step, query.window ?? {}));
+  if (query.route === "promql") problems.push(...promqlProblems(query.query, query.step, query.time, query.window ?? {}));
   return problems;
 }
 
@@ -234,13 +249,31 @@ function paramProblems(query: SinkQuery): string[] {
 function logqlProblems(query: string, step: number | undefined, window: SinkWindow): string[] {
   const problems: string[] = [];
   if (query.trim() === "" || query.length > MAX_LOGQL_QUERY) problems.push(`query must be a LogQL query of 1 to ${MAX_LOGQL_QUERY} characters`);
-  if (step === undefined) return problems;
-  if (!(Number.isSafeInteger(step) && step >= 1)) {
-    problems.push("step must be a whole number of milliseconds from 1");
-  } else if (window.since !== undefined && window.until !== undefined && window.until > window.since) {
-    if (Math.floor((window.until - window.since) / step) + 1 > MAX_LOGQL_POINTS) problems.push(`step must give at most ${MAX_LOGQL_POINTS} points in the window`);
+  return [...problems, ...stepProblems(step, window, MAX_LOGQL_POINTS)];
+}
+
+/**
+ * This function gives the problems of the query, the step and the time of a PromQL query, with the rules of the sink.
+ * The sink does not examine the step of an instant query: a query with `time` has one point.
+ */
+function promqlProblems(query: string, step: number | undefined, time: number | undefined, window: SinkWindow): string[] {
+  const problems: string[] = [];
+  if (query.trim() === "" || query.length > MAX_PROMQL_QUERY) problems.push(`query must be a PromQL query of 1 to ${MAX_PROMQL_QUERY} characters`);
+  if (time !== undefined && !(Number.isFinite(time) && time >= 0)) problems.push("time must be a time in milliseconds from 0");
+  return time === undefined ? [...problems, ...stepProblems(step, window, MAX_PROMQL_POINTS)] : problems;
+}
+
+/**
+ * This function gives the problems of the step of a series. The sink also counts the points of a window with no end.
+ * This function counts them only for a window with `since` and `until`.
+ */
+function stepProblems(step: number | undefined, window: SinkWindow, maxPoints: number): string[] {
+  if (step === undefined) return [];
+  if (!(Number.isSafeInteger(step) && step >= 1)) return ["step must be a whole number of milliseconds from 1"];
+  if (window.since !== undefined && window.until !== undefined && window.until > window.since) {
+    if (Math.floor((window.until - window.since) / step) + 1 > maxPoints) return [`step must give at most ${maxPoints} points in the window`];
   }
-  return problems;
+  return [];
 }
 
 const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "links"]);
@@ -268,8 +301,8 @@ function baseOf(baseUrl: string): string {
 
 /**
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
- * trace id, the name, the key, the severity or the base URL. It also examines the LogQL query and the step. The
- * default base URL is `DEFAULT_SINK_URL`.
+ * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
+ * time. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -294,6 +327,9 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "names") params.set("of", query.of);
     if (query.route === "logql") params.set("query", query.query);
     if (query.route === "logql" && query.step !== undefined) params.set("step", String(query.step));
+    if (query.route === "promql") params.set("query", query.query);
+    if (query.route === "promql" && query.step !== undefined) params.set("step", String(query.step));
+    if (query.route === "promql" && query.time !== undefined) params.set("time", String(query.time));
   }
   const search = params.toString();
   return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
@@ -320,6 +356,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   traces: (body) => ({ traces: z.array(TraceViewSchema).parse(body) }),
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
   logql: (body) => SinkLogqlOutputSchema.parse(body),
+  promql: (body) => SinkPromqlOutputSchema.parse(body),
 };
 
 /** This function gives the first characters of a body for a message. */
@@ -341,7 +378,7 @@ function parseJson(text: string): unknown {
  * This function reads the answer of the sink to a query of one route: its HTTP status and its body text.
  *
  * - A 200 with a body of the known shape gives the output of the procedure.
- * - A 400 with problems throws a `SinkQueryError` with the problems of the sink, and the position of a LogQL problem.
+ * - A 400 with problems throws a `SinkQueryError` with the problems of the sink, and the position of a LogQL or PromQL problem.
  * - Another status, or a body of an unknown shape, throws a `SinkAnswerError`.
  */
 export function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R] {

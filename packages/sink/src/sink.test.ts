@@ -35,6 +35,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/traces",
   "GET /api/names",
   "GET /api/logql",
+  "GET /api/promql",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -128,6 +129,16 @@ const logqlSeries = {
   truncated: true,
 };
 const LOGQL = '{service="shop"} |= "declined"';
+const promqlRange = {
+  kind: "series",
+  stepMs: 60_000,
+  series: [
+    { labels: { __name__: "http_server_duration_count", service: "shop" }, points: [{ timeMs: 1_764_000_000_000, value: 1.5 }, { timeMs: 1_764_000_060_000, value: 2 }] },
+  ],
+  truncated: false,
+};
+const promqlInstant = { kind: "series", stepMs: 0, series: [{ labels: { service: "shop" }, points: [{ timeMs: 1_764_000_000_000, value: 0.25 }] }], truncated: false };
+const PROMQL = "sum by (service) (rate(http_server_duration_count[5m]))";
 
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
@@ -145,6 +156,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   traces: [traceRow],
   names: [nameRow],
   logql: logqlLogs,
+  promql: promqlRange,
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
@@ -158,6 +170,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "traces") return { route, window, name: "POST *", minMs: 250, status: 2 };
   if (route === "names") return { route, window, of: "spans" };
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
+  if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
   return { route, window };
 }
 
@@ -184,6 +197,11 @@ describe("sinkRequest", () => {
     expect(sinkRequest({ route: "logql", window: { since: 0, until: 999_000 }, query: "sum(rate({service=~\".+\"}[5m]))", step: 1000 }).url).toBe(
       "http://127.0.0.1:4328/api/logql?since=0&until=999000&query=sum%28rate%28%7Bservice%3D%7E%22.%2B%22%7D%5B5m%5D%29%29&step=1000",
     );
+    expect(sinkRequest({ route: "promql", query: "up" }).url).toBe("http://127.0.0.1:4328/api/promql?query=up");
+    expect(sinkRequest({ route: "promql", window: { since: 0, until: 999_000, service: "shop" }, query: PROMQL, step: 1000 }).url).toBe(
+      "http://127.0.0.1:4328/api/promql?since=0&until=999000&service=shop&query=sum+by+%28service%29+%28rate%28http_server_duration_count%5B5m%5D%29%29&step=1000",
+    );
+    expect(sinkRequest({ route: "promql", query: "up", time: 1_764_000_000_000 }).url).toBe("http://127.0.0.1:4328/api/promql?query=up&time=1764000000000");
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
   });
@@ -228,6 +246,18 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "logql", query: LOGQL, step: 1.5 })).toThrow(SinkInputError);
     expect(() => sinkRequest({ route: "logql", window: { since: 0, until: 1_000_000 }, query: LOGQL, step: 1000 })).toThrow(/step must give at most 1000 points/);
     expect(() => sinkRequest({ route: "logql", window: { since: 0, until: 999_999 }, query: LOGQL, step: 1000 })).not.toThrow();
+    expect(() => sinkRequest({ route: "promql", query: "" })).toThrow(/query must be a PromQL query of 1 to 4096 characters/);
+    expect(() => sinkRequest({ route: "promql", query: "  " })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "promql", query: "x".repeat(4097) })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "promql", query: "x".repeat(4096) })).not.toThrow();
+    expect(() => sinkRequest({ route: "promql", query: PROMQL, step: 0 })).toThrow(/step must be a whole number of milliseconds from 1/);
+    expect(() => sinkRequest({ route: "promql", query: PROMQL, step: 1.5 })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "promql", window: { since: 0, until: 1_000_000 }, query: PROMQL, step: 1000 })).toThrow(/step must give at most 1000 points/);
+    expect(() => sinkRequest({ route: "promql", window: { since: 0, until: 999_999 }, query: PROMQL, step: 1000 })).not.toThrow();
+    expect(() => sinkRequest({ route: "promql", query: PROMQL, time: -1 })).toThrow(/time must be a time in milliseconds from 0/);
+    expect(() => sinkRequest({ route: "promql", query: PROMQL, time: Number.NaN })).toThrow(SinkInputError);
+    // As in the sink, an instant query has one point, so its step is not examined
+    expect(() => sinkRequest({ route: "promql", query: PROMQL, time: 0, step: 0 })).not.toThrow();
     expect(() => sinkRequest({ route: "stats" }, "not a url")).toThrow(/is not a URL/);
     expect(() => sinkRequest({ route: "stats" }, "ftp://127.0.0.1:4328")).toThrow(/http: or https:/);
     expect(() => sinkRequest({ route: "stats" }, "http://127.0.0.1:4328/?x=1")).toThrow(/no query/);
@@ -264,6 +294,28 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("traces", 200, JSON.stringify(BODIES.traces))).toEqual({ traces: [traceRow] });
     expect(readSinkAnswer("names", 200, JSON.stringify(BODIES.names))).toEqual({ names: [nameRow] });
     expect(readSinkAnswer("logql", 200, JSON.stringify(BODIES.logql))).toEqual(logqlLogs);
+    expect(readSinkAnswer("promql", 200, JSON.stringify(BODIES.promql))).toEqual(promqlRange);
+  });
+
+  it("reads the series of a range and an instant PromQL query, and refuses the answer of a log query", () => {
+    expect(readSinkAnswer("promql", 200, JSON.stringify(promqlRange)).series[0]?.labels).toEqual({ __name__: "http_server_duration_count", service: "shop" });
+    expect(readSinkAnswer("promql", 200, JSON.stringify(promqlInstant))).toEqual(promqlInstant);
+    expect(() => readSinkAnswer("promql", 200, JSON.stringify(logqlLogs))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("promql", 200, JSON.stringify({ ...promqlRange, stepMs: undefined }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("promql", 200, JSON.stringify({ ...promqlRange, series: [{ labels: { le: 1 }, points: [] }] }))).toThrow(SinkAnswerError);
+  });
+
+  it("throws the problems and the position of a PromQL query that the sink refuses", () => {
+    const body = JSON.stringify({ problems: ['the sink does not support "topk" (at position 0)'], position: 0 });
+    let caught: unknown;
+    try {
+      readSinkAnswer("promql", 400, body);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SinkQueryError);
+    expect((caught as SinkQueryError).position).toBe(0);
+    expect((caught as SinkQueryError).message).toMatch(/GET \/api\/promql: the sink does not support "topk"/);
   });
 
   it("reads the two kinds of answer of a LogQL query, and refuses an unknown kind", () => {
@@ -376,6 +428,8 @@ describe("the procedures", () => {
     expect(await call(["sink", "names"], { of: "events", limit: 1000 })).toEqual({ names: [nameRow] });
     expect(await call(["sink", "logs"], { text: "declined" })).toEqual({ logs: [event, log] });
     expect(await call(["sink", "logql"], { query: LOGQL, since: 0, until: 600_000, step: 60_000 })).toEqual(logqlLogs);
+    expect(await call(["sink", "promql"], { query: PROMQL, since: 0, until: 600_000, step: 60_000 })).toEqual(promqlRange);
+    expect(await call(["sink", "promql"], { query: "up", time: 600_000, service: "shop" })).toEqual(promqlRange);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -392,6 +446,8 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/names?limit=1000&of=events",
       "http://127.0.0.1:4328/api/logs?text=declined",
       "http://127.0.0.1:4328/api/logql?since=0&until=600000&query=%7Bservice%3D%22shop%22%7D+%7C%3D+%22declined%22&step=60000",
+      "http://127.0.0.1:4328/api/promql?since=0&until=600000&query=sum+by+%28service%29+%28rate%28http_server_duration_count%5B5m%5D%29%29&step=60000",
+      "http://127.0.0.1:4328/api/promql?service=shop&query=up&time=600000",
     ]);
   });
 
@@ -403,6 +459,10 @@ describe("the procedures", () => {
     await expect(call(["sink", "logql"], { query: "" })).rejects.toThrow();
     await expect(call(["sink", "logql"], { query: " " })).rejects.toThrow();
     await expect(call(["sink", "logql"], { query: LOGQL, step: 0 })).rejects.toThrow();
+    await expect(call(["sink", "promql"], { query: "" })).rejects.toThrow();
+    await expect(call(["sink", "promql"], { query: " " })).rejects.toThrow();
+    await expect(call(["sink", "promql"], { query: PROMQL, step: 0 })).rejects.toThrow();
+    await expect(call(["sink", "promql"], { query: PROMQL, time: -1 })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -415,6 +475,7 @@ describe("the procedures", () => {
       problems: ["unknown function (at position 4)"],
       position: 4,
     });
+    await expect(badQuery(["sink", "promql"], { query: "sum(nope(up))" })).rejects.toMatchObject({ name: "SinkQueryError", position: 4 });
     const down = caller(async () => {
       throw new TypeError("fetch failed");
     });

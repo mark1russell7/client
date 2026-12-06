@@ -12,3 +12,4 @@ export { sinkLinks } from "./links.js";
 export { sinkTraces } from "./traces.js";
 export { sinkNames } from "./names.js";
 export { sinkLogql } from "./logql.js";
+export { sinkPromql } from "./promql.js";

@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 71. **Procedures:** 665. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 71. **Procedures:** 666. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -75,7 +75,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/schedule` | `packages/schedule` | A cron for stored programs: schedules as procedures, and a scheduler that a host starts, with an injectable clock and no overlapping runs. | `schedule.*` (4) | `client`, `fs`, `store` |
 | `@procedures/server` | `packages/server` | A standalone procedure server: load procedure packages and serve them over HTTP and WebSocket with a token and an expose list. Its procedures server.start, server.stop and server.status manage the background server of the mark CLI. | `server.*` (3) | `client`, `peer`, `shell` |
 | `@procedures/signaldb` | `packages/signaldb` | SignalDbStorage: a CollectionStorage over the SignalDB collection of an app, so the collection is the local copy of a HybridStorage and the app keeps its reactive queries. | — | `client`, `collections` |
-| `@procedures/sink` | `packages/sink` | The queries of a local OTLP sink as procedures: spans, errors, services, traces, events, metric points, logs, error budgets, the links between the signals and the store. | `sink.*` (14) | `client`, `http` |
+| `@procedures/sink` | `packages/sink` | The queries of a local OTLP sink as procedures: spans, errors, services, traces, events, metric points, logs, error budgets, the links between the signals and the store. | `sink.*` (15) | `client`, `http` |
 | `@procedures/site` | `packages/site` | The website of the client ecosystem: the Composer, the procedure catalog and the architecture map | — | `algebra`, `client`, `optional`, `predicates`, `quantity`, `rational`, `store` |
 | `@procedures/statistics` | `packages/statistics` | The functions of @mark1russell7/rigor-statistics as procedures, made from its types: medians, intervals, tests and fits as typed calls, MCP tools and CLI commands. | `statistics.*` (82) | `@mark1russell7/rigor-statistics` *(general)*, `client`, `compiler` |
 | `@procedures/systems` | `packages/systems` | The timer law of systems for the client: it binds the times of the middleware, the transports and the server to the symbols of the law, and examines the rules of the client. | `systems.*` (1) | `@mark1russell7/service` *(general)*, `client` |
