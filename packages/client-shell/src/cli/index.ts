@@ -7,6 +7,8 @@
  *   read the output.
  * - `CliToolOutput` and `cliToolOutputSchema()` are the shared result and its schema.
  * - `nodeScript()`, `execPathProgram()` and `findInPath()` find the program without a shell.
+ * - `findProgram()`, `requireProgram()` and `programCandidates()` find the program of a local engine from its
+ *   `ProgramSpec`. `ProgramMissingError` tells that the host does not have it.
  *
  * This entry point has no side effects: it registers no procedures.
  */
@@ -21,6 +23,19 @@ export {
   type CliToolOutputFields,
 } from "./output.js";
 export { nodeScript, execPathProgram, findInPath, type CliProgram } from "./program.js";
+export {
+  findProgram,
+  programCandidates,
+  programFilesFolders,
+  programNotFound,
+  requireProgram,
+  ProgramMissingError,
+  HOMEBREW_FOLDERS,
+  type FindProgramOptions,
+  type OtherProgram,
+  type ProgramEnv,
+  type ProgramSpec,
+} from "./search.js";
 export {
   defineCliTool,
   CliToolError,

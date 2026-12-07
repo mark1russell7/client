@@ -76,7 +76,8 @@
       "@procedures/ocr",
       "@procedures/media",
       "@procedures/sink",
-      "@procedures/rtc"
+      "@procedures/rtc",
+      "@procedures/speech"
     ]
   ],
   "linked": [],
