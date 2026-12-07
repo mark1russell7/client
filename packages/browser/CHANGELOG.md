@@ -1,5 +1,14 @@
 # @procedures/browser
 
+## 0.71.0
+
+### Patch Changes
+
+- Updated dependencies [51b59ce]
+- Updated dependencies [9cfa8af]
+  - @procedures/shell@0.71.0
+  - @procedures/http@0.71.0
+
 ## 0.70.11
 
 ### Patch Changes
