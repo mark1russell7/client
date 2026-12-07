@@ -1,5 +1,9 @@
 # @procedures/client
 
+## 0.71.5
+
+No changes in this release.
+
 ## 0.71.4
 
 No changes in this release.
