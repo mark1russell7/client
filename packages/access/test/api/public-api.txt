@@ -35,6 +35,8 @@ type FlowRow: dist/workspaces/checks.d.ts#FlowRow
 type Grant: dist/workspaces/model.d.ts#Grant
 type GrantAccess: dist/workspaces/model.d.ts#GrantAccess
 ID_PATTERN: dist/workspaces/model.d.ts#ID_PATTERN
+type JoinNode: dist/workspaces/joins.d.ts#JoinNode
+type JoinScope: dist/workspaces/joins.d.ts#JoinScope
 type Label: dist/workspaces/labels.d.ts#Label
 type LabelCounts: dist/workspaces/labels.d.ts#LabelCounts
 type LabelOptions: dist/workspaces/labels.d.ts#LabelOptions
@@ -69,6 +71,12 @@ canWriteDoc: dist/workspaces/checks.d.ts#canWriteDoc
 countLabels: dist/workspaces/labels.d.ts#countLabels
 flowPaths: dist/workspaces/checks.d.ts#flowPaths
 flowTable: dist/workspaces/checks.d.ts#flowTable
+isJoin: dist/workspaces/joins.d.ts#isJoin
+joinNotes: dist/workspaces/joins.d.ts#joinNotes
+joinProblems: dist/workspaces/joins.d.ts#joinProblems
+joinScope: dist/workspaces/joins.d.ts#joinScope
+joinSides: dist/workspaces/joins.d.ts#joinSides
+joinTree: dist/workspaces/joins.d.ts#joinTree
 labelOf: dist/workspaces/labels.d.ts#labelOf
 linkView: dist/workspaces/checks.d.ts#linkView
 memberships: dist/workspaces/checks.d.ts#memberships
@@ -318,6 +326,42 @@ export declare function writable(model: WorkspaceModel, person: string | undefin
 ### dist/workspaces/checks.d.ts#writeChoices
 export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;
 
+### dist/workspaces/joins.d.ts#JoinNode
+export interface JoinNode {
+    readonly id: string;
+    readonly parent?: string | undefined;
+    readonly children: readonly string[];
+    readonly sides: readonly string[];
+    readonly read: readonly string[];
+    readonly write: readonly string[];
+    readonly canonical: boolean;
+    readonly full: boolean;
+}
+
+### dist/workspaces/joins.d.ts#JoinScope
+export interface JoinScope {
+    readonly read: readonly string[];
+    readonly write: readonly string[];
+}
+
+### dist/workspaces/joins.d.ts#isJoin
+export declare function isJoin(model: WorkspaceModel, id: string): boolean;
+
+### dist/workspaces/joins.d.ts#joinNotes
+export declare function joinNotes(model: WorkspaceModel): string[];
+
+### dist/workspaces/joins.d.ts#joinProblems
+export declare function joinProblems(model: WorkspaceModel): string[];
+
+### dist/workspaces/joins.d.ts#joinScope
+export declare function joinScope(model: WorkspaceModel, id: string): JoinScope;
+
+### dist/workspaces/joins.d.ts#joinSides
+export declare function joinSides(model: WorkspaceModel, id: string): readonly string[];
+
+### dist/workspaces/joins.d.ts#joinTree
+export declare function joinTree(model: WorkspaceModel): readonly JoinNode[];
+
 ### dist/workspaces/labels.d.ts#Label
 export interface Label {
     readonly workspace: string;
@@ -425,6 +469,7 @@ export interface Workspace {
     readonly budget: Budget;
     readonly responder?: string | undefined;
     readonly everywhere?: boolean | undefined;
+    readonly parent?: string | undefined;
 }
 
 ### dist/workspaces/model.d.ts#WorkspaceModel

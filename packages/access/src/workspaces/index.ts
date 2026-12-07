@@ -11,6 +11,8 @@
 
 export { ACCESS, ID_PATTERN, MEMBER_ROLES, modelProblems, personOf, workspaceById } from "./model.js";
 export type { Budget, Grant, GrantAccess, LabelRule, LabelRules, Member, MemberRole, Person, RulePattern, Workspace, WorkspaceModel } from "./model.js";
+export { isJoin, joinNotes, joinProblems, joinScope, joinSides, joinTree } from "./joins.js";
+export type { JoinNode, JoinScope } from "./joins.js";
 export { countLabels, labelOf, ruleMatches, valueMatches } from "./labels.js";
 export type { Label, LabelCounts, LabelOptions, LabelSource, Subject } from "./labels.js";
 export { canIn, personSubject, ROLE_RIGHTS, WORKSPACE_POLICY, WORKSPACE_PREFIX, WORKSPACE_RIGHTS, workspaceAccess, workspaceLists, workspaceScope, workspaceSubject } from "./policy.js";

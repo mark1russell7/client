@@ -6,10 +6,13 @@
  * - A grant lets one workspace read or write another workspace. Only an automation that runs as a workspace uses a grant.
  *   A grant gives a person no right: thus a member of a join does not read the sides through the grants of the join.
  * - A join is an ordinary workspace whose grants reach each side of the join, two or more. The model has no kind of workspace.
+ * - A workspace can name a parent: a child organizes the work of its parent. The parent gives no right (joins.ts).
  * - The budget share of a workspace is a percent of the weekly usage. The shares of all workspaces add up to 100.
  * - The fallback of the label rules has one member, its owner, and no grant reaches it. Thus a missed rule hides a record.
  * - The module is pure. It names no app, no person and no workspace. The data comes from the caller.
  */
+
+import { joinProblems } from "./joins.js";
 
 /** The kinds of access of a grant. */
 export const ACCESS: readonly ["read", "write"] = ["read", "write"];
@@ -55,6 +58,11 @@ export interface Workspace {
    * A selection keeps only what the person reads, so the flag widens no read.
    */
   readonly everywhere?: boolean | undefined;
+  /**
+   * The parent of a sub-workspace, for example a directional join under the canonical join of its sides (joins.ts).
+   * The parent gives no right: a child reaches only through its own grants, and each of them stays inside the scope of the parent.
+   */
+  readonly parent?: string | undefined;
 }
 
 /** One grant: the workspace `from` can do each access of `access` in the workspace `to`. A chain of grants gives no access. */
@@ -186,6 +194,7 @@ export function modelProblems(model: WorkspaceModel): string[] {
     }
     if (rule.why.trim() === "") problems.push(`${name}: tell why in "why".`);
   });
+  problems.push(...joinProblems(model));
   return problems;
 }
 
