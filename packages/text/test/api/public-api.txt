@@ -1,0 +1,136 @@
+# The public API of @procedures/text
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+TextLoadArgs: dist/types.d.ts#TextLoadArgs
+TextLoadInput: dist/types.d.ts#TextLoadInput
+TextLoadInputSchema: dist/types.d.ts#TextLoadInputSchema
+TextLoadOutput: dist/types.d.ts#TextLoadOutput
+TextLoadOutputSchema: dist/types.d.ts#TextLoadOutputSchema
+TextSearchArgs: dist/types.d.ts#TextSearchArgs
+TextSearchHit: dist/types.d.ts#TextSearchHit
+TextSearchHitSchema: dist/types.d.ts#TextSearchHitSchema
+TextSearchInput: dist/types.d.ts#TextSearchInput
+TextSearchInputSchema: dist/types.d.ts#TextSearchInputSchema
+TextSearchOutput: dist/types.d.ts#TextSearchOutput
+TextSearchOutputSchema: dist/types.d.ts#TextSearchOutputSchema
+TextSource: dist/types.d.ts#TextSource
+TextSourceSchema: dist/types.d.ts#TextSourceSchema
+registerTextProcedures: dist/module.d.ts#registerTextProcedures
+textLoad: dist/procedures/text/load.d.ts#textLoad
+textModule: dist/module.d.ts#textModule
+textSearch: dist/procedures/text/search.d.ts#textSearch
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#textModule
+registerTextProcedures: dist/module.d.ts#registerTextProcedures
+textModule: dist/module.d.ts#textModule
+
+## ./register (dist/register.d.ts): names
+
+registerTextProcedures: dist/module.d.ts#registerTextProcedures
+textModule: dist/module.d.ts#textModule
+
+## Declarations
+
+### dist/module.d.ts#registerTextProcedures
+export declare function registerTextProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#textModule
+export declare const textModule: ProcedureModule;
+
+### dist/procedures/text/load.d.ts#textLoad
+export declare function textLoad(input: TextLoadInput): Promise<TextLoadOutput>;
+
+### dist/procedures/text/search.d.ts#textSearch
+export declare function textSearch(input: TextSearchInput): Promise<TextSearchOutput>;
+
+### dist/types.d.ts#TextLoadArgs
+export interface TextLoadArgs {
+    folder: string;
+    include: string[];
+    ignore: string[];
+    maxFiles: number;
+    maxBytes: number;
+}
+
+### dist/types.d.ts#TextLoadInput
+export interface TextLoadInput {
+    folder: string;
+    include?: string[] | undefined;
+    ignore?: string[] | undefined;
+    maxFiles?: number | undefined;
+    maxBytes?: number | undefined;
+}
+
+### dist/types.d.ts#TextLoadInputSchema
+export declare const TextLoadInputSchema: z.ZodType<TextLoadArgs, TextLoadInput>;
+
+### dist/types.d.ts#TextLoadOutput
+export interface TextLoadOutput {
+    sources: TextSource[];
+    bytes: number;
+}
+
+### dist/types.d.ts#TextLoadOutputSchema
+export declare const TextLoadOutputSchema: z.ZodType<TextLoadOutput>;
+
+### dist/types.d.ts#TextSearchArgs
+export interface TextSearchArgs {
+    query: string;
+    sources: TextSource[];
+    limit: number;
+    maxWords: number;
+    overlapWords: number;
+}
+
+### dist/types.d.ts#TextSearchHit
+export interface TextSearchHit {
+    n: number;
+    id: string;
+    source: string;
+    score: number;
+    text: string;
+    start: number;
+    end: number;
+}
+
+### dist/types.d.ts#TextSearchHitSchema
+export declare const TextSearchHitSchema: z.ZodType<TextSearchHit>;
+
+### dist/types.d.ts#TextSearchInput
+export interface TextSearchInput {
+    query: string;
+    sources: TextSource[];
+    limit?: number | undefined;
+    maxWords?: number | undefined;
+    overlapWords?: number | undefined;
+}
+
+### dist/types.d.ts#TextSearchInputSchema
+export declare const TextSearchInputSchema: z.ZodType<TextSearchArgs, TextSearchInput>;
+
+### dist/types.d.ts#TextSearchOutput
+export interface TextSearchOutput {
+    hits: TextSearchHit[];
+    context: string;
+    passages: number;
+}
+
+### dist/types.d.ts#TextSearchOutputSchema
+export declare const TextSearchOutputSchema: z.ZodType<TextSearchOutput>;
+
+### dist/types.d.ts#TextSource
+export interface TextSource {
+    id: string;
+    text: string;
+    source?: string | undefined;
+}
+
+### dist/types.d.ts#TextSourceSchema
+export declare const TextSourceSchema: z.ZodType<TextSource, TextSource>;

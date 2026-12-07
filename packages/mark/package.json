@@ -146,6 +146,7 @@
     "@procedures/store": "workspace:*",
     "@procedures/systems": "workspace:*",
     "@procedures/tailscale": "workspace:*",
+    "@procedures/text": "workspace:*",
     "@procedures/vite": "workspace:*",
     "@procedures/weather": "workspace:*",
     "@types/express": "^5.0.6",

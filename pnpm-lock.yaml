@@ -2139,6 +2139,9 @@ importers:
       '@procedures/tailscale':
         specifier: workspace:*
         version: link:../tailscale
+      '@procedures/text':
+        specifier: workspace:*
+        version: link:../text
       '@procedures/vite':
         specifier: workspace:*
         version: link:../client-vite
@@ -2864,6 +2867,9 @@ importers:
       '@procedures/tailscale':
         specifier: workspace:*
         version: link:../tailscale
+      '@procedures/text':
+        specifier: workspace:*
+        version: link:../text
       '@procedures/vite':
         specifier: workspace:*
         version: link:../client-vite
@@ -2990,6 +2996,34 @@ importers:
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.1.1
+        version: 2.1.5
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/text:
+    dependencies:
+      '@mark1russell7/files':
+        specifier: ^0.0.13
+        version: 0.0.13
+      '@mark1russell7/text':
+        specifier: ^0.0.36
+        version: 0.0.36
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
         version: 2.1.5
       '@types/node':
         specifier: ^22.0.0
@@ -4688,6 +4722,10 @@ packages:
 
   '@mark1russell7/text@0.0.35':
     resolution: {integrity: sha512-x6vrJCnxFwesvCGyQGyx0V4Wqcv+fJwSPx9578vIBb+BZo6JDJo5zl5vzWWC0O92lWN166DMHG8d5MCQS8x9mw==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.36':
+    resolution: {integrity: sha512-sbIsh2yR80momNH4/fxqo2aY/RuhpanAdxKhSffEABAmtEyM55dJH/CHanL/up/kMFWiZFa+zEZg6zY+DBiI+Q==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.5':
@@ -8737,6 +8775,8 @@ snapshots:
   '@mark1russell7/text@0.0.30': {}
 
   '@mark1russell7/text@0.0.35': {}
+
+  '@mark1russell7/text@0.0.36': {}
 
   '@mark1russell7/text@0.0.5': {}
 

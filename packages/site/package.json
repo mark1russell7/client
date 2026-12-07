@@ -66,6 +66,7 @@
     "@procedures/generators": "workspace:*",
     "@procedures/systems": "workspace:*",
     "@procedures/tailscale": "workspace:*",
+    "@procedures/text": "workspace:*",
     "@procedures/vite": "workspace:*",
     "@procedures/vitest": "workspace:*",
     "@procedures/weather": "workspace:*",
