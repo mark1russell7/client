@@ -1,5 +1,27 @@
 # @procedures/mark
 
+## 0.71.2
+
+### Patch Changes
+
+- @procedures/algebra@0.71.2
+  - @procedures/cli-kit@0.71.2
+  - @procedures/client@0.71.2
+  - @procedures/cli-run@0.71.2
+  - @procedures/fs@0.71.2
+  - @procedures/lib@0.71.2
+  - @procedures/pnpm@0.71.2
+  - @procedures/procedure@0.71.2
+  - @procedures/peer@0.71.2
+  - @procedures/shell@0.71.2
+  - @procedures/vitest@0.71.2
+  - @procedures/mcp-dev-tools@0.71.2
+  - @procedures/optional@0.71.2
+  - @procedures/predicates@0.71.2
+  - @procedures/quantity@0.71.2
+  - @procedures/rational@0.71.2
+  - @procedures/server@0.71.2
+
 ## 0.71.1
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @procedures/algebra
 
+## 0.71.2
+
+### Patch Changes
+
+- @procedures/client@0.71.2
+  - @procedures/compiler@0.71.2
+
 ## 0.71.1
 
 ### Patch Changes
