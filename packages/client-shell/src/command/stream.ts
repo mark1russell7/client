@@ -10,7 +10,8 @@
 import type { Readable } from "node:stream";
 import { createLineSplitter, DEFAULT_MAX_LINE_LENGTH } from "./lines.js";
 import { endCommand, startChild, type SpawnOptions } from "./spawn.js";
-import { unknownEncoding } from "./run.js";
+import { unknownEncoding, withTraceEnv } from "./run.js";
+import { startCommandSpan } from "./trace.js";
 
 /** One item of a stream: an output line, or the exit of the program (the last item). */
 export type CommandStreamItem =
@@ -47,7 +48,8 @@ const DEFAULT_HIGH_WATER_MARK = 1000;
 /**
  * This function runs `command` and yields each line of stdout and stderr, then one exit item.
  * When the reader stops early, or the signal aborts, the process tree is killed. A program that
- * cannot start, or an encoding that `Buffer` does not know, makes the generator throw.
+ * cannot start, or an encoding that `Buffer` does not know, makes the generator throw. With an SDK
+ * of OpenTelemetry, the command is a span (`startCommandSpan`), without the arguments.
  */
 export async function* streamCommand(
   command: string,
@@ -75,7 +77,15 @@ export async function* streamCommand(
     return;
   }
 
-  const child = startChild(command, options, options.input !== undefined ? "pipe" : "ignore");
+  const span = startCommandSpan(command);
+  let child: ReturnType<typeof startChild>;
+  try {
+    child = startChild(command, withTraceEnv(options, span), options.input !== undefined ? "pipe" : "ignore");
+  } catch (error) {
+    span.end({ code: null, startError: error });
+    throw error;
+  }
+  span.started(child.pid);
   let paused = false;
   let timedOut = false;
   let aborted = false;
@@ -130,11 +140,13 @@ export async function* streamCommand(
 
   child.on("error", (error) => {
     if (child.pid === undefined) {
+      span.end({ code: null, startError: error });
       failure = { error };
       notify();
     }
   });
   child.on("close", (code, signal) => {
+    span.end({ code, signal, timedOut, aborted });
     for (const type of ["stdout", "stderr"] as const) {
       for (const line of splitters[type].flush()) push({ type, line });
     }

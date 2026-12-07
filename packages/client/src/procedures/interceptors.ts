@@ -179,10 +179,32 @@ export interface TracingInterceptorOptions {
 
 
 /**
+ * The key of the mark of a tracing interceptor that makes spans of the API. `Symbol.for` gives the
+ * same key in each copy of this package, so a host finds the mark of an interceptor of another copy.
+ */
+const API_SPANS_MARK: unique symbol = Symbol.for("@procedures/client.tracingInterceptor.apiSpans");
+
+/**
+ * This function tells if `interceptor` is a `tracingInterceptor` that makes spans of the API (the
+ * option `apiSpans` is not false). The procedures host of `@procedures/peer` adds its own tracing
+ * interceptor only when the interceptors of its policy have none.
+ */
+export function makesApiSpans(interceptor: Interceptor): boolean {
+  return (interceptor as Interceptor & { readonly [API_SPANS_MARK]?: boolean })[API_SPANS_MARK] === true;
+}
+
+/**
  * This interceptor makes a span for each invocation, with the span of its parent. A host can
  * send the spans to a trace backend, a log or the site's trace view.
  */
 export function tracingInterceptor(options: TracingInterceptorOptions): Interceptor {
+  const interceptor = tracingInterceptorOf(options);
+  if (options.apiSpans !== false) Object.defineProperty(interceptor, API_SPANS_MARK, { value: true });
+  return interceptor;
+}
+
+/** This function makes the interceptor of `tracingInterceptor`, without the mark. */
+function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
   const now = options.now ?? (() => performance.now());
   /** The open spans, by the id of their invocation */
   const open = new Map<number, InvocationSpan>();

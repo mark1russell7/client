@@ -604,6 +604,7 @@ liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
 liveView: dist/events/live-view.d.ts#liveView
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
+makesApiSpans: dist/procedures/interceptors.d.ts#makesApiSpans
 manifestProcedure: dist/procedures/define-procedure.d.ts#manifestProcedure
 mapProcedure: dist/procedures/core/index.d.ts#mapProcedure
 markDataDriven: dist/procedures/ref.d.ts#markDataDriven
@@ -1319,6 +1320,7 @@ liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
 liveView: dist/events/live-view.d.ts#liveView
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
+makesApiSpans: dist/procedures/interceptors.d.ts#makesApiSpans
 manifestProcedure: dist/procedures/define-procedure.d.ts#manifestProcedure
 mapProcedure: dist/procedures/core/index.d.ts#mapProcedure
 markDataDriven: dist/procedures/ref.d.ts#markDataDriven
@@ -5480,6 +5482,9 @@ export interface TracingInterceptorOptions {
     now?: (() => number) | undefined;
     apiSpans?: boolean | undefined;
 }
+
+### dist/procedures/interceptors.d.ts#makesApiSpans
+export declare function makesApiSpans(interceptor: Interceptor): boolean;
 
 ### dist/procedures/interceptors.d.ts#metricsInterceptor
 export declare function metricsInterceptor(options?: {
