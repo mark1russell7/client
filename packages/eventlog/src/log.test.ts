@@ -1,4 +1,5 @@
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
+import { openDatabase } from "@mark1russell7/sqlite";
 import type { Result } from "@mark1russell7/optional";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -46,7 +47,7 @@ afterEach(() => {
 
 /** This function opens a log on a new database in memory, or on a database of the caller. */
 function makeLog(options: Partial<LogOptions> = {}): { log: Log; db: DatabaseSync } {
-  const db = (options.db as DatabaseSync | undefined) ?? new DatabaseSync(":memory:");
+  const db = (options.db as DatabaseSync | undefined) ?? openDatabase(":memory:");
   if (options.db === undefined) open.push(db);
   return { log: openLog({ db, catalog: [ENTRY, NOTE_ENTRY], now: () => NOW, ...options }), db };
 }
@@ -114,7 +115,7 @@ describe("the append of the log", () => {
 
   it("keeps the daily byte budget of each producer, and starts a new budget on the next day", () => {
     let now = NOW;
-    const db = new DatabaseSync(":memory:");
+    const db = openDatabase(":memory:");
     open.push(db);
     const size = new TextEncoder().encode(JSON.stringify(doc(1))).length;
     const { log } = makeLog({ db, now: () => now, dailyBytes: () => size * 3 });
@@ -134,6 +135,35 @@ describe("the append of the log", () => {
   it("refuses a catalog with a type two times, or a table name that is not valid", () => {
     expect(() => makeLog({ catalog: [ENTRY, ENTRY] })).toThrow(/two times/u);
     expect(() => makeLog({ table: "Events; DROP" })).toThrow(/table name/u);
+  });
+
+  it("refuses a catalog with a schema that the checker does not support", () => {
+    const bad = { ...NOTE_ENTRY, versions: [{ ...NOTE_ENTRY.versions[0]!, schema: { type: 5 } }] } as EventTypeEntry;
+    expect(() => makeLog({ catalog: [ENTRY, bad] })).toThrow(/is not valid/u);
+  });
+
+  it("refuses a field of the log with no id, when the event has no text id", () => {
+    const { log } = makeLog();
+    expect(log.append([{ sequence: "1" }], SITE)).toEqual([expect.objectContaining({ kind: "refused", code: "LOG_FIELD" })]);
+    expect(log.append([{ sequence: "1" }], SITE)[0]).not.toHaveProperty("id");
+  });
+});
+
+describe("the stored rows of the log", () => {
+  /** This function appends one event, changes its stored body, and gives the error of a read. */
+  const readAfter = (change: (body: Record<string, unknown>) => unknown): (() => unknown) => {
+    const { log, db } = makeLog();
+    log.append([doc(1)], SITE);
+    const row = db.prepare("SELECT body FROM events WHERE seq = 1").get() as { body: string };
+    db.prepare("UPDATE events SET body = ? WHERE seq = 1").run(JSON.stringify(change(JSON.parse(row.body) as Record<string, unknown>)));
+    return () => log.read({ topic: { types: ["*"] }, readable: "all" });
+  };
+
+  it("throws on a stored row that is not a stored event, so the bad row does not pass as an event", () => {
+    expect(readAfter(() => [1])).toThrow(/is a record/u);
+    expect(readAfter((body) => ({ ...body, event: { ...(body["event"] as object), id: 5 } }))).toThrow(/bad field:/u);
+    expect(readAfter((body) => ({ ...body, bytes: "12" }))).toThrow(/bad field of the log/u);
+    expect(readAfter((body) => ({ ...body, id: "another" }))).toThrow(/does not agree/u);
   });
 });
 
@@ -195,7 +225,7 @@ describe("the consumers of the log", () => {
   });
 
   it("acks in the transaction of the consumer with a savepoint, so a rollback undoes the ack and the events", () => {
-    const db = new DatabaseSync(":memory:");
+    const db = openDatabase(":memory:");
     open.push(db);
     const { log } = makeLog({ db, nested: "savepoint" });
     log.append([doc(1)], SITE);
@@ -208,7 +238,7 @@ describe("the consumers of the log", () => {
   });
 
   it("keeps its id, its events and its consumers when it opens again", () => {
-    const db = new DatabaseSync(":memory:");
+    const db = openDatabase(":memory:");
     open.push(db);
     const { log } = makeLog({ db });
     log.append([doc(1)], SITE);
@@ -225,8 +255,10 @@ describe("the cursor", () => {
     const text = encodeCursor({ log: "log-1", position: 7 });
     expect(decodeCursor(text)).toEqual({ log: "log-1", position: 7 });
     expect(text).toMatch(/^[A-Za-z0-9_-]+$/u);
-    const reordered = btoa(JSON.stringify({ position: 7, log: "log-1" })).replaceAll("=", "");
-    for (const bad of [reordered, btoa("[]"), btoa('{"log":"","position":1}'), btoa('{"log":"a","position":-1}'), btoa('{"log":"a","position":1,"x":1}'), "%%", 7]) {
+    // A cursor text has no padding, so each bad JSON text drops its padding. Thus the test reaches the check of each field.
+    const text64 = (json: string): string => btoa(json).replaceAll("=", "");
+    const jsons = [JSON.stringify({ position: 7, log: "log-1" }), "[]", "{bad", '{"log":"","position":1}', '{"log":5,"position":1}', '{"log":"a","position":-1}', '{"log":"a","position":1.5}', '{"log":"a","position":"1"}', '{"log":"a","position":1,"x":1}'];
+    for (const bad of [...jsons.map(text64), "A", "%%", 7]) {
       expect(decodeCursor(bad)).toBeUndefined();
     }
   });

@@ -4,7 +4,8 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
+import { openDatabase } from "@mark1russell7/sqlite";
 import type { Result } from "@mark1russell7/optional";
 import { pathToFileURL } from "node:url";
 import { step, runModel, type Step } from "@mark1russell7/rigor-testkit/model";
@@ -96,7 +97,7 @@ describe("the model of the log", () => {
   it("agrees with a list of ids for each run of appends, reads and acks", () => {
     runModel<System, Model>({
       create: () => {
-        const db = new DatabaseSync(":memory:");
+        const db = openDatabase(":memory:");
         return { sut: { db, log: openLog({ db, catalog: [ENTRY], now: () => NOW }) }, model: { order: [], titles: new Map(), workspaces: new Map(), consumers: new Map(), head: 0 } };
       },
       steps: fc.oneof(appendStep, appendStep, ackStep, readStep),
@@ -152,7 +153,7 @@ describe("a stop of the process during the appends", () => {
           });
         });
       }
-      const db = new DatabaseSync(file);
+      const db = openDatabase(file);
       try {
         const log = openLog({ db, catalog: [ENTRY], now: () => NOW });
         const events: EventEnvelope[] = [];

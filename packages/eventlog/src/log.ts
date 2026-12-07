@@ -273,8 +273,9 @@ export function openLog(options: LogOptions): Log {
     if (checker !== undefined && event.data !== undefined) {
       const data = checker(event.data);
       if (data.tag === "err") {
-        const first = data.error[0];
-        return refused("DATA_SCHEMA", first === undefined ? problem(["data"], "data of the schema", event.data) : { ...first, path: ["data", ...first.path] }, event.id);
+        // The checker gives one error or more. The last entry of the list is a general problem for a list with no error.
+        const first = [...data.error.map((one) => ({ ...one, path: ["data", ...one.path] })), problem(["data"], "data of the schema", event.data)][0]!;
+        return refused("DATA_SCHEMA", first, event.id);
       }
     }
     if (appender.canWrite !== undefined && !appender.canWrite(event.workspace)) return refused("WORKSPACE_DENIED", problem(["workspace"], "a workspace that the appender can write", event.workspace), event.id);
@@ -301,8 +302,8 @@ export function openLog(options: LogOptions): Log {
     let next = 0;
     return prepared.map((one) => {
       if (!("event" in one)) return one;
-      const result = written[next++];
-      if (result === undefined) throw new Error("The log gave fewer results than events.");
+      // `appendAll` gives one result for each row, in order.
+      const result = written[next++]!;
       if (result.kind === "refused") return result.problem;
       return { kind: result.kind, id: one.id, partition: one.event.partitionkey, sequence: sequenceText(result.seq) };
     });
