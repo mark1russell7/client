@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { surfaceRule, type ProcedurePath, type ToolSurface } from "@procedures/client";
+import type { McpToolContentHook } from "./types.js";
 
 /** The tools of a server: the namespaces, less the excluded procedure keys (the core type). */
 export type { ToolSurface };
@@ -24,6 +25,11 @@ export interface BundleSurfaceModule {
    * The server joins the instructions of its bundles (`mergeInstructions`).
    */
   mcpInstructions?: string;
+  /**
+   * The content hook of the tools of the bundle: it gives the text blocks of a result, for example
+   * the text from web pages in a block of its own. The server joins the hooks of its bundles (`mergeContent`).
+   */
+  mcpContent?: McpToolContentHook;
 }
 
 /** The expose rule of a tool surface: `surfaceRule()` of the core host policy (roadmap 2.3). */
@@ -59,6 +65,29 @@ export function mergeInstructions(modules: readonly BundleSurfaceModule[]): stri
     if (text !== "" && !texts.includes(text)) texts.push(text);
   }
   return texts.length > 0 ? texts.join("\n\n") : undefined;
+}
+
+/**
+ * This function joins the content hooks of some bundles into one hook. The hook of a bundle with
+ * `mcpNamespaces` gives the content of the tools in these namespaces only. For each result, the first
+ * hook that gives content counts. The function gives undefined when no bundle has a hook.
+ */
+export function mergeContent(modules: readonly BundleSurfaceModule[]): McpToolContentHook | undefined {
+  const hooks: { hook: McpToolContentHook; namespaces: ReadonlySet<string> | undefined }[] = [];
+  for (const module of modules) {
+    if (typeof module.mcpContent !== "function") continue;
+    hooks.push({ hook: module.mcpContent, namespaces: Array.isArray(module.mcpNamespaces) ? new Set(module.mcpNamespaces) : undefined });
+  }
+  if (hooks.length === 0) return undefined;
+  return (result) => {
+    const namespace = result.tool.procedurePath[0];
+    for (const { hook, namespaces } of hooks) {
+      if (namespaces !== undefined && (namespace === undefined || !namespaces.has(namespace))) continue;
+      const content = hook(result);
+      if (content !== undefined) return content;
+    }
+    return undefined;
+  };
 }
 
 /**

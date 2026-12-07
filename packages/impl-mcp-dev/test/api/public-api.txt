@@ -68,6 +68,7 @@ export interface DevToolsHost {
     registry: ProcedureRegistry;
     surface: ToolSurface | undefined;
     instructions?: string | undefined;
+    content?: McpToolContentHook | undefined;
     policy: HostPolicy;
     server: ProcedureServer;
     fsRoot?: string | undefined;
