@@ -30,6 +30,11 @@ import {
   MAX_PROMQL_QUERY,
   SinkPromqlOutputSchema,
   type SinkPromqlOutput,
+  MAX_FLAME_TYPE,
+  ProfileViewSchema,
+  SinkFlameOutputSchema,
+  type SinkFlameOutput,
+  type SinkProfilesOutput,
   BudgetViewSchema,
   LinkViewSchema,
   PointViewSchema,
@@ -69,13 +74,15 @@ export const SINK_ROUTES = {
   names: "/api/names",
   logql: "/api/logql",
   promql: "/api/promql",
+  profiles: "/api/profiles",
+  flame: "/api/flame",
 } as const;
 
 /** The name of a query route */
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "profiles", "flame"];
 
 const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
@@ -99,6 +106,8 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   names: [...WINDOW_PARAMS, "of"],
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
+  profiles: WINDOW_PARAMS,
+  flame: [...WINDOW_PARAMS, "type", "unit"],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
@@ -118,7 +127,7 @@ export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links";
 
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
-  | { readonly route: "slowest" | "errors" | "services"; readonly window?: SinkWindow | undefined }
+  | { readonly route: "slowest" | "errors" | "services" | "profiles"; readonly window?: SinkWindow | undefined }
   | { readonly route: "trace"; readonly id: string }
   | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
@@ -139,6 +148,7 @@ export type SinkQuery =
       readonly step?: number | undefined;
       readonly time?: number | undefined;
     }
+  | { readonly route: "flame"; readonly window?: SinkWindow | undefined; readonly type?: string | undefined; readonly unit?: string | undefined }
   | { readonly route: SinkPlainRoute };
 
 /** One request to the sink. Its fields fit the `init` of `fetch`. */
@@ -164,6 +174,8 @@ export interface SinkAnswers {
   readonly names: SinkNamesOutput;
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
+  readonly profiles: SinkProfilesOutput;
+  readonly flame: SinkFlameOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -239,6 +251,11 @@ function paramProblems(query: SinkQuery): string[] {
   if (query.route === "names" && !(NAME_SIGNALS as readonly string[]).includes(query.of)) problems.push(`of must be one of ${NAME_SIGNALS.join(", ")}`);
   if (query.route === "logql") problems.push(...logqlProblems(query.query, query.step, query.window ?? {}));
   if (query.route === "promql") problems.push(...promqlProblems(query.query, query.step, query.time, query.window ?? {}));
+  if (query.route === "flame") {
+    for (const [field, text] of [["type", query.type], ["unit", query.unit]] as const) {
+      if (text !== undefined && (text === "" || text.length > MAX_FLAME_TYPE)) problems.push(`${field} must have 1 to ${MAX_FLAME_TYPE} characters`);
+    }
+  }
   return problems;
 }
 
@@ -302,7 +319,7 @@ function baseOf(baseUrl: string): string {
 /**
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
  * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
- * time. The default base URL is `DEFAULT_SINK_URL`.
+ * time, and the type and the unit of a flame graph. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -330,6 +347,8 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "promql") params.set("query", query.query);
     if (query.route === "promql" && query.step !== undefined) params.set("step", String(query.step));
     if (query.route === "promql" && query.time !== undefined) params.set("time", String(query.time));
+    if (query.route === "flame" && query.type !== undefined) params.set("type", query.type);
+    if (query.route === "flame" && query.unit !== undefined) params.set("unit", query.unit);
   }
   const search = params.toString();
   return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
@@ -357,6 +376,8 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
+  profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
+  flame: (body) => SinkFlameOutputSchema.parse(body),
 };
 
 /** This function gives the first characters of a body for a message. */

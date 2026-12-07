@@ -1,5 +1,5 @@
 /**
- * The types and the Zod schemas of the procedures of this package: the inputs of the fifteen queries, and the answers
+ * The types and the Zod schemas of the procedures of this package: the inputs of the seventeen queries, and the answers
  * of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
  */
 
@@ -40,6 +40,9 @@ export const MAX_PROMQL_QUERY = 4096;
 
 /** The most points of one series of a PromQL query */
 export const MAX_PROMQL_POINTS = 1000;
+
+/** The most characters of the type and of the unit of the values of a flame graph */
+export const MAX_FLAME_TYPE = 100;
 
 /** The signals of `sink.names` */
 export const NAME_SIGNALS = ["metrics", "spans", "events"] as const;
@@ -287,6 +290,57 @@ export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
  */
 export type SinkPromqlOutput = LogqlSeries;
 
+/** A profile of the sink: one capture of one service, with the type of its values and the sum of its samples */
+export interface ProfileView {
+  /** The id of the profile in the export, as 32 hex digits, or null when the export gave none */
+  readonly profileId: string | null;
+  readonly service: string;
+  /** The start of the capture */
+  readonly timeMs: number;
+  /** The length of the capture */
+  readonly durationMs: number;
+  /** The type of the values, for example `cpu` */
+  readonly sampleType: string;
+  /** The unit of the values, for example `nanoseconds` */
+  readonly sampleUnit: string;
+  /** The distance between two samples in `sampleUnit`, or null when the export gave none */
+  readonly period: number | null;
+  /** The count of the distinct stacks of the profile */
+  readonly stacks: number;
+  /** The count of the samples */
+  readonly count: number;
+  /** The sum of the values of the samples, in `sampleUnit`. For a CPU profile, the CPU time. */
+  readonly total: number;
+}
+
+/** A node of a flame graph: a function, and the functions that it starts */
+export interface FlameNode {
+  /** The name of the function. The root of the graph has the name `(all)`. */
+  readonly name: string;
+  /** The path of the file of the function, with no home folder, or empty when it is not known */
+  readonly file: string;
+  /** The sum of the values of the samples whose leaf frame is this node */
+  readonly self: number;
+  /** The sum of the values of the samples whose stack goes through this node */
+  readonly total: number;
+  /** The functions that this function starts, the largest total first */
+  readonly children: readonly FlameNode[];
+}
+
+/** The output of `sink.profiles`: the profiles that start in the window, the newest first */
+export interface SinkProfilesOutput {
+  readonly profiles: readonly ProfileView[];
+}
+
+/** The output of `sink.flame`: the flame graph of the samples of each profile of the window with the type and the unit */
+export interface SinkFlameOutput {
+  readonly sampleType: string;
+  readonly sampleUnit: string;
+  /** The count of the profiles of the window with the type and the unit */
+  readonly profiles: number;
+  readonly root: FlameNode;
+}
+
 /** The output of `sink.names`: the names of a signal in the window, in the order of the names */
 export interface SinkNamesOutput {
   readonly names: readonly NameView[];
@@ -388,6 +442,14 @@ export interface SinkPromqlInput extends SinkWindowInput {
   readonly time?: number | undefined;
 }
 
+/** The input of `sink.flame`: a window, and the type and the unit of the values */
+export interface SinkFlameInput extends SinkWindowInput {
+  /** The type of the values, from 1 to `MAX_FLAME_TYPE` characters. The default of the sink is `cpu`. */
+  readonly type?: string | undefined;
+  /** The unit of the values, from 1 to `MAX_FLAME_TYPE` characters. The default of the sink is `nanoseconds`. */
+  readonly unit?: string | undefined;
+}
+
 /** The input of `sink.names`: a window and a signal */
 export interface SinkNamesInput extends SinkWindowInput {
   /** The signal of the names: metrics, spans or events */
@@ -403,6 +465,7 @@ export interface SinkPlainInput {
 export type SinkSlowestInput = SinkWindowInput;
 export type SinkErrorsInput = SinkWindowInput;
 export type SinkServicesInput = SinkWindowInput;
+export type SinkProfilesInput = SinkWindowInput;
 export type SinkSloInput = SinkPlainInput;
 export type SinkMetricsInput = SinkPlainInput;
 export type SinkLinksInput = SinkPlainInput;
@@ -518,6 +581,22 @@ export const SinkPromqlInputSchema: z.ZodType<SinkPromqlInput, Given<SinkPromqlI
     .min(0)
     .optional()
     .describe("The time of an instant query, in milliseconds since the epoch: each series has one point (default: a range query over the window)"),
+});
+
+export const SinkProfilesInputSchema: z.ZodType<SinkProfilesInput, Given<SinkProfilesInput>> = z.object(windowShape);
+
+const flameText = (field: string, fallback: string) =>
+  z
+    .string()
+    .min(1)
+    .max(MAX_FLAME_TYPE)
+    .optional()
+    .describe(`The ${field} of the values, from 1 to ${MAX_FLAME_TYPE} characters (default: ${fallback})`);
+
+export const SinkFlameInputSchema: z.ZodType<SinkFlameInput, Given<SinkFlameInput>> = z.object({
+  ...windowShape,
+  type: flameText("type", "cpu"),
+  unit: flameText("unit", "nanoseconds"),
 });
 
 export const SinkNamesInputSchema: z.ZodType<SinkNamesInput, Given<SinkNamesInput>> = z.object({
@@ -694,6 +773,33 @@ export const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput> = z.object({
   stepMs: z.number().describe("The time between two points of a series, in milliseconds, or 0 for an instant query"),
   series: z.array(seriesView).describe("The series of the query, in the order of the text of their labels, each with a point at each step"),
   truncated: z.boolean().describe("True when the query gave more series than limit: the answer has the first limit series"),
+});
+const profileView: z.ZodType<ProfileView> = z.object({
+  profileId: z.string().nullable(),
+  service: z.string(),
+  timeMs: z.number(),
+  durationMs: z.number(),
+  sampleType: z.string(),
+  sampleUnit: z.string(),
+  period: z.number().nullable(),
+  stacks: z.number(),
+  count: z.number(),
+  total: z.number(),
+});
+const flameNode: z.ZodType<FlameNode> = z.lazy(() =>
+  z.object({ name: z.string(), file: z.string(), self: z.number(), total: z.number(), children: z.array(flameNode) }),
+);
+
+export const ProfileViewSchema: z.ZodType<ProfileView> = profileView;
+export const FlameNodeSchema: z.ZodType<FlameNode> = flameNode;
+export const SinkProfilesOutputSchema: z.ZodType<SinkProfilesOutput> = z.object({
+  profiles: z.array(profileView).describe("The profiles that start in the window, the newest first, each with its type of values, its counts and the sum of its samples"),
+});
+export const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput> = z.object({
+  sampleType: z.string().describe("The type of the values, for example cpu"),
+  sampleUnit: z.string().describe("The unit of the values, for example nanoseconds"),
+  profiles: z.number().describe("The count of the profiles of the window with the type and the unit"),
+  root: flameNode.describe("The root (all) of the graph: each node has its function, its file, its self and total values and its children"),
 });
 export const SinkSloOutputSchema: z.ZodType<SinkSloOutput> = z.object({
   budgets: z.array(budgetView).describe("The error budget of each SLO of the sink, with its burn rates"),
