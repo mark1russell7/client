@@ -376,6 +376,7 @@ export interface ProcedureHostOptions {
     readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
     readonly autoRegister?: boolean | undefined;
     readonly metrics?: boolean | undefined;
+    readonly tracing?: boolean | undefined;
     readonly faces?: ProcedureHostFaces | undefined;
     readonly controller?: HostControllerOptions | undefined;
     readonly listen?: readonly HostListener[] | undefined;
@@ -568,6 +569,7 @@ export interface PeerOptions {
     registry?: ProcedureRegistry;
     expose?: ((path: ProcedurePath) => boolean) | undefined;
     metrics?: boolean | undefined;
+    tracing?: boolean | undefined;
     policy?: HostPolicy | undefined;
     profile?: Profile | undefined;
 }

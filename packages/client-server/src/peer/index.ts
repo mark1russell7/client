@@ -70,6 +70,11 @@ export interface PeerOptions {
    */
   metrics?: boolean | undefined;
   /**
+   * Each call of the peer is a span of OpenTelemetry, with an SDK (the option `tracing` of
+   * `createProcedureHost()`). The default is true.
+   */
+  tracing?: boolean | undefined;
+  /**
    * The policy of the host (`hostPolicy()` of the core, roadmap 2.3): the expose rule, the call
    * rule, the interceptors (a time limit), the token and the browser checks. `expose` above, when
    * given, wins over the policy's. A peer has one token: the token of its transports, or else the
@@ -200,6 +205,7 @@ export function peerHostOptions(options: PeerOptions, name: string = "peer"): Pr
     ...(options.registry ? { registry: options.registry } : {}),
     ...(options.expose ? { expose: options.expose } : {}),
     ...(options.metrics !== undefined ? { metrics: options.metrics } : {}),
+    ...(options.tracing !== undefined ? { tracing: options.tracing } : {}),
     ...(local ? { endpoints: [{ type: "local", address: "local://in-process" }] } : {}),
   };
 }

@@ -80,6 +80,19 @@ import { runCommand } from "@procedures/shell/command";
 const result = await runCommand("git", { args: ["status", "--porcelain"], cwd, signal: ctx.signal });
 ```
 
+#### The span of a command
+
+With an SDK of OpenTelemetry, `runCommand` and `streamCommand` make one span for each program.
+
+- The name of the span is the program name, for example `git`. Its parent is the active span, for example the span of a procedure call.
+- The span has `process.executable.name`, `process.pid` and `process.exit.code`. A failure adds `error.type` and the status `ERROR`.
+- The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted` or the signal.
+- The span never holds an argument, the environment, the working folder or the output. An argument can hold a secret.
+- The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
+- A variable of the option `env` wins over them.
+- With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
+- `spawnProgram`, `spawnProgramSync`, `execProgram` and `execProgramSync` make no span.
+
 #### The output of a recorded process
 
 `processes.output(id)` gives the end of the output that the registry keeps: the last 64 KiB. Two functions give the output that comes later:

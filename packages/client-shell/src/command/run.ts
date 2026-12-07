@@ -9,6 +9,7 @@
 import { finished, type Readable, type Writable } from "node:stream";
 import { DEFAULT_MAX_OUTPUT_BYTES, OutputCollector } from "./output.js";
 import { endCommand, startChild, startError, type SpawnOptions } from "./spawn.js";
+import { startCommandSpan, type CommandSpan } from "./trace.js";
 
 export interface CommandOptions extends SpawnOptions {
   /**
@@ -96,7 +97,18 @@ function endStream(stream: Writable): Promise<string | undefined> {
   });
 }
 
-/** This function runs `command` with `options.args`. It does not throw: a failure is in the result. */
+/**
+ * This function gives the spawn options with the variables `TRACEPARENT` and `TRACESTATE` of the span
+ * of a command. A variable of the option `env` wins over them.
+ */
+export function withTraceEnv<T extends SpawnOptions>(options: T, span: CommandSpan): T {
+  return Object.keys(span.env).length === 0 ? options : { ...options, env: { ...span.env, ...options.env } };
+}
+
+/**
+ * This function runs `command` with `options.args`. It does not throw: a failure is in the result.
+ * With an SDK of OpenTelemetry, the command is a span (`startCommandSpan`), without the arguments.
+ */
 export function runCommand(command: string, options: CommandOptions = {}): Promise<CommandResult> {
   const started = Date.now();
   const sink = options.stdoutTo;
@@ -121,7 +133,15 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
   const stderr = new OutputCollector(limit, options.keep);
 
   return new Promise((resolve) => {
-    const child = startChild(command, options, options.input !== undefined ? "pipe" : "ignore");
+    const span = startCommandSpan(command);
+    let child: ReturnType<typeof startChild>;
+    try {
+      child = startChild(command, withTraceEnv(options, span), options.input !== undefined ? "pipe" : "ignore");
+    } catch (error) {
+      span.end({ code: null, startError: error });
+      throw error;
+    }
+    span.started(child.pid);
     let timedOut = false;
     let aborted = false;
     let settled = false;
@@ -215,6 +235,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     child.on("error", (error) => {
       // The program did not start: no "close" follows
       if (child.pid === undefined) {
+        span.end({ code: null, startError: error });
         finish({
           exitCode: 1,
           stdout: "",
@@ -227,6 +248,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     });
 
     child.on("close", (code, signal) => {
+      span.end({ code, signal, timedOut, aborted });
       const result: CommandResult = {
         exitCode: code ?? 1,
         stdout: stdout.text(encoding),

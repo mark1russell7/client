@@ -7,6 +7,7 @@
 ## . (dist/index.d.ts): names
 
 type ArgValue: dist/cli/argv.d.ts#ArgValue
+COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
 type CliProgram: dist/cli/program.d.ts#CliProgram
 type CliRunOptions: dist/cli/tool.d.ts#CliRunOptions
 type CliShellInput: dist/cli/tool.d.ts#CliShellInput
@@ -38,6 +39,7 @@ type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
 ProcessRegistry: dist/command/processes.d.ts#ProcessRegistry
 type ProgramError: dist/command/exec.d.ts#ProgramError
 type ProgramSpawnOptions: dist/command/spawn.d.ts#ProgramSpawnOptions
+SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
 type ShellExecInput: dist/types.d.ts#ShellExecInput
 ShellExecInputSchema: dist/types.d.ts#ShellExecInputSchema
 type ShellExecOutput: dist/types.d.ts#ShellExecOutput
@@ -54,6 +56,7 @@ type SpawnOptions: dist/command/spawn.d.ts#SpawnOptions
 type StartProcessOptions: dist/command/processes.d.ts#StartProcessOptions
 type StopResult: dist/command/processes.d.ts#StopResult
 type StreamCommandOptions: dist/command/stream.d.ts#StreamCommandOptions
+TRACE_ENV: dist/command/trace.d.ts#TRACE_ENV
 buildArgv: dist/cli/argv.d.ts#buildArgv
 cliArg: dist/cli/argv.d.ts#cliArg
 cliToolJsonOutputSchema: dist/cli/output.d.ts#cliToolJsonOutputSchema
@@ -94,6 +97,7 @@ shellModule: dist/module.d.ts#shellModule
 
 ## ./command (dist/command/index.d.ts): names
 
+COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
@@ -114,10 +118,12 @@ type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
 ProcessRegistry: dist/command/processes.d.ts#ProcessRegistry
 type ProgramError: dist/command/exec.d.ts#ProgramError
 type ProgramSpawnOptions: dist/command/spawn.d.ts#ProgramSpawnOptions
+SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
 type SpawnOptions: dist/command/spawn.d.ts#SpawnOptions
 type StartProcessOptions: dist/command/processes.d.ts#StartProcessOptions
 type StopResult: dist/command/processes.d.ts#StopResult
 type StreamCommandOptions: dist/command/stream.d.ts#StreamCommandOptions
+TRACE_ENV: dist/command/trace.d.ts#TRACE_ENV
 createLineSplitter: dist/command/lines.d.ts#createLineSplitter
 execProgram: dist/command/exec.d.ts#execProgram
 execProgramSync: dist/command/exec.d.ts#execProgramSync
@@ -529,6 +535,23 @@ export interface StreamCommandOptions extends SpawnOptions {
 
 ### dist/command/stream.d.ts#streamCommand
 export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
+
+### dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
+export declare const COMMAND_SPAN_ATTRIBUTES: {
+    readonly executableName: "process.executable.name";
+    readonly pid: "process.pid";
+    readonly exitCode: "process.exit.code";
+    readonly errorType: "error.type";
+};
+
+### dist/command/trace.d.ts#SHELL_TRACER_NAME
+export declare const SHELL_TRACER_NAME = "@procedures/shell";
+
+### dist/command/trace.d.ts#TRACE_ENV
+export declare const TRACE_ENV: {
+    readonly traceparent: "TRACEPARENT";
+    readonly tracestate: "TRACESTATE";
+};
 
 ### dist/command/tree-kill.d.ts#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;

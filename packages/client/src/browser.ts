@@ -563,7 +563,7 @@ export {
 export type { IdempotencyOptions } from "./procedures/idempotency.js";
 export type { ToolHints, CapabilityRefusal, CapabilityRefusalReason, InvocationExplanation, EffectsViolation } from "./procedures/capability.js";
 export type { CallPolicy, CallRefusal, HiddenCall } from "./procedures/policy.js";
-export { timeoutInterceptor, tracingInterceptor, metricsInterceptor } from "./procedures/interceptors.js";
+export { timeoutInterceptor, tracingInterceptor, metricsInterceptor, makesApiSpans } from "./procedures/interceptors.js";
 export type {
   TimeoutInterceptorOptions,
   TracingInterceptorOptions,

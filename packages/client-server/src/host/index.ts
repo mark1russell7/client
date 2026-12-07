@@ -32,11 +32,13 @@ import {
   TIMER_DEFAULTS,
   hostPolicy,
   hostProcedures,
+  makesApiSpans,
   metricsInterceptor,
   optionalMs,
   procedureServerOptions,
   realClock,
   seconds,
+  tracingInterceptor,
   type Client,
   type Clock,
   type CollectionProceduresOptions,
@@ -162,6 +164,16 @@ export interface ProcedureHostOptions {
   readonly autoRegister?: boolean | undefined;
   /** True (the default): the host counts the calls of each procedure for `host.metrics`. */
   readonly metrics?: boolean | undefined;
+  /**
+   * True (the default): each call of the host is a span of OpenTelemetry (`tracingInterceptor()`).
+   *
+   * - With an SDK, a call of the host is a `SERVER` span, and a nested call is an `INTERNAL` span.
+   *   The parent of a `SERVER` span is the `traceparent` of the call, or the active span in the process.
+   * - With no SDK, the host makes no span of OpenTelemetry.
+   * - When the policy already has a tracing interceptor that makes spans, the host adds no second one.
+   * - `false` turns the default off, for example for an app that makes its own spans.
+   */
+  readonly tracing?: boolean | undefined;
   /** The faces. The default is `{ http: true }`. */
   readonly faces?: ProcedureHostFaces | undefined;
   /** The controller of the calls: the dependencies that each call needs (CLI-45). */
@@ -370,10 +382,16 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   const clock = options.clock ?? realClock;
   const startedAt = Date.now();
 
-  // The server: the policy, the metrics of host.metrics (R19) and the options of the caller
+  // The server: the spans of the calls, the policy, the metrics of host.metrics (R19) and the
+  // options of the caller. The tracing interceptor is the outermost, so its span covers the others.
   const metrics = options.metrics === false ? undefined : metricsInterceptor();
   const base = procedureServerOptions(policy, registry);
-  const interceptors = [...(base.interceptors ?? []), ...(metrics ? [metrics.interceptor] : [])];
+  const traced = options.tracing !== false && !(base.interceptors ?? []).some(makesApiSpans);
+  const interceptors = [
+    ...(traced ? [tracingInterceptor({ onSpan: () => undefined })] : []),
+    ...(base.interceptors ?? []),
+    ...(metrics ? [metrics.interceptor] : []),
+  ];
   const server = new ProcedureServer({
     ...base,
     ...options.serverOptions,
