@@ -4,10 +4,13 @@
  * Procedure Registration for pnpm operations
  *
  * Provides pnpm.install, pnpm.add, pnpm.remove, pnpm.link, pnpm.run procedures.
+ *
+ * `createPnpmModule({ lease })` gives the module of a host with a lease. The lease runs the
+ * commands that change the dependencies: install, add, remove and update.
  */
 
 
-import { definePackage, createProcedure, type AnyProcedure, type Effects, type FsRootRules, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { defineModule, definePackage, createProcedure, type AnyProcedure, type Effects, type FsRootRules, type ProcedureModule, type PackageDefinition } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
 import { pnpmInstall, pnpmAdd, pnpmRemove, pnpmLink, pnpmRun, pnpmStorePath } from "./procedures/pnpm/index.js";
 import {
@@ -35,6 +38,7 @@ import { pnpmWhy } from "./procedures/pnpm/why.js";
 import { pnpmOutdated } from "./procedures/pnpm/outdated.js";
 import { pnpmUpdate } from "./procedures/pnpm/update.js";
 import { pnpmPack } from "./procedures/pnpm/pack.js";
+import { checkPnpmLease, type PnpmHostOptions } from "./procedures/pnpm/shared.js";
 import {
   PnpmExecInputSchema,
   PnpmExecOutputSchema,
@@ -76,12 +80,14 @@ import {
  */
 const PNPM_COMMAND: Effects = { reads: ["fs", "network"], writes: ["fs", "process"] };
 
-const pnpmInstallProcedure = createProcedure()
+// The four commands that change the dependencies take the settings of the host: the lease runs them
+
+const pnpmInstallProcedure = (settings: PnpmHostOptions) => createProcedure()
   .path(["pnpm", "install"])
   .input(PnpmInstallInputSchema)
   .output(PnpmCommandOutputSchema)
   .meta({
-    description: "Install packages using pnpm",
+    description: "Install the dependencies of a project with pnpm install",
     calls: ["shell.run"],
     // pnpm reads the npm registry, rewrites node_modules and the lockfile, and runs the
     // lifecycle scripts and the pnpmfile of the project
@@ -90,16 +96,16 @@ const pnpmInstallProcedure = createProcedure()
     output: "json",
   })
   .handler(async (input: PnpmInstallInput, ctx: ProcedureContext): Promise<PnpmCommandOutput> => {
-    return pnpmInstall(input, ctx);
+    return pnpmInstall(input, ctx, settings);
   })
   .build();
 
-const pnpmAddProcedure = createProcedure()
+const pnpmAddProcedure = (settings: PnpmHostOptions) => createProcedure()
   .path(["pnpm", "add"])
   .input(PnpmAddInputSchema)
   .output(PnpmCommandOutputSchema)
   .meta({
-    description: "Add packages using pnpm",
+    description: "Add dependencies to a project with pnpm add",
     calls: ["shell.run"],
     effects: PNPM_COMMAND,
     args: ["packages"],
@@ -107,16 +113,16 @@ const pnpmAddProcedure = createProcedure()
     output: "json",
   })
   .handler(async (input: PnpmAddInput, ctx: ProcedureContext): Promise<PnpmCommandOutput> => {
-    return pnpmAdd(input, ctx);
+    return pnpmAdd(input, ctx, settings);
   })
   .build();
 
-const pnpmRemoveProcedure = createProcedure()
+const pnpmRemoveProcedure = (settings: PnpmHostOptions) => createProcedure()
   .path(["pnpm", "remove"])
   .input(PnpmRemoveInputSchema)
   .output(PnpmCommandOutputSchema)
   .meta({
-    description: "Remove packages using pnpm",
+    description: "Remove dependencies from a project with pnpm remove: it uninstalls them",
     calls: ["shell.run"],
     // pnpm resolves the remaining dependencies again, so it can read the npm registry
     effects: PNPM_COMMAND,
@@ -125,7 +131,7 @@ const pnpmRemoveProcedure = createProcedure()
     output: "json",
   })
   .handler(async (input: PnpmRemoveInput, ctx: ProcedureContext): Promise<PnpmCommandOutput> => {
-    return pnpmRemove(input, ctx);
+    return pnpmRemove(input, ctx, settings);
   })
   .build();
 
@@ -206,7 +212,7 @@ const pnpmListProcedure = createProcedure()
   .input(PnpmListInputSchema)
   .output(PnpmListOutputSchema)
   .meta({
-    description: "List the installed packages: data is the JSON of pnpm list --json",
+    description: "List the installed dependencies of a project: data is the JSON of pnpm list --json",
     calls: ["shell.run"],
     // It reads package.json, the lockfile and node_modules
     effects: PNPM_COMMAND,
@@ -222,7 +228,7 @@ const pnpmWhyProcedure = createProcedure()
   .input(PnpmWhyInputSchema)
   .output(PnpmWhyOutputSchema)
   .meta({
-    description: "Show the packages that depend on a package: data is the JSON of pnpm why --json",
+    description: "Show why a dependency is installed, with the dependencies that need it: data is the JSON of pnpm why --json",
     calls: ["shell.run"],
     effects: PNPM_COMMAND,
     args: ["packages"],
@@ -237,7 +243,7 @@ const pnpmOutdatedProcedure = createProcedure()
   .input(PnpmOutdatedInputSchema)
   .output(PnpmOutdatedOutputSchema)
   .meta({
-    description: "List the outdated packages: data is the JSON of pnpm outdated",
+    description: "List the dependencies of a project that have a newer version: data is the JSON of pnpm outdated",
     calls: ["shell.run"],
     // pnpm reads the versions of the npm registry
     effects: PNPM_COMMAND,
@@ -248,7 +254,7 @@ const pnpmOutdatedProcedure = createProcedure()
   .handler(async (input: PnpmOutdatedInput, ctx: ProcedureContext): Promise<PnpmOutdatedOutput> => pnpmOutdated(input, ctx))
   .build();
 
-const pnpmUpdateProcedure = createProcedure()
+const pnpmUpdateProcedure = (settings: PnpmHostOptions) => createProcedure()
   .path(["pnpm", "update"])
   .input(PnpmUpdateInputSchema)
   .output(PnpmUpdateOutputSchema)
@@ -261,7 +267,7 @@ const pnpmUpdateProcedure = createProcedure()
     shorts: { cwd: "C", latest: "L", recursive: "r" },
     output: "json",
   })
-  .handler(async (input: PnpmUpdateInput, ctx: ProcedureContext): Promise<PnpmUpdateOutput> => pnpmUpdate(input, ctx))
+  .handler(async (input: PnpmUpdateInput, ctx: ProcedureContext): Promise<PnpmUpdateOutput> => pnpmUpdate(input, ctx, settings))
   .build();
 
 const pnpmPackProcedure = createProcedure()
@@ -305,10 +311,12 @@ function underARoot(procedure: AnyProcedure): AnyProcedure {
 // Registration
 // =============================================================================
 
-const pnpmPackage: PackageDefinition = definePackage("@procedures/pnpm", [
-    pnpmInstallProcedure,
-    pnpmAddProcedure,
-    pnpmRemoveProcedure,
+/** This function gives the procedures of the package for the settings of a host. */
+function createPnpmProcedures(settings: PnpmHostOptions = {}): AnyProcedure[] {
+  return [
+    pnpmInstallProcedure(settings),
+    pnpmAddProcedure(settings),
+    pnpmRemoveProcedure(settings),
     pnpmLinkProcedure,
     pnpmRunProcedure,
     pnpmStorePathProcedure,
@@ -316,9 +324,12 @@ const pnpmPackage: PackageDefinition = definePackage("@procedures/pnpm", [
     pnpmListProcedure,
     pnpmWhyProcedure,
     pnpmOutdatedProcedure,
-    pnpmUpdateProcedure,
+    pnpmUpdateProcedure(settings),
     pnpmPackProcedure,
-  ].map(underARoot), [shellModule]);
+  ].map(underARoot);
+}
+
+const pnpmPackage: PackageDefinition = definePackage("@procedures/pnpm", createPnpmProcedures(), [shellModule]);
 
 /**
  * The module of this package, for `createRegistry()`: its procedures as data. Importing this
@@ -327,6 +338,21 @@ const pnpmPackage: PackageDefinition = definePackage("@procedures/pnpm", [
 export const pnpmModule: ProcedureModule = pnpmPackage.module;
 
 export default pnpmModule;
+
+/**
+ * This function gives the module with the settings of the host. Without a lease, it gives
+ * `pnpmModule`. With a lease, the lease runs `pnpm.install`, `pnpm.add`, `pnpm.remove` and
+ * `pnpm.update`. The function throws for a lease with no program.
+ *
+ * ```ts
+ * // Each install waits for memory, then runs: lease run -- <pnpm> install
+ * createRegistry(createPnpmModule({ lease: ["lease", "run", "--"] }));
+ * ```
+ */
+export function createPnpmModule(options: PnpmHostOptions = {}): ProcedureModule {
+  if (options.lease === undefined) return pnpmModule;
+  return defineModule("@procedures/pnpm", createPnpmProcedures({ lease: checkPnpmLease(options.lease) }), [shellModule]);
+}
 
 /**
  * This function registers the procedures of @procedures/pnpm, and of the modules that it requires, in

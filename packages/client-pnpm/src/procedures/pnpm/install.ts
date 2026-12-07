@@ -5,11 +5,13 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import { pnpmArg, runPnpm, selectionArgs } from "./shared.js";
+import { pnpmArg, runPnpm, selectionArgs, type PnpmHostOptions } from "./shared.js";
 import type { PnpmInstallInput, PnpmCommandOutput } from "../../types.js";
 
 /**
  * Install packages using pnpm
+ *
+ * With `options.lease`, the lease of the host runs the command.
  *
  * @example
  * // Install all dependencies from package.json
@@ -24,7 +26,8 @@ import type { PnpmInstallInput, PnpmCommandOutput } from "../../types.js";
  */
 export async function pnpmInstall(
   input: PnpmInstallInput,
-  ctx: ProcedureContext
+  ctx: ProcedureContext,
+  options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
   {
     const args: string[] = [...selectionArgs(input), "install"];
@@ -38,6 +41,6 @@ export async function pnpmInstall(
     if (input.dev) args.push("--save-dev");
     if (input.frozen) args.push("--frozen-lockfile");
 
-    return runPnpm(args, input, ctx);
+    return runPnpm(args, input, ctx, options);
   }
 }

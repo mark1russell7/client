@@ -1,10 +1,10 @@
 {
-  "about": "The golden queries of the tool search (direction 40). Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
+  "about": "The golden queries of the tool search (direction 40). Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The 6 queries of the pnpm tools were written on 2026-12-06 in one change with the descriptions of these tools, so they are not a held-out set. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
   "floors": {
-    "queries": 73,
-    "hit1": 62,
-    "hit5": 72,
-    "mrr": 0.913
+    "queries": 79,
+    "hit1": 69,
+    "hit5": 78,
+    "mrr": 0.924
   },
   "queries": [
     {
@@ -445,6 +445,42 @@
       "query": "how much telemetry does the sink store",
       "expect": [
         "sink.stats"
+      ]
+    },
+    {
+      "query": "install the dependencies of a project",
+      "expect": [
+        "pnpm.install"
+      ]
+    },
+    {
+      "query": "add a dev dependency",
+      "expect": [
+        "pnpm.add"
+      ]
+    },
+    {
+      "query": "uninstall a package",
+      "expect": [
+        "pnpm.remove"
+      ]
+    },
+    {
+      "query": "why is this package in node_modules",
+      "expect": [
+        "pnpm.why"
+      ]
+    },
+    {
+      "query": "which dependencies have a newer version",
+      "expect": [
+        "pnpm.outdated"
+      ]
+    },
+    {
+      "query": "list installed packages",
+      "expect": [
+        "pnpm.list"
       ]
     }
   ]

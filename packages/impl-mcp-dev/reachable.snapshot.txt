@@ -62,6 +62,12 @@ lib.scan -> fs.read.json
 lib.scan -> fs.readdir
 lib.scan -> git.remote
 lib.scan -> git.status
+pnpm.add -> shell.run
+pnpm.install -> shell.run
+pnpm.list -> shell.run
+pnpm.outdated -> shell.run
+pnpm.remove -> shell.run
+pnpm.why -> shell.run
 procedure.new -> fs.exists
 procedure.new -> fs.mkdir
 procedure.new -> fs.read

@@ -35,6 +35,23 @@ describe("bundle-mcp", () => {
     expect(mcpExclude).toContain("sink.promql");
   });
 
+  it("exposes six pnpm procedures: the commands that a lease can run, and three reads", () => {
+    expect(mcpNamespaces).toContain("pnpm");
+    for (const key of ["pnpm.install", "pnpm.add", "pnpm.remove", "pnpm.list", "pnpm.why", "pnpm.outdated"]) {
+      const procedure = PROCEDURE_REGISTRY.get(key.split("."));
+      expect(procedure?.handler, key).toBeDefined();
+      // Each pnpm command can start a script of a package: no one of them is a tool of a read-only host
+      expect(procedure?.metadata.effects?.writes, key).toEqual(["fs", "process"]);
+      expect(mcpExclude, key).not.toContain(key);
+    }
+    // The other six are in the registry, but they are not tools
+    const hidden = ["pnpm.exec", "pnpm.link", "pnpm.pack", "pnpm.run", "pnpm.store.path", "pnpm.update"];
+    for (const key of hidden) expect(PROCEDURE_REGISTRY.get(key.split("."))?.handler, key).toBeDefined();
+    expect(mcpExclude.filter((key) => key.startsWith("pnpm."))).toEqual(hidden);
+    const all = PROCEDURE_REGISTRY.getAll().map((procedure) => procedure.path.join(".")).filter((key) => key.startsWith("pnpm."));
+    expect(all).toHaveLength(12);
+  });
+
   it("exposes the sqlite namespace, not the removed db names or dag", () => {
     expect(mcpNamespaces).toContain("sqlite");
     expect(mcpNamespaces).not.toContain("db");

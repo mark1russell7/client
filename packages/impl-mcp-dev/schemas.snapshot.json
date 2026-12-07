@@ -2101,6 +2101,258 @@
       }
     }
   },
+  "pnpm.add": {
+    "type": "object",
+    "properties": {
+      "packages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Packages to add"
+      },
+      "dev": {
+        "description": "Save as dev dependency",
+        "type": "boolean"
+      },
+      "global": {
+        "description": "Install globally",
+        "type": "boolean"
+      },
+      "filter": {
+        "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "recursive": {
+        "description": "Run in each package of the workspace (--recursive)",
+        "type": "boolean"
+      },
+      "cwd": {
+        "description": "Working directory",
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Timeout in milliseconds",
+        "type": "number"
+      }
+    },
+    "required": [
+      "packages"
+    ]
+  },
+  "pnpm.install": {
+    "type": "object",
+    "properties": {
+      "packages": {
+        "description": "Packages to install. If not provided, installs from package.json",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "dev": {
+        "description": "Save as dev dependency",
+        "type": "boolean"
+      },
+      "frozen": {
+        "description": "Use frozen lockfile (--frozen-lockfile)",
+        "type": "boolean"
+      },
+      "filter": {
+        "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "recursive": {
+        "description": "Run in each package of the workspace (--recursive)",
+        "type": "boolean"
+      },
+      "cwd": {
+        "description": "Working directory",
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Timeout in milliseconds",
+        "type": "number"
+      }
+    }
+  },
+  "pnpm.list": {
+    "type": "object",
+    "properties": {
+      "packages": {
+        "description": "List only these packages (names or patterns)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "depth": {
+        "description": "The depth of the dependency tree (default: 0, the direct dependencies)",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "prod": {
+        "description": "Only the dependencies, not the dev dependencies (--prod)",
+        "type": "boolean"
+      },
+      "dev": {
+        "description": "Only the dev dependencies (--dev)",
+        "type": "boolean"
+      },
+      "filter": {
+        "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "recursive": {
+        "description": "Run in each package of the workspace (--recursive)",
+        "type": "boolean"
+      },
+      "cwd": {
+        "description": "Working directory",
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Timeout in milliseconds",
+        "type": "number"
+      }
+    }
+  },
+  "pnpm.outdated": {
+    "type": "object",
+    "properties": {
+      "packages": {
+        "description": "Examine only these packages (names or patterns)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "prod": {
+        "description": "Only the dependencies, not the dev dependencies (--prod)",
+        "type": "boolean"
+      },
+      "dev": {
+        "description": "Only the dev dependencies (--dev)",
+        "type": "boolean"
+      },
+      "filter": {
+        "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "recursive": {
+        "description": "Run in each package of the workspace (--recursive)",
+        "type": "boolean"
+      },
+      "cwd": {
+        "description": "Working directory",
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Timeout in milliseconds",
+        "type": "number"
+      }
+    }
+  },
+  "pnpm.remove": {
+    "type": "object",
+    "properties": {
+      "packages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Packages to remove"
+      },
+      "global": {
+        "description": "Remove from global",
+        "type": "boolean"
+      },
+      "filter": {
+        "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "recursive": {
+        "description": "Run in each package of the workspace (--recursive)",
+        "type": "boolean"
+      },
+      "cwd": {
+        "description": "Working directory",
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Timeout in milliseconds",
+        "type": "number"
+      }
+    },
+    "required": [
+      "packages"
+    ]
+  },
+  "pnpm.why": {
+    "type": "object",
+    "properties": {
+      "packages": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The packages (names or patterns)"
+      },
+      "depth": {
+        "description": "The depth of the dependency tree",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "prod": {
+        "description": "Only the dependencies, not the dev dependencies (--prod)",
+        "type": "boolean"
+      },
+      "dev": {
+        "description": "Only the dev dependencies (--dev)",
+        "type": "boolean"
+      },
+      "filter": {
+        "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "recursive": {
+        "description": "Run in each package of the workspace (--recursive)",
+        "type": "boolean"
+      },
+      "cwd": {
+        "description": "Working directory",
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Timeout in milliseconds",
+        "type": "number"
+      }
+    },
+    "required": [
+      "packages"
+    ]
+  },
   "procedure.define": {
     "type": "object",
     "properties": {

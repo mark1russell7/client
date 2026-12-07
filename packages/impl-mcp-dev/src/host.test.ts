@@ -8,10 +8,10 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PROCEDURE_REGISTRY, hiddenReach, invokePath, outputValue, pathToKey, pathToMethod, type AnyProcedure } from "@procedures/client";
+import { PROCEDURE_REGISTRY, defineModule, hiddenReach, invokePath, outputValue, pathToKey, pathToMethod, type AnyProcedure } from "@procedures/client";
 import { exposeRule, mergeSurfaces, procedureToMcpTool } from "@procedures/mcp-server";
 import type { McpServerConfig } from "./config.js";
-import { createDevToolsHost, type DevToolsHost } from "./host.js";
+import { createDevToolsHost, withPnpmLease, type DevToolsHost } from "./host.js";
 
 const keys = (procedures: readonly AnyProcedure[]): string[] => procedures.map((procedure) => pathToKey(procedure.path)).sort();
 
@@ -162,6 +162,70 @@ describe("the dev-tools host with MCP_FS_ROOT (roadmap R33)", () => {
 
   it("does not start with a root that does not exist", async () => {
     await expect(createDevToolsHost({ ...config, fsRoot: join(base, "missing") })).rejects.toThrow("does not exist");
+  });
+});
+
+describe("the dev-tools host with MCP_PNPM_LEASE", () => {
+  // The lease of the test is Node with a script that prints its arguments: no pnpm starts
+  const lease = [process.execPath, "-e", "console.log(JSON.stringify(process.argv.slice(1)))", "--"];
+  const savedExecPath = process.env["npm_execpath"];
+  let folder: string;
+  let script: string;
+  let leased: DevToolsHost;
+
+  beforeAll(async () => {
+    // The pnpm procedures take the pnpm script from npm_execpath, when the file exists
+    folder = mkdtempSync(join(tmpdir(), "mcp-pnpm-lease-"));
+    script = join(folder, "pnpm.cjs");
+    writeFileSync(script, "");
+    process.env["npm_execpath"] = script;
+    leased = await createDevToolsHost({ ...config, pnpmLease: lease });
+  });
+
+  afterAll(() => {
+    if (savedExecPath === undefined) delete process.env["npm_execpath"];
+    else process.env["npm_execpath"] = savedExecPath;
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  /** The arguments that the lease got for one call of a pnpm procedure. */
+  async function leaseArgs(path: string[], input: unknown): Promise<string[]> {
+    const result = (await outputValue(await invokePath(path, input, { registry: leased.registry }))) as { exitCode: number; stdout: string; stderr: string };
+    expect(result.exitCode, result.stderr).toBe(0);
+    return JSON.parse(result.stdout) as string[];
+  }
+
+  it("runs pnpm.install, pnpm.add and pnpm.remove under the lease, each word as one argument", async () => {
+    expect(await leaseArgs(["pnpm", "install"], { frozen: true })).toEqual([process.execPath, script, "install", "--frozen-lockfile"]);
+    expect(await leaseArgs(["pnpm", "add"], { packages: ["a b"], dev: true })).toEqual([process.execPath, script, "add", "a b", "--save-dev"]);
+    expect(await leaseArgs(["pnpm", "remove"], { packages: ["zod"] })).toEqual([process.execPath, script, "remove", "zod"]);
+  }, 60_000);
+
+  it("gives the lease to the four procedures that change the dependencies, and to no other", () => {
+    const changed = keys(leased.registry.getAll().filter((procedure) => procedure.handler !== host.registry.get(procedure.path)?.handler));
+    expect(changed).toEqual(["pnpm.add", "pnpm.install", "pnpm.remove", "pnpm.update"]);
+    expect(leased.pnpmLease).toEqual(lease);
+    expect(host.pnpmLease).toBeUndefined();
+  });
+
+  it("keeps the procedures, the tools and the hidden reach of the host with no lease", () => {
+    expect(keys(leased.registry.getAll())).toEqual(keys(host.registry.getAll()));
+    const tools = (of: DevToolsHost): string[] => keys(of.registry.getAll().filter((procedure) => procedure.handler && of.policy.expose!(procedure.path)));
+    expect(tools(leased)).toEqual(tools(host));
+    const reach = (of: DevToolsHost): string[] => hiddenReach(of.registry.getAll(), of.policy.expose!).map((call) => `${call.from} -> ${call.to}`).sort();
+    expect(reach(leased)).toEqual(reach(host));
+    expect(leased.registry.get(["pnpm", "install"])?.metadata).toEqual(host.registry.get(["pnpm", "install"])?.metadata);
+  });
+
+  it("leaves bundles with no pnpm module as they are, and does not start on the global registry", async () => {
+    const other = defineModule("@test/other", []);
+    expect(await withPnpmLease({ modules: [other], surfaces: [], global: false }, lease)).toEqual({ modules: [other], leased: false });
+    expect(await withPnpmLease({ modules: [], surfaces: [], global: true }, undefined)).toEqual({ modules: [], leased: false });
+    await expect(withPnpmLease({ modules: [], surfaces: [], global: true }, lease)).rejects.toThrow("MCP_PNPM_LEASE needs the module entry of each bundle");
+  });
+
+  it("does not start with a lease that has no program", async () => {
+    await expect(createDevToolsHost({ ...config, pnpmLease: [] })).rejects.toThrow("has no program");
   });
 });
 

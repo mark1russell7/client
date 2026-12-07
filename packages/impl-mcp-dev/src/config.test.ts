@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { DEFAULT_TOOL_TIMEOUT_MS, loadConfig, parseListing, parseMaxSessions, parseTimeout } from "./config.js";
+import { DEFAULT_TOOL_TIMEOUT_MS, loadConfig, parseListing, parseMaxSessions, parsePnpmLease, parseTimeout } from "./config.js";
 
 describe("parseTimeout", () => {
   it("reads milliseconds, and 0 turns the limit off", () => {
@@ -126,6 +126,37 @@ describe("MCP_LISTING (direction 40)", () => {
     } finally {
       if (before === undefined) delete process.env["MCP_LISTING"];
       else process.env["MCP_LISTING"] = before;
+    }
+  });
+});
+
+describe("MCP_PNPM_LEASE", () => {
+  it("is no lease by default, and a JSON array gives the program and its first arguments", () => {
+    expect(parsePnpmLease(undefined)).toBeUndefined();
+    expect(parsePnpmLease("  ")).toBeUndefined();
+    expect(parsePnpmLease('["lease","run","--mem","auto","--"]')).toEqual(["lease", "run", "--mem", "auto", "--"]);
+    // A word with a space stays one argument: no shell rule splits the value
+    expect(parsePnpmLease(' ["C:/Program Files/lease.exe", "a b"] ')).toEqual(["C:/Program Files/lease.exe", "a b"]);
+  });
+
+  it("refuses a value that is not such an array, so a mistake does not start an install with no lease", () => {
+    for (const wrong of ["lease run --", "[]", '["lease", 8]', '["lease", ""]', '{"program":"lease"}', '"lease"', "[", "null"]) {
+      expect(() => parsePnpmLease(wrong), wrong).toThrow(/MCP_PNPM_LEASE is a JSON array of strings/);
+    }
+  });
+
+  it("goes into the configuration", () => {
+    const before = process.env["MCP_PNPM_LEASE"];
+    try {
+      delete process.env["MCP_PNPM_LEASE"];
+      expect(loadConfig()).not.toHaveProperty("pnpmLease");
+      process.env["MCP_PNPM_LEASE"] = '["lease","run","--"]';
+      expect(loadConfig().pnpmLease).toEqual(["lease", "run", "--"]);
+      process.env["MCP_PNPM_LEASE"] = "lease run --";
+      expect(() => loadConfig()).toThrow(/MCP_PNPM_LEASE/);
+    } finally {
+      if (before === undefined) delete process.env["MCP_PNPM_LEASE"];
+      else process.env["MCP_PNPM_LEASE"] = before;
     }
   });
 });

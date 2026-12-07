@@ -74,6 +74,12 @@ mongo.documents.update
 mongo.indexes.create
 mongo.indexes.drop
 mongo.indexes.list
+pnpm.add
+pnpm.install
+pnpm.list
+pnpm.outdated
+pnpm.remove
+pnpm.why
 procedure.define
 procedure.delete
 procedure.export

@@ -5,11 +5,13 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import { pnpmArg, runPnpm, selectionArgs } from "./shared.js";
+import { pnpmArg, runPnpm, selectionArgs, type PnpmHostOptions } from "./shared.js";
 import type { PnpmRemoveInput, PnpmCommandOutput } from "../../types.js";
 
 /**
  * Remove packages using pnpm
+ *
+ * With `options.lease`, the lease of the host runs the command.
  *
  * @example
  * // Remove packages
@@ -19,7 +21,8 @@ import type { PnpmRemoveInput, PnpmCommandOutput } from "../../types.js";
  */
 export async function pnpmRemove(
   input: PnpmRemoveInput,
-  ctx: ProcedureContext
+  ctx: ProcedureContext,
+  options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
   {
     const args: string[] = [...selectionArgs(input), "remove", ...input.packages.map((p) => pnpmArg("package", p))];
@@ -27,6 +30,6 @@ export async function pnpmRemove(
     // Add flags
     if (input.global) args.push("--global");
 
-    return runPnpm(args, input, ctx);
+    return runPnpm(args, input, ctx, options);
   }
 }
