@@ -52,6 +52,11 @@
       "import": "./dist/conditional-get-node.js",
       "default": "./dist/conditional-get-node.js"
     },
+    "./app-token/node": {
+      "types": "./dist/app-token-node.d.ts",
+      "import": "./dist/app-token-node.js",
+      "default": "./dist/app-token-node.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",

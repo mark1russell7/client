@@ -5,6 +5,8 @@ export * from "./types.js";
 export * from "./rest.js";
 // The billing reads: the usage report of an account and the budgets of an organization
 export * from "./billing.js";
+// The installation tokens of a GitHub App: pure requests and readers. The JWT is in the entry /app-token/node
+export * from "./app-token.js";
 // The merge rule of a pull request that is behind its base branch, and the action after the merge
 export * from "./behind-merge.js";
 // The time zone of a gh child process: on Windows, a TZ stops the starts of tzutil

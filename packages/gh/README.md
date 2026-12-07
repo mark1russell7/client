@@ -142,6 +142,26 @@ const cost = items === undefined ? undefined : netAmountByProduct(items).get("ac
 - A builder throws a `RangeError` for a text that is not a valid login of GitHub, or for a period that is not valid. Thus a request stays on its endpoint.
 - GitHub gives the usage report only to an account on the enhanced billing platform.
 
+### The installation tokens of a GitHub App
+
+A GitHub App gets a token for one installation with a JWT. The token is good for one hour. It can use only the repositories and the permissions of its request.
+
+```typescript
+import { createInstallationToken, createRestClient } from "@procedures/gh";
+import { signAppJwt } from "@procedures/gh/app-token/node";
+
+const app = createRestClient({ token: () => signAppJwt({ issuer: clientId, privateKeyPem, nowMs: Date.now() }) });
+const token = await createInstallationToken(app, { installationId, repositories: ["client"], permissions: { contents: "write" } }, signal);
+```
+
+- `installationTokenRequest` gives `POST /app/installations/{installation_id}/access_tokens`. It needs at least one repository and one permission. Without them, GitHub gives the token all the repositories and permissions of the installation.
+- The builder sorts the repositories and the permissions, and removes a repository that is in the list two times.
+- `extractInstallationToken` gives the token, its end in milliseconds, its permissions and its repositories. It gives `undefined` for a status that is not 201.
+- `repositoryInstallationRequest` and `extractInstallationId` find the installation of the App on the account of a repository.
+- `installationTokenGood(token, nowMs)` is true until 5 minutes before the end of the token.
+- `signAppJwt` of the entry `/app-token/node` signs the JWT with RS256. The issue time is 60 seconds in the past, and the JWT ends 540 seconds after the time of the signature. GitHub refuses a JWT with a life of more than 10 minutes.
+- The key is input data. The module does not read a file, and an error message does not contain the key.
+
 ### The merge rule of a branch that is behind
 
 A green pull request that is behind its base branch has CI on an old base. `readBehindMerge` tells if a merge with no new build is safe.
