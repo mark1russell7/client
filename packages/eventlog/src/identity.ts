@@ -120,7 +120,8 @@ function typeProblem(event: EventEnvelope, entry: EventTypeEntry, producer: stri
   if (event.type !== entry.type) return problem(["type"], `the type ${entry.type}`, event.type);
   const version = entry.versions.find((candidate) => candidate.version === event.schemaversion);
   if (version === undefined || version.retired === true) return problem(["schemaversion"], "a version of the type that is not retired", event.schemaversion);
-  const producers = producer === undefined ? entry.producers : entry.producers.filter((candidate) => candidate.id === producer);
+  // With no producer in the options, each producer of the type is a candidate.
+  const producers = entry.producers.filter((candidate) => producer === undefined || candidate.id === producer);
   if (producers.length === 0) return problem([], `a producer of the type ${entry.type}`, producer);
   if (!producers.some((candidate) => candidate.sources.includes(event.source))) return problem(["source"], "a source of the producer", event.source);
   return undefined;
