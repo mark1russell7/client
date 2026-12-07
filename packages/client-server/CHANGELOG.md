@@ -1,5 +1,11 @@
 # @procedures/peer
 
+## 0.71.1
+
+### Patch Changes
+
+- @procedures/client@0.71.1
+
 ## 0.71.0
 
 ### Minor Changes

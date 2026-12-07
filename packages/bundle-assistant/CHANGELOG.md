@@ -1,5 +1,17 @@
 # @procedures/bundle-assistant
 
+## 0.71.1
+
+### Patch Changes
+
+- @procedures/client@0.71.1
+  - @procedures/exif@0.71.1
+  - @procedures/geo@0.71.1
+  - @procedures/http@0.71.1
+  - @procedures/ics@0.71.1
+  - @procedures/mail@0.71.1
+  - @procedures/weather@0.71.1
+
 ## 0.71.0
 
 ### Patch Changes

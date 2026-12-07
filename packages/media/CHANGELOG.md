@@ -1,5 +1,13 @@
 # @procedures/media
 
+## 0.71.1
+
+### Patch Changes
+
+- @procedures/client@0.71.1
+  - @procedures/fs@0.71.1
+  - @procedures/json@0.71.1
+
 ## 0.71.0
 
 ### Patch Changes
