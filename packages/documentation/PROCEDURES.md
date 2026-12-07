@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 667 across 61 namespaces. Loaded 57 package register(s).
+**Total procedures:** 669 across 62 namespaces. Loaded 58 package register(s).
 
 ## Namespaces
 
@@ -65,6 +65,7 @@
 - [`statistics.*`](#statistics) — 82 procedure(s)
 - [`systems.*`](#systems) — 1 procedure(s)
 - [`tailscale.*`](#tailscale) — 1 procedure(s)
+- [`text.*`](#text) — 2 procedure(s)
 - [`vite.*`](#vite) — 4 procedure(s)
 - [`vitest.*`](#vitest) — 5 procedure(s)
 - [`weather.*`](#weather) — 1 procedure(s)
@@ -1011,6 +1012,13 @@
 | Procedure | Description |
 |-----------|-------------|
 | `tailscale.run` | Run a tailscale command (status, ip, serve, up, down) |
+
+## text
+
+| Procedure | Description |
+|-----------|-------------|
+| `text.load` | Read the text files of a folder that match the glob patterns, as sources for text.search |
+| `text.search` | Rank the passages of a set of texts for a question with BM25, and give the best passages as numbered context for a prompt |
 
 ## vite
 

@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 73. **Procedures:** 667. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 74. **Procedures:** 669. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -82,6 +82,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/statistics` | `packages/statistics` | The functions of @mark1russell7/rigor-statistics as procedures, made from its types: medians, intervals, tests and fits as typed calls, MCP tools and CLI commands. | `statistics.*` (82) | `@mark1russell7/rigor-statistics` *(general)*, `client`, `compiler` |
 | `@procedures/systems` | `packages/systems` | The timer law of systems for the client: it binds the times of the middleware, the transports and the server to the symbols of the law, and examines the rules of the client. | `systems.*` (1) | `@mark1russell7/service` *(general)*, `client` |
 | `@procedures/tailscale` | `packages/tailscale` | The tailscale CLI as one procedure: status, ip, serve, up and down, with JSON output. | `tailscale.*` (1) | `client`, `shell` |
+| `@procedures/text` | `packages/text` | Text search as procedures: text.load reads the text files of a folder, and text.search ranks their passages for a question with BM25. | `text.*` (2) | `@mark1russell7/files` *(general)*, `@mark1russell7/text` *(general)*, `client` |
 | `@procedures/weather` | `packages/weather` | A weather forecast for a point from Open-Meteo, without a key: each day and each hour, metric or imperial. | `weather.*` (1) | `client`, `http` |
 
 Procedures are counted for the package whose `register.js` adds them first, in dependency order.
