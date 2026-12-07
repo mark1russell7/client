@@ -329,6 +329,12 @@
     "functions": 83.3,
     "branches": 64.7
   },
+  "@procedures/speech": {
+    "lines": 100,
+    "statements": 99.3,
+    "functions": 100,
+    "branches": 93.5
+  },
   "@procedures/splay": {
     "lines": 62.1,
     "statements": 61.4,
