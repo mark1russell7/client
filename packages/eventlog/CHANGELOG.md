@@ -1,5 +1,9 @@
 # @procedures/eventlog
 
+## 0.71.4
+
+No changes in this release.
+
 ## 0.71.3
 
 No changes in this release.
