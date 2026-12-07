@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/eventlog",
-  "version": "0.71.2",
+  "version": "0.71.3",
   "description": "Durable events as data: the envelope (CloudEvents 1.0 with a workspace, a partition key, a position and a trace context), the catalog entry of an event type, their checks, the id and the hash of an event.",
   "keywords": [
     "events",

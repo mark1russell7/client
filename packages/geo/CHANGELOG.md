@@ -1,5 +1,13 @@
 # @procedures/geo
 
+## 0.71.3
+
+### Patch Changes
+
+- @procedures/client@0.71.3
+  - @procedures/compiler@0.71.3
+  - @procedures/json@0.71.3
+
 ## 0.71.2
 
 ### Patch Changes
