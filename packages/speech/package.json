@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/speech",
-  "version": "0.71.0",
+  "version": "0.71.1",
   "description": "The text of a recording with a local speech engine (whisper.cpp): a transcript as data, each segment with its speaker, start, end, text and confidence, and the merge of one track for each speaker.",
   "keywords": [
     "speech",

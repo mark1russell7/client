@@ -1,5 +1,21 @@
 # @procedures/bundle-dev
 
+## 0.71.1
+
+### Patch Changes
+
+- Updated dependencies [f3917a4]
+  - @procedures/pnpm@0.71.1
+  - @procedures/lib@0.71.1
+  - @procedures/client@0.71.1
+  - @procedures/cli-run@0.71.1
+  - @procedures/dag@0.71.1
+  - @procedures/fs@0.71.1
+  - @procedures/git@0.71.1
+  - @procedures/procedure@0.71.1
+  - @procedures/shell@0.71.1
+  - @procedures/compiler@0.71.1
+
 ## 0.71.0
 
 ### Patch Changes

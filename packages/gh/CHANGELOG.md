@@ -1,5 +1,15 @@
 # @procedures/gh
 
+## 0.71.1
+
+### Patch Changes
+
+- e84cafe: The installation tokens of a GitHub App: `installationTokenRequest` (it needs at least one repository and one permission), `extractInstallationToken`, `createInstallationToken`, `repositoryInstallationRequest`, `extractInstallationId` and `installationTokenGood`. The new entry `@procedures/gh/app-token/node` signs the JWT of the App with RS256 (`signAppJwt`, `appJwtClaims`).
+- @procedures/client@0.71.1
+  - @procedures/fs@0.71.1
+  - @procedures/shell@0.71.1
+  - @procedures/http@0.71.1
+
 ## 0.71.0
 
 ### Patch Changes
