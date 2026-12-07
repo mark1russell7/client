@@ -1,7 +1,8 @@
 /**
- * Durable events as data: the envelope, the catalog entry of an event type, their checks, the id and the hash.
+ * Durable events as data: the envelope, the catalog entry of an event type, their checks, the id, the hash and the log.
  *
- * This entry has no I/O, reads no clock and registers nothing. The log itself is not in this entry.
+ * This entry reads no clock and registers nothing. The log works on a SQLite connection of the caller, and the caller gives
+ * the clock, the catalog and the access rule.
  */
 
 export {
@@ -44,3 +45,22 @@ export {
   type EventFact,
   type TypeCheckOptions,
 } from "./identity.js";
+export { CURSOR_UNKNOWN, cursorPosition, decodeCursor, encodeCursor, type CursorValue } from "./cursor.js";
+export {
+  DEFAULT_DAILY_BYTES,
+  DEFAULT_READ_EVENTS,
+  LOG_FIELDS,
+  MAX_APPEND_EVENTS,
+  MAX_READ_EVENTS,
+  openLog,
+  sequenceText,
+  type AppendResult,
+  type Appender,
+  type ConsumerPosition,
+  type Log,
+  type LogOptions,
+  type ReadPage,
+  type ReadRequest,
+  type RefusedCode,
+  type Topic,
+} from "./log.js";

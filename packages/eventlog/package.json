@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/eventlog",
   "version": "0.71.5",
-  "description": "Durable events as data: the envelope (CloudEvents 1.0 with a workspace, a partition key, a position and a trace context), the catalog entry of an event type, their checks, the id and the hash of an event.",
+  "description": "Durable events as data: the envelope (CloudEvents 1.0 with a workspace, a partition key, a position and a trace context), the catalog entry of an event type, their checks, the id and the hash of an event, and the log on SQLite.",
   "keywords": [
     "events",
     "event-log",
@@ -40,6 +40,7 @@
   "sideEffects": false,
   "devDependencies": {
     "typescript": "^7.0.2",
+    "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.0",
     "vitest": "^5.0.3",
     "@cfworker/json-schema": "^4.1.6",
@@ -50,8 +51,9 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@mark1russell7/optional": "^1.6.0",
-    "@mark1russell7/rigor-generators": "^0.2.9"
+    "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/rigor-generators": "^0.2.9",
+    "@mark1russell7/sqlite": "^0.8.0"
   },
   "homepage": "https://mark1russell7.github.io/client/",
   "bugs": {

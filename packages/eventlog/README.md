@@ -2,9 +2,9 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/eventlog?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/eventlog)
 
-Durable events as data: the envelope of an event, the catalog entry of an event type, and their checks.
+Durable events as data: the envelope of an event, the catalog entry of an event type, their checks, and the log.
 
-This version has the types and the checks only. It has no I/O, and it reads no clock. It registers no procedure. The log itself comes later: the append, the read and the positions of the consumers.
+The log is a table of a SQLite connection that you give. It has the append, the read and the positions of the consumers. The package reads no clock: you give the clock, the catalog and the access rule. It registers no procedure.
 
 ## Install
 
@@ -145,8 +145,30 @@ The schema and the decoder use the same text patterns: `ENVELOPE_PATTERNS`. A te
 - `data` has 64 levels or less of lists and records.
 - A text or a key in `data` has no lone surrogate.
 
+## The log
+
+`openLog` opens the log in a table of a SQLite connection. The connection can be `node:sqlite` or each other connection of `@mark1russell7/sqlite`. The first open makes the tables and a random id of the log.
+
+```ts
+import { DatabaseSync } from "node:sqlite";
+import { openLog } from "@procedures/eventlog";
+
+const log = openLog({ db: new DatabaseSync("events.db"), catalog: [entry], now: Date.now });
+const [result] = log.append([event], { producer: "site", authtype: "service", authid: "site" });
+const page = log.read({ topic: { types: ["document.*"] }, readable: "all" });
+```
+
+- **Append.** An append takes 500 events or fewer, in one transaction. Each event gets one result: `added`, `duplicate`, `conflict` or `refused`. A written event has its partition and its `sequence`. A refused event has a code and the path of the bad field.
+- **The checks of an append.** The log examines the envelope, the catalog entry of the type, and the producer and its source. Then it examines the JSON Schema of `data`, the access rule `canWrite` and the daily byte budget of the producer.
+- **The fields of the log.** The log sets `recordedtime`, `authtype` and `authid`. It refuses an event that has one of them, or `sequence`. A read sets `sequence` from the position.
+- **Duplicates.** An event with an id that the log has is a `duplicate` when its hash is equal, else a `conflict`. Nothing changes.
+- **Read.** A read takes a topic (types, prefixes, for example `document.*`, workspaces and a start of the subject), a cursor and a limit of 1,000 or less. It gives the events in the order of the log, the cursor of the next read and the cursor of the head.
+- **Cursors.** A cursor is an opaque text. A cursor of another log gives `CURSOR_UNKNOWN`.
+- **Consumers.** `ack` keeps the highest cursor of a consumer. `positions` gives the position of each consumer and the count of events after it. With `nested: "savepoint"`, an ack in the transaction of the consumer rolls back with it. Thus delivery is at least once.
+
 ## The limits of this version
 
 - A check gives the first bad field only.
-- `checkEventOfType` does not examine `data` against the JSON Schema of its version.
+- `checkEventOfType` does not examine `data` against the JSON Schema of its version. The append of the log does.
+- The log has no follow, no prune and no outbox in this version. A reader reads again after a time.
 - The number `-0` in `data` becomes `0` in the JSON text. The hash of the two values is equal.
