@@ -29,7 +29,7 @@ jobs:
   # The check names are "CI / checks (ubuntu-latest, node <version>)".
   ci:
     name: CI
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@ae79e8255cbef226e96dfc5be62d00dee68e961b # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
     with:
       # Build first: each package builds dist/ with `tsc -b`, and dependents read the types from
       # dist/. The types and the writing rules do not change with the Node version, so the job
@@ -62,7 +62,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/changeset-check@ae79e8255cbef226e96dfc5be62d00dee68e961b # main
+      - uses: mark1russell7/template/.github/actions/changeset-check@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
 
   # The checks of this repository, once, on Node 26. They need the build, but not each Node version.
   checks:
@@ -298,7 +298,7 @@ jobs:
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
       - name: Install CUE for the coverage
         if: ${{ !cancelled() }}
-        uses: mark1russell7/template/.github/actions/setup-cue@ae79e8255cbef226e96dfc5be62d00dee68e961b # main
+        uses: mark1russell7/template/.github/actions/setup-cue@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
@@ -527,7 +527,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@ae79e8255cbef226e96dfc5be62d00dee68e961b # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
         with:
           needs: ${{ toJSON(needs) }}
           changes: mongo-speed-plan
@@ -546,7 +546,7 @@ jobs:
     # The check deploys nothing. On a public repository, each read of the build works with read access.
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@ae79e8255cbef226e96dfc5be62d00dee68e961b # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
     with:
       timeout-minutes: 25
 
