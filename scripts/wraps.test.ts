@@ -1,22 +1,32 @@
 // The pure parts of scripts/wraps.ts: the declaration file and the JavaScript file of an entry,
-// the ratchet, the source of a manifest file, and the checks of the pure wraps and the programs.
-// The check itself runs in CI after the build.
+// the ratchet, the list of the functions with no procedure, the source of a manifest file, and the
+// checks of the pure wraps and the programs. The check itself runs in CI after the build.
 
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { root, workspacePackages } from "./lib/workspace.ts";
 import {
   callPaths,
   coverageKey,
+  countFell,
   coverageOf,
   declarationsOf,
   entryFileOf,
+  type HomeExempt,
   importOf,
-  isBelow,
+  itemOf,
   manifestSource,
   programUseProblems,
+  prunedUnwrapped,
   pureProblems,
+  raisedRatchet,
   runProblems,
   typesOf,
+  type UnwrappedList,
+  unwrappedProblems,
+  type Wrap,
   type WrapProgram,
 } from "./wraps.ts";
 
@@ -67,18 +77,137 @@ describe("the ratchet", () => {
     assert.equal(coverageKey({ home: "@scope/home", entry: "./extra", namespace: ["home"], manifest: "src/manifest.ts" }), "@scope/home/extra");
   });
 
-  it("compares the shares, not the counts", () => {
-    assert.equal(isBelow({ procedures: 72, functions: 80 }, { procedures: 74, functions: 82 }), true);
-    assert.equal(isBelow({ procedures: 74, functions: 82 }, { procedures: 72, functions: 80 }), false);
-    // A new function with a procedure keeps the share up, though the count of functions grows
-    assert.equal(isBelow({ procedures: 10, functions: 10 }, { procedures: 9, functions: 9 }), false);
-    // A new function with an exemption lowers the share
-    assert.equal(isBelow({ procedures: 9, functions: 10 }, { procedures: 9, functions: 9 }), true);
-    assert.equal(isBelow({ procedures: 9, functions: 9 }, { procedures: 9, functions: 9 }), false);
+  it("fails when the count of the functions with a procedure falls", () => {
+    assert.equal(countFell({ procedures: 8, functions: 26 }, { procedures: 9, functions: 26 }), true);
+    assert.equal(countFell({ procedures: 72, functions: 72 }, { procedures: 74, functions: 82 }), true);
+    assert.equal(countFell({ procedures: 9, functions: 9 }, { procedures: 9, functions: 9 }), false);
+  });
+
+  it("compares the counts, not the shares", () => {
+    // A new function with no procedure lowers the share, but the count stays: the list gates it
+    assert.equal(countFell({ procedures: 9, functions: 26 }, { procedures: 9, functions: 25 }), false);
+    // A procedure that goes lowers the count, though the share grows
+    assert.equal(countFell({ procedures: 8, functions: 8 }, { procedures: 9, functions: 10 }), true);
+  });
+
+  it("raises the ratchet to the coverage of now, and never lowers its count", () => {
+    assert.deepEqual(raisedRatchet(undefined, { procedures: 3, functions: 4 }), { procedures: 3, functions: 4 });
+    assert.deepEqual(raisedRatchet({ procedures: 3, functions: 4 }, { procedures: 4, functions: 4 }), { procedures: 4, functions: 4 });
+    // The same count with a new function with no procedure records the count of functions of now
+    assert.deepEqual(raisedRatchet({ procedures: 9, functions: 25 }, { procedures: 9, functions: 26 }), { procedures: 9, functions: 26 });
+    assert.deepEqual(raisedRatchet({ procedures: 9, functions: 25 }, { procedures: 8, functions: 25 }), { procedures: 9, functions: 25 });
   });
 
   it("counts each procedure and each exemption as a function", () => {
     assert.deepEqual(coverageOf({ package: "p", procedures: [1, 2, 3], exempt: [4] }), { procedures: 3, functions: 4 });
+  });
+});
+
+describe("the list of the functions with no procedure", () => {
+  const kinds = { callback: { item: "d40-unwrapped-kind-callback", reason: "It needs a function." } };
+  const home = (exempt: readonly string[], key = "@scope/home"): HomeExempt => ({
+    dir: "home",
+    key,
+    exempt: exempt.map((name) => ({ name, reason: "function-parameter", detail: "fn: () => void" })),
+  });
+  const list = (entries: UnwrappedList["homes"][string], more: Partial<UnwrappedList> = {}): UnwrappedList => ({
+    kinds,
+    homes: { "@scope/home": entries },
+    ...more,
+  });
+
+  it("passes when each function with no procedure has an entry with an item or a kind", () => {
+    const entries = { a: { item: "d40-wrap-a", reason: "An item wraps it." }, b: { kind: "callback", reason: "It needs fn." } };
+    assert.deepEqual(unwrappedProblems(list(entries), [home(["a", "b"])], true), []);
+  });
+
+  it("fails for a new export with no procedure and no entry", () => {
+    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." } }), [home(["a", "b"])], true);
+    assert.deepEqual(problems, [
+      "packages/home: @scope/home exports b with no procedure (function-parameter: fn: () => void), and wraps.unwrapped.json has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped",
+    ]);
+  });
+
+  it("fails for a stale entry: the function has a procedure now, or the home does not export it", () => {
+    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." }, gone: { item: "d40-wrap-gone", reason: "An item wraps it." } }), [home(["a"])], true);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0]!, /^wraps\.unwrapped\.json: the entry @scope\/home gone is stale/);
+  });
+
+  it("gives no free pass: each entry names an item id and a reason", () => {
+    const problems = unwrappedProblems(
+      list({
+        a: { reason: "No item." },
+        b: { item: "d40-wrap-b", reason: " " },
+        c: { item: "TODO", reason: "Not an item id." },
+        d: { kind: "absent", reason: "An unknown kind." },
+        e: { item: "d40-wrap-e", kind: "callback", reason: "Two decisions." },
+      }),
+      [home(["a", "b", "c", "d", "e"])],
+      false,
+    );
+    assert.deepEqual(problems, [
+      "wraps.unwrapped.json: the entry @scope/home a has no item and no kind",
+      "wraps.unwrapped.json: the entry @scope/home b has no reason",
+      'wraps.unwrapped.json: the entry @scope/home c has the item "TODO", which is not an item id',
+      "wraps.unwrapped.json: the entry @scope/home d has the kind absent, which is not in kinds",
+      "wraps.unwrapped.json: the entry @scope/home e has an item and a kind. Give one of the two",
+    ]);
+  });
+
+  it("checks the kinds and the homes only with all the wraps", () => {
+    const bad = list(
+      { a: { item: "d40-wrap-a", reason: "An item wraps it." } },
+      { kinds: { ...kinds, unused: { item: "none", reason: "" } }, homes: { "@scope/home": { a: { item: "d40-wrap-a", reason: "It." } }, "@scope/gone": { x: { kind: "callback", reason: "It." } } } },
+    );
+    assert.deepEqual(unwrappedProblems(bad, [home(["a"])], false), []);
+    assert.deepEqual(unwrappedProblems(bad, [home(["a"])], true), [
+      "wraps.unwrapped.json: the home @scope/gone has no wrap package. Remove its entries",
+      "wraps.unwrapped.json: no entry has the kind callback. Remove the kind",
+      "wraps.unwrapped.json: no entry has the kind unused. Remove the kind",
+      "wraps.unwrapped.json: the kind unused has no reason",
+      'wraps.unwrapped.json: the kind unused has the item "none", which is not an item id',
+    ]);
+  });
+
+  it("takes the item of an entry, or the item of its kind", () => {
+    const value = list({});
+    assert.equal(itemOf(value, { item: "d40-wrap-a", reason: "It." }), "d40-wrap-a");
+    assert.equal(itemOf(value, { kind: "callback", reason: "It." }), "d40-unwrapped-kind-callback");
+    assert.equal(itemOf(value, { kind: "absent", reason: "It." }), undefined);
+  });
+
+  it("removes the stale entries for generate, and adds no entry", () => {
+    const value = list(
+      { a: { kind: "callback", reason: "It." }, gone: { item: "d40-wrap-gone", reason: "It." } },
+      { kinds: { ...kinds, unused: { item: "d40-unused", reason: "It." } } },
+    );
+    const withGone: UnwrappedList = { ...value, homes: { ...value.homes, "@scope/gone": { x: { kind: "unused", reason: "It." } } } };
+    const pruned = prunedUnwrapped(withGone, [home(["a", "b"])], true);
+    assert.deepEqual(pruned.list, { kinds, homes: { "@scope/home": { a: { kind: "callback", reason: "It." } } } });
+    assert.deepEqual(pruned.removed, ["@scope/gone (the home has no wrap package)", "@scope/home gone", "the kind unused"]);
+    // With one wrap, the other homes and the kinds stay
+    const one = prunedUnwrapped(withGone, [home(["a"])], false);
+    assert.deepEqual(Object.keys(one.list.homes), ["@scope/gone", "@scope/home"]);
+    assert.deepEqual(Object.keys(one.list.kinds), ["callback", "unused"]);
+    assert.deepEqual(one.removed, ["@scope/home gone"]);
+  });
+
+  it("has an entry for each function with no procedure of the manifests in the repository", () => {
+    // The check compares each manifest with the generator after the build. This test reads the
+    // manifests of the commit, so it runs with no build.
+    const homes: HomeExempt[] = [];
+    for (const { dir, path } of workspacePackages()) {
+      if (!existsSync(join(path, "wrap.json"))) continue;
+      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as Wrap;
+      const source = readFileSync(join(path, wrap.manifest), "utf8");
+      const json = source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "");
+      const manifest = JSON.parse(json) as { exempt: HomeExempt["exempt"] };
+      homes.push({ dir, key: coverageKey(wrap), exempt: manifest.exempt });
+    }
+    assert.ok(homes.length > 0);
+    const value = JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
+    assert.deepEqual(unwrappedProblems(value, homes, true), []);
   });
 });
 

@@ -1,0 +1,228 @@
+{
+  "kinds": {
+    "callback": {
+      "item": "d40-unwrapped-kind-callback",
+      "reason": "The function needs a function as an input. A call of a procedure cannot give a function with arguments."
+    },
+    "date": {
+      "item": "d40-unwrapped-kind-date",
+      "reason": "The input holds a Date. The generator has no codec for a Date."
+    },
+    "error-value": {
+      "item": "d40-unwrapped-kind-error-value",
+      "reason": "The input or the result holds an Error or an instance of an error class. JSON loses its class."
+    },
+    "function-output": {
+      "item": "d40-unwrapped-kind-function-output",
+      "reason": "The function gives a function. JSON cannot carry a function."
+    },
+    "generic-output": {
+      "item": "d40-unwrapped-kind-generic-output",
+      "reason": "The result type maps a type parameter. The generator cannot make a schema of it."
+    },
+    "hand-written": {
+      "item": "d40-unwrapped-kind-hand-written",
+      "reason": "A hand-written procedure of the wrap package has the name of the function, and it covers the function."
+    },
+    "iterator-output": {
+      "item": "d40-unwrapped-kind-iterator-output",
+      "reason": "The function gives a lazy generator of steps. A procedure gives one result."
+    },
+    "object-input": {
+      "item": "d40-unwrapped-kind-object-input",
+      "reason": "The input is an object with methods, for example a connection or a clock. JSON cannot carry it."
+    },
+    "object-output": {
+      "item": "d40-unwrapped-kind-object-output",
+      "reason": "The result is an object with methods. JSON cannot carry its methods."
+    },
+    "overload": {
+      "item": "d40-unwrapped-kind-overload",
+      "reason": "The function has two or more signatures. The generator makes one schema for each function."
+    }
+  },
+  "homes": {
+    "@mark1russell7/algebra": {
+      "overValues": {
+        "kind": "function-output",
+        "reason": "It gives KnobValues, a function from a knob name to an extent."
+      },
+      "runMachine": {
+        "kind": "object-input",
+        "reason": "Its option clock is an object with the method now."
+      }
+    },
+    "@mark1russell7/collections/dag": {
+      "createProcessor": {
+        "kind": "callback",
+        "reason": "It needs fn, a function of each node."
+      },
+      "executeDAG": {
+        "kind": "callback",
+        "reason": "It needs processor, a function of each node."
+      },
+      "executeDAGSequential": {
+        "kind": "callback",
+        "reason": "It needs processor, a function of each node."
+      }
+    },
+    "@mark1russell7/geo": {
+      "geohash": {
+        "kind": "hand-written",
+        "reason": "The hand-written procedure geo.geohash covers it. It also gives the cell of the hash."
+      },
+      "lineReference": {
+        "kind": "object-output",
+        "reason": "Its result holds a projection with the method toPlane."
+      },
+      "parseGeoJson": {
+        "kind": "error-value",
+        "reason": "Its result can hold a GeoError."
+      },
+      "parseGeometry": {
+        "kind": "error-value",
+        "reason": "Its result can hold a GeoError."
+      },
+      "parseLatLon": {
+        "kind": "error-value",
+        "reason": "Its result can hold a GeoError."
+      },
+      "pointLocator": {
+        "kind": "object-output",
+        "reason": "It gives a PointLocator, an object with methods."
+      },
+      "regionSimplifier": {
+        "kind": "function-output",
+        "reason": "It gives a function from a tolerance to regions."
+      },
+      "simplifyRegionsSteps": {
+        "kind": "iterator-output",
+        "reason": "It gives a Generator of the steps of a simplification."
+      }
+    },
+    "@mark1russell7/optional": {
+      "filter": {
+        "kind": "overload",
+        "reason": "It has two signatures."
+      },
+      "tryCatch": {
+        "kind": "overload",
+        "reason": "It has two signatures."
+      },
+      "tryCatchAsync": {
+        "kind": "overload",
+        "reason": "It has two signatures."
+      }
+    },
+    "@mark1russell7/quantity": {
+      "unitSystem": {
+        "kind": "object-output",
+        "reason": "Its result holds lookupAtom, a function."
+      }
+    },
+    "@mark1russell7/rigor-generators": {
+      "coveringRows": {
+        "kind": "generic-output",
+        "reason": "Its rows map the type parameter of its dimensions."
+      },
+      "distributionOf": {
+        "kind": "object-output",
+        "reason": "It gives a distribution with the method cdf."
+      },
+      "familyMap": {
+        "kind": "function-output",
+        "reason": "It gives a function from a unit point to the values of a family."
+      },
+      "mulberry32": {
+        "kind": "function-output",
+        "reason": "It gives a Source, a function that gives the next number."
+      },
+      "random": {
+        "kind": "callback",
+        "reason": "It needs source, a function from a seed to a Source."
+      },
+      "randomOf": {
+        "kind": "callback",
+        "reason": "It needs source, a function from a seed to a Source."
+      },
+      "sampler": {
+        "kind": "function-output",
+        "reason": "It gives a function that gives the next sample."
+      },
+      "shrinkPointAsync": {
+        "kind": "callback",
+        "reason": "It needs fails, a function of each point."
+      }
+    },
+    "@mark1russell7/sqlite": {
+      "confineToFile": {
+        "kind": "object-input",
+        "reason": "It needs a connection with the method setAuthorizer."
+      },
+      "eachStatement": {
+        "kind": "object-input",
+        "reason": "It needs a connection with the method prepare."
+      },
+      "ensureProjection": {
+        "kind": "callback",
+        "reason": "It needs schema, a function of the database."
+      },
+      "eventLog": {
+        "kind": "callback",
+        "reason": "It needs a parse schema with a validate function."
+      },
+      "listRecoveries": {
+        "kind": "error-value",
+        "reason": "Its result holds the Error of each fault."
+      },
+      "migrate": {
+        "kind": "callback",
+        "reason": "It needs migrations, functions of the database."
+      },
+      "openCheckedEventLog": {
+        "kind": "callback",
+        "reason": "It needs a parse schema with a validate function."
+      },
+      "openEventLog": {
+        "kind": "callback",
+        "reason": "It needs a parse schema with a validate function."
+      },
+      "openOrQuarantine": {
+        "kind": "callback",
+        "reason": "It needs open, a function of the path. Its option now is also a Date."
+      },
+      "quarantine": {
+        "kind": "date",
+        "reason": "Its option now is a Date."
+      },
+      "readTransaction": {
+        "item": "d40-optional-function-options",
+        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+      },
+      "salvageEventLog": {
+        "kind": "object-input",
+        "reason": "Its target is an object with the method read."
+      },
+      "sqlJsConnection": {
+        "kind": "object-input",
+        "reason": "It needs a sql.js database with the method exec."
+      },
+      "sqliteFault": {
+        "kind": "error-value",
+        "reason": "Its result holds the Error."
+      },
+      "syncedTransaction": {
+        "item": "d40-optional-function-options",
+        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+      },
+      "transaction": {
+        "item": "d40-optional-function-options",
+        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+      },
+      "wasmConnection": {
+        "kind": "object-input",
+        "reason": "It needs the sqlite3 WebAssembly module, an object with methods."
+      }
+    }
+  }
+}

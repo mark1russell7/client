@@ -5,10 +5,17 @@
  * namespace, the manifest file and the overlay.
  *
  * - `generate` writes the manifest of each wrap package from the types of its home. It also raises
- *   the ratchet of `wraps.coverage.json`, and it never lowers it.
+ *   the ratchet of `wraps.coverage.json`, and it never lowers it. It removes the stale entries of
+ *   `wraps.unwrapped.json`, but it adds no entry.
  * - `check` fails when a manifest is not the manifest that the generator gives now: then a function
- *   of the home has no procedure and no exemption. It also fails when the share of the functions
- *   with a procedure falls below the ratchet of its home.
+ *   of the home has no procedure and no exemption. It also fails when the count of the functions
+ *   with a procedure falls below the ratchet of its home. The share is only information.
+ *
+ * Each function of a home with no procedure has an entry in `wraps.unwrapped.json`. The entry names
+ * an item: the item that wraps the function, or the item that decides that it stays unwrapped. A
+ * kind of `kinds` holds one decision for each function of the kind. The check fails for a function
+ * with no entry, for an entry with no item or no reason, and for a stale entry: an entry of a
+ * function that has a procedure now or that the home does not export.
  *
  * A wrap with `"pure": true` in its `wrap.json` has more checks (the gate of kind 1):
  *
@@ -68,6 +75,47 @@ export interface Coverage {
   readonly functions: number;
 }
 
+/** A decision of `wraps.unwrapped.json` for each function of one kind. */
+export interface KindDecision {
+  /** The item that decides the kind: it wraps the functions, or it keeps them unwrapped. */
+  readonly item: string;
+  /** Why a function of the kind has no procedure. */
+  readonly reason: string;
+}
+
+/** The entry of one function with no procedure in `wraps.unwrapped.json`. */
+export interface UnwrappedEntry {
+  /** The item that wraps the function, or that decides that it stays unwrapped. */
+  readonly item?: string;
+  /** A kind of `kinds`. The function then takes the item of the kind. */
+  readonly kind?: string;
+  /** Why the function has no procedure now. */
+  readonly reason: string;
+}
+
+/** The file `wraps.unwrapped.json`: the kinds, and the entries of each home by function name. */
+export interface UnwrappedList {
+  readonly kinds: Readonly<Record<string, KindDecision>>;
+  readonly homes: Readonly<Record<string, Readonly<Record<string, UnwrappedEntry>>>>;
+}
+
+/** The functions of one home with no procedure, from its manifest of now. */
+export interface HomeExempt {
+  /** The folder of the wrap package. */
+  readonly dir: string;
+  /** The key of the home, as in `wraps.coverage.json`. */
+  readonly key: string;
+  /** The functions with no procedure. */
+  readonly exempt: readonly ExemptFunction[];
+}
+
+/** A function of a manifest with no procedure, and the reason of the generator. */
+export interface ExemptFunction {
+  readonly name: string;
+  readonly reason?: string;
+  readonly detail?: string;
+}
+
 /** The fields of a procedure of a manifest that the script reads. */
 interface ManifestProcedure {
   readonly name: string;
@@ -79,7 +127,7 @@ interface Manifest {
   readonly package: string;
   readonly version?: string;
   readonly procedures: readonly ManifestProcedure[];
-  readonly exempt: readonly unknown[];
+  readonly exempt: readonly ExemptFunction[];
 }
 
 type Generate = (options: {
@@ -93,6 +141,9 @@ type Generate = (options: {
 
 const RATCHET = join(root, "wraps.coverage.json");
 const PROGRAMS = join(root, "wraps.programs.json");
+const UNWRAPPED = join(root, "wraps.unwrapped.json");
+/** The form of an item id: lower-case words with hyphens, for example `d40-optional-function-options`. */
+const ITEM_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
 /** The entries of a package that runs in a browser. */
 const BROWSER_ENTRIES = [".", "./module", "./register"];
 
@@ -230,9 +281,111 @@ export function coverageKey(wrap: Wrap): string {
   return entry === "." ? wrap.home : `${wrap.home}/${entry.replace(/^\.\//, "")}`;
 }
 
-/** True when the share of `now` is below the share of `ratchet`. */
-export function isBelow(now: Coverage, ratchet: Coverage): boolean {
-  return now.procedures * ratchet.functions < ratchet.procedures * now.functions;
+/** True when the count of the functions with a procedure of `now` is below the count of `ratchet`. */
+export function countFell(now: Coverage, ratchet: Coverage): boolean {
+  return now.procedures < ratchet.procedures;
+}
+
+/**
+ * The ratchet of a home after `generate`: the coverage of now, unless its count of procedures fell.
+ * Then the ratchet stays, so a fall continues to fail the check.
+ */
+export function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage {
+  return before === undefined || !countFell(now, before) ? now : before;
+}
+
+/** The item of an entry: its own item, or the item of its kind. */
+export function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined {
+  return entry.item ?? (entry.kind !== undefined ? list.kinds[entry.kind]?.item : undefined);
+}
+
+function isBlank(value: unknown): boolean {
+  return typeof value !== "string" || value.trim() === "";
+}
+
+/**
+ * The problems of `wraps.unwrapped.json` against the manifests of now:
+ *
+ * - a function with no procedure and no entry;
+ * - an entry with no reason, with no item and no kind, with an item and a kind, with an unknown
+ *   kind, or with an item that is not an item id;
+ * - a stale entry: its function has a procedure now, or the home does not export it.
+ *
+ * With `all`, `homes` has each wrap. Then an entry of an unknown home, a kind with no function and a
+ * kind with no item or no reason are problems too.
+ */
+export function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): string[] {
+  const problems: string[] = [];
+  const file = "wraps.unwrapped.json";
+  const usedKinds = new Set<string>();
+  for (const home of homes) {
+    const entries = list.homes[home.key] ?? {};
+    const exempt = new Set(home.exempt.map(({ name }) => name));
+    for (const fn of home.exempt) {
+      if (entries[fn.name] !== undefined) continue;
+      const why = fn.reason !== undefined ? ` (${fn.reason}${fn.detail !== undefined ? `: ${fn.detail}` : ""})` : "";
+      problems.push(
+        `packages/${home.dir}: ${home.key} exports ${fn.name} with no procedure${why}, and ${file} has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
+      );
+    }
+    for (const [name, entry] of Object.entries(entries)) {
+      const at = `${file}: the entry ${home.key} ${name}`;
+      if (!exempt.has(name)) {
+        problems.push(`${at} is stale: the function has a procedure now, or ${home.key} does not export it. Remove the entry, or start node scripts/wraps.ts generate`);
+        continue;
+      }
+      if (isBlank(entry.reason)) problems.push(`${at} has no reason`);
+      if (entry.item !== undefined && entry.kind !== undefined) problems.push(`${at} has an item and a kind. Give one of the two`);
+      else if (entry.kind !== undefined) {
+        usedKinds.add(entry.kind);
+        if (list.kinds[entry.kind] === undefined) problems.push(`${at} has the kind ${entry.kind}, which is not in kinds`);
+      } else if (entry.item === undefined) problems.push(`${at} has no item and no kind`);
+      else if (!ITEM_ID.test(entry.item)) problems.push(`${at} has the item ${JSON.stringify(entry.item)}, which is not an item id`);
+    }
+  }
+  if (!all) return problems;
+  const keys = new Set(homes.map(({ key }) => key));
+  for (const key of Object.keys(list.homes)) {
+    if (!keys.has(key)) problems.push(`${file}: the home ${key} has no wrap package. Remove its entries`);
+  }
+  for (const [kind, decision] of Object.entries(list.kinds)) {
+    if (!usedKinds.has(kind)) problems.push(`${file}: no entry has the kind ${kind}. Remove the kind`);
+    if (isBlank(decision.reason)) problems.push(`${file}: the kind ${kind} has no reason`);
+    if (typeof decision.item !== "string" || !ITEM_ID.test(decision.item)) {
+      problems.push(`${file}: the kind ${kind} has the item ${JSON.stringify(decision.item)}, which is not an item id`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The list of `generate`: the list with no stale entry and, with `all`, with no unknown home and no
+ * kind with no function. The removed entries come with it. The function adds no entry.
+ */
+export function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): { list: UnwrappedList; removed: string[] } {
+  const removed: string[] = [];
+  const byKey = new Map(homes.map((home) => [home.key, new Set(home.exempt.map(({ name }) => name))]));
+  const kept: Record<string, Record<string, UnwrappedEntry>> = {};
+  for (const key of Object.keys(list.homes).sort()) {
+    const exempt = byKey.get(key);
+    if (exempt === undefined && all) {
+      removed.push(`${key} (the home has no wrap package)`);
+      continue;
+    }
+    const entries: Record<string, UnwrappedEntry> = {};
+    for (const name of Object.keys(list.homes[key]!).sort()) {
+      if (exempt === undefined || exempt.has(name)) entries[name] = list.homes[key]![name]!;
+      else removed.push(`${key} ${name}`);
+    }
+    if (Object.keys(entries).length > 0) kept[key] = entries;
+  }
+  const used = new Set(Object.values(kept).flatMap((entries) => Object.values(entries).map(({ kind }) => kind)));
+  const kinds: Record<string, KindDecision> = {};
+  for (const kind of Object.keys(list.kinds).sort()) {
+    if (!all || used.has(kind)) kinds[kind] = list.kinds[kind]!;
+    else removed.push(`the kind ${kind}`);
+  }
+  return { list: { kinds, homes: kept }, removed };
 }
 
 /** The coverage of a manifest. */
@@ -292,6 +445,12 @@ function manifestOf(generate: Generate, pkg: WrapPackage): Manifest {
 
 function readRatchet(): Record<string, Coverage> {
   return existsSync(RATCHET) ? (JSON.parse(readFileSync(RATCHET, "utf8")) as Record<string, Coverage>) : {};
+}
+
+function readUnwrapped(): UnwrappedList {
+  if (!existsSync(UNWRAPPED)) return { kinds: {}, homes: {} };
+  const list = JSON.parse(readFileSync(UNWRAPPED, "utf8")) as Partial<UnwrappedList>;
+  return { kinds: list.kinds ?? {}, homes: list.homes ?? {} };
 }
 
 function readPrograms(): WrapProgram[] {
@@ -365,8 +524,10 @@ async function main(argv: readonly string[]): Promise<number> {
   const { generateExportsManifest } = (await import(pathToFileURL(generatorFile).href)) as { generateExportsManifest: Generate };
   const packages = wrapPackages(only);
   const ratchet = readRatchet();
+  const unwrapped = readUnwrapped();
   const problems: string[] = [];
   const pure: PureWrap[] = [];
+  const homes: HomeExempt[] = [];
   for (const pkg of packages) {
     const manifest = manifestOf(generateExportsManifest, pkg);
     if (pkg.wrap.pure === true) {
@@ -379,9 +540,10 @@ async function main(argv: readonly string[]): Promise<number> {
     const key = coverageKey(pkg.wrap);
     const before = ratchet[key];
     const share = `${now.procedures} of ${now.functions}`;
+    homes.push({ dir: pkg.dir, key, exempt: manifest.exempt });
     if (command === "generate") {
       writeFileSync(file, source);
-      if (before === undefined || isBelow(before, now)) ratchet[key] = now;
+      ratchet[key] = raisedRatchet(before, now);
       console.log(`packages/${pkg.dir}: ${key}, ${share} functions have a procedure`);
       continue;
     }
@@ -390,8 +552,8 @@ async function main(argv: readonly string[]): Promise<number> {
       problems.push(`packages/${pkg.dir}: ${pkg.wrap.manifest} is not the manifest of ${key} now. Start node scripts/wraps.ts generate`);
     }
     if (before === undefined) problems.push(`packages/${pkg.dir}: wraps.coverage.json has no ratchet for ${key}. Start node scripts/wraps.ts generate`);
-    else if (isBelow(now, before)) {
-      problems.push(`packages/${pkg.dir}: ${key} has ${share} functions with a procedure, below the ratchet of ${before.procedures} of ${before.functions}`);
+    else if (countFell(now, before)) {
+      problems.push(`packages/${pkg.dir}: ${key} has ${now.procedures} functions with a procedure, below the ratchet of ${before.procedures}`);
     } else console.log(`packages/${pkg.dir}: ${key}, ${share} functions have a procedure`);
   }
   const programs = only === undefined ? readPrograms() : [];
@@ -409,13 +571,18 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log(`${programs.length} programs on ${pure.length} pure wraps`);
   }
   if (command === "generate") {
+    const pruned = prunedUnwrapped(unwrapped, homes, only === undefined);
+    for (const entry of pruned.removed) console.log(`wraps.unwrapped.json: removed the stale entry ${entry}`);
+    if (pruned.removed.length > 0) writeFileSync(UNWRAPPED, `${JSON.stringify(pruned.list, null, 2)}\n`);
+    problems.push(...unwrappedProblems(pruned.list, homes, only === undefined));
     const sorted = Object.fromEntries(Object.entries(ratchet).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
     writeFileSync(RATCHET, `${JSON.stringify(sorted, null, 2)}\n`);
     for (const problem of problems) console.error(problem);
     return problems.length === 0 ? 0 : 1;
   }
+  problems.push(...unwrappedProblems(unwrapped, homes, only === undefined));
   for (const problem of problems) console.error(problem);
-  if (problems.length === 0) console.log(`The ${packages.length} wrap packages are current, and no coverage fell.`);
+  if (problems.length === 0) console.log(`The ${packages.length} wrap packages are current, no count of procedures fell, and each function with no procedure names an item.`);
   return problems.length === 0 ? 0 : 1;
 }
 
