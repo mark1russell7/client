@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mergeInstructions, procedureToMcpTool } from "@procedures/mcp-server";
+import { mergeInstructions, procedureToMcpTool, type McpToolContentInput } from "@procedures/mcp-server";
 import type { McpServerConfig } from "./config.js";
 import { createDevToolsHost, isModuleFile, loadBundles, loadModuleFile, moduleFileUrl, type DevToolsHost } from "./host.js";
 
@@ -48,6 +48,7 @@ beforeAll(async () => {
   writeFileSync(join(folder, "instructed.mjs"), `${PROBE}\nexport const mcpInstructions = "Read probe.echo first.";\n`);
   const two = PROBE.replace('name: "probe",', 'name: "probe-two",').replace('["probe", "echo"]', '["probetwo", "echo"]');
   writeFileSync(join(folder, "two.mjs"), `${two}\nexport const mcpInstructions = "  probetwo.echo gives JSON text.  ";\n`);
+  writeFileSync(join(folder, "contented.mjs"), `${PROBE}\nexport const mcpContent = ({ value }) => ({ content: [{ type: "text", text: "probe: " + value }] });\n`);
   host = await createDevToolsHost({ ...config, bundles: ["@procedures/bundle-mcp", probe] });
 });
 
@@ -121,5 +122,21 @@ describe("the instructions of the bundles", () => {
     const instructed = await createDevToolsHost({ ...config, bundles: ["@procedures/bundle-mcp", join(folder, "instructed.mjs"), join(folder, "two.mjs")] });
     expect(instructed.instructions).toBe("Read probe.echo first.\n\nprobetwo.echo gives JSON text.");
     expect(host.instructions).toBeUndefined();
+  });
+});
+
+/** The input of a content hook for a tool of the path, with the value and the default text block. */
+const resultOf = (path: string[], value: unknown): McpToolContentInput => ({
+  tool: { name: path.join("."), inputSchema: { type: "object" }, procedurePath: path },
+  value,
+  content: [{ type: "text", text: JSON.stringify(value) }],
+});
+
+describe("the content hook of a module file", () => {
+  it("gives the server the hook of a module file for the tools of the file only", async () => {
+    const contented = await createDevToolsHost({ ...config, bundles: ["@procedures/bundle-mcp", join(folder, "contented.mjs")] });
+    expect(contented.content?.(resultOf(["probe", "echo"], "a"))?.content).toEqual([{ type: "text", text: "probe: a" }]);
+    expect(contented.content?.(resultOf(["docker", "ps"], "a"))).toBeUndefined();
+    expect(host.content).toBeUndefined();
   });
 });

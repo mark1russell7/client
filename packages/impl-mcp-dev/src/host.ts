@@ -35,12 +35,14 @@ import {
 } from "@procedures/client";
 import {
   createMcpHost,
+  mergeContent,
   mergeInstructions,
   mergeSurfaces,
   redirectConsoleToStderr,
   type BundleSurfaceModule,
   type McpHost,
   type McpHostFaces,
+  type McpToolContentHook,
 } from "@procedures/mcp-server";
 import { programCheckInterceptor } from "@procedures/compiler";
 import { errorMessage } from "@mark1russell7/text";
@@ -181,6 +183,11 @@ export interface DevToolsHost {
   surface: ToolSurface | undefined;
   /** The instructions of the server for the model: the joined `mcpInstructions` of the bundles, or undefined. */
   instructions?: string | undefined;
+  /**
+   * The content hook of the server: the joined `mcpContent` of the bundles, or undefined. The hook of
+   * a module file gives the text blocks of its own tools only.
+   */
+  content?: McpToolContentHook | undefined;
   policy: HostPolicy;
   server: ProcedureServer;
   /** The absolute path of the root of the files (`MCP_FS_ROOT`), or undefined. */
@@ -232,6 +239,9 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
   // The instructions of the bundles and module files (d40-tool-surface): a module file of the tools of
   // another repository keeps the instructions of its own server, for example the tool to read first
   const instructions = mergeInstructions(loaded.surfaces);
+  // The content hooks of the bundles and module files: a module file of the tools of another
+  // repository keeps the text blocks of its own server, for example the text of web pages in a block of its own
+  const content = mergeContent(loaded.surfaces);
   // Read only: the tools are the procedures that the capability permits, so the list shows only
   // what a call can start (CAPABILITIES-2026-10). The check before the run (roadmap R22): a
   // program with an error does not start, so a refusal in step 3 comes before the write of step 1.
@@ -245,6 +255,7 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
     name: config.serverName,
     version: config.serverVersion,
     ...(instructions !== undefined ? { instructions } : {}),
+    ...(content !== undefined ? { content } : {}),
     debug: config.debug,
     faces: facesOf(config),
     ...(config.listing ? { listing: config.listing } : {}),
@@ -253,6 +264,7 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
     registry,
     surface,
     ...(instructions !== undefined ? { instructions } : {}),
+    ...(content !== undefined ? { content } : {}),
     policy: mcp.policy,
     server: mcp.server,
     mcp,
