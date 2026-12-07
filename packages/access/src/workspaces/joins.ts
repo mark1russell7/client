@@ -2,7 +2,8 @@
  * The join tree of workspaces: joins, their sides, the canonical join of each set of sides, and sub-workspaces.
  *
  * - A join is an ordinary workspace whose grants reach two or more other workspaces: its sides.
- * - The scope of a workspace is its grants: the read set is each side that a grant lets it read, and the write set each side that a grant lets it write.
+ * - The scope of a workspace is its grants. The read set is each side that a grant lets it read.
+ *   The write set is each side that a grant lets it write.
  * - A workspace can have a parent. A child is a sub-workspace that organizes the work of its parent, for example a directional join
  *   that reads one side and writes the other.
  * - The parent gives no right. A child reaches another workspace only through its own grants, and `joinProblems` keeps each of them
@@ -87,8 +88,8 @@ function sidesKey(sides: readonly string[]): string {
 }
 
 /**
- * This function gives the canonical join of each set of sides: the first top-level join of the set that is full, else the first one,
- * in the order of the model. The key of the map is the sorted sides, joined by a NUL character.
+ * This function gives the canonical join of each set of sides, in the order of the model.
+ * It is the first full top-level join of the set, else the first top-level join. The key of the map is the sorted sides, joined by a NUL character.
  */
 function canonicalJoins(model: WorkspaceModel): ReadonlyMap<string, string> {
   const groups = new Map<string, string[]>();
