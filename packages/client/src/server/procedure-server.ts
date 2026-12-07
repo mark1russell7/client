@@ -14,7 +14,7 @@ import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
 import { context as otelContext } from "@opentelemetry/api";
-import { callerContext } from "../tracing/otel.js";
+import { callerContext, servedCallContext } from "../tracing/otel.js";
 import type {
   AnyProcedure,
   ProcedurePath,
@@ -186,6 +186,11 @@ export interface ProcedureServerOptions extends ServerOptions {
    * trusted. This function can trust more requests, for example the requests of a principal of a
    * service. It runs after the checks of the request, so it can read `request.principal`. An
    * error of the function means "not trusted". The default trusts no other request.
+   *
+   * The context of each call also has two common context keys of otel-ts. `request.id` comes from
+   * a trusted caller, else it is a new random id. `enduser.id` comes from a trusted caller, else it
+   * is the id of the principal of the request. The principal of the token of the server is not an
+   * end user. A caller that is not trusted cannot set the two keys.
    */
   trustBaggage?: ((request: ServerRequest<unknown>) => boolean) | undefined;
 
@@ -384,6 +389,16 @@ async function* forgottenAtRetryableEnd<T>(items: AsyncIterable<T>, forget: () =
 /** The request of credentials without a call: `admits()`, `identify()` and `admission()` give it to the checks of each call. */
 function credentialsRequest(id: string, credentials: Credentials): ServerRequest<unknown> {
   return { id, method: { service: "", operation: "" }, payload: undefined, metadata: {}, credentials };
+}
+
+/**
+ * The `enduser.id` of a call: the id of the principal that the server authenticated, or undefined.
+ * The principal of the token of the server (`via: "token"`) is not an end user, so it gives none.
+ * Only the server makes a principal, from `principalOf`, `authenticate` or the token check. The
+ * principal of an app must have an id, not a secret: the id goes into the spans and the log records.
+ */
+function enduserOf(principal: Principal | undefined): string | undefined {
+  return principal === undefined || principal.via === "token" ? undefined : principal.id;
 }
 
 /** A signal that aborts when one of the signals aborts. */
@@ -1353,8 +1368,9 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         return errorResponse(request.id, Object.assign(new Error(message), { code: "INTERNAL_ERROR" }), request);
       }
       // The handler runs in the context of its caller (C10): its trace always, its baggage only
-      // when the caller is trusted
-      const caller = callerContext(request.metadata, this.trustsCaller(request));
+      // when the caller is trusted. The context also has the request.id of the call and the
+      // enduser.id of its principal, so each span and log record of the call carries them.
+      const caller = servedCallContext(callerContext(request.metadata, this.trustsCaller(request)), enduserOf(request.principal));
       const output = await otelContext.with(caller, () => invokeProcedure(procedure, request.payload, {
         registry: this.procedureRegistry,
         metadata: request.metadata,

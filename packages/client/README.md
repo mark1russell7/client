@@ -149,6 +149,10 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 - The client marks each call as an internal call. The propagator of otel-ts sends the baggage only on an internal call.
 - With an SDK, `tracingInterceptor` makes a host span for a call of a host, and an internal span for a nested call. The handler runs in the context of its span.
 - The host reads no baggage from the metadata. `@procedures/peer` reads it from a trusted caller.
+- Each call that a `ProcedureServer` serves has `request.id` in its context. The value of a trusted caller stays, else the call gets a new random id.
+- The call also has `enduser.id`, from a trusted caller or from the principal of the request. The principal of the server token gives none.
+- The SDK of otel-ts copies the two keys to each span and log record of the call, and to no metric.
+- A nested call in the process keeps the two keys of its outer call. Its own span gives each call its place in the trace.
 - With no SDK, the client sends the W3C `traceparent` of its own ids, as before.
 
 ### 5. Related Packages
