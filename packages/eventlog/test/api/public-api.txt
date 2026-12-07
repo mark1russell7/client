@@ -6,7 +6,14 @@
 
 ## . (dist/index.d.ts): names
 
+type AppendResult: dist/log.d.ts#AppendResult
+type Appender: dist/log.d.ts#Appender
+CURSOR_UNKNOWN: dist/cursor.d.ts#CURSOR_UNKNOWN
+type ConsumerPosition: dist/log.d.ts#ConsumerPosition
+type CursorValue: dist/cursor.d.ts#CursorValue
 DATA_CONTENT_TYPE: dist/envelope.d.ts#DATA_CONTENT_TYPE
+DEFAULT_DAILY_BYTES: dist/log.d.ts#DEFAULT_DAILY_BYTES
+DEFAULT_READ_EVENTS: dist/log.d.ts#DEFAULT_READ_EVENTS
 ENVELOPE_FIELDS: dist/envelope.d.ts#ENVELOPE_FIELDS
 ENVELOPE_PATTERNS: dist/envelope.d.ts#ENVELOPE_PATTERNS
 type EnvelopePattern: dist/envelope.d.ts#EnvelopePattern
@@ -19,27 +26,41 @@ ID_PREFIX: dist/identity.d.ts#ID_PREFIX
 JSON_SCHEMA_DRAFT: dist/catalog.d.ts#JSON_SCHEMA_DRAFT
 type JsonValue: dist/envelope.d.ts#JsonValue
 KEY_ROOTS: dist/catalog.d.ts#KEY_ROOTS
+LOG_FIELDS: dist/log.d.ts#LOG_FIELDS
+type Log: dist/log.d.ts#Log
+type LogOptions: dist/log.d.ts#LogOptions
+MAX_APPEND_EVENTS: dist/log.d.ts#MAX_APPEND_EVENTS
 MAX_DATA_BYTES: dist/envelope.d.ts#MAX_DATA_BYTES
 MAX_DATA_DEPTH: dist/envelope.d.ts#MAX_DATA_DEPTH
+MAX_READ_EVENTS: dist/log.d.ts#MAX_READ_EVENTS
 MAX_TIME_AHEAD_MS: dist/envelope.d.ts#MAX_TIME_AHEAD_MS
 type Producer: dist/catalog.d.ts#Producer
+type ReadPage: dist/log.d.ts#ReadPage
+type ReadRequest: dist/log.d.ts#ReadRequest
+type RefusedCode: dist/log.d.ts#RefusedCode
 type Retention: dist/catalog.d.ts#Retention
 SCOPE_KINDS: dist/catalog.d.ts#SCOPE_KINDS
 SPEC_VERSION: dist/envelope.d.ts#SPEC_VERSION
 type SchemaVersion: dist/catalog.d.ts#SchemaVersion
 type ScopeKind: dist/catalog.d.ts#ScopeKind
 type ScopeRule: dist/catalog.d.ts#ScopeRule
+type Topic: dist/log.d.ts#Topic
 type TypeCheckOptions: dist/identity.d.ts#TypeCheckOptions
 buildEvent: dist/identity.d.ts#buildEvent
 checkEventOfType: dist/identity.d.ts#checkEventOfType
+cursorPosition: dist/cursor.d.ts#cursorPosition
 decodeCatalogEntry: dist/catalog.d.ts#decodeCatalogEntry
+decodeCursor: dist/cursor.d.ts#decodeCursor
 decodeEvent: dist/envelope.d.ts#decodeEvent
+encodeCursor: dist/cursor.d.ts#encodeCursor
 encodeEvent: dist/identity.d.ts#encodeEvent
 eventDecoder: dist/envelope.d.ts#eventDecoder
 eventHash: dist/identity.d.ts#eventHash
 eventId: dist/identity.d.ts#eventId
 eventKey: dist/identity.d.ts#eventKey
+openLog: dist/log.d.ts#openLog
 parseEvent: dist/identity.d.ts#parseEvent
+sequenceText: dist/log.d.ts#sequenceText
 
 ## ./envelope.schema.json: no declaration file for ./schema/envelope.schema.json
 
@@ -101,6 +122,24 @@ export interface ScopeRule {
 
 ### dist/catalog.d.ts#decodeCatalogEntry
 export declare const decodeCatalogEntry: Decoder<EventTypeEntry>;
+
+### dist/cursor.d.ts#CURSOR_UNKNOWN
+export declare const CURSOR_UNKNOWN: "CURSOR_UNKNOWN";
+
+### dist/cursor.d.ts#CursorValue
+export interface CursorValue {
+    readonly log: string;
+    readonly position: number;
+}
+
+### dist/cursor.d.ts#cursorPosition
+export declare function cursorPosition(text: string | undefined, log: string, head: number): Result<number, typeof CURSOR_UNKNOWN>;
+
+### dist/cursor.d.ts#decodeCursor
+export declare function decodeCursor(text: unknown): CursorValue | undefined;
+
+### dist/cursor.d.ts#encodeCursor
+export declare function encodeCursor(value: CursorValue): string;
 
 ### dist/envelope.d.ts#DATA_CONTENT_TYPE
 export declare const DATA_CONTENT_TYPE: "application/json";
@@ -214,3 +253,107 @@ export declare function eventKey(event: EventEnvelope, key: readonly string[]): 
 
 ### dist/identity.d.ts#parseEvent
 export declare function parseEvent(text: string, options?: EventDecoderOptions): Result<EventEnvelope, DecodeError>;
+
+### dist/log.d.ts#AppendResult
+export type AppendResult = {
+    readonly kind: "added" | "duplicate" | "conflict";
+    readonly id: string;
+    readonly partition: string;
+    readonly sequence: string;
+} | {
+    readonly kind: "refused";
+    readonly id?: string;
+    readonly code: RefusedCode;
+    readonly problem: DecodeError;
+};
+
+### dist/log.d.ts#Appender
+export interface Appender {
+    readonly producer: string;
+    readonly authtype: string;
+    readonly authid: string;
+    readonly canWrite?: ((workspace: string) => boolean) | undefined;
+}
+
+### dist/log.d.ts#ConsumerPosition
+export interface ConsumerPosition {
+    readonly consumer: string;
+    readonly cursor: string;
+    readonly position: number;
+    readonly lag: number;
+    readonly at: string;
+}
+
+### dist/log.d.ts#DEFAULT_DAILY_BYTES
+export declare const DEFAULT_DAILY_BYTES: number;
+
+### dist/log.d.ts#DEFAULT_READ_EVENTS
+export declare const DEFAULT_READ_EVENTS: number;
+
+### dist/log.d.ts#LOG_FIELDS
+export declare const LOG_FIELDS: readonly (keyof EventEnvelope)[];
+
+### dist/log.d.ts#Log
+export interface Log {
+    readonly id: string;
+    append(events: readonly unknown[], appender: Appender): readonly AppendResult[];
+    read(request: ReadRequest): Result<ReadPage, typeof CURSOR_UNKNOWN>;
+    head(): string;
+    ack(consumer: string, cursor: string): Result<ConsumerPosition, typeof CURSOR_UNKNOWN>;
+    positions(): readonly ConsumerPosition[];
+}
+
+### dist/log.d.ts#LogOptions
+export interface LogOptions {
+    readonly db: SqlConnection;
+    readonly catalog: readonly EventTypeEntry[];
+    readonly now: () => number;
+    readonly table?: string | undefined;
+    readonly dailyBytes?: ((producer: string) => number) | undefined;
+    readonly newLogId?: (() => string) | undefined;
+    readonly nested?: Nested | undefined;
+}
+
+### dist/log.d.ts#MAX_APPEND_EVENTS
+export declare const MAX_APPEND_EVENTS: number;
+
+### dist/log.d.ts#MAX_READ_EVENTS
+export declare const MAX_READ_EVENTS: number;
+
+### dist/log.d.ts#ReadPage
+export interface ReadPage {
+    readonly events: readonly EventEnvelope[];
+    readonly next: string;
+    readonly head: string;
+}
+
+### dist/log.d.ts#ReadRequest
+export interface ReadRequest {
+    readonly topic: Topic;
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+    readonly readable: readonly string[] | "all";
+}
+
+### dist/log.d.ts#RefusedCode
+export type RefusedCode =
+"INVALID"
+ | "LOG_FIELD"
+ | "TYPE_UNKNOWN"
+ | "TYPE_MISMATCH"
+ | "DATA_SCHEMA"
+ | "WORKSPACE_DENIED"
+ | "BUDGET";
+
+### dist/log.d.ts#Topic
+export interface Topic {
+    readonly types: readonly string[];
+    readonly workspaces?: readonly string[] | undefined;
+    readonly subjectPrefix?: string | undefined;
+}
+
+### dist/log.d.ts#openLog
+export declare function openLog(options: LogOptions): Log;
+
+### dist/log.d.ts#sequenceText
+export declare function sequenceText(position: number): string;
