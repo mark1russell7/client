@@ -12,6 +12,7 @@
 import { context, createContextKey, isSpanContextValid, propagation, ROOT_CONTEXT, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Attributes, Context, Span, SpanKind, TextMapSetter } from "@opentelemetry/api";
 import type { ServerAddress } from "../client/types.js";
+import { newIdempotencyKey } from "../procedures/idempotency.js";
 
 /** The name of the tracer of the spans of this package */
 export const TRACER_NAME = "@procedures/client";
@@ -233,4 +234,38 @@ export function callerContext(metadata: Record<string, unknown>, trusted: boolea
   if (typeof baggage !== "string") return parent;
   const extracted = propagation.getBaggage(propagation.extract(ROOT_CONTEXT, { baggage }));
   return extracted === undefined ? parent : propagation.setBaggage(parent, extracted);
+}
+
+/**
+ * The context keys of a served call. They are common context keys of `@mark1russell7/otel-ts/context`
+ * (`COMMON_CONTEXT_KEYS`), with `propagate: "internal"`: thus they are entries of the W3C baggage. The
+ * processors of otel-ts copy them to each span and each log record, and to no metric. This package uses
+ * the API only (D2), so the names are text here. A test holds them equal to the keys of otel-ts.
+ */
+export const CALL_CONTEXT_KEYS = { requestId: "request.id", enduserId: "enduser.id" } as const;
+
+/** The longest value of a context key: the default `maxLength` of otel-ts. A longer value is not used. */
+export const MAX_CONTEXT_VALUE_LENGTH = 256;
+
+const usable = (value: string | undefined): value is string => value !== undefined && value.length > 0 && value.length <= MAX_CONTEXT_VALUE_LENGTH;
+
+/**
+ * This function gives the context of one call that a host serves: `from`, with `request.id` and
+ * `enduser.id` in its baggage. `from` is the result of `callerContext`, so it has a baggage only from a
+ * trusted caller.
+ *
+ * - `request.id`: the value of a trusted caller stays. Thus a nested call and the calls of a trusted
+ *   service keep the id of the request of the user. Else the call gets a new random id. The id of the
+ *   request of a transport is not used: the caller chooses it.
+ * - `enduser.id`: the value of a trusted caller stays, because a trusted service sends the end user that
+ *   it serves. Else the id of `enduser`, the principal that the server authenticated, when it is known.
+ *
+ * With no SDK, the API keeps no context, and the cost is one random id and one context object.
+ */
+export function servedCallContext(from: Context, enduser: string | undefined, newId: () => string = newIdempotencyKey): Context {
+  const baggage = propagation.getBaggage(from) ?? propagation.createBaggage();
+  let next = baggage;
+  if (!usable(baggage.getEntry(CALL_CONTEXT_KEYS.requestId)?.value)) next = next.setEntry(CALL_CONTEXT_KEYS.requestId, { value: newId() });
+  if (!usable(baggage.getEntry(CALL_CONTEXT_KEYS.enduserId)?.value) && usable(enduser)) next = next.setEntry(CALL_CONTEXT_KEYS.enduserId, { value: enduser });
+  return next === baggage ? from : propagation.setBaggage(from, next);
 }

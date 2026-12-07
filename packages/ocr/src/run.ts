@@ -5,7 +5,7 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, type CliTool } from "@procedures/shell/cli";
+import { CliToolError, defineCliTool, programNotFound, type CliTool } from "@procedures/shell/cli";
 import { tesseractEngine, type OcrEngine } from "./engine.js";
 import { OcrToolMissingError, requireProgram, type FindProgramOptions, type ProgramSpec } from "./programs.js";
 
@@ -33,14 +33,6 @@ export interface OcrRunner {
   run(spec: ProgramSpec, args: readonly string[], timeout: number, ctx: Pick<ProcedureContext, "client">): Promise<string>;
 }
 
-/**
- * True when the output of `shell.run` tells that the program is not there. `shell.run` gives exit
- * code 1 and the error of the start as the standard error, for example `spawn tesseract ENOENT`.
- */
-function notFound(result: { exitCode: number; stdout: string; stderr: string }): boolean {
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ ENOENT$/.test(result.stderr.trim());
-}
-
 /** This function gives the runner of the programs with the settings of the host. */
 export function createOcrRunner(options: OcrHostOptions = {}): OcrRunner {
   const engine = options.engine ?? tesseractEngine;
@@ -61,7 +53,7 @@ export function createOcrRunner(options: OcrHostOptions = {}): OcrRunner {
       const tool = toolOf(spec);
       const input = tool.shellInput(args, { timeout });
       const result = await tool.call(args, { timeout }, ctx);
-      if (notFound(result)) throw new OcrToolMissingError(spec, [input.command], result.stderr.trim());
+      if (programNotFound(result)) throw new OcrToolMissingError(spec, [input.command], result.stderr.trim());
       if (result.exitCode !== 0) {
         const other = spec.others?.find((program) => program.matches(`${result.stderr}\n${result.stdout}`));
         if (other !== undefined) throw new OcrToolMissingError(spec, [input.command], undefined, other.name);

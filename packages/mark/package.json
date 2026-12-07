@@ -131,6 +131,7 @@
     "@procedures/notify": "workspace:*",
     "@procedures/npm": "workspace:*",
     "@procedures/ocr": "workspace:*",
+    "@procedures/speech": "workspace:*",
     "@procedures/pdf": "workspace:*",
     "@procedures/privacy-scan": "workspace:*",
     "@procedures/restic": "workspace:*",
