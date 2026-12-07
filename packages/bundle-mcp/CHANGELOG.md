@@ -1,5 +1,27 @@
 # @procedures/bundle-mcp
 
+## 0.71.5
+
+### Patch Changes
+
+- 89e7385: The new procedures `sink.profiles` and `sink.flame` read the routes `GET /api/profiles` and `GET /api/flame` of the OTLP sink. `sink.profiles` gives the profiles of a window, the newest first. `sink.flame` gives the flame graph of their samples, for an optional `type` and `unit` of the values. `sinkRequest` refuses an empty or long type or unit before the request.
+  
+  The bundle `@procedures/bundle-mcp` keeps the two procedures out of its MCP tools. A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [89e7385]
+  - @procedures/sink@0.71.5
+  - @procedures/client@0.71.5
+  - @procedures/cue@0.71.5
+  - @procedures/dag@0.71.5
+  - @procedures/docker@0.71.5
+  - @procedures/lib@0.71.5
+  - @procedures/mongo@0.71.5
+  - @procedures/pnpm@0.71.5
+  - @procedures/procedure@0.71.5
+  - @procedures/sqlite@0.71.5
+  - @procedures/vitest@0.71.5
+  - @procedures/compiler@0.71.5
+  - @procedures/json@0.71.5
+
 ## 0.71.4
 
 ### Patch Changes
