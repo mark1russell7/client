@@ -1,5 +1,20 @@
 # @procedures/bundle-dev
 
+## 0.71.3
+
+### Patch Changes
+
+- @procedures/client@0.71.3
+  - @procedures/cli-run@0.71.3
+  - @procedures/dag@0.71.3
+  - @procedures/fs@0.71.3
+  - @procedures/git@0.71.3
+  - @procedures/lib@0.71.3
+  - @procedures/pnpm@0.71.3
+  - @procedures/procedure@0.71.3
+  - @procedures/shell@0.71.3
+  - @procedures/compiler@0.71.3
+
 ## 0.71.2
 
 ### Patch Changes
