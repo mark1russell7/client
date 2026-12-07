@@ -2139,6 +2139,9 @@ importers:
       '@procedures/tailscale':
         specifier: workspace:*
         version: link:../tailscale
+      '@procedures/text':
+        specifier: workspace:*
+        version: link:../text
       '@procedures/vite':
         specifier: workspace:*
         version: link:../client-vite
@@ -2864,6 +2867,9 @@ importers:
       '@procedures/tailscale':
         specifier: workspace:*
         version: link:../tailscale
+      '@procedures/text':
+        specifier: workspace:*
+        version: link:../text
       '@procedures/vite':
         specifier: workspace:*
         version: link:../client-vite
