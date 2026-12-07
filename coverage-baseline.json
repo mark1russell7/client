@@ -107,6 +107,12 @@
     "functions": 100,
     "branches": 96.1
   },
+  "@procedures/eventlog": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/exif": {
     "lines": 93.6,
     "statements": 90.9,

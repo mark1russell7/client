@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The envelope of a durable event",
+  "description": "One CloudEvents 1.0 event in the structured JSON form, with extensions for the workspace, the partition key, the position, the trace context and the chain of work. The decoder of the package has more rules than this schema: refer to the README of the package.",
+  "type": "object",
+  "required": ["specversion", "id", "source", "type", "schemaversion", "time", "datacontenttype", "workspace", "partitionkey", "correlationid"],
+  "additionalProperties": false,
+  "properties": {
+    "specversion": { "description": "The version of CloudEvents.", "const": "1.0" },
+    "id": { "description": "The id of one occurrence of a fact.", "$ref": "#/$defs/id" },
+    "source": { "description": "A path that names the producer.", "$ref": "#/$defs/source" },
+    "type": { "description": "The name of the event type in the catalog.", "$ref": "#/$defs/type" },
+    "schemaversion": { "description": "The version of the schema of the data.", "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "time": { "description": "The time of the fact.", "$ref": "#/$defs/time" },
+    "subject": { "description": "The thing that the event is about.", "$ref": "#/$defs/text" },
+    "datacontenttype": { "description": "The content type of the data.", "const": "application/json" },
+    "data": { "description": "The payload: a JSON value that is not null, of 65536 bytes or less.", "type": ["object", "array", "string", "number", "boolean"] },
+    "dataref": { "description": "The name of the blob that holds a larger payload.", "$ref": "#/$defs/text" },
+    "workspace": { "description": "The workspace of the fact.", "$ref": "#/$defs/text" },
+    "partitionkey": { "description": "The partition of the log. It is equal to the workspace.", "$ref": "#/$defs/text" },
+    "traceparent": { "description": "The W3C trace context of the span of the producer.", "$ref": "#/$defs/traceparent" },
+    "tracestate": { "description": "The W3C trace state.", "$ref": "#/$defs/tracestate" },
+    "causationid": { "description": "The id of the event that caused this event.", "$ref": "#/$defs/id" },
+    "correlationid": { "description": "The id of the first event of the chain of work.", "$ref": "#/$defs/id" },
+    "authtype": { "description": "The kind of the actor that appended the event.", "$ref": "#/$defs/text" },
+    "authid": { "description": "The id of the actor that appended the event.", "$ref": "#/$defs/text" },
+    "sequence": { "description": "The position of the event in its partition.", "$ref": "#/$defs/sequence" },
+    "recordedtime": { "description": "The time of the append.", "$ref": "#/$defs/time" }
+  },
+  "not": { "required": ["data", "dataref"] },
+  "dependentRequired": {
+    "tracestate": ["traceparent"],
+    "authid": ["authtype"]
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^e1-[0-9a-f]{32}$" },
+    "source": { "type": "string", "pattern": "^(/[a-z0-9][a-z0-9._-]*)+$" },
+    "type": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$" },
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "text": { "type": "string", "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff\\ufdd0-\\ufdef\\ufffe\\uffff\\u{1fffe}\\u{1ffff}\\u{2fffe}\\u{2ffff}\\u{3fffe}\\u{3ffff}\\u{4fffe}\\u{4ffff}\\u{5fffe}\\u{5ffff}\\u{6fffe}\\u{6ffff}\\u{7fffe}\\u{7ffff}\\u{8fffe}\\u{8ffff}\\u{9fffe}\\u{9ffff}\\u{afffe}\\u{affff}\\u{bfffe}\\u{bffff}\\u{cfffe}\\u{cffff}\\u{dfffe}\\u{dffff}\\u{efffe}\\u{effff}\\u{ffffe}\\u{fffff}\\u{10fffe}\\u{10ffff}]([^\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff\\ufdd0-\\ufdef\\ufffe\\uffff\\u{1fffe}\\u{1ffff}\\u{2fffe}\\u{2ffff}\\u{3fffe}\\u{3ffff}\\u{4fffe}\\u{4ffff}\\u{5fffe}\\u{5ffff}\\u{6fffe}\\u{6ffff}\\u{7fffe}\\u{7ffff}\\u{8fffe}\\u{8ffff}\\u{9fffe}\\u{9ffff}\\u{afffe}\\u{affff}\\u{bfffe}\\u{bffff}\\u{cfffe}\\u{cffff}\\u{dfffe}\\u{dffff}\\u{efffe}\\u{effff}\\u{ffffe}\\u{fffff}\\u{10fffe}\\u{10ffff}]*[^\\s\\u0000-\\u001f\\u007f-\\u009f\\ud800-\\udfff\\ufdd0-\\ufdef\\ufffe\\uffff\\u{1fffe}\\u{1ffff}\\u{2fffe}\\u{2ffff}\\u{3fffe}\\u{3ffff}\\u{4fffe}\\u{4ffff}\\u{5fffe}\\u{5ffff}\\u{6fffe}\\u{6ffff}\\u{7fffe}\\u{7ffff}\\u{8fffe}\\u{8ffff}\\u{9fffe}\\u{9ffff}\\u{afffe}\\u{affff}\\u{bfffe}\\u{bffff}\\u{cfffe}\\u{cffff}\\u{dfffe}\\u{dffff}\\u{efffe}\\u{effff}\\u{ffffe}\\u{fffff}\\u{10fffe}\\u{10ffff}])?$" },
+    "traceparent": { "type": "string", "pattern": "^00-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}$" },
+    "tracestate": { "type": "string", "pattern": "^[!-~]([ -~]{0,510}[!-~])?$" },
+    "sequence": { "type": "string", "pattern": "^[0-9]{16}$" }
+  }
+}

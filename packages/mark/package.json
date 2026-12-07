@@ -113,6 +113,7 @@
     "@procedures/dag": "workspace:*",
     "@procedures/docker": "workspace:*",
     "@procedures/env": "workspace:*",
+    "@procedures/eventlog": "workspace:*",
     "@procedures/exif": "workspace:*",
     "@procedures/generators": "workspace:*",
     "@procedures/geo": "workspace:*",

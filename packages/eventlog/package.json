@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@procedures/eventlog",
+  "version": "0.71.0",
+  "description": "Durable events as data: the envelope (CloudEvents 1.0 with a workspace, a partition key, a position and a trace context), the catalog entry of an event type, their checks, the id and the hash of an event.",
+  "keywords": [
+    "events",
+    "event-log",
+    "cloudevents",
+    "envelope",
+    "catalog",
+    "json-schema",
+    "procedures"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./envelope.schema.json": "./schema/envelope.schema.json"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "src",
+    "!src/**/*.test.ts",
+    "schema"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "clean": "rm -rf dist .tsbuildinfo",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "sideEffects": false,
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@mark1russell7/cue": "^2.1.0",
+    "vitest": "^5.0.3",
+    "@cfworker/json-schema": "^4.1.6",
+    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "fast-check": "^4.10.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@mark1russell7/optional": "^1.6.0",
+    "@mark1russell7/rigor-generators": "^0.2.9"
+  },
+  "homepage": "https://mark1russell7.github.io/client/",
+  "bugs": {
+    "url": "https://github.com/mark1russell7/client/issues"
+  },
+  "license": "MIT",
+  "author": "Mark Russell (https://github.com/mark1russell7)",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mark1russell7/client.git",
+    "directory": "packages/eventlog"
+  }
+}
