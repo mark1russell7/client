@@ -6,6 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
+AppPermissionAccess: dist/app-token.d.ts#AppPermissionAccess
 BEHIND_MERGE_DEFAULTS: dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
 BILLING_PERMISSIONS: dist/billing.d.ts#BILLING_PERMISSIONS
 BackstopAction: dist/behind-merge.d.ts#BackstopAction
@@ -70,6 +71,9 @@ GhRunViewInput: dist/types.d.ts#GhRunViewInput
 GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
 GhWorkflowRunInput: dist/types.d.ts#GhWorkflowRunInput
 GhWorkflowRunOutput: dist/types.d.ts#GhWorkflowRunOutput
+INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
+InstallationToken: dist/app-token.d.ts#InstallationToken
+InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
 LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
 PullRef: dist/states.d.ts#PullRef
 PullState: dist/states.d.ts#PullState
@@ -97,8 +101,11 @@ commitComparePath: dist/states.d.ts#commitComparePath
 commitPlaceOf: dist/states.d.ts#commitPlaceOf
 commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
 comparePath: dist/behind-merge.d.ts#comparePath
+createInstallationToken: dist/app-token.d.ts#createInstallationToken
 createRestClient: dist/rest.d.ts#createRestClient
 extractBillingUsage: dist/billing.d.ts#extractBillingUsage
+extractInstallationId: dist/app-token.d.ts#extractInstallationId
+extractInstallationToken: dist/app-token.d.ts#extractInstallationToken
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
 fileKey: dist/states.d.ts#fileKey
 fileStatesOf: dist/states.d.ts#fileStatesOf
@@ -108,6 +115,8 @@ ghModule: dist/module.d.ts#ghModule
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
 httpTransport: dist/rest.d.ts#httpTransport
 inBatches: dist/states.d.ts#inBatches
+installationTokenGood: dist/app-token.d.ts#installationTokenGood
+installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
@@ -119,6 +128,7 @@ readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
+repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
 usageAmounts: dist/billing.d.ts#usageAmounts
 usageAmountsBy: dist/billing.d.ts#usageAmountsBy
@@ -196,6 +206,14 @@ fileEtagStore: dist/conditional-get-node.d.ts#fileEtagStore
 parseEtagFile: dist/conditional-get-node.d.ts#parseEtagFile
 readCallCountFile: dist/conditional-get-node.d.ts#readCallCountFile
 
+## ./app-token/node (dist/app-token-node.d.ts): names
+
+APP_JWT_MAX_SECONDS: dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
+AppJwtClaims: dist/app-token-node.d.ts#AppJwtClaims
+AppJwtInput: dist/app-token-node.d.ts#AppJwtInput
+appJwtClaims: dist/app-token-node.d.ts#appJwtClaims
+signAppJwt: dist/app-token-node.d.ts#signAppJwt
+
 ## ./module (dist/module.d.ts): names
 
 default: dist/module.d.ts#ghModule
@@ -208,6 +226,69 @@ ghModule: dist/module.d.ts#ghModule
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 
 ## Declarations
+
+### dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
+export declare const APP_JWT_MAX_SECONDS = 600;
+
+### dist/app-token-node.d.ts#AppJwtClaims
+export interface AppJwtClaims {
+    readonly iat: number;
+    readonly exp: number;
+    readonly iss: string;
+}
+
+### dist/app-token-node.d.ts#AppJwtInput
+export interface AppJwtInput {
+    readonly issuer: string;
+    readonly privateKeyPem: string;
+    readonly nowMs: number;
+    readonly lifetimeSeconds?: number | undefined;
+}
+
+### dist/app-token-node.d.ts#appJwtClaims
+export declare function appJwtClaims(input: Omit<AppJwtInput, "privateKeyPem">): AppJwtClaims;
+
+### dist/app-token-node.d.ts#signAppJwt
+export declare function signAppJwt(input: AppJwtInput): string;
+
+### dist/app-token.d.ts#AppPermissionAccess
+export type AppPermissionAccess = "read" | "write";
+
+### dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
+export declare const INSTALLATION_TOKEN_MAX_REPOSITORIES = 500;
+
+### dist/app-token.d.ts#InstallationToken
+export interface InstallationToken {
+    readonly token: string;
+    readonly expiresAt: number;
+    readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
+    readonly repositories: readonly string[];
+}
+
+### dist/app-token.d.ts#InstallationTokenInput
+export interface InstallationTokenInput {
+    readonly installationId: number;
+    readonly repositories: readonly string[];
+    readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
+}
+
+### dist/app-token.d.ts#createInstallationToken
+export declare function createInstallationToken(client: RestClient, input: InstallationTokenInput, signal: AbortSignal): Promise<InstallationToken | undefined>;
+
+### dist/app-token.d.ts#extractInstallationId
+export declare function extractInstallationId(answer: RestAnswer): number | undefined;
+
+### dist/app-token.d.ts#extractInstallationToken
+export declare function extractInstallationToken(answer: RestAnswer): InstallationToken | undefined;
+
+### dist/app-token.d.ts#installationTokenGood
+export declare function installationTokenGood(token: Pick<InstallationToken, "expiresAt">, nowMs: number, marginMs?: number): boolean;
+
+### dist/app-token.d.ts#installationTokenRequest
+export declare function installationTokenRequest(input: InstallationTokenInput): RestRequest;
+
+### dist/app-token.d.ts#repositoryInstallationRequest
+export declare function repositoryInstallationRequest(owner: string, repository: string): RestRequest;
 
 ### dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
 export declare const BEHIND_MERGE_DEFAULTS: BehindMergePolicy;
