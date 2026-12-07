@@ -9,6 +9,7 @@
  * - An extractor gives `undefined` for an answer that it cannot read.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { RestAnswer, RestClient, RestRequest } from "./rest.js";
 
 /** The access of one permission of a token. */
@@ -45,11 +46,6 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const REPOSITORY = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 /** A name of a permission, for example `pull_requests`. */
 const PERMISSION = /^[a-z][a-z_]{0,63}$/;
-
-// This check moves to the entry `/read` of `@mark1russell7/optional` when that entry is on npm.
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function checkId(name: string, value: number): number {
   if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`The ${name} ${String(value)} is not a whole number above 0.`);
