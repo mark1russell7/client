@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mergeContent, mergeInstructions, procedureToMcpTool, type McpToolContentInput } from "@procedures/mcp-server";
+import { mergeInstructions, procedureToMcpTool, type McpToolContentInput } from "@procedures/mcp-server";
 import type { McpServerConfig } from "./config.js";
 import { createDevToolsHost, isModuleFile, loadBundles, loadModuleFile, moduleFileUrl, type DevToolsHost } from "./host.js";
 
@@ -132,21 +132,7 @@ const resultOf = (path: string[], value: unknown): McpToolContentInput => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
 });
 
-describe("the content hooks of the bundles", () => {
-  it("gives the hook of a bundle the tools of its namespaces only, and the first content counts", () => {
-    const hook = mergeContent([
-      { mcpNamespaces: ["crawl"], mcpContent: ({ value }) => ({ content: [{ type: "text", text: `crawl: ${String(value)}` }] }) },
-      { mcpNamespaces: ["docker"] },
-      { mcpContent: ({ tool }) => (tool.procedurePath[0] === "vex" ? { content: [{ type: "text", text: "any" }] } : undefined) },
-    ]);
-    expect(hook?.(resultOf(["crawl", "fetch"], 1))?.content).toEqual([{ type: "text", text: "crawl: 1" }]);
-    // A bundle without mcpNamespaces gives its hook each tool
-    expect(hook?.(resultOf(["vex", "check"], 2))?.content).toEqual([{ type: "text", text: "any" }]);
-    // No hook gives content: the server keeps its default text block
-    expect(hook?.(resultOf(["docker", "ps"], 3))).toBeUndefined();
-    expect(mergeContent([{ mcpNamespaces: ["docker"] }, {}])).toBeUndefined();
-  });
-
+describe("the content hook of a module file", () => {
   it("gives the server the hook of a module file for the tools of the file only", async () => {
     const contented = await createDevToolsHost({ ...config, bundles: ["@procedures/bundle-mcp", join(folder, "contented.mjs")] });
     expect(contented.content?.(resultOf(["probe", "echo"], "a"))?.content).toEqual([{ type: "text", text: "probe: a" }]);

@@ -127,7 +127,7 @@ This module file of one line gives the five tools of Vex. Put it in a folder wit
 export { vexModule as default } from "@mark1russell7/vex-mcp";
 ```
 
-`src/module-file.test.ts` loads a module file with no imports next to `bundle-mcp`, and starts its tool through the server. It also examines the joined instructions of two files, and the content hook of a file.
+`src/module-file.test.ts` loads a module file with no imports next to `bundle-mcp`, and starts its tool through the server. It also examines the joined instructions of two files, and the content hook of a file. `client-mcp` tests `mergeContent` in `src/surface.test.ts`.
 
 ## The procedures of running peers
 
