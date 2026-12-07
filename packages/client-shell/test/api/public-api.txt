@@ -28,16 +28,22 @@ type ExecProgramOptions: dist/command/exec.d.ts#ExecProgramOptions
 type ExecProgramSyncOptions: dist/command/exec.d.ts#ExecProgramSyncOptions
 FLAG_NAME: dist/cli/argv.d.ts#FLAG_NAME
 FOLLOW_BUFFER_BYTES: dist/command/processes.d.ts#FOLLOW_BUFFER_BYTES
+type FindProgramOptions: dist/cli/search.d.ts#FindProgramOptions
 type FollowOptions: dist/command/processes.d.ts#FollowOptions
+HOMEBREW_FOLDERS: dist/cli/search.d.ts#HOMEBREW_FOLDERS
 type LineSplitter: dist/command/lines.d.ts#LineSplitter
 type LineSplitterOptions: dist/command/lines.d.ts#LineSplitterOptions
 type ManagedProcessInfo: dist/command/processes.d.ts#ManagedProcessInfo
+type OtherProgram: dist/cli/search.d.ts#OtherProgram
 type ProcessFollowItem: dist/command/processes.d.ts#ProcessFollowItem
 type ProcessOutputChunk: dist/command/processes.d.ts#ProcessOutputChunk
 type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
 ProcessRegistry: dist/command/processes.d.ts#ProcessRegistry
+type ProgramEnv: dist/cli/search.d.ts#ProgramEnv
 type ProgramError: dist/command/exec.d.ts#ProgramError
+ProgramMissingError: dist/cli/search.d.ts#ProgramMissingError
 type ProgramSpawnOptions: dist/command/spawn.d.ts#ProgramSpawnOptions
+type ProgramSpec: dist/cli/search.d.ts#ProgramSpec
 type ShellExecInput: dist/types.d.ts#ShellExecInput
 ShellExecInputSchema: dist/types.d.ts#ShellExecInputSchema
 type ShellExecOutput: dist/types.d.ts#ShellExecOutput
@@ -65,13 +71,18 @@ execPathProgram: dist/cli/program.d.ts#execPathProgram
 execProgram: dist/command/exec.d.ts#execProgram
 execProgramSync: dist/command/exec.d.ts#execProgramSync
 findInPath: dist/cli/program.d.ts#findInPath
+findProgram: dist/cli/search.d.ts#findProgram
 killTree: dist/command/tree-kill.d.ts#killTree
 nodeScript: dist/cli/program.d.ts#nodeScript
 parseJsonDocument: dist/cli/argv.d.ts#parseJsonDocument
 parseJsonOutput: dist/cli/argv.d.ts#parseJsonOutput
 processes: dist/command/processes.d.ts#processes
+programCandidates: dist/cli/search.d.ts#programCandidates
 programError: dist/command/exec.d.ts#programError
+programFilesFolders: dist/cli/search.d.ts#programFilesFolders
+programNotFound: dist/cli/search.d.ts#programNotFound
 registerShellProcedures: dist/module.d.ts#registerShellProcedures
+requireProgram: dist/cli/search.d.ts#requireProgram
 runCommand: dist/command/run.d.ts#runCommand
 shellExec: dist/procedures/shell/exec.d.ts#shellExec
 shellRun: dist/procedures/shell/run.d.ts#shellRun
@@ -143,6 +154,12 @@ type CliToolOptions: dist/cli/tool.d.ts#CliToolOptions
 type CliToolOutput: dist/cli/output.d.ts#CliToolOutput
 type CliToolOutputFields: dist/cli/output.d.ts#CliToolOutputFields
 FLAG_NAME: dist/cli/argv.d.ts#FLAG_NAME
+type FindProgramOptions: dist/cli/search.d.ts#FindProgramOptions
+HOMEBREW_FOLDERS: dist/cli/search.d.ts#HOMEBREW_FOLDERS
+type OtherProgram: dist/cli/search.d.ts#OtherProgram
+type ProgramEnv: dist/cli/search.d.ts#ProgramEnv
+ProgramMissingError: dist/cli/search.d.ts#ProgramMissingError
+type ProgramSpec: dist/cli/search.d.ts#ProgramSpec
 buildArgv: dist/cli/argv.d.ts#buildArgv
 cliArg: dist/cli/argv.d.ts#cliArg
 cliToolJsonOutputSchema: dist/cli/output.d.ts#cliToolJsonOutputSchema
@@ -151,9 +168,14 @@ cliToolOutputSchema: dist/cli/output.d.ts#cliToolOutputSchema
 defineCliTool: dist/cli/tool.d.ts#defineCliTool
 execPathProgram: dist/cli/program.d.ts#execPathProgram
 findInPath: dist/cli/program.d.ts#findInPath
+findProgram: dist/cli/search.d.ts#findProgram
 nodeScript: dist/cli/program.d.ts#nodeScript
 parseJsonDocument: dist/cli/argv.d.ts#parseJsonDocument
 parseJsonOutput: dist/cli/argv.d.ts#parseJsonOutput
+programCandidates: dist/cli/search.d.ts#programCandidates
+programFilesFolders: dist/cli/search.d.ts#programFilesFolders
+programNotFound: dist/cli/search.d.ts#programNotFound
+requireProgram: dist/cli/search.d.ts#requireProgram
 
 ## ./testing (dist/testing.d.ts): names
 
@@ -238,6 +260,68 @@ export declare function findInPath(find: (dir: string) => CliProgram | undefined
 
 ### dist/cli/program.d.ts#nodeScript
 export declare function nodeScript(script: string): CliProgram;
+
+### dist/cli/search.d.ts#FindProgramOptions
+export interface FindProgramOptions {
+    readonly env?: ProgramEnv | undefined;
+    readonly platform?: NodeJS.Platform | undefined;
+    readonly exists?: ((path: string) => boolean) | undefined;
+}
+
+### dist/cli/search.d.ts#HOMEBREW_FOLDERS
+export declare const HOMEBREW_FOLDERS: readonly string[];
+
+### dist/cli/search.d.ts#OtherProgram
+export interface OtherProgram {
+    readonly name: string;
+    readonly matches: (output: string) => boolean;
+}
+
+### dist/cli/search.d.ts#ProgramEnv
+export type ProgramEnv = Readonly<Record<string, string | undefined>>;
+
+### dist/cli/search.d.ts#ProgramMissingError
+export declare class ProgramMissingError extends Error {
+    readonly code: string;
+    readonly tool: string;
+    readonly searched: readonly string[];
+    readonly other: string | undefined;
+    readonly name: string;
+    constructor(spec: ProgramSpec, searched: readonly string[], cause?: string, other?: string);
+}
+
+### dist/cli/search.d.ts#ProgramSpec
+export interface ProgramSpec {
+    readonly name: string;
+    readonly env: readonly string[];
+    readonly folderEnv?: readonly string[] | undefined;
+    readonly installed: (platform: NodeJS.Platform, env: ProgramEnv) => readonly string[];
+    readonly install: string;
+    readonly others?: readonly OtherProgram[] | undefined;
+}
+
+### dist/cli/search.d.ts#findProgram
+export declare function findProgram(spec: ProgramSpec, options?: FindProgramOptions & {
+    readonly executable?: string | undefined;
+}): string | undefined;
+
+### dist/cli/search.d.ts#programCandidates
+export declare function programCandidates(spec: ProgramSpec, platform: NodeJS.Platform, env: ProgramEnv): string[];
+
+### dist/cli/search.d.ts#programFilesFolders
+export declare function programFilesFolders(env: ProgramEnv): string[];
+
+### dist/cli/search.d.ts#programNotFound
+export declare function programNotFound(result: {
+    readonly exitCode: number;
+    readonly stdout: string;
+    readonly stderr: string;
+}): boolean;
+
+### dist/cli/search.d.ts#requireProgram
+export declare function requireProgram(spec: ProgramSpec, options?: FindProgramOptions & {
+    readonly executable?: string | undefined;
+}): string;
 
 ### dist/cli/tool.d.ts#CliRunOptions
 export interface CliRunOptions {

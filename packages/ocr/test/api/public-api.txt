@@ -9,7 +9,7 @@
 DEFAULT_DPI: dist/procedures/ocr/page.d.ts#DEFAULT_DPI
 DEFAULT_LANGUAGE: dist/engine.d.ts#DEFAULT_LANGUAGE
 DEFAULT_TIMEOUT_MS: dist/run.d.ts#DEFAULT_TIMEOUT_MS
-FindProgramOptions: dist/programs.d.ts#FindProgramOptions
+type FindProgramOptions: @procedures/shell/cli#FindProgramOptions (external)
 LANGUAGE_PATTERN: dist/engine.d.ts#LANGUAGE_PATTERN
 OCR_PROGRAMS: dist/programs.d.ts#OCR_PROGRAMS
 OCR_TURNS: dist/text.d.ts#OCR_TURNS
@@ -42,12 +42,12 @@ OcrToolMissingError: dist/programs.d.ts#OcrToolMissingError
 OcrTurn: dist/text.d.ts#OcrTurn
 OcrUnit: dist/text.d.ts#OcrUnit
 OcrWord: dist/text.d.ts#OcrWord
-OtherProgram: dist/programs.d.ts#OtherProgram
+type OtherProgram: @procedures/shell/cli#OtherProgram (external)
 PDFINFO: dist/programs.d.ts#PDFINFO
 PDFTOPPM: dist/programs.d.ts#PDFTOPPM
 PDFTOTEXT: dist/programs.d.ts#PDFTOTEXT
-ProgramEnv: dist/programs.d.ts#ProgramEnv
-ProgramSpec: dist/programs.d.ts#ProgramSpec
+type ProgramEnv: @procedures/shell/cli#ProgramEnv (external)
+type ProgramSpec: @procedures/shell/cli#ProgramSpec (external)
 type Rect: @mark1russell7/layout-contract#Rect (external)
 TESSERACT: dist/programs.d.ts#TESSERACT
 TESSERACT_TSV_COLUMNS: dist/tsv.d.ts#TESSERACT_TSV_COLUMNS
@@ -56,7 +56,7 @@ createOcrModule: dist/module.d.ts#createOcrModule
 createOcrProcedures: dist/module.d.ts#createOcrProcedures
 createOcrRunner: dist/run.d.ts#createOcrRunner
 decodeXmlText: dist/bbox.d.ts#decodeXmlText
-findProgram: dist/programs.d.ts#findProgram
+findProgram: @procedures/shell/cli#findProgram (external)
 makeLine: dist/text.d.ts#makeLine
 makeText: dist/text.d.ts#makeText
 meanConfidence: dist/text.d.ts#meanConfidence
@@ -72,7 +72,7 @@ parseTesseractTsv: dist/tsv.d.ts#parseTesseractTsv
 pdfinfoArgs: dist/procedures/ocr/pageCount.d.ts#pdfinfoArgs
 pdftoppmArgs: dist/procedures/ocr/page.d.ts#pdftoppmArgs
 pdftotextArgs: dist/procedures/ocr/page.d.ts#pdftotextArgs
-programCandidates: dist/programs.d.ts#programCandidates
+programCandidates: @procedures/shell/cli#programCandidates (external)
 registerOcrProcedures: dist/module.d.ts#registerOcrProcedures
 requireProgram: dist/programs.d.ts#requireProgram
 scaleText: dist/text.d.ts#scaleText
@@ -218,30 +218,13 @@ export declare function ocrPageCount(input: OcrPageCountInput, ctx: Pick<Procedu
 ### dist/procedures/ocr/pageCount.d.ts#pdfinfoArgs
 export declare function pdfinfoArgs(file: string): string[];
 
-### dist/programs.d.ts#FindProgramOptions
-export interface FindProgramOptions {
-    readonly env?: ProgramEnv | undefined;
-    readonly platform?: NodeJS.Platform | undefined;
-    readonly exists?: ((path: string) => boolean) | undefined;
-}
-
 ### dist/programs.d.ts#OCR_PROGRAMS
 export declare const OCR_PROGRAMS: readonly ProgramSpec[];
 
 ### dist/programs.d.ts#OcrToolMissingError
-export declare class OcrToolMissingError extends Error {
+export declare class OcrToolMissingError extends ProgramMissingError {
     readonly code: "OCR_TOOL_MISSING";
-    readonly tool: string;
-    readonly searched: readonly string[];
-    readonly other: string | undefined;
     readonly name: string;
-    constructor(spec: ProgramSpec, searched: readonly string[], cause?: string, other?: string);
-}
-
-### dist/programs.d.ts#OtherProgram
-export interface OtherProgram {
-    readonly name: string;
-    readonly matches: (output: string) => boolean;
 }
 
 ### dist/programs.d.ts#PDFINFO
@@ -253,32 +236,11 @@ export declare const PDFTOPPM: ProgramSpec;
 ### dist/programs.d.ts#PDFTOTEXT
 export declare const PDFTOTEXT: ProgramSpec;
 
-### dist/programs.d.ts#ProgramEnv
-export type ProgramEnv = Readonly<Record<string, string | undefined>>;
-
-### dist/programs.d.ts#ProgramSpec
-export interface ProgramSpec {
-    readonly name: string;
-    readonly env: readonly string[];
-    readonly folderEnv?: readonly string[] | undefined;
-    readonly installed: (platform: NodeJS.Platform, env: ProgramEnv) => readonly string[];
-    readonly install: string;
-    readonly others?: readonly OtherProgram[] | undefined;
-}
-
 ### dist/programs.d.ts#TESSERACT
 export declare const TESSERACT: ProgramSpec;
 
 ### dist/programs.d.ts#XPDF
 export declare const XPDF: OtherProgram;
-
-### dist/programs.d.ts#findProgram
-export declare function findProgram(spec: ProgramSpec, options?: FindProgramOptions & {
-    readonly executable?: string | undefined;
-}): string | undefined;
-
-### dist/programs.d.ts#programCandidates
-export declare function programCandidates(spec: ProgramSpec, platform: NodeJS.Platform, env: ProgramEnv): string[];
 
 ### dist/programs.d.ts#requireProgram
 export declare function requireProgram(spec: ProgramSpec, options?: FindProgramOptions & {

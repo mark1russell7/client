@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 666 across 60 namespaces. Loaded 56 package register(s).
+**Total procedures:** 667 across 61 namespaces. Loaded 57 package register(s).
 
 ## Namespaces
 
@@ -59,6 +59,7 @@
 - [`shell.*`](#shell) — 4 procedure(s)
 - [`sink.*`](#sink) — 15 procedure(s)
 - [`snapshot.*`](#snapshot) — 5 procedure(s)
+- [`speech.*`](#speech) — 1 procedure(s)
 - [`splay.*`](#splay) — 2 procedure(s)
 - [`sqlite.*`](#sqlite) — 16 procedure(s)
 - [`statistics.*`](#statistics) — 82 procedure(s)
@@ -877,6 +878,12 @@
 | `snapshot.diff` | Compare current state against a snapshot |
 | `snapshot.list` | List available snapshots in S3 bucket |
 | `snapshot.restore` | Restore environment from S3 snapshot |
+
+## speech
+
+| Procedure | Description |
+|-----------|-------------|
+| `speech.transcribe` | Give the transcript of an audio file with a local engine (whisper.cpp): each segment with its speaker, start, end, text and confidence |
 
 ## splay
 
