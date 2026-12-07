@@ -81,6 +81,16 @@ describe("the checks of the join tree", () => {
     expect(modelProblems(wide)).toContain(joinProblems(wide)[0]);
   });
 
+  it("refuses a grant of a child whose parent has no grant at all", () => {
+    const bare = model([space("notes", { parent: "prod" })], [{ from: "notes", to: "tech", access: ["read"] }]);
+    expect(joinProblems(bare)).toEqual([`workspace "notes": its grant in "tech" gives read, but its parent "prod" does not. A child reaches only what its parent reaches: remove the access, or give it to the parent first.`]);
+  });
+
+  it("gives one node for an id that the model has two times, as the first record of an id wins", () => {
+    const twice = model([space("join"), space("join", { title: "again" })], [...FULL]);
+    expect(joinTree(twice).map((node) => node.id)).toEqual(["join"]);
+  });
+
   it("lets a child read and write its parent, because a workspace reads and writes itself", () => {
     const up = model([space("join"), space("task", { parent: "join" })], [...FULL, { from: "task", to: "join", access: ["read", "write"] }]);
     expect(joinProblems(up)).toEqual([]);
