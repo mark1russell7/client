@@ -1,5 +1,14 @@
 # @procedures/sink
 
+## 0.71.0
+
+### Patch Changes
+
+- Updated dependencies [0c2d58a]
+- Updated dependencies [51b59ce]
+  - @procedures/client@0.71.0
+  - @procedures/http@0.71.0
+
 ## 0.70.11
 
 ### Patch Changes

@@ -1,5 +1,36 @@
 # @procedures/shell
 
+## 0.71.0
+
+### Minor Changes
+
+- 51b59ce: Tracing is a default of the procedures host, and each command of `@procedures/shell` is a span.
+  
+  - `createProcedureHost()` adds `tracingInterceptor` as its outermost interceptor. With an SDK of OpenTelemetry, a host call is a `SERVER` span, and a nested call is an `INTERNAL` span.
+  - The option `tracing: false` of `createProcedureHost()` and `createPeer()` turns the default off.
+  - A policy can already have a tracing interceptor that makes spans. Then the host adds no second one, so a call keeps one `SERVER` span.
+  - `makesApiSpans(interceptor)` of `@procedures/client` tells if an interceptor makes spans of the OpenTelemetry API.
+  - `runCommand` and `streamCommand` make one span for each program. Its name is the program name.
+  - The span has `process.executable.name`, `process.pid` and `process.exit.code`. A failure adds `error.type` and the status `ERROR`.
+  - The span never holds an argument, the environment, the working folder or the output.
+  - The child gets `TRACEPARENT` and `TRACESTATE` of the span. A variable of the option `env` wins over them.
+  - With no SDK, the host and the helpers make no span.
+  
+  The SemVer rule: a new default that adds spans changes the behaviour. Before 1.0.0, a break raises MINOR.
+  
+  To migrate, remove a tracing interceptor that the app adds by hand, or keep it. The host does not add a second one. Set `tracing: false` to keep the old behaviour.
+
+### Patch Changes
+
+- 9cfa8af: The new package `@procedures/speech` gives the text of a recording with a local speech engine. The first engine is `whisper-cli` of whisper.cpp. The procedure `speech.transcribe` starts the engine as argv through `shell.run`, with no shell. It gives a transcript as data: each segment has its speaker, its start and end in seconds, its text and a confidence from 0 to 1. The confidence is the mean probability of the word tokens of the segment.
+  
+  The entry `@procedures/speech/parse` has the pure parts for a browser: the parser of the full JSON output of whisper.cpp (`parseWhisperJson`), the merge of one track for each speaker by time (`mergeTracks`) and the text of a transcript (`transcriptText`). The search finds the engine (`WHISPER_CLI_EXE`, `WHISPER_CPP_DIR`, the install paths, the `PATH`) and the model files (`WHISPER_MODEL_DIR`, the folders of the host, the `models` folders next to the engine).
+  
+  The search for the program of a local engine moved from `@procedures/ocr` to `@procedures/shell/cli`: `findProgram`, `requireProgram`, `programCandidates`, `programFilesFolders`, `programNotFound`, `HOMEBREW_FOLDERS` and the error `ProgramMissingError`. `@procedures/ocr` gives the same names as before, and `OcrToolMissingError` now extends `ProgramMissingError`.
+- Updated dependencies [0c2d58a]
+- Updated dependencies [51b59ce]
+  - @procedures/client@0.71.0
+
 ## 0.70.11
 
 ### Patch Changes

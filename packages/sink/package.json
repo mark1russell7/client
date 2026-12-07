@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/sink",
-  "version": "0.70.11",
+  "version": "0.71.0",
   "description": "The queries of a local OTLP sink as procedures: spans, errors, services, traces, events, metric points, logs, error budgets, the links between the signals and the store.",
   "keywords": [
     "opentelemetry",
