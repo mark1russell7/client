@@ -112,7 +112,8 @@ describe("decodeEvent: a bad event names its bad field", () => {
   });
 
   it.each(["__proto__", "constructor", "toString", ""])("refuses the unknown field %j of a JSON text", (field) => {
-    const text = JSON.stringify(eventInput()).replace("{", `{${JSON.stringify(field)}:1,`);
+    // The JSON text of an event, with one more field at its start. A JSON text can have each name as an own field.
+    const text = `{${JSON.stringify(field)}:1,${JSON.stringify(eventInput()).slice(1)}`;
     const input: unknown = JSON.parse(text);
     expect(errorOf(decodeEvent(input)).path).toEqual([field]);
   });
