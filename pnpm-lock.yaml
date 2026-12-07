@@ -2036,6 +2036,9 @@ importers:
       '@procedures/snapshot':
         specifier: workspace:*
         version: link:../client-snapshot
+      '@procedures/speech':
+        specifier: workspace:*
+        version: link:../speech
       '@procedures/splay':
         specifier: workspace:*
         version: link:../client-splay
@@ -2758,6 +2761,9 @@ importers:
       '@procedures/snapshot':
         specifier: workspace:*
         version: link:../client-snapshot
+      '@procedures/speech':
+        specifier: workspace:*
+        version: link:../speech
       '@procedures/splay':
         specifier: workspace:*
         version: link:../client-splay
