@@ -36,6 +36,8 @@ const SINK_QUERY_ROUTES = [
   "GET /api/names",
   "GET /api/logql",
   "GET /api/promql",
+  "GET /api/profiles",
+  "GET /api/flame",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -139,6 +141,39 @@ const promqlRange = {
 };
 const promqlInstant = { kind: "series", stepMs: 0, series: [{ labels: { service: "shop" }, points: [{ timeMs: 1_764_000_000_000, value: 0.25 }] }], truncated: false };
 const PROMQL = "sum by (service) (rate(http_server_duration_count[5m]))";
+const profileRow = {
+  profileId: "4bf92f3577b34da6a3ce929d0e0e4736",
+  service: "shop",
+  timeMs: 1_764_000_000_000,
+  durationMs: 10_000,
+  sampleType: "cpu",
+  sampleUnit: "nanoseconds",
+  period: 10_000_000,
+  stacks: 2,
+  count: 3,
+  total: 30_000_000,
+};
+// The totals add up: each node has its self value plus the totals of its children
+const flameGraph = {
+  sampleType: "cpu",
+  sampleUnit: "nanoseconds",
+  profiles: 1,
+  root: {
+    name: "(all)",
+    file: "",
+    self: 0,
+    total: 30_000_000,
+    children: [
+      {
+        name: "handle",
+        file: "src/server.ts",
+        self: 10_000_000,
+        total: 30_000_000,
+        children: [{ name: "render", file: "src/render.ts", self: 20_000_000, total: 20_000_000, children: [] }],
+      },
+    ],
+  },
+};
 
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
@@ -157,6 +192,8 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   names: [nameRow],
   logql: logqlLogs,
   promql: promqlRange,
+  profiles: [profileRow],
+  flame: flameGraph,
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
@@ -171,6 +208,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "names") return { route, window, of: "spans" };
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
+  if (route === "flame") return { route, window, type: "cpu", unit: "nanoseconds" };
   return { route, window };
 }
 
@@ -258,6 +296,9 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "promql", query: PROMQL, time: Number.NaN })).toThrow(SinkInputError);
     // As in the sink, an instant query has one point, so its step is not examined
     expect(() => sinkRequest({ route: "promql", query: PROMQL, time: 0, step: 0 })).not.toThrow();
+    expect(() => sinkRequest({ route: "flame", type: "" })).toThrow(/type must have 1 to 100 characters/);
+    expect(() => sinkRequest({ route: "flame", unit: "x".repeat(101) })).toThrow(/unit must have 1 to 100 characters/);
+    expect(() => sinkRequest({ route: "flame", type: "x".repeat(100), unit: "bytes" })).not.toThrow();
     expect(() => sinkRequest({ route: "stats" }, "not a url")).toThrow(/is not a URL/);
     expect(() => sinkRequest({ route: "stats" }, "ftp://127.0.0.1:4328")).toThrow(/http: or https:/);
     expect(() => sinkRequest({ route: "stats" }, "http://127.0.0.1:4328/?x=1")).toThrow(/no query/);
@@ -295,6 +336,17 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("names", 200, JSON.stringify(BODIES.names))).toEqual({ names: [nameRow] });
     expect(readSinkAnswer("logql", 200, JSON.stringify(BODIES.logql))).toEqual(logqlLogs);
     expect(readSinkAnswer("promql", 200, JSON.stringify(BODIES.promql))).toEqual(promqlRange);
+    expect(readSinkAnswer("profiles", 200, JSON.stringify(BODIES.profiles))).toEqual({ profiles: [profileRow] });
+    expect(readSinkAnswer("flame", 200, JSON.stringify(BODIES.flame))).toEqual(flameGraph);
+  });
+
+  it("reads a profile with no id and no period, and refuses a flame graph with a bad node", () => {
+    const bare = { ...profileRow, profileId: null, period: null };
+    expect(readSinkAnswer("profiles", 200, JSON.stringify([bare]))).toEqual({ profiles: [bare] });
+    expect(() => readSinkAnswer("profiles", 200, JSON.stringify({ profiles: [profileRow] }))).toThrow(SinkAnswerError);
+    const badChild = { ...flameGraph, root: { ...flameGraph.root, children: [{ name: "x", file: "", self: 1, total: "1", children: [] }] } };
+    expect(() => readSinkAnswer("flame", 200, JSON.stringify(badChild))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("flame", 200, JSON.stringify({ ...flameGraph, root: undefined }))).toThrow(SinkAnswerError);
   });
 
   it("reads the series of a range and an instant PromQL query, and refuses the answer of a log query", () => {
@@ -430,6 +482,8 @@ describe("the procedures", () => {
     expect(await call(["sink", "logql"], { query: LOGQL, since: 0, until: 600_000, step: 60_000 })).toEqual(logqlLogs);
     expect(await call(["sink", "promql"], { query: PROMQL, since: 0, until: 600_000, step: 60_000 })).toEqual(promqlRange);
     expect(await call(["sink", "promql"], { query: "up", time: 600_000, service: "shop" })).toEqual(promqlRange);
+    expect(await call(["sink", "profiles"], { service: "shop", limit: 5 })).toEqual({ profiles: [profileRow] });
+    expect(await call(["sink", "flame"], { since: 0, until: 600_000, type: "cpu" })).toEqual(flameGraph);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -448,6 +502,8 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/logql?since=0&until=600000&query=%7Bservice%3D%22shop%22%7D+%7C%3D+%22declined%22&step=60000",
       "http://127.0.0.1:4328/api/promql?since=0&until=600000&query=sum+by+%28service%29+%28rate%28http_server_duration_count%5B5m%5D%29%29&step=60000",
       "http://127.0.0.1:4328/api/promql?service=shop&query=up&time=600000",
+      "http://127.0.0.1:4328/api/profiles?limit=5&service=shop",
+      "http://127.0.0.1:4328/api/flame?since=0&until=600000&type=cpu",
     ]);
   });
 
@@ -463,6 +519,8 @@ describe("the procedures", () => {
     await expect(call(["sink", "promql"], { query: " " })).rejects.toThrow();
     await expect(call(["sink", "promql"], { query: PROMQL, step: 0 })).rejects.toThrow();
     await expect(call(["sink", "promql"], { query: PROMQL, time: -1 })).rejects.toThrow();
+    await expect(call(["sink", "flame"], { type: "" })).rejects.toThrow();
+    await expect(call(["sink", "flame"], { unit: "x".repeat(101) })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
 

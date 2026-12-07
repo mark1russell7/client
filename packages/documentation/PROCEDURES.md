@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 669 across 62 namespaces. Loaded 58 package register(s).
+**Total procedures:** 671 across 62 namespaces. Loaded 58 package register(s).
 
 ## Namespaces
 
@@ -57,7 +57,7 @@
 - [`sdk.*`](#sdk) — 2 procedure(s)
 - [`server.*`](#server) — 8 procedure(s)
 - [`shell.*`](#shell) — 4 procedure(s)
-- [`sink.*`](#sink) — 15 procedure(s)
+- [`sink.*`](#sink) — 17 procedure(s)
 - [`snapshot.*`](#snapshot) — 5 procedure(s)
 - [`speech.*`](#speech) — 1 procedure(s)
 - [`splay.*`](#splay) — 2 procedure(s)
@@ -856,12 +856,14 @@
 |-----------|-------------|
 | `sink.errors` | Give the failed spans and the error logs of a window from the OTLP sink, the newest first |
 | `sink.events` | Give the event records whose name matches from the OTLP sink, the newest first |
+| `sink.flame` | Give the flame graph of the profiles of a window from the OTLP sink: the samples of each profile with the type and the unit, merged by the path of functions from the root, each node with its self and total values |
 | `sink.links` | Give the links between the signals of the OTLP sink, with the key and the state of each link |
 | `sink.logql` | Query the log records of a window in the OTLP sink with LogQL: a log query gives the records, and a metric query gives series on a step. The sink supports stream selectors, \|= != \|~ !~ filters, json, logfmt, label filters, count_over_time, rate, bytes_over_time, and sum, avg or max by labels. |
 | `sink.logs` | Give the log records and the event records of a window from the OTLP sink, the newest first |
 | `sink.metrics` | Give the readings of the metrics of the OTLP sink itself: its rows, its bytes and its deletions |
 | `sink.names` | Give the names of the metrics, the spans or the events of a window in the OTLP sink, with the count, the newest time and the services of each name |
 | `sink.points` | Give the metric points whose name matches from the OTLP sink, the newest first |
+| `sink.profiles` | Give the profiles that start in a window from the OTLP sink, the newest first, each with its service, its type of values, its counts and the sum of its samples |
 | `sink.promql` | Query the metric points of a window in the OTLP sink with PromQL: a range query gives series on a step, and an instant query at a time gives one point for each series. The sink supports selectors, rate, irate, increase, sum, avg, min, max, count, histogram_quantile, offset, and operators with a number. |
 | `sink.services` | Give the span counts and the error rate of each service in a window from the OTLP sink |
 | `sink.slo` | Give the error budget and the burn rates of each SLO of the OTLP sink |

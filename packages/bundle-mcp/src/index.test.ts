@@ -30,9 +30,11 @@ describe("bundle-mcp", () => {
       expect(procedure?.metadata.effects?.writes, key).toEqual([]);
       expect(mcpExclude, key).not.toContain(key);
     }
-    // sink.promql is in the registry, but it is not a tool
-    expect(PROCEDURE_REGISTRY.get(["sink", "promql"])?.handler).toBeDefined();
-    expect(mcpExclude).toContain("sink.promql");
+    // sink.promql, sink.profiles and sink.flame are in the registry, but they are not tools
+    for (const name of ["promql", "profiles", "flame"]) {
+      expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
+      expect(mcpExclude).toContain(`sink.${name}`);
+    }
   });
 
   it("exposes six pnpm procedures: the commands that a lease can run, and three reads", () => {

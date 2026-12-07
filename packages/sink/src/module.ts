@@ -24,6 +24,8 @@ import { sinkLogs } from "./procedures/sink/logs.js";
 import { sinkMetrics } from "./procedures/sink/metrics.js";
 import { sinkNames } from "./procedures/sink/names.js";
 import { sinkPoints } from "./procedures/sink/points.js";
+import { sinkFlame } from "./procedures/sink/flame.js";
+import { sinkProfiles } from "./procedures/sink/profiles.js";
 import { sinkPromql } from "./procedures/sink/promql.js";
 import { sinkServices } from "./procedures/sink/services.js";
 import { sinkSlo } from "./procedures/sink/slo.js";
@@ -42,6 +44,10 @@ import {
   SinkLogqlOutputSchema,
   SinkPromqlInputSchema,
   SinkPromqlOutputSchema,
+  SinkProfilesInputSchema,
+  SinkProfilesOutputSchema,
+  SinkFlameInputSchema,
+  SinkFlameOutputSchema,
   SinkLogsInputSchema,
   SinkLogsOutputSchema,
   SinkSloInputSchema,
@@ -72,6 +78,10 @@ import {
   type SinkLogqlOutput,
   type SinkPromqlInput,
   type SinkPromqlOutput,
+  type SinkProfilesInput,
+  type SinkProfilesOutput,
+  type SinkFlameInput,
+  type SinkFlameOutput,
   type SinkLogsInput,
   type SinkLogsOutput,
   type SinkSloInput,
@@ -301,7 +311,32 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkPromqlInput, ctx?: ProcedureContext): Promise<SinkPromqlOutput> => sinkPromql(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql];
+  const profiles = createProcedure()
+    .path(["sink", "profiles"])
+    .input(SinkProfilesInputSchema)
+    .output(SinkProfilesOutputSchema)
+    .meta({
+      description: "Give the profiles that start in a window from the OTLP sink, the newest first, each with its service, its type of values, its counts and the sum of its samples",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkProfilesInput, ctx?: ProcedureContext): Promise<SinkProfilesOutput> => sinkProfiles(input, context(ctx)))
+    .build();
+
+  const flame = createProcedure()
+    .path(["sink", "flame"])
+    .input(SinkFlameInputSchema)
+    .output(SinkFlameOutputSchema)
+    .meta({
+      description:
+        "Give the flame graph of the profiles of a window from the OTLP sink: the samples of each profile with the type and the unit, merged by the path of functions from the root, each node with its self and total values",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkFlameInput, ctx?: ProcedureContext): Promise<SinkFlameOutput> => sinkFlame(input, context(ctx)))
+    .build();
+
+  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql, profiles, flame];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());

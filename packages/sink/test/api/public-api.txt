@@ -12,6 +12,8 @@ BudgetViewSchema: dist/types.d.ts#BudgetViewSchema
 DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
 DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
 DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
+FlameNode: dist/types.d.ts#FlameNode
+FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
 HistogramView: dist/types.d.ts#HistogramView
 LinkSignal: dist/types.d.ts#LinkSignal
 LinkView: dist/types.d.ts#LinkView
@@ -20,6 +22,7 @@ LogView: dist/types.d.ts#LogView
 LogViewSchema: dist/types.d.ts#LogViewSchema
 LogqlLogs: dist/types.d.ts#LogqlLogs
 LogqlSeries: dist/types.d.ts#LogqlSeries
+MAX_FLAME_TYPE: dist/types.d.ts#MAX_FLAME_TYPE
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
 MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
 MAX_LOGQL_QUERY: dist/types.d.ts#MAX_LOGQL_QUERY
@@ -36,6 +39,8 @@ NameView: dist/types.d.ts#NameView
 NameViewSchema: dist/types.d.ts#NameViewSchema
 PointView: dist/types.d.ts#PointView
 PointViewSchema: dist/types.d.ts#PointViewSchema
+ProfileView: dist/types.d.ts#ProfileView
+ProfileViewSchema: dist/types.d.ts#ProfileViewSchema
 RetentionRule: dist/types.d.ts#RetentionRule
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
 SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
@@ -63,6 +68,10 @@ SinkEventsInputSchema: dist/types.d.ts#SinkEventsInputSchema
 SinkEventsOutput: dist/types.d.ts#SinkEventsOutput
 SinkEventsOutputSchema: dist/types.d.ts#SinkEventsOutputSchema
 SinkFetch: dist/call.d.ts#SinkFetch
+SinkFlameInput: dist/types.d.ts#SinkFlameInput
+SinkFlameInputSchema: dist/types.d.ts#SinkFlameInputSchema
+SinkFlameOutput: dist/types.d.ts#SinkFlameOutput
+SinkFlameOutputSchema: dist/types.d.ts#SinkFlameOutputSchema
 SinkInputError: dist/api.d.ts#SinkInputError
 SinkLinksInput: dist/types.d.ts#SinkLinksInput
 SinkLinksInputSchema: dist/types.d.ts#SinkLinksInputSchema
@@ -91,6 +100,10 @@ SinkPointsInputSchema: dist/types.d.ts#SinkPointsInputSchema
 SinkPointsOutput: dist/types.d.ts#SinkPointsOutput
 SinkPointsOutputSchema: dist/types.d.ts#SinkPointsOutputSchema
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+SinkProfilesInput: dist/types.d.ts#SinkProfilesInput
+SinkProfilesInputSchema: dist/types.d.ts#SinkProfilesInputSchema
+SinkProfilesOutput: dist/types.d.ts#SinkProfilesOutput
+SinkProfilesOutputSchema: dist/types.d.ts#SinkProfilesOutputSchema
 SinkPromqlInput: dist/types.d.ts#SinkPromqlInput
 SinkPromqlInputSchema: dist/types.d.ts#SinkPromqlInputSchema
 SinkPromqlOutput: dist/types.d.ts#SinkPromqlOutput
@@ -138,6 +151,7 @@ readSinkAnswer: dist/api.d.ts#readSinkAnswer
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
 sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
 sinkEvents: dist/procedures/sink/events.d.ts#sinkEvents
+sinkFlame: dist/procedures/sink/flame.d.ts#sinkFlame
 sinkLinks: dist/procedures/sink/links.d.ts#sinkLinks
 sinkLogql: dist/procedures/sink/logql.d.ts#sinkLogql
 sinkLogs: dist/procedures/sink/logs.d.ts#sinkLogs
@@ -145,6 +159,7 @@ sinkMetrics: dist/procedures/sink/metrics.d.ts#sinkMetrics
 sinkModule: dist/module.d.ts#sinkModule
 sinkNames: dist/procedures/sink/names.d.ts#sinkNames
 sinkPoints: dist/procedures/sink/points.d.ts#sinkPoints
+sinkProfiles: dist/procedures/sink/profiles.d.ts#sinkProfiles
 sinkPromql: dist/procedures/sink/promql.d.ts#sinkPromql
 sinkRequest: dist/api.d.ts#sinkRequest
 sinkServices: dist/procedures/sink/services.d.ts#sinkServices
@@ -199,6 +214,8 @@ export declare const SINK_ROUTES: {
     readonly names: "/api/names";
     readonly logql: "/api/logql";
     readonly promql: "/api/promql";
+    readonly profiles: "/api/profiles";
+    readonly flame: "/api/flame";
 };
 
 ### dist/api.d.ts#SINK_ROUTE_NAMES
@@ -228,6 +245,8 @@ export interface SinkAnswers {
     readonly names: SinkNamesOutput;
     readonly logql: SinkLogqlOutput;
     readonly promql: SinkPromqlOutput;
+    readonly profiles: SinkProfilesOutput;
+    readonly flame: SinkFlameOutput;
 }
 
 ### dist/api.d.ts#SinkInputError
@@ -242,7 +261,7 @@ export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links";
 
 ### dist/api.d.ts#SinkQuery
 export type SinkQuery = {
-    readonly route: "slowest" | "errors" | "services";
+    readonly route: "slowest" | "errors" | "services" | "profiles";
     readonly window?: SinkWindow | undefined;
 } | {
     readonly route: "trace";
@@ -282,6 +301,11 @@ export type SinkQuery = {
     readonly query: string;
     readonly step?: number | undefined;
     readonly time?: number | undefined;
+} | {
+    readonly route: "flame";
+    readonly window?: SinkWindow | undefined;
+    readonly type?: string | undefined;
+    readonly unit?: string | undefined;
 } | {
     readonly route: SinkPlainRoute;
 };
@@ -384,6 +408,9 @@ export declare function sinkErrors(input: SinkErrorsInput, context: SinkContext)
 ### dist/procedures/sink/events.d.ts#sinkEvents
 export declare function sinkEvents(input: SinkEventsInput, context: SinkContext): Promise<SinkEventsOutput>;
 
+### dist/procedures/sink/flame.d.ts#sinkFlame
+export declare function sinkFlame(input: SinkFlameInput, context: SinkContext): Promise<SinkFlameOutput>;
+
 ### dist/procedures/sink/links.d.ts#sinkLinks
 export declare function sinkLinks(input: SinkLinksInput, context: SinkContext): Promise<SinkLinksOutput>;
 
@@ -401,6 +428,9 @@ export declare function sinkNames(input: SinkNamesInput, context: SinkContext): 
 
 ### dist/procedures/sink/points.d.ts#sinkPoints
 export declare function sinkPoints(input: SinkPointsInput, context: SinkContext): Promise<SinkPointsOutput>;
+
+### dist/procedures/sink/profiles.d.ts#sinkProfiles
+export declare function sinkProfiles(input: SinkProfilesInput, context: SinkContext): Promise<SinkProfilesOutput>;
 
 ### dist/procedures/sink/promql.d.ts#sinkPromql
 export declare function sinkPromql(input: SinkPromqlInput, context: SinkContext): Promise<SinkPromqlOutput>;
@@ -459,6 +489,18 @@ export declare const DEFAULT_TIMEOUT_MS = 10000;
 ### dist/types.d.ts#DISTINCT_KEY
 export declare const DISTINCT_KEY: RegExp;
 
+### dist/types.d.ts#FlameNode
+export interface FlameNode {
+    readonly name: string;
+    readonly file: string;
+    readonly self: number;
+    readonly total: number;
+    readonly children: readonly FlameNode[];
+}
+
+### dist/types.d.ts#FlameNodeSchema
+export declare const FlameNodeSchema: z.ZodType<FlameNode>;
+
 ### dist/types.d.ts#HistogramView
 export interface HistogramView {
     readonly count: number;
@@ -510,6 +552,9 @@ export interface LogqlSeries {
     readonly series: readonly SeriesView[];
     readonly truncated: boolean;
 }
+
+### dist/types.d.ts#MAX_FLAME_TYPE
+export declare const MAX_FLAME_TYPE = 100;
 
 ### dist/types.d.ts#MAX_LIMIT
 export declare const MAX_LIMIT = 1000;
@@ -574,6 +619,23 @@ export interface PointView {
 
 ### dist/types.d.ts#PointViewSchema
 export declare const PointViewSchema: z.ZodType<PointView>;
+
+### dist/types.d.ts#ProfileView
+export interface ProfileView {
+    readonly profileId: string | null;
+    readonly service: string;
+    readonly timeMs: number;
+    readonly durationMs: number;
+    readonly sampleType: string;
+    readonly sampleUnit: string;
+    readonly period: number | null;
+    readonly stacks: number;
+    readonly count: number;
+    readonly total: number;
+}
+
+### dist/types.d.ts#ProfileViewSchema
+export declare const ProfileViewSchema: z.ZodType<ProfileView>;
 
 ### dist/types.d.ts#RetentionRule
 export interface RetentionRule {
@@ -653,6 +715,26 @@ export interface SinkEventsOutput {
 
 ### dist/types.d.ts#SinkEventsOutputSchema
 export declare const SinkEventsOutputSchema: z.ZodType<SinkEventsOutput>;
+
+### dist/types.d.ts#SinkFlameInput
+export interface SinkFlameInput extends SinkWindowInput {
+    readonly type?: string | undefined;
+    readonly unit?: string | undefined;
+}
+
+### dist/types.d.ts#SinkFlameInputSchema
+export declare const SinkFlameInputSchema: z.ZodType<SinkFlameInput, Given<SinkFlameInput>>;
+
+### dist/types.d.ts#SinkFlameOutput
+export interface SinkFlameOutput {
+    readonly sampleType: string;
+    readonly sampleUnit: string;
+    readonly profiles: number;
+    readonly root: FlameNode;
+}
+
+### dist/types.d.ts#SinkFlameOutputSchema
+export declare const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput>;
 
 ### dist/types.d.ts#SinkLinksInput
 export type SinkLinksInput = SinkPlainInput;
@@ -751,6 +833,20 @@ export interface SinkPointsOutput {
 
 ### dist/types.d.ts#SinkPointsOutputSchema
 export declare const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput>;
+
+### dist/types.d.ts#SinkProfilesInput
+export type SinkProfilesInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkProfilesInputSchema
+export declare const SinkProfilesInputSchema: z.ZodType<SinkProfilesInput, Given<SinkProfilesInput>>;
+
+### dist/types.d.ts#SinkProfilesOutput
+export interface SinkProfilesOutput {
+    readonly profiles: readonly ProfileView[];
+}
+
+### dist/types.d.ts#SinkProfilesOutputSchema
+export declare const SinkProfilesOutputSchema: z.ZodType<SinkProfilesOutput>;
 
 ### dist/types.d.ts#SinkPromqlInput
 export interface SinkPromqlInput extends SinkWindowInput {
