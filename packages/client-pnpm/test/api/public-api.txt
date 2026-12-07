@@ -11,6 +11,7 @@ PnpmAddInputSchema: dist/types.d.ts#PnpmAddInputSchema
 type PnpmCommandOutput: dist/types.d.ts#PnpmCommandOutput
 type PnpmExecInput: dist/types.d.ts#PnpmExecInput
 PnpmExecInputSchema: dist/types.d.ts#PnpmExecInputSchema
+type PnpmHostOptions: dist/procedures/pnpm/shared.d.ts#PnpmHostOptions
 type PnpmInstallInput: dist/types.d.ts#PnpmInstallInput
 PnpmInstallInputSchema: dist/types.d.ts#PnpmInstallInputSchema
 type PnpmJsonOutput: dist/types.d.ts#PnpmJsonOutput
@@ -30,6 +31,7 @@ type PnpmUpdateInput: dist/types.d.ts#PnpmUpdateInput
 PnpmUpdateInputSchema: dist/types.d.ts#PnpmUpdateInputSchema
 type PnpmWhyInput: dist/types.d.ts#PnpmWhyInput
 PnpmWhyInputSchema: dist/types.d.ts#PnpmWhyInputSchema
+createPnpmModule: dist/module.d.ts#createPnpmModule
 installedPnpmVersion: dist/procedures/pnpm/shared.d.ts#installedPnpmVersion
 pnpmAdd: dist/procedures/pnpm/add.d.ts#pnpmAdd
 pnpmExec: dist/procedures/pnpm/exec.d.ts#pnpmExec
@@ -47,21 +49,27 @@ resolvePnpm: dist/procedures/pnpm/shared.d.ts#resolvePnpm
 
 ## ./module (dist/module.d.ts): names
 
+createPnpmModule: dist/module.d.ts#createPnpmModule
 default: dist/module.d.ts#pnpmModule
 pnpmModule: dist/module.d.ts#pnpmModule
 registerPnpmProcedures: dist/module.d.ts#registerPnpmProcedures
 
 ## ./register (dist/register.d.ts): names
 
+createPnpmModule: dist/module.d.ts#createPnpmModule
 pnpmModule: dist/module.d.ts#pnpmModule
 registerPnpmProcedures: dist/module.d.ts#registerPnpmProcedures
 
 ## ./register.js (dist/register.d.ts): names
 
+createPnpmModule: dist/module.d.ts#createPnpmModule
 pnpmModule: dist/module.d.ts#pnpmModule
 registerPnpmProcedures: dist/module.d.ts#registerPnpmProcedures
 
 ## Declarations
+
+### dist/module.d.ts#createPnpmModule
+export declare function createPnpmModule(options?: PnpmHostOptions): ProcedureModule;
 
 ### dist/module.d.ts#pnpmModule
 export declare const pnpmModule: ProcedureModule;
@@ -70,13 +78,13 @@ export declare const pnpmModule: ProcedureModule;
 export declare const registerPnpmProcedures: PackageDefinition["register"];
 
 ### dist/procedures/pnpm/add.d.ts#pnpmAdd
-export declare function pnpmAdd(input: PnpmAddInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
+export declare function pnpmAdd(input: PnpmAddInput, ctx: ProcedureContext, options?: PnpmHostOptions): Promise<PnpmCommandOutput>;
 
 ### dist/procedures/pnpm/exec.d.ts#pnpmExec
 export declare function pnpmExec(input: PnpmExecInput, ctx: ProcedureContext): Promise<PnpmExecOutput>;
 
 ### dist/procedures/pnpm/install.d.ts#pnpmInstall
-export declare function pnpmInstall(input: PnpmInstallInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
+export declare function pnpmInstall(input: PnpmInstallInput, ctx: ProcedureContext, options?: PnpmHostOptions): Promise<PnpmCommandOutput>;
 
 ### dist/procedures/pnpm/link.d.ts#pnpmLink
 export declare function pnpmLink(input: PnpmLinkInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
@@ -91,10 +99,15 @@ export declare function pnpmOutdated(input: PnpmOutdatedInput, ctx: ProcedureCon
 export declare function pnpmPack(input: PnpmPackInput, ctx: ProcedureContext): Promise<PnpmPackOutput>;
 
 ### dist/procedures/pnpm/remove.d.ts#pnpmRemove
-export declare function pnpmRemove(input: PnpmRemoveInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
+export declare function pnpmRemove(input: PnpmRemoveInput, ctx: ProcedureContext, options?: PnpmHostOptions): Promise<PnpmCommandOutput>;
 
 ### dist/procedures/pnpm/run.d.ts#pnpmRun
 export declare function pnpmRun(input: PnpmRunInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
+
+### dist/procedures/pnpm/shared.d.ts#PnpmHostOptions
+export interface PnpmHostOptions {
+    readonly lease?: readonly string[] | undefined;
+}
 
 ### dist/procedures/pnpm/shared.d.ts#installedPnpmVersion
 export declare function installedPnpmVersion(): string | undefined;
@@ -106,7 +119,7 @@ export declare function resolvePnpm(): {
 };
 
 ### dist/procedures/pnpm/update.d.ts#pnpmUpdate
-export declare function pnpmUpdate(input: PnpmUpdateInput, ctx: ProcedureContext): Promise<PnpmUpdateOutput>;
+export declare function pnpmUpdate(input: PnpmUpdateInput, ctx: ProcedureContext, options?: PnpmHostOptions): Promise<PnpmUpdateOutput>;
 
 ### dist/procedures/pnpm/why.d.ts#pnpmWhy
 export declare function pnpmWhy(input: PnpmWhyInput, ctx: ProcedureContext): Promise<PnpmWhyOutput>;

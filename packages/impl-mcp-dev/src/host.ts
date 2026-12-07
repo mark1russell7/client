@@ -15,12 +15,17 @@
  * `MCP_FS_ROOT` confines the procedures to one folder (`confineToRoot()` of `@procedures/fs`):
  * each tool keeps its paths in it, or the root refuses the tool. The host serves no remote
  * events: its transport carries only MCP, and `events.subscribe` is not a tool.
+ *
+ * `MCP_PNPM_LEASE` gives a lease to the pnpm tools: a program that runs each install, for example
+ * when the memory is free. The host puts `createPnpmModule({ lease })` of `@procedures/pnpm`
+ * before its bundles.
  */
 
 import {
   PROCEDURE_REGISTRY,
   ProcedureServer,
   createRegistry,
+  moduleClosure,
   registerClientProcedures,
   registerModules,
   type HostPolicy,
@@ -153,6 +158,23 @@ async function loadBundlesGlobally(bundles: readonly string[], files: readonly s
   return { modules: [], surfaces, global: true };
 }
 
+/**
+ * This function gives the modules of the host for the lease of the pnpm tools (`MCP_PNPM_LEASE`).
+ * With a lease, the module of `@procedures/pnpm` with the lease goes before the modules of the
+ * bundles. In one createRegistry() call, the first module of a name counts, so it replaces the
+ * module of the bundles. Bundles with no pnpm module stay as they are.
+ *
+ * The global registry cannot take the lease. Thus a lease with a bundle that has no `module` entry
+ * stops the host: an install with no lease does not start by mistake.
+ */
+export async function withPnpmLease(loaded: LoadedBundles, lease: readonly string[] | undefined): Promise<{ modules: ProcedureModule[]; leased: boolean }> {
+  if (lease === undefined) return { modules: loaded.modules, leased: false };
+  if (loaded.global) throw new Error("MCP_PNPM_LEASE needs the module entry of each bundle, and a bundle has none");
+  if (!moduleClosure(loaded.modules).some((module) => module.name === "@procedures/pnpm")) return { modules: loaded.modules, leased: false };
+  const { createPnpmModule } = await import("@procedures/pnpm/module");
+  return { modules: [createPnpmModule({ lease }), ...loaded.modules], leased: true };
+}
+
 /** The registry, the surface, the policy and the server of the dev-tools host. */
 export interface DevToolsHost {
   registry: ProcedureRegistry;
@@ -169,6 +191,8 @@ export interface DevToolsHost {
   mcp: McpHost;
   /** The state of each peer of `config.peers`: its count of forwarded procedures, or its error. */
   peers: PeerState[];
+  /** The lease that runs the pnpm tools (`MCP_PNPM_LEASE`), or undefined for no lease or no pnpm module. */
+  pnpmLease?: readonly string[] | undefined;
 }
 
 /**
@@ -189,7 +213,9 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
   // MCP_PEERS (d40-tool-surface, step 2): a stub for each procedure of each running peer. A path of a
   // peer that the host already has stops the start, with the error of the registry.
   const peers = await loadPeers(config.peers ?? []);
-  const registry = loaded.global ? registerModules(PROCEDURE_REGISTRY, peers.modules) : createRegistry(...loaded.modules, ...peers.modules);
+  // MCP_PNPM_LEASE: the pnpm module with the lease replaces the pnpm module of the bundles
+  const { modules, leased } = await withPnpmLease(loaded, config.pnpmLease);
+  const registry = loaded.global ? registerModules(PROCEDURE_REGISTRY, peers.modules) : createRegistry(...modules, ...peers.modules);
   // MCP_FS_ROOT (roadmap R33): each procedure of the registry keeps its paths in the root, also
   // in the nested calls, or the root refuses it. It adds no procedure: the tools stay the same.
   let fsRoot: string | undefined;
@@ -231,6 +257,7 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
     server: mcp.server,
     mcp,
     peers: peers.states,
+    ...(leased ? { pnpmLease: config.pnpmLease } : {}),
     ...(fsRoot !== undefined ? { fsRoot, refusedUnderRoot } : {}),
   };
 }
@@ -294,6 +321,7 @@ export async function runDevToolsServer(config: McpServerConfig = loadConfig(), 
     if ("error" in peer) console.error(`[mcp-server] The peer ${peer.name} (${peer.source}) gives no tools until the next start: ${peer.error}`);
     else if (config.debug) console.error(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures`);
   }
+  if (host.pnpmLease !== undefined) console.error(`[mcp-server] The lease ${host.pnpmLease[0]} runs pnpm.install, pnpm.add, pnpm.remove and pnpm.update`);
   if (host.fsRoot !== undefined) console.error(`[mcp-server] Each tool refuses a path outside ${host.fsRoot}. Refused under the root: ${String(host.refusedUnderRoot)}`);
   let url: string | undefined;
   const bound = listener?.server.address();

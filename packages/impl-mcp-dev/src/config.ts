@@ -47,6 +47,12 @@ export interface McpServerConfig {
    * tool of a peer sends its call to the peer. A peer that does not answer at the start gives no tools.
    */
   peers?: readonly PeerConfig[] | undefined;
+  /**
+   * The lease of the pnpm tools: the program and the first arguments of a command that runs pnpm,
+   * for example a program that holds memory for the install. The lease runs `pnpm.install`,
+   * `pnpm.add`, `pnpm.remove` and `pnpm.update`. No value: pnpm runs directly.
+   */
+  pnpmLease?: readonly string[] | undefined;
 }
 
 /** One entry of `MCP_PEERS`: the name of the peer, and its URL or its discovery file. */
@@ -74,6 +80,7 @@ export interface PeerConfig {
  * - MCP_FS_ROOT: the root of the files: each tool keeps its paths in it, or it is refused (default: no root)
  * - MCP_LISTING: "search" lists the three search tools in place of each tool (default: "each")
  * - MCP_PEERS: the running peers, as `name=source` entries with commas (default: no peer)
+ * - MCP_PNPM_LEASE: the lease of the pnpm tools, as a JSON array of the program and its first arguments (default: no lease)
  */
 /** The default time limit of a tool call: a build or a test run can take minutes. */
 export const DEFAULT_TOOL_TIMEOUT_MS = 600_000;
@@ -138,12 +145,33 @@ export function parsePeers(value: string | undefined): PeerConfig[] {
   return peers;
 }
 
+/**
+ * This function reads `MCP_PNPM_LEASE`: a JSON array of strings, with the program first and then
+ * its first arguments. JSON keeps each word as one argument, so no shell rule splits the value. A
+ * value that is not of this form is an error. Without this check, a mistake starts each install
+ * with no lease and no message.
+ */
+export function parsePnpmLease(value: string | undefined): string[] | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  let words: unknown;
+  try {
+    words = JSON.parse(value);
+  } catch {
+    words = undefined;
+  }
+  if (!Array.isArray(words) || words.length === 0 || !words.every((word): word is string => typeof word === "string" && word !== "")) {
+    throw new Error('MCP_PNPM_LEASE is a JSON array of strings with the program first, for example ["lease","run","--"]');
+  }
+  return words;
+}
+
 export function loadConfig(): McpServerConfig {
   const bundlesEnv = process.env["MCP_BUNDLES"] ?? "@procedures/bundle-mcp";
   const bundles = bundlesEnv.split(",").map((b) => b.trim()).filter(Boolean);
   const fsRoot = process.env["MCP_FS_ROOT"]?.trim();
   const listing = parseListing(process.env["MCP_LISTING"]);
   const peers = parsePeers(process.env["MCP_PEERS"]);
+  const pnpmLease = parsePnpmLease(process.env["MCP_PNPM_LEASE"]);
   const maxSessions = parseMaxSessions(process.env["MCP_HTTP_MAX_SESSIONS"]);
   const httpToken = process.env["MCP_HTTP_PORT"] ? parseHttpToken(process.env["MCP_HTTP_TOKEN"]) : undefined;
 
@@ -158,6 +186,7 @@ export function loadConfig(): McpServerConfig {
     ...(fsRoot ? { fsRoot } : {}),
     ...(listing ? { listing } : {}),
     ...(peers.length > 0 ? { peers } : {}),
+    ...(pnpmLease ? { pnpmLease } : {}),
     ...(process.env["MCP_HTTP_PORT"]
       ? {
           http: {

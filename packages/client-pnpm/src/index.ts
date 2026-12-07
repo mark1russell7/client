@@ -70,7 +70,7 @@ export {
 } from "./procedures/pnpm/index.js";
 
 // How the procedures find pnpm (no shell): other packages that run pnpm use it too
-export { installedPnpmVersion, resolvePnpm } from "./procedures/pnpm/shared.js";
+export { installedPnpmVersion, resolvePnpm, type PnpmHostOptions } from "./procedures/pnpm/shared.js";
 
-// Registration
-export { registerPnpmProcedures } from "./module.js";
+// Registration, and the module of a host with a lease
+export { createPnpmModule, registerPnpmProcedures } from "./module.js";

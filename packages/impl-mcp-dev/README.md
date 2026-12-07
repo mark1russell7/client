@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/mcp-dev-tools?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/mcp-dev-tools)
 
-`mcp-dev-tools` is the MCP server that gives procedures to Claude as tools. Its folder in the monorepo is `packages/impl-mcp-dev`. Claude Code (or Claude Desktop) starts it over stdio. By default it loads `bundle-mcp`, which selects 103 tools.
+`mcp-dev-tools` is the MCP server that gives procedures to Claude as tools. Its folder in the monorepo is `packages/impl-mcp-dev`. Claude Code (or Claude Desktop) starts it over stdio. By default it loads `bundle-mcp`, which selects 123 tools.
 
 ## Set up Claude Code
 
@@ -51,8 +51,9 @@ When the client closes the input of stdio, the server stops: the calls in flight
 | `MCP_FS_ROOT` | not set | The root of the files: each tool keeps its paths in this folder, or the host refuses it. Refer to "The root of the files". |
 | `MCP_LISTING` | `each` | With `search`, the list has three tools: `search_tools`, `describe_tool` and `call_tool`. Refer to "The cost of the search listing". |
 | `MCP_PEERS` | not set | The running peers, as `name=source` entries separated by commas. The server forwards the calls of their tools. Refer to "The procedures of running peers". |
+| `MCP_PNPM_LEASE` | not set | The lease of the pnpm tools, as a JSON array of the program and its first arguments. Refer to "The lease of the pnpm tools". |
 
-`mark mcp` starts the same server. Its flags replace the variables: `--bundles`, `--peers`, `--tool-timeout`, `--read-only`, `--http`, `--host`, `--token`, `--max-sessions`, `--fs-root` and `--listing`.
+`mark mcp` starts the same server. Its flags replace the variables: `--bundles`, `--peers`, `--tool-timeout`, `--read-only`, `--http`, `--host`, `--token`, `--max-sessions`, `--fs-root` and `--listing`. `MCP_PNPM_LEASE` has no flag: `mark mcp` reads the variable.
 
 The server operates under `run()` of `@mark1russell7/service` (CLI-11). The runner owns the signals, the stop in stages and the exit of the process.
 
@@ -84,6 +85,7 @@ The tools of `bundle-mcp` under a root:
 | `docker.ps`, `docker.logs`, `docker.stop`, `docker.rm`, `docker.images`, `docker.inspect`, `docker.pull`, `docker.tag`, `docker.volume.*`, `docker.network.*` | Confined: `cwd`. Docker runs in a folder of the root. |
 | `docker.run`, `docker.exec`, `docker.build`, `docker.compose.*` | Refused: a volume, a compose file or a Dockerfile reaches host folders, or runs a program |
 | `lib.new`, `vitest.run`, `vitest.coverage` | Refused: they start code of the project |
+| `pnpm.*` | Refused: pnpm reads the workspace, the store and the configuration outside the working folder, and the scripts of a project start programs |
 | `client.*`, `json.*`, `yaml.*`, `mongo.*`, `program.*`, the other `procedure.*` tools | Unchanged: they reach no file |
 
 The rules and the table of all the procedures are in [CAPABILITIES-2026-10.md](../documentation/CAPABILITIES-2026-10.md#the-root-of-the-files-roadmap-r33).
@@ -144,9 +146,29 @@ A process with a state, for example a daemon, keeps its procedures in its own pr
 
 `src/peers.test.ts` starts peers on free ports of `127.0.0.1`, with and without a token, and calls their tools through the server.
 
+## The lease of the pnpm tools
+
+An install uses much memory. On a computer that many sessions share, an install waits for free memory before it starts. A lease does that: it is a program that starts pnpm when the memory is free.
+
+Put the lease in `MCP_PNPM_LEASE`, as a JSON array of the program and its first arguments:
+
+```json
+"env": { "MCP_PNPM_LEASE": "[\"lease\",\"run\",\"--mem\",\"auto\",\"--\"]" }
+```
+
+- The lease starts pnpm for `pnpm.install`, `pnpm.add`, `pnpm.remove` and `pnpm.update`. With this value, `pnpm.install` starts `lease run --mem auto -- <pnpm> install`.
+- `pnpm.list`, `pnpm.why` and `pnpm.outdated` start pnpm with no lease. Without the variable, each pnpm tool starts pnpm directly.
+- JSON keeps each word as one argument. No shell reads the value, so a word can have a space.
+- The server starts the program with no shell. On Windows, give an `.exe` file, or `node` and the script of the lease. A `.cmd` file does not start.
+- A value that is not such an array stops the server at the start. Thus a mistake does not start an install with no lease.
+- The lease needs the `module` entry of each bundle. With a lease, a bundle that has only a `register` entry stops the server.
+- The wait for the lease counts in the time limit of the tool call, and in the `timeout` of the input.
+- The result of the tool is the result of the lease. A lease that refuses gives its exit code, and `success` is `false`.
+- In code, `createDevToolsHost({ ...config, pnpmLease })` takes the same list. The host puts `createPnpmModule({ lease })` of `@procedures/pnpm` before the bundles.
+
 ## The tool list
 
-`tools.snapshot.txt` has the names of the 103 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
+`tools.snapshot.txt` has the names of the 123 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
 
 ## The cost of the search listing
 

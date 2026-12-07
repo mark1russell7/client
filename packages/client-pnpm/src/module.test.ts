@@ -1,6 +1,7 @@
 /**
  * Each procedure of the module through a registry with the fake shell of `@procedures/shell/testing`,
- * the lookup of pnpm on each platform, and `pnpm.store.path` with the same fake shell.
+ * the lookup of pnpm on each platform, and `pnpm.store.path` with the same fake shell. The module of
+ * a host with a lease runs install, add, remove and update under the lease, as an argument list.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,8 +11,9 @@ import { delimiter, join } from "node:path";
 import { createRegistry, invokePath, outputValue, type ProcedurePath } from "@procedures/client";
 import { fakeShell, type FakeShell } from "@procedures/shell/testing";
 
-const { pnpmModule, registerPnpmProcedures } = await import("./module.js");
-const { resolvePnpm } = await import("./procedures/pnpm/shared.js");
+const { createPnpmModule, pnpmModule, registerPnpmProcedures } = await import("./module.js");
+const { resolvePnpm, runPnpm } = await import("./procedures/pnpm/shared.js");
+const { pnpmInstall } = await import("./procedures/pnpm/install.js");
 
 const saved = { execPath: process.env["npm_execpath"], path: process.env["PATH"] };
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
@@ -96,6 +98,112 @@ describe("the procedures of the module", () => {
     registerPnpmProcedures(registry);
     expect(registry.has(["pnpm", "link"])).toBe(true);
     expect(registry.has(["shell", "run"])).toBe(true);
+  });
+});
+
+describe("the module of a host with a lease", () => {
+  const lease = ["lease", "run", "--mem", "auto", "--wait", "8m", "--"];
+  let shell: FakeShell;
+  let script: string;
+
+  beforeEach(() => {
+    script = join(tempDir(), "pnpm.cjs");
+    writeFileSync(script, "");
+    process.env["npm_execpath"] = script;
+    shell = fakeShell({ stdout: "[]" });
+  });
+
+  /** The last shell.run call of a procedure of a registry. */
+  async function lastCall(modules: Parameters<typeof createRegistry>, path: ProcedurePath, input: unknown): Promise<{ command: string; args: string[] }> {
+    const registry = createRegistry(shell.module, ...modules);
+    await outputValue(await invokePath(path, input, { registry }));
+    const call = shell.calls.at(-1)!;
+    return { command: call.command, args: call.args };
+  }
+
+  it("runs install, add, remove and update under the lease, as an argument list", async () => {
+    const leased = [createPnpmModule({ lease })];
+    const under = (...args: string[]): { command: string; args: string[] } => ({ command: "lease", args: [...lease.slice(1), process.execPath, script, ...args] });
+    expect(await lastCall(leased, ["pnpm", "install"], { frozen: true, filter: ["@scope/app"] })).toEqual(under("--filter=@scope/app", "install", "--frozen-lockfile"));
+    expect(await lastCall(leased, ["pnpm", "add"], { packages: ["zod"], dev: true })).toEqual(under("add", "zod", "--save-dev"));
+    expect(await lastCall(leased, ["pnpm", "remove"], { packages: ["zod"] })).toEqual(under("remove", "zod"));
+    expect(await lastCall(leased, ["pnpm", "update"], { packages: ["zod"], latest: true })).toEqual(under("update", "--latest", "zod"));
+  });
+
+  it("gives one argument for each word: a word with a space or a shell character stays one argument", async () => {
+    const words = ["C:\\Program Files\\lease.exe", "run", "--name", "a & b", "--"];
+    const call = await lastCall([createPnpmModule({ lease: words })], ["pnpm", "install"], { packages: ["x; y"] });
+    expect(call).toEqual({ command: words[0], args: [...words.slice(1), process.execPath, script, "install", "x; y"] });
+  });
+
+  it("runs the other commands with no lease", async () => {
+    const leased = [createPnpmModule({ lease })];
+    const direct: [ProcedurePath, unknown][] = [
+      [["pnpm", "list"], {}],
+      [["pnpm", "why"], { packages: ["zod"] }],
+      [["pnpm", "outdated"], {}],
+      [["pnpm", "run"], { script: "build" }],
+      [["pnpm", "exec"], { command: "tsc" }],
+      [["pnpm", "link"], {}],
+      [["pnpm", "pack"], { dryRun: true }],
+      [["pnpm", "store", "path"], {}],
+    ];
+    for (const [path, input] of direct) {
+      const call = await lastCall(leased, path, input);
+      expect(call.command, path.join(".")).toBe(process.execPath);
+      expect(call.args[0], path.join(".")).toBe(script);
+    }
+  });
+
+  it("gives pnpmModule for no lease, and pnpmModule runs pnpm directly", async () => {
+    expect(createPnpmModule()).toBe(pnpmModule);
+    expect(createPnpmModule({})).toBe(pnpmModule);
+    expect(createPnpmModule({ lease: undefined })).toBe(pnpmModule);
+    expect(await lastCall([pnpmModule], ["pnpm", "install"], {})).toEqual({ command: process.execPath, args: [script, "install"] });
+  });
+
+  it("has the paths, the effects and the rule of a root of pnpmModule", () => {
+    const leased = createPnpmModule({ lease });
+    expect(leased).not.toBe(pnpmModule);
+    expect(leased.name).toBe(pnpmModule.name);
+    expect(leased.requires).toEqual(pnpmModule.requires);
+    expect(leased.procedures.map((procedure) => procedure.path)).toEqual(pnpmModule.procedures.map((procedure) => procedure.path));
+    expect(leased.procedures.map((procedure) => procedure.metadata)).toEqual(pnpmModule.procedures.map((procedure) => procedure.metadata));
+  });
+
+  it("takes the place of pnpmModule in a registry when it comes first", async () => {
+    expect((await lastCall([createPnpmModule({ lease }), pnpmModule], ["pnpm", "install"], {})).command).toBe("lease");
+  });
+
+  it("keeps its own copy of the words", async () => {
+    const words = ["lease", "--"];
+    const leased = [createPnpmModule({ lease: words })];
+    words.push("--other");
+    expect((await lastCall(leased, ["pnpm", "install"], {})).args).toEqual(["--", process.execPath, script, "install"]);
+  });
+
+  it("refuses a lease with no program, and a word with no text", () => {
+    expect(() => createPnpmModule({ lease: [] })).toThrow("has no program");
+    expect(() => createPnpmModule({ lease: ["lease", ""] })).toThrow("a string with text");
+    expect(() => createPnpmModule({ lease: ["lease", 8] as unknown as string[] })).toThrow("a string with text");
+    expect(() => createPnpmModule({ lease: "lease run --" as unknown as string[] })).toThrow("has no program");
+  });
+
+  it("gives the lease to a command function, and a wrong lease is the error of the command", async () => {
+    const ctx = { client: shell.client } as unknown as Parameters<typeof runPnpm>[2];
+    await pnpmInstall({ frozen: true }, ctx, { lease: ["lease", "--"] });
+    expect(shell.calls.at(-1)).toMatchObject({ command: "lease", args: ["--", process.execPath, script, "install", "--frozen-lockfile"] });
+    const failed = await runPnpm(["install"], {}, ctx, { lease: [] });
+    expect(failed).toMatchObject({ success: false, exitCode: 1 });
+    expect(failed.stderr).toContain("has no program");
+    expect(shell.calls).toHaveLength(1);
+  });
+
+  it("gives the result of the lease when it refuses the command", async () => {
+    shell = fakeShell({ exitCode: 75, stderr: "no memory for the lease" });
+    const registry = createRegistry(shell.module, createPnpmModule({ lease }));
+    const result = await outputValue(await invokePath(["pnpm", "install"], {}, { registry }));
+    expect(result).toMatchObject({ success: false, exitCode: 75, stderr: "no memory for the lease" });
   });
 });
 

@@ -74,6 +74,12 @@ mongo.documents.update: destructive, open world
 mongo.indexes.create: additive, idempotent, open world
 mongo.indexes.drop: destructive, open world
 mongo.indexes.list: read only, open world
+pnpm.add: destructive, open world
+pnpm.install: destructive, open world
+pnpm.list: destructive, open world
+pnpm.outdated: destructive, open world
+pnpm.remove: destructive, open world
+pnpm.why: destructive, open world
 procedure.define: no hints (its operands decide)
 procedure.delete: destructive
 procedure.export: read only

@@ -492,6 +492,9 @@ importers:
       '@procedures/mongo':
         specifier: workspace:*
         version: link:../client-mongo
+      '@procedures/pnpm':
+        specifier: workspace:*
+        version: link:../client-pnpm
       '@procedures/procedure':
         specifier: workspace:*
         version: link:../client-procedure
@@ -1724,6 +1727,9 @@ importers:
       '@procedures/mcp-server':
         specifier: workspace:*
         version: link:../client-mcp
+      '@procedures/pnpm':
+        specifier: workspace:*
+        version: link:../client-pnpm
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.1.1

@@ -82,6 +82,7 @@
     "@procedures/json": "workspace:*",
     "@procedures/lib": "workspace:*",
     "@procedures/mongo": "workspace:*",
+    "@procedures/pnpm": "workspace:*",
     "@procedures/procedure": "workspace:*",
     "@procedures/sink": "workspace:*",
     "@procedures/sqlite": "workspace:*",

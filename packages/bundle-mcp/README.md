@@ -12,15 +12,18 @@ npm install @procedures/bundle-mcp
 
 `src/register.ts` exports these lists:
 
-- `mcpNamespaces`: the namespaces whose procedures are tools. At this time: `client`, `cue`, `docker`, `handle`, `json`, `lib`, `logs`, `mongo`, `procedure`, `program`, `sink`, `sqlite`, `vitest` and `yaml`.
+- `mcpNamespaces`: the namespaces whose procedures are tools. At this time: `client`, `cue`, `docker`, `handle`, `json`, `lib`, `logs`, `mongo`, `pnpm`, `procedure`, `program`, `sink`, `sqlite`, `vitest` and `yaml`.
 - `mcpExclude`: procedures of those namespaces that are not tools.
   - `vitest.watch`, `vitest.stop` and `vitest.list` manage processes that live longer than a tool call.
   - `docker.prune` deletes in bulk, and `docker.volume.remove` deletes the data of a volume. `docker.push` can carry an image out to any registry.
   - `mongo.watch` is a stream without an end. `mongo.documents.bulk` and `sqlite.transaction` change data in bulk. `sqlite.migrate` and `sqlite.backup` change or copy the database file.
   - `sqlite.clearDatabase` drops each table of a database. `sqlite.snapshot` replaces the file at its path.
   - `procedure.store`, `procedure.load`, `procedure.sync`, `procedure.remote` and `procedure.register` need a procedure store, and the MCP server has none.
+  - `pnpm.run` and `pnpm.exec` start any script of a package and any program of the dependencies. `pnpm.link` changes the links of a project, also the global links.
+  - `pnpm.pack` writes a tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the lockfile in one call.
+  - `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
 
-The result is 103 tools (November 2026):
+The result is 123 tools (December 2026):
 
 | Namespace | Tools |
 |---|---|
@@ -32,9 +35,10 @@ The result is 103 tools (November 2026):
 | `lib` | 6: `audit`, `graph`, `importCycles`, `new`, `rename`, `scan` |
 | `logs` | 2: `query`, `store` |
 | `mongo` | 18: the `collections`, `database`, `documents` and `indexes` procedures, with `documents.distinct` and `documents.explain` |
+| `pnpm` | 6: `install`, `add` and `remove` change the dependencies of a project, and `list`, `why` and `outdated` read them. A host can put each change under a lease. |
 | `procedure` | 8: `define`, `delete`, `export`, `get`, `list`, `manifest`, `new`, `search` |
 | `program` | 4: `check`, `compile`, `diagram`, `explain`. They examine a program before it starts. The program stays data. |
-| `sink` | 5: `slowest`, `errors`, `services`, `trace`, `stats`. They read the OTLP sink on the loopback address (`@procedures/sink`), and they change nothing. |
+| `sink` | 14: `errors`, `events`, `links`, `logql`, `logs`, `metrics`, `names`, `points`, `services`, `slo`, `slowest`, `stats`, `trace`, `traces`. They read the OTLP sink on the loopback address (`@procedures/sink`), and they change nothing. |
 | `sqlite` | 11: `execute`, `query`, `schema`, `tables`, and the generated `openDatabase`, `userVersion`, `schemaVersion`, `tableColumns`, `addMissingColumns`, `checkIntegrity`, `checkpoint`. `openDatabase` gives a handle, and the others take it. |
 | `vitest` | 2: `coverage`, `run` |
 | `yaml` | 2: `parse`, `stringify`. They are pure. |
@@ -45,7 +49,7 @@ The result is 103 tools (November 2026):
 
 - `shell.*` is registered, because `docker.*` and other wrappers start programs through `shell.run`. It is not a tool.
 - `cli.run` starts any `mark` command, `shell exec` too. Thus `cli` is not in the list.
-- `fs.*`, `git.*` and `pnpm.*` are not tools: Claude Code has its own tools for files, git and the shell.
+- `fs.*` and `git.*` are not tools: Claude Code has its own tools for files and git.
 - `snapshot.*` and `s3.*` are not in the bundle: `snapshot.restore` and `s3.delete` change data.
 - `sdk.openrpc` and `sdk.typescript` of the compiler module are registered, but `sdk` is not a tool namespace. They write an OpenRPC document and a TypeScript SDK, and `mark sdk openrpc` gives them.
 - `db` is not a tool namespace. In version 0.4.0, the SQLite procedures changed their namespace from `db` to `sqlite`, and 0.6.0 removed the old names. A client that used the tool `db.query` uses `sqlite.query`.
@@ -53,9 +57,18 @@ The result is 103 tools (November 2026):
 
 A data-driven procedure (`client.chain`, `client.eval`, a procedure of `procedure.define`) can use only the exposed procedures. Thus `client.chain` cannot reach `shell.exec`. A procedure of code still uses its dependencies: `docker.run` uses `shell.run`.
 
+## The lease of the pnpm tools
+
+An install uses much memory. On a computer that many sessions share, each install waits for free memory before it starts. A lease does that: it is a program that starts pnpm when the memory is free.
+
+- The lease is data: the program and its first arguments, as a list of words. No shell reads them.
+- `createPnpmModule({ lease })` of `@procedures/pnpm/module` gives the module with a lease. A host puts it before the bundle in `createRegistry()`, where the first module of a name counts.
+- The lease starts pnpm for `pnpm.install`, `pnpm.add` and `pnpm.remove`. `pnpm.list`, `pnpm.why` and `pnpm.outdated` start pnpm with no lease.
+- The dev-tools server reads the lease from the variable `MCP_PNPM_LEASE`. Without a lease, each tool starts pnpm directly.
+
 ## The packages of the bundle
 
-`register.ts` imports `client-lib`, `client-dag`, `client-procedure`, `compiler`, `client-cue`, `client-docker`, `client-mongo`, `sink`, `client-sqlite` and `client-vitest`. Their dependencies register `shell.*`, `fs.*` and `git.*`. `client-lib` also registers `ecosystem.procedures`, and `client-dag` registers `dag.traverse`. These procedures are registered but are not tools.
+`register.ts` imports `client-lib`, `client-dag`, `client-procedure`, `compiler`, `client-cue`, `client-docker`, `client-pnpm`, `client-mongo`, `sink`, `client-sqlite` and `client-vitest`. Their dependencies register `shell.*`, `fs.*` and `git.*`. `client-lib` also registers `ecosystem.procedures`, and `client-dag` registers `dag.traverse`. These procedures are registered but are not tools.
 
 ## Use
 

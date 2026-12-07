@@ -5,11 +5,13 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import { pnpmArg, runPnpm, selectionArgs } from "./shared.js";
+import { pnpmArg, runPnpm, selectionArgs, type PnpmHostOptions } from "./shared.js";
 import type { PnpmAddInput, PnpmCommandOutput } from "../../types.js";
 
 /**
  * Add packages using pnpm
+ *
+ * With `options.lease`, the lease of the host runs the command.
  *
  * @example
  * // Add a package
@@ -26,7 +28,8 @@ import type { PnpmAddInput, PnpmCommandOutput } from "../../types.js";
  */
 export async function pnpmAdd(
   input: PnpmAddInput,
-  ctx: ProcedureContext
+  ctx: ProcedureContext,
+  options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
   {
     const args: string[] = [...selectionArgs(input), "add", ...input.packages.map((p) => pnpmArg("package", p))];
@@ -35,6 +38,6 @@ export async function pnpmAdd(
     if (input.dev) args.push("--save-dev");
     if (input.global) args.push("--global");
 
-    return runPnpm(args, input, ctx);
+    return runPnpm(args, input, ctx, options);
   }
 }

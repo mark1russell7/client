@@ -2,8 +2,9 @@
  * bundle-mcp - the tools that Claude gets from the dev-tools MCP server
  *
  * Importing a client package registers its procedures. The MCP server exposes only the
- * namespaces in `mcpNamespaces`. Claude has fs.*, git.* and pnpm.* through its own shell, so
- * they are not tools.
+ * namespaces in `mcpNamespaces`. Claude has fs.* and git.* through its own shell, so they are not
+ * tools. Six pnpm.* procedures are tools: a host can give them a lease, so that each install
+ * waits for free memory before it starts.
  *
  * shell.*, fs.* and git.* are registered all the same: docker.* runs its commands through
  * shell.run, and lib.* reads files and the repository (client-lib registers client-fs and
@@ -29,6 +30,7 @@ import jsonModule from "@procedures/json/module";
 import cueModule from "@procedures/cue/module";
 import dockerModule from "@procedures/docker/module";
 import mongoModule from "@procedures/mongo/module";
+import pnpmModule from "@procedures/pnpm/module";
 import sinkModule from "@procedures/sink/module";
 import sqliteModule from "@procedures/sqlite/module";
 import vitestModule from "@procedures/vitest/module";
@@ -53,6 +55,8 @@ export const bundleMcpModules: readonly ProcedureModule[] = [
   cueModule,
   // Infrastructure
   dockerModule,
+  // pnpm.*: the dependencies of a project. A host with a lease puts createPnpmModule({ lease }) before the bundle.
+  pnpmModule,
   // Databases
   mongoModule,
   sqliteModule,
@@ -77,6 +81,8 @@ export default bundleMcpModule;
  * `handle` is one: `sqlite.openDatabase` gives a handle, `handle.list` gives the open handles of the
  * session, and `handle.close` closes one. The end of a session closes its handles (d40-handles).
  * `sink` is one: its five procedures read the OTLP sink on the loopback address, and they change nothing.
+ * `pnpm` is one: `pnpm.install`, `pnpm.add` and `pnpm.remove` change the dependencies of a project, and
+ * `pnpm.list`, `pnpm.why` and `pnpm.outdated` read them. A host with a lease runs each change under the lease.
  */
 export const mcpNamespaces: readonly string[] = [
   "client",
@@ -87,6 +93,7 @@ export const mcpNamespaces: readonly string[] = [
   "lib",
   "logs",
   "mongo",
+  "pnpm",
   "procedure",
   "program",
   "sink",
@@ -111,6 +118,11 @@ export const mcpNamespaces: readonly string[] = [
  *   The names stay here: if a host adds the package, they stay out of the tools. They work only on
  *   a registry that has a store, and `procedure.register` with no store declares a procedure
  *   with no handler (deep dive CORE-16, DATA-10).
+ * - `pnpm.run` and `pnpm.exec` start any script of a package and any program of the dependencies.
+ *   `pnpm.link` changes the links of a project, also the global links. `pnpm.pack` writes a
+ *   tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the
+ *   lockfile in one call, and with `latest` also the ranges of each `package.json`.
+ *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
  * - `sink.promql` reads the sink and changes nothing. It stays out of the tools until a separate change adds it to the
  *   pins of the tool list, the schemas and the listing cost.
  */
@@ -133,6 +145,12 @@ export const mcpExclude: readonly string[] = [
   "procedure.sync",
   "procedure.remote",
   "procedure.register",
+  "pnpm.exec",
+  "pnpm.link",
+  "pnpm.pack",
+  "pnpm.run",
+  "pnpm.store.path",
+  "pnpm.update",
   "sink.promql",
 ];
 

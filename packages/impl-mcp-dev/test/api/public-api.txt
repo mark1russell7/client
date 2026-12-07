@@ -48,6 +48,7 @@ export interface McpServerConfig {
     fsRoot?: string | undefined;
     listing?: "each" | "search" | undefined;
     peers?: readonly PeerConfig[] | undefined;
+    pnpmLease?: readonly string[] | undefined;
 }
 
 ### dist/config.d.ts#PeerConfig
@@ -73,6 +74,7 @@ export interface DevToolsHost {
     refusedUnderRoot?: string[] | undefined;
     mcp: McpHost;
     peers: PeerState[];
+    pnpmLease?: readonly string[] | undefined;
 }
 
 ### dist/host.d.ts#LoadedBundles
