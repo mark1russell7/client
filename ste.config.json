@@ -76,7 +76,9 @@
     "packages/cli-kit/README.md",
     "packages/cli-kit/src/cli.ts",
     "packages/signaldb/README.md",
-    "packages/signaldb/src/**/*.ts"
+    "packages/signaldb/src/**/*.ts",
+    "packages/eventlog/README.md",
+    "packages/eventlog/src/**/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",
