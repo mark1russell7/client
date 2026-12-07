@@ -383,6 +383,27 @@ await client.exec(["pnpm", "exec"], { command: "tsc", args: ["--noEmit"], recurs
 const { data } = await client.exec(["pnpm", "outdated"], { recursive: true });
 ```
 
+### A lease for the commands that change the dependencies
+
+A host can run `pnpm.install`, `pnpm.add`, `pnpm.remove` and `pnpm.update` under a lease. A lease is a program that starts pnpm, for example a program that waits for free memory first.
+
+```typescript
+import { createRegistry } from "@procedures/client";
+import { createPnpmModule } from "@procedures/pnpm/module";
+
+// pnpm.install starts: lease run --mem auto -- <pnpm> install
+const registry = createRegistry(createPnpmModule({ lease: ["lease", "run", "--mem", "auto", "--"] }));
+```
+
+- The lease is a list of words: the program, then its first arguments. Each word is one argument, and no shell reads them.
+- `createPnpmModule()` with no lease gives `pnpmModule`. The module with a lease has the same name, procedures, schemas and effects.
+- In `createRegistry()`, the first module of a name counts. Put the module with the lease before a bundle that has `pnpmModule`.
+- The other eight commands run with no lease, for example `pnpm.list`, `pnpm.why` and `pnpm.run`.
+- The result of the command is the result of the lease. A lease that refuses gives its exit code, and `success` is `false`.
+- The `timeout` of the input includes the wait for the lease.
+- `createPnpmModule()` throws for a lease with no word, and for a word with no text.
+- In code, the four functions take the lease as a third parameter: `pnpmInstall(input, ctx, { lease })`.
+
 ## Complete Procedure List
 
 | Procedure | Description |

@@ -137,6 +137,13 @@ function samples(): Record<string, unknown> {
     "mongo.indexes.create": { collection: "c", keys: { a: 1 } },
     "mongo.indexes.drop": { collection: "c", name: "a_1" },
     "mongo.indexes.list": { collection: "c" },
+    // The pnpm tools: each one starts pnpm through shell.run, and the fake answers it
+    "pnpm.add": { packages: ["calls-test-none"], ...cwd },
+    "pnpm.install": { frozen: true, ...cwd },
+    "pnpm.list": cwd,
+    "pnpm.outdated": cwd,
+    "pnpm.remove": { packages: ["calls-test-none"], ...cwd },
+    "pnpm.why": { packages: ["calls-test-none"], ...cwd },
     "procedure.define": { path: ["callstest", "defined"], aggregation: { $proc: ["client", "identity"], input: { value: 1 } } },
     "procedure.delete": { path: ["callstest", "defined"] },
     "procedure.export": { path: ["client", "identity"] },

@@ -8,12 +8,16 @@
  * On Windows, `pnpm` is often a `.cmd` file, and Node runs a `.cmd` file only through a shell.
  * So the helper finds the real program: a `pnpm.exe` (the standalone pnpm), or the `pnpm.cjs`
  * script that the `.cmd` file starts, run with Node.
+ *
+ * A host can give a lease: the program and the first arguments of a command that runs pnpm, for
+ * example a program that holds memory for the install. The lease is data, and the command stays an
+ * argument list.
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
-import { defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument } from "@procedures/shell/cli";
+import { defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument, type CliProgram, type CliTool } from "@procedures/shell/cli";
 import type { PnpmCommandOutput, PnpmJsonOutput } from "../../types.js";
 
 /** A value that pnpm reads as an argument (a package, a script, a path): it must not start with "-". */
@@ -146,13 +150,54 @@ export function installedPnpmVersion(): string | undefined {
 /** The runner of pnpm. It finds pnpm at each command. */
 const pnpm = defineCliTool({ name: "pnpm", resolve: resolvePnpm });
 
-/** This function runs `pnpm <args>` and gives its result. It does not throw for a failed command. */
+/** The settings that a host gives to the commands of pnpm that change the dependencies. */
+export interface PnpmHostOptions {
+  /**
+   * The lease: the program and the first arguments of a command that runs pnpm, for example a
+   * program that holds memory for the install. With the lease `["lease", "run", "--"]`,
+   * `pnpm install` runs as `lease run -- <pnpm> install`. Each word is one argument, and no shell
+   * reads them. Without a lease, pnpm runs directly.
+   */
+  readonly lease?: readonly string[] | undefined;
+}
+
+/**
+ * This function gives the words of a lease after a check: the program, then its first arguments.
+ * It throws for a lease with no program, and for a word that is not a string with text.
+ */
+export function checkPnpmLease(lease: readonly string[]): [string, ...string[]] {
+  const words: readonly unknown[] = Array.isArray(lease) ? lease : [];
+  if (words.length === 0) throw new Error("The lease of pnpm has no program: give at least one word, or give no lease");
+  if (!words.every((word): word is string => typeof word === "string" && word !== "")) {
+    throw new Error("Each word of the lease of pnpm is a string with text");
+  }
+  return [...words] as [string, ...string[]];
+}
+
+/** This function gives the program that runs `program` under a lease: the lease, then the program and its first arguments. */
+function leasedProgram(program: CliProgram, lease: readonly string[]): CliProgram {
+  const [command, ...first] = checkPnpmLease(lease);
+  return { command, prefix: [...first, program.command, ...program.prefix] };
+}
+
+/** The runner of pnpm under a lease, or the plain runner for no lease. It finds pnpm at each command. */
+function pnpmTool(lease: readonly string[] | undefined): CliTool {
+  if (lease === undefined) return pnpm;
+  return defineCliTool({ name: "pnpm", resolve: () => leasedProgram(resolvePnpm(), lease) });
+}
+
+/**
+ * This function runs `pnpm <args>` and gives its result. It does not throw for a failed command.
+ * With `options.lease`, the lease runs pnpm. The time limit of `input` then includes the wait for
+ * the lease.
+ */
 export async function runPnpm(
   args: string[],
   input: { cwd?: string | undefined; timeout?: number | undefined },
-  ctx: ProcedureContext
+  ctx: ProcedureContext,
+  options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
-  return pnpm.run(args, { cwd: input.cwd, timeout: input.timeout }, ctx);
+  return pnpmTool(options.lease).run(args, { cwd: input.cwd, timeout: input.timeout }, ctx);
 }
 
 /** The JSON of a pnpm output: a document that starts with "{" or "[". Other output gives undefined. */

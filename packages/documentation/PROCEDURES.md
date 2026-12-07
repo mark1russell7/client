@@ -657,18 +657,18 @@
 
 | Procedure | Description |
 |-----------|-------------|
-| `pnpm.add` | Add packages using pnpm |
+| `pnpm.add` | Add dependencies to a project with pnpm add |
 | `pnpm.exec` | Run a program of the dependencies (node_modules/.bin) with pnpm exec |
-| `pnpm.install` | Install packages using pnpm |
+| `pnpm.install` | Install the dependencies of a project with pnpm install |
 | `pnpm.link` | Link packages using pnpm |
-| `pnpm.list` | List the installed packages: data is the JSON of pnpm list --json |
-| `pnpm.outdated` | List the outdated packages: data is the JSON of pnpm outdated |
+| `pnpm.list` | List the installed dependencies of a project: data is the JSON of pnpm list --json |
+| `pnpm.outdated` | List the dependencies of a project that have a newer version: data is the JSON of pnpm outdated |
 | `pnpm.pack` | Make a tarball of the package: data gives its file name and files |
-| `pnpm.remove` | Remove packages using pnpm |
+| `pnpm.remove` | Remove dependencies from a project with pnpm remove: it uninstalls them |
 | `pnpm.run` | Run package scripts using pnpm |
 | `pnpm.store.path` | Get pnpm store path for snapshot/restore |
 | `pnpm.update` | Update packages to their newest versions in the ranges, or with latest to the latest versions |
-| `pnpm.why` | Show the packages that depend on a package: data is the JSON of pnpm why --json |
+| `pnpm.why` | Show why a dependency is installed, with the dependencies that need it: data is the JSON of pnpm why --json |
 
 ## predicates
 
