@@ -78,7 +78,8 @@
       "@procedures/sink",
       "@procedures/rtc",
       "@procedures/speech",
-      "@procedures/eventlog"
+      "@procedures/eventlog",
+      "@procedures/text"
     ]
   ],
   "linked": [],
