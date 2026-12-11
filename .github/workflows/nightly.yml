@@ -236,7 +236,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       # `lib new` runs cue-config, which needs the CUE binary (the scaffold test of mark)
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
