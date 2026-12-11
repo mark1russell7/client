@@ -1490,8 +1490,8 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
       typescript-api:
-        specifier: npm:typescript@^5.9.3
-        version: typescript@5.9.3
+        specifier: npm:typescript@^7.0.0
+        version: typescript@7.0.2
       vitest:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
@@ -2910,8 +2910,8 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
       typescript-api:
-        specifier: npm:typescript@^5.9.3
-        version: typescript@5.9.3
+        specifier: npm:typescript@^7.0.0
+        version: typescript@7.0.2
       vite:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1)
@@ -6404,6 +6404,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -7067,11 +7068,6 @@ packages:
 
   typescript@5.6.1-rc:
     resolution: {integrity: sha512-E3b2+1zEFu84jB0YQi9BORDjz9+jGbwwy1Zi3G0LUNw7a7cePUrHMRNy8aPh53nXpkFGVHSxIZo5vKTfYaFiBQ==}
-    engines: {node: '>=14.17'}
-    hasBin: true
-
-  typescript@5.9.3:
-    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -11118,8 +11114,6 @@ snapshots:
       underscore: 1.13.8
 
   typescript@5.6.1-rc: {}
-
-  typescript@5.9.3: {}
 
   typescript@6.0.3: {}
 
