@@ -368,7 +368,10 @@ The home is the package itself, or a package in `node_modules`. The bin `procedu
 ```sh
 procedures-wraps generate   # writes src/manifest.ts from the types of the home
 procedures-wraps check      # the gate of CI
+procedures-wraps check --package=packages/stats   # the same gate for another folder
 ```
+
+The package is the working folder, or the folder of `--package <folder>` or `--package=<folder>`. The two forms give the same folder. An unknown flag or an extra argument stops the bin with the exit code 2, and the gate does not start.
 
 The gate has three rules:
 
