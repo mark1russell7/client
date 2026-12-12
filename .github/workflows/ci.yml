@@ -588,7 +588,7 @@ jobs:
   # name, the kill of a process tree, and the links and drives of a root. The shared CI runs on
   # ubuntu only, so before this job no check started the Windows branches of these packages.
   windows:
-    name: Windows (shell and fs, node 26)
+    name: Windows (shell, fs and powershell, node 26)
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -601,14 +601,18 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Only the two packages and the packages that they need, not the whole workspace
-      - run: pnpm --filter "@procedures/shell..." --filter "@procedures/fs..." run build
-      # Two steps: a failure of the first one does not stop the tests of the second one
+      # Only the three packages and the packages that they need, not the whole workspace
+      - run: pnpm --filter "@procedures/shell..." --filter "@procedures/fs..." --filter "@procedures/powershell..." run build
+      # One step for each package: a failure of one step does not stop the tests of the next one
       - name: The tests of @procedures/shell
         run: pnpm --filter @procedures/shell run test
       - name: The tests of @procedures/fs
         if: ${{ !cancelled() }}
         run: pnpm --filter @procedures/fs run test
+      # The real Windows PowerShell 5.1 and PowerShell 7 of the runner, with scripts that only read
+      - name: The tests of @procedures/powershell
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @procedures/powershell run test
 
   # The plan of the mutation lane (mutation.json, the job lane of the nightly) on each pull request:
   # the disables, the relative paths of the tests and the parts. A new source file in no part of

@@ -305,6 +305,12 @@
     "functions": 100,
     "branches": 93.8
   },
+  "@procedures/powershell": {
+    "lines": 95.8,
+    "statements": 94.9,
+    "functions": 100,
+    "branches": 89.5
+  },
   "@procedures/predicates": {
     "lines": 100,
     "statements": 100,
