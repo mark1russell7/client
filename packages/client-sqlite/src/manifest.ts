@@ -675,7 +675,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "ensureProjection",
       "reason": "function-parameter",
-      "detail": "schema: (db: D) => void"
+      "detail": "options.check: (db: D) => boolean"
     },
     {
       "name": "eventLog",
@@ -694,13 +694,13 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "openCheckedEventLog",
-      "reason": "function-parameter",
-      "detail": "parse.~standard.validate: (value: unknown) => StandardResult<E> | Promise<StandardResult<E>>"
+      "reason": "input-not-json",
+      "detail": "options.quarantine.now: Date"
     },
     {
       "name": "openEventLog",
-      "reason": "function-parameter",
-      "detail": "parse.~standard.validate: (value: unknown) => StandardResult<E> | Promise<StandardResult<E>>"
+      "reason": "output-not-json",
+      "detail": "an object with the method close"
     },
     {
       "name": "openOrQuarantine",
