@@ -6,6 +6,8 @@
 
 ## . (dist/index.d.ts): names
 
+PNPM_LEASE_ATTRIBUTE: dist/procedures/pnpm/shared.d.ts#PNPM_LEASE_ATTRIBUTE
+PNPM_OPERATIONS: dist/procedures/pnpm/shared.d.ts#PNPM_OPERATIONS
 type PnpmAddInput: dist/types.d.ts#PnpmAddInput
 PnpmAddInputSchema: dist/types.d.ts#PnpmAddInputSchema
 type PnpmCommandOutput: dist/types.d.ts#PnpmCommandOutput
@@ -19,6 +21,7 @@ type PnpmLinkInput: dist/types.d.ts#PnpmLinkInput
 PnpmLinkInputSchema: dist/types.d.ts#PnpmLinkInputSchema
 type PnpmListInput: dist/types.d.ts#PnpmListInput
 PnpmListInputSchema: dist/types.d.ts#PnpmListInputSchema
+type PnpmOperation: dist/procedures/pnpm/shared.d.ts#PnpmOperation
 type PnpmOutdatedInput: dist/types.d.ts#PnpmOutdatedInput
 PnpmOutdatedInputSchema: dist/types.d.ts#PnpmOutdatedInputSchema
 type PnpmPackInput: dist/types.d.ts#PnpmPackInput
@@ -38,6 +41,7 @@ pnpmExec: dist/procedures/pnpm/exec.d.ts#pnpmExec
 pnpmInstall: dist/procedures/pnpm/install.d.ts#pnpmInstall
 pnpmLink: dist/procedures/pnpm/link.d.ts#pnpmLink
 pnpmList: dist/procedures/pnpm/list.d.ts#pnpmList
+pnpmOperation: dist/procedures/pnpm/shared.d.ts#pnpmOperation
 pnpmOutdated: dist/procedures/pnpm/outdated.d.ts#pnpmOutdated
 pnpmPack: dist/procedures/pnpm/pack.d.ts#pnpmPack
 pnpmRemove: dist/procedures/pnpm/remove.d.ts#pnpmRemove
@@ -104,13 +108,25 @@ export declare function pnpmRemove(input: PnpmRemoveInput, ctx: ProcedureContext
 ### dist/procedures/pnpm/run.d.ts#pnpmRun
 export declare function pnpmRun(input: PnpmRunInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
 
+### dist/procedures/pnpm/shared.d.ts#PNPM_LEASE_ATTRIBUTE
+export declare const PNPM_LEASE_ATTRIBUTE = "procedure.pnpm.lease";
+
+### dist/procedures/pnpm/shared.d.ts#PNPM_OPERATIONS
+export declare const PNPM_OPERATIONS: readonly ["install", "add", "remove", "link", "run", "store", "exec", "list", "why", "outdated", "update", "pack"];
+
 ### dist/procedures/pnpm/shared.d.ts#PnpmHostOptions
 export interface PnpmHostOptions {
     readonly lease?: readonly string[] | undefined;
 }
 
+### dist/procedures/pnpm/shared.d.ts#PnpmOperation
+export type PnpmOperation = (typeof PNPM_OPERATIONS)[number];
+
 ### dist/procedures/pnpm/shared.d.ts#installedPnpmVersion
 export declare function installedPnpmVersion(): string | undefined;
+
+### dist/procedures/pnpm/shared.d.ts#pnpmOperation
+export declare function pnpmOperation(args: readonly string[]): PnpmOperation | undefined;
 
 ### dist/procedures/pnpm/shared.d.ts#resolvePnpm
 export declare function resolvePnpm(): {

@@ -12,6 +12,10 @@
  * A host can give a lease: the program and the first arguments of a command that runs pnpm, for
  * example a program that holds memory for the install. The lease is data, and the command stays an
  * argument list.
+ *
+ * Each command has the telemetry of the runner: a span such as `pnpm install`, a point of the
+ * histogram `procedure.cli.duration` and, for a failure, a log record. The operation is the pnpm
+ * command, and the attribute `procedure.pnpm.lease` tells if a lease runs it.
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -147,8 +151,38 @@ export function installedPnpmVersion(): string | undefined {
   return target === undefined ? undefined : pnpmPackageVersion(target);
 }
 
+/**
+ * The name of the attribute that tells if a lease runs the command: true or false. The span and
+ * each metric point of a pnpm command have it, so a query counts the installs with no lease.
+ */
+export const PNPM_LEASE_ATTRIBUTE = "procedure.pnpm.lease";
+
+/** The words of the pnpm commands of this package. The operation of each command is one of them. */
+export const PNPM_OPERATIONS = ["install", "add", "remove", "link", "run", "store", "exec", "list", "why", "outdated", "update", "pack"] as const;
+
+/** The operation of a pnpm command */
+export type PnpmOperation = (typeof PNPM_OPERATIONS)[number];
+
+/**
+ * This function gives the operation of the arguments of a pnpm command: its first word that is not
+ * an option, for example `install`. The selection options (`--filter=<selector>`, `--recursive`)
+ * come before it. It gives undefined for a word that is not a command of this package, so a value
+ * of a caller never goes into the telemetry.
+ */
+export function pnpmOperation(args: readonly string[]): PnpmOperation | undefined {
+  const word = args.find((arg) => !arg.startsWith("-"));
+  return (PNPM_OPERATIONS as readonly string[]).includes(word ?? "") ? (word as PnpmOperation) : undefined;
+}
+
+/** The parts of the definition of the pnpm runner for its telemetry. `pnpm outdated` exits with 1 when a package is outdated: that is an answer. */
+const PNPM_TELEMETRY = {
+  name: "pnpm",
+  operation: pnpmOperation,
+  answerExitCode: (exitCode: number, args: readonly string[]): boolean => exitCode === 1 && pnpmOperation(args) === "outdated",
+} as const;
+
 /** The runner of pnpm. It finds pnpm at each command. */
-const pnpm = defineCliTool({ name: "pnpm", resolve: resolvePnpm });
+const pnpm = defineCliTool({ ...PNPM_TELEMETRY, resolve: resolvePnpm, attributes: { [PNPM_LEASE_ATTRIBUTE]: false } });
 
 /** The settings that a host gives to the commands of pnpm that change the dependencies. */
 export interface PnpmHostOptions {
@@ -183,7 +217,7 @@ function leasedProgram(program: CliProgram, lease: readonly string[]): CliProgra
 /** The runner of pnpm under a lease, or the plain runner for no lease. It finds pnpm at each command. */
 function pnpmTool(lease: readonly string[] | undefined): CliTool {
   if (lease === undefined) return pnpm;
-  return defineCliTool({ name: "pnpm", resolve: () => leasedProgram(resolvePnpm(), lease) });
+  return defineCliTool({ ...PNPM_TELEMETRY, resolve: () => leasedProgram(resolvePnpm(), lease), attributes: { [PNPM_LEASE_ATTRIBUTE]: true } });
 }
 
 /**

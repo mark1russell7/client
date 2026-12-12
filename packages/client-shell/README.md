@@ -368,6 +368,30 @@ const result = await docker.run(["ps", "--filter", docker.arg("filter", input.fi
 - `resolve` finds the program at each command. `nodeScript()`, `execPathProgram()` and `findInPath()` help to find a script of a `.cmd` file.
 - `buildArgv()`, `parseJsonDocument()` and `parseJsonOutput()` build an argv and read JSON output.
 
+#### The telemetry of a CLI tool
+
+With an SDK of OpenTelemetry, each command of a tool of `defineCliTool()` gives a span and a point of a histogram. A failure also gives a log record. The scope of the three is `CLI_TOOL_SCOPE` (`@procedures/shell/cli`).
+
+```typescript
+const pnpm = defineCliTool({
+  name: "pnpm",
+  operation: (args) => args.find((arg) => !arg.startsWith("-")), // the operation of the span and the metric
+  answerExitCode: (exitCode, args) => exitCode === 1 && args[0] === "outdated", // an exit code that is an answer
+  attributes: { "procedure.pnpm.lease": false }, // more attributes of the span, the point and the record
+});
+```
+
+- The span has the kind `CLIENT`. Its name is the tool and the operation, for example `pnpm install`, or the tool alone.
+- The span has `process.executable.name` (the tool), `process.command` (the file name of the program), `process.exit.code` and `procedure.cli.operation`.
+- The nested `shell.run` call runs in the span. Thus the span of the program, from `runCommand`, is its child.
+- A failure adds `error.type` and the status `ERROR`. The value is the exit code, or the code or class of the error.
+- An exit code that `answerExitCode` accepts is not a failure.
+- The histogram `procedure.cli.duration` (`CLI_TOOL_DURATION`) gives the duration in seconds. Its points have the tool, the operation, `error.type` and the attributes of the option `attributes`.
+- The count of the points gives the rate. The points with `error.type` give the errors.
+- A failure also gives a log record with the event name `procedure.cli.failure`, the severity `ERROR` and the trace context of the span.
+- The span, the point and the record do not hold an argument, the environment, the working folder, the output or the text of an error.
+- With no SDK, the tool makes no telemetry.
+
 The tests of a wrapper use `fakeShell(results)` of `@procedures/shell/testing`:
 
 ```typescript
