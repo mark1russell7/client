@@ -28,6 +28,7 @@
       "@procedures/restic",
       "@procedures/tailscale",
       "@procedures/schtasks",
+      "@procedures/powershell",
       "@procedures/ios-backup",
       "@procedures/privacy-scan",
       "@procedures/pdf",
