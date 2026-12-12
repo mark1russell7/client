@@ -2,6 +2,47 @@
 export * from "./module.js";
 export * from "./types.js";
 export { llmComplete, llmStream, llmStructured, MAX_RETRIES } from "./procedures/llm/index.js";
+// The embeddings of texts, from a server of the OpenAI shape
+export {
+  createEmbedPace,
+  DEFAULT_EMBED_BASE_URL,
+  DEFAULT_EMBED_BATCH,
+  DEFAULT_EMBED_SETTINGS,
+  EMBED_POLICY,
+  embedPace,
+  llmEmbed,
+  MAX_EMBED_BATCH,
+  type EmbedSettings,
+} from "./procedures/llm/index.js";
+export {
+  decodeFloat32Base64,
+  DEFAULT_EMBED_PREFIXES,
+  embeddingsError,
+  embeddingsExchange,
+  embeddingsUrl,
+  embedPrefix,
+  MAX_EMBEDDINGS_RESPONSE_CHARS,
+  prefixRuleProblem,
+  readEmbeddings,
+  type EmbeddingsBatch,
+  type EmbeddingsRequest,
+} from "./embeddings.js";
+export {
+  EMBED_ATTRIBUTES,
+  EMBED_DURATION,
+  EMBED_DURATION_BUCKETS,
+  EMBED_FAILURE_EVENT,
+  EMBED_OPERATION,
+  EMBED_PROVIDER,
+  EMBED_SCOPE,
+  EMBED_TOKEN_BUCKETS,
+  EMBED_TOKENS,
+  embedErrorType,
+  startEmbedRequest,
+  type EmbedRequestFacts,
+  type EmbedRequestResult,
+  type EmbedRequestTelemetry,
+} from "./embed-telemetry.js";
 // The provider (roadmap R46)
 export {
   ANTHROPIC_VERSION,

@@ -268,3 +268,76 @@ export interface LlmStreamStop {
 
 /** One item of `llm.stream`. */
 export type LlmStreamOutput = LlmStreamStart | LlmStreamText | LlmStreamToolUse | LlmStreamToolCall | LlmStreamToolResult | LlmStreamStop;
+
+// =============================================================================
+// Embeddings
+// =============================================================================
+
+/**
+ * The role of the texts of an embedding call. Many models want one prefix for a query and a different prefix for a
+ * document. Thus a vector of a query and a vector of a document are not equal for the same text.
+ */
+export type LlmEmbedRole = "query" | "document";
+
+/** The form of the numbers in the answer of the server: JSON numbers, or float32 values in base64. */
+export type LlmEmbedEncoding = "float" | "base64";
+
+/** The input of `llm.embed`. */
+export interface LlmEmbedInput {
+  /** The texts, in order. Split a long text first, for example with the entry `/passage` of `@mark1russell7/text`. */
+  texts: string[];
+  /** The role of the texts. The default is `document`. */
+  role?: LlmEmbedRole | undefined;
+  /** The model. The default is the embedding model of the module. Without a model, the request has no model field. */
+  model?: string | undefined;
+  /** The text before each text. It replaces the prefix of the model and of the role. An empty text gives no prefix. */
+  prefix?: string | undefined;
+  /** The count of numbers of each vector, for a model that can give shorter vectors. The server can refuse it. */
+  dimensions?: number | undefined;
+  /** The most texts in one request. The default is 32. */
+  batchSize?: number | undefined;
+  /** The form of the numbers in the answer. The default is `float`. The output gives numbers in each case. */
+  encoding?: LlmEmbedEncoding | undefined;
+  /** The time limit of each request, in milliseconds. The default is 600000 (10 minutes). */
+  timeoutMs?: number | undefined;
+  /** The new tries after a retryable error, 0 to 10. The default is the option of the module (2). */
+  retries?: number | undefined;
+}
+
+/** The tokens of an embedding call. */
+export interface LlmEmbedUsage {
+  /** The tokens of the texts, with the prefixes. */
+  promptTokens: number;
+  /** All the tokens that the server counted. */
+  totalTokens: number;
+}
+
+/** The output of `llm.embed`. */
+export interface LlmEmbedOutput {
+  /** The model of the vectors. A vector index refuses a query vector of a different model. */
+  model: string;
+  /** The role of the texts. */
+  role: LlmEmbedRole;
+  /** The count of numbers of each vector. */
+  dims: number;
+  /** The text that went before each text, or an empty text. */
+  prefix: string;
+  /** One vector for each text, in the order of the texts. */
+  vectors: number[][];
+  usage: LlmEmbedUsage;
+  /** The number of requests to the server. */
+  batches: number;
+}
+
+/**
+ * A prefix rule: the texts before a query and before a document, for each model whose ID matches `model`. The match
+ * ignores case. The first rule that matches counts.
+ */
+export interface LlmEmbedPrefixRule {
+  /** The regular expression of the model IDs, as text. */
+  model: string;
+  /** The text before a query. */
+  query: string;
+  /** The text before a document. */
+  document: string;
+}

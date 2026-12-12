@@ -1,7 +1,7 @@
 /**
- * The llm procedures (roadmap R46) with a fake fetch: the request of the Messages API, the key
- * from the environment, the errors, the time limit, the deadline, the abort, and the new tries
- * of llm.structured. No test reaches the network.
+ * The llm procedures (roadmap R46) with a fake fetch: the request of the Messages API and the key
+ * from the environment. Also the errors, the time limit, the deadline, the abort, and the new
+ * tries of llm.structured. No test reaches the network.
  */
 
 import { describe, expect, it } from "vitest";
@@ -350,10 +350,11 @@ describe("the schema helpers", () => {
 });
 
 describe("the module", () => {
-  it("declares that each procedure reads and writes the network, deletes nothing and is not idempotent", () => {
-    expect(llmModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["llm.complete", "llm.structured", "llm.stream"]);
+  it("declares that each procedure reads and writes the network and deletes nothing, and that only llm.embed is idempotent", () => {
+    expect(llmModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["llm.complete", "llm.structured", "llm.stream", "llm.embed"]);
     for (const procedure of llmModule.procedures) {
-      expect(effectsOf(procedure)).toEqual({ reads: ["network"], writes: ["network"], destructive: false, idempotent: false });
+      const idempotent = procedure.path.join(".") === "llm.embed";
+      expect(effectsOf(procedure)).toEqual({ reads: ["network"], writes: ["network"], destructive: false, idempotent });
     }
   });
 

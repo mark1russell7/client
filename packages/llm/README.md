@@ -6,7 +6,7 @@
 npm install @procedures/llm
 ```
 
-A language model as procedures: a completion, a stream of the answer, and a structured answer that a JSON Schema accepts. The procedures send each request to the Anthropic Messages API.
+A language model as procedures: a completion, a stream of the answer, a structured answer that a JSON Schema accepts, and the embeddings of texts. The first three procedures send each request to the Anthropic Messages API. `llm.embed` sends the texts to an embeddings server of the OpenAI shape.
 
 ## The procedures
 
@@ -15,8 +15,10 @@ A language model as procedures: a completion, a stream of the answer, and a stru
 | `llm.complete` | It sends a prompt and a system text, and gives the text, the model, the stop reason and the usage. The model can use tools and procedures. | reads and writes `network` |
 | `llm.stream` | It sends the same request with `"stream": true`, and gives the events of the answer as stream items. The model can use tools and procedures. | reads and writes `network` |
 | `llm.structured` | It sends a prompt and a JSON Schema, and gives a value that the schema accepts. | reads and writes `network` |
+| `llm.embed` | It sends texts to an embeddings server in batches, and gives one vector for each text, with the model, the count of numbers and the role. | reads and writes `network`, idempotent |
 
-- Each procedure declares `reads: ["network"]` and `writes: ["network"]`, with `destructive: false` and `idempotent: false`. A call sends data out of the host and costs money.
+- Each procedure declares `reads: ["network"]` and `writes: ["network"]`, with `destructive: false`. A call sends data out of the host and can cost money.
+- `llm.complete`, `llm.stream` and `llm.structured` declare `idempotent: false`. `llm.embed` declares `idempotent: true`, because the same texts give the same vectors.
 - The input has `prompt`, `system`, `model`, `maxTokens`, `temperature`, `effort`, `timeoutMs` and `fallback`.
 - The default model is `claude-sonnet-5-5`. The default of `maxTokens` is 16000, and the limit counts the tokens of the thinking too.
 - Some models accept only the default temperature. For such a model, the API refuses another value with an error.
@@ -233,6 +235,7 @@ const registry = createRegistry(createLlmModule({ apiKeyEnv: "WORK_ANTHROPIC_KEY
 | `env` | The variables: a record, or a function that gives them at each call. The default is `process.env`. |
 | `retries` | The default number of new tries after a retryable error, from 0 to 10. The default is 2. |
 | `backoff` | The `Backoff` policy of `@mark1russell7/service/backoff`. A test gives a short one. |
+| `embed` | The embeddings server of `llm.embed`: `baseUrl`, `apiKeyEnv`, `model`, `prefixes`, `minIntervalMs` and `pace`. See [Embeddings](#embeddings). |
 
 ## A local model with llama.cpp
 
@@ -248,14 +251,70 @@ Start the server with `--api-key` and the value of `LLAMA_API_KEY`, so that only
 
 The workflow `llm-speed.yml` measures the speed of a local model on the CPU of each kind of runner. Each job starts the memory bandwidth probe and the compute probe of `@mark1russell7/rigor-bench`, then `llama-bench`. The script `bench/speed-run.ts` writes one record `llm-speed-run/1` with the bandwidth, the compute rate and the tests. Only a dispatch starts the workflow.
 
+## Embeddings
+
+`llm.embed` gives the embedding vector of each text. It sends `POST /v1/embeddings` of the OpenAI shape, which llama-server of llama.cpp, the OpenAI API and many other servers serve. The default server is llama-server on this computer (`http://127.0.0.1:8080`), with no key. Start it with `--embeddings` and an embedding model.
+
+```ts
+const { model, dims, vectors } = await client.call(["llm", "embed"], { texts: ["How do I purify water?"], role: "query", model: "nomic-embed-text-v1.5" });
+```
+
+- The input has `texts`, `role`, `model`, `prefix`, `dimensions`, `batchSize`, `encoding`, `timeoutMs` and `retries`.
+- The output has `model`, `role`, `dims`, `prefix`, `vectors`, `usage` and `batches`. The vectors are in the order of the texts.
+- A vector index keeps the model and the count of numbers with its vectors. Thus it can refuse a query vector of a different model. A call with no model fails, unless the answer of the server names its model.
+- The procedure sends at most `batchSize` texts in one request (default 32, at most 2048). It sends the batches one after the other.
+- The procedure does not split a long text. Split it first, for example with the entry `/passage` of `@mark1russell7/text`.
+- `encoding: "base64"` asks for the numbers as base64 of float32 values. The procedure decodes them. The output is the same.
+
+### The role and the prefix
+
+Many embedding models want one prefix before a query and a different prefix before a document. The role `query` or `document` (the default) selects the prefix. The procedure puts the prefix before each text, and the output gives it.
+
+| Model | Query prefix | Document prefix |
+|---|---|---|
+| `nomic-embed-text` | `search_query: ` | `search_document: ` |
+| `e5-small`, `e5-base`, `e5-large` (not the instruct models) | `query: ` | `passage: ` |
+| `bge-small-en-v1.5`, `bge-base-en-v1.5`, `bge-large-en-v1.5` | `Represent this sentence for searching relevant passages: ` | none |
+| `mxbai-embed-large` | `Represent this sentence for searching relevant passages: ` | none |
+
+`DEFAULT_EMBED_PREFIXES` holds these rules. Each rule has a regular expression of the model name. The first rule that matches the model wins. Another model gets no prefix. The input `prefix` replaces the prefix of the rules, and the option `embed.prefixes` adds rules before the default rules.
+
+### The server and its pace
+
+```ts
+const registry = createRegistry(createLlmModule({ embed: { baseUrl: "https://api.openai.com", apiKeyEnv: "OPENAI_API_KEY", model: "text-embedding-3-small" } }));
+```
+
+| Option of `embed` | Meaning |
+|---|---|
+| `baseUrl` | The base URL of the server, with no `/v1`. The default is `http://127.0.0.1:8080`. |
+| `apiKeyEnv` | The environment variable of the key. The default is no key: the request has no `authorization` field. |
+| `model` | The model of an input without `model`. The default is no model. |
+| `prefixes` | More prefix rules. They come before `DEFAULT_EMBED_PREFIXES`. |
+| `minIntervalMs` | The shortest time between two requests to the server. The default is 0. |
+| `pace` | The pace of `polite-crawler/api`. The default is the pace of the process. A test gives its own pace. |
+
+Each request goes through `send` of `polite-crawler/api`. The pace keeps one request in progress for each host. After a busy answer (429 or 5xx), the host rests for a backoff from 500 ms to 8 s. After 5 failures in a row, the pace stops the host for 1 minute. A retryable error also gets the new tries of the module, as the other procedures do.
+
+`embeddingsExchange()` builds the request, and `readEmbeddings()` reads the answer. These two functions start no request, so other code can use them with its own transport.
+
+### Telemetry
+
+Each request gives a span of kind `CLIENT` with the name `embeddings {model}`, in the trace of the procedure call. The span and the points have the names of the GenAI semantic conventions: `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.embeddings.dimension.count`, `gen_ai.usage.input_tokens`, `server.address` and `server.port`. The request sends the trace context of its span, through the registered propagator.
+
+- Each request gives a point of the histogram `gen_ai.client.operation.duration`, in seconds. A failure also has `error.type`.
+- The tokens of each request give a point of the histogram `gen_ai.client.token.usage`.
+- A failure gives the status `ERROR` and a log record `procedure.llm.embed.failure` in the context of the span.
+- No span, point or record holds a text or the key.
+
 ## Errors
 
 | Error | Code | Cause |
 |---|---|---|
-| `LlmError` | `NO_API_KEY` | The variable of the key has no value. |
+| `LlmError` | `NO_API_KEY` | The variable of the key has no value. For `llm.embed`, only a named variable needs a value. |
 | `LlmError` | `API_ERROR` | The API answered with an error status, or a stream sent an `error` event. `status` has the status. `retryable` is true for 408, 409, 429 and 5xx. |
 | `LlmError` | `CONNECTION` | The connection failed, or a stream ended before `message_stop`. `retryable` is true. |
-| `LlmError` | `BAD_RESPONSE` | The answer of the API is not a message or an event stream. |
+| `LlmError` | `BAD_RESPONSE` | The answer of the API is not a message or an event stream. For `llm.embed`, the vectors do not agree with the texts or with each other, or no model is named. |
 | `LlmError` | `REFUSAL` | A safety classifier declined the request. |
 | `LlmError` | `BAD_TOOL` | A tool definition is not valid. |
 | `LlmError` | `MAX_TOKENS`, `INVALID_OUTPUT` | `llm.structured` got no valid value. |
@@ -270,4 +329,4 @@ These procedures are not in a bundle of MCP tools. A call costs money and sends 
 
 ## Tests
 
-`pnpm --filter @procedures/llm test` examines the procedures with a fake `fetch`. The fake gives recorded JSON answers and recorded event streams. No test sends a request to the network.
+`pnpm --filter @procedures/llm test` examines the procedures with a fake `fetch`. The fake gives recorded JSON answers and recorded event streams. The tests of `llm.embed` also use a scripted HTTP server on the host, with busy answers, error answers, a slow answer and no server. No test sends a request out of the host.
