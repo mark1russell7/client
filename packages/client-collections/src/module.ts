@@ -22,7 +22,7 @@ export { manifest as collectionsManifest };
  * The procedures `collections.*`: one for each function of the root entry with JSON inputs and a JSON
  * output or a handle.
  */
-export const collectionsModule: ProcedureModule = exportsModule({ ...manifest, procedures: manifest.procedures.filter(({ name }) => name !== "keyBetween") }, collections, { name: "@procedures/collections" });
+export const collectionsModule: ProcedureModule = exportsModule(manifest, collections, { name: "@procedures/collections" });
 
 export default collectionsModule;
 
