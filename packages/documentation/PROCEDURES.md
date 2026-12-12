@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 742 across 63 namespaces. Loaded 61 package register(s).
+**Total procedures:** 743 across 63 namespaces. Loaded 61 package register(s).
 
 ## Namespaces
 
@@ -33,7 +33,7 @@
 - [`iosBackup.*`](#iosBackup) — 3 procedure(s)
 - [`json.*`](#json) — 5 procedure(s)
 - [`lib.*`](#lib) — 6 procedure(s)
-- [`llm.*`](#llm) — 3 procedure(s)
+- [`llm.*`](#llm) — 4 procedure(s)
 - [`logs.*`](#logs) — 2 procedure(s)
 - [`mail.*`](#mail) — 2 procedure(s)
 - [`manifest.*`](#manifest) — 1 procedure(s)
@@ -562,6 +562,7 @@
 | Procedure | Description |
 |-----------|-------------|
 | `llm.complete` | Send a prompt to a language model and give the text and the usage. The model can use tools and procedures |
+| `llm.embed` | Give the embedding vector of each text from a server of the OpenAI shape, with the model, the count of numbers and the role |
 | `llm.stream` | Send a prompt to a language model and stream the events of the answer. The model can use tools and procedures |
 | `llm.structured` | Send a prompt and a JSON Schema to a language model and give a value that the schema accepts |
 

@@ -17,7 +17,7 @@ import { realClock } from "polite-crawler/politeness";
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client";
 import { createLlmModule, type LlmEmbedModuleOptions } from "./module.js";
 import { createEmbedPace } from "./procedures/llm/embed.js";
-import { EMBED_ATTRIBUTES, EMBED_DURATION, EMBED_FAILURE_EVENT, EMBED_SCOPE, EMBED_TOKENS } from "./embed-telemetry.js";
+import { EMBED_ATTRIBUTES, EMBED_DURATION, EMBED_FAILURE_EVENT, EMBED_SCOPE, EMBED_TOKENS, embedErrorType } from "./embed-telemetry.js";
 
 const KEY = "sk-embed-telemetry-key";
 const MODEL = "nomic-embed-text-v1.5";
@@ -202,6 +202,14 @@ describe("the metrics of the embeddings requests", () => {
     expect(tokens[0]?.attributes).toEqual({ ...common, [EMBED_ATTRIBUTES.responseModel]: MODEL, [EMBED_ATTRIBUTES.tokenType]: "input" });
     expect(tokens[0]?.count).toBe(2);
     expect(tokens[0]?.sum).toBe(15);
+  });
+});
+
+describe("the error type of a failure", () => {
+  it("gives the name of an error with no code, and _OTHER for a value that is not an error", () => {
+    expect(embedErrorType(new TypeError("fetch failed"))).toBe("TypeError");
+    expect(embedErrorType("a thrown text")).toBe("_OTHER");
+    expect(embedErrorType(null)).toBe("_OTHER");
   });
 });
 

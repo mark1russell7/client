@@ -12,6 +12,7 @@ import { startScriptedServer, type ScriptedReply, type ScriptedServer } from "@m
 import { realClock } from "polite-crawler/politeness";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { createLlmModule, type LlmEmbedModuleOptions, type LlmModuleOptions } from "./module.js";
+import { openLimits } from "./anthropic.js";
 import { createEmbedPace } from "./procedures/llm/embed.js";
 import type { LlmEmbedOutput } from "./types.js";
 
@@ -234,5 +235,24 @@ describe("llm.embed with a scripted server", () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 50);
     await expect(slow({ texts: ["a"], retries: 0 }, controller.signal)).rejects.toMatchObject({ code: "ABORTED" });
+  });
+});
+
+describe("the limits of a call before its first request", () => {
+  const path = ["llm", "embed"];
+  const thrown = (open: () => unknown): unknown => {
+    try {
+      open();
+    } catch (caught) {
+      return caught;
+    }
+    return undefined;
+  };
+
+  it("refuses a call whose deadline passed with TIMEOUT, and an aborted call with ABORTED", () => {
+    const late = thrown(() => openLimits({ path, ctx: { capability: { deadline: Date.now() - 1 } }, timeoutMs: 1_000 }));
+    expect(late).toMatchObject({ code: "TIMEOUT" });
+    const stopped = thrown(() => openLimits({ path, ctx: { signal: AbortSignal.abort(), capability: {} }, timeoutMs: 1_000 }));
+    expect(stopped).toMatchObject({ code: "ABORTED" });
   });
 });

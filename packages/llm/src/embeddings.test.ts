@@ -18,6 +18,7 @@ import {
   readEmbeddings,
 } from "./embeddings.js";
 import { LlmError } from "./errors.js";
+import type { LlmEmbedPrefixRule } from "./types.js";
 
 /** The parameters of each property: a seed from the name of the test, and the number of runs. */
 const params = <T>(name: string, numRuns = 200): fc.Parameters<T> => ({ seed: seedOf(`llm embeddings: ${name}`), numRuns });
@@ -110,6 +111,9 @@ describe("the prefix of a model and a role", () => {
   it("finds a rule with a pattern that is not a regular expression", () => {
     expect(prefixRuleProblem({ model: "(", query: "", document: "" })).toMatch(/not a regular expression/);
     expect(prefixRuleProblem({ model: "", query: "", document: "" })).toMatch(/not a text/);
+    // A rule from JSON can have a prefix that is not a text
+    const numeric = JSON.parse('{"model":"e5","query":1,"document":""}') as LlmEmbedPrefixRule;
+    expect(prefixRuleProblem(numeric)).toBe("the prefixes of e5 are not texts");
     for (const rule of DEFAULT_EMBED_PREFIXES) expect(prefixRuleProblem(rule)).toBeUndefined();
   });
 });
