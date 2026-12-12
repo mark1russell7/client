@@ -6,7 +6,10 @@
 
 ## . (dist/index.d.ts): names
 
+ANSWER_MODEL: dist/local/models.d.ts#ANSWER_MODEL
 ANTHROPIC_VERSION: dist/anthropic.d.ts#ANTHROPIC_VERSION
+AUTO_FETCH_MAX_BYTES: dist/local/fetch-step.d.ts#AUTO_FETCH_MAX_BYTES
+type ConnectionFacts: dist/local/fetch-step.d.ts#ConnectionFacts
 DEFAULT_API_KEY_ENV: dist/anthropic.d.ts#DEFAULT_API_KEY_ENV
 DEFAULT_BACKOFF: dist/retry.d.ts#DEFAULT_BACKOFF
 DEFAULT_BASE_URL: dist/anthropic.d.ts#DEFAULT_BASE_URL
@@ -19,6 +22,12 @@ DEFAULT_TIMEOUT_MS: dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
 type EnvSource: dist/anthropic.d.ts#EnvSource
 FALLBACK_BETA: dist/anthropic.d.ts#FALLBACK_BETA
 type FetchFunction: dist/anthropic.d.ts#FetchFunction
+type FetchRule: dist/local/models.d.ts#FetchRule
+type FetchState: dist/local/fetch-step.d.ts#FetchState
+type FetchStep: dist/local/fetch-step.d.ts#FetchStep
+type FetchStepKind: dist/local/fetch-step.d.ts#FetchStepKind
+type KeptFile: dist/local/models.d.ts#KeptFile
+LOCAL_MODELS: dist/local/models.d.ts#LOCAL_MODELS
 type LlamaBenchTest: dist/llama-bench.d.ts#LlamaBenchTest
 LlmCompleteInput: dist/types.d.ts#LlmCompleteInput
 LlmCompleteOutput: dist/types.d.ts#LlmCompleteOutput
@@ -45,18 +54,30 @@ LlmToolChoice: dist/types.d.ts#LlmToolChoice
 LlmToolInput: dist/types.d.ts#LlmToolInput
 LlmToolUse: dist/types.d.ts#LlmToolUse
 LlmUsage: dist/types.d.ts#LlmUsage
+type LocalModel: dist/local/models.d.ts#LocalModel
+LocalModelError: dist/local/errors.d.ts#LocalModelError
+type LocalModelErrorCode: dist/local/errors.d.ts#LocalModelErrorCode
+type LocalModelRole: dist/local/models.d.ts#LocalModelRole
 MAX_REQUEST_RETRIES: dist/retry.d.ts#MAX_REQUEST_RETRIES
 MAX_RETRIES: dist/procedures/llm/structured.d.ts#MAX_RETRIES
 MAX_RETRY_AFTER_MS: dist/retry.d.ts#MAX_RETRY_AFTER_MS
 MAX_TOOL_RESULT_CHARS: dist/tools.d.ts#MAX_TOOL_RESULT_CHARS
+METERED_TYPES: dist/local/fetch-step.d.ts#METERED_TYPES
+SEARCH_MODEL: dist/local/models.d.ts#SEARCH_MODEL
 type ToolContext: dist/tools.d.ts#ToolContext
 UNSUPPORTED_KEYWORDS: dist/schema.d.ts#UNSUPPORTED_KEYWORDS
 constrainedSchema: dist/schema.d.ts#constrainedSchema
 createLlmModule: dist/module.d.ts#createLlmModule
+fetchStep: dist/local/fetch-step.d.ts#fetchStep
 llmComplete: dist/procedures/llm/complete.d.ts#llmComplete
 llmModule: dist/module.d.ts#llmModule
 llmStream: dist/procedures/llm/stream.d.ts#llmStream
 llmStructured: dist/procedures/llm/structured.d.ts#llmStructured
+localModel: dist/local/models.d.ts#localModel
+megabytes: dist/local/fetch-step.d.ts#megabytes
+metered: dist/local/fetch-step.d.ts#metered
+needsTap: dist/local/fetch-step.d.ts#needsTap
+offline: dist/local/fetch-step.d.ts#offline
 parseAnswer: dist/schema.d.ts#parseAnswer
 parseLlamaBench: dist/llama-bench.d.ts#parseLlamaBench
 registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
@@ -77,6 +98,77 @@ LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
 createLlmModule: dist/module.d.ts#createLlmModule
 llmModule: dist/module.d.ts#llmModule
 registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
+
+## ./browser (dist/browser.d.ts): names
+
+ANSWER_MODEL: dist/local/models.d.ts#ANSWER_MODEL
+ANSWER_TOKENS: dist/local/wllama.d.ts#ANSWER_TOKENS
+AUTO_FETCH_MAX_BYTES: dist/local/fetch-step.d.ts#AUTO_FETCH_MAX_BYTES
+type Chat: dist/local/wllama.d.ts#Chat
+type ChatMessage: dist/local/wllama.d.ts#ChatMessage
+type ChatOptions: dist/local/wllama.d.ts#ChatOptions
+type ConnectionFacts: dist/local/fetch-step.d.ts#ConnectionFacts
+type ConnectionLike: dist/local/store.d.ts#ConnectionLike
+type DirectoryLike: dist/local/store.d.ts#DirectoryLike
+type Embed: dist/local/wllama.d.ts#Embed
+type FetchRule: dist/local/models.d.ts#FetchRule
+type FetchState: dist/local/fetch-step.d.ts#FetchState
+type FetchStep: dist/local/fetch-step.d.ts#FetchStep
+type FetchStepKind: dist/local/fetch-step.d.ts#FetchStepKind
+type FileCheck: dist/local/keep.d.ts#FileCheck
+type FileFetch: dist/local/keep.d.ts#FileFetch
+type FileHandleLike: dist/local/store.d.ts#FileHandleLike
+type FileStore: dist/local/keep.d.ts#FileStore
+KEEP_DURATION_METRIC: dist/local/telemetry.d.ts#KEEP_DURATION_METRIC
+KEEP_SPAN: dist/local/telemetry.d.ts#KEEP_SPAN
+type KeptFile: dist/local/models.d.ts#KeptFile
+type KeptFileOptions: dist/local/keep.d.ts#KeptFileOptions
+LOAD_DURATION_METRIC: dist/local/telemetry.d.ts#LOAD_DURATION_METRIC
+LOAD_SPAN: dist/local/telemetry.d.ts#LOAD_SPAN
+LOCAL_MODELS: dist/local/models.d.ts#LOCAL_MODELS
+LOCAL_PROVIDER: dist/local/telemetry.d.ts#LOCAL_PROVIDER
+LOCAL_SCOPE: dist/local/telemetry.d.ts#LOCAL_SCOPE
+type LocalChat: dist/local/wllama.d.ts#LocalChat
+type LocalEmbedder: dist/local/wllama.d.ts#LocalEmbedder
+type LocalModel: dist/local/models.d.ts#LocalModel
+LocalModelError: dist/local/errors.d.ts#LocalModelError
+type LocalModelErrorCode: dist/local/errors.d.ts#LocalModelErrorCode
+type LocalModelRole: dist/local/models.d.ts#LocalModelRole
+METERED_TYPES: dist/local/fetch-step.d.ts#METERED_TYPES
+type NavigatorLike: dist/local/store.d.ts#NavigatorLike
+OPERATION_DURATION_METRIC: dist/local/telemetry.d.ts#OPERATION_DURATION_METRIC
+SEARCH_MODEL: dist/local/models.d.ts#SEARCH_MODEL
+type Sink: dist/local/keep.d.ts#Sink
+type StorageLike: dist/local/store.d.ts#StorageLike
+type WindowLike: dist/local/store.d.ts#WindowLike
+type WllamaClass: dist/local/wllama.d.ts#WllamaClass
+type WllamaEngine: dist/local/wllama.d.ts#WllamaEngine
+type WllamaHost: dist/local/wllama.d.ts#WllamaHost
+type WllamaLoadParams: dist/local/wllama.d.ts#WllamaLoadParams
+type WritableLike: dist/local/store.d.ts#WritableLike
+connectionOf: dist/local/store.d.ts#connectionOf
+fetchStep: dist/local/fetch-step.d.ts#fetchStep
+fileOf: dist/local/keep.d.ts#fileOf
+hasFileStore: dist/local/store.d.ts#hasFileStore
+keepStream: dist/local/keep.d.ts#keepStream
+keptFile: dist/local/keep.d.ts#keptFile
+loadChat: dist/local/wllama.d.ts#loadChat
+loadEmbedder: dist/local/wllama.d.ts#loadEmbedder
+localModel: dist/local/models.d.ts#localModel
+megabytes: dist/local/fetch-step.d.ts#megabytes
+memoryStore: dist/local/keep.d.ts#memoryStore
+metered: dist/local/fetch-step.d.ts#metered
+modelStep: dist/local/keep.d.ts#modelStep
+modelUrl: dist/local/keep.d.ts#modelUrl
+modelsFolder: dist/local/keep.d.ts#modelsFolder
+needsTap: dist/local/fetch-step.d.ts#needsTap
+offline: dist/local/fetch-step.d.ts#offline
+originStore: dist/local/store.d.ts#originStore
+pageNavigator: dist/local/store.d.ts#pageNavigator
+pageStore: dist/local/store.d.ts#pageStore
+pageWindow: dist/local/store.d.ts#pageWindow
+watchConnection: dist/local/store.d.ts#watchConnection
+workerWasm: dist/local/wllama.d.ts#workerWasm
 
 ## Declarations
 
@@ -171,6 +263,350 @@ export interface LlamaBenchTest {
 
 ### dist/llama-bench.d.ts#parseLlamaBench
 export declare function parseLlamaBench(output: string): LlamaBenchTest[];
+
+### dist/local/errors.d.ts#LocalModelError
+export declare class LocalModelError extends Error {
+    readonly name = "LocalModelError";
+    readonly code: LocalModelErrorCode;
+    readonly status: number | undefined;
+    constructor(code: LocalModelErrorCode, message: string, options?: {
+        readonly status?: number | undefined;
+        readonly cause?: unknown;
+    });
+}
+
+### dist/local/errors.d.ts#LocalModelErrorCode
+export type LocalModelErrorCode =
+"NO_FILE_STORE"
+ | "NOT_KEPT"
+ | "FETCH"
+ | "CHECK"
+ | "LOAD"
+ | "WASM_URL"
+ | "BAD_OUTPUT";
+
+### dist/local/fetch-step.d.ts#AUTO_FETCH_MAX_BYTES
+export declare const AUTO_FETCH_MAX_BYTES: number;
+
+### dist/local/fetch-step.d.ts#ConnectionFacts
+export interface ConnectionFacts {
+    readonly online?: boolean | undefined;
+    readonly type?: string | undefined;
+    readonly saveData?: boolean | undefined;
+}
+
+### dist/local/fetch-step.d.ts#FetchState
+export interface FetchState {
+    readonly kept: boolean;
+    readonly tapped: boolean;
+}
+
+### dist/local/fetch-step.d.ts#FetchStep
+export interface FetchStep {
+    readonly step: FetchStepKind;
+    readonly reason: string;
+}
+
+### dist/local/fetch-step.d.ts#FetchStepKind
+export type FetchStepKind = "use" | "fetch" | "wait-tap" | "wait-network" | "offline";
+
+### dist/local/fetch-step.d.ts#METERED_TYPES
+export declare const METERED_TYPES: ReadonlySet<string>;
+
+### dist/local/fetch-step.d.ts#fetchStep
+export declare function fetchStep(model: Pick<LocalModel, "fetch" | "bytes">, facts: ConnectionFacts, state: FetchState): FetchStep;
+
+### dist/local/fetch-step.d.ts#megabytes
+export declare function megabytes(bytes: number): string;
+
+### dist/local/fetch-step.d.ts#metered
+export declare function metered(facts: ConnectionFacts): boolean;
+
+### dist/local/fetch-step.d.ts#needsTap
+export declare function needsTap(model: {
+    readonly fetch: FetchRule;
+    readonly bytes: number;
+}): boolean;
+
+### dist/local/fetch-step.d.ts#offline
+export declare function offline(facts: ConnectionFacts): boolean;
+
+### dist/local/keep.d.ts#FileCheck
+export type FileCheck = "ok" | "wrong-size" | "wrong-hash";
+
+### dist/local/keep.d.ts#FileFetch
+export type FileFetch = (url: string) => Promise<Response>;
+
+### dist/local/keep.d.ts#FileStore
+export interface FileStore {
+    readonly read: (kept: KeptFile) => Promise<Blob | undefined>;
+    readonly open: (kept: KeptFile) => Promise<Sink>;
+    readonly remove: (kept: KeptFile) => Promise<void>;
+    readonly names: () => Promise<string[]>;
+}
+
+### dist/local/keep.d.ts#KeptFileOptions
+export interface KeptFileOptions {
+    readonly progress?: ((bytes: number) => void) | undefined;
+    readonly fetch?: FileFetch | undefined;
+}
+
+### dist/local/keep.d.ts#Sink
+export interface Sink {
+    readonly write: (chunk: Uint8Array) => Promise<void>;
+    readonly close: () => Promise<void>;
+    readonly abort: () => Promise<void>;
+}
+
+### dist/local/keep.d.ts#fileOf
+export declare function fileOf(url: string): string;
+
+### dist/local/keep.d.ts#keepStream
+export declare function keepStream(stream: ReadableStream<Uint8Array>, kept: KeptFile, sink: Sink, progress?: (bytes: number) => void): Promise<FileCheck>;
+
+### dist/local/keep.d.ts#keptFile
+export declare function keptFile(kept: KeptFile, url: string, store: FileStore, options?: KeptFileOptions): Promise<Blob>;
+
+### dist/local/keep.d.ts#memoryStore
+export declare function memoryStore(): FileStore;
+
+### dist/local/keep.d.ts#modelStep
+export declare function modelStep(model: LocalModel, store: FileStore, facts: ConnectionFacts, tapped: boolean): Promise<FetchStep>;
+
+### dist/local/keep.d.ts#modelUrl
+export declare function modelUrl(kept: KeptFile, folder: string): string;
+
+### dist/local/keep.d.ts#modelsFolder
+export declare function modelsFolder(folder: string | undefined, base?: string): string | undefined;
+
+### dist/local/models.d.ts#ANSWER_MODEL
+export declare const ANSWER_MODEL: LocalModel;
+
+### dist/local/models.d.ts#FetchRule
+export type FetchRule = "auto" | "tap";
+
+### dist/local/models.d.ts#KeptFile
+export interface KeptFile {
+    readonly file: string;
+    readonly bytes?: number | undefined;
+    readonly sha256?: string | undefined;
+}
+
+### dist/local/models.d.ts#LOCAL_MODELS
+export declare const LOCAL_MODELS: readonly LocalModel[];
+
+### dist/local/models.d.ts#LocalModel
+export interface LocalModel extends KeptFile {
+    readonly id: string;
+    readonly title: string;
+    readonly bytes: number;
+    readonly sha256: string;
+    readonly role: LocalModelRole;
+    readonly fetch: FetchRule;
+    readonly page: string;
+    readonly license: string;
+    readonly context: number;
+    readonly dims?: number | undefined;
+}
+
+### dist/local/models.d.ts#LocalModelRole
+export type LocalModelRole = "embeddings" | "chat";
+
+### dist/local/models.d.ts#SEARCH_MODEL
+export declare const SEARCH_MODEL: LocalModel;
+
+### dist/local/models.d.ts#localModel
+export declare function localModel(id: string): LocalModel | undefined;
+
+### dist/local/store.d.ts#ConnectionLike
+export interface ConnectionLike {
+    readonly type?: string | undefined;
+    readonly saveData?: boolean | undefined;
+    addEventListener?(type: "change", listener: () => void): void;
+    removeEventListener?(type: "change", listener: () => void): void;
+}
+
+### dist/local/store.d.ts#DirectoryLike
+export interface DirectoryLike {
+    getFileHandle(name: string, options?: {
+        create?: boolean;
+    }): Promise<FileHandleLike>;
+    removeEntry(name: string): Promise<void>;
+    keys(): AsyncIterable<string>;
+}
+
+### dist/local/store.d.ts#FileHandleLike
+export interface FileHandleLike {
+    getFile(): Promise<Blob>;
+    createWritable(): Promise<WritableLike>;
+}
+
+### dist/local/store.d.ts#NavigatorLike
+export interface NavigatorLike {
+    readonly onLine?: boolean | undefined;
+    readonly storage?: Partial<StorageLike> | undefined;
+    readonly connection?: ConnectionLike | undefined;
+}
+
+### dist/local/store.d.ts#StorageLike
+export interface StorageLike {
+    getDirectory(): Promise<DirectoryLike>;
+    persist?(): Promise<boolean>;
+}
+
+### dist/local/store.d.ts#WindowLike
+export interface WindowLike {
+    addEventListener(type: "online" | "offline", listener: () => void): void;
+    removeEventListener(type: "online" | "offline", listener: () => void): void;
+}
+
+### dist/local/store.d.ts#WritableLike
+export interface WritableLike {
+    write(chunk: Uint8Array): Promise<void>;
+    close(): Promise<void>;
+    abort(): Promise<void>;
+}
+
+### dist/local/store.d.ts#connectionOf
+export declare function connectionOf(navigator?: NavigatorLike | undefined): ConnectionFacts;
+
+### dist/local/store.d.ts#hasFileStore
+export declare function hasFileStore(navigator?: NavigatorLike | undefined): boolean;
+
+### dist/local/store.d.ts#originStore
+export declare function originStore(storage: StorageLike): FileStore;
+
+### dist/local/store.d.ts#pageNavigator
+export declare function pageNavigator(): NavigatorLike | undefined;
+
+### dist/local/store.d.ts#pageStore
+export declare function pageStore(navigator?: NavigatorLike | undefined): FileStore;
+
+### dist/local/store.d.ts#pageWindow
+export declare function pageWindow(): WindowLike | undefined;
+
+### dist/local/store.d.ts#watchConnection
+export declare function watchConnection(onChange: (facts: ConnectionFacts) => void, navigator?: NavigatorLike | undefined, page?: WindowLike | undefined): () => void;
+
+### dist/local/telemetry.d.ts#KEEP_DURATION_METRIC
+export declare const KEEP_DURATION_METRIC = "llm.model.keep.duration";
+
+### dist/local/telemetry.d.ts#KEEP_SPAN
+export declare const KEEP_SPAN = "llm.model.keep";
+
+### dist/local/telemetry.d.ts#LOAD_DURATION_METRIC
+export declare const LOAD_DURATION_METRIC = "llm.model.load.duration";
+
+### dist/local/telemetry.d.ts#LOAD_SPAN
+export declare const LOAD_SPAN = "llm.model.load";
+
+### dist/local/telemetry.d.ts#LOCAL_PROVIDER
+export declare const LOCAL_PROVIDER = "llama.cpp";
+
+### dist/local/telemetry.d.ts#LOCAL_SCOPE
+export declare const LOCAL_SCOPE = "@procedures/llm";
+
+### dist/local/telemetry.d.ts#OPERATION_DURATION_METRIC
+export declare const OPERATION_DURATION_METRIC = "gen_ai.client.operation.duration";
+
+### dist/local/wllama.d.ts#ANSWER_TOKENS
+export declare const ANSWER_TOKENS = 256;
+
+### dist/local/wllama.d.ts#Chat
+export type Chat = (messages: readonly ChatMessage[], options?: ChatOptions) => Promise<string>;
+
+### dist/local/wllama.d.ts#ChatMessage
+export interface ChatMessage {
+    readonly role: "system" | "user" | "assistant";
+    readonly content: string;
+}
+
+### dist/local/wllama.d.ts#ChatOptions
+export interface ChatOptions {
+    readonly maxTokens?: number | undefined;
+}
+
+### dist/local/wllama.d.ts#Embed
+export type Embed = (texts: readonly string[]) => Promise<number[][]>;
+
+### dist/local/wllama.d.ts#LocalChat
+export interface LocalChat {
+    readonly model: LocalModel;
+    readonly chat: Chat;
+    readonly exit: () => Promise<void>;
+}
+
+### dist/local/wllama.d.ts#LocalEmbedder
+export interface LocalEmbedder {
+    readonly model: LocalModel;
+    readonly embed: Embed;
+    readonly exit: () => Promise<void>;
+}
+
+### dist/local/wllama.d.ts#WllamaClass
+export type WllamaClass = new (paths: {
+    default: string;
+}, config?: {
+    suppressNativeLog?: boolean;
+}) => WllamaEngine;
+
+### dist/local/wllama.d.ts#WllamaEngine
+export interface WllamaEngine {
+    loadModel(blobs: Blob[], params?: WllamaLoadParams): Promise<void>;
+    getModelMetadata(): {
+        readonly hparams: {
+            readonly nLayer: number;
+        };
+    };
+    createEmbedding(options: {
+        input: string[];
+        embd_normalize?: number;
+    }): Promise<{
+        readonly data: readonly {
+            readonly embedding: readonly number[] | string;
+        }[];
+    }>;
+    createChatCompletion(options: {
+        messages: ChatMessage[];
+        max_tokens?: number;
+        temperature?: number;
+        stream?: false;
+    }): Promise<{
+        readonly choices: readonly {
+            readonly message: {
+                readonly content?: string | null | undefined;
+            };
+        }[];
+        readonly usage?: {
+            readonly prompt_tokens: number;
+            readonly completion_tokens: number;
+        } | undefined;
+    }>;
+    exit(): Promise<void>;
+}
+
+### dist/local/wllama.d.ts#WllamaHost
+export interface WllamaHost {
+    readonly Wllama: WllamaClass;
+    readonly wasm: string;
+}
+
+### dist/local/wllama.d.ts#WllamaLoadParams
+export interface WllamaLoadParams {
+    readonly n_ctx?: number;
+    readonly n_gpu_layers?: number;
+    readonly embeddings?: boolean;
+    readonly pooling_type?: "mean" | "cls" | "last" | "none";
+}
+
+### dist/local/wllama.d.ts#loadChat
+export declare function loadChat(file: Blob, host: WllamaHost, model?: LocalModel): Promise<LocalChat>;
+
+### dist/local/wllama.d.ts#loadEmbedder
+export declare function loadEmbedder(file: Blob, host: WllamaHost, model?: LocalModel): Promise<LocalEmbedder>;
+
+### dist/local/wllama.d.ts#workerWasm
+export declare function workerWasm(url: string, page: string): string;
 
 ### dist/module.d.ts#LlmModuleOptions
 export interface LlmModuleOptions {
