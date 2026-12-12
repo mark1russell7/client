@@ -157,8 +157,8 @@ export const mcpExclude: readonly string[] = [
   "sink.promql",
   "sink.profiles",
   "sink.flame",
-  // A shortcut until each field of these procedures has a description and sample inputs.
-  // Its end: item d40-generated-tool-descriptions removes this line and pins the new tools.
+  // A shortcut until the tool descriptions and sample inputs are generated from the catalog.
+  // Then this line goes, and the snapshots of impl-mcp-dev pin the new tools.
   ...cueManifest.procedures.map((procedure) => pathToKey(procedure.path)),
 ];
 
