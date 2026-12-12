@@ -1,0 +1,182 @@
+# The public API of @procedures/schtasks
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+CreateTaskArgs: dist/argv.d.ts#CreateTaskArgs
+QUERY_COLUMNS: dist/parse.d.ts#QUERY_COLUMNS
+QUERY_VERBOSE_COLUMNS: dist/parse.d.ts#QUERY_VERBOSE_COLUMNS
+QueryTasksArgs: dist/argv.d.ts#QueryTasksArgs
+QueryTasksOutput: dist/procedures.d.ts#QueryTasksOutput
+SCHTASKS_OPERATIONS: dist/argv.d.ts#SCHTASKS_OPERATIONS
+ScheduledTaskRow: dist/parse.d.ts#ScheduledTaskRow
+SchtasksOperation: dist/argv.d.ts#SchtasksOperation
+SchtasksOutputError: dist/parse.d.ts#SchtasksOutputError
+SchtasksProceduresOptions: dist/procedures.d.ts#SchtasksProceduresOptions
+TASK_FILE: dist/argv.d.ts#TASK_FILE
+TASK_FOLDER: dist/argv.d.ts#TASK_FOLDER
+TASK_NAME: dist/argv.d.ts#TASK_NAME
+TaskCommandOutput: dist/procedures.d.ts#TaskCommandOutput
+TaskStatus: dist/parse.d.ts#TaskStatus
+changeArgs: dist/argv.d.ts#changeArgs
+createArgs: dist/argv.d.ts#createArgs
+createSchtasksModule: dist/module.d.ts#createSchtasksModule
+createSchtasksProcedures: dist/procedures.d.ts#createSchtasksProcedures
+deleteArgs: dist/argv.d.ts#deleteArgs
+encodeTaskXml: dist/argv.d.ts#encodeTaskXml
+endArgs: dist/argv.d.ts#endArgs
+parseQueryCsv: dist/parse.d.ts#parseQueryCsv
+queryArgs: dist/argv.d.ts#queryArgs
+registerSchtasksProcedures: dist/module.d.ts#registerSchtasksProcedures
+runArgs: dist/argv.d.ts#runArgs
+schtasksAnswerExitCode: dist/procedures.d.ts#schtasksAnswerExitCode
+schtasksExecutable: dist/procedures.d.ts#schtasksExecutable
+schtasksModule: dist/module.d.ts#schtasksModule
+schtasksOperation: dist/argv.d.ts#schtasksOperation
+schtasksProcedures: dist/procedures.d.ts#schtasksProcedures
+taskFolder: dist/parse.d.ts#taskFolder
+
+## ./module (dist/module.d.ts): names
+
+createSchtasksModule: dist/module.d.ts#createSchtasksModule
+default: dist/module.d.ts#schtasksModule
+registerSchtasksProcedures: dist/module.d.ts#registerSchtasksProcedures
+schtasksModule: dist/module.d.ts#schtasksModule
+
+## ./register (dist/register.d.ts): names
+
+createSchtasksModule: dist/module.d.ts#createSchtasksModule
+registerSchtasksProcedures: dist/module.d.ts#registerSchtasksProcedures
+schtasksModule: dist/module.d.ts#schtasksModule
+
+## Declarations
+
+### dist/argv.d.ts#CreateTaskArgs
+export interface CreateTaskArgs {
+    readonly name: string;
+    readonly xmlFile: string;
+    readonly replace: boolean;
+}
+
+### dist/argv.d.ts#QueryTasksArgs
+export interface QueryTasksArgs {
+    readonly name?: string | undefined;
+    readonly verbose: boolean;
+}
+
+### dist/argv.d.ts#SCHTASKS_OPERATIONS
+export declare const SCHTASKS_OPERATIONS: readonly ["create", "run", "end", "delete", "change", "query"];
+
+### dist/argv.d.ts#SchtasksOperation
+export type SchtasksOperation = (typeof SCHTASKS_OPERATIONS)[number];
+
+### dist/argv.d.ts#TASK_FILE
+export declare const TASK_FILE: RegExp;
+
+### dist/argv.d.ts#TASK_FOLDER
+export declare const TASK_FOLDER: RegExp;
+
+### dist/argv.d.ts#TASK_NAME
+export declare const TASK_NAME: RegExp;
+
+### dist/argv.d.ts#changeArgs
+export declare function changeArgs(name: string, enabled: boolean): string[];
+
+### dist/argv.d.ts#createArgs
+export declare function createArgs(task: CreateTaskArgs): string[];
+
+### dist/argv.d.ts#deleteArgs
+export declare function deleteArgs(name: string): string[];
+
+### dist/argv.d.ts#encodeTaskXml
+export declare function encodeTaskXml(xml: string): Uint8Array;
+
+### dist/argv.d.ts#endArgs
+export declare function endArgs(name: string): string[];
+
+### dist/argv.d.ts#queryArgs
+export declare function queryArgs(query: QueryTasksArgs): string[];
+
+### dist/argv.d.ts#runArgs
+export declare function runArgs(name: string): string[];
+
+### dist/argv.d.ts#schtasksOperation
+export declare function schtasksOperation(args: readonly string[]): SchtasksOperation | undefined;
+
+### dist/module.d.ts#createSchtasksModule
+export declare function createSchtasksModule(options?: SchtasksProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#registerSchtasksProcedures
+export declare const registerSchtasksProcedures: PackageDefinition["register"];
+
+### dist/module.d.ts#schtasksModule
+export declare const schtasksModule: ProcedureModule;
+
+### dist/parse.d.ts#QUERY_COLUMNS
+export declare const QUERY_COLUMNS: readonly ["name", "nextRunTime", "status"];
+
+### dist/parse.d.ts#QUERY_VERBOSE_COLUMNS
+export declare const QUERY_VERBOSE_COLUMNS: readonly ["host", "name", "nextRunTime", "status", "logonMode", "lastRunTime", "lastResult", "author", "taskToRun", "startIn", "comment", "scheduledTaskState", "idleTime", "powerManagement", "runAsUser", "deleteIfNotRescheduled", "stopAfter", "schedule", "scheduleType", "startTime", "startDate", "endDate", "days", "months", "repeatEvery", "repeatUntilTime", "repeatUntilDuration", "repeatStopIfStillRunning"];
+
+### dist/parse.d.ts#ScheduledTaskRow
+export interface ScheduledTaskRow {
+    readonly name: string;
+    readonly folder: string;
+    readonly status: TaskStatus;
+    readonly statusText: string;
+    readonly nextRunTime?: string;
+    readonly lastRunTime?: string;
+    readonly lastResult?: number;
+    readonly enabled?: boolean;
+    readonly taskToRun?: string;
+    readonly runAsUser?: string;
+    readonly fields: Readonly<Record<string, string>>;
+}
+
+### dist/parse.d.ts#SchtasksOutputError
+export declare class SchtasksOutputError extends Error {
+    readonly name: string;
+    readonly code: "SCHTASKS_OUTPUT";
+}
+
+### dist/parse.d.ts#TaskStatus
+export type TaskStatus = "ready" | "running" | "disabled" | "queued" | "other";
+
+### dist/parse.d.ts#parseQueryCsv
+export declare function parseQueryCsv(text: string): ScheduledTaskRow[];
+
+### dist/parse.d.ts#taskFolder
+export declare function taskFolder(name: string): string;
+
+### dist/procedures.d.ts#QueryTasksOutput
+export interface QueryTasksOutput {
+    found: boolean;
+    tasks: ScheduledTaskRow[];
+    message?: string;
+}
+
+### dist/procedures.d.ts#SchtasksProceduresOptions
+export interface SchtasksProceduresOptions {
+    readonly executable?: string | undefined;
+}
+
+### dist/procedures.d.ts#TaskCommandOutput
+export interface TaskCommandOutput {
+    name: string;
+    message: string;
+}
+
+### dist/procedures.d.ts#createSchtasksProcedures
+export declare function createSchtasksProcedures(options?: SchtasksProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#schtasksAnswerExitCode
+export declare function schtasksAnswerExitCode(exitCode: number, args: readonly string[]): boolean;
+
+### dist/procedures.d.ts#schtasksExecutable
+export declare function schtasksExecutable(explicit?: string): string;
+
+### dist/procedures.d.ts#schtasksProcedures
+export declare const schtasksProcedures: AnyProcedure[];
