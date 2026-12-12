@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 76. **Procedures:** 742. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 77. **Procedures:** 748. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -76,6 +76,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/restic` | `packages/restic` | The restic backup program as one procedure: backup, snapshots, restore and forget, with JSON output and no secret as input. | `restic.*` (1) | `client`, `shell` |
 | `@procedures/rtc` | `packages/rtc` | Real-time calls in the browser: the signal model, perfect negotiation, a relay with a long poll and an RTCPeerConnection mesh | — | `@mark1russell7/algebra` *(general)*, `@mark1russell7/optional` *(general)*, `client` |
 | `@procedures/schedule` | `packages/schedule` | A cron for stored programs: schedules as procedures, and a scheduler that a host starts, with an injectable clock and no overlapping runs. | `schedule.*` (4) | `client`, `fs`, `store` |
+| `@procedures/schtasks` | `packages/schtasks` | The Windows Task Scheduler CLI (schtasks) as typed procedures: create a task from its XML file, run, end, delete, enable or disable it, and query the tasks as data. | `schtasks.*` (6) | `client`, `json`, `shell` |
 | `@procedures/server` | `packages/server` | A standalone procedure server: load procedure packages and serve them over HTTP and WebSocket with a token and an expose list. Its procedures server.start, server.stop and server.status manage the background server of the mark CLI. | `server.*` (3) | `client`, `peer`, `shell` |
 | `@procedures/signaldb` | `packages/signaldb` | SignalDbStorage: a CollectionStorage over the SignalDB collection of an app, so the collection is the local copy of a HybridStorage and the app keeps its reactive queries. | — | `client`, `collections` |
 | `@procedures/sink` | `packages/sink` | The queries of a local OTLP sink as procedures: spans, errors, services, traces, events, metric points, logs, error budgets, the links between the signals and the store. | `sink.*` (17) | `@mark1russell7/otel-ts` *(general)*, `client`, `http` |
