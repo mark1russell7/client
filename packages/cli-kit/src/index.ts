@@ -1,9 +1,11 @@
 /**
- * `@procedures/cli-kit`: a command line for any procedure registry.
+ * `@procedures/cli-kit`: the home of command-line arguments, and a command line for any
+ * procedure registry.
  *
- * The package has no procedures, and an import registers nothing. `createProcedureCli()` makes
- * a whole program. The other exports are its parts: the parse, the help, the questions and the
- * output. The `mark` CLI uses the parts.
+ * An import of the package root registers nothing. `createProcedureCli()` makes a whole program.
+ * The other exports are its parts: the parse, the help, the questions, the output and the command
+ * line of an input (`commandLineOf()`, the inverse of the parse). The `mark` CLI uses the parts.
+ * The `./module` entry gives the procedures `cli.parse`, `cli.help` and `cli.argv` as data.
  */
 
 export {
@@ -69,3 +71,15 @@ export {
 } from "./ask.js";
 export { formatOutput, plainPrint, type OutputFormat, type Print, type Spinner } from "./format.js";
 export { failureOf } from "./failure.js";
+export { CommandLineError, commandLineOf, type CommandLineErrorCode, type CommandLineOptions } from "./argv.js";
+export type {
+  CliArgvInput,
+  CliArgvOutput,
+  CliHelpInput,
+  CliHelpOutput,
+  CliParseInput,
+  CliParseOutput,
+  CommandDescription,
+  CommandMetaInput,
+  GlobalFlagInput,
+} from "./types.js";
