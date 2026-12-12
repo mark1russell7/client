@@ -103,6 +103,14 @@ jobs:
             packages/documentation/PROCEDURES.md
             packages/documentation/PACKAGES.md
           retention-days: 7
+      # One rule for each file that a script writes (scripts/generated-files.ts): git does not keep a
+      # view, and a record has one file for each package. The gate merges two branches that each add
+      # a procedure in a fixture repository, and fails on a conflict or a stale file.
+      - name: The generated files merge with no conflict
+        if: ${{ !cancelled() }}
+        run: |
+          node --test scripts/check-generated-merge.test.ts
+          node scripts/check-generated-merge.ts
       # Each public package has a report of its public API in test/api/public-api.txt (roadmap R30,
       # CLI-86). The reports come from the built .d.ts files. A changed or new report fails the run, and
       # the reports are an artifact: review the diff, then commit them. The tool is the package
