@@ -18,7 +18,7 @@ import { manifest } from "./manifest.js";
 export { manifest as collectionsTestingManifest };
 
 /** The procedures `collections.testing.*`: one for each function of the entry with JSON inputs and a JSON output. */
-export const collectionsTestingModule: ProcedureModule = exportsModule(manifest, testing, { name: "@procedures/collections-testing" });
+export const collectionsTestingModule: ProcedureModule = exportsModule({ ...manifest, procedures: manifest.procedures.filter(({ name }) => name !== "deepEqual") }, testing, { name: "@procedures/collections-testing" });
 
 export default collectionsTestingModule;
 
