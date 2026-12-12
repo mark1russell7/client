@@ -68,6 +68,7 @@
     "@procedures/cli-kit": "workspace:*",
     "@procedures/cli-run": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/collections-graph": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/lib": "workspace:*",
     "@procedures/mcp-dev-tools": "workspace:*",

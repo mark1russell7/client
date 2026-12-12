@@ -22,6 +22,7 @@
     "@procedures/cli-kit": "workspace:*",
     "@procedures/cli-run": "workspace:*",
     "@procedures/collections": "workspace:*",
+    "@procedures/collections-graph": "workspace:*",
     "@procedures/compiler": "workspace:*",
     "@procedures/cue": "workspace:*",
     "@procedures/dag": "workspace:*",
