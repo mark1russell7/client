@@ -76,6 +76,33 @@ list.on("evict", (item) => console.log("Evicted:", item));
 pnpm add @procedures/collections
 ```
 
+## Procedures
+
+The functions of the root entry of `@mark1russell7/collections` are procedures in the namespace `collections`. Each procedure is a typed call, an MCP tool and a CLI command. No procedure is written by hand: the generator of `@procedures/compiler` reads the types of the home and writes `src/manifest.ts`.
+
+- The keys of an ordered list: `keyBetween`, `keysBetween`, `compareKeys`, `isValidKey` and `keysForDrop`.
+- The integer range sets: `normalizeRanges`, `unionRanges`, `intersectRanges`, `subtractRanges`, `addRange`, `removeRange`, `rangeLength`, `missingRanges` and `planChunks`.
+- The hashes and the compare functions, for example `hashString` and `numberCompare`.
+- A class of the home is a handle kind. For example, `range` gives a handle of an `ArrayList`. `joining` gives a handle of a `Collector`, and `collect` takes it.
+- An iterable input takes a JSON array. It does not take a handle of a list yet.
+
+A host registers the procedures with `createRegistry(collectionsModule)` from `@procedures/collections/module`, or with `import "@procedures/collections/register"` for the global registry. The package root registers nothing.
+
+```ts
+import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import { collectionsModule } from "@procedures/collections/module";
+
+const registry = createRegistry(collectionsModule);
+await outputValue(await invokePath(["collections", "keyBetween"], { prev: "a0", next: "a1" }, { registry })); // a key after a0 and before a1
+```
+
+The other entries of the home:
+
+- `/graph`, `/summary-tree` and `/testing` have their packages: `@procedures/collections-graph`, `@procedures/collections-summary-tree` and `@procedures/collections-testing`. Thus `summaryTree` has no procedure in the namespace `collections`.
+- `/layers` has no package. Its one function `compose` is a copy of the function `compose` of the root. It takes functions and gives a function, so it is not a procedure.
+
+`collectionsManifest` gives the names, the schemas and the effects of each procedure, and each function with no procedure with its reason. After an update of the home, start `node scripts/wraps.ts generate --package client-collections` from the root of the repository.
+
 ## Core Interfaces
 
 ### CollectionStorage<T>

@@ -1,0 +1,19 @@
+{
+  "home": "@mark1russell7/collections",
+  "entry": ".",
+  "namespace": [
+    "collections"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "summaryTree": {
+        "exempt": "The entry ./summary-tree wraps the summary tree: collections.summaryTree.of makes a tree, and the procedures of that namespace take it."
+      }
+    }
+  }
+}
