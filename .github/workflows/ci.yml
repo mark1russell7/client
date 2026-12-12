@@ -29,7 +29,7 @@ jobs:
   # The check names are "CI / checks (ubuntu-latest, node <version>)".
   ci:
     name: CI
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
     with:
       # Build first: each package builds dist/ with `tsc -b`, and dependents read the types from
       # dist/. The types and the writing rules do not change with the Node version, so the job
@@ -62,7 +62,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/changeset-check@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+      - uses: mark1russell7/template/.github/actions/changeset-check@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
 
   # The checks of this repository, once, on Node 26. They need the build, but not each Node version.
   checks:
@@ -330,7 +330,7 @@ jobs:
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
       - name: Install CUE for the coverage
         if: ${{ !cancelled() }}
-        uses: mark1russell7/template/.github/actions/setup-cue@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+        uses: mark1russell7/template/.github/actions/setup-cue@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
@@ -559,7 +559,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
         with:
           needs: ${{ toJSON(needs) }}
           changes: mongo-speed-plan
@@ -578,7 +578,7 @@ jobs:
     # The check deploys nothing. On a public repository, each read of the build works with read access.
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
     with:
       timeout-minutes: 25
 
@@ -625,7 +625,7 @@ jobs:
       match: ${{ steps.changes.outputs.match }}
     steps:
       - id: changes
-        uses: mark1russell7/template/.github/actions/changes@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+        uses: mark1russell7/template/.github/actions/changes@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
         with:
           paths: |
             mutation.json
@@ -640,7 +640,7 @@ jobs:
     if: ${{ !cancelled() }}
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@cf2c316bed181e9abf65cc3154d24c3071de0e85 # main
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@0de4dcd52f8db9142a5ca694c2861fcbd2741a9a # main
     with:
       dry-run: ${{ github.event_name == 'pull_request' && needs.mutation-changes.outputs.match == 'true' }}
       plan-only: ${{ github.event_name != 'pull_request' || needs.mutation-changes.outputs.match != 'true' }}
