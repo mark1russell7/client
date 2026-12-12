@@ -51,8 +51,11 @@ export interface WrapWrite {
   readonly coverage: Coverage;
 }
 
+/** The folder with no end slash. A loop, not a regular expression: a trimmed `+$` pattern is slow on a long run of slashes. */
 function joinPath(folder: string, file: string): string {
-  return `${folder.replace(/[\\/]+$/, "")}/${file}`;
+  let end = folder.length;
+  while (end > 0 && (folder[end - 1] === "/" || folder[end - 1] === "\\")) end -= 1;
+  return `${folder.slice(0, end)}/${file}`;
 }
 
 function baseName(file: string): string {

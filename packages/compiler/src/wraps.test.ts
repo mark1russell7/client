@@ -286,6 +286,8 @@ describe("the gate of one package", () => {
     expect(source.split("\n")[0]).toBe("// The manifest of @demo/lib, made from its types by `procedures-wraps generate`. Do not edit it.");
     expect(source).toContain(`"path": [\n        "lib",\n        "greet"\n      ]`);
     expect(checkWrap(dir, { label })).toEqual([]);
+    // A folder with end slashes is the same folder
+    expect(checkWrap(`${dir}${"/".repeat(3)}\\`, { label })).toEqual([]);
   }, GENERATE_TIMEOUT);
 
   it("fails a new export that has no procedure and no list entry, and passes with an entry that names an item", () => {
