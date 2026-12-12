@@ -24,7 +24,7 @@ A program is JSON that names procedures and their inputs. [PROGRAM-FORMAT.md](./
 | Website | `site` | The website, with the Composer |
 | Repository tool | `cli` | The command runner of the template. It has no commands: `lib new` makes the packages, and `lib.rename` renames them. |
 
-[PACKAGES.md](./PACKAGES.md) lists each package with its procedures and dependencies. [PROCEDURES.md](./PROCEDURES.md) lists each procedure. A script makes both files from the built packages.
+[The procedure catalog](https://mark1russell7.github.io/client/catalog/) lists each package with its procedures. After a build, two scripts write the same lists to `PACKAGES.md` and `PROCEDURES.md`. Git does not keep the two files.
 
 ## A procedure
 
@@ -185,9 +185,9 @@ The CI names below are the jobs and the steps of `.github/workflows/ci.yml`.
 
 ### I8. Package shape
 
-- **Rule.** Each public package installs and starts as npm gives it. Each package that an entry imports is a declared dependency. No file names a package of this repository with the old scope `@mark1russell7`. The generated catalogs agree with the built packages.
+- **Rule.** Each public package installs and starts as npm gives it. Each package that an entry imports is a declared dependency. No file names a package of this repository with the old scope `@mark1russell7`. Each package loads in the generated catalogs.
 - **Reason.** A consumer gets the package from npm, not from the monorepo. A strict install (pnpm) finds only the declared packages.
-- **Guard.** The CI step "Check the packages (pack, publint, attw, install)" (`scripts/check-packages.ts`): it packs each package, examines it with publint `--strict` and attw (the ESM-only profile), installs all the tarballs and starts the bins. The step "Check the declared imports" (`scripts/check-declared-imports.ts`). The step "Check the package scope" (`scripts/check-scope.mjs`). The step "The generated catalogs are current" ([PROCEDURES.md](./PROCEDURES.md) and [PACKAGES.md](./PACKAGES.md)).
+- **Guard.** The CI step "Check the packages (pack, publint, attw, install)" (`scripts/check-packages.ts`): it packs each package, examines it with publint `--strict` and attw (the ESM-only profile), installs all the tarballs and starts the bins. The step "Check the declared imports" (`scripts/check-declared-imports.ts`). The step "Check the package scope" (`scripts/check-scope.mjs`). The step "The catalogs list each package" (`PROCEDURES.md` and `PACKAGES.md`, views of the build).
 
 ### I9. Import boundaries
 

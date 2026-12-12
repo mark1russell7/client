@@ -27,6 +27,7 @@
       "@procedures/notify",
       "@procedures/restic",
       "@procedures/tailscale",
+      "@procedures/schtasks",
       "@procedures/ios-backup",
       "@procedures/privacy-scan",
       "@procedures/pdf",
