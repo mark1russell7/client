@@ -101,7 +101,7 @@
               "sha256Hex"
             ],
             "input": {
-              "text": "an order"
+              "value": "an order"
             }
           },
           "items": [

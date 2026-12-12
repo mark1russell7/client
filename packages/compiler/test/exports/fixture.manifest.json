@@ -1525,6 +1525,37 @@
       }
     },
     {
+      "name": "lengthOf",
+      "path": [
+        "fixture",
+        "lengthOf"
+      ],
+      "description": "The length of a text or of bytes: the procedure takes the member of the union that is JSON, the text.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The procedure does not take the members of the type that are not JSON: Uint8Array."
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "lookup",
       "path": [
         "fixture",
@@ -2829,6 +2860,34 @@
           "maxItems": 2
         },
         "x-procedures-codec": "map"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "timeOf",
+      "path": [
+        "fixture",
+        "timeOf"
+      ],
+      "description": "The time of a number of milliseconds or of a date: an optional union takes its JSON members.",
+      "params": [
+        "at"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "number",
+            "description": "The procedure does not take the members of the type that are not JSON: Date."
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],

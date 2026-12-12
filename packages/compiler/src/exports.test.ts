@@ -72,9 +72,9 @@ describe("generateExportsManifest", () => {
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
       "above", "add", "adder", "adderLater", "anything", "apply", "big", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
-      "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lookup",
-      "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale", "sideOf",
-      "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "toggle", "total", "useHandler", "weight",
+      "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lengthOf",
+      "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale",
+      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "timeOf", "toggle", "total", "useHandler", "weight",
     ]);
   });
 
@@ -655,6 +655,21 @@ describe("codecs", () => {
     await expect(client.exec(["fixture", "packedSum"], { values: [2 ** 31] })).rejects.toThrow();
     await expect(client.exec(["fixture", "packedSum"], { values: [0.5] })).rejects.toThrow();
     expect(jsonValue({ packed: new Uint16Array([1, 2]), wide: new BigInt64Array([3n]) })).toEqual({ packed: [1, 2], wide: ["3"] });
+  });
+
+  it("gives a union parameter the schema of its JSON members, and refuses the values of the other members", async () => {
+    const inputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.input;
+    const dropped = (names: string) => `The procedure does not take the members of the type that are not JSON: ${names}.`;
+    expect(inputOf("lengthOf")).toMatchObject({ properties: { value: { type: "string", description: dropped("Uint8Array") } }, required: ["value"] });
+    expect(await client.exec(["fixture", "lengthOf"], { value: "abc" })).toBe(3);
+    await expect(client.exec(["fixture", "lengthOf"], { value: [1, 2] })).rejects.toThrow();
+    // An optional union keeps its optional parameter: the input can have no value
+    expect(inputOf("timeOf")).toMatchObject({ properties: { at: { type: "number", description: dropped("Date") } } });
+    expect(inputOf("timeOf")["required"] ?? []).toEqual([]);
+    expect(await client.exec(["fixture", "timeOf"], { at: 5 })).toBe(5);
+    expect(await client.exec(["fixture", "timeOf"], {})).toBe(0);
+    // A union with no JSON member stays exempt
+    expect(manifest.exempt.find((exemption) => exemption.name === "either")?.reason).toBe("input-not-json");
   });
 
   it("refuses the schema of a typed array whose type has no codec", () => {

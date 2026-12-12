@@ -70,7 +70,7 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `iterable`: an `Iterable` input is a list. An output stays exempt, because an iterable can have no end.
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
- *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.
+ *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt (item d40-bytes-codec).
  */
 export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
 
