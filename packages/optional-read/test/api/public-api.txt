@@ -1,0 +1,35 @@
+# The public API of @procedures/optional-read
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+optionalReadManifest: dist/manifest.d.ts#manifest
+optionalReadModule: dist/module.d.ts#optionalReadModule
+registerOptionalReadProcedures: dist/module.d.ts#registerOptionalReadProcedures
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#optionalReadModule
+optionalReadManifest: dist/manifest.d.ts#manifest
+optionalReadModule: dist/module.d.ts#optionalReadModule
+registerOptionalReadProcedures: dist/module.d.ts#registerOptionalReadProcedures
+
+## ./register (dist/register.d.ts): names
+
+optionalReadManifest: dist/manifest.d.ts#manifest
+optionalReadModule: dist/module.d.ts#optionalReadModule
+registerOptionalReadProcedures: dist/module.d.ts#registerOptionalReadProcedures
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#optionalReadModule
+export declare const optionalReadModule: ProcedureModule;
+
+### dist/module.d.ts#registerOptionalReadProcedures
+export declare function registerOptionalReadProcedures(registry?: ProcedureRegistry): void;

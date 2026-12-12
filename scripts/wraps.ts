@@ -139,6 +139,18 @@ function startsWith(path: readonly string[], prefix: readonly string[]): boolean
 }
 
 /**
+ * The wrap of a call: the wrap with the longest namespace at the start of the path. The namespace
+ * `optional.read` of an entry is longer than the namespace `optional` of the root of its home.
+ */
+export function wrapOfPath<W extends { readonly namespace: readonly string[] }>(path: readonly string[], wraps: readonly W[]): W | undefined {
+  let found: W | undefined;
+  for (const candidate of wraps) {
+    if (startsWith(path, candidate.namespace) && (found === undefined || candidate.namespace.length > found.namespace.length)) found = candidate;
+  }
+  return found;
+}
+
+/**
  * The problems of the use of the pure wraps by the programs: a program with no name or the name
  * of another program, a call outside the pure wraps, and a pure wrap that no program uses.
  */
@@ -153,7 +165,7 @@ export function programUseProblems(programs: readonly WrapProgram[], wraps: read
     const paths = callPaths(program.program);
     if (paths.length === 0) problems.push(`wraps.programs.json: the program ${program.name} has no call`);
     for (const path of paths) {
-      const wrap = wraps.find((candidate) => startsWith(path, candidate.namespace));
+      const wrap = wrapOfPath(path, wraps);
       if (wrap === undefined) problems.push(`wraps.programs.json: the program ${program.name} calls ${path.join(".")}, which is not a procedure of a pure wrap`);
       else used.add(wrap.dir);
     }

@@ -105,6 +105,20 @@ describe("programUseProblems", () => {
     assert.equal(problems.length, 2);
   });
 
+  it("gives a call to the wrap with the longest namespace: an entry of a home, not its root", () => {
+    const homes = [
+      { dir: "optional", namespace: ["optional"] },
+      { dir: "optional-read", namespace: ["optional", "read"] },
+    ];
+    assert.deepEqual(programUseProblems([program("one", ["optional", "read", "textOf"], ["optional", "some"])], homes), []);
+    assert.deepEqual(programUseProblems([program("one", ["optional", "read", "textOf"])], homes), [
+      "packages/optional: no program of wraps.programs.json calls a procedure of the pure wrap",
+    ]);
+    assert.deepEqual(programUseProblems([program("one", ["optional", "some"])], homes), [
+      "packages/optional-read: no program of wraps.programs.json calls a procedure of the pure wrap",
+    ]);
+  });
+
   it("gives a problem for a program with no name, a name that repeats, and no call", () => {
     const problems = programUseProblems(
       [program("", ["statistics", "median"]), program("two", ["statistics", "mean"]), program("two", ["statistics", "mean"]), { name: "none", program: { $proc: "x" as unknown as string[] } }],

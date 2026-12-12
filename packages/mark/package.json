@@ -72,6 +72,7 @@
     "@procedures/lib": "workspace:*",
     "@procedures/mcp-dev-tools": "workspace:*",
     "@procedures/optional": "workspace:*",
+    "@procedures/optional-read": "workspace:*",
     "@procedures/peer": "workspace:*",
     "@procedures/pnpm": "workspace:*",
     "@procedures/predicates": "workspace:*",

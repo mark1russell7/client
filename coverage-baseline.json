@@ -263,6 +263,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/optional-read": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/pdf": {
     "lines": 100,
     "statements": 100,

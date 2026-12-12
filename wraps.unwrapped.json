@@ -114,6 +114,28 @@
         "reason": "It has two signatures."
       }
     },
+    "@mark1russell7/optional/read": {
+      "decodeArray": {
+        "kind": "function-output",
+        "reason": "It gives a Decoder, a function from an unknown value to a Result."
+      },
+      "decodeFields": {
+        "kind": "function-output",
+        "reason": "It gives a Decoder, a function from an unknown value to a Result."
+      },
+      "decodeOneOf": {
+        "kind": "function-output",
+        "reason": "It gives a Decoder, a function from an unknown value to a Result."
+      },
+      "decodeOptional": {
+        "kind": "function-output",
+        "reason": "It gives a Decoder, a function from an unknown value to a Result."
+      },
+      "decoderOf": {
+        "kind": "function-output",
+        "reason": "It gives a Decoder, a function from an unknown value to a Result."
+      }
+    },
     "@mark1russell7/quantity": {
       "unitSystem": {
         "kind": "object-output",
