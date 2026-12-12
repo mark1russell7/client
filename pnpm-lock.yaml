@@ -2255,6 +2255,9 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: ^1.40.0
         version: 1.45.0
+      '@procedures/access':
+        specifier: workspace:*
+        version: link:../access
       '@procedures/archive':
         specifier: workspace:*
         version: link:../archive
