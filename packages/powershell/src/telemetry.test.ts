@@ -164,7 +164,7 @@ describe("the failures of a PowerShell run", () => {
 
   it("give no span for a version call on a host with no program: found false is an answer", async () => {
     const empty = createPowershellModule({ platform: "linux", env: {}, exists: () => false });
-    const out = outputValue(await invokePath(["powershell", "version"], {}, { registry: createRegistry(shell.module, empty) }));
+    const out = await outputValue(await invokePath(["powershell", "version"], {}, { registry: createRegistry(shell.module, empty) }));
     expect(out).toEqual({ found: false });
     expect(await commandSpans()).toEqual([]);
     expect(await commandRecords()).toEqual([]);
