@@ -93,7 +93,7 @@ export const manifest: ExportsManifest = {
         "features": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
           }
         },
         "bbox": {
@@ -160,7 +160,7 @@ export const manifest: ExportsManifest = {
         "features": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
           }
         },
         "bbox": {
@@ -451,7 +451,7 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/MultiPolygon"
         },
         {
-          "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+          "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
         }
       ]
     },
@@ -1762,7 +1762,7 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
               }
             ],
             "output": {
@@ -1822,7 +1822,7 @@ export const manifest: ExportsManifest = {
                 "minItems": 2
               },
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
               },
               {
                 "type": "number"
@@ -1951,7 +1951,7 @@ export const manifest: ExportsManifest = {
             {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
               }
             }
           ],
@@ -1982,7 +1982,7 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
               }
             ],
             "output": {
@@ -2025,7 +2025,7 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
               },
               {
                 "type": "number"
@@ -5053,7 +5053,7 @@ export const manifest: ExportsManifest = {
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+                  "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
                 }
               }
             ],

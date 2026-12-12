@@ -719,8 +719,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "salvageEventLog",
-      "reason": "input-not-json",
-      "detail": "target: an object with the method read"
+      "reason": "function-parameter",
+      "detail": "options.parse.~standard.validate: (value: unknown) => StandardResult<E> | Promise<StandardResult<E>>"
     },
     {
       "name": "sqlJsConnection",
