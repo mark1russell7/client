@@ -42,6 +42,10 @@ PointView: dist/types.d.ts#PointView
 PointViewSchema: dist/types.d.ts#PointViewSchema
 ProfileView: dist/types.d.ts#ProfileView
 ProfileViewSchema: dist/types.d.ts#ProfileViewSchema
+RatchetState: dist/types.d.ts#RatchetState
+RatchetStepView: dist/types.d.ts#RatchetStepView
+RatchetView: dist/types.d.ts#RatchetView
+RatchetViewSchema: dist/types.d.ts#RatchetViewSchema
 RetentionRule: dist/types.d.ts#RetentionRule
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
 SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
@@ -57,6 +61,8 @@ SeriesView: dist/types.d.ts#SeriesView
 SeriesViewSchema: dist/types.d.ts#SeriesViewSchema
 ServiceView: dist/types.d.ts#ServiceView
 ServiceViewSchema: dist/types.d.ts#ServiceViewSchema
+ShapeVerdictView: dist/types.d.ts#ShapeVerdictView
+ShapeVerdictViewSchema: dist/types.d.ts#ShapeVerdictViewSchema
 Signal: dist/types.d.ts#Signal
 SignalSize: dist/types.d.ts#SignalSize
 SinkAnswerError: dist/api.d.ts#SinkAnswerError
@@ -139,6 +145,10 @@ SinkTraceInput: dist/types.d.ts#SinkTraceInput
 SinkTraceInputSchema: dist/types.d.ts#SinkTraceInputSchema
 SinkTraceOutput: dist/types.d.ts#SinkTraceOutput
 SinkTraceOutputSchema: dist/types.d.ts#SinkTraceOutputSchema
+SinkTraceShapeRatchetInput: dist/types.d.ts#SinkTraceShapeRatchetInput
+SinkTraceShapeRatchetInputSchema: dist/types.d.ts#SinkTraceShapeRatchetInputSchema
+SinkTraceShapeRatchetOutput: dist/types.d.ts#SinkTraceShapeRatchetOutput
+SinkTraceShapeRatchetOutputSchema: dist/types.d.ts#SinkTraceShapeRatchetOutputSchema
 SinkTracesInput: dist/types.d.ts#SinkTracesInput
 SinkTracesInputSchema: dist/types.d.ts#SinkTracesInputSchema
 SinkTracesOutput: dist/types.d.ts#SinkTracesOutput
@@ -177,6 +187,7 @@ sinkSlo: dist/procedures/sink/slo.d.ts#sinkSlo
 sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
 sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
 sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
+sinkTraceShapeRatchet: dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
 sinkTraces: dist/procedures/sink/traces.d.ts#sinkTraces
 windowOf: dist/call.d.ts#windowOf
 windowProblems: dist/api.d.ts#windowProblems
@@ -227,6 +238,7 @@ export declare const SINK_ROUTES: {
     readonly names: "/api/names";
     readonly logql: "/api/logql";
     readonly promql: "/api/promql";
+    readonly traceShapeRatchet: "/api/trace-shape/ratchet";
     readonly profiles: "/api/profiles";
     readonly flame: "/api/flame";
 };
@@ -270,6 +282,7 @@ export interface SinkAnswers {
     readonly names: SinkNamesOutput;
     readonly logql: SinkLogqlOutput;
     readonly promql: SinkPromqlOutput;
+    readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
     readonly profiles: SinkProfilesOutput;
     readonly flame: SinkFlameOutput;
 }
@@ -282,10 +295,10 @@ export declare class SinkInputError extends Error {
 }
 
 ### dist/api.d.ts#SinkPath
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | "/api/trace-shape/ratchet";
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape";
 
 ### dist/api.d.ts#SinkPlainRoute
-export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links";
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links" | "traceShapeRatchet";
 
 ### dist/api.d.ts#SinkQuery
 export type SinkQuery = {
@@ -490,6 +503,9 @@ export declare function sinkSlowest(input: SinkSlowestInput, context: SinkContex
 ### dist/procedures/sink/stats.d.ts#sinkStats
 export declare function sinkStats(input: SinkStatsInput, context: SinkContext): Promise<SinkStatsOutput>;
 
+### dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
+export declare function sinkTraceShapeRatchet(input: SinkTraceShapeRatchetInput, context: SinkContext): Promise<SinkTraceShapeRatchetOutput>;
+
 ### dist/procedures/sink/trace.d.ts#sinkTrace
 export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): Promise<SinkTraceOutput>;
 
@@ -689,6 +705,31 @@ export interface ProfileView {
 ### dist/types.d.ts#ProfileViewSchema
 export declare const ProfileViewSchema: z.ZodType<ProfileView>;
 
+### dist/types.d.ts#RatchetState
+export type RatchetState = "gain" | "hold" | "loss" | "too-few";
+
+### dist/types.d.ts#RatchetStepView
+export interface RatchetStepView {
+    readonly at: number;
+    readonly level: number;
+    readonly band: number;
+}
+
+### dist/types.d.ts#RatchetView
+export interface RatchetView {
+    readonly n: number;
+    readonly state: RatchetState;
+    readonly value: number;
+    readonly level: number | null;
+    readonly noise: number | null;
+    readonly band: number | null;
+    readonly limit: number | null;
+    readonly steps: readonly RatchetStepView[];
+}
+
+### dist/types.d.ts#RatchetViewSchema
+export declare const RatchetViewSchema: z.ZodType<RatchetView>;
+
 ### dist/types.d.ts#RetentionRule
 export interface RetentionRule {
     readonly maxAgeMs: number;
@@ -726,6 +767,22 @@ export interface ServiceView {
 
 ### dist/types.d.ts#ServiceViewSchema
 export declare const ServiceViewSchema: z.ZodType<ServiceView>;
+
+### dist/types.d.ts#ShapeVerdictView
+export interface ShapeVerdictView {
+    readonly service: string;
+    readonly measure: string;
+    readonly unit: string;
+    readonly better: "higher" | "lower";
+    readonly at: string;
+    readonly silentRuns?: number | undefined;
+    readonly longestGap?: number | undefined;
+    readonly quiet?: boolean | undefined;
+    readonly ratchet: RatchetView;
+}
+
+### dist/types.d.ts#ShapeVerdictViewSchema
+export declare const ShapeVerdictViewSchema: z.ZodType<ShapeVerdictView>;
 
 ### dist/types.d.ts#Signal
 export type Signal = "spans" | "logs" | "points";
@@ -999,6 +1056,23 @@ export interface SinkTraceOutput {
 
 ### dist/types.d.ts#SinkTraceOutputSchema
 export declare const SinkTraceOutputSchema: z.ZodType<SinkTraceOutput>;
+
+### dist/types.d.ts#SinkTraceShapeRatchetInput
+export type SinkTraceShapeRatchetInput = SinkPlainInput;
+
+### dist/types.d.ts#SinkTraceShapeRatchetInputSchema
+export declare const SinkTraceShapeRatchetInputSchema: z.ZodType<SinkTraceShapeRatchetInput, Given<SinkTraceShapeRatchetInput>>;
+
+### dist/types.d.ts#SinkTraceShapeRatchetOutput
+export interface SinkTraceShapeRatchetOutput {
+    readonly runs: number;
+    readonly lastMs: number | null;
+    readonly verdicts: readonly ShapeVerdictView[];
+    readonly losses: readonly ShapeVerdictView[];
+}
+
+### dist/types.d.ts#SinkTraceShapeRatchetOutputSchema
+export declare const SinkTraceShapeRatchetOutputSchema: z.ZodType<SinkTraceShapeRatchetOutput>;
 
 ### dist/types.d.ts#SinkTracesInput
 export interface SinkTracesInput extends SinkWindowInput {

@@ -36,6 +36,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/names",
   "GET /api/logql",
   "GET /api/promql",
+  "GET /api/trace-shape/ratchet",
   "GET /api/profiles",
   "GET /api/flame",
 ] as const;
@@ -175,6 +176,31 @@ const flameGraph = {
   },
 };
 
+// The ratchet of a measure with a level, as a sink of 0.4.16 gives it: no silence fields
+const holdVerdict = {
+  service: "shop",
+  measure: "depth",
+  unit: "spans",
+  better: "higher",
+  at: "2026-12-11T00:05:00.000Z",
+  ratchet: { n: 6, state: "hold", value: 4, level: 4, noise: 0.2, band: 0.6, limit: 3.4, steps: [{ at: 4, level: 4, band: 0.6 }] },
+};
+// A loss of a newer sink: the share of orphan spans grew past the limit, and the service still sends traces
+const lossVerdict = {
+  service: "shop",
+  measure: "orphanShare",
+  unit: "share",
+  better: "lower",
+  at: "2026-12-11T00:05:00.000Z",
+  silentRuns: 0,
+  longestGap: 1,
+  quiet: false,
+  ratchet: { n: 6, state: "loss", value: 0.2, level: 0.05, noise: 0.01, band: 0.05, limit: 0.1, steps: [{ at: 4, level: 0.05, band: 0.05 }] },
+};
+// A record with too few checks for a level
+const fewVerdict = { ...lossVerdict, service: "payments", quiet: false, ratchet: { n: 2, state: "too-few", value: 0.1, level: null, noise: null, band: null, limit: null, steps: [] } };
+const shapeRecord = { runs: 6, lastMs: 1_765_411_500_000, verdicts: [fewVerdict, holdVerdict, lossVerdict], losses: [lossVerdict] };
+
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slowest: [span],
@@ -192,6 +218,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   names: [nameRow],
   logql: logqlLogs,
   promql: promqlRange,
+  traceShapeRatchet: shapeRecord,
   profiles: [profileRow],
   flame: flameGraph,
 };
@@ -199,7 +226,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
 function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "trace") return { route, id: TRACE };
-  if (route === "stats" || route === "metrics" || route === "slo" || route === "links") return { route };
+  if (route === "stats" || route === "metrics" || route === "slo" || route === "links" || route === "traceShapeRatchet") return { route };
   const window = { since: 1_764_000_000_000, until: 1_764_000_600_000, limit: 7, service: "shop" };
   if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window" };
   if (route === "points") return { route, window, name: "nodejs.*" };
@@ -241,6 +268,7 @@ describe("sinkRequest", () => {
     );
     expect(sinkRequest({ route: "promql", query: "up", time: 1_764_000_000_000 }).url).toBe("http://127.0.0.1:4328/api/promql?query=up&time=1764000000000");
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
+    expect(sinkRequest({ route: "traceShapeRatchet" }).url).toBe("http://127.0.0.1:4328/api/trace-shape/ratchet");
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
   });
 
@@ -338,6 +366,21 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("promql", 200, JSON.stringify(BODIES.promql))).toEqual(promqlRange);
     expect(readSinkAnswer("profiles", 200, JSON.stringify(BODIES.profiles))).toEqual({ profiles: [profileRow] });
     expect(readSinkAnswer("flame", 200, JSON.stringify(BODIES.flame))).toEqual(flameGraph);
+    expect(readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(BODIES.traceShapeRatchet))).toEqual(shapeRecord);
+  });
+
+  it("reads the record of the shape checks of an older sink and of a sink with no check, and refuses a bad verdict", () => {
+    const record = readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(shapeRecord));
+    expect(record.verdicts[1]).not.toHaveProperty("quiet");
+    expect(record.losses.map((verdict) => [verdict.service, verdict.measure, verdict.ratchet.state])).toEqual([["shop", "orphanShare", "loss"]]);
+    expect(readSinkAnswer("traceShapeRatchet", 200, JSON.stringify({ runs: 0, lastMs: null, verdicts: [], losses: [] }))).toEqual({ runs: 0, lastMs: null, verdicts: [], losses: [] });
+    const bad = (verdict: unknown) => JSON.stringify({ ...shapeRecord, verdicts: [verdict] });
+    expect(() => readSinkAnswer("traceShapeRatchet", 200, bad({ ...lossVerdict, ratchet: { ...lossVerdict.ratchet, state: "worse" } }))).toThrow(/unknown shape/);
+    expect(() => readSinkAnswer("traceShapeRatchet", 200, bad({ ...lossVerdict, better: "up" }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceShapeRatchet", 200, bad({ ...lossVerdict, quiet: "no" }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceShapeRatchet", 200, bad({ ...holdVerdict, ratchet: { ...holdVerdict.ratchet, level: undefined } }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(shapeRecord.verdicts))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceShapeRatchet", 200, JSON.stringify({ ...shapeRecord, lastMs: "today" }))).toThrow(SinkAnswerError);
   });
 
   it("reads a profile with no id and no period, and refuses a flame graph with a bad node", () => {
@@ -484,6 +527,7 @@ describe("the procedures", () => {
     expect(await call(["sink", "promql"], { query: "up", time: 600_000, service: "shop" })).toEqual(promqlRange);
     expect(await call(["sink", "profiles"], { service: "shop", limit: 5 })).toEqual({ profiles: [profileRow] });
     expect(await call(["sink", "flame"], { since: 0, until: 600_000, type: "cpu" })).toEqual(flameGraph);
+    expect(await call(["sink", "traceShapeRatchet"], {})).toEqual(shapeRecord);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -504,6 +548,7 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/promql?service=shop&query=up&time=600000",
       "http://127.0.0.1:4328/api/profiles?limit=5&service=shop",
       "http://127.0.0.1:4328/api/flame?since=0&until=600000&type=cpu",
+      "http://127.0.0.1:4328/api/trace-shape/ratchet",
     ]);
   });
 

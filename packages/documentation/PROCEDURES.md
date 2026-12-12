@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 748 across 64 namespaces. Loaded 62 package register(s).
+**Total procedures:** 749 across 64 namespaces. Loaded 62 package register(s).
 
 ## Namespaces
 
@@ -59,7 +59,7 @@
 - [`sdk.*`](#sdk) — 2 procedure(s)
 - [`server.*`](#server) — 8 procedure(s)
 - [`shell.*`](#shell) — 4 procedure(s)
-- [`sink.*`](#sink) — 17 procedure(s)
+- [`sink.*`](#sink) — 18 procedure(s)
 - [`snapshot.*`](#snapshot) — 5 procedure(s)
 - [`speech.*`](#speech) — 1 procedure(s)
 - [`splay.*`](#splay) — 2 procedure(s)
@@ -950,6 +950,7 @@
 | `sink.stats` | Give how much telemetry the OTLP sink stores: the rows and bytes of each signal, the file size and the retention rules |
 | `sink.trace` | Give the spans and the logs of one trace from the OTLP sink, in the order of their times |
 | `sink.traces` | Search the traces of a window in the OTLP sink: the traces with a span that matches the span name, the least duration and the status, the newest first |
+| `sink.traceShapeRatchet` | Give the ratchet of each measure of the shape of the traces of each service over the daily checks of the OTLP sink: the newest value, the level and the state of each measure, the time of the newest check, and the losses |
 
 ## snapshot
 

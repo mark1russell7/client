@@ -55,6 +55,7 @@ import {
   type SinkSlowestOutput,
   type SinkStatsOutput,
   type SinkTraceOutput,
+  type SinkTraceShapeRatchetOutput,
 } from "./types.js";
 
 /** The path of each query route of the sink. Each route takes the method GET. */
@@ -74,6 +75,7 @@ export const SINK_ROUTES = {
   names: "/api/names",
   logql: "/api/logql",
   promql: "/api/promql",
+  traceShapeRatchet: "/api/trace-shape/ratchet",
   profiles: "/api/profiles",
   flame: "/api/flame",
 } as const;
@@ -82,10 +84,10 @@ export const SINK_ROUTES = {
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "profiles", "flame"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "traceShapeRatchet", "profiles", "flame"];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | "/api/trace-shape/ratchet";
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape";
 
 /** The first version of `@mark1russell7/otel-sink`. Each sink has each route of this version. */
 export const FIRST_SINK_VERSION = "0.1.0";
@@ -129,7 +131,7 @@ const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
 /**
  * The query parameters that the request of each route sends. The sink also examines a window for `stats`, `metrics`,
- * `slo` and `links`, but their answers do not use the window. Thus their requests send no parameter.
+ * `slo`, `links` and `traceShapeRatchet`, but their answers do not use the window. Thus their requests send no parameter.
  */
 export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } = {
   slowest: WINDOW_PARAMS,
@@ -147,6 +149,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   names: [...WINDOW_PARAMS, "of"],
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
+  traceShapeRatchet: [],
   profiles: WINDOW_PARAMS,
   flame: [...WINDOW_PARAMS, "type", "unit"],
 };
@@ -164,7 +167,7 @@ export interface SinkWindow {
 }
 
 /** A route with no parameter: the sink gives the same answer for each window */
-export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links";
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links" | "traceShapeRatchet";
 
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
@@ -215,6 +218,7 @@ export interface SinkAnswers {
   readonly names: SinkNamesOutput;
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
+  readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
   readonly profiles: SinkProfilesOutput;
   readonly flame: SinkFlameOutput;
 }
@@ -382,7 +386,7 @@ function stepProblems(step: number | undefined, window: SinkWindow, maxPoints: n
   return [];
 }
 
-const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "links"]);
+const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "links", "traceShapeRatchet"]);
 
 /** This function tells if a query has no parameter. */
 function isPlain(query: SinkQuery): query is Extract<SinkQuery, { readonly route: SinkPlainRoute }> {
@@ -465,6 +469,8 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
+  // The flip run: a reader with no check of the shape
+  traceShapeRatchet: (body) => body as SinkTraceShapeRatchetOutput,
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
 };
