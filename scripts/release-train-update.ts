@@ -11,7 +11,8 @@
  * 2. It starts `node scripts/wraps.ts check`. When the check passes, the update changes no wrap, and
  *    the script stops.
  * 3. When the check fails, the script starts `node scripts/wraps.ts generate`. Then it builds all
- *    packages without the site, and writes `PROCEDURES.md` and `PACKAGES.md` again.
+ *    packages without the site, and writes `PROCEDURES.md` and `PACKAGES.md`. Git does not keep the
+ *    two catalogs: the script writes them to find a package that does not load.
  * 4. It stops with an error when a catalog has a package that did not load.
  * 5. It starts the check again. When the check fails again, the script stops with an error. Then a
  *    person must examine the update: for example, the home removed a function.
