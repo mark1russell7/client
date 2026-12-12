@@ -6,6 +6,8 @@
  *
  * - With an SDK, each call gets a span of the API, and the registered propagator writes the
  *   context of the call into its metadata: `traceparent`, `tracestate` and `baggage`.
+ * - With an SDK and no registered propagator, the W3C fallback of `w3c-fallback.ts` writes and
+ *   reads these fields. No code of this package registers a propagator.
  * - With no SDK, `startApiSpan` gives undefined, and the W3C code of `traceparent.ts` operates as
  *   before (D6).
  */
@@ -13,6 +15,7 @@ import { context, createContextKey, isSpanContextValid, propagation, ROOT_CONTEX
 import type { Attributes, Context, Span, SpanKind, TextMapSetter } from "@opentelemetry/api";
 import type { ServerAddress } from "../client/types.js";
 import { newIdempotencyKey } from "../procedures/idempotency.js";
+import { decodeW3cBaggage, extractW3cTraceContext, injectW3cBaggage, injectW3cTraceContext, registeredFields, W3C_FIELDS } from "./w3c-fallback.js";
 
 /** The name of the tracer of the spans of this package */
 export const TRACER_NAME = "@procedures/client";
@@ -173,23 +176,38 @@ const metadataSetter: TextMapSetter<Record<string, unknown>> = {
   },
 };
 
-/** This function writes the context `from` into `metadata`, with the registered propagator. */
+/**
+ * This function writes the context `from` into `metadata`, with the registered propagator.
+ *
+ * - When the registered propagator writes no `traceparent`, the W3C fallback writes the trace
+ *   context (`w3c-fallback.ts`). An example is a process with an SDK and no registered propagator.
+ * - When it writes no `baggage`, the fallback writes the baggage, but only on an internal call (D3).
+ */
 export function injectContext(from: Context, metadata: Record<string, unknown>): void {
   propagation.inject(from, metadata, metadataSetter);
+  const fields = registeredFields();
+  if (!fields.includes(W3C_FIELDS.traceparent)) injectW3cTraceContext(from, metadata);
+  if (!fields.includes(W3C_FIELDS.baggage) && from.getValue(INTERNAL_CALL_KEY) === true) injectW3cBaggage(from, metadata);
 }
 
 /**
  * This function gives the parent context of an invocation of a host: the active context, with the
  * remote span of the `traceparent` and `tracestate` of `metadata` when they are valid. The baggage
  * of the metadata is not read: the host reads it only from a trusted caller (`@procedures/peer`).
+ *
+ * The registered propagator reads the trace context. When it reads no `traceparent`, the W3C
+ * fallback reads it (`w3c-fallback.ts`). An example is a process with an SDK and no registered
+ * propagator: before, each call of a host in it started a new trace.
  */
 export function remoteParent(metadata: Record<string, unknown>, from: Context = context.active()): Context {
   const traceparent = metadata["traceparent"];
   if (typeof traceparent !== "string") return from;
-  const carrier: Record<string, string> = { traceparent };
-  if (typeof metadata["tracestate"] === "string") carrier["tracestate"] = metadata["tracestate"];
+  const tracestate = typeof metadata["tracestate"] === "string" ? metadata["tracestate"] : undefined;
+  const carrier: Record<string, string> = tracestate === undefined ? { traceparent } : { traceparent, tracestate };
   const extracted = propagation.extract(from, carrier);
-  return isSpanContextValid(trace.getSpanContext(extracted) ?? { traceId: "", spanId: "", traceFlags: 0 }) ? extracted : from;
+  const remote = trace.getSpanContext(extracted);
+  if (extracted !== from && remote !== undefined && isSpanContextValid(remote)) return extracted;
+  return registeredFields().includes(W3C_FIELDS.traceparent) ? from : extractW3cTraceContext(from, traceparent, tracestate);
 }
 
 /** The trace context that the caller of a call gave in its metadata: `traceparent` and `tracestate`, strings only */
@@ -223,6 +241,7 @@ export function callParent(caller: CallerTrace, from: Context = context.active()
  *
  * - The remote span of the `traceparent` and `tracestate` of `metadata` is always the parent.
  * - The `baggage` of `metadata` replaces the baggage of `from` only when the caller is trusted.
+ *   When the registered propagator reads no baggage, the W3C fallback reads it.
  * - When the caller is not trusted, the context has no baggage: an end user cannot set the
  *   baggage of the services. The baggage of `from` can come from the headers of the same request,
  *   for example from the HTTP instrumentation of an SDK, so the function removes it too.
@@ -232,7 +251,8 @@ export function callerContext(metadata: Record<string, unknown>, trusted: boolea
   if (!trusted) return propagation.getBaggage(parent) === undefined ? parent : propagation.deleteBaggage(parent);
   const baggage = metadata["baggage"];
   if (typeof baggage !== "string") return parent;
-  const extracted = propagation.getBaggage(propagation.extract(ROOT_CONTEXT, { baggage }));
+  // When the registered propagator reads no baggage, the W3C fallback reads it
+  const extracted = propagation.getBaggage(propagation.extract(ROOT_CONTEXT, { baggage })) ?? (registeredFields().includes(W3C_FIELDS.baggage) ? undefined : decodeW3cBaggage(baggage));
   return extracted === undefined ? parent : propagation.setBaggage(parent, extracted);
 }
 
