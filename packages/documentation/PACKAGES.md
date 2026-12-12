@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 76. **Procedures:** 732. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 76. **Procedures:** 734. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -50,7 +50,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/env` | `packages/env` | Environment variables as procedures: one variable, the names, and the check of the required ones, with the secrets masked. | `env.*` (3) | `client` |
 | `@procedures/eventlog` | `packages/eventlog` | Durable events as data: the envelope (CloudEvents 1.0 with a workspace, a partition key, a position and a trace context), the catalog entry of an event type, their checks, the id and the hash of an event, and the log on SQLite. | — | `@mark1russell7/optional` *(general)*, `@mark1russell7/rigor-generators` *(general)*, `@mark1russell7/sqlite` *(general)* |
 | `@procedures/exif` | `packages/exif` | When and where a JPEG photo was taken, from its EXIF block (time, offset, GPS), without a dependency. | `exif.*` (1) | `client` |
-| `@procedures/generators` | `packages/generators` | The functions of @mark1russell7/rigor-generators as procedures, made from its types: seeds, hashes, canonical JSON, draws and designs as typed calls, MCP tools and CLI commands. | `generators.*` (36) | `@mark1russell7/rigor-generators` *(general)*, `client`, `compiler` |
+| `@procedures/generators` | `packages/generators` | The functions of @mark1russell7/rigor-generators as procedures, made from its types: seeds, hashes, canonical JSON, draws and designs as typed calls, MCP tools and CLI commands. | `generators.*` (28) | `@mark1russell7/rigor-generators` *(general)*, `client`, `compiler` |
 | `@procedures/geo` | `packages/geo` | Map procedures: the coordinates of an address (OpenStreetMap Nominatim), the time and distance of a drive (OSRM), and the map data of a box as GeoJSON (OpenStreetMap through Overpass, ArcGIS layers, OGC API Features collections). It also has a procedure for each function of @mark1russell7/geo. | `geo.*` (90) | `@mark1russell7/geo` *(general)*, `@mark1russell7/optional` *(general)*, `@mark1russell7/rigor-statistics` *(general)*, `client`, `compiler`, `json` |
 | `@procedures/gh` | `packages/gh` | The GitHub CLI as procedures: pull requests, workflow runs and artifacts, releases, issues and the GitHub API, with an argument list and no shell. Also a REST client with conditional requests and the limits of the rate. | `gh.*` (16) | `@mark1russell7/optional` *(general)*, `@mark1russell7/service` *(general)*, `client`, `fs`, `http`, `shell` |
 | `@procedures/http` | `packages/http` | HTTP as procedures: request, JSON, NDJSON and server-sent events, with a host allowlist that refuses private addresses, size limits and the deadline of the call. | `http.*` (4) | `client` |
@@ -84,7 +84,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/statistics` | `packages/statistics` | The functions of @mark1russell7/rigor-statistics as procedures, made from its types: medians, intervals, tests and fits as typed calls, MCP tools and CLI commands. | `statistics.*` (82) | `@mark1russell7/rigor-statistics` *(general)*, `client`, `compiler` |
 | `@procedures/systems` | `packages/systems` | The timer law of systems for the client: it binds the times of the middleware, the transports and the server to the symbols of the law, and examines the rules of the client. | `systems.*` (1) | `@mark1russell7/service` *(general)*, `client` |
 | `@procedures/tailscale` | `packages/tailscale` | The tailscale CLI as one procedure: status, ip, serve, up and down, with JSON output. | `tailscale.*` (1) | `client`, `shell` |
-| `@procedures/text` | `packages/text` | Text search as procedures: text.load reads the text files of a folder, and text.search ranks their passages for a question with BM25. | `text.*` (2) | `@mark1russell7/files` *(general)*, `@mark1russell7/text` *(general)*, `client` |
+| `@procedures/text` | `packages/text` | Text helpers as procedures: the escapes, word forms and word search of @mark1russell7/text, made from its types, and text.load and text.search for passages with BM25. | `text.*` (12) | `@mark1russell7/files` *(general)*, `@mark1russell7/text` *(general)*, `client`, `compiler` |
 | `@procedures/weather` | `packages/weather` | A weather forecast for a point from Open-Meteo, without a key: each day and each hour, metric or imperial. | `weather.*` (1) | `client`, `http` |
 
 Procedures are counted for the package whose `register.js` adds them first, in dependency order.

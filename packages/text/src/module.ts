@@ -1,13 +1,20 @@
 /**
  * The procedures of `@procedures/text` as data. An import of this file registers nothing.
  *
+ * The module has two parts. The hand-written procedures work on sets of texts:
+ *
  * - `text.search` ranks the passages of a set of texts for a question with BM25. It has no effects.
  * - `text.load` reads the text files of a folder, as sources for `text.search`.
  *
- * Scaffold a procedure with: `mark procedure new <name> --path packages/text`
+ * The generated procedures come from the types of the root entry of `@mark1russell7/text`. They are the
+ * escapes, the word forms, the word search and the text of a thrown value. `node scripts/wraps.ts generate`
+ * writes `src/manifest.ts`, so no generated procedure can drift from its function.
  */
 
-import { defineModule, registerModules, PROCEDURE_REGISTRY, type ProcedureModule, type ProcedureRegistry, createProcedure } from "@procedures/client";
+import * as text from "@mark1russell7/text";
+import { defineModule, registerModules, PROCEDURE_REGISTRY, type AnyProcedure, type ProcedureModule, type ProcedureRegistry, createProcedure } from "@procedures/client";
+import { exportsModule } from "@procedures/compiler";
+import { manifest } from "./manifest.js";
 import { textLoad } from "./procedures/text/load.js";
 import { textSearch } from "./procedures/text/search.js";
 import {
@@ -46,7 +53,13 @@ const textLoadProcedure = createProcedure()
   .handler(async (input): Promise<TextLoadOutput> => textLoad(input))
   .build();
 
-export const textModule: ProcedureModule = defineModule("@procedures/text", [textSearchProcedure, textLoadProcedure]);
+/** The manifest of the generated procedures: the names, the schemas, the effects and each exemption with its reason. */
+export { manifest as textManifest };
+
+/** The generated procedures `text.*`: one for each function of the root entry of the home with JSON inputs and a JSON output. */
+export const textHomeProcedures: readonly AnyProcedure[] = exportsModule(manifest, text, { name: "@procedures/text" }).procedures;
+
+export const textModule: ProcedureModule = defineModule("@procedures/text", [textSearchProcedure, textLoadProcedure, ...textHomeProcedures]);
 
 export default textModule;
 
