@@ -10,13 +10,17 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "The jobs to run, for example mutation,windows (empty: all of them but coverage)"
+        description: "The jobs to run, for example mutation,lane,windows (empty: all of them but coverage)"
         required: false
         default: ""
       runs:
         description: "The runs of the soak, of Windows and of coverage, as a JSON list. [1,2,3,4,5] gives the spread (O85)"
         required: false
         default: "[1]"
+      selections:
+        description: "The selections of the job lane, for example compiler.wraps shell (empty: each selection of mutation.json)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -29,8 +33,8 @@ defaults:
   run:
     shell: bash
 
-# Each job starts when the job before it ends, in the order of this file: mutation, bench, soak,
-# live, windows, coverage and the coverage spread. So the nightly holds at most 3 runners, the
+# Each job starts when the job before it ends, in the order of this file: mutation, lane, bench,
+# soak, live, windows, coverage and the coverage spread. So the nightly holds at most 3 runners, the
 # max-parallel of one matrix (the first rule of the runner budget). A skipped or failed job does
 # not stop the next job: each job after the first has `!cancelled()` in its condition. On 11-16
 # the five jobs of the nightly took 17, 2, 21, 2 and 5 minutes, so the chain takes less than an hour.
@@ -62,9 +66,26 @@ jobs:
           path: packages/client/reports/mutation
           retention-days: 30
 
+  # The mutation tests of the compiler (with the wrap generator, the part wraps), the CLI kit and
+  # the shell. The lane file mutation.json names the packages, their parts and their gates. The
+  # shared workflow reusable-mutation.yml of the template (its CI.md) starts one runner for each
+  # selection, at most 3 at once. A selection with a score below the gate of its package fails.
+  # The tests of these packages import the build of other packages of this repository. Thus the
+  # input build builds each package and the packages that it imports before Stryker starts.
+  lane:
+    name: Mutation lane
+    needs: mutation
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'lane')) }}
+    permissions:
+      contents: read
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@cf2c316bed181e9abf65cc3154d24c3071de0e85 # main
+    with:
+      selections: ${{ inputs.selections }}
+      build: pnpm --filter "{$DIR}..." build
+
   bench:
     name: Benchmarks
-    needs: mutation
+    needs: lane
     if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'bench')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

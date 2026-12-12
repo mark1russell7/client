@@ -1,0 +1,50 @@
+{
+  "packages": {
+    "compiler": {
+      "dir": "packages/compiler",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/bin/**"],
+      "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
+      "parts": {
+        "wraps": ["src/exports/**/*.ts", "src/wraps.ts", "src/wraps-cli.ts"],
+        "codegen": [
+          "src/api.ts",
+          "src/codegen-closure.ts",
+          "src/codegen-text.ts",
+          "src/diagnostics.ts",
+          "src/explain.ts",
+          "src/generate.ts",
+          "src/mermaid.ts",
+          "src/names.ts",
+          "src/openrpc.ts",
+          "src/print.ts",
+          "src/typescript-sdk.ts"
+        ],
+        "core": [
+          "src/checks.ts",
+          "src/effects.ts",
+          "src/facts.ts",
+          "src/fold.ts",
+          "src/interceptor.ts",
+          "src/ir.ts",
+          "src/module.ts",
+          "src/normalize.ts",
+          "src/program.ts",
+          "src/refs.ts",
+          "src/runtime.ts",
+          "src/schema.ts",
+          "src/scopes.ts",
+          "src/types.ts",
+          "src/procedures/**/*.ts"
+        ]
+      }
+    },
+    "cli-kit": {
+      "dir": "packages/cli-kit",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+    },
+    "shell": {
+      "dir": "packages/client-shell",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+    }
+  }
+}
