@@ -1,5 +1,5 @@
 /**
- * The telemetry of the search of a catalog (direction 40, the tool surface). Each search gives the
+ * The telemetry of the search of a catalog of tools. Each search gives the
  * span `catalog.search` and a point of the histogram `catalog.search.duration`. The count of the
  * points gives the rate, and the points with `error.type` give the errors. The capture of
  * rigor-testkit holds the SDK of the test.

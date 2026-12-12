@@ -1,5 +1,5 @@
 /**
- * The properties of the search of a catalog (direction 40, the tool surface), with seeds from
+ * The properties of the search of a catalog of tools, with seeds from
  * rigor-generators. The words of the catalogs are not stop words, plurals or synonyms. No word is
  * the start of another word. Thus each score is the BM25 score of the home
  * (`@mark1russell7/text/bm25`) over the weighted fields. The weighted fields are the name 3 times,
@@ -12,7 +12,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import { bm25Index, bm25Rank } from "@mark1russell7/text/bm25";
 import { searchDocuments, type SearchDocument } from "./search.js";
 
-const SEED = seedOf("d40-tool-surface");
+const SEED = seedOf("tool-search");
 const RUNS = 200;
 
 /** The words of the catalogs and the queries */
