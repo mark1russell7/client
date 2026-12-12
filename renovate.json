@@ -20,12 +20,12 @@
   ],
   "packageRules": [
     {
-      "description": "The Stryker vitest runner carries a pnpm patch for its exact version (patches/): update it by hand",
+      "description": "The Stryker vitest runner needs the same version of the Stryker core, so one pull request updates the two packages",
       "matchPackageNames": [
         "@stryker-mutator/core",
         "@stryker-mutator/vitest-runner"
       ],
-      "enabled": false
+      "groupName": "Stryker"
     }
   ]
 }
