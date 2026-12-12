@@ -55,6 +55,7 @@ import {
   type SinkSlowestOutput,
   type SinkStatsOutput,
   type SinkTraceOutput,
+  SinkTraceShapeRatchetOutputSchema,
   type SinkTraceShapeRatchetOutput,
 } from "./types.js";
 
@@ -469,8 +470,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
-  // The flip run: a reader with no check of the shape
-  traceShapeRatchet: (body) => body as SinkTraceShapeRatchetOutput,
+  traceShapeRatchet: (body) => SinkTraceShapeRatchetOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
 };
