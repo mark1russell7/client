@@ -1,0 +1,283 @@
+# The public API of @procedures/powershell
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+DEFAULT_DEPTH: dist/script.d.ts#DEFAULT_DEPTH
+DEPTH_VARIABLE: dist/script.d.ts#DEPTH_VARIABLE
+InvokeOutput: dist/procedures.d.ts#InvokeOutput
+MAX_DEPTH: dist/script.d.ts#MAX_DEPTH
+MAX_VALUE_LENGTH: dist/script.d.ts#MAX_VALUE_LENGTH
+PARAMS_VARIABLE: dist/script.d.ts#PARAMS_VARIABLE
+POWERSHELL_CORE: dist/programs.d.ts#POWERSHELL_CORE
+POWERSHELL_EDITIONS: dist/programs.d.ts#POWERSHELL_EDITIONS
+POWERSHELL_PROGRAMS: dist/programs.d.ts#POWERSHELL_PROGRAMS
+PROCESSES_SCRIPT: dist/script.d.ts#PROCESSES_SCRIPT
+PowershellEdition: dist/programs.d.ts#PowershellEdition
+PowershellInputError: dist/script.d.ts#PowershellInputError
+PowershellMessage: dist/parse.d.ts#PowershellMessage
+PowershellOperation: dist/procedures.d.ts#PowershellOperation
+PowershellOutputError: dist/parse.d.ts#PowershellOutputError
+PowershellProceduresOptions: dist/procedures.d.ts#PowershellProceduresOptions
+PowershellResult: dist/parse.d.ts#PowershellResult
+PowershellRunOutput: dist/parse.d.ts#PowershellRunOutput
+PowershellScriptError: dist/parse.d.ts#PowershellScriptError
+PowershellSearchOptions: dist/programs.d.ts#PowershellSearchOptions
+PowershellStream: dist/parse.d.ts#PowershellStream
+PowershellVersion: dist/parse.d.ts#PowershellVersion
+ProcessRow: dist/parse.d.ts#ProcessRow
+ProcessesOutput: dist/procedures.d.ts#ProcessesOutput
+SCRIPT_VARIABLE: dist/script.d.ts#SCRIPT_VARIABLE
+ScriptErrorPhase: dist/parse.d.ts#ScriptErrorPhase
+ScriptErrorRecord: dist/parse.d.ts#ScriptErrorRecord
+ScriptRun: dist/script.d.ts#ScriptRun
+VERSION_SCRIPT: dist/script.d.ts#VERSION_SCRIPT
+VersionOutput: dist/procedures.d.ts#VersionOutput
+WINDOWS_POWERSHELL: dist/programs.d.ts#WINDOWS_POWERSHELL
+WRAPPER_ARGS: dist/script.d.ts#WRAPPER_ARGS
+WRAPPER_COMMAND: dist/script.d.ts#WRAPPER_COMMAND
+WRAPPER_SCRIPT: dist/script.d.ts#WRAPPER_SCRIPT
+clixmlText: dist/parse.d.ts#clixmlText
+createPowershellModule: dist/module.d.ts#createPowershellModule
+createPowershellProcedures: dist/procedures.d.ts#createPowershellProcedures
+defaultEdition: dist/programs.d.ts#defaultEdition
+encodeCommand: dist/script.d.ts#encodeCommand
+findPowershell: dist/programs.d.ts#findPowershell
+paramsJson: dist/script.d.ts#paramsJson
+parseProcessRows: dist/parse.d.ts#parseProcessRows
+parseVersion: dist/parse.d.ts#parseVersion
+powershellModule: dist/module.d.ts#powershellModule
+powershellProcedures: dist/procedures.d.ts#powershellProcedures
+readRun: dist/parse.d.ts#readRun
+registerPowershellProcedures: dist/module.d.ts#registerPowershellProcedures
+requirePowershell: dist/programs.d.ts#requirePowershell
+scriptEnv: dist/script.d.ts#scriptEnv
+
+## ./module (dist/module.d.ts): names
+
+createPowershellModule: dist/module.d.ts#createPowershellModule
+default: dist/module.d.ts#powershellModule
+powershellModule: dist/module.d.ts#powershellModule
+registerPowershellProcedures: dist/module.d.ts#registerPowershellProcedures
+
+## ./register (dist/register.d.ts): names
+
+createPowershellModule: dist/module.d.ts#createPowershellModule
+powershellModule: dist/module.d.ts#powershellModule
+registerPowershellProcedures: dist/module.d.ts#registerPowershellProcedures
+
+## Declarations
+
+### dist/module.d.ts#createPowershellModule
+export declare function createPowershellModule(options?: PowershellProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#powershellModule
+export declare const powershellModule: ProcedureModule;
+
+### dist/module.d.ts#registerPowershellProcedures
+export declare const registerPowershellProcedures: PackageDefinition["register"];
+
+### dist/parse.d.ts#PowershellMessage
+export interface PowershellMessage {
+    stream: PowershellStream;
+    text: string;
+}
+
+### dist/parse.d.ts#PowershellOutputError
+export declare class PowershellOutputError extends Error {
+    readonly code: "POWERSHELL_OUTPUT";
+    readonly name: string;
+}
+
+### dist/parse.d.ts#PowershellResult
+export interface PowershellResult {
+    values: unknown[];
+    messages: PowershellMessage[];
+}
+
+### dist/parse.d.ts#PowershellRunOutput
+export interface PowershellRunOutput {
+    readonly exitCode: number;
+    readonly stdout: string;
+    readonly stderr: string;
+}
+
+### dist/parse.d.ts#PowershellScriptError
+export declare class PowershellScriptError extends Error {
+    readonly code: "POWERSHELL_SCRIPT";
+    readonly name: string;
+    readonly record: ScriptErrorRecord;
+    readonly messages: readonly PowershellMessage[];
+    readonly exitCode: number;
+    constructor(record: ScriptErrorRecord, messages: readonly PowershellMessage[], exitCode: number);
+}
+
+### dist/parse.d.ts#PowershellStream
+export type PowershellStream = "warning" | "verbose" | "debug" | "information" | "error" | "console" | "stderr";
+
+### dist/parse.d.ts#PowershellVersion
+export interface PowershellVersion {
+    version: string;
+    edition?: string;
+    os?: string;
+    platform?: string;
+}
+
+### dist/parse.d.ts#ProcessRow
+export interface ProcessRow {
+    pid: number;
+    ppid: number;
+    name: string;
+    path?: string;
+    commandLine?: string;
+    startTime?: number;
+    workingSet: number;
+}
+
+### dist/parse.d.ts#ScriptErrorPhase
+export type ScriptErrorPhase = "parse" | "run" | "exit";
+
+### dist/parse.d.ts#ScriptErrorRecord
+export interface ScriptErrorRecord {
+    phase: ScriptErrorPhase;
+    message: string;
+    type?: string | undefined;
+    errorId?: string | undefined;
+    category?: string | undefined;
+    line?: number | undefined;
+    column?: number | undefined;
+}
+
+### dist/parse.d.ts#clixmlText
+export declare function clixmlText(stderr: string): string;
+
+### dist/parse.d.ts#parseProcessRows
+export declare function parseProcessRows(values: readonly unknown[]): ProcessRow[];
+
+### dist/parse.d.ts#parseVersion
+export declare function parseVersion(values: readonly unknown[]): PowershellVersion;
+
+### dist/parse.d.ts#readRun
+export declare function readRun(output: PowershellRunOutput): PowershellResult;
+
+### dist/procedures.d.ts#InvokeOutput
+export interface InvokeOutput {
+    values: unknown[];
+    messages: PowershellMessage[];
+}
+
+### dist/procedures.d.ts#PowershellOperation
+export type PowershellOperation = "invoke" | "processes" | "version";
+
+### dist/procedures.d.ts#PowershellProceduresOptions
+export interface PowershellProceduresOptions extends FindProgramOptions {
+    readonly edition?: PowershellEdition | undefined;
+    readonly executables?: Readonly<Partial<Record<PowershellEdition, string>>> | undefined;
+}
+
+### dist/procedures.d.ts#ProcessesOutput
+export interface ProcessesOutput {
+    processes: ProcessRow[];
+}
+
+### dist/procedures.d.ts#VersionOutput
+export interface VersionOutput {
+    found: boolean;
+    version?: string;
+    edition?: string;
+    os?: string;
+    platform?: string;
+}
+
+### dist/procedures.d.ts#createPowershellProcedures
+export declare function createPowershellProcedures(options?: PowershellProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#powershellProcedures
+export declare const powershellProcedures: AnyProcedure[];
+
+### dist/programs.d.ts#POWERSHELL_CORE
+export declare const POWERSHELL_CORE: ProgramSpec;
+
+### dist/programs.d.ts#POWERSHELL_EDITIONS
+export declare const POWERSHELL_EDITIONS: readonly PowershellEdition[];
+
+### dist/programs.d.ts#POWERSHELL_PROGRAMS
+export declare const POWERSHELL_PROGRAMS: Readonly<Record<PowershellEdition, ProgramSpec>>;
+
+### dist/programs.d.ts#PowershellEdition
+export type PowershellEdition = "desktop" | "core";
+
+### dist/programs.d.ts#PowershellSearchOptions
+export type PowershellSearchOptions = FindProgramOptions & {
+    readonly executable?: string | undefined;
+};
+
+### dist/programs.d.ts#WINDOWS_POWERSHELL
+export declare const WINDOWS_POWERSHELL: ProgramSpec;
+
+### dist/programs.d.ts#defaultEdition
+export declare function defaultEdition(platform?: NodeJS.Platform): PowershellEdition;
+
+### dist/programs.d.ts#findPowershell
+export declare function findPowershell(edition: PowershellEdition, options?: PowershellSearchOptions): string | undefined;
+
+### dist/programs.d.ts#requirePowershell
+export declare function requirePowershell(edition: PowershellEdition, options?: PowershellSearchOptions): string;
+
+### dist/script.d.ts#DEFAULT_DEPTH
+export declare const DEFAULT_DEPTH = 4;
+
+### dist/script.d.ts#DEPTH_VARIABLE
+export declare const DEPTH_VARIABLE = "PROCEDURES_POWERSHELL_DEPTH";
+
+### dist/script.d.ts#MAX_DEPTH
+export declare const MAX_DEPTH = 98;
+
+### dist/script.d.ts#MAX_VALUE_LENGTH
+export declare const MAX_VALUE_LENGTH = 32000;
+
+### dist/script.d.ts#PARAMS_VARIABLE
+export declare const PARAMS_VARIABLE = "PROCEDURES_POWERSHELL_PARAMS";
+
+### dist/script.d.ts#PROCESSES_SCRIPT
+export declare const PROCESSES_SCRIPT: string;
+
+### dist/script.d.ts#PowershellInputError
+export declare class PowershellInputError extends Error {
+    readonly code: "POWERSHELL_INPUT";
+    readonly name: string;
+}
+
+### dist/script.d.ts#SCRIPT_VARIABLE
+export declare const SCRIPT_VARIABLE = "PROCEDURES_POWERSHELL_SCRIPT";
+
+### dist/script.d.ts#ScriptRun
+export interface ScriptRun {
+    readonly script: string;
+    readonly params?: Readonly<Record<string, unknown>> | undefined;
+    readonly depth?: number | undefined;
+}
+
+### dist/script.d.ts#VERSION_SCRIPT
+export declare const VERSION_SCRIPT: string;
+
+### dist/script.d.ts#WRAPPER_ARGS
+export declare const WRAPPER_ARGS: readonly string[];
+
+### dist/script.d.ts#WRAPPER_COMMAND
+export declare const WRAPPER_COMMAND: string;
+
+### dist/script.d.ts#WRAPPER_SCRIPT
+export declare const WRAPPER_SCRIPT: string;
+
+### dist/script.d.ts#encodeCommand
+export declare function encodeCommand(script: string): string;
+
+### dist/script.d.ts#paramsJson
+export declare function paramsJson(params: Readonly<Record<string, unknown>> | undefined): string;
+
+### dist/script.d.ts#scriptEnv
+export declare function scriptEnv(run: ScriptRun): Record<string, string>;

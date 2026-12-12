@@ -17,6 +17,7 @@ import {
   PROCEDURE_REGISTRY,
   createProcedure,
   markDataDriven,
+  PURE_EFFECTS,
   type AnyProcedure,
   type Effects,
   type ProcedureContext,
@@ -29,6 +30,8 @@ import { llmStructured, MAX_RETRIES } from "./procedures/llm/structured.js";
 import { llmStream } from "./procedures/llm/stream.js";
 import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmSettings } from "./anthropic.js";
 import { MAX_REQUEST_RETRIES } from "./retry.js";
+import { fetchStep, type FetchStepKind } from "./local/fetch-step.js";
+import { LOCAL_MODELS, localModel, type LocalModel } from "./local/models.js";
 import type { LlmCompleteInput, LlmCompleteOutput, LlmStreamInput, LlmStreamOutput, LlmStructuredInput, LlmStructuredOutput } from "./types.js";
 
 // =============================================================================
@@ -189,6 +192,47 @@ const LlmStreamOutputSchema = z
   ])
   .describe("One item of the stream: start, text, tool_use, tool_call, tool_result or stop");
 
+const localModelSchema = z.object({
+  id: z.string().describe("The id of the model"),
+  title: z.string().describe("The name of the model for a reader"),
+  file: z.string().describe("The name of the model file"),
+  bytes: z.number().int().describe("The size of the file in bytes"),
+  sha256: z.string().describe("The SHA-256 of the file in lower-case hex"),
+  role: z.enum(["embeddings", "chat"]).describe("embeddings: a vector for each text. chat: an answer to messages"),
+  fetch: z.enum(["auto", "tap"]).describe("auto: the file comes with no tap. tap: the file comes only after a tap"),
+  page: z.string().describe("The page of the source of the file"),
+  license: z.string().describe("The SPDX id of the license of the weights"),
+  context: z.number().int().describe("The largest count of tokens of the input and the output together"),
+  dims: z.number().int().optional().describe("The count of numbers in a vector of an embeddings model"),
+});
+
+const LlmLocalModelsInputSchema = z.object({});
+
+const LlmLocalModelsOutputSchema = z.object({ models: z.array(localModelSchema).describe("The records of the local models, the search model first") });
+
+const LOCAL_MODEL_IDS = LOCAL_MODELS.map((model) => model.id) as [string, ...string[]];
+
+const LlmFetchStepInputSchema = z.object({
+  model: z.enum(LOCAL_MODEL_IDS).describe("The id of a local model"),
+  online: z.boolean().optional().describe("False when the device is offline (navigator.onLine)"),
+  type: z.string().max(40).optional().describe("The type of the network (navigator.connection.type), for example wifi or cellular"),
+  saveData: z.boolean().optional().describe("True when the reader asks to save data (navigator.connection.saveData)"),
+  kept: z.boolean().optional().describe("True when the device keeps the file (default false)"),
+  tapped: z.boolean().optional().describe("True when the reader tapped to get the file (default false)"),
+});
+
+const FETCH_STEPS = ["use", "fetch", "wait-tap", "wait-network", "offline"] as const satisfies readonly FetchStepKind[];
+
+const LlmFetchStepOutputSchema = z.object({
+  model: z.string().describe("The id of the model"),
+  bytes: z.number().int().describe("The size of the file in bytes"),
+  step: z.enum(FETCH_STEPS).describe("use, fetch, wait-tap, wait-network or offline"),
+  reason: z.string().describe("The reason of the step in plain words"),
+});
+
+type LlmFetchStepInput = z.infer<typeof LlmFetchStepInputSchema>;
+type LlmFetchStepOutput = z.infer<typeof LlmFetchStepOutputSchema>;
+
 // =============================================================================
 // Procedures
 // =============================================================================
@@ -257,8 +301,43 @@ function llmProcedures(settings: LlmSettings): AnyProcedure[] {
   // The same rule as for llm.complete: the input names the procedures that the model can call
   markDataDriven(llmStreamProcedure);
 
-  return [llmCompleteProcedure, llmStructuredProcedure, llmStreamProcedure];
+  return [llmCompleteProcedure, llmStructuredProcedure, llmStreamProcedure, llmLocalModelsProcedure, llmFetchStepProcedure];
 }
+
+/** `llm.localModels`: the records of the local models. It reads nothing and writes nothing. */
+const llmLocalModelsProcedure = createProcedure()
+  .path(["llm", "localModels"])
+  .input(LlmLocalModelsInputSchema)
+  .output(LlmLocalModelsOutputSchema)
+  .meta({
+    description: "Give the records of the local models that a device keeps and runs with llama.cpp: the file, its size, its SHA-256 and its rule of download",
+    tags: ["llm", "local"],
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (): Promise<{ models: LocalModel[] }> => ({ models: [...LOCAL_MODELS] }))
+  .build();
+
+/** `llm.fetchStep`: the next step of a model file on a device, from the facts of its connection. It reads nothing and writes nothing. */
+const llmFetchStepProcedure = createProcedure()
+  .path(["llm", "fetchStep"])
+  .input(LlmFetchStepInputSchema)
+  .output(LlmFetchStepOutputSchema)
+  .meta({
+    description: "Give the next step of a local model file on a device: use, fetch, wait for a tap, wait for a network with no data limit, or offline",
+    tags: ["llm", "local"],
+    args: ["model"],
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: LlmFetchStepInput): Promise<LlmFetchStepOutput> => {
+    const model = localModel(input.model);
+    if (model === undefined) throw new TypeError(`llm.fetchStep: no local model has the id ${JSON.stringify(input.model)}`);
+    const { online, type, saveData } = input;
+    const step = fetchStep(model, { online, type, saveData }, { kept: input.kept === true, tapped: input.tapped === true });
+    return { model: model.id, bytes: model.bytes, ...step };
+  })
+  .build();
 
 /**
  * The module of this package, for `createRegistry()`: its procedures as data. Each call reads the

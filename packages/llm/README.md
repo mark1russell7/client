@@ -15,8 +15,10 @@ A language model as procedures: a completion, a stream of the answer, and a stru
 | `llm.complete` | It sends a prompt and a system text, and gives the text, the model, the stop reason and the usage. The model can use tools and procedures. | reads and writes `network` |
 | `llm.stream` | It sends the same request with `"stream": true`, and gives the events of the answer as stream items. The model can use tools and procedures. | reads and writes `network` |
 | `llm.structured` | It sends a prompt and a JSON Schema, and gives a value that the schema accepts. | reads and writes `network` |
+| `llm.localModels` | It gives the records of the local models that a device keeps and runs. | none |
+| `llm.fetchStep` | It gives the next step of a local model file on a device, from the facts of its connection. | none |
 
-- Each procedure declares `reads: ["network"]` and `writes: ["network"]`, with `destructive: false` and `idempotent: false`. A call sends data out of the host and costs money.
+- Each model call (`llm.complete`, `llm.stream`, `llm.structured`) declares `reads: ["network"]` and `writes: ["network"]`, with `destructive: false` and `idempotent: false`. A call sends data out of the host and costs money.
 - The input has `prompt`, `system`, `model`, `maxTokens`, `temperature`, `effort`, `timeoutMs` and `fallback`.
 - The default model is `claude-sonnet-5-5`. The default of `maxTokens` is 16000, and the limit counts the tokens of the thinking too.
 - Some models accept only the default temperature. For such a model, the API refuses another value with an error.
@@ -248,6 +250,52 @@ Start the server with `--api-key` and the value of `LLAMA_API_KEY`, so that only
 
 The workflow `llm-speed.yml` measures the speed of a local model on the CPU of each kind of runner. Each job starts the memory bandwidth probe and the compute probe of `@mark1russell7/rigor-bench`, then `llama-bench`. The script `bench/speed-run.ts` writes one record `llm-speed-run/1` with the bandwidth, the compute rate and the tests. Only a dispatch starts the workflow.
 
+## Local models in a browser
+
+The entry `@procedures/llm/browser` runs a small model on the device of the reader, with no server. The entry has no Node built-in and needs no DOM types.
+
+| Model | File | Size | Work | Download |
+|---|---|---|---|---|
+| `SEARCH_MODEL` | all-MiniLM-L6-v2 (Q8_0) | 25.0 MB | A vector of 384 numbers for each text | With no tap |
+| `ANSWER_MODEL` | Qwen2.5 0.5B Instruct (Q4_K_M) | 491.4 MB | A short answer to messages | Only after a tap |
+
+`fetchStep(model, facts, { kept, tapped })` gives the next step of a model file:
+
+1. `use`: the device keeps the file.
+2. `offline`: the device is offline.
+3. `wait-tap`: the file has the rule `tap`, or it is larger than 64 MiB, and the reader did not tap.
+4. `wait-network`: the device uses mobile data, or the reader asks to save data. No model file comes on such a network, also after a tap.
+5. `fetch`: the device gets the file.
+
+The facts come from `connectionOf()`, and `watchConnection(onChange)` gives each change. A browser with no connection facts is not metered.
+
+`keptFile(model, url, store)` gets a file one time and keeps it. It checks the size and the SHA-256 as the bytes come, so a large file needs no second copy in memory. A file that fails its check is dropped. `pageStore()` keeps the files in the private file store of the origin (OPFS). `memoryStore()` keeps them in memory.
+
+`loadEmbedder(file, host)` and `loadChat(file, host)` load a model with wllama, the WebAssembly build of llama.cpp. The host gives the class `Wllama` of `@wllama/wllama` and the URL of its WebAssembly file. Thus the code of wllama loads only for a model. `workerWasm(url, page)` refuses a URL that is not of the origin of the page, because the worker of wllama cannot get a blob URL under `connect-src 'self'`.
+
+```ts
+import { Wllama } from "@wllama/wllama";
+import { SEARCH_MODEL, connectionOf, keptFile, loadEmbedder, modelStep, pageStore, workerWasm } from "@procedures/llm/browser";
+
+const store = pageStore();
+const { step, reason } = await modelStep(SEARCH_MODEL, store, connectionOf(), false);
+if (step === "use" || step === "fetch") {
+  const file = await keptFile(SEARCH_MODEL, `/models/${SEARCH_MODEL.file}`, store);
+  const embedder = await loadEmbedder(file, { Wllama, wasm: workerWasm("/wllama.wasm", document.baseURI) });
+  const [vector] = await embedder.embed(["Where is the water filter?"]);
+}
+```
+
+Each step gives a span and a duration histogram through `@opentelemetry/api`. The host registers the providers.
+
+| Step | Span | Histogram (seconds) |
+|---|---|---|
+| Keep a file | `llm.model.keep`, with `llm.model.source`: `store` or `network` | `llm.model.keep.duration` |
+| Load a model | `llm.model.load` | `llm.model.load.duration` |
+| Run a model | `embeddings {model}` or `chat {model}` | `gen_ai.client.operation.duration` |
+
+The run spans have the attributes of the semantic conventions of generative AI. The counts of tokens go only to the spans. No span holds a text of the input or the output.
+
 ## Errors
 
 | Error | Code | Cause |
@@ -259,6 +307,9 @@ The workflow `llm-speed.yml` measures the speed of a local model on the CPU of e
 | `LlmError` | `REFUSAL` | A safety classifier declined the request. |
 | `LlmError` | `BAD_TOOL` | A tool definition is not valid. |
 | `LlmError` | `MAX_TOKENS`, `INVALID_OUTPUT` | `llm.structured` got no valid value. |
+| `LocalModelError` | `NO_FILE_STORE`, `NOT_KEPT` | The browser has no file store, or the store did not keep a good file. |
+| `LocalModelError` | `FETCH`, `CHECK` | The fetch of a model file failed, or the file has the wrong size or SHA-256. `status` has the status of a fetch. |
+| `LocalModelError` | `LOAD`, `WASM_URL`, `BAD_OUTPUT` | llama.cpp refused the file, the WebAssembly URL is not of the page, or a run gave an output of the wrong form. |
 | `InvocationError` | `TIMEOUT`, `ABORTED` | The time limit, the deadline or the abort of the caller stopped the call. |
 | `InvocationError` | `FORBIDDEN`, `NOT_EXPOSED`, `NOT_FOUND` | The host refused a procedure tool. |
 
@@ -270,4 +321,4 @@ These procedures are not in a bundle of MCP tools. A call costs money and sends 
 
 ## Tests
 
-`pnpm --filter @procedures/llm test` examines the procedures with a fake `fetch`. The fake gives recorded JSON answers and recorded event streams. No test sends a request to the network.
+`pnpm --filter @procedures/llm test` examines the procedures with a fake `fetch`. The fake gives recorded JSON answers and recorded event streams. No test sends a request to the network. The tests of the local models use a fake wllama engine, a fake file store and the connection facts of real browsers.

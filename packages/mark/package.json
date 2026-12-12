@@ -144,6 +144,7 @@
     "@procedures/s3": "workspace:*",
     "@procedures/schedule": "workspace:*",
     "@procedures/schtasks": "workspace:*",
+    "@procedures/powershell": "workspace:*",
     "@procedures/sink": "workspace:*",
     "@procedures/snapshot": "workspace:*",
     "@procedures/splay": "workspace:*",

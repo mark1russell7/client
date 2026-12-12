@@ -350,11 +350,15 @@ describe("the schema helpers", () => {
 });
 
 describe("the module", () => {
-  it("declares that each procedure reads and writes the network, deletes nothing and is not idempotent", () => {
-    expect(llmModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["llm.complete", "llm.structured", "llm.stream"]);
-    for (const procedure of llmModule.procedures) {
+  it("declares that each model call reads and writes the network, deletes nothing and is not idempotent", () => {
+    expect(llmModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["llm.complete", "llm.structured", "llm.stream", "llm.localModels", "llm.fetchStep"]);
+    for (const procedure of llmModule.procedures.slice(0, 3)) {
       expect(effectsOf(procedure)).toEqual({ reads: ["network"], writes: ["network"], destructive: false, idempotent: false });
     }
+  });
+
+  it("declares that the procedures of the local models are pure", () => {
+    for (const procedure of llmModule.procedures.slice(3)) expect(effectsOf(procedure)).toEqual({ reads: [], writes: [] });
   });
 
   it("marks llm.complete and llm.stream as data-driven, and llm.stream as a stream with an end", () => {
