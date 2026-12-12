@@ -1,0 +1,300 @@
+/**
+ * The wraps gate (direction 40), as pure functions. A wrap is a package with the procedures of a home:
+ * the manifest that the generator gives from the types of the home. The gate holds three rules:
+ *
+ * - The manifest file is the manifest that the generator gives now. Thus each public function of the
+ *   home has a procedure or an exemption.
+ * - Each function with no procedure has an entry in the list of the functions with no procedure
+ *   (`wraps.unwrapped.json`). The entry names an item: the item that wraps the function, or the item
+ *   that decides that it stays unwrapped.
+ * - A list entry of a function that has a procedure now, or that the home does not export, is stale.
+ *
+ * The functions here read no file. The entry `./wraps` adds the reads and the writes.
+ */
+
+import type { ExportsOverlay } from "./generate.js";
+
+/** The file `wrap.json` of a wrap package. */
+export interface WrapFile {
+  /**
+   * The npm name of the home, for example `@mark1russell7/rigor-statistics`. When it is the name of
+   * the package itself, the package wraps its own source: the generator reads its entry file.
+   */
+  readonly home: string;
+  /** The entry of the home. The default is `.`. */
+  readonly entry?: string;
+  /** The first segments of the path of each procedure, for example `["statistics"]`. */
+  readonly namespace: readonly string[];
+  /** The manifest file, from the folder of the package. */
+  readonly manifest: string;
+  /** The data that the types cannot tell: the effects, and the functions to exempt. */
+  readonly overlay?: ExportsOverlay;
+  /** True for a wrap with no effects. The gate of a monorepo can apply more checks to it. */
+  readonly pure?: boolean;
+}
+
+/** The counts of one home: the functions with a procedure, and all the functions. */
+export interface Coverage {
+  readonly procedures: number;
+  readonly functions: number;
+}
+
+/** A decision of the list for each function of one kind. */
+export interface KindDecision {
+  /** The item that decides the kind: it wraps the functions, or it keeps them unwrapped. */
+  readonly item: string;
+  /** Why a function of the kind has no procedure. */
+  readonly reason: string;
+}
+
+/** The entry of one function with no procedure in the list. */
+export interface UnwrappedEntry {
+  /** The item that wraps the function, or that decides that it stays unwrapped. */
+  readonly item?: string;
+  /** A kind of `kinds`. The function then takes the item of the kind. */
+  readonly kind?: string;
+  /** Why the function has no procedure now. */
+  readonly reason: string;
+}
+
+/** The list of the functions with no procedure: the kinds, and the entries of each home by function name. */
+export interface UnwrappedList {
+  readonly kinds: Readonly<Record<string, KindDecision>>;
+  readonly homes: Readonly<Record<string, Readonly<Record<string, UnwrappedEntry>>>>;
+}
+
+/** A function of a manifest with no procedure, and the reason of the generator. */
+export interface ExemptFunction {
+  readonly name: string;
+  readonly reason?: string;
+  readonly detail?: string;
+}
+
+/** The functions of one home with no procedure, from its manifest of now. */
+export interface HomeExempt {
+  /** The folder of the wrap package, as the messages show it, for example `packages/statistics`. */
+  readonly dir: string;
+  /** The key of the home: the package, and the entry when it is not `.` (`coverageKey()`). */
+  readonly key: string;
+  /** The functions with no procedure. */
+  readonly exempt: readonly ExemptFunction[];
+}
+
+/** The options of the messages of the gate. */
+export interface WrapsMessageOptions {
+  /** The name of the list file in the messages. The default is `wraps.unwrapped.json`. */
+  readonly file?: string;
+  /** The command that writes the files again. The default is `procedures-wraps generate`. */
+  readonly command?: string;
+}
+
+/** The name of the list file of the functions with no procedure. */
+export const UNWRAPPED_FILE = "wraps.unwrapped.json";
+
+/** The command of the bin of this package that writes the manifest and the list again. */
+export const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
+
+/** The form of an item id: lower-case words with hyphens, for example `d40-optional-function-options`. */
+export const ITEM_ID: RegExp = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
+
+/**
+ * The declaration file of an entry of the exports map of a package: the `types` condition, or the
+ * `types` of its `import` or `default` condition.
+ */
+export function typesOf(target: unknown): string | undefined {
+  if (typeof target === "string") return target.endsWith(".d.ts") || target.endsWith(".d.mts") ? target : undefined;
+  if (target === null || typeof target !== "object") return undefined;
+  const conditions = target as Record<string, unknown>;
+  return typesOf(conditions["types"]) ?? typesOf(conditions["import"]) ?? typesOf(conditions["default"]);
+}
+
+/** The declaration file of the entry of a package, from its manifest. */
+export function declarationsOf(manifest: Record<string, unknown>, entry: string): string | undefined {
+  const exportsMap = manifest["exports"];
+  if (exportsMap !== undefined && exportsMap !== null && typeof exportsMap === "object") {
+    const map = exportsMap as Record<string, unknown>;
+    const keyed = Object.keys(map).some((key) => key.startsWith("."));
+    const target = keyed ? map[entry] : entry === "." ? map : undefined;
+    const found = typesOf(target);
+    if (found !== undefined || keyed) return found;
+  }
+  if (entry !== ".") return undefined;
+  const types = manifest["types"] ?? manifest["typings"];
+  return typeof types === "string" ? types : undefined;
+}
+
+/** The JavaScript file of an entry of the exports map: the `import`, `node` or `default` condition. */
+export function importOf(target: unknown): string | undefined {
+  if (typeof target === "string") return /\.d\.[cm]?ts$/.test(target) ? undefined : target;
+  if (target === null || typeof target !== "object") return undefined;
+  const conditions = target as Record<string, unknown>;
+  return importOf(conditions["import"]) ?? importOf(conditions["node"]) ?? importOf(conditions["default"]);
+}
+
+/** The JavaScript file of the entry of a package, from its manifest. */
+export function entryFileOf(manifest: Record<string, unknown>, entry: string): string | undefined {
+  const exportsMap = manifest["exports"];
+  if (exportsMap !== undefined && exportsMap !== null && typeof exportsMap === "object") {
+    const map = exportsMap as Record<string, unknown>;
+    const keyed = Object.keys(map).some((key) => key.startsWith("."));
+    return importOf(keyed ? map[entry] : entry === "." ? map : undefined);
+  }
+  if (entry !== ".") return undefined;
+  const main = manifest["module"] ?? manifest["main"];
+  return typeof main === "string" ? main : undefined;
+}
+
+/**
+ * The file that the generator reads for the entry of a package: its declaration file, or else a
+ * TypeScript source file of the entry. A source package (its `main` is `src/index.ts`) has no build.
+ */
+export function typesFileOf(manifest: Record<string, unknown>, entry: string): string | undefined {
+  const declarations = declarationsOf(manifest, entry);
+  if (declarations !== undefined) return declarations;
+  const file = entryFileOf(manifest, entry);
+  return file !== undefined && /\.[cm]?tsx?$/.test(file) ? file : undefined;
+}
+
+/** The key of a home: the package, and the entry when it is not `.`. */
+export function coverageKey(wrap: Pick<WrapFile, "home" | "entry">): string {
+  const entry = wrap.entry ?? ".";
+  return entry === "." ? wrap.home : `${wrap.home}/${entry.replace(/^\.\//, "")}`;
+}
+
+/** The coverage of a manifest. */
+export function coverageOf(manifest: { readonly procedures: readonly unknown[]; readonly exempt: readonly unknown[] }): Coverage {
+  return { procedures: manifest.procedures.length, functions: manifest.procedures.length + manifest.exempt.length };
+}
+
+/** True when the count of the functions with a procedure of `now` is below the count of `ratchet`. */
+export function countFell(now: Coverage, ratchet: Coverage): boolean {
+  return now.procedures < ratchet.procedures;
+}
+
+/**
+ * The ratchet of a home after a write: the coverage of now, unless its count of procedures fell.
+ * Then the ratchet stays, so a fall continues to fail the check.
+ */
+export function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage {
+  return before === undefined || !countFell(now, before) ? now : before;
+}
+
+/** The item of an entry: its own item, or the item of its kind. */
+export function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined {
+  return entry.item ?? (entry.kind !== undefined ? list.kinds[entry.kind]?.item : undefined);
+}
+
+function isBlank(value: unknown): boolean {
+  return typeof value !== "string" || value.trim() === "";
+}
+
+/**
+ * The problems of the list against the manifests of now:
+ *
+ * - a function with no procedure and no entry;
+ * - an entry with no reason, with no item and no kind, with an item and a kind, with an unknown
+ *   kind, or with an item that is not an item id;
+ * - a stale entry: its function has a procedure now, or the home does not export it.
+ *
+ * With `all`, `homes` has each wrap of the list. Then an entry of an unknown home, a kind with no
+ * function and a kind with no item or no reason are problems too.
+ */
+export function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options: WrapsMessageOptions = {}): string[] {
+  const problems: string[] = [];
+  const file = options.file ?? UNWRAPPED_FILE;
+  const command = options.command ?? WRAPS_GENERATE_COMMAND;
+  const usedKinds = new Set<string>();
+  for (const home of homes) {
+    const entries = list.homes[home.key] ?? {};
+    const exempt = new Set(home.exempt.map(({ name }) => name));
+    for (const fn of home.exempt) {
+      if (entries[fn.name] !== undefined) continue;
+      const why = fn.reason !== undefined ? ` (${fn.reason}${fn.detail !== undefined ? `: ${fn.detail}` : ""})` : "";
+      problems.push(
+        `${home.dir}: ${home.key} exports ${fn.name} with no procedure${why}, and ${file} has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
+      );
+    }
+    for (const [name, entry] of Object.entries(entries)) {
+      const at = `${file}: the entry ${home.key} ${name}`;
+      if (!exempt.has(name)) {
+        problems.push(`${at} is stale: the function has a procedure now, or ${home.key} does not export it. Remove the entry, or start ${command}`);
+        continue;
+      }
+      if (isBlank(entry.reason)) problems.push(`${at} has no reason`);
+      if (entry.item !== undefined && entry.kind !== undefined) problems.push(`${at} has an item and a kind. Give one of the two`);
+      else if (entry.kind !== undefined) {
+        usedKinds.add(entry.kind);
+        if (list.kinds[entry.kind] === undefined) problems.push(`${at} has the kind ${entry.kind}, which is not in kinds`);
+      } else if (entry.item === undefined) problems.push(`${at} has no item and no kind`);
+      else if (!ITEM_ID.test(entry.item)) problems.push(`${at} has the item ${JSON.stringify(entry.item)}, which is not an item id`);
+    }
+  }
+  if (!all) return problems;
+  const keys = new Set(homes.map(({ key }) => key));
+  for (const key of Object.keys(list.homes)) {
+    if (!keys.has(key)) problems.push(`${file}: the home ${key} has no wrap package. Remove its entries`);
+  }
+  for (const [kind, decision] of Object.entries(list.kinds)) {
+    if (!usedKinds.has(kind)) problems.push(`${file}: no entry has the kind ${kind}. Remove the kind`);
+    if (isBlank(decision.reason)) problems.push(`${file}: the kind ${kind} has no reason`);
+    if (typeof decision.item !== "string" || !ITEM_ID.test(decision.item)) {
+      problems.push(`${file}: the kind ${kind} has the item ${JSON.stringify(decision.item)}, which is not an item id`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The list after a write: the list with no stale entry and, with `all`, with no unknown home and no
+ * kind with no function. The removed entries come with it. The function adds no entry.
+ */
+export function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): { list: UnwrappedList; removed: string[] } {
+  const removed: string[] = [];
+  const byKey = new Map(homes.map((home) => [home.key, new Set(home.exempt.map(({ name }) => name))]));
+  const kept: Record<string, Record<string, UnwrappedEntry>> = {};
+  for (const key of Object.keys(list.homes).sort()) {
+    const exempt = byKey.get(key);
+    if (exempt === undefined && all) {
+      removed.push(`${key} (the home has no wrap package)`);
+      continue;
+    }
+    const entries: Record<string, UnwrappedEntry> = {};
+    for (const name of Object.keys(list.homes[key]!).sort()) {
+      if (exempt === undefined || exempt.has(name)) entries[name] = list.homes[key]![name]!;
+      else removed.push(`${key} ${name}`);
+    }
+    if (Object.keys(entries).length > 0) kept[key] = entries;
+  }
+  const used = new Set(Object.values(kept).flatMap((entries) => Object.values(entries).map(({ kind }) => kind)));
+  const kinds: Record<string, KindDecision> = {};
+  for (const kind of Object.keys(list.kinds).sort()) {
+    if (!all || used.has(kind)) kinds[kind] = list.kinds[kind]!;
+    else removed.push(`the kind ${kind}`);
+  }
+  return { list: { kinds, homes: kept }, removed };
+}
+
+/** The list in a file, or the empty list. A file with no `kinds` or no `homes` has none. */
+export function parseUnwrapped(text: string | undefined): UnwrappedList {
+  if (text === undefined) return { kinds: {}, homes: {} };
+  const list = JSON.parse(text) as Partial<UnwrappedList>;
+  return { kinds: list.kinds ?? {}, homes: list.homes ?? {} };
+}
+
+/**
+ * The source text of a manifest file: a typed module with a header that names the package, the
+ * version and the command that writes it.
+ */
+export function manifestSource(
+  manifest: { readonly package: string; readonly version?: string; readonly procedures: readonly unknown[]; readonly exempt: readonly unknown[] },
+  command: string = WRAPS_GENERATE_COMMAND,
+): string {
+  const version = manifest.version !== undefined ? ` ${manifest.version}` : "";
+  return [
+    `// The manifest of ${manifest.package}${version}, made from its types by \`${command}\`. Do not edit it.`,
+    `import type { ExportsManifest } from "@procedures/compiler";`,
+    "",
+    `export const manifest: ExportsManifest = ${JSON.stringify(manifest, null, 2)};`,
+    "",
+  ].join("\n");
+}

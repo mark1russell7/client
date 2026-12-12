@@ -1,209 +1,28 @@
-// The pure parts of scripts/wraps.ts: the declaration file and the JavaScript file of an entry,
-// the ratchet, the list of the functions with no procedure, the source of a manifest file, and the
-// checks of the pure wraps and the programs. The check itself runs in CI after the build.
+// The parts of scripts/wraps.ts that the monorepo adds to the wraps gate of @procedures/compiler:
+// the checks of the pure wraps and the programs, and the list of the functions with no procedure of
+// the manifests in the repository. The compiler tests the gate of one home. The check itself runs
+// in CI after the build.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { coverageKey, type HomeExempt, type UnwrappedList, unwrappedProblems, type WrapFile } from "../packages/compiler/dist/wraps.js";
 import { root, workspacePackages } from "./lib/workspace.ts";
-import {
-  callPaths,
-  coverageKey,
-  countFell,
-  coverageOf,
-  declarationsOf,
-  entryFileOf,
-  type HomeExempt,
-  importOf,
-  itemOf,
-  manifestSource,
-  programUseProblems,
-  prunedUnwrapped,
-  pureProblems,
-  raisedRatchet,
-  runProblems,
-  typesOf,
-  type UnwrappedList,
-  unwrappedProblems,
-  type Wrap,
-  type WrapProgram,
-} from "./wraps.ts";
+import { callPaths, GENERATE_COMMAND, manifestSource, programUseProblems, pureProblems, runProblems, type WrapProgram } from "./wraps.ts";
 
-describe("typesOf", () => {
-  it("takes the types condition, then the types of import or default", () => {
-    assert.equal(typesOf({ types: "./a.d.ts", import: "./a.js" }), "./a.d.ts");
-    assert.equal(typesOf({ import: { types: "./b.d.mts", default: "./b.mjs" } }), "./b.d.mts");
-    assert.equal(typesOf({ default: { types: "./c.d.ts" } }), "./c.d.ts");
-    assert.equal(typesOf("./d.d.ts"), "./d.d.ts");
-  });
-
-  it("gives nothing for a target with no declaration file", () => {
-    assert.equal(typesOf("./a.js"), undefined);
-    assert.equal(typesOf({ import: "./a.js" }), undefined);
-    assert.equal(typesOf(null), undefined);
-    assert.equal(typesOf(3), undefined);
-  });
-});
-
-describe("declarationsOf", () => {
-  it("reads the entry of the exports map", () => {
-    const manifest = { exports: { ".": { types: "./build/index.d.ts" }, "./extra": { types: "./build/extra.d.ts" } } };
-    assert.equal(declarationsOf(manifest, "."), "./build/index.d.ts");
-    assert.equal(declarationsOf(manifest, "./extra"), "./build/extra.d.ts");
-    assert.equal(declarationsOf(manifest, "./absent"), undefined);
-  });
-
-  it("reads an exports map of conditions as the entry .", () => {
-    assert.equal(declarationsOf({ exports: { types: "./index.d.ts", default: "./index.js" } }, "."), "./index.d.ts");
-    assert.equal(declarationsOf({ exports: { types: "./index.d.ts" } }, "./extra"), undefined);
-  });
-
-  it("does not read the field types for an entry of the exports map with no declaration file", () => {
-    assert.equal(declarationsOf({ exports: { ".": "./index.js" }, types: "./index.d.ts" }, "."), undefined);
-  });
-
-  it("reads the field types or typings when the package has no exports map", () => {
-    assert.equal(declarationsOf({ types: "./index.d.ts" }, "."), "./index.d.ts");
-    assert.equal(declarationsOf({ typings: "./typings.d.ts" }, "."), "./typings.d.ts");
-    assert.equal(declarationsOf({ types: "./index.d.ts" }, "./extra"), undefined);
-    assert.equal(declarationsOf({}, "."), undefined);
-  });
-});
-
-describe("the ratchet", () => {
-  it("keys a home by its package, and by its entry when the entry is not .", () => {
-    assert.equal(coverageKey({ home: "@scope/home", namespace: ["home"], manifest: "src/manifest.ts" }), "@scope/home");
-    assert.equal(coverageKey({ home: "@scope/home", entry: "./extra", namespace: ["home"], manifest: "src/manifest.ts" }), "@scope/home/extra");
-  });
-
-  it("fails when the count of the functions with a procedure falls", () => {
-    assert.equal(countFell({ procedures: 8, functions: 26 }, { procedures: 9, functions: 26 }), true);
-    assert.equal(countFell({ procedures: 72, functions: 72 }, { procedures: 74, functions: 82 }), true);
-    assert.equal(countFell({ procedures: 9, functions: 9 }, { procedures: 9, functions: 9 }), false);
-  });
-
-  it("compares the counts, not the shares", () => {
-    // A new function with no procedure lowers the share, but the count stays: the list gates it
-    assert.equal(countFell({ procedures: 9, functions: 26 }, { procedures: 9, functions: 25 }), false);
-    // A procedure that goes lowers the count, though the share grows
-    assert.equal(countFell({ procedures: 8, functions: 8 }, { procedures: 9, functions: 10 }), true);
-  });
-
-  it("raises the ratchet to the coverage of now, and never lowers its count", () => {
-    assert.deepEqual(raisedRatchet(undefined, { procedures: 3, functions: 4 }), { procedures: 3, functions: 4 });
-    assert.deepEqual(raisedRatchet({ procedures: 3, functions: 4 }, { procedures: 4, functions: 4 }), { procedures: 4, functions: 4 });
-    // The same count with a new function with no procedure records the count of functions of now
-    assert.deepEqual(raisedRatchet({ procedures: 9, functions: 25 }, { procedures: 9, functions: 26 }), { procedures: 9, functions: 26 });
-    assert.deepEqual(raisedRatchet({ procedures: 9, functions: 25 }, { procedures: 8, functions: 25 }), { procedures: 9, functions: 25 });
-  });
-
-  it("counts each procedure and each exemption as a function", () => {
-    assert.deepEqual(coverageOf({ package: "p", procedures: [1, 2, 3], exempt: [4] }), { procedures: 3, functions: 4 });
-  });
-});
-
-describe("the list of the functions with no procedure", () => {
-  const kinds = { callback: { item: "d40-unwrapped-kind-callback", reason: "It needs a function." } };
-  const home = (exempt: readonly string[], key = "@scope/home"): HomeExempt => ({
-    dir: "home",
-    key,
-    exempt: exempt.map((name) => ({ name, reason: "function-parameter", detail: "fn: () => void" })),
-  });
-  const list = (entries: UnwrappedList["homes"][string], more: Partial<UnwrappedList> = {}): UnwrappedList => ({
-    kinds,
-    homes: { "@scope/home": entries },
-    ...more,
-  });
-
-  it("passes when each function with no procedure has an entry with an item or a kind", () => {
-    const entries = { a: { item: "d40-wrap-a", reason: "An item wraps it." }, b: { kind: "callback", reason: "It needs fn." } };
-    assert.deepEqual(unwrappedProblems(list(entries), [home(["a", "b"])], true), []);
-  });
-
-  it("fails for a new export with no procedure and no entry", () => {
-    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." } }), [home(["a", "b"])], true);
-    assert.deepEqual(problems, [
-      "packages/home: @scope/home exports b with no procedure (function-parameter: fn: () => void), and wraps.unwrapped.json has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped",
-    ]);
-  });
-
-  it("fails for a stale entry: the function has a procedure now, or the home does not export it", () => {
-    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." }, gone: { item: "d40-wrap-gone", reason: "An item wraps it." } }), [home(["a"])], true);
-    assert.equal(problems.length, 1);
-    assert.match(problems[0]!, /^wraps\.unwrapped\.json: the entry @scope\/home gone is stale/);
-  });
-
-  it("gives no free pass: each entry names an item id and a reason", () => {
-    const problems = unwrappedProblems(
-      list({
-        a: { reason: "No item." },
-        b: { item: "d40-wrap-b", reason: " " },
-        c: { item: "TODO", reason: "Not an item id." },
-        d: { kind: "absent", reason: "An unknown kind." },
-        e: { item: "d40-wrap-e", kind: "callback", reason: "Two decisions." },
-      }),
-      [home(["a", "b", "c", "d", "e"])],
-      false,
-    );
-    assert.deepEqual(problems, [
-      "wraps.unwrapped.json: the entry @scope/home a has no item and no kind",
-      "wraps.unwrapped.json: the entry @scope/home b has no reason",
-      'wraps.unwrapped.json: the entry @scope/home c has the item "TODO", which is not an item id',
-      "wraps.unwrapped.json: the entry @scope/home d has the kind absent, which is not in kinds",
-      "wraps.unwrapped.json: the entry @scope/home e has an item and a kind. Give one of the two",
-    ]);
-  });
-
-  it("checks the kinds and the homes only with all the wraps", () => {
-    const bad = list(
-      { a: { item: "d40-wrap-a", reason: "An item wraps it." } },
-      { kinds: { ...kinds, unused: { item: "none", reason: "" } }, homes: { "@scope/home": { a: { item: "d40-wrap-a", reason: "It." } }, "@scope/gone": { x: { kind: "callback", reason: "It." } } } },
-    );
-    assert.deepEqual(unwrappedProblems(bad, [home(["a"])], false), []);
-    assert.deepEqual(unwrappedProblems(bad, [home(["a"])], true), [
-      "wraps.unwrapped.json: the home @scope/gone has no wrap package. Remove its entries",
-      "wraps.unwrapped.json: no entry has the kind callback. Remove the kind",
-      "wraps.unwrapped.json: no entry has the kind unused. Remove the kind",
-      "wraps.unwrapped.json: the kind unused has no reason",
-      'wraps.unwrapped.json: the kind unused has the item "none", which is not an item id',
-    ]);
-  });
-
-  it("takes the item of an entry, or the item of its kind", () => {
-    const value = list({});
-    assert.equal(itemOf(value, { item: "d40-wrap-a", reason: "It." }), "d40-wrap-a");
-    assert.equal(itemOf(value, { kind: "callback", reason: "It." }), "d40-unwrapped-kind-callback");
-    assert.equal(itemOf(value, { kind: "absent", reason: "It." }), undefined);
-  });
-
-  it("removes the stale entries for generate, and adds no entry", () => {
-    const value = list(
-      { a: { kind: "callback", reason: "It." }, gone: { item: "d40-wrap-gone", reason: "It." } },
-      { kinds: { ...kinds, unused: { item: "d40-unused", reason: "It." } } },
-    );
-    const withGone: UnwrappedList = { ...value, homes: { ...value.homes, "@scope/gone": { x: { kind: "unused", reason: "It." } } } };
-    const pruned = prunedUnwrapped(withGone, [home(["a", "b"])], true);
-    assert.deepEqual(pruned.list, { kinds, homes: { "@scope/home": { a: { kind: "callback", reason: "It." } } } });
-    assert.deepEqual(pruned.removed, ["@scope/gone (the home has no wrap package)", "@scope/home gone", "the kind unused"]);
-    // With one wrap, the other homes and the kinds stay
-    const one = prunedUnwrapped(withGone, [home(["a"])], false);
-    assert.deepEqual(Object.keys(one.list.homes), ["@scope/gone", "@scope/home"]);
-    assert.deepEqual(Object.keys(one.list.kinds), ["callback", "unused"]);
-    assert.deepEqual(one.removed, ["@scope/home gone"]);
-  });
-
+describe("the list of the functions with no procedure of the repository", () => {
   it("has an entry for each function with no procedure of the manifests in the repository", () => {
     // The check compares each manifest with the generator after the build. This test reads the
     // manifests of the commit, so it runs with no build.
     const homes: HomeExempt[] = [];
     for (const { dir, path } of workspacePackages()) {
       if (!existsSync(join(path, "wrap.json"))) continue;
-      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as Wrap;
+      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile;
       const source = readFileSync(join(path, wrap.manifest), "utf8");
       const json = source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "");
       const manifest = JSON.parse(json) as { exempt: HomeExempt["exempt"] };
-      homes.push({ dir, key: coverageKey(wrap), exempt: manifest.exempt });
+      homes.push({ dir: `packages/${dir}`, key: coverageKey(wrap), exempt: manifest.exempt });
     }
     assert.ok(homes.length > 0);
     const value = JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
@@ -212,40 +31,9 @@ describe("the list of the functions with no procedure", () => {
 });
 
 describe("manifestSource", () => {
-  it("gives a typed module with a header that names the package, the version and the command", () => {
+  it("names the command of this script in the header", () => {
     const source = manifestSource({ package: "@scope/home", version: "1.2.3", procedures: [], exempt: [] });
-    const lines = source.split("\n");
-    assert.match(lines[0]!, /^\/\/ The manifest of @scope\/home 1\.2\.3, made from its types by `node scripts\/wraps\.ts generate`\. Do not edit it\.$/);
-    assert.equal(lines[1], `import type { ExportsManifest } from "@procedures/compiler";`);
-    assert.ok(source.includes(`export const manifest: ExportsManifest = {\n  "package": "@scope/home",`));
-    assert.ok(source.endsWith("};\n"));
-  });
-
-  it("gives no version when the manifest has none", () => {
-    assert.match(manifestSource({ package: "home", procedures: [], exempt: [] }), /^\/\/ The manifest of home, made/);
-  });
-});
-
-describe("importOf and entryFileOf", () => {
-  it("take the import condition, then node, then default, and skip a declaration file", () => {
-    assert.equal(importOf({ types: "./a.d.ts", import: "./a.js", default: "./a.cjs" }), "./a.js");
-    assert.equal(importOf({ node: { import: "./b.mjs" }, default: "./b.cjs" }), "./b.mjs");
-    assert.equal(importOf({ types: "./c.d.ts", default: "./c.js" }), "./c.js");
-    assert.equal(importOf("./d.d.mts"), undefined);
-    assert.equal(importOf({ types: "./e.d.ts" }), undefined);
-    assert.equal(importOf(null), undefined);
-  });
-
-  it("read the entry of the exports map, an exports map of conditions, and the fields module or main", () => {
-    const keyed = { exports: { ".": { types: "./build/index.d.ts", import: "./build/index.js" }, "./fast": "./build/fast.js" } };
-    assert.equal(entryFileOf(keyed, "."), "./build/index.js");
-    assert.equal(entryFileOf(keyed, "./fast"), "./build/fast.js");
-    assert.equal(entryFileOf(keyed, "./none"), undefined);
-    assert.equal(entryFileOf({ exports: { import: "./i.js" } }, "."), "./i.js");
-    assert.equal(entryFileOf({ exports: { import: "./i.js" } }, "./other"), undefined);
-    assert.equal(entryFileOf({ module: "./m.js", main: "./c.js" }, "."), "./m.js");
-    assert.equal(entryFileOf({ main: "./c.js" }, "."), "./c.js");
-    assert.equal(entryFileOf({ main: "./c.js" }, "./other"), undefined);
+    assert.equal(source.split("\n")[0],"// The manifest of @scope/home 1.2.3, made from its types by `" + GENERATE_COMMAND + "`. Do not edit it.");
   });
 });
 

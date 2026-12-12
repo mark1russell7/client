@@ -1,0 +1,163 @@
+/**
+ * The wraps gate of one package, with its files: `wrap.json`, the manifest file and the list
+ * `wraps.unwrapped.json` in the folder of the package. The reads and the writes go through the system
+ * of TypeScript, as the generator does, so the package needs no types of Node.js.
+ */
+
+import ts from "typescript-api";
+import { generateExportsManifest } from "./generate.js";
+import type { ExportsManifest } from "./types.js";
+import {
+  coverageKey,
+  coverageOf,
+  manifestSource,
+  parseUnwrapped,
+  prunedUnwrapped,
+  typesFileOf,
+  unwrappedProblems,
+  UNWRAPPED_FILE,
+  WRAPS_GENERATE_COMMAND,
+  type Coverage,
+  type HomeExempt,
+  type UnwrappedList,
+  type WrapFile,
+} from "./wraps.js";
+
+/** A wrap package: its folder, its `wrap.json` and its `package.json`. */
+export interface WrapPackage {
+  /** The folder of the package. */
+  readonly dir: string;
+  readonly wrap: WrapFile;
+  readonly packageJson: Readonly<Record<string, unknown>>;
+}
+
+/** The options of `checkWrap()` and `writeWrap()`. */
+export interface WrapFilesOptions {
+  /** The folder of the package in the messages. The default is the folder. */
+  readonly label?: string;
+  /** The list file. The default is `wraps.unwrapped.json` in the folder of the package. */
+  readonly list?: string;
+  /** The command that writes the files again, in the messages and in the header of the manifest. */
+  readonly command?: string;
+}
+
+/** The result of `writeWrap()`. */
+export interface WrapWrite {
+  /** The problems that stay after the write: the functions with no procedure and no list entry. */
+  readonly problems: readonly string[];
+  /** The stale list entries that the write removed. */
+  readonly removed: readonly string[];
+  /** The counts of the functions with a procedure and of all the functions. */
+  readonly coverage: Coverage;
+}
+
+function joinPath(folder: string, file: string): string {
+  return `${folder.replace(/[\\/]+$/, "")}/${file}`;
+}
+
+function baseName(file: string): string {
+  return file.slice(Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")) + 1);
+}
+
+function readJson(file: string): Record<string, unknown> {
+  const text = ts.sys.readFile(file);
+  if (text === undefined) throw new Error(`The file ${file} is not readable`);
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+/** This function reads the files `wrap.json` and `package.json` of the package in a folder. */
+export function readWrapPackage(dir: string): WrapPackage {
+  const wrap = readJson(joinPath(dir, "wrap.json")) as unknown as WrapFile;
+  if (typeof wrap.home !== "string" || !Array.isArray(wrap.namespace) || typeof wrap.manifest !== "string") {
+    throw new Error(`${joinPath(dir, "wrap.json")} needs the fields home, namespace and manifest`);
+  }
+  return { dir, wrap, packageJson: readJson(joinPath(dir, "package.json")) };
+}
+
+/** True when the package wraps its own source: its home is its own name. */
+export function wrapsItself(pkg: WrapPackage): boolean {
+  return pkg.packageJson["name"] === pkg.wrap.home;
+}
+
+/** The folder of the home of a wrap: the package itself, or the home in its `node_modules`. */
+export function homeDirOf(pkg: WrapPackage): string {
+  return wrapsItself(pkg) ? pkg.dir : joinPath(pkg.dir, ["node_modules", ...pkg.wrap.home.split("/")].join("/"));
+}
+
+/**
+ * This function gives the manifest of a wrap now, from the types of its home. The manifest of a
+ * package that wraps itself has no version, so a new version of the package changes no manifest.
+ *
+ * @throws Error when the home has no file of types for the entry
+ */
+export function wrapManifest(pkg: WrapPackage): ExportsManifest {
+  const self = wrapsItself(pkg);
+  const homeDir = homeDirOf(pkg);
+  const homeJson = self ? pkg.packageJson : readJson(joinPath(homeDir, "package.json"));
+  const entry = pkg.wrap.entry ?? ".";
+  const types = typesFileOf(homeJson, entry);
+  if (types === undefined) throw new Error(`${pkg.dir}: ${pkg.wrap.home} has no file of types for the entry ${entry}`);
+  const version = homeJson["version"];
+  return generateExportsManifest({
+    declarations: joinPath(homeDir, types.replace(/^\.\//, "")),
+    package: pkg.wrap.home,
+    ...(!self && typeof version === "string" ? { version } : {}),
+    entry,
+    namespace: pkg.wrap.namespace,
+    ...(pkg.wrap.overlay !== undefined ? { overlay: pkg.wrap.overlay } : {}),
+  });
+}
+
+function listOf(pkg: WrapPackage, options: WrapFilesOptions): { file: string; list: UnwrappedList } {
+  const file = options.list ?? joinPath(pkg.dir, UNWRAPPED_FILE);
+  return { file, list: parseUnwrapped(ts.sys.readFile(file)) };
+}
+
+function homeOf(pkg: WrapPackage, manifest: ExportsManifest, label: string): HomeExempt {
+  return { dir: label, key: coverageKey(pkg.wrap), exempt: manifest.exempt };
+}
+
+/**
+ * The problems of the wrap in a folder:
+ *
+ * - its manifest file is not the manifest that the generator gives now;
+ * - a function with no procedure has no entry in its list, or an entry has no item or no reason;
+ * - an entry is stale, or names another home.
+ *
+ * An empty result is a pass. A package that has no list file has an empty list.
+ */
+export function checkWrap(dir: string, options: WrapFilesOptions = {}): string[] {
+  const pkg = readWrapPackage(dir);
+  const label = options.label ?? dir;
+  const command = options.command ?? WRAPS_GENERATE_COMMAND;
+  const manifest = wrapManifest(pkg);
+  const problems: string[] = [];
+  const current = ts.sys.readFile(joinPath(dir, pkg.wrap.manifest))?.replace(/\r\n/g, "\n");
+  if (current !== manifestSource(manifest, command)) {
+    problems.push(`${label}: ${pkg.wrap.manifest} is not the manifest of ${coverageKey(pkg.wrap)} now. Start ${command}`);
+  }
+  const { file, list } = listOf(pkg, options);
+  problems.push(...unwrappedProblems(list, [homeOf(pkg, manifest, label)], true, { file: baseName(file), command }));
+  return problems;
+}
+
+/**
+ * This function writes the manifest file of the wrap in a folder, and it removes the stale entries of
+ * its list. It adds no list entry: the problems name each function with no procedure and no entry.
+ */
+export function writeWrap(dir: string, options: WrapFilesOptions = {}): WrapWrite {
+  const pkg = readWrapPackage(dir);
+  const label = options.label ?? dir;
+  const command = options.command ?? WRAPS_GENERATE_COMMAND;
+  const manifest = wrapManifest(pkg);
+  ts.sys.writeFile(joinPath(dir, pkg.wrap.manifest), manifestSource(manifest, command));
+  const { file, list } = listOf(pkg, options);
+  const home = homeOf(pkg, manifest, label);
+  const pruned = prunedUnwrapped(list, [home], true);
+  if (pruned.removed.length > 0) ts.sys.writeFile(file, `${JSON.stringify(pruned.list, null, 2)}\n`);
+  return {
+    problems: unwrappedProblems(pruned.list, [home], true, { file: baseName(file), command }),
+    removed: pruned.removed,
+    coverage: coverageOf(manifest),
+  };
+}

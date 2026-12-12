@@ -57,7 +57,15 @@
       "types": "./dist/generate.d.ts",
       "import": "./dist/generate.js",
       "default": "./dist/generate.js"
+    },
+    "./wraps": {
+      "types": "./dist/wraps.d.ts",
+      "import": "./dist/wraps.js",
+      "default": "./dist/wraps.js"
     }
+  },
+  "bin": {
+    "procedures-wraps": "./dist/bin/wraps.js"
   },
   "files": [
     "dist",

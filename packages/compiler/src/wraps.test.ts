@@ -1,0 +1,336 @@
+/**
+ * The wraps gate: the pure functions, and the gate of one package on its files. The package of the
+ * files tests wraps its own source, as a package of the template does.
+ */
+
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  checkWrap,
+  coverageKey,
+  coverageOf,
+  countFell,
+  declarationsOf,
+  entryFileOf,
+  importOf,
+  itemOf,
+  manifestSource,
+  parseUnwrapped,
+  prunedUnwrapped,
+  raisedRatchet,
+  typesFileOf,
+  typesOf,
+  unwrappedProblems,
+  writeWrap,
+  type HomeExempt,
+  type UnwrappedList,
+} from "./wraps.js";
+
+// One run of the generator builds a TypeScript program: 1 to 3 s, more under coverage
+const GENERATE_TIMEOUT = 30_000;
+
+describe("typesOf", () => {
+  it("takes the types condition, then the types of import or default", () => {
+    expect(typesOf({ types: "./a.d.ts", import: "./a.js" })).toBe("./a.d.ts");
+    expect(typesOf({ import: { types: "./b.d.mts", default: "./b.mjs" } })).toBe("./b.d.mts");
+    expect(typesOf({ default: { types: "./c.d.ts" } })).toBe("./c.d.ts");
+    expect(typesOf("./d.d.ts")).toBe("./d.d.ts");
+  });
+
+  it("gives nothing for a target with no declaration file", () => {
+    expect(typesOf("./a.js")).toBe(undefined);
+    expect(typesOf({ import: "./a.js" })).toBe(undefined);
+    expect(typesOf(null)).toBe(undefined);
+    expect(typesOf(3)).toBe(undefined);
+  });
+});
+
+describe("declarationsOf", () => {
+  it("reads the entry of the exports map", () => {
+    const manifest = { exports: { ".": { types: "./build/index.d.ts" }, "./extra": { types: "./build/extra.d.ts" } } };
+    expect(declarationsOf(manifest, ".")).toBe("./build/index.d.ts");
+    expect(declarationsOf(manifest, "./extra")).toBe("./build/extra.d.ts");
+    expect(declarationsOf(manifest, "./absent")).toBe(undefined);
+  });
+
+  it("reads an exports map of conditions as the entry .", () => {
+    expect(declarationsOf({ exports: { types: "./index.d.ts", default: "./index.js" } }, ".")).toBe("./index.d.ts");
+    expect(declarationsOf({ exports: { types: "./index.d.ts" } }, "./extra")).toBe(undefined);
+  });
+
+  it("does not read the field types for an entry of the exports map with no declaration file", () => {
+    expect(declarationsOf({ exports: { ".": "./index.js" }, types: "./index.d.ts" }, ".")).toBe(undefined);
+  });
+
+  it("reads the field types or typings when the package has no exports map", () => {
+    expect(declarationsOf({ types: "./index.d.ts" }, ".")).toBe("./index.d.ts");
+    expect(declarationsOf({ typings: "./typings.d.ts" }, ".")).toBe("./typings.d.ts");
+    expect(declarationsOf({ types: "./index.d.ts" }, "./extra")).toBe(undefined);
+    expect(declarationsOf({}, ".")).toBe(undefined);
+  });
+});
+
+describe("the ratchet", () => {
+  it("keys a home by its package, and by its entry when the entry is not .", () => {
+    expect(coverageKey({ home: "@scope/home" })).toBe("@scope/home");
+    expect(coverageKey({ home: "@scope/home", entry: "./extra" })).toBe("@scope/home/extra");
+  });
+
+  it("fails when the count of the functions with a procedure falls", () => {
+    expect(countFell({ procedures: 8, functions: 26 }, { procedures: 9, functions: 26 })).toBe(true);
+    expect(countFell({ procedures: 72, functions: 72 }, { procedures: 74, functions: 82 })).toBe(true);
+    expect(countFell({ procedures: 9, functions: 9 }, { procedures: 9, functions: 9 })).toBe(false);
+  });
+
+  it("compares the counts, not the shares", () => {
+    // A new function with no procedure lowers the share, but the count stays: the list gates it
+    expect(countFell({ procedures: 9, functions: 26 }, { procedures: 9, functions: 25 })).toBe(false);
+    // A procedure that goes lowers the count, though the share grows
+    expect(countFell({ procedures: 8, functions: 8 }, { procedures: 9, functions: 10 })).toBe(true);
+  });
+
+  it("raises the ratchet to the coverage of now, and never lowers its count", () => {
+    expect(raisedRatchet(undefined, { procedures: 3, functions: 4 })).toEqual({ procedures: 3, functions: 4 });
+    expect(raisedRatchet({ procedures: 3, functions: 4 }, { procedures: 4, functions: 4 })).toEqual({ procedures: 4, functions: 4 });
+    // The same count with a new function with no procedure records the count of functions of now
+    expect(raisedRatchet({ procedures: 9, functions: 25 }, { procedures: 9, functions: 26 })).toEqual({ procedures: 9, functions: 26 });
+    expect(raisedRatchet({ procedures: 9, functions: 25 }, { procedures: 8, functions: 25 })).toEqual({ procedures: 9, functions: 25 });
+  });
+
+  it("counts each procedure and each exemption as a function", () => {
+    expect(coverageOf({ procedures: [1, 2, 3], exempt: [4] })).toEqual({ procedures: 3, functions: 4 });
+  });
+});
+
+describe("the list of the functions with no procedure", () => {
+  const kinds = { callback: { item: "d40-unwrapped-kind-callback", reason: "It needs a function." } };
+  const home = (exempt: readonly string[], key = "@scope/home"): HomeExempt => ({
+    dir: "packages/home",
+    key,
+    exempt: exempt.map((name) => ({ name, reason: "function-parameter", detail: "fn: () => void" })),
+  });
+  const list = (entries: UnwrappedList["homes"][string], more: Partial<UnwrappedList> = {}): UnwrappedList => ({
+    kinds,
+    homes: { "@scope/home": entries },
+    ...more,
+  });
+
+  it("passes when each function with no procedure has an entry with an item or a kind", () => {
+    const entries = { a: { item: "d40-wrap-a", reason: "An item wraps it." }, b: { kind: "callback", reason: "It needs fn." } };
+    expect(unwrappedProblems(list(entries), [home(["a", "b"])], true)).toEqual([]);
+  });
+
+  it("fails for a new export with no procedure and no entry", () => {
+    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." } }), [home(["a", "b"])], true);
+    expect(problems).toEqual([
+      "packages/home: @scope/home exports b with no procedure (function-parameter: fn: () => void), and wraps.unwrapped.json has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped",
+    ]);
+  });
+
+  it("fails for a stale entry: the function has a procedure now, or the home does not export it", () => {
+    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." }, gone: { item: "d40-wrap-gone", reason: "An item wraps it." } }), [home(["a"])], true);
+    expect(problems.length).toBe(1);
+    expect(problems[0]!).toMatch(/^wraps\.unwrapped\.json: the entry @scope\/home gone is stale/);
+  });
+
+  it("gives no free pass: each entry names an item id and a reason", () => {
+    const problems = unwrappedProblems(
+      list({
+        a: { reason: "No item." },
+        b: { item: "d40-wrap-b", reason: " " },
+        c: { item: "TODO", reason: "Not an item id." },
+        d: { kind: "absent", reason: "An unknown kind." },
+        e: { item: "d40-wrap-e", kind: "callback", reason: "Two decisions." },
+      }),
+      [home(["a", "b", "c", "d", "e"])],
+      false,
+    );
+    expect(problems).toEqual([
+      "wraps.unwrapped.json: the entry @scope/home a has no item and no kind",
+      "wraps.unwrapped.json: the entry @scope/home b has no reason",
+      'wraps.unwrapped.json: the entry @scope/home c has the item "TODO", which is not an item id',
+      "wraps.unwrapped.json: the entry @scope/home d has the kind absent, which is not in kinds",
+      "wraps.unwrapped.json: the entry @scope/home e has an item and a kind. Give one of the two",
+    ]);
+  });
+
+  it("checks the kinds and the homes only with all the wraps", () => {
+    const bad = list(
+      { a: { item: "d40-wrap-a", reason: "An item wraps it." } },
+      { kinds: { ...kinds, unused: { item: "none", reason: "" } }, homes: { "@scope/home": { a: { item: "d40-wrap-a", reason: "It." } }, "@scope/gone": { x: { kind: "callback", reason: "It." } } } },
+    );
+    expect(unwrappedProblems(bad, [home(["a"])], false)).toEqual([]);
+    expect(unwrappedProblems(bad, [home(["a"])], true)).toEqual([
+      "wraps.unwrapped.json: the home @scope/gone has no wrap package. Remove its entries",
+      "wraps.unwrapped.json: no entry has the kind callback. Remove the kind",
+      "wraps.unwrapped.json: no entry has the kind unused. Remove the kind",
+      "wraps.unwrapped.json: the kind unused has no reason",
+      'wraps.unwrapped.json: the kind unused has the item "none", which is not an item id',
+    ]);
+  });
+
+  it("takes the item of an entry, or the item of its kind", () => {
+    const value = list({});
+    expect(itemOf(value, { item: "d40-wrap-a", reason: "It." })).toBe("d40-wrap-a");
+    expect(itemOf(value, { kind: "callback", reason: "It." })).toBe("d40-unwrapped-kind-callback");
+    expect(itemOf(value, { kind: "absent", reason: "It." })).toBe(undefined);
+  });
+
+  it("removes the stale entries for generate, and adds no entry", () => {
+    const value = list(
+      { a: { kind: "callback", reason: "It." }, gone: { item: "d40-wrap-gone", reason: "It." } },
+      { kinds: { ...kinds, unused: { item: "d40-unused", reason: "It." } } },
+    );
+    const withGone: UnwrappedList = { ...value, homes: { ...value.homes, "@scope/gone": { x: { kind: "unused", reason: "It." } } } };
+    const pruned = prunedUnwrapped(withGone, [home(["a", "b"])], true);
+    expect(pruned.list).toEqual({ kinds, homes: { "@scope/home": { a: { kind: "callback", reason: "It." } } } });
+    expect(pruned.removed).toEqual(["@scope/gone (the home has no wrap package)", "@scope/home gone", "the kind unused"]);
+    // With one wrap, the other homes and the kinds stay
+    const one = prunedUnwrapped(withGone, [home(["a"])], false);
+    expect(Object.keys(one.list.homes)).toEqual(["@scope/gone", "@scope/home"]);
+    expect(Object.keys(one.list.kinds)).toEqual(["callback", "unused"]);
+    expect(one.removed).toEqual(["@scope/home gone"]);
+  });
+});
+
+
+describe("manifestSource", () => {
+  it("gives a typed module with a header that names the package, the version and the command", () => {
+    const source = manifestSource({ package: "@scope/home", version: "1.2.3", procedures: [], exempt: [] });
+    const lines = source.split("\n");
+    expect(lines[0]!).toMatch(/^\/\/ The manifest of @scope\/home 1\.2\.3, made from its types by `procedures-wraps generate`\. Do not edit it\.$/);
+    expect(lines[1]).toBe(`import type { ExportsManifest } from "@procedures/compiler";`);
+    expect(source.includes(`export const manifest: ExportsManifest = {\n  "package": "@scope/home",`)).toBe(true);
+    expect(source.endsWith("};\n")).toBe(true);
+  });
+
+  it("names the command of the caller", () => {
+    const source = manifestSource({ package: "home", procedures: [], exempt: [] }, "node scripts/wraps.ts generate");
+    expect(source.split("\n")[0]).toBe("// The manifest of home, made from its types by `node scripts/wraps.ts generate`. Do not edit it.");
+  });
+
+  it("gives no version when the manifest has none", () => {
+    expect(manifestSource({ package: "home", procedures: [], exempt: [] })).toMatch(/^\/\/ The manifest of home, made/);
+  });
+});
+
+describe("importOf and entryFileOf", () => {
+  it("take the import condition, then node, then default, and skip a declaration file", () => {
+    expect(importOf({ types: "./a.d.ts", import: "./a.js", default: "./a.cjs" })).toBe("./a.js");
+    expect(importOf({ node: { import: "./b.mjs" }, default: "./b.cjs" })).toBe("./b.mjs");
+    expect(importOf({ types: "./c.d.ts", default: "./c.js" })).toBe("./c.js");
+    expect(importOf("./d.d.mts")).toBe(undefined);
+    expect(importOf({ types: "./e.d.ts" })).toBe(undefined);
+    expect(importOf(null)).toBe(undefined);
+  });
+
+  it("read the entry of the exports map, an exports map of conditions, and the fields module or main", () => {
+    const keyed = { exports: { ".": { types: "./build/index.d.ts", import: "./build/index.js" }, "./fast": "./build/fast.js" } };
+    expect(entryFileOf(keyed, ".")).toBe("./build/index.js");
+    expect(entryFileOf(keyed, "./fast")).toBe("./build/fast.js");
+    expect(entryFileOf(keyed, "./none")).toBe(undefined);
+    expect(entryFileOf({ exports: { import: "./i.js" } }, ".")).toBe("./i.js");
+    expect(entryFileOf({ exports: { import: "./i.js" } }, "./other")).toBe(undefined);
+    expect(entryFileOf({ module: "./m.js", main: "./c.js" }, ".")).toBe("./m.js");
+    expect(entryFileOf({ main: "./c.js" }, ".")).toBe("./c.js");
+    expect(entryFileOf({ main: "./c.js" }, "./other")).toBe(undefined);
+  });
+});
+
+describe("typesFileOf", () => {
+  it("takes the declaration file, or else a TypeScript source file of the entry", () => {
+    expect(typesFileOf({ types: "./build/index.d.ts", main: "./build/index.js" }, ".")).toBe("./build/index.d.ts");
+    expect(typesFileOf({ main: "./src/index.ts" }, ".")).toBe("./src/index.ts");
+    expect(typesFileOf({ exports: { ".": "./src/index.ts", "./extra": "./src/extra.mts" } }, "./extra")).toBe("./src/extra.mts");
+    expect(typesFileOf({ main: "./index.js" }, ".")).toBe(undefined);
+    expect(typesFileOf({}, ".")).toBe(undefined);
+  });
+});
+
+describe("parseUnwrapped", () => {
+  it("gives the empty list for no file, and fills a missing field", () => {
+    expect(parseUnwrapped(undefined)).toEqual({ kinds: {}, homes: {} });
+    expect(parseUnwrapped(`{ "homes": { "a": {} } }`)).toEqual({ kinds: {}, homes: { a: {} } });
+  });
+});
+
+describe("the gate of one package", () => {
+  let dir: string;
+  const label = "packages/lib";
+  const write = (file: string, text: string): void => writeFileSync(join(dir, file), text);
+  const SOURCE = [
+    "/** The greeting of a name. */",
+    "export function greet(name: string): string {",
+    "  return `Hello, ${name}`;",
+    "}",
+    "",
+  ].join("\n");
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "wraps-"));
+    mkdirSync(join(dir, "src"));
+    write("package.json", JSON.stringify({ name: "@demo/lib", version: "1.0.0", main: "./src/index.ts" }));
+    write("wrap.json", JSON.stringify({ home: "@demo/lib", namespace: ["lib"], manifest: "src/manifest.ts" }));
+    write("src/index.ts", SOURCE);
+  });
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("writes the manifest of its own source with no version, and then the check passes", () => {
+    expect(checkWrap(dir, { label })).toEqual([`${label}: src/manifest.ts is not the manifest of @demo/lib now. Start procedures-wraps generate`]);
+    const written = writeWrap(dir, { label });
+    expect(written).toEqual({ problems: [], removed: [], coverage: { procedures: 1, functions: 1 } });
+    const source = readFileSync(join(dir, "src/manifest.ts"), "utf8");
+    expect(source.split("\n")[0]).toBe("// The manifest of @demo/lib, made from its types by `procedures-wraps generate`. Do not edit it.");
+    expect(source).toContain(`"path": [\n        "lib",\n        "greet"\n      ]`);
+    expect(checkWrap(dir, { label })).toEqual([]);
+  }, GENERATE_TIMEOUT);
+
+  it("fails a new export that has no procedure and no list entry, and passes with an entry that names an item", () => {
+    write("src/index.ts", `${SOURCE}\n/** The day of a date. */\nexport function day(when: Date): number {\n  return when.getDay();\n}\n`);
+    expect(writeWrap(dir, { label }).problems).toEqual([
+      `${label}: @demo/lib exports day with no procedure (input-not-json: when: Date), and wraps.unwrapped.json has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
+    ]);
+    expect(checkWrap(dir, { label })).toHaveLength(1);
+    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { day: { item: "demo-day-codec", reason: "A Date has no codec yet." } } } }));
+    expect(checkWrap(dir, { label })).toEqual([]);
+  }, GENERATE_TIMEOUT);
+
+  it("fails a new export that the manifest does not have", () => {
+    writeWrap(dir, { label });
+    write("src/index.ts", `${SOURCE}\n/** The length of a name. */\nexport function size(name: string): number {\n  return name.length;\n}\n`);
+    expect(checkWrap(dir, { label })).toEqual([`${label}: src/manifest.ts is not the manifest of @demo/lib now. Start procedures-wraps generate`]);
+  }, GENERATE_TIMEOUT);
+
+  it("removes a stale list entry on a write", () => {
+    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { greet: { item: "demo-greet", reason: "Old." } } } }));
+    expect(checkWrap(dir, { label })[1]).toMatch(/^wraps\.unwrapped\.json: the entry @demo\/lib greet is stale/);
+    const written = writeWrap(dir, { label });
+    expect(written.removed).toEqual(["@demo/lib greet"]);
+    expect(JSON.parse(readFileSync(join(dir, "wraps.unwrapped.json"), "utf8"))).toEqual({ kinds: {}, homes: {} });
+    expect(checkWrap(dir, { label })).toEqual([]);
+  }, GENERATE_TIMEOUT);
+
+  it("reads the version of a home in node_modules", () => {
+    const home = join(dir, "node_modules", "@demo", "home");
+    mkdirSync(home, { recursive: true });
+    writeFileSync(join(home, "package.json"), JSON.stringify({ name: "@demo/home", version: "2.0.0", types: "./index.d.ts" }));
+    writeFileSync(join(home, "index.d.ts"), "/** The double. */\nexport declare function double(value: number): number;\n");
+    write("wrap.json", JSON.stringify({ home: "@demo/home", namespace: ["home"], manifest: "src/manifest.ts" }));
+    writeWrap(dir, { label });
+    expect(readFileSync(join(dir, "src/manifest.ts"), "utf8").split("\n")[0]).toBe(
+      "// The manifest of @demo/home 2.0.0, made from its types by `procedures-wraps generate`. Do not edit it.",
+    );
+    expect(checkWrap(dir, { label })).toEqual([]);
+  }, GENERATE_TIMEOUT);
+
+  it("refuses a wrap.json with no home, namespace or manifest, and a home with no types", () => {
+    write("wrap.json", JSON.stringify({ home: "@demo/lib" }));
+    expect(() => checkWrap(dir)).toThrow(/needs the fields home, namespace and manifest/);
+    write("wrap.json", JSON.stringify({ home: "@demo/lib", namespace: ["lib"], manifest: "src/manifest.ts" }));
+    write("package.json", JSON.stringify({ name: "@demo/lib", main: "./index.js" }));
+    expect(() => checkWrap(dir)).toThrow(/has no file of types for the entry \./);
+  });
+});

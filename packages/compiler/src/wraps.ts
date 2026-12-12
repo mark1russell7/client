@@ -1,0 +1,33 @@
+// The wraps gate (direction 40): the manifest of a wrap is current, and each function with no procedure
+// names an item. It starts the generator, so it runs in Node only. The bin is `procedures-wraps`.
+export {
+  coverageKey,
+  coverageOf,
+  countFell,
+  declarationsOf,
+  entryFileOf,
+  importOf,
+  itemOf,
+  ITEM_ID,
+  manifestSource,
+  parseUnwrapped,
+  prunedUnwrapped,
+  raisedRatchet,
+  typesFileOf,
+  typesOf,
+  unwrappedProblems,
+  UNWRAPPED_FILE,
+  WRAPS_GENERATE_COMMAND,
+} from "./exports/wraps.js";
+export type {
+  Coverage,
+  ExemptFunction,
+  HomeExempt,
+  KindDecision,
+  UnwrappedEntry,
+  UnwrappedList,
+  WrapFile,
+  WrapsMessageOptions,
+} from "./exports/wraps.js";
+export { checkWrap, homeDirOf, readWrapPackage, wrapManifest, wrapsItself, writeWrap } from "./exports/wrap-files.js";
+export type { WrapFilesOptions, WrapPackage, WrapWrite } from "./exports/wrap-files.js";
