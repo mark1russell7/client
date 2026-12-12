@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   Client,
+  HANDLE_KEYWORD,
   HandleScope,
   ProcedureRegistry,
   handleModule,
@@ -275,7 +276,9 @@ describe("generateExportsManifest", () => {
       overlay: { effects: PURE, functions: { die: { effects: { reads: ["clock"], writes: [] } } }, constructors: { Coin: "nope" } },
     });
     const detail = (name: string) => refused.exempt.find((exemption) => exemption.name === name)?.detail;
-    expect(detail("rolls")).toBe("die: an object with the method roll");
+    // The record of a function with an effect is a handle in the scope of the caller
+    expect(detail("rolls")).toBeUndefined();
+    expect(refused.procedures.find((procedure) => procedure.name === "rolls")?.input).toMatchObject({ properties: { die: { [HANDLE_KEYWORD]: "fixture#Die" } } });
     expect(detail("flips")).toBe("coin: an object with the method flip. overlay.constructors names nope for Coin, but nope is not a pure function that gives it from JSON");
   }, GENERATE_TIMEOUT);
 

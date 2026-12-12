@@ -174,10 +174,29 @@ jobs:
       # The step needs the build of @procedures/compiler. First the tests of
       # the check and of the script release-train:update, then the check.
       - name: Check the wraps of the homes
+        id: wraps
         if: ${{ !cancelled() }}
         run: |
           node --test scripts/wraps.test.ts scripts/release-train-update.test.ts
           node scripts/wraps.ts check
+      # When the check fails, the generator writes the manifests and the lists again. The new files
+      # are the artifact generated-wraps: review them and commit them. Then the step puts back the
+      # files of the commit, because the next step compares the tree with the commit.
+      - name: Write the wraps again
+        if: ${{ !cancelled() && steps.wraps.outcome == 'failure' }}
+        run: |
+          node scripts/wraps.ts generate || echo "The generator ended with an error."
+          mkdir -p "$RUNNER_TEMP/generated-wraps"
+          git ls-files --modified --others --exclude-standard -- 'packages/*/src/manifest.ts' 'wraps.*.json' | tee "$RUNNER_TEMP/wraps-changed.txt"
+          xargs -r -a "$RUNNER_TEMP/wraps-changed.txt" cp --parents -t "$RUNNER_TEMP/generated-wraps"
+          git checkout -- 'packages/*/src/manifest.ts' 'wraps.*.json'
+      - if: ${{ !cancelled() && steps.wraps.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-wraps
+          path: ${{ runner.temp }}/generated-wraps
+          if-no-files-found: ignore
+          retention-days: 7
       # The release train starts the script release-train:update after each update of a general
       # package. The step changes the version in a wrap manifest, so the check of the wraps fails and
       # the script starts the generator. Then each file must be the file of the commit again.
