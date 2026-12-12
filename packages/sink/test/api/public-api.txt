@@ -12,6 +12,7 @@ BudgetViewSchema: dist/types.d.ts#BudgetViewSchema
 DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
 DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
 DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
+FIRST_SINK_VERSION: dist/api.d.ts#FIRST_SINK_VERSION
 FlameNode: dist/types.d.ts#FlameNode
 FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
 HistogramView: dist/types.d.ts#HistogramView
@@ -47,6 +48,9 @@ SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
 SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
 SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
 SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
+SINK_ROUTE_SINCE: dist/api.d.ts#SINK_ROUTE_SINCE
+SINK_TOO_OLD: dist/api.d.ts#SINK_TOO_OLD
+SINK_UPGRADE_STEPS: dist/api.d.ts#SINK_UPGRADE_STEPS
 SampleView: dist/types.d.ts#SampleView
 SampleViewSchema: dist/types.d.ts#SampleViewSchema
 SeriesView: dist/types.d.ts#SeriesView
@@ -59,6 +63,7 @@ SinkAnswerError: dist/api.d.ts#SinkAnswerError
 SinkAnswers: dist/api.d.ts#SinkAnswers
 SinkCallOptions: dist/call.d.ts#SinkCallOptions
 SinkContext: dist/call.d.ts#SinkContext
+SinkErrorAttributes: dist/record.d.ts#SinkErrorAttributes
 SinkErrorsInput: dist/types.d.ts#SinkErrorsInput
 SinkErrorsInputSchema: dist/types.d.ts#SinkErrorsInputSchema
 SinkErrorsOutput: dist/types.d.ts#SinkErrorsOutput
@@ -93,6 +98,7 @@ SinkNamesInput: dist/types.d.ts#SinkNamesInput
 SinkNamesInputSchema: dist/types.d.ts#SinkNamesInputSchema
 SinkNamesOutput: dist/types.d.ts#SinkNamesOutput
 SinkNamesOutputSchema: dist/types.d.ts#SinkNamesOutputSchema
+SinkPath: dist/api.d.ts#SinkPath
 SinkPlainInput: dist/types.d.ts#SinkPlainInput
 SinkPlainRoute: dist/api.d.ts#SinkPlainRoute
 SinkPointsInput: dist/types.d.ts#SinkPointsInput
@@ -128,6 +134,7 @@ SinkStatsInput: dist/types.d.ts#SinkStatsInput
 SinkStatsInputSchema: dist/types.d.ts#SinkStatsInputSchema
 SinkStatsOutput: dist/types.d.ts#SinkStatsOutput
 SinkStatsOutputSchema: dist/types.d.ts#SinkStatsOutputSchema
+SinkTooOldError: dist/api.d.ts#SinkTooOldError
 SinkTraceInput: dist/types.d.ts#SinkTraceInput
 SinkTraceInputSchema: dist/types.d.ts#SinkTraceInputSchema
 SinkTraceOutput: dist/types.d.ts#SinkTraceOutput
@@ -146,9 +153,12 @@ TraceViewSchema: dist/types.d.ts#TraceViewSchema
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
 defaultSinkFetch: dist/call.d.ts#defaultSinkFetch
+isSinkTooOld: dist/api.d.ts#isSinkTooOld
 querySink: dist/call.d.ts#querySink
 readSinkAnswer: dist/api.d.ts#readSinkAnswer
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
+sinkErrorAttributes: dist/record.d.ts#sinkErrorAttributes
+sinkErrorRecord: dist/record.d.ts#sinkErrorRecord
 sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
 sinkEvents: dist/procedures/sink/events.d.ts#sinkEvents
 sinkFlame: dist/procedures/sink/flame.d.ts#sinkFlame
@@ -192,6 +202,9 @@ sinkModule: dist/module.d.ts#sinkModule
 
 ## Declarations
 
+### dist/api.d.ts#FIRST_SINK_VERSION
+export declare const FIRST_SINK_VERSION = "0.1.0";
+
 ### dist/api.d.ts#SINK_PARAMS
 export declare const SINK_PARAMS: {
     readonly [route in SinkRoute]: readonly string[];
@@ -221,11 +234,23 @@ export declare const SINK_ROUTES: {
 ### dist/api.d.ts#SINK_ROUTE_NAMES
 export declare const SINK_ROUTE_NAMES: readonly SinkRoute[];
 
+### dist/api.d.ts#SINK_ROUTE_SINCE
+export declare const SINK_ROUTE_SINCE: {
+    readonly [path in SinkPath]: string;
+};
+
+### dist/api.d.ts#SINK_TOO_OLD
+export declare const SINK_TOO_OLD = "SINK_TOO_OLD";
+
+### dist/api.d.ts#SINK_UPGRADE_STEPS
+export declare const SINK_UPGRADE_STEPS: readonly string[];
+
 ### dist/api.d.ts#SinkAnswerError
 export declare class SinkAnswerError extends Error {
     readonly name = "SinkAnswerError";
     readonly status: number;
-    constructor(message: string, status: number);
+    readonly route: SinkRoute | undefined;
+    constructor(message: string, status: number, route?: SinkRoute | undefined);
 }
 
 ### dist/api.d.ts#SinkAnswers
@@ -255,6 +280,9 @@ export declare class SinkInputError extends Error {
     readonly problems: readonly string[];
     constructor(problems: readonly string[]);
 }
+
+### dist/api.d.ts#SinkPath
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | "/api/trace-shape/ratchet";
 
 ### dist/api.d.ts#SinkPlainRoute
 export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links";
@@ -315,7 +343,8 @@ export declare class SinkQueryError extends Error {
     readonly name = "SinkQueryError";
     readonly problems: readonly string[];
     readonly position: number | undefined;
-    constructor(path: string, problems: readonly string[], position?: number | undefined);
+    readonly route: SinkRoute | undefined;
+    constructor(path: string, problems: readonly string[], position?: number | undefined, route?: SinkRoute | undefined);
 }
 
 ### dist/api.d.ts#SinkRequest
@@ -329,6 +358,17 @@ export interface SinkRequest {
 ### dist/api.d.ts#SinkRoute
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
+### dist/api.d.ts#SinkTooOldError
+export declare class SinkTooOldError extends SinkAnswerError {
+    readonly code: typeof SINK_TOO_OLD;
+    readonly retryable: false;
+    readonly route: SinkRoute;
+    readonly path: SinkPath;
+    readonly needs: string;
+    readonly steps: readonly string[];
+    constructor(route: SinkRoute);
+}
+
 ### dist/api.d.ts#SinkWindow
 export interface SinkWindow {
     readonly since?: number | undefined;
@@ -336,6 +376,9 @@ export interface SinkWindow {
     readonly limit?: number | undefined;
     readonly service?: string | undefined;
 }
+
+### dist/api.d.ts#isSinkTooOld
+export declare function isSinkTooOld(error: unknown): boolean;
 
 ### dist/api.d.ts#readSinkAnswer
 export declare function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R];
@@ -452,6 +495,15 @@ export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): 
 
 ### dist/procedures/sink/traces.d.ts#sinkTraces
 export declare function sinkTraces(input: SinkTracesInput, context: SinkContext): Promise<SinkTracesOutput>;
+
+### dist/record.d.ts#SinkErrorAttributes
+export type SinkErrorAttributes = Readonly<Record<string, string | number | boolean>>;
+
+### dist/record.d.ts#sinkErrorAttributes
+export declare function sinkErrorAttributes(error: unknown): SinkErrorAttributes;
+
+### dist/record.d.ts#sinkErrorRecord
+export declare function sinkErrorRecord(error: unknown, options?: ErrorRecordOptions): ErrorRecord;
 
 ### dist/types.d.ts#Attributes
 export type Attributes = {

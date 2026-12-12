@@ -3,4 +3,5 @@ export * from "./module.js";
 export * from "./types.js";
 export * from "./api.js";
 export * from "./call.js";
+export * from "./record.js";
 export * from "./procedures/sink/index.js";

@@ -64,7 +64,8 @@
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "@opentelemetry/api": "^1.10.0"
   },
   "engines": {
     "node": ">=22"
@@ -77,6 +78,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
+    "@mark1russell7/otel-ts": "^0.16.6",
     "@procedures/client": "workspace:*",
     "@procedures/http": "workspace:*",
     "zod": "^4.6.5"

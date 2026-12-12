@@ -2688,6 +2688,9 @@ importers:
 
   packages/sink:
     dependencies:
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(d929bc462a3c8d4bc39a200afb03c76a)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -2701,6 +2704,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.0
         version: 2.1.5
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7

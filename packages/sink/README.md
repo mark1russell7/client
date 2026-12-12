@@ -119,5 +119,40 @@ const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allo
 ## Errors
 
 - A sink that does not answer gives an error that names the base URL and the time limit.
-- An unknown route gives a `404`. The error tells you that the sink is older, or that another server is on the port.
 - The sink refuses a bad query with `400` and its problems. The procedure gives a `SinkQueryError` with `problems`. For a LogQL or PromQL query with an error, `position` is the index of the problem in the query, from 0.
+- Each error of the reader has its `route`.
+
+### A sink that is too old
+
+`SINK_ROUTE_SINCE` gives the first sink version of each query route, from the release tags of the sink. For example, `/api/profiles` and `/api/flame` need `0.4.12`, and `/api/coverage` needs `0.4.11`.
+
+- A `404` for a route that came after the first sink version gives a `SinkTooOldError`. It is a subclass of `SinkAnswerError`, and its name stays `SinkAnswerError`.
+- Its code is `SINK_TOO_OLD` on each face of the procedure. It has the `route`, the `path`, the version that the route `needs` and the upgrade `steps`.
+- Its message tells the version and the steps in plain words. A retry gives the same answer, so `retryable` is `false`.
+- A `404` for a route of the first sink version gives a `SinkAnswerError`. Each sink has that route, so the server is not a sink.
+- `isSinkTooOld(error)` finds the code also in a copy of the error from another face.
+
+```text
+The sink is older than version 0.4.12, the first version with the route GET /api/profiles. To upgrade the sink, run "npm install --global @mark1russell7/otel-sink", then "otel-sink service restart --env-file <the env file of the sink>".
+```
+
+### The error record
+
+`sinkErrorRecord(error)` gives the error record of `@mark1russell7/otel-ts/error`. A view, a copy, a report and a log line use this one record.
+
+- The record has the trace and the context keys of the active context, or of the option `from`.
+- Its procedure is `sink.<route>` when the error has a route.
+- Its attributes are the facts of `sinkErrorAttributes(error)`: `sink.route`, `url.path`, `http.response.status_code`, and `sink.version.needed` for `SINK_TOO_OLD`.
+- Another face of a procedure sends only the code and the message of an error. Thus make the record in the process of the procedure, or give the facts in `attributes`.
+
+```ts
+import { readSinkAnswer, sinkErrorRecord, sinkRequest } from "@procedures/sink";
+
+const request = sinkRequest({ route: "profiles" });
+const answer = await fetch(request.url, { headers: request.headers });
+try {
+  const { profiles } = readSinkAnswer("profiles", answer.status, await answer.text());
+} catch (error) {
+  showError(sinkErrorRecord(error));
+}
+```
