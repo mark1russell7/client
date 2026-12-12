@@ -348,6 +348,31 @@ An instance of a class is not JSON, and it can have a state, for example an open
 - Only a parameter or the output gets a handle, not a class instance inside an object. An output of an interface has no kind, so it stays exempt.
 - A class instance is a handle, also when a pure function gives the class. Only when the field `constructors` of the overlay names a factory of the class does the parameter get a constructed input.
 
+## The wraps gate
+
+The wraps gate fails when a public function of a package has no procedure and nobody decided why. A package names its home in the file `wrap.json`:
+
+```json
+{ "home": "@scope/stats", "namespace": ["stats"], "manifest": "src/manifest.ts" }
+```
+
+The home is the package itself, or a package in `node_modules`. The bin `procedures-wraps` writes the manifest and checks it:
+
+```sh
+procedures-wraps generate   # writes src/manifest.ts from the types of the home
+procedures-wraps check      # the gate of CI
+```
+
+The gate has three rules:
+
+1. The manifest is the manifest that the generator gives from the current types. A new export changes the manifest, so the check fails until `generate` writes it again.
+2. Each function with no procedure has an entry in `wraps.unwrapped.json`. The entry names the item that wraps the function or keeps it unwrapped, with a reason.
+3. An entry is not stale. When the function gets a procedure, or the home does not export it, the check fails until the entry goes.
+
+For a home in `node_modules`, the header of the manifest names the version of the home. For a package that wraps itself, the header names no version, so a release does not change the manifest. The generator reads a declaration file, or a TypeScript source file of the entry.
+
+The entry `./wraps` gives the same gate as functions: `checkWrap(dir)` gives the problems and `writeWrap(dir)` writes the files. The two read the files through the API of TypeScript 5, so the package needs `typescript-api` as for the generator.
+
 ## An HTTP API operation as data
 
 The entry `@procedures/compiler/api` reads the format `api-operation/1`. One document gives one operation of an HTTP API: the service, the input schema, the request and the response. Each value is a term of the formula kit of `@mark1russell7/coeval`, with its standard operations (`STD_OPS`).

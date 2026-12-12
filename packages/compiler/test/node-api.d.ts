@@ -13,6 +13,7 @@ declare module "node:child_process" {
 }
 
 declare module "node:fs" {
+  export function mkdirSync(path: string, options?: { readonly recursive?: boolean }): string | undefined;
   export function mkdtempSync(prefix: string): string;
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void;

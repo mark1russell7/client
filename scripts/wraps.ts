@@ -27,8 +27,12 @@
  * libraries. The script starts each program two times, on the manifests of now. The two results
  * must be equal. `generate` records the result, and `check` fails when it changes.
  *
+ * The checks of one home are the wraps gate of `@procedures/compiler/wraps`. Its bin
+ * `procedures-wraps` runs the same gate in a package of another repository. This script adds the
+ * ratchet, the pure wraps and the programs of the monorepo.
+ *
  * To lower a ratchet, edit `wraps.coverage.json` and give the reason in the pull request.
- * Start the script after the build: the generator is `packages/compiler/dist/generate.js`.
+ * Start the script after the build: it imports `packages/compiler/dist/wraps.js`.
  * With `--package`, the script does not start the programs.
  *
  * Run: node scripts/wraps.ts generate|check [--package <folder>]
@@ -38,23 +42,28 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import {
+  coverageKey,
+  coverageOf,
+  countFell,
+  entryFileOf,
+  homeDirOf as homeDirOfWrap,
+  manifestSource as wrapsManifestSource,
+  parseUnwrapped,
+  prunedUnwrapped,
+  raisedRatchet,
+  unwrappedProblems,
+  wrapManifest,
+  type Coverage,
+  type ExemptFunction,
+  type HomeExempt,
+  type UnwrappedList,
+  type WrapFile,
+} from "../packages/compiler/dist/wraps.js";
 import { root, workspacePackages } from "./lib/workspace.ts";
 
-/** The file `wrap.json` of a wrap package. */
-export interface Wrap {
-  /** The npm name of the home, for example `@mark1russell7/rigor-statistics`. */
-  readonly home: string;
-  /** The entry of the home. The default is `.`. */
-  readonly entry?: string;
-  /** The first segments of the path of each procedure, for example `["statistics"]`. */
-  readonly namespace: readonly string[];
-  /** The manifest file, from the folder of the package. */
-  readonly manifest: string;
-  /** The data that the types cannot tell: the effects, and the functions to exempt. */
-  readonly overlay?: Record<string, unknown>;
-  /** True for a wrap of kind 1 with no effects: the script applies the checks of a pure wrap. */
-  readonly pure?: boolean;
-}
+/** The command of this script that writes the manifests, as the header of each manifest names it. */
+export const GENERATE_COMMAND = "node scripts/wraps.ts generate";
 
 /** A program of `wraps.programs.json`: calls of the procedures of the pure wraps, as data. */
 export interface WrapProgram {
@@ -68,53 +77,6 @@ export interface WrapProgram {
 
 /** The two results of a program, or its error. */
 export type ProgramRun = { readonly first: unknown; readonly second: unknown } | { readonly error: string };
-
-/** The counts of one home in the ratchet file. */
-export interface Coverage {
-  readonly procedures: number;
-  readonly functions: number;
-}
-
-/** A decision of `wraps.unwrapped.json` for each function of one kind. */
-export interface KindDecision {
-  /** The item that decides the kind: it wraps the functions, or it keeps them unwrapped. */
-  readonly item: string;
-  /** Why a function of the kind has no procedure. */
-  readonly reason: string;
-}
-
-/** The entry of one function with no procedure in `wraps.unwrapped.json`. */
-export interface UnwrappedEntry {
-  /** The item that wraps the function, or that decides that it stays unwrapped. */
-  readonly item?: string;
-  /** A kind of `kinds`. The function then takes the item of the kind. */
-  readonly kind?: string;
-  /** Why the function has no procedure now. */
-  readonly reason: string;
-}
-
-/** The file `wraps.unwrapped.json`: the kinds, and the entries of each home by function name. */
-export interface UnwrappedList {
-  readonly kinds: Readonly<Record<string, KindDecision>>;
-  readonly homes: Readonly<Record<string, Readonly<Record<string, UnwrappedEntry>>>>;
-}
-
-/** The functions of one home with no procedure, from its manifest of now. */
-export interface HomeExempt {
-  /** The folder of the wrap package. */
-  readonly dir: string;
-  /** The key of the home, as in `wraps.coverage.json`. */
-  readonly key: string;
-  /** The functions with no procedure. */
-  readonly exempt: readonly ExemptFunction[];
-}
-
-/** A function of a manifest with no procedure, and the reason of the generator. */
-export interface ExemptFunction {
-  readonly name: string;
-  readonly reason?: string;
-  readonly detail?: string;
-}
 
 /** The fields of a procedure of a manifest that the script reads. */
 interface ManifestProcedure {
@@ -130,69 +92,11 @@ interface Manifest {
   readonly exempt: readonly ExemptFunction[];
 }
 
-type Generate = (options: {
-  declarations: string;
-  package: string;
-  version?: string;
-  entry?: string;
-  namespace: readonly string[];
-  overlay?: Record<string, unknown>;
-}) => Manifest;
-
 const RATCHET = join(root, "wraps.coverage.json");
 const PROGRAMS = join(root, "wraps.programs.json");
 const UNWRAPPED = join(root, "wraps.unwrapped.json");
-/** The form of an item id: lower-case words with hyphens, for example `d40-optional-function-options`. */
-const ITEM_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
 /** The entries of a package that runs in a browser. */
 const BROWSER_ENTRIES = [".", "./module", "./register"];
-
-/**
- * The declaration file of an entry of the exports map of a package: the `types` condition, or the
- * `types` of its `import` or `default` condition.
- */
-export function typesOf(target: unknown): string | undefined {
-  if (typeof target === "string") return target.endsWith(".d.ts") || target.endsWith(".d.mts") ? target : undefined;
-  if (target === null || typeof target !== "object") return undefined;
-  const conditions = target as Record<string, unknown>;
-  return typesOf(conditions["types"]) ?? typesOf(conditions["import"]) ?? typesOf(conditions["default"]);
-}
-
-/** The declaration file of the entry of a package, from its manifest. */
-export function declarationsOf(manifest: Record<string, unknown>, entry: string): string | undefined {
-  const exportsMap = manifest["exports"];
-  if (exportsMap !== undefined && exportsMap !== null && typeof exportsMap === "object") {
-    const map = exportsMap as Record<string, unknown>;
-    const keyed = Object.keys(map).some((key) => key.startsWith("."));
-    const target = keyed ? map[entry] : entry === "." ? map : undefined;
-    const found = typesOf(target);
-    if (found !== undefined || keyed) return found;
-  }
-  if (entry !== ".") return undefined;
-  const types = manifest["types"] ?? manifest["typings"];
-  return typeof types === "string" ? types : undefined;
-}
-
-/** The JavaScript file of an entry of the exports map: the `import`, `node` or `default` condition. */
-export function importOf(target: unknown): string | undefined {
-  if (typeof target === "string") return /\.d\.[cm]?ts$/.test(target) ? undefined : target;
-  if (target === null || typeof target !== "object") return undefined;
-  const conditions = target as Record<string, unknown>;
-  return importOf(conditions["import"]) ?? importOf(conditions["node"]) ?? importOf(conditions["default"]);
-}
-
-/** The JavaScript file of the entry of a package, from its manifest. */
-export function entryFileOf(manifest: Record<string, unknown>, entry: string): string | undefined {
-  const exportsMap = manifest["exports"];
-  if (exportsMap !== undefined && exportsMap !== null && typeof exportsMap === "object") {
-    const map = exportsMap as Record<string, unknown>;
-    const keyed = Object.keys(map).some((key) => key.startsWith("."));
-    return importOf(keyed ? map[entry] : entry === "." ? map : undefined);
-  }
-  if (entry !== ".") return undefined;
-  const main = manifest["module"] ?? manifest["main"];
-  return typeof main === "string" ? main : undefined;
-}
 
 /** The problems of a pure wrap: a procedure with an effect, and a browser entry that is not listed. */
 export function pureProblems(dir: string, manifest: Pick<Manifest, "procedures">, packageJson: Record<string, unknown>): string[] {
@@ -275,140 +179,15 @@ export function runProblems(program: WrapProgram, run: ProgramRun, recorded: boo
   return [];
 }
 
-/** The key of a home in the ratchet file: the package, and the entry when it is not `.`. */
-export function coverageKey(wrap: Wrap): string {
-  const entry = wrap.entry ?? ".";
-  return entry === "." ? wrap.home : `${wrap.home}/${entry.replace(/^\.\//, "")}`;
-}
-
-/** True when the count of the functions with a procedure of `now` is below the count of `ratchet`. */
-export function countFell(now: Coverage, ratchet: Coverage): boolean {
-  return now.procedures < ratchet.procedures;
-}
-
-/**
- * The ratchet of a home after `generate`: the coverage of now, unless its count of procedures fell.
- * Then the ratchet stays, so a fall continues to fail the check.
- */
-export function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage {
-  return before === undefined || !countFell(now, before) ? now : before;
-}
-
-/** The item of an entry: its own item, or the item of its kind. */
-export function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined {
-  return entry.item ?? (entry.kind !== undefined ? list.kinds[entry.kind]?.item : undefined);
-}
-
-function isBlank(value: unknown): boolean {
-  return typeof value !== "string" || value.trim() === "";
-}
-
-/**
- * The problems of `wraps.unwrapped.json` against the manifests of now:
- *
- * - a function with no procedure and no entry;
- * - an entry with no reason, with no item and no kind, with an item and a kind, with an unknown
- *   kind, or with an item that is not an item id;
- * - a stale entry: its function has a procedure now, or the home does not export it.
- *
- * With `all`, `homes` has each wrap. Then an entry of an unknown home, a kind with no function and a
- * kind with no item or no reason are problems too.
- */
-export function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): string[] {
-  const problems: string[] = [];
-  const file = "wraps.unwrapped.json";
-  const usedKinds = new Set<string>();
-  for (const home of homes) {
-    const entries = list.homes[home.key] ?? {};
-    const exempt = new Set(home.exempt.map(({ name }) => name));
-    for (const fn of home.exempt) {
-      if (entries[fn.name] !== undefined) continue;
-      const why = fn.reason !== undefined ? ` (${fn.reason}${fn.detail !== undefined ? `: ${fn.detail}` : ""})` : "";
-      problems.push(
-        `packages/${home.dir}: ${home.key} exports ${fn.name} with no procedure${why}, and ${file} has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
-      );
-    }
-    for (const [name, entry] of Object.entries(entries)) {
-      const at = `${file}: the entry ${home.key} ${name}`;
-      if (!exempt.has(name)) {
-        problems.push(`${at} is stale: the function has a procedure now, or ${home.key} does not export it. Remove the entry, or start node scripts/wraps.ts generate`);
-        continue;
-      }
-      if (isBlank(entry.reason)) problems.push(`${at} has no reason`);
-      if (entry.item !== undefined && entry.kind !== undefined) problems.push(`${at} has an item and a kind. Give one of the two`);
-      else if (entry.kind !== undefined) {
-        usedKinds.add(entry.kind);
-        if (list.kinds[entry.kind] === undefined) problems.push(`${at} has the kind ${entry.kind}, which is not in kinds`);
-      } else if (entry.item === undefined) problems.push(`${at} has no item and no kind`);
-      else if (!ITEM_ID.test(entry.item)) problems.push(`${at} has the item ${JSON.stringify(entry.item)}, which is not an item id`);
-    }
-  }
-  if (!all) return problems;
-  const keys = new Set(homes.map(({ key }) => key));
-  for (const key of Object.keys(list.homes)) {
-    if (!keys.has(key)) problems.push(`${file}: the home ${key} has no wrap package. Remove its entries`);
-  }
-  for (const [kind, decision] of Object.entries(list.kinds)) {
-    if (!usedKinds.has(kind)) problems.push(`${file}: no entry has the kind ${kind}. Remove the kind`);
-    if (isBlank(decision.reason)) problems.push(`${file}: the kind ${kind} has no reason`);
-    if (typeof decision.item !== "string" || !ITEM_ID.test(decision.item)) {
-      problems.push(`${file}: the kind ${kind} has the item ${JSON.stringify(decision.item)}, which is not an item id`);
-    }
-  }
-  return problems;
-}
-
-/**
- * The list of `generate`: the list with no stale entry and, with `all`, with no unknown home and no
- * kind with no function. The removed entries come with it. The function adds no entry.
- */
-export function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): { list: UnwrappedList; removed: string[] } {
-  const removed: string[] = [];
-  const byKey = new Map(homes.map((home) => [home.key, new Set(home.exempt.map(({ name }) => name))]));
-  const kept: Record<string, Record<string, UnwrappedEntry>> = {};
-  for (const key of Object.keys(list.homes).sort()) {
-    const exempt = byKey.get(key);
-    if (exempt === undefined && all) {
-      removed.push(`${key} (the home has no wrap package)`);
-      continue;
-    }
-    const entries: Record<string, UnwrappedEntry> = {};
-    for (const name of Object.keys(list.homes[key]!).sort()) {
-      if (exempt === undefined || exempt.has(name)) entries[name] = list.homes[key]![name]!;
-      else removed.push(`${key} ${name}`);
-    }
-    if (Object.keys(entries).length > 0) kept[key] = entries;
-  }
-  const used = new Set(Object.values(kept).flatMap((entries) => Object.values(entries).map(({ kind }) => kind)));
-  const kinds: Record<string, KindDecision> = {};
-  for (const kind of Object.keys(list.kinds).sort()) {
-    if (!all || used.has(kind)) kinds[kind] = list.kinds[kind]!;
-    else removed.push(`the kind ${kind}`);
-  }
-  return { list: { kinds, homes: kept }, removed };
-}
-
-/** The coverage of a manifest. */
-export function coverageOf(manifest: { readonly package?: string; readonly procedures: readonly unknown[]; readonly exempt: readonly unknown[] }): Coverage {
-  return { procedures: manifest.procedures.length, functions: manifest.procedures.length + manifest.exempt.length };
-}
-
-/** The source text of a manifest file. */
+/** The source text of a manifest file, with the command of this script in its header. */
 export function manifestSource(manifest: Manifest): string {
-  const version = manifest.version !== undefined ? ` ${manifest.version}` : "";
-  return [
-    `// The manifest of ${manifest.package}${version}, made from its types by \`node scripts/wraps.ts generate\`. Do not edit it.`,
-    `import type { ExportsManifest } from "@procedures/compiler";`,
-    "",
-    `export const manifest: ExportsManifest = ${JSON.stringify(manifest, null, 2)};`,
-    "",
-  ].join("\n");
+  return wrapsManifestSource(manifest, GENERATE_COMMAND);
 }
 
 interface WrapPackage {
   readonly dir: string;
   readonly path: string;
-  readonly wrap: Wrap;
+  readonly wrap: WrapFile;
   readonly packageJson: Record<string, unknown>;
 }
 
@@ -419,28 +198,21 @@ function wrapPackages(only: string | undefined): WrapPackage[] {
       dir,
       path,
       packageJson: manifest as Record<string, unknown>,
-      wrap: JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as Wrap,
+      wrap: JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile,
     }));
 }
 
-function homeDirOf(pkg: WrapPackage): string {
-  return join(pkg.path, "node_modules", ...pkg.wrap.home.split("/"));
+/** The wrap package as the gate of the compiler reads it. */
+function compilerWrapOf(pkg: WrapPackage): { readonly dir: string; readonly wrap: WrapFile; readonly packageJson: Record<string, unknown> } {
+  return { dir: pkg.path, wrap: pkg.wrap, packageJson: pkg.packageJson };
 }
 
-function manifestOf(generate: Generate, pkg: WrapPackage): Manifest {
-  const homeDir = homeDirOf(pkg);
-  const homeManifest = JSON.parse(readFileSync(join(homeDir, "package.json"), "utf8")) as Record<string, unknown>;
-  const entry = pkg.wrap.entry ?? ".";
-  const declarations = declarationsOf(homeManifest, entry);
-  if (declarations === undefined) throw new Error(`packages/${pkg.dir}: ${pkg.wrap.home} has no declaration file for the entry ${entry}`);
-  return generate({
-    declarations: join(homeDir, declarations),
-    package: pkg.wrap.home,
-    ...(typeof homeManifest["version"] === "string" ? { version: homeManifest["version"] } : {}),
-    entry,
-    namespace: pkg.wrap.namespace,
-    ...(pkg.wrap.overlay !== undefined ? { overlay: pkg.wrap.overlay } : {}),
-  });
+function homeDirOf(pkg: WrapPackage): string {
+  return homeDirOfWrap(compilerWrapOf(pkg));
+}
+
+function manifestOf(pkg: WrapPackage): Manifest {
+  return wrapManifest(compilerWrapOf(pkg)) as Manifest;
 }
 
 function readRatchet(): Record<string, Coverage> {
@@ -448,9 +220,7 @@ function readRatchet(): Record<string, Coverage> {
 }
 
 function readUnwrapped(): UnwrappedList {
-  if (!existsSync(UNWRAPPED)) return { kinds: {}, homes: {} };
-  const list = JSON.parse(readFileSync(UNWRAPPED, "utf8")) as Partial<UnwrappedList>;
-  return { kinds: list.kinds ?? {}, homes: list.homes ?? {} };
+  return parseUnwrapped(existsSync(UNWRAPPED) ? readFileSync(UNWRAPPED, "utf8") : undefined);
 }
 
 function readPrograms(): WrapProgram[] {
@@ -516,12 +286,6 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error("Usage: node scripts/wraps.ts generate|check [--package <folder>]");
     return 2;
   }
-  const generatorFile = join(root, "packages", "compiler", "dist", "generate.js");
-  if (!existsSync(generatorFile)) {
-    console.error("packages/compiler/dist/generate.js is missing: build @procedures/compiler first");
-    return 2;
-  }
-  const { generateExportsManifest } = (await import(pathToFileURL(generatorFile).href)) as { generateExportsManifest: Generate };
   const packages = wrapPackages(only);
   const ratchet = readRatchet();
   const unwrapped = readUnwrapped();
@@ -529,7 +293,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const pure: PureWrap[] = [];
   const homes: HomeExempt[] = [];
   for (const pkg of packages) {
-    const manifest = manifestOf(generateExportsManifest, pkg);
+    const manifest = manifestOf(pkg);
     if (pkg.wrap.pure === true) {
       pure.push({ pkg, manifest });
       problems.push(...pureProblems(pkg.dir, manifest, pkg.packageJson));
@@ -540,7 +304,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const key = coverageKey(pkg.wrap);
     const before = ratchet[key];
     const share = `${now.procedures} of ${now.functions}`;
-    homes.push({ dir: pkg.dir, key, exempt: manifest.exempt });
+    homes.push({ dir: `packages/${pkg.dir}`, key, exempt: manifest.exempt });
     if (command === "generate") {
       writeFileSync(file, source);
       ratchet[key] = raisedRatchet(before, now);
@@ -574,13 +338,13 @@ async function main(argv: readonly string[]): Promise<number> {
     const pruned = prunedUnwrapped(unwrapped, homes, only === undefined);
     for (const entry of pruned.removed) console.log(`wraps.unwrapped.json: removed the stale entry ${entry}`);
     if (pruned.removed.length > 0) writeFileSync(UNWRAPPED, `${JSON.stringify(pruned.list, null, 2)}\n`);
-    problems.push(...unwrappedProblems(pruned.list, homes, only === undefined));
+    problems.push(...unwrappedProblems(pruned.list, homes, only === undefined, { command: GENERATE_COMMAND }));
     const sorted = Object.fromEntries(Object.entries(ratchet).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
     writeFileSync(RATCHET, `${JSON.stringify(sorted, null, 2)}\n`);
     for (const problem of problems) console.error(problem);
     return problems.length === 0 ? 0 : 1;
   }
-  problems.push(...unwrappedProblems(unwrapped, homes, only === undefined));
+  problems.push(...unwrappedProblems(unwrapped, homes, only === undefined, { command: GENERATE_COMMAND }));
   for (const problem of problems) console.error(problem);
   if (problems.length === 0) console.log(`The ${packages.length} wrap packages are current, no count of procedures fell, and each function with no procedure names an item.`);
   return problems.length === 0 ? 0 : 1;

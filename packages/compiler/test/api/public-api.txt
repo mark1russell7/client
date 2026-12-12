@@ -235,6 +235,47 @@ type ExportsOverlay: dist/exports/generate.d.ts#ExportsOverlay
 type GenerateExportsOptions: dist/exports/generate.d.ts#GenerateExportsOptions
 generateExportsManifest: dist/exports/generate.d.ts#generateExportsManifest
 
+## ./wraps (dist/wraps.d.ts): names
+
+type Coverage: dist/exports/wraps.d.ts#Coverage
+type ExemptFunction: dist/exports/wraps.d.ts#ExemptFunction
+type HomeExempt: dist/exports/wraps.d.ts#HomeExempt
+ITEM_ID: dist/exports/wraps.d.ts#ITEM_ID
+type KindDecision: dist/exports/wraps.d.ts#KindDecision
+UNWRAPPED_FILE: dist/exports/wraps.d.ts#UNWRAPPED_FILE
+type UnwrappedEntry: dist/exports/wraps.d.ts#UnwrappedEntry
+type UnwrappedList: dist/exports/wraps.d.ts#UnwrappedList
+WRAPS_GENERATE_COMMAND: dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
+type WrapFile: dist/exports/wraps.d.ts#WrapFile
+type WrapFilesOptions: dist/exports/wrap-files.d.ts#WrapFilesOptions
+type WrapPackage: dist/exports/wrap-files.d.ts#WrapPackage
+type WrapWrite: dist/exports/wrap-files.d.ts#WrapWrite
+type WrapsMessageOptions: dist/exports/wraps.d.ts#WrapsMessageOptions
+checkWrap: dist/exports/wrap-files.d.ts#checkWrap
+countFell: dist/exports/wraps.d.ts#countFell
+coverageKey: dist/exports/wraps.d.ts#coverageKey
+coverageOf: dist/exports/wraps.d.ts#coverageOf
+declarationsOf: dist/exports/wraps.d.ts#declarationsOf
+entryFileOf: dist/exports/wraps.d.ts#entryFileOf
+homeDirOf: dist/exports/wrap-files.d.ts#homeDirOf
+importOf: dist/exports/wraps.d.ts#importOf
+itemOf: dist/exports/wraps.d.ts#itemOf
+manifestSource: dist/exports/wraps.d.ts#manifestSource
+parseUnwrapped: dist/exports/wraps.d.ts#parseUnwrapped
+prunedUnwrapped: dist/exports/wraps.d.ts#prunedUnwrapped
+raisedRatchet: dist/exports/wraps.d.ts#raisedRatchet
+readWrapPackage: dist/exports/wrap-files.d.ts#readWrapPackage
+typesFileOf: dist/exports/wraps.d.ts#typesFileOf
+typesOf: dist/exports/wraps.d.ts#typesOf
+unwrappedProblems: dist/exports/wraps.d.ts#unwrappedProblems
+wrapManifest: dist/exports/wrap-files.d.ts#wrapManifest
+wrapsItself: dist/exports/wrap-files.d.ts#wrapsItself
+writeWrap: dist/exports/wrap-files.d.ts#writeWrap
+
+## bin: 1 commands
+
+procedures-wraps: ./dist/bin/wraps.js
+
 ## Declarations
 
 ### dist/api.d.ts#API_OPERATION_FORMAT
@@ -680,6 +721,162 @@ export interface ExportsProgram {
 
 ### dist/exports/types.d.ts#PROGRAM_KEYWORD
 export declare const PROGRAM_KEYWORD: "x-procedures-program";
+
+### dist/exports/wrap-files.d.ts#WrapFilesOptions
+export interface WrapFilesOptions {
+    readonly label?: string;
+    readonly list?: string;
+    readonly command?: string;
+}
+
+### dist/exports/wrap-files.d.ts#WrapPackage
+export interface WrapPackage {
+    readonly dir: string;
+    readonly wrap: WrapFile;
+    readonly packageJson: Readonly<Record<string, unknown>>;
+}
+
+### dist/exports/wrap-files.d.ts#WrapWrite
+export interface WrapWrite {
+    readonly problems: readonly string[];
+    readonly removed: readonly string[];
+    readonly coverage: Coverage;
+}
+
+### dist/exports/wrap-files.d.ts#checkWrap
+export declare function checkWrap(dir: string, options?: WrapFilesOptions): string[];
+
+### dist/exports/wrap-files.d.ts#homeDirOf
+export declare function homeDirOf(pkg: WrapPackage): string;
+
+### dist/exports/wrap-files.d.ts#readWrapPackage
+export declare function readWrapPackage(dir: string): WrapPackage;
+
+### dist/exports/wrap-files.d.ts#wrapManifest
+export declare function wrapManifest(pkg: WrapPackage): ExportsManifest;
+
+### dist/exports/wrap-files.d.ts#wrapsItself
+export declare function wrapsItself(pkg: WrapPackage): boolean;
+
+### dist/exports/wrap-files.d.ts#writeWrap
+export declare function writeWrap(dir: string, options?: WrapFilesOptions): WrapWrite;
+
+### dist/exports/wraps.d.ts#Coverage
+export interface Coverage {
+    readonly procedures: number;
+    readonly functions: number;
+}
+
+### dist/exports/wraps.d.ts#ExemptFunction
+export interface ExemptFunction {
+    readonly name: string;
+    readonly reason?: string;
+    readonly detail?: string;
+}
+
+### dist/exports/wraps.d.ts#HomeExempt
+export interface HomeExempt {
+    readonly dir: string;
+    readonly key: string;
+    readonly exempt: readonly ExemptFunction[];
+}
+
+### dist/exports/wraps.d.ts#ITEM_ID
+export declare const ITEM_ID: RegExp;
+
+### dist/exports/wraps.d.ts#KindDecision
+export interface KindDecision {
+    readonly item: string;
+    readonly reason: string;
+}
+
+### dist/exports/wraps.d.ts#UNWRAPPED_FILE
+export declare const UNWRAPPED_FILE = "wraps.unwrapped.json";
+
+### dist/exports/wraps.d.ts#UnwrappedEntry
+export interface UnwrappedEntry {
+    readonly item?: string;
+    readonly kind?: string;
+    readonly reason: string;
+}
+
+### dist/exports/wraps.d.ts#UnwrappedList
+export interface UnwrappedList {
+    readonly kinds: Readonly<Record<string, KindDecision>>;
+    readonly homes: Readonly<Record<string, Readonly<Record<string, UnwrappedEntry>>>>;
+}
+
+### dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
+export declare const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
+
+### dist/exports/wraps.d.ts#WrapFile
+export interface WrapFile {
+    readonly home: string;
+    readonly entry?: string;
+    readonly namespace: readonly string[];
+    readonly manifest: string;
+    readonly overlay?: ExportsOverlay;
+    readonly pure?: boolean;
+}
+
+### dist/exports/wraps.d.ts#WrapsMessageOptions
+export interface WrapsMessageOptions {
+    readonly file?: string;
+    readonly command?: string;
+}
+
+### dist/exports/wraps.d.ts#countFell
+export declare function countFell(now: Coverage, ratchet: Coverage): boolean;
+
+### dist/exports/wraps.d.ts#coverageKey
+export declare function coverageKey(wrap: Pick<WrapFile, "home" | "entry">): string;
+
+### dist/exports/wraps.d.ts#coverageOf
+export declare function coverageOf(manifest: {
+    readonly procedures: readonly unknown[];
+    readonly exempt: readonly unknown[];
+}): Coverage;
+
+### dist/exports/wraps.d.ts#declarationsOf
+export declare function declarationsOf(manifest: Record<string, unknown>, entry: string): string | undefined;
+
+### dist/exports/wraps.d.ts#entryFileOf
+export declare function entryFileOf(manifest: Record<string, unknown>, entry: string): string | undefined;
+
+### dist/exports/wraps.d.ts#importOf
+export declare function importOf(target: unknown): string | undefined;
+
+### dist/exports/wraps.d.ts#itemOf
+export declare function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined;
+
+### dist/exports/wraps.d.ts#manifestSource
+export declare function manifestSource(manifest: {
+    readonly package: string;
+    readonly version?: string;
+    readonly procedures: readonly unknown[];
+    readonly exempt: readonly unknown[];
+}, command?: string): string;
+
+### dist/exports/wraps.d.ts#parseUnwrapped
+export declare function parseUnwrapped(text: string | undefined): UnwrappedList;
+
+### dist/exports/wraps.d.ts#prunedUnwrapped
+export declare function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): {
+    list: UnwrappedList;
+    removed: string[];
+};
+
+### dist/exports/wraps.d.ts#raisedRatchet
+export declare function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage;
+
+### dist/exports/wraps.d.ts#typesFileOf
+export declare function typesFileOf(manifest: Record<string, unknown>, entry: string): string | undefined;
+
+### dist/exports/wraps.d.ts#typesOf
+export declare function typesOf(target: unknown): string | undefined;
+
+### dist/exports/wraps.d.ts#unwrappedProblems
+export declare function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options?: WrapsMessageOptions): string[];
 
 ### dist/facts.d.ts#Definition
 export interface Definition {
