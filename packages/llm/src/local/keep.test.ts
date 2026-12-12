@@ -93,6 +93,33 @@ describe("keepStream", () => {
     await expect(keepStream(broken, KEPT, sink)).rejects.toThrow("the connection broke");
     expect(sink.calls.at(-1)).toBe("abort");
   });
+
+  it("gives the error of the stream when the abort of the sink also fails", async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new Error("the connection broke"));
+      },
+    });
+    const sink: Sink = { ...recordingSink(), abort: () => Promise.reject(new Error("the sink is gone")) };
+    await expect(keepStream(broken, KEPT, sink)).rejects.toThrow("the connection broke");
+  });
+
+  it("drops a long file when the stream refuses the cancel", async () => {
+    const longer = new Uint8Array([...BYTES, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    let at = 0;
+    const stubborn = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(longer.slice(at, at + 5));
+        at += 5;
+      },
+      cancel() {
+        throw new Error("the stream cannot stop");
+      },
+    });
+    const sink = recordingSink();
+    expect(await keepStream(stubborn, KEPT, sink)).toBe("wrong-size");
+    expect(sink.calls.at(-1)).toBe("abort");
+  });
 });
 
 describe("memoryStore", () => {

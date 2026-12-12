@@ -196,6 +196,8 @@ describe("the procedures of the local models", () => {
   it("llm.fetchStep refuses an unknown model", async () => {
     await expect(call("fetchStep", { model: "no-such-model" })).rejects.toThrow();
     const procedure = llmModule.procedures.find((each) => each.path.join(".") === "llm.fetchStep")!;
-    await expect(Promise.resolve(procedure.handler({ model: "no-such-model" } as never, {} as never))).rejects.toThrow(/no local model/u);
+    const handler = procedure.handler;
+    expect(handler).toBeTypeOf("function");
+    await expect(Promise.resolve(handler?.({ model: "no-such-model" } as never, {} as never))).rejects.toThrow(/no local model/u);
   });
 });
