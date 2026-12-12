@@ -76,6 +76,7 @@
       "@procedures/optional",
       "@procedures/optional-read",
       "@procedures/collections-graph",
+      "@procedures/collections-summary-tree",
       "@procedures/rational",
       "@procedures/ocr",
       "@procedures/media",

@@ -127,6 +127,11 @@ export function useHandler(handler: Handler, value: number): number {
   return handler.run(value);
 }
 
+// A manifest with effects that are not pure has no factory, so this function gives a record handle
+export function handlerOf(name: string): Handler {
+  return { name, run: (value) => value + 1 };
+}
+
 export function counter(): Counter {
   return new Counter();
 }

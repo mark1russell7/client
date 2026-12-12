@@ -71,6 +71,8 @@
     "packages/optional-read/src/module.ts",
     "packages/collections-graph/README.md",
     "packages/collections-graph/src/module.ts",
+    "packages/collections-summary-tree/README.md",
+    "packages/collections-summary-tree/src/module.ts",
     "packages/claude-cli/README.md",
     "packages/claude-cli/src/**/*.ts",
     "packages/impl-mcp-dev/README.md",
