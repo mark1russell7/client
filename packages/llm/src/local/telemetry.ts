@@ -1,0 +1,104 @@
+/**
+ * The telemetry of the local models: a span and a duration histogram for each keep, load and run of a model.
+ *
+ * - The spans and the metrics go through `@opentelemetry/api`. The host registers the providers, for example with `@mark1russell7/otel-ts`.
+ *   With no provider, each call is a no-op.
+ * - The names of a run follow the semantic conventions of generative AI: the span `{operation} {model}` and the histogram
+ *   `gen_ai.client.operation.duration` in seconds.
+ * - No attribute holds a text of the input or the output. An error gives `error.type`: the code of the error, or the name of the error.
+ */
+import { metrics, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { LlmError } from "../errors.js";
+import { LocalModelError } from "./errors.js";
+
+/** The name of the tracer and of the meter of the local models. */
+export const LOCAL_SCOPE = "@procedures/llm";
+
+/** The provider of the runs: llama.cpp, in the WebAssembly build of wllama. */
+export const LOCAL_PROVIDER = "llama.cpp";
+
+/** The span of the keep of a model file. */
+export const KEEP_SPAN = "llm.model.keep";
+
+/** The span of the load of a model file into llama.cpp. */
+export const LOAD_SPAN = "llm.model.load";
+
+/** The histogram of the time to give a kept file: from the store of the device, or from the network with its check. */
+export const KEEP_DURATION_METRIC = "llm.model.keep.duration";
+
+/** The histogram of the time to load a model file into llama.cpp. */
+export const LOAD_DURATION_METRIC = "llm.model.load.duration";
+
+/** The histogram of the time of each run of a model, from the semantic conventions of generative AI. */
+export const OPERATION_DURATION_METRIC = "gen_ai.client.operation.duration";
+
+/** The description of each histogram. */
+const DESCRIPTIONS: Readonly<Record<string, string>> = {
+  [KEEP_DURATION_METRIC]: "The time to give a kept model file, from the device or from the network",
+  [LOAD_DURATION_METRIC]: "The time to load a model file into llama.cpp",
+  [OPERATION_DURATION_METRIC]: "The time of a run of a local model",
+};
+
+/** This function gives the `error.type` of an error: the code of a `LocalModelError` or an `LlmError`, the name of an `Error`, or `_OTHER`. */
+export function errorTypeOf(error: unknown): string {
+  if (error instanceof LocalModelError || error instanceof LlmError) return error.code;
+  return error instanceof Error ? error.name : "_OTHER";
+}
+
+/** The histograms of the meter provider of the last record. A new global provider gets new histograms. */
+let cache: { provider: MeterProvider; histograms: Map<string, Histogram> } | undefined;
+
+/** This function gives the histogram of a name, in seconds, from the global meter provider. */
+function histogramOf(name: string): Histogram {
+  const provider = metrics.getMeterProvider();
+  if (cache?.provider !== provider) cache = { provider, histograms: new Map() };
+  let histogram = cache.histograms.get(name);
+  if (histogram === undefined) {
+    histogram = provider.getMeter(LOCAL_SCOPE).createHistogram(name, { unit: "s", description: DESCRIPTIONS[name] ?? name });
+    cache.histograms.set(name, histogram);
+  }
+  return histogram;
+}
+
+/** The span and the histogram of one observed step. */
+export interface Observation {
+  /** The name of the span. */
+  readonly span: string;
+  /** The attributes of the span and of the point of the histogram. */
+  readonly attributes: Attributes;
+  /** The name of the histogram of the duration. */
+  readonly metric: string;
+}
+
+/** A function that adds attributes to the span and to the point of the histogram of a step, for example the source of a file. */
+export type Note = (attributes: Attributes) => void;
+
+/**
+ * This function runs a step in an active span, and records its duration in the histogram of the observation.
+ * A failure sets the status ERROR, `error.type` and the exception event on the span, and `error.type` on the point.
+ * Then the error goes to the caller.
+ *
+ * @param run - The step. `note` adds attributes to the span and to the point. An attribute of many values, for example a count of tokens,
+ *   goes only to the span, through `span.setAttributes`.
+ */
+export async function observed<T>(observation: Observation, run: (note: Note, span: Span) => Promise<T>): Promise<T> {
+  const started = performance.now();
+  return trace.getTracer(LOCAL_SCOPE).startActiveSpan(observation.span, { attributes: observation.attributes }, async (span) => {
+    let point: Attributes = { ...observation.attributes };
+    const note: Note = (attributes) => {
+      span.setAttributes(attributes);
+      point = { ...point, ...attributes };
+    };
+    try {
+      return await run(note, span);
+    } catch (error) {
+      span.recordException(error instanceof Error ? error : String(error));
+      span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
+      note({ "error.type": errorTypeOf(error) });
+      throw error;
+    } finally {
+      span.end();
+      histogramOf(observation.metric).record((performance.now() - started) / 1000, point);
+    }
+  });
+}

@@ -42,6 +42,11 @@
       "types": "./dist/register.d.ts",
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
     }
   },
   "files": [
@@ -68,16 +73,27 @@
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "fast-check": "^4.10.2"
   },
   "engines": {
     "node": ">=22"
   },
   "client": {
-    "procedures": "./dist/register.js"
+    "procedures": "./dist/register.js",
+    "browser": [
+      "./browser"
+    ]
   },
   "dependencies": {
+    "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/service": "^0.13.7",
+    "@opentelemetry/api": "^1.9.0",
     "@procedures/client": "workspace:*",
     "@procedures/http": "workspace:*",
     "@procedures/json": "workspace:*",
