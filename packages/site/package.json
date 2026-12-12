@@ -24,6 +24,7 @@
     "@procedures/collections": "workspace:*",
     "@procedures/collections-graph": "workspace:*",
     "@procedures/collections-summary-tree": "workspace:*",
+    "@procedures/collections-testing": "workspace:*",
     "@procedures/compiler": "workspace:*",
     "@procedures/cue": "workspace:*",
     "@procedures/dag": "workspace:*",

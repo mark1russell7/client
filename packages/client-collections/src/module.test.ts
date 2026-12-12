@@ -1,0 +1,147 @@
+/**
+ * The tests of the procedures of `@procedures/collections`: the generated wrap of the root entry of
+ * `@mark1russell7/collections`. Each procedure gives the value of the function of the home on the
+ * same input. The property tests take their seeds from `rigor-generators`, so each run checks the same
+ * cases. The telemetry test holds the span of a call.
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import fc from "fast-check";
+import { context, SpanKind } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { seedOf } from "@mark1russell7/rigor-generators";
+import * as home from "@mark1russell7/collections";
+import { createRegistry, HandleScope, invokePath, isHandleRef, outputValue, tracingInterceptor } from "@procedures/client";
+import { collectionsManifest, collectionsModule } from "./module.js";
+
+const registry = createRegistry(collectionsModule);
+const call = async <T>(name: string, input: unknown, handles?: HandleScope): Promise<T> =>
+  (await outputValue(await invokePath(["collections", name], input, { registry, ...(handles ? { handles } : {}) }), ["collections", name])) as T;
+
+/** The number of runs of each property. */
+const RUNS = 60;
+
+/** A list of integer ranges, also empty ranges and ranges that overlap. */
+const ranges = fc.array(
+  fc.tuple(fc.integer({ min: -20, max: 40 }), fc.nat({ max: 12 })).map(([start, length]) => ({ start, end: start + length })),
+  { maxLength: 6 },
+);
+const range = fc.tuple(fc.integer({ min: -20, max: 40 }), fc.nat({ max: 20 })).map(([start, length]) => ({ start, end: start + length }));
+
+describe("@procedures/collections", () => {
+  it("gives the keys of an ordered list as the home gives them", async () => {
+    expect(await call("keyBetween", { prev: null, next: null })).toBe(home.keyBetween(null, null));
+    expect(await call("keyBetween", { prev: "a0", next: null })).toBe(home.keyBetween("a0", null));
+    expect(await call("keyBetween", { prev: "a0", next: "a1" })).toBe(home.keyBetween("a0", "a1"));
+    expect(await call("keysBetween", { prev: "a0", next: "a1", count: 3 })).toEqual(home.keysBetween("a0", "a1", 3));
+    expect(await call("compareKeys", { a: "a0", b: "a0V" })).toBe(home.compareKeys("a0", "a0V"));
+    expect(await call("isValidKey", { key: "a0" })).toBe(true);
+    expect(await call("isValidKey", { key: 7 })).toBe(false);
+  });
+
+  it("keeps the order of keys between random neighbors", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.boolean(), { minLength: 1, maxLength: 8 }), async (steps) => {
+        // Each step puts a key after the last key or before the first key
+        const keys: string[] = [];
+        for (const after of steps) {
+          const prev = after ? (keys.at(-1) ?? null) : null;
+          const next = after ? null : (keys[0] ?? null);
+          const key = await call<string>("keyBetween", { prev, next });
+          expect(key).toBe(home.keyBetween(prev, next));
+          if (after) keys.push(key);
+          else keys.unshift(key);
+        }
+        expect([...keys].sort(home.compareKeys)).toEqual(keys);
+      }),
+      { seed: seedOf("collections: keys"), numRuns: RUNS },
+    );
+  });
+
+  it("gives the same range sets as the home on random ranges", async () => {
+    await fc.assert(
+      fc.asyncProperty(ranges, ranges, range, fc.integer({ min: 1, max: 7 }), async (a, b, one, chunkSize) => {
+        const setA = home.normalizeRanges(a);
+        const setB = home.normalizeRanges(b);
+        expect(await call("normalizeRanges", { ranges: a })).toEqual(setA);
+        expect(await call("unionRanges", { a, b })).toEqual(home.unionRanges(a, b));
+        expect(await call("intersectRanges", { a, b })).toEqual(home.intersectRanges(a, b));
+        expect(await call("subtractRanges", { a, b })).toEqual(home.subtractRanges(a, b));
+        expect(await call("addRange", { set: setA, range: one })).toEqual(home.addRange(setA, one));
+        expect(await call("removeRange", { set: setA, range: one })).toEqual(home.removeRange(setA, one));
+        expect(await call("rangeLength", { set: setB })).toBe(home.rangeLength(setB));
+        expect(await call("missingRanges", { span: one, set: setB })).toEqual(home.missingRanges(one, setB));
+        expect(await call("planChunks", { span: one, chunkSize, received: setB })).toEqual(home.planChunks(one, chunkSize, setB));
+        expect(await call("isIntegerRange", { value: one })).toBe(true);
+      }),
+      { seed: seedOf("collections: ranges"), numRuns: RUNS },
+    );
+  });
+
+  it("gives the hashes and the orders of the home", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.string({ maxLength: 12 }), fc.string({ maxLength: 12 }), fc.integer(), fc.integer(), async (s, t, m, n) => {
+        expect(await call("hashString", { str: s })).toBe(home.hashString(s));
+        expect(await call("hashNumber", { num: m })).toBe(home.hashNumber(m));
+        expect(await call("stringCompare", { a: s, b: t })).toBe(home.stringCompare(s, t));
+        expect(await call("numberCompare", { a: m, b: n })).toBe(home.numberCompare(m, n));
+      }),
+      { seed: seedOf("collections: hashes and orders"), numRuns: RUNS },
+    );
+  });
+
+  it("keeps a collection as a handle in the scope of the caller, and toArray reads the handle", async () => {
+    const handles = new HandleScope();
+    const list = await call<unknown>("range", { start: 2, end: 9, step: 3 }, handles);
+    expect(isHandleRef(list)).toBe(true);
+    expect(handles.list()).toMatchObject([{ kind: "@mark1russell7/collections#ArrayList" }]);
+    expect(await call("toArray", { iterable: list }, handles)).toEqual([...home.range(2, 9, 3)]);
+  });
+
+  it("names each procedure in the namespace collections, and exempts summaryTree for the entry /summary-tree", () => {
+    expect(collectionsManifest.entry).toBe(".");
+    for (const procedure of collectionsManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["collections"]);
+    const exempt = collectionsManifest.exempt.find(({ name }) => name === "summaryTree");
+    expect(exempt?.reason).toBe("overlay");
+    expect(collectionsManifest.procedures.some(({ name }) => name === "summaryTree")).toBe(false);
+  });
+});
+
+describe("the telemetry of a call", () => {
+  /** A string of the input. The test checks that no span holds it. */
+  const SECRET = "secret-7919123";
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
+  });
+
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+    context.disable();
+  });
+
+  it("gives one server span for each call, with the RPC attributes and no value of the input", async () => {
+    const interceptors = [tracingInterceptor({ onSpan: () => undefined })];
+    const traced = async (name: string, input: unknown): Promise<unknown> => outputValue(await invokePath(["collections", name], input, { registry, interceptors }));
+    expect(await traced("hashString", { str: SECRET })).toBe(home.hashString(SECRET));
+    expect(await traced("normalizeRanges", { ranges: [{ start: 7_919_123, end: 7_919_125 }] })).toEqual([{ start: 7_919_123, end: 7_919_125 }]);
+
+    const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/client" && span.kind === SpanKind.SERVER);
+    for (const name of ["hashString", "normalizeRanges"]) {
+      const named = spans.filter((span) => span.name === `collections.${name}`);
+      expect(named).toHaveLength(1);
+      expect(named[0]?.attributes["rpc.method"]).toBe(`collections.${name}`);
+      expect(named[0]?.attributes["rpc.system.name"]).toBe("procedures");
+    }
+    for (const span of await capture.spans()) {
+      const text = JSON.stringify({ name: span.name, attributes: span.attributes, events: span.events, status: span.status });
+      expect(text).not.toContain(SECRET);
+      expect(text).not.toContain("7919123");
+    }
+  });
+});

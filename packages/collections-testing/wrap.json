@@ -1,0 +1,16 @@
+{
+  "home": "@mark1russell7/collections",
+  "entry": "./testing",
+  "namespace": [
+    "collections",
+    "testing"
+  ],
+  "manifest": "src/manifest.ts",
+  "pure": true,
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  }
+}

@@ -670,6 +670,56 @@
         "kind": "path",
         "steps": 4
       }
+    },
+    {
+      "name": "median-of-a-sample-in-any-order",
+      "description": "A metamorphic check: the median of a sample does not change when the order of the sample changes. statistics gives the two medians, and collections.testing compares them.",
+      "program": {
+        "$proc": [
+          "collections",
+          "testing",
+          "deepEqual"
+        ],
+        "input": {
+          "actual": {
+            "$proc": [
+              "statistics",
+              "median"
+            ],
+            "input": {
+              "values": [
+                3,
+                1,
+                4,
+                1,
+                5,
+                9,
+                2,
+                6
+              ]
+            }
+          },
+          "expected": {
+            "$proc": [
+              "statistics",
+              "median"
+            ],
+            "input": {
+              "values": [
+                9,
+                6,
+                5,
+                4,
+                3,
+                2,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      "result": true
     }
   ]
 }

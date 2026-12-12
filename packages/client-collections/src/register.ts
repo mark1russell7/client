@@ -1,8 +1,11 @@
 /**
- * Registration Entry Point for client-collections
- *
- * This package provides collection interfaces and storage abstractions.
- * No procedures to register - just re-exports the main module.
+ * An import of this file registers the procedures of @procedures/collections in the global registry:
+ * `import "@procedures/collections/register"`. The package root and the `./module` entry register
+ * nothing.
  */
 
-export * from "./index.js";
+import { registerCollectionsProcedures } from "./module.js";
+
+export * from "./module.js";
+
+registerCollectionsProcedures();
