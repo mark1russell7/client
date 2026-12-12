@@ -271,6 +271,81 @@
       }
     },
     {
+      "name": "adder",
+      "path": [
+        "fixture",
+        "adder"
+      ],
+      "description": "An adder from a base: the procedure takes the inputs of the two calls. The procedure calls the function that it gives with the inputs step, and gives the result.",
+      "params": [
+        "base"
+      ],
+      "secondCall": [
+        "step"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "base",
+          "step"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "adderLater",
+      "path": [
+        "fixture",
+        "adderLater"
+      ],
+      "description": "An adder from a base, later: a promise of a function. The procedure calls the function that it gives with the inputs step, and gives the result.",
+      "params": [
+        "base"
+      ],
+      "secondCall": [
+        "step"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "base",
+          "step"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "async": true,
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "anything",
       "path": [
         "fixture",
@@ -1164,6 +1239,75 @@
       }
     },
     {
+      "name": "keptLater",
+      "path": [
+        "fixture",
+        "keptLater"
+      ],
+      "description": "The count of the values that a test keeps: a test that gives a promise or a value takes a value at once.",
+      "params": [
+        "values",
+        "keep"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "keep": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: number) => boolean | Promise<boolean>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "values",
+          "keep"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "async": true,
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "keys",
       "path": [
         "fixture",
@@ -1876,6 +2020,53 @@
       }
     },
     {
+      "name": "rowsOf",
+      "path": [
+        "fixture",
+        "rowsOf"
+      ],
+      "description": "The rows of the dimensions: the output maps a type parameter, so its schema reads the constraint.",
+      "params": [
+        "dimensions"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dimensions": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "dimensions"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "generics": [
+        "D"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "scale",
       "path": [
         "fixture",
@@ -2332,6 +2523,37 @@
       }
     },
     {
+      "name": "streamOf",
+      "path": [
+        "fixture",
+        "streamOf"
+      ],
+      "description": "A stream of values from a seed: a function with no parameter. The procedure calls the function that it gives one time, and gives the result.",
+      "params": [
+        "seed"
+      ],
+      "secondCall": [],
+      "input": {
+        "type": "object",
+        "properties": {
+          "seed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "seed"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "strict",
       "path": [
         "fixture",
@@ -2607,6 +2829,11 @@
       "detail": "an object with the method deal"
     },
     {
+      "name": "deeper",
+      "reason": "output-not-json",
+      "detail": "the result of the function that it gives: (more: number) => number"
+    },
+    {
       "name": "die",
       "reason": "input-not-json",
       "detail": "clock: Date"
@@ -2682,9 +2909,19 @@
       "detail": "2 signatures"
     },
     {
+      "name": "shadow",
+      "reason": "output-not-json",
+      "detail": "the function that it gives: the parameter value, which has the name of a parameter of the function"
+    },
+    {
       "name": "sourceOf",
       "reason": "output-not-json",
       "detail": "values: Iterable"
+    },
+    {
+      "name": "spreader",
+      "reason": "output-not-json",
+      "detail": "the function that it gives: the rest parameter steps"
     },
     {
       "name": "twice",

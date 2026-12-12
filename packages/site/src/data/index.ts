@@ -2,13 +2,14 @@
  * The data of the site. `scripts/gen-data.ts` generates it from the workspace before each build.
  *
  * Only the pages that show procedures or packages load this module: the catalog grows with each
- * library that becomes procedures (direction 40). The main bundle has the facts of the build in
- * `site.ts`. This module has the procedures without their input and output schemas. The page of a
- * procedure loads the schemas of its package (refer to `schemas.ts`).
+ * library that becomes procedures (direction 40). The page of the catalog and the page of a
+ * procedure do not load it: they load the procedures of each package on demand (`summaries.ts`).
+ * The main bundle has the facts of the build in `site.ts`. This module has the procedures without
+ * their input and output schemas. The page of a procedure loads the schemas of its package (refer
+ * to `schemas.ts`).
  */
 
 import catalogJson from "./generated/catalog.js";
-import packagesJson from "./generated/packages.js";
 
 /** An input field of a core procedure, read from its TypeScript input type. */
 export interface Field {
@@ -23,6 +24,10 @@ export interface ProcedureSummary {
   path: string[];
   /** The folder of the package that defines the procedure. */
   package: string;
+  /**
+   * The start of the description, at most 120 characters. The schemas of the package have the full
+   * description (refer to `loadProcedure` in `schemas.ts`).
+   */
   description: string;
   tags: string[];
   /** The procedure is in the registry by default (the servers can call it). */
@@ -86,7 +91,8 @@ const catalog = catalogJson as unknown as Catalog;
 
 /** The procedures without their schemas, sorted by key. */
 export const procedures: ProcedureSummary[] = catalog.procedures;
-export const packages: PackageInfo[] = packagesJson as unknown as PackageInfo[];
+// The page of the catalog imports the packages from their own module, not with the whole catalog
+export { packages } from "./packages";
 export const mcpTools: string[] = catalog.mcpTools;
 
 const byKey = new Map(procedures.map((procedure) => [procedure.key, procedure]));

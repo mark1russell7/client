@@ -29,11 +29,12 @@ import { readCoreFields } from "./core-fields.ts";
 import { readStatusData } from "./status-data.ts";
 import { readStatusBoard, type StatusBoardData } from "@mark1russell7/site-pages";
 import { readReleases, splitReleases, type RepositoryReleases } from "./releases-data.ts";
-import { docModuleName, readDocs, type DocsData } from "./docs-data.ts";
+import { clip, docModuleName, readDocs, type DocsData } from "./docs-data.ts";
 import { fillMeasured, joinStamps, readMeasured, stampOfPage, type MeasuredStampRun } from "./measured.ts";
 import { countTests, npmVersion } from "./site-metrics.ts";
 import type { JsonSchema, LoadFailure, PackageInfo, ProcedureInfo, StatusData } from "../src/data/index.ts";
 import { hostOf, manifestProblems, repositoryManifest } from "../src/lib/procedures-manifest.ts";
+import { countCatalog } from "../src/lib/catalog.ts";
 
 /** The fields of a `package.json` that this script reads. */
 interface Manifest {
@@ -358,9 +359,36 @@ const metrics = { tests: tests.tests, testFiles: tests.files, npm, release: newe
 // The catalog has the procedures without their schemas. The schemas were 57 kB of gzip in each
 // page. Now each package has a module of its schemas, and the page of a procedure loads only the
 // module of its package (src/data/schemas.ts).
-const summaries = procedures.map(({ input: _input, output: _output, ...summary }) => summary);
+//
+// The catalog also has only the start of each description, at most SUMMARY_LIMIT characters. The
+// catalog grows with each wrapped library, and the full descriptions of the generated wraps were
+// half of its bytes. The page of a procedure loads the full description with the schemas.
+const SUMMARY_LIMIT = 120;
+const summaries = procedures.map(({ input: _input, output: _output, ...summary }) => ({ ...summary, description: clip(summary.description, SUMMARY_LIMIT) }));
 const tools = [...mcpTools].sort();
 write("catalog", { procedures: summaries, mcpTools: tools });
+/** This function writes one module for each package into a folder of the data. It deletes the old modules first. */
+const writeByPackage = (folder: string, byPackage: ReadonlyMap<string, readonly unknown[]>): void => {
+  rmSync(join(OUT, folder), { recursive: true, force: true });
+  mkdirSync(join(OUT, folder), { recursive: true });
+  for (const [dir, entries] of byPackage) {
+    writeFileSync(join(OUT, folder, `${dir}.js`), `export default ${JSON.stringify(entries)};\n`);
+    writeFileSync(join(OUT, folder, `${dir}.d.ts`), "declare const data: unknown;\nexport default data;\n");
+  }
+};
+// The page of the catalog loads no procedure at first. It has the count of the procedures of each
+// package and namespace, and it loads the procedures of a package only when it shows them
+// (src/data/summaries.ts). The page of a procedure loads only the packages of its namespace.
+// Before, the page of the catalog loaded the whole catalog, and it grew with each wrapped library:
+// with 712 procedures, it went over its budget of 256 kB of gzip.
+write("catalog-counts", countCatalog(summaries));
+const summariesByPackage = new Map<string, typeof summaries>();
+for (const summary of summaries) {
+  const list = summariesByPackage.get(summary.package) ?? [];
+  list.push(summary);
+  summariesByPackage.set(summary.package, list);
+}
+writeByPackage("summaries", summariesByPackage);
 // Each page loads site.js, and only the pages that show procedures or packages load the catalog.
 // The catalog grows with each library that becomes procedures (direction 40). site.js has the
 // facts of the build, the counts and the examples of the home page (src/data/site.ts).
@@ -380,18 +408,14 @@ write("site", {
     mcp: ["docker.ps", "cue.validate"].find((key) => mcpTools.has(key)) ?? tools[0] ?? "",
   },
 });
-const schemasByPackage = new Map<string, { key: string; input: JsonSchema; output: JsonSchema }[]>();
-for (const { key, package: dir, input, output } of procedures) {
+const schemasByPackage = new Map<string, { key: string; input: JsonSchema; output: JsonSchema; description?: string }[]>();
+for (const { key, package: dir, input, output, description } of procedures) {
   const entries = schemasByPackage.get(dir) ?? [];
-  entries.push({ key, input, output });
+  // The full description, only when the catalog has a shorter one
+  entries.push(clip(description, SUMMARY_LIMIT) === description ? { key, input, output } : { key, input, output, description });
   schemasByPackage.set(dir, entries);
 }
-rmSync(join(OUT, "schemas"), { recursive: true, force: true });
-mkdirSync(join(OUT, "schemas"), { recursive: true });
-for (const [dir, entries] of schemasByPackage) {
-  writeFileSync(join(OUT, "schemas", `${dir}.js`), `export default ${JSON.stringify(entries)};\n`);
-  writeFileSync(join(OUT, "schemas", `${dir}.d.ts`), "declare const data: unknown;\nexport default data;\n");
-}
+writeByPackage("schemas", schemasByPackage);
 write("status", status);
 write("status-board", board);
 // The index and the changes of the newest version load with the releases page, the other changes on demand

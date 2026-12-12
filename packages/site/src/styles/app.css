@@ -1460,6 +1460,43 @@ button.pkg-bar.selected {
   font-family: var(--font-mono);
 }
 
+/* The head of a namespace opens and closes its list of procedures */
+.proc-group-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The arrow is decoration: the empty alternative text keeps it out of the name of the button */
+.proc-group-toggle::before {
+  content: "▸";
+  content: "▸" / "";
+  color: var(--color-ink-muted);
+}
+
+.proc-group-toggle[aria-expanded="true"]::before {
+  content: "▾";
+  content: "▾" / "";
+}
+
+.proc-group-toggle:hover .proc-group-name {
+  text-decoration: underline;
+}
+
+.proc-group-toggle .small {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
 .proc-row {
   display: grid;
   grid-template-columns: minmax(10em, max-content) minmax(0, 1fr) max-content;

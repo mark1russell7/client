@@ -70,19 +70,36 @@ describe("@procedures/optional-read", () => {
     );
   });
 
-  it("names each function with no procedure and its reason", () => {
-    expect(optionalReadManifest.exempt.map((exemption) => [exemption.name, exemption.reason])).toEqual([
-      ["decodeArray", "output-not-json"],
-      ["decodeFields", "output-not-json"],
-      ["decodeOneOf", "output-not-json"],
-      ["decodeOptional", "output-not-json"],
-      ["decoderOf", "output-not-json"],
-    ]);
+  it("calls the decoder that a function makes, with the inputs of the two calls", async () => {
+    const text = { $proc: ["optional", "read", "decodeText"], input: { value: { $ref: "value" } }, $when: "$never" };
+    const reader = { $proc: ["optional", "read", "readText"], input: { value: { $ref: "value" } }, $when: "$never" };
+    for (const value of [[" a ", "b"], [" a ", 7], "a"]) {
+      expect(await call("decodeArray", { item: text, value })).toEqual(asJson(home.decodeArray(home.decodeText)(value)));
+    }
+    for (const value of [null, " a ", 7]) {
+      expect(await call("decodeOptional", { decoder: text, value })).toEqual(asJson(home.decodeOptional(home.decodeText)(value)));
+      expect(await call("decoderOf", { reader, expected: "text", value })).toEqual(asJson(home.decoderOf(home.readText, "text")(value)));
+    }
+    for (const value of ["red", "blue", 7]) {
+      expect(await call("decodeOneOf", { values: ["red", "green"], expected: "color", value })).toEqual(
+        asJson(home.decodeOneOf(["red", "green"], "color")(value)),
+      );
+    }
+    for (const value of [{ id: " a1 ", size: 3 }, { id: 7 }, "a"]) {
+      expect(await call("decodeFields", { shape: { id: text }, value })).toEqual(asJson(home.decodeFields({ id: home.decodeText })(value)));
+      expect(await call("decodeFields", { shape: { id: text }, options: { unknown: "refuse" }, value })).toEqual(
+        asJson(home.decodeFields({ id: home.decodeText }, { unknown: "refuse" })(value)),
+      );
+    }
   });
 
-  it("has a procedure with no effect for each other function of the entry", () => {
+  it("has no function with no procedure", () => {
+    expect(optionalReadManifest.exempt).toEqual([]);
+  });
+
+  it("has a procedure with no effect for each function of the entry", () => {
     expect(optionalReadManifest.entry).toBe("./read");
-    expect(optionalReadManifest.procedures).toHaveLength(25);
+    expect(optionalReadManifest.procedures).toHaveLength(30);
     for (const procedure of optionalReadManifest.procedures) {
       expect(procedure.path.slice(0, 2)).toEqual(["optional", "read"]);
       expect(procedure.effects).toEqual({ reads: [], writes: [] });

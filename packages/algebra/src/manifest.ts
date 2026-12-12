@@ -3089,6 +3089,148 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "overValues",
+      "path": [
+        "algebra",
+        "overValues"
+      ],
+      "description": "This function gives the values of a machine for the machine that it operates on. These are the knobs that it sets, evaluated over its own knobs, and the other knobs of the lower machine. The keepAlive of ioredis at 5000 ms is the keepidle of the kernel at 5 s. The procedure calls the function that it gives with the inputs name, and gives the result.",
+      "params": [
+        "upper",
+        "upperValues",
+        "lowerValues"
+      ],
+      "secondCall": [
+        "name"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "upper": {
+            "$ref": "#/$defs/Machine"
+          },
+          "upperValues": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function KnobValues. It reads each parameter as {\"$ref\": \"<name>\"}: name.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "name"
+              ],
+              "inputs": [
+                {
+                  "type": "string"
+                }
+              ],
+              "output": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Quantity"
+                  },
+                  {
+                    "$ref": "#/$defs/Unbounded"
+                  },
+                  {
+                    "$ref": "#/$defs/Unknown"
+                  }
+                ]
+              },
+              "undefinedForNull": true
+            }
+          },
+          "lowerValues": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function KnobValues. It reads each parameter as {\"$ref\": \"<name>\"}: name.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "name"
+              ],
+              "inputs": [
+                {
+                  "type": "string"
+                }
+              ],
+              "output": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Quantity"
+                  },
+                  {
+                    "$ref": "#/$defs/Unbounded"
+                  },
+                  {
+                    "$ref": "#/$defs/Unknown"
+                  }
+                ]
+              },
+              "undefinedForNull": true
+            }
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "upper",
+          "upperValues",
+          "lowerValues",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Quantity"
+          },
+          {
+            "$ref": "#/$defs/Unbounded"
+          },
+          {
+            "$ref": "#/$defs/Unknown"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "parseExpr",
       "path": [
         "algebra",
@@ -4191,11 +4333,6 @@ export const manifest: ExportsManifest = {
     }
   ],
   "exempt": [
-    {
-      "name": "overValues",
-      "reason": "output-not-json",
-      "detail": "KnobValues"
-    },
     {
       "name": "runMachine",
       "reason": "input-not-json",

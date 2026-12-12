@@ -58,6 +58,18 @@ export const manifest: ExportsManifest = {
         "error"
       ]
     },
+    "FieldsOptions": {
+      "type": "object",
+      "properties": {
+        "unknown": {
+          "enum": [
+            "ignore",
+            "refuse"
+          ],
+          "description": "The action for an own field that `shape` does not name. With `\"ignore\"`, the default, the decoder drops the field. With `\"refuse\"`, the field gives an error, so a misspelled key of a file does not go unseen."
+        }
+      }
+    },
     "Ok_Readonly_Record_string_unknown": {
       "type": "object",
       "properties": {
@@ -73,6 +85,72 @@ export const manifest: ExportsManifest = {
       "required": [
         "tag",
         "value"
+      ]
+    },
+    "Ok_T": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {}
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_T_2": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_T_3": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {}
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_T_4": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {}
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_T_undefined": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {}
+      },
+      "required": [
+        "tag"
       ]
     },
     "Ok_boolean": {
@@ -105,6 +183,39 @@ export const manifest: ExportsManifest = {
         "value"
       ]
     },
+    "Ok_readonly_K_in_keyof_S_Decoded_S_K": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_readonly_T": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
     "Ok_string": {
       "type": "object",
       "properties": {
@@ -120,6 +231,19 @@ export const manifest: ExportsManifest = {
         "value"
       ]
     },
+    "Ok_unknown": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {}
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
     "Result_Readonly_Record_string_unknown_DecodeError": {
       "anyOf": [
         {
@@ -127,6 +251,56 @@ export const manifest: ExportsManifest = {
         },
         {
           "$ref": "#/$defs/Ok_Readonly_Record_string_unknown"
+        }
+      ]
+    },
+    "Result_T_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T"
+        }
+      ]
+    },
+    "Result_T_DecodeError_2": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T_2"
+        }
+      ]
+    },
+    "Result_T_DecodeError_3": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T_3"
+        }
+      ]
+    },
+    "Result_T_DecodeError_4": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T_4"
+        }
+      ]
+    },
+    "Result_T_undefined_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T_undefined"
         }
       ]
     },
@@ -150,6 +324,26 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "Result_readonly_K_in_keyof_S_Decoded_S_K_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_readonly_K_in_keyof_S_Decoded_S_K"
+        }
+      ]
+    },
+    "Result_readonly_T_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_readonly_T"
+        }
+      ]
+    },
     "Result_string_DecodeError": {
       "anyOf": [
         {
@@ -157,6 +351,16 @@ export const manifest: ExportsManifest = {
         },
         {
           "$ref": "#/$defs/Ok_string"
+        }
+      ]
+    },
+    "Result_unknown_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_unknown"
         }
       ]
     },
@@ -295,6 +499,73 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "decodeArray",
+      "path": [
+        "optional",
+        "read",
+        "decodeArray"
+      ],
+      "description": "This function makes a decoder of an array. Each item goes to `item`. The first bad item gives the error, with its index in the path. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "item"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function Decoder<T>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "$ref": "#/$defs/Result_T_DecodeError"
+              }
+            }
+          },
+          "value": {}
+        },
+        "required": [
+          "item",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_readonly_T_DecodeError"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "decodeBoolean",
       "path": [
         "optional",
@@ -318,6 +589,81 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Result_boolean_DecodeError"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodeFields",
+      "path": [
+        "optional",
+        "read",
+        "decodeFields"
+      ],
+      "description": "This function makes a decoder of a record. Each key of `shape` reads its own field with its decoder, in the order of the keys of `shape`. The first bad field gives the error, with its key in the path. The decoder ignores the other fields. With the option `unknown: \"refuse\"`, the first other own field gives an error after the fields of `shape`. The expected value of that error names the keys of `shape`. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "shape",
+        "options"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "object",
+              "description": "One call of a pure procedure, as data, for the function Decoder<unknown>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+              "required": [
+                "$proc"
+              ],
+              "properties": {
+                "$proc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "input": {},
+                "$when": {
+                  "const": "$never"
+                }
+              },
+              "x-procedures-program": {
+                "params": [
+                  "value"
+                ],
+                "inputs": [
+                  {}
+                ],
+                "output": {
+                  "$ref": "#/$defs/Result_unknown_DecodeError"
+                }
+              }
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/FieldsOptions"
+          },
+          "value": {}
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_readonly_K_in_keyof_S_Decoded_S_K_DecodeError"
+      },
+      "generics": [
+        "S"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -376,6 +722,120 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Result_number_DecodeError"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodeOneOf",
+      "path": [
+        "optional",
+        "read",
+        "decodeOneOf"
+      ],
+      "description": "This function makes a decoder of a text that is one of `values`, for example the ids of a table. The comparison is exact: it does not trim the text and it does not change the case. Another value gives an error with the name `expected`. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "values",
+        "expected"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expected": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "required": [
+          "values",
+          "expected",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_DecodeError_2"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodeOptional",
+      "path": [
+        "optional",
+        "read",
+        "decodeOptional"
+      ],
+      "description": "This function makes a decoder that gives `undefined` for an absent value: `undefined` or `null`. Other values go to `decoder`. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "decoder"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "decoder": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function Decoder<T>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "$ref": "#/$defs/Result_T_DecodeError_3"
+              }
+            }
+          },
+          "value": {}
+        },
+        "required": [
+          "decoder",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_undefined_DecodeError"
+      },
+      "generics": [
+        "T"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -463,6 +923,77 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Result_number_DecodeError"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decoderOf",
+      "path": [
+        "optional",
+        "read",
+        "decoderOf"
+      ],
+      "description": "This function makes a decoder from a reader. A value that the reader does not read gives an error with the name `expected`. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "reader",
+        "expected"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "reader": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function Reader<T>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {},
+              "undefinedForNull": true
+            }
+          },
+          "expected": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "required": [
+          "reader",
+          "expected",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_DecodeError_4"
+      },
+      "generics": [
+        "T"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1126,33 +1657,7 @@ export const manifest: ExportsManifest = {
       }
     }
   ],
-  "exempt": [
-    {
-      "name": "decodeArray",
-      "reason": "output-not-json",
-      "detail": "Decoder<readonly T[]>"
-    },
-    {
-      "name": "decodeFields",
-      "reason": "output-not-json",
-      "detail": "Decoder<{ readonly [K in keyof S]: Decoded<S[K]>; }>"
-    },
-    {
-      "name": "decodeOneOf",
-      "reason": "output-not-json",
-      "detail": "Decoder<T>"
-    },
-    {
-      "name": "decodeOptional",
-      "reason": "output-not-json",
-      "detail": "Decoder<T | undefined>"
-    },
-    {
-      "name": "decoderOf",
-      "reason": "output-not-json",
-      "detail": "Decoder<T>"
-    }
-  ],
+  "exempt": [],
   "others": {
     "classes": [],
     "values": 0,

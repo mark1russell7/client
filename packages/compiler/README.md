@@ -240,7 +240,8 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - The description comes from the first paragraph of the doc comment. The description of a parameter or a property comes from its own doc comment.
 - An output of `undefined` or `void` is `null`, as in JSON. For a function that gives a promise, the output is the value of the promise.
 - A call in process gives the output that a call over HTTP gives. An `undefined` item of an array becomes `null`, and a property with an `undefined` value is absent.
-- A type parameter is any JSON value, or the schema of its constraint.
+- A type parameter is any JSON value, or the schema of its constraint. A type that a type parameter decides, for example `D[K][number]` or a conditional type, has the schema of its constraint. With no constraint, it fails closed.
+- A function that gives a function has one procedure for the two calls. The input has the parameters of the two functions, and the output is the result of the second call. The field `secondCall` of the procedure names the parameters of the second function. The second function must have no rest parameter and no parameter with the name of a parameter of the first function. Its result must not be a function. Else the function gets the reason `output-not-json`.
 - The type `{}` is each JSON value but `null`, as in TypeScript. So `NonNullable<T>`, which is `T & {}`, is the schema of `T` without `null`.
 - The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
 - The overlay is the data that the types cannot tell. It has the effects of the package and of single functions. It also names the functions with no procedure, each with its reason.
@@ -250,9 +251,9 @@ Each other function gets an exemption with its reason and the part of the signat
 
 | Reason | The cause | The plan |
 |---|---|---|
-| `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, a promise, no value or a type that is not JSON. | No change. |
+| `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, only a promise, no value or a type that is not JSON. | No change. |
 | `input-not-json` | An input is not JSON and has no codec: a `Date`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, or a type that does not resolve. | No change. |
-| `output-not-json` | The output is not JSON, for example an `Iterable` or a class instance inside an object. | The handle of an instance inside an object. |
+| `output-not-json` | The output is not JSON, for example an `Iterable`, an object with methods or a class instance inside an object. A function that gives a function that the procedure cannot call also gets this reason. | The handle of an instance inside an object. |
 | `overload` | The function has more than one signature. | One procedure for each signature. |
 | `overlay` | The overlay exempts the function. | No change. |
 | `unresolved` | A re-export does not resolve, for example because its module is not installed. | Install the module. |
@@ -284,6 +285,7 @@ A function parameter, for example the statistic of a bootstrap, gets a sub-progr
 - An array of calls is a chain, so a sub-program refuses it. Only the root call has a `$when`.
 - A function that a sub-program cannot give stays exempt with the reason `function-parameter`. A function in an output gives the reason `output-not-json`.
 - A sub-program gives JSON. So a function whose result is a function stays exempt with the reason `function-parameter`.
+- A function whose result is a promise or a value, for example `boolean | Promise<boolean>`, gets a sub-program that gives the value at once. A function whose result is only a promise stays exempt.
 
 Thus a sub-program changes nothing, and it gives the same value for the same input.
 

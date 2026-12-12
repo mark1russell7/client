@@ -1,6 +1,6 @@
 {
   "@mark1russell7/algebra": {
-    "procedures": 44,
+    "procedures": 45,
     "functions": 46
   },
   "@mark1russell7/collections/dag": {
@@ -8,7 +8,7 @@
     "functions": 11
   },
   "@mark1russell7/geo": {
-    "procedures": 75,
+    "procedures": 77,
     "functions": 83
   },
   "@mark1russell7/optional": {
@@ -16,7 +16,7 @@
     "functions": 23
   },
   "@mark1russell7/optional/read": {
-    "procedures": 25,
+    "procedures": 30,
     "functions": 30
   },
   "@mark1russell7/predicates": {
@@ -32,7 +32,7 @@
     "functions": 24
   },
   "@mark1russell7/rigor-generators": {
-    "procedures": 23,
+    "procedures": 28,
     "functions": 31
   },
   "@mark1russell7/rigor-statistics": {

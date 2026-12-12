@@ -37,6 +37,7 @@ The website of the client ecosystem. GitHub Pages serves it at <https://mark1rus
 - The catalog grows with each library that becomes procedures. Thus only the pages that show procedures or packages load it (`src/data/index.ts`).
 - The build stops when a chunk that each page loads holds the catalog (`src/build-time/start-chunks-plugin.ts`).
 - The catalog has the procedures without their schemas. The page of a procedure loads the schemas of its package only (`src/data/schemas.ts`).
+- The page of the catalog does not load the catalog. It shows the count of the procedures of each namespace, and it loads the procedures of a package only when it shows them (`src/data/summaries.ts`). A search loads all the packages. The page of a procedure loads only the packages of its namespace.
 - The site depends on each package that registers procedures, so `pnpm -r build` builds them first. The script stops with an error when a package is not built or does not load. `SITE_ALLOW_LOAD_FAILURES=1` lets a local build continue, and the footer then names the packages that did not load.
 - `scripts/core-fields.ts` reads the input fields of the core procedures from their TypeScript source. Their runtime schemas do not list fields.
 - The Composer imports `@procedures/client/browser`. That entry point has no Node server code.

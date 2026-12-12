@@ -251,15 +251,98 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   function procedureOf(name: string, symbol: TS.Symbol, signature: TS.Signature): ExportProcedure | ExportExemption {
     const generics = (signature.getTypeParameters() ?? []).map((parameter) => parameter.symbol.name);
     const params: string[] = [];
+    const secondCall: string[] = [];
     const properties: Record<string, ExportsJsonSchema> = {};
     const required: string[] = [];
     let rest: string | undefined;
-    for (const [index, parameter] of signature.getParameters().entries()) {
+    const problem = addParameters(signature, params, false);
+    if (problem !== undefined) return problem;
+
+    let returnType = signature.getReturnType();
+    let isAsync = false;
+    const awaited = promisedType(returnType);
+    if (awaited) {
+      returnType = awaited;
+      isAsync = true;
+    }
+    // A function that gives a function: the procedure takes the inputs of the two calls, and it gives
+    // the result of the second call (d40-unwrapped-kind-function-output)
+    const given = givenSignature(returnType);
+    if (given !== undefined) {
+      const secondProblem = addParameters(given, secondCall, true);
+      if (secondProblem !== undefined) return secondProblem;
+      returnType = given.getReturnType();
+      const secondAwaited = promisedType(returnType);
+      if (secondAwaited) {
+        returnType = secondAwaited;
+        isAsync = true;
+      }
+    }
+    let output: ExportsJsonSchema;
+    try {
+      output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
+    } catch (error) {
+      if (!(error instanceof NotJson)) throw error;
+      // An instance of a class is a handle in the scope of the caller (d40-handles)
+      const handle = handleSchemaOf(returnType, true);
+      if (handle === undefined) return { name, reason: "output-not-json", detail: secondDetail(given, error.detail()) };
+      output = handle;
+    }
+    // A named type serves inputs and outputs, so a function in it can reach an output as a sub-program
+    const programAt = programPath(output);
+    if (programAt !== undefined) return { name, reason: "output-not-json", detail: secondDetail(given, programAt ? `${programAt}: a function` : "a function") };
+    // In the same way, an Iterable in a named type can reach an output
+    const iterableAt = iterablePath(output);
+    if (iterableAt !== undefined) return { name, reason: "output-not-json", detail: secondDetail(given, iterableAt ? `${iterableAt}: Iterable` : "Iterable") };
+
+    const own = firstParagraph(text(symbol.getDocumentationComment(checker)));
+    const second =
+      given === undefined
+        ? ""
+        : secondCall.length
+          ? `The procedure calls the function that it gives with the inputs ${secondCall.join(", ")}, and gives the result.`
+          : "The procedure calls the function that it gives one time, and gives the result.";
+    const description = [own, second].filter((part) => part !== "").join(" ");
+    return {
+      name,
+      path: [...options.namespace, name],
+      ...(description ? { description } : {}),
+      params,
+      ...(rest !== undefined ? { rest } : {}),
+      ...(given !== undefined ? { secondCall } : {}),
+      input: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
+      output,
+      ...(isAsync ? { async: true as const } : {}),
+      ...(generics.length ? { generics } : {}),
+    };
+
+    /**
+     * This function adds the inputs of the parameters of a signature, and `into` gets their names in
+     * order. For the function that the function gives (`second`), a rest parameter and a name that
+     * the input already has are problems. The result is the exemption of a problem, or undefined.
+     */
+    function addParameters(of: TS.Signature, into: string[], second: boolean): ExportExemption | undefined {
+      for (const [index, parameter] of of.getParameters().entries()) {
+        const exemption = addParameter(parameter, index, into, second);
+        if (exemption !== undefined) {
+          return second ? { name, reason: "output-not-json", detail: `the function that it gives: ${exemption.detail}` } : exemption;
+        }
+      }
+      return undefined;
+    }
+
+    function addParameter(parameter: TS.Symbol, index: number, into: string[], second: boolean): ExportExemption | undefined {
       const parameterDeclaration = parameter.valueDeclaration;
       if (!parameterDeclaration || !ts.isParameter(parameterDeclaration)) {
         return { name, reason: "input-not-json", detail: `the parameter ${parameter.name} has no declaration` };
       }
       const parameterName = ts.isIdentifier(parameterDeclaration.name) ? parameterDeclaration.name.text : `arg${index}`;
+      if (second && parameterDeclaration.dotDotDotToken) {
+        return { name, reason: "output-not-json", detail: `the rest parameter ${parameterName}` };
+      }
+      if (second && Object.hasOwn(properties, parameterName)) {
+        return { name, reason: "output-not-json", detail: `the parameter ${parameterName}, which has the name of a parameter of the function` };
+      }
       const parameterType = checker.getTypeOfSymbolAtLocation(parameter, parameterDeclaration);
       let schema: ExportsJsonSchema;
       try {
@@ -290,47 +373,27 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const description = own && generated ? `${own} ${String(schema["description"])}` : own;
       properties[parameterName] = description ? { ...schema, description } : schema;
       if (parameterDeclaration.dotDotDotToken) rest = parameterName;
-      else params.push(parameterName);
+      else into.push(parameterName);
       const optional = checker.isOptionalParameter(parameterDeclaration) || parameterDeclaration.dotDotDotToken !== undefined;
       if (!optional) required.push(parameterName);
+      return undefined;
     }
+  }
 
-    let returnType = signature.getReturnType();
-    let isAsync = false;
-    const awaited = promisedType(returnType);
-    if (awaited) {
-      returnType = awaited;
-      isAsync = true;
-    }
-    let output: ExportsJsonSchema;
-    try {
-      output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
-    } catch (error) {
-      if (!(error instanceof NotJson)) throw error;
-      // An instance of a class is a handle in the scope of the caller (d40-handles)
-      const handle = handleSchemaOf(returnType, true);
-      if (handle === undefined) return { name, reason: "output-not-json", detail: error.detail() };
-      output = handle;
-    }
-    // A named type serves inputs and outputs, so a function in it can reach an output as a sub-program
-    const programAt = programPath(output);
-    if (programAt !== undefined) return { name, reason: "output-not-json", detail: programAt ? `${programAt}: a function` : "a function" };
-    // In the same way, an Iterable in a named type can reach an output
-    const iterableAt = iterablePath(output);
-    if (iterableAt !== undefined) return { name, reason: "output-not-json", detail: iterableAt ? `${iterableAt}: Iterable` : "Iterable" };
+  /**
+   * The one signature of a function that a function gives, or undefined for another type. The given
+   * function has one signature with no type parameter, and no construct signature and no property.
+   */
+  function givenSignature(type: TS.Type): TS.Signature | undefined {
+    if (!(type.flags & ts.TypeFlags.Object)) return undefined;
+    const signatures = type.getCallSignatures();
+    if (signatures.length !== 1 || type.getConstructSignatures().length > 0 || checker.getPropertiesOfType(type).length > 0) return undefined;
+    return signatures[0]!.getTypeParameters()?.length ? undefined : signatures[0];
+  }
 
-    const description = firstParagraph(text(symbol.getDocumentationComment(checker)));
-    return {
-      name,
-      path: [...options.namespace, name],
-      ...(description ? { description } : {}),
-      params,
-      ...(rest !== undefined ? { rest } : {}),
-      input: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
-      output,
-      ...(isAsync ? { async: true as const } : {}),
-      ...(generics.length ? { generics } : {}),
-    };
+  /** The detail of an output exemption: for a given function, the detail of its result. */
+  function secondDetail(given: TS.Signature | undefined, detail: string): string {
+    return given === undefined ? detail : `the result of the function that it gives: ${detail}`;
   }
 
   function promisedType(type: TS.Type): TS.Type | undefined {
@@ -605,6 +668,14 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const constraint = checker.getBaseConstraintOfType(type);
       return constraint && constraint !== type && !(constraint.flags & ts.TypeFlags.Unknown) ? schemaOf(constraint, output) : {};
     }
+    // A type that a type parameter decides, for example D[K][number] or a conditional type, reads its
+    // constraint, as a type parameter does: its value is a value of the constraint. With no
+    // constraint, it fails closed (d40-unwrapped-kind-generic-output)
+    if (flags & (ts.TypeFlags.IndexedAccess | ts.TypeFlags.Conditional | ts.TypeFlags.Substitution)) {
+      const constraint = checker.getBaseConstraintOfType(type);
+      if (constraint === undefined || constraint === type) throw new NotJson(checker.typeToString(type), false);
+      return constraint.flags & ts.TypeFlags.Unknown ? {} : schemaOf(constraint, output);
+    }
     if (type.isUnion()) return unionSchema(type, output);
     if (flags & ts.TypeFlags.NonPrimitive) return { type: "object" };
     if (type.isIntersection()) {
@@ -795,17 +866,23 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         inputs.push(input);
       }
       const result = signature.getReturnType();
-      if (promisedType(result) || result.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) throw new NotJson(what, true);
+      // A result that can be a promise or a value, for example boolean | Promise<boolean>, takes a
+      // value at once: the sub-program gives a member that is not a promise. A result that is only
+      // a promise needs a value later, so a sub-program cannot give it
+      const members = result.isUnion() ? result.types : [result];
+      const values = members.filter((member) => promisedType(member) === undefined);
+      const nothing = (member: TS.Type): boolean => (member.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) !== 0;
+      if (values.length === 0 || values.every(nothing)) throw new NotJson(what, true);
       // The function gives this value to the package, as an input does
-      const resultSchema = schemaOf(result, false);
+      const resultSchema = values.length === members.length ? schemaOf(result, false) : membersSchema(values, false);
       // A sub-program gives JSON, so it cannot give a function to the package
       if (programPath(resultSchema) !== undefined) throw new NotJson(what, true);
-      const hasNull = result.isUnion() && result.types.some((member) => (member.flags & ts.TypeFlags.Null) !== 0);
+      const hasNull = values.some((member) => (member.flags & ts.TypeFlags.Null) !== 0);
       const program: ExportsProgram = {
         params,
         inputs,
         output: resultSchema,
-        ...(hasUndefinedMember(result) && !hasNull ? { undefinedForNull: true as const } : {}),
+        ...(values.some(nothing) && !hasNull ? { undefinedForNull: true as const } : {}),
       };
       const reads = params.length ? ` It reads each parameter as {"$ref": "<name>"}: ${params.join(", ")}.` : "";
       return {
@@ -970,7 +1047,7 @@ const PRIMITIVES: readonly TS.TypeFlags[] = [
  */
 function checkRootInputs(name: string, rules: FsRootRules, procedure: ExportProcedure): void {
   const named = [...(rules.cwd !== undefined ? [rules.cwd] : []), ...(rules.paths ?? []), ...(rules.names ?? []), ...(rules.required ?? [])];
-  const unknown = named.filter((input) => !procedure.params.includes(input) && procedure.rest !== input);
+  const unknown = named.filter((input) => !procedure.params.includes(input) && procedure.rest !== input && !(procedure.secondCall ?? []).includes(input));
   if (unknown.length > 0) {
     throw new Error(`The root rules of ${name} name the inputs ${unknown.join(", ")}, but the function has no parameters with these names`);
   }

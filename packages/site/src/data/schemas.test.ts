@@ -26,6 +26,19 @@ describe("the procedure schemas", () => {
     }
   });
 
+  it("hold the start of each description, and the page of a procedure loads all of it", async () => {
+    let shortened = 0;
+    for (const procedure of procedures) {
+      expect(procedure.description.length, procedure.key).toBeLessThanOrEqual(120);
+      const loaded = await loadProcedure(procedure.key);
+      const full = (loaded?.description ?? "").replace(/\s+/g, " ").trim();
+      expect(full.startsWith(procedure.description.replace(/…$/, "")), procedure.key).toBe(true);
+      if (full !== procedure.description) shortened++;
+    }
+    // The generated wraps have long descriptions, so the catalog shortens some of them
+    expect(shortened, "the procedures with a shortened description").toBeGreaterThan(0);
+  });
+
   it("give undefined for a key that no procedure has", async () => {
     expect(await loadProcedure("no.such.procedure")).toBeUndefined();
   });

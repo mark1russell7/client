@@ -130,8 +130,11 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   let bound = eager;
   // The decoded form of each codec of the input, for example a bigint for its decimal string
   const decode = codecDecoder(procedure.input, defs);
-  const callWith = (functions: Bound, record: Record<string, unknown>): unknown =>
-    functions.fn(...argumentsOf(procedure, decode === undefined ? record : (decode(record) as Record<string, unknown>), functions.makers));
+  const callWith = (functions: Bound, record: Record<string, unknown>): unknown => {
+    const decoded = decode === undefined ? record : (decode(record) as Record<string, unknown>);
+    const made = functions.fn(...argumentsOf(procedure, decoded, functions.makers));
+    return procedure.secondCall === undefined ? made : secondCallOf(procedure, made, decoded, functions.makers);
+  };
   const call = async (record: Record<string, unknown>): Promise<unknown> => {
     bound ??= bind(await (source as () => Promise<ExportsFunctions>)());
     return callWith(bound, record);
@@ -195,10 +198,13 @@ function usesHandles(procedure: ExportProcedure): boolean {
   return handleKindsOf(procedure.output) !== undefined || Object.values(properties).some((schema) => handleKindsOf(schema) !== undefined);
 }
 
-/** The construct of each parameter, in the order of the parameters: undefined for a JSON input. */
+/**
+ * The construct of each parameter, in the order of the parameters and then of the parameters of
+ * the second call: undefined for a JSON input.
+ */
 function constructsOf(procedure: ExportProcedure): (ExportsConstruct | undefined)[] {
   const properties = (procedure.input["properties"] ?? {}) as Record<string, ExportsJsonSchema | undefined>;
-  return procedure.params.map((name) => properties[name]?.[CONSTRUCT_KEYWORD] as ExportsConstruct | undefined);
+  return [...procedure.params, ...(procedure.secondCall ?? [])].map((name) => properties[name]?.[CONSTRUCT_KEYWORD] as ExportsConstruct | undefined);
 }
 
 /** The function that makes the value of a constructed input, and the names of its parameters. */
@@ -212,19 +218,39 @@ interface Maker {
  * The value of a constructed input is the result of its maker. An absent value stays absent.
  */
 function argumentsOf(procedure: ExportProcedure, record: Record<string, unknown>, makers: readonly (Maker | undefined)[]): unknown[] {
-  const args = procedure.params.map((name, index) => {
-    const value = record[name];
-    const maker = makers[index];
-    if (maker === undefined || value === undefined) return value;
-    const given = value as Record<string, unknown>;
-    return maker.make(...trimmed(maker.params.map((param) => given[param])));
-  });
+  const args = procedure.params.map((name, index) => argumentOf(record[name], makers[index]));
   const rest = procedure.rest !== undefined ? record[procedure.rest] : undefined;
   const spread = Array.isArray(rest) ? (rest as unknown[]) : [];
   // Trailing absent arguments stay absent, so a default parameter applies. Before a rest, they stay
   if (spread.length === 0) trimmed(args);
   args.push(...spread);
   return args;
+}
+
+/** The value of one argument: the result of its maker for a constructed input. An absent value stays absent. */
+function argumentOf(value: unknown, maker: Maker | undefined): unknown {
+  if (maker === undefined || value === undefined) return value;
+  const given = value as Record<string, unknown>;
+  return maker.make(...trimmed(maker.params.map((param) => given[param])));
+}
+
+/**
+ * The result of the second call: the function that the function gave, called with the properties
+ * of `secondCall`. A promise of the function gives a promise of the result.
+ */
+function secondCallOf(procedure: ExportProcedure, made: unknown, record: Record<string, unknown>, makers: readonly (Maker | undefined)[]): unknown {
+  const names = procedure.secondCall ?? [];
+  const args = trimmed(names.map((name, index) => argumentOf(record[name], makers[procedure.params.length + index])));
+  const call = (given: unknown): unknown => {
+    if (typeof given !== "function") throw new TypeError(`The function ${procedure.name} gave no function for the second call of its procedure`);
+    return (given as PackageFunction)(...args);
+  };
+  return isPromiseLike(made) ? made.then(call) : call(made);
+}
+
+/** True for a value with a `then` method. */
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return value !== null && (typeof value === "object" || typeof value === "function") && typeof (value as { then?: unknown }).then === "function";
 }
 
 /** The arguments with no trailing absent argument, so a default parameter applies. */

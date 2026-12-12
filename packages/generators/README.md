@@ -16,11 +16,13 @@ A host registers the procedures with `createRegistry(generatorsModule)`, or with
 
 ## Procedures
 
-The package has 23 procedures in the namespace `generators`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 28 procedures in the namespace `generators`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type, for example `DistributionSpec`, has one definition in `$defs`.
-- A function parameter is a sub-program: one call of a pure procedure, as data. The `keyOf` of `stablePick` is an example.
+- A function parameter is a sub-program: one call of a pure procedure, as data. The `keyOf` of `stablePick` is an example. The function `fails` of `shrinkPointAsync` can give a promise. Its sub-program gives the value.
+- A function that gives a function is one procedure with the inputs of the two calls. For example, `generators.mulberry32` takes `{ "seed": 7 }`, makes the generator and calls it one time. `generators.sampler` takes `spec` and `u`.
+- The type of the result of `coveringRows` is a generic mapped type. Its schema comes from the constraint of the type: an array of objects.
 - A parameter `r` of the type `Random` is a constructed input. Its value is the input of `random`, for example `{ "seed": 7 }`.
 
 ## Constructed inputs
@@ -50,15 +52,12 @@ const seed = await outputValue(output);
 
 ## The functions with no procedure
 
-8 functions of the library have no procedure. The manifest gives each with its reason:
+3 functions of the library have no procedure. The manifest gives each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
-| `familyMap`, `mulberry32`, `sampler` | `output-not-json` | The result is a function. |
 | `random`, `randomOf` | `function-parameter` | The parameter `source` is a function that gives a function. The result is a `Random`, a constructed input of the other procedures. |
 | `distributionOf` | `output-not-json` | The result is a `Distribution`: an object with methods. |
-| `coveringRows` | `output-not-json` | The type of the result is a generic mapped type. |
-| `shrinkPointAsync` | `function-parameter` | The function `fails` can give a promise. |
 
 ## Update the manifest
 

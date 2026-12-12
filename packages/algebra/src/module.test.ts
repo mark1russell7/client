@@ -31,8 +31,15 @@ describe("@procedures/algebra", () => {
     expect(algebraManifest.exempt.find((exemption) => exemption.name === "runMachine")?.detail).toBe("options.clock: an object with the method now");
   });
 
+  it("gives overValues the input name of the KnobValues that it gives", () => {
+    const procedure = algebraManifest.procedures.find((item) => item.name === "overValues");
+    expect(procedure?.params).toEqual(["upper", "upperValues", "lowerValues"]);
+    expect(procedure?.secondCall).toEqual(["name"]);
+    expect(procedure?.input).toMatchObject({ properties: { name: { type: "string" } }, required: ["upper", "upperValues", "lowerValues", "name"] });
+  });
+
   it("has a procedure with no effect for each function of the home", () => {
-    expect(algebraManifest.procedures).toHaveLength(44);
+    expect(algebraManifest.procedures).toHaveLength(45);
     for (const procedure of algebraManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
   });
 });

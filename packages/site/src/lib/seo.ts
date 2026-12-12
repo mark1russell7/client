@@ -167,7 +167,7 @@ function procedurePage(catalog: CatalogIndex, key: string): PageMeta | null {
   if (!procedure) return null;
   const pkg = catalog.packages.get(procedure.package);
   const hosts = [procedure.cli ? `the CLI command mark ${procedure.path.join(" ")}` : "", procedure.mcp ? "an MCP tool" : ""].filter(Boolean);
-  const summary = procedure.description ? procedure.description.trim().replace(/([^.!?])$/, "$1.") : `The ${procedure.key} procedure.`;
+  const summary = procedure.description ? procedure.description.trim().replace(/([^.!?…])$/, "$1.") : `The ${procedure.key} procedure.`;
   const description = clip(
     `${summary} A procedure of ${pkg?.name ?? procedure.package}` +
       `${hosts.length > 0 ? `, also ${hosts.join(" and ")}` : ""}. Its input and output schemas.`,

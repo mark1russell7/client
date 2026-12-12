@@ -678,6 +678,7 @@ export interface ExportProcedure {
     readonly description?: string;
     readonly params: readonly string[];
     readonly rest?: string;
+    readonly secondCall?: readonly string[];
     readonly input: ExportsJsonSchema;
     readonly output: ExportsJsonSchema;
     readonly async?: true;

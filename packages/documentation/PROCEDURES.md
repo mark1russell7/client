@@ -4,12 +4,12 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 699 across 62 namespaces. Loaded 60 package register(s).
+**Total procedures:** 712 across 62 namespaces. Loaded 60 package register(s).
 
 ## Namespaces
 
 - [`_discovery.*`](#_discovery) — 1 procedure(s)
-- [`algebra.*`](#algebra) — 44 procedure(s)
+- [`algebra.*`](#algebra) — 45 procedure(s)
 - [`archive.*`](#archive) — 3 procedure(s)
 - [`claude.*`](#claude) — 4 procedure(s)
 - [`cli.*`](#cli) — 4 procedure(s)
@@ -22,8 +22,8 @@
 - [`env.*`](#env) — 3 procedure(s)
 - [`exif.*`](#exif) — 1 procedure(s)
 - [`fs.*`](#fs) — 15 procedure(s)
-- [`generators.*`](#generators) — 23 procedure(s)
-- [`geo.*`](#geo) — 88 procedure(s)
+- [`generators.*`](#generators) — 28 procedure(s)
+- [`geo.*`](#geo) — 90 procedure(s)
 - [`gh.*`](#gh) — 16 procedure(s)
 - [`git.*`](#git) — 46 procedure(s)
 - [`handle.*`](#handle) — 2 procedure(s)
@@ -42,7 +42,7 @@
 - [`notify.*`](#notify) — 7 procedure(s)
 - [`npm.*`](#npm) — 7 procedure(s)
 - [`ocr.*`](#ocr) — 3 procedure(s)
-- [`optional.*`](#optional) — 45 procedure(s)
+- [`optional.*`](#optional) — 50 procedure(s)
 - [`pdf.*`](#pdf) — 2 procedure(s)
 - [`pnpm.*`](#pnpm) — 12 procedure(s)
 - [`predicates.*`](#predicates) — 13 procedure(s)
@@ -106,6 +106,7 @@
 | `algebra.netemSchedule` | This function gives the outcome of each packet in a netem queue with a rate. A packet that the queue takes leaves at `max(last, at + latency) + time`. `last` is the time to send of the packet before it, and `time` is the time of `netemPacketTime`. The queue holds each packet until it leaves, thus a delay of 100 ms at 1,000 packets per second fills a limit of 100. |
 | `algebra.oomBadness` | This function gives the points of a task for the OOM killer. The points are its resident pages, its swap entries and the pages of its page tables. To this sum, the kernel adds `oom_score_adj` times `totalPages / 1000`, in integer arithmetic. A task at −1000 gives undefined, because the OOM killer does not take it. |
 | `algebra.oomVictim` | This function gives the index of the task that the OOM killer of a cgroup takes: the task with the most points. Of tasks with equal points, the last one in the order of the scan wins (`mm/oom_kill.c`, lines 342-351). A task replaces the choice unless its points are less. It gives undefined when the OOM killer can take no task. |
+| `algebra.overValues` | This function gives the values of a machine for the machine that it operates on. These are the knobs that it sets, evaluated over its own knobs, and the other knobs of the lower machine. The keepAlive of ioredis at 5000 ms is the keepidle of the kernel at 5 s. The procedure calls the function that it gives with the inputs name, and gives the result. |
 | `algebra.parseExpr` | This function parses the arithmetic of a document, or it throws an error that tells where the text stops making sense. |
 | `algebra.portSearchChain` | This function gives the exact chain of the search: the share of each count of connects to one destination, over `rounds` rounds. Each round closes its connections with a reset, and the next round starts where the last connect of the round before put the start. The first round starts at each even offset with the same chance. |
 | `algebra.portSearchShares` | This function gives the law of the search: the share of each count of connects to one destination before `EADDRNOTAVAIL`, over `rounds` rounds. An even range, and a range of one port, give their size in each round: the two passes reach each port. An odd range gives its size or one less, from the exact chain, up to `PORT_SEARCH_CHAIN_LARGEST` ports. |
@@ -284,21 +285,26 @@
 | `generators.canonicalHash` | This function gives the content hash of a value: `sha256Hex(canonicalJson(value, options))`. |
 | `generators.canonicalJson` | This function gives the canonical form of a value. The default form is RFC 8785 (JCS): |
 | `generators.coveringArray` | This function gives a covering array of strength `t` over dimensions with `levels[i]` levels each. Each row has the index of one level of each dimension. With fewer dimensions than `t`, the array covers each combination of all the dimensions. Thus no dimensions give one empty row, as the product of no sets has one item. |
+| `generators.coveringRows` | This function gives a covering array over named dimensions: each row has one value of each dimension. The values of a dimension are its levels, in their order. The options and the draws are those of `coveringArray`. The value of each name in a row has the type of the levels of its dimension. Thus dimensions of different types can be in one call. |
 | `generators.dependsOnLibm` | This function tells if the numbers of a family use `Math.exp`, `Math.log` or `Math.pow`. The result of those functions can change between JavaScript engines. Thus such a family has the same numbers only on one platform. |
 | `generators.deriveSeed` | The seed of the stream with the name `label` under `seed`: the hash of `"<seed>:<label>"`. |
+| `generators.familyMap` | This function gives the map from a point of the unit cube to a point of the family. Coordinate `i` gives the value of dimension `i`. The parameters of each distribution come from `r.fork("dimension:" + name)` one time. Thus the same seed gives the same map, and a new dimension does not change the others. The procedure calls the function that it gives with the inputs unit, and gives the result. |
 | `generators.familyPoints` | This function gives the points of the family at the points of a unit design. |
 | `generators.fnv1a32` | The FNV-1a hash of 32 bits of a string. The option `input` selects the units that the hash reads: |
 | `generators.latinHypercube` | This function gives a Latin hypercube of `n` points in `d` dimensions. Each column has exactly one point in each of the `n` strata `[k/n, (k+1)/n)`. For each column, the draws are one shuffle of the strata, then one draw in each point. |
+| `generators.mulberry32` | The generator mulberry32. The seed is read as a 32-bit unsigned integer. The procedure calls the function that it gives one time, and gives the result. |
 | `generators.normalCdf` | This function gives the standard normal cumulative distribution, `P(Z <= x)`. Below 0.75 in size, `x` uses the series of `0.5 + phi(x) * (x + x^3/3 + x^5/15 + ...)`. The tails use the continued fraction of the Mills ratio, so a lower tail has no cancellation. On 2026-11-09 the error was at most 4.4 ulps from -38 to 9, against `mpmath`. `normalCdf(-37)` is approximately 5.7e-300, not 0. |
 | `generators.normalQuantile` | This function gives the quantile of the standard normal law: the `x` with `normalCdf(x) = p`. It uses PPND16 of Wichura (algorithm AS 241). Below 0.075, one step of Halley with `normalCdf` follows. Above 0.5, `p` uses the lower tail at `1 - p`. This subtraction is exact. On 2026-11-09 the error was at most 1.2 ulps in the tails and 5.5 ulps from 0.075 to 0.925, against `mpmath`. |
 | `generators.plackettLuceOrder` | A random order of a list with the Plackett-Luce law of the weights (the Gumbel-max method). Each item gets the sum of its log-weight and a Gumbel draw. The order goes from the largest sum to the smallest. |
 | `generators.randomDesign` | This function gives `n` independent uniform points of the unit cube in `d` dimensions. The draws go row by row. |
 | `generators.recordedSpec` | This function gives the spec of the family `recorded` that draws from a table. |
 | `generators.saltelliDesign` | This function gives the Saltelli design for the Sobol indices of a model with `d` inputs: `a`, `b` and the `d` matrices `ab`. The design has `n * (d + 2)` points for the model. `a` comes from `r.fork("A")`, and `b` comes from `r.fork("B")`. With `base` `"latin"`, each is a Latin hypercube. |
+| `generators.sampler` | This function gives a sampler of a family. It fixes each parameter once, so a range gives one point of the family. Each call of the sampler gives one number. The same seed and the same spec give the same numbers on one platform. The procedure calls the function that it gives one time, and gives the result. |
 | `generators.seedOf` | The 32-bit seed of a number (its low 32 bits, unsigned) or of a string (its FNV-1a hash). |
 | `generators.seedsFrom` | The seeds of a run: the seeds in `given` (the text of an environment variable, for example `process.env.SEED`), else the default seeds. An empty text gives the defaults. |
 | `generators.sha256Hex` | This function gives the SHA-256 digest of the bytes of a string, as 64 lowercase hex characters. The option `input` selects the bytes of a lone surrogate. It is not for passwords: it has no salt and no cost. |
 | `generators.shrinkPoint` | This function shrinks a point of a family that fails. Each dimension moves toward `shrinkTarget`, while the point still fails. - In each round, each dimension first tries its target. Then a bisection on the scale of the dimension finds the edge of the failure. - The rounds continue until a round has no move, or until the budget of checks ends. - The function `fails` gives `true` for a point that fails. A first point that does not fail is a `RangeError`. - The shrink has no random draws. Thus the same point and the same function give the same result. |
+| `generators.shrinkPointAsync` | This function is `shrinkPoint` for a function `fails` that gives a promise, for example a check in a child process. |
 | `generators.shrinkTarget` | This function gives the target of a dimension: the value of its range nearest to 0. |
 | `generators.stablePick` | One item of a list, chosen by highest random weight: each key has a weight from `seed`, and the largest weight wins. |
 | `generators.stratifiedDesign` | This function gives a stratified grid: `strata` strata on each axis, so `strata^d` cells, and one uniform point in each cell. The cells go in the order of their index in base `strata`, with the first dimension as the last digit. |
@@ -369,8 +375,10 @@
 | `geo.places` | Give the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap (the Overpass API): name, brand, address, opening hours and distance, for example each Pandora shop within 10 km |
 | `geo.planeFit` | This function gives the plane of least squares `z = a + east * x + north * y` through points, or `null`. |
 | `geo.pointAlongLine` | This function gives the point at a distance along a line, moved by an offset to the left or to the right. For many points on one line, use `lineReference`. Its rules apply. |
+| `geo.pointLocator` | This function examines a Polygon or a MultiPolygon one time, and gives a function that locates a point against it. The result for each point is the same as the result of `locatePoint`. The rules are in the description of the module of `locatePoint`. The procedure calls the function that it gives with the inputs point, and gives the result. |
 | `geo.polygonIntersectsBBox` | This function gives `true` when a closed polygon and a closed box have a common point. A box that crosses the antimeridian is two rectangles, one on each side. |
 | `geo.polygonsIntersect` | This function gives `true` when two closed polygons have a common point. Polygons that touch at one point intersect. A polygon in a hole of the other polygon does not intersect it, unless they touch. The rules are in the description of this module. The result is the same when `a` and `b` change places. |
+| `geo.regionSimplifier` | This function prepares the simplification of regions that share borders. It gives a function that simplifies the regions for one tolerance. Thus a map makes the shared arcs one time and simplifies them for each zoom level. The procedure calls the function that it gives with the inputs toleranceKm, and gives the result. |
 | `geo.rewind` | This function gives a copy of the polygon that follows the right-hand rule of RFC 7946. It reverses each clockwise exterior ring and each counterclockwise hole. It does not change a degenerate ring. The copy keeps the other members of the object. |
 | `geo.ringWinding` | This function gives the winding of a ring in the plane of longitude and latitude: the sign of its exact signed area. The sum uses exact dyadic numbers, so a rounding error cannot change the result. For a ring that crosses itself, the result is the sign of the sum of the signed areas of its loops. |
 | `geo.roadGraph` | This function makes the road graph of a travel mode from GeoJSON lines, for example the ways of OpenStreetMap. |
@@ -647,10 +655,15 @@
 | `optional.ok` | This function wraps a value of a step that succeeded. |
 | `optional.read.arrayOf` | This function gives the items of the array of an own field of a record (`readArray`), or `undefined`. |
 | `optional.read.booleanOf` | This function gives the boolean of an own field of a record (`readBoolean`), or `undefined`. |
+| `optional.read.decodeArray` | This function makes a decoder of an array. Each item goes to `item`. The first bad item gives the error, with its index in the path. The procedure calls the function that it gives with the inputs value, and gives the result. |
 | `optional.read.decodeBoolean` | This decoder gives a boolean (`readBoolean`). |
+| `optional.read.decodeFields` | This function makes a decoder of a record. Each key of `shape` reads its own field with its decoder, in the order of the keys of `shape`. The first bad field gives the error, with its key in the path. The decoder ignores the other fields. With the option `unknown: "refuse"`, the first other own field gives an error after the fields of `shape`. The expected value of that error names the keys of `shape`. The procedure calls the function that it gives with the inputs value, and gives the result. |
 | `optional.read.decodeHttpTime` | This decoder gives the time of a date of HTTP or of mail (`readHttpTime`). |
 | `optional.read.decodeNumber` | This decoder gives a finite number (`readNumber`). |
+| `optional.read.decodeOneOf` | This function makes a decoder of a text that is one of `values`, for example the ids of a table. The comparison is exact: it does not trim the text and it does not change the case. Another value gives an error with the name `expected`. The procedure calls the function that it gives with the inputs value, and gives the result. |
+| `optional.read.decodeOptional` | This function makes a decoder that gives `undefined` for an absent value: `undefined` or `null`. Other values go to `decoder`. The procedure calls the function that it gives with the inputs value, and gives the result. |
 | `optional.read.decodeRecord` | This decoder gives a record (`readRecord`). It does not examine the fields. |
+| `optional.read.decoderOf` | This function makes a decoder from a reader. A value that the reader does not read gives an error with the name `expected`. The procedure calls the function that it gives with the inputs value, and gives the result. |
 | `optional.read.decodeText` | This decoder gives a text with no space at its two ends (`readText`). |
 | `optional.read.decodeTime` | This decoder gives the time of an ISO 8601 text (`readTime`). |
 | `optional.read.fieldOf` | This function gives the value of an own field of a record. A value that is not a record gives `undefined`. A field of the prototype, for example `constructor` or `__proto__`, also gives `undefined`. |
