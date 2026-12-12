@@ -13,7 +13,10 @@
  * `drain(deadline, signal)`, `inFlight()` and `close()`. The handler does not make a server and
  * does not listen: the owner of the listener does that.
  *
- * This module imports only the types of `node:http`, so it loads no Node code at run time.
+ * A JSON answer of 1 KiB or more goes compressed with `br` or `gzip` when the request accepts it
+ * (the option `compression`). An NDJSON stream goes without compression.
+ *
+ * This module imports only the types of `node:http`. The compression of `compression.ts` loads `node:zlib`.
  */
 
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse as NodeResponse } from "node:http";
@@ -30,7 +33,8 @@ import { PROTOCOL_HEADER, PROTOCOL_VERSION, httpStatusOf, protocolVersionOf, sto
 import { realClock, type Cancel, type Clock } from "../../../clock.js";
 import { ms, type Duration } from "../../../duration.js";
 import { NDJSON_MEDIA_TYPE as NDJSON, defaultNdjsonError as errorOf, keepAliveMsOf, readLastItem, writeNdjsonStream } from "./ndjson.js";
-import { applyCors, corsOrigins, corsPolicy, type CorsOptions, type CorsPolicy } from "./cors.js";
+import { applyCors, corsOrigins, corsPolicy, vary, type CorsOptions, type CorsPolicy } from "./cors.js";
+import { compressBody, compressionPolicyOf, contentCodingOf, type CompressionOptions, type CompressionPolicy } from "./compression.js";
 import { urlAddressing, type Addressing } from "./addressing.js";
 import { BodyError, readJsonBody } from "./body.js";
 import { BATCH_HEADER, batchFrames, batchOptionsOf, isBatchPreflight, isBatchRequest, parseBatch, type HandlerBatchOptions, type BatchRun } from "./batch.js";
@@ -117,6 +121,14 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
    * @default { maxCalls: 64, concurrency: 8 }
    */
   readonly batch?: boolean | HandlerBatchOptions | undefined;
+  /**
+   * The compression of the JSON answers. A JSON body of `minBytes` or more goes with `br` or
+   * `gzip` when the `Accept-Encoding` header of the request accepts one of them. The answer then
+   * has `Content-Encoding` and `Vary: Accept-Encoding`. An NDJSON stream goes without compression,
+   * because each line must arrive at once. `false` sends each answer as it is.
+   * @default { minBytes: 1024, codings: ["br", "gzip"], brotliQuality: 4, gzipLevel: 6 }
+   */
+  readonly compression?: boolean | CompressionOptions | undefined;
 }
 
 /**
@@ -173,7 +185,10 @@ export interface HandlerCompat {
   readonly legacy?: boolean | undefined;
   /** The method of a request: the URL strategy of Express. */
   readonly methodOf?: ((req: IncomingMessage) => Method | null) | undefined;
-  /** The JSON response of the framework (`res.status(status).json(body)` of Express). */
+  /**
+   * The JSON response of the framework (`res.status(status).json(body)` of Express). With it, the
+   * handler does not compress: the framework owns the body, and its own middleware can compress it.
+   */
   readonly sendJson?: ((res: NodeResponse, status: number, body: unknown) => void) | undefined;
   /** True: the framework matched the path already, so the handler takes each request that it gets. */
   readonly matchAll?: boolean | undefined;
@@ -242,13 +257,47 @@ function setMetadata(metadata: Metadata, key: string, value: unknown): void {
   metadata[key] = key === NARROWING_METADATA_KEY ? addNarrowing(metadata[key], value) : value;
 }
 
-/** This function writes a JSON response without a framework. */
-function writeJson(res: NodeResponse, status: number, body: unknown): void {
+/** The writer of a JSON response of the handler: its promise resolves when the response ends. */
+type JsonWriter = (req: IncomingMessage, res: NodeResponse, status: number, body: unknown) => void | Promise<void>;
+
+/**
+ * This function writes a JSON response without a framework. With a compression policy, a body of
+ * `minBytes` or more varies by `Accept-Encoding`, and it goes compressed when the request accepts
+ * a coding of the policy. A response that has a `Content-Encoding` of its own (a header of the
+ * procedure) goes as it is. When the compression fails, the body goes as it is.
+ */
+function writeJson(req: IncomingMessage, res: NodeResponse, status: number, body: unknown, compression: CompressionPolicy | undefined): void | Promise<void> {
   const text = JSON.stringify(body);
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Content-Length", Buffer.byteLength(text));
-  res.end(text);
+  const length = Buffer.byteLength(text);
+  if (compression === undefined || length < compression.minBytes || res.hasHeader("Content-Encoding")) {
+    res.setHeader("Content-Length", length);
+    res.end(text);
+    return;
+  }
+  // A cache keeps one answer for each coding of the request
+  vary(res, "Accept-Encoding");
+  const coding = contentCodingOf(req.headers["accept-encoding"], compression.codings);
+  if (coding === null) {
+    res.setHeader("Content-Length", length);
+    res.end(text);
+    return;
+  }
+  return compressBody(Buffer.from(text, "utf8"), coding, compression).then(
+    (packed) => {
+      // The connection can close while the body is compressed: then nothing goes out
+      if (res.destroyed || res.writableEnded) return;
+      res.setHeader("Content-Encoding", coding);
+      res.setHeader("Content-Length", packed.length);
+      res.end(packed);
+    },
+    () => {
+      if (res.destroyed || res.writableEnded) return;
+      res.setHeader("Content-Length", length);
+      res.end(text);
+    }
+  );
 }
 
 /** The path of a request without a framework: the path of `req.url`, without the query. */
@@ -331,7 +380,13 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     urlAddressing(compatMethodOf ? { urlStrategy: (_view, req) => compatMethodOf(req) } : { basePath, urlStrategy: options.urlStrategy });
   // A single endpoint (the path in the body) is the base path itself
   const bareBase = prefix.slice(0, -1);
-  const sendJson = compat.sendJson ?? writeJson;
+  // A value that is not valid fails here, not at the first answer
+  const compression = compressionPolicyOf(options.compression);
+  // The JSON response of a framework stays as it is: the framework owns the body
+  const compatSendJson = compat.sendJson;
+  const sendJson: JsonWriter = compatSendJson
+    ? (_req, res, status, body) => compatSendJson(res, status, body)
+    : (req, res, status, body) => writeJson(req, res, status, body, compression);
 
   /** The controllers of the requests in progress: close() aborts them (deep dive TRN-15) */
   const openRequests = new Set<AbortController>();
@@ -363,9 +418,15 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
   };
 
   /** The error body of wire v1: the message, the code, the retryable flag and the more fields. */
-  const sendError = (res: NodeResponse, status: number, message: string, code: string, retryable = false, more: Record<string, unknown> = {}): void => {
-    sendJson(res, status, { error: message, code, retryable, ...more });
-  };
+  const sendError = (
+    req: IncomingMessage,
+    res: NodeResponse,
+    status: number,
+    message: string,
+    code: string,
+    retryable = false,
+    more: Record<string, unknown> = {}
+  ): void | Promise<void> => sendJson(req, res, status, { error: message, code, retryable, ...more });
 
   /**
    * The request body. A body parser of a framework (`express.json({ strict: false })`) gives
@@ -503,8 +564,8 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     });
   };
 
-  /** This function converts a `ServerResponse` to the HTTP response. */
-  const toHttp = (serverResponse: ServerResponse, res: NodeResponse): void => {
+  /** This function converts a `ServerResponse` to the HTTP response. Its promise resolves when the response ends. */
+  const toHttp = (serverResponse: ServerResponse, req: IncomingMessage, res: NodeResponse): void | Promise<void> => {
     const { status, payload, metadata } = serverResponse;
 
     // A symbolic code maps to its HTTP status: the protocol list, then the error registry
@@ -534,8 +595,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
         res.end();
         return;
       }
-      sendJson(res, httpStatusCode, payload);
-      return;
+      return sendJson(req, res, httpStatusCode, payload);
     }
     // The wait that the error asks for: a Retry-After header in whole seconds, rounded up, and the
     // exact milliseconds in the body (R12). The rounding is the rule of the service, so a wait over a
@@ -549,7 +609,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     const conflicts = Array.isArray(metadata["conflicts"]) ? metadata["conflicts"] : undefined;
     // The units and the capacity of a refusal for its size (roadmap CLI-122)
     const capacity = capacityFieldsOf(metadata);
-    sendJson(res, httpStatusCode, {
+    return sendJson(req, res, httpStatusCode, {
       error: status.message,
       code: status.code,
       retryable: status.retryable,
@@ -578,7 +638,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     if (!ndjson && isUnboundedStream(response)) {
       void Promise.resolve(stream[Symbol.asyncIterator]().return?.()).catch(() => undefined);
       const message = `This procedure gives a stream that can run without an end. Send "Accept: ${NDJSON}" to read its items.`;
-      toHttp({ id: response.id, status: { type: "error", code: "NOT_ACCEPTABLE", message, retryable: false }, metadata: {} }, res);
+      await toHttp({ id: response.id, status: { type: "error", code: "NOT_ACCEPTABLE", message, retryable: false }, metadata: {} }, req, res);
       return;
     }
 
@@ -588,26 +648,28 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       // A closed connection gets no response.
       if (read.outcome === "stopped" || (read.outcome === "error" && signal.aborted)) {
         if (!res.writableEnded && !res.destroyed) {
-          toHttp({ id: response.id, status: { type: "error", ...stoppedCallError(repeatable && read.items === 0) }, metadata: {} }, res);
+          await toHttp({ id: response.id, status: { type: "error", ...stoppedCallError(repeatable && read.items === 0) }, metadata: {} }, req, res);
         }
         return;
       }
       // The count of the items of the stream: an error before the first item gets the flag of its
       // code, and an error after it gets false without a flag of its own (CLI-68)
       if (read.outcome === "error") {
-        toHttp({ id: response.id, status: { type: "error", ...errorOf(read.error, read.items) }, metadata: {} }, res);
+        await toHttp({ id: response.id, status: { type: "error", ...errorOf(read.error, read.items) }, metadata: {} }, req, res);
         return;
       }
       const { last } = read;
       if (!last) {
-        toHttp({ id: response.id, status: { type: "error", code: "NO_OUTPUT", message: "The procedure gave no output", retryable: false }, metadata: {} }, res);
+        await toHttp({ id: response.id, status: { type: "error", code: "NO_OUTPUT", message: "The procedure gave no output", retryable: false }, metadata: {} }, req, res);
         return;
       }
-      toHttp({ id: response.id, status: response.status, metadata: response.metadata, payload: last.value }, res);
+      // The last item as plain JSON: it goes compressed as each other JSON answer
+      await toHttp({ id: response.id, status: response.status, metadata: response.metadata, payload: last.value }, req, res);
       return;
     }
 
-    // The lines, the backpressure, the keep-alive and the abort of close() (WIRE-PROTOCOL.md)
+    // The lines, the backpressure, the keep-alive and the abort of close() (WIRE-PROTOCOL.md). No
+    // compression: a compressor keeps the bytes of a line until its block is full
     await writeNdjsonStream(res, stream, { signal, keepAlive, errorOf, clock, retryableOnStop: repeatable });
   };
 
@@ -615,12 +677,12 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
    * The last resort: an error of `handle()` or of this face after it. The error policy of the
    * server applies here too (CLI-80), and the code of its result gives the HTTP status.
    */
-  const sendLastResort = (res: NodeResponse, error: unknown, request: ServerRequest | undefined, message: string): void => {
+  const sendLastResort = (req: IncomingMessage, res: NodeResponse, error: unknown, request: ServerRequest | undefined, message: string): void | Promise<void> => {
     const exposed = lastResortError(server, error, request, { code: "INTERNAL_ERROR", message, retryable: false });
     // The wait of a map result (retryAfterMs) goes out as on the usual error path (CLI-80)
     const wait = exposed.retryAfterMs;
     const metadata = typeof wait === "number" && Number.isFinite(wait) && wait >= 0 ? { "retry-after": wait } : {};
-    toHttp({ id: request?.id ?? "unknown", status: { type: "error", code: exposed.code, message: exposed.message, retryable: exposed.retryable === true }, metadata }, res);
+    return toHttp({ id: request?.id ?? "unknown", status: { type: "error", code: exposed.code, message: exposed.message, retryable: exposed.retryable === true }, metadata }, req, res);
   };
 
   /** This function serves a request that the handler took. */
@@ -633,7 +695,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     if (isBatch(req)) res.setHeader(BATCH_HEADER, "1");
     const version = protocolVersionOf(req.headers[PROTOCOL_HEADER.toLowerCase()]);
     if (version !== undefined && version > PROTOCOL_VERSION) {
-      sendJson(res, 400, {
+      await sendJson(req, res, 400, {
         error: `This server speaks the protocol ${PROTOCOL_VERSION}, and the request uses ${version}`,
         code: "PROTOCOL_VERSION",
         retryable: false,
@@ -643,7 +705,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     }
     // A stopped handler and the shim give the same code (CLI-4: before, the shim gave SERVER_STOPPED)
     if (stopped) {
-      sendError(res, 503, "The server is stopping", "UNAVAILABLE", true);
+      await sendError(req, res, 503, "The server is stopping", "UNAVAILABLE", true);
       return;
     }
     // A preflight without CORS: no procedure runs for it, and the browser sees no CORS header
@@ -659,7 +721,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     // A refusal is FORBIDDEN with its reason, also in the shim (CLI-4)
     const check = checkBrowserRequest(req, guard, true, ambient);
     if (!check.ok) {
-      sendError(res, check.status, check.message, check.code, false, { reason: check.reason });
+      await sendError(req, res, check.status, check.message, check.code, false, { reason: check.reason });
       return;
     }
     // A closed connection or close() aborts the request: a stream stops, and its handler gets return()
@@ -679,7 +741,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       } catch (error) {
         const status = error instanceof BodyError ? error.httpStatus : 400;
         // A body above the limit is PAYLOAD_TOO_LARGE, as on the MCP face and the WebSocket face (CLI-85)
-        sendError(res, status, (error as Error).message, status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST");
+        await sendError(req, res, status, (error as Error).message, status === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_REQUEST");
         return;
       }
       if (runs) {
@@ -689,7 +751,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
         return;
       }
       if (!serverRequest) {
-        sendError(res, 400, "Invalid request: could not parse RPC method from URL", "INVALID_REQUEST");
+        await sendError(req, res, 400, "Invalid request: could not parse RPC method from URL", "INVALID_REQUEST");
         return;
       }
       serverRequest.signal = controller.signal;
@@ -704,9 +766,9 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       // retry: another call can have had its effect (CLI-48). A value goes out: the call ended
       // before the cut stopped it.
       const cut = cutRequests.has(controller) && serverResponse.status.type === "error";
-      toHttp(cut ? { ...serverResponse, status: { type: "error", ...stoppedCallError(isRepeatableCall(serverRequest.method)) } } : serverResponse, res);
+      await toHttp(cut ? { ...serverResponse, status: { type: "error", ...stoppedCallError(isRepeatableCall(serverRequest.method)) } } : serverResponse, req, res);
     } catch (error) {
-      if (!res.headersSent) sendLastResort(res, error, serverRequest ?? undefined, (error as Error).message || "Internal server error");
+      if (!res.headersSent) await sendLastResort(req, res, error, serverRequest ?? undefined, (error as Error).message || "Internal server error");
     } finally {
       // An open response (an error before its end) stays in progress until its close event
       if (res.writableEnded || res.destroyed) requestEnded(controller);
@@ -715,8 +777,8 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
 
   /** This function serves a request, and does not reject: an error ends the response with 500. */
   const settle = (req: IncomingMessage, res: NodeResponse): Promise<void> =>
-    serve(req, res).catch((error: unknown) => {
-      if (!res.headersSent) sendLastResort(res, error, undefined, error instanceof Error ? error.message : String(error));
+    serve(req, res).catch(async (error: unknown) => {
+      if (!res.headersSent) await sendLastResort(req, res, error, undefined, error instanceof Error ? error.message : String(error));
       else if (!res.writableEnded) res.destroy();
     });
 

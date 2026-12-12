@@ -1452,7 +1452,9 @@ type Addressing: dist/adapters/http/server/addressing.d.ts#Addressing
 BodyError: dist/adapters/http/server/body.d.ts#BodyError
 type BodyPathAddressingOptions: dist/adapters/http/server/addressing.d.ts#BodyPathAddressingOptions
 type CallAddress: dist/adapters/http/server/addressing.d.ts#CallAddress
+type CompressionOptions: dist/adapters/http/server/compression.d.ts#CompressionOptions
 type ConnectionEventHandler: dist/adapters/websocket/server/types.d.ts#ConnectionEventHandler
+type ContentCoding: dist/adapters/http/server/compression.d.ts#ContentCoding
 type CorsOptions: dist/adapters/http/server/cors.d.ts#CorsOptions
 type CredentialedCorsOptions: dist/adapters/http/server/cors.d.ts#CredentialedCorsOptions
 type HandlerBatchOptions: dist/adapters/http/server/batch.d.ts#HandlerBatchOptions
@@ -1480,6 +1482,7 @@ WebSocketTransport: dist/adapters/websocket/client/node.d.ts#WebSocketTransport
 type WebSocketTransportOptions: dist/adapters/websocket/client/types.d.ts#WebSocketTransportOptions
 type WriteNdjsonStreamOptions: dist/adapters/http/server/ndjson.d.ts#WriteNdjsonStreamOptions
 bodyPathAddressing: dist/adapters/http/server/addressing.d.ts#bodyPathAddressing
+contentCodingOf: dist/adapters/http/server/compression.d.ts#contentCodingOf
 credentialedCors: dist/adapters/http/server/cors.d.ts#credentialedCors
 defaultServerUrlStrategy: dist/adapters/http/server/strategies.d.ts#defaultServerUrlStrategy
 procedureHandler: dist/adapters/http/server/handler.d.ts#procedureHandler
@@ -2330,6 +2333,20 @@ export declare class BodyError extends Error {
 ### dist/adapters/http/server/body.d.ts#readJsonBody
 export declare function readJsonBody(req: IncomingMessage, limit: number): Promise<unknown>;
 
+### dist/adapters/http/server/compression.d.ts#CompressionOptions
+export interface CompressionOptions {
+    readonly minBytes?: number | undefined;
+    readonly codings?: readonly ContentCoding[] | undefined;
+    readonly brotliQuality?: number | undefined;
+    readonly gzipLevel?: number | undefined;
+}
+
+### dist/adapters/http/server/compression.d.ts#ContentCoding
+export type ContentCoding = "br" | "gzip";
+
+### dist/adapters/http/server/compression.d.ts#contentCodingOf
+export declare function contentCodingOf(header: string | readonly string[] | undefined, codings?: readonly ContentCoding[]): ContentCoding | null;
+
 ### dist/adapters/http/server/cors.d.ts#CorsOptions
 export interface CorsOptions {
     readonly origin?: string | readonly string[] | ((origin: string) => boolean) | undefined;
@@ -2375,6 +2392,7 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
     readonly secretHeaders?: readonly string[] | undefined;
     readonly secretQuery?: readonly string[] | undefined;
     readonly batch?: boolean | HandlerBatchOptions | undefined;
+    readonly compression?: boolean | CompressionOptions | undefined;
 }
 
 ### dist/adapters/http/server/handler.d.ts#UrlRequest
