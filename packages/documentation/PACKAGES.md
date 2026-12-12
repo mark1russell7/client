@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 76. **Procedures:** 725. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 76. **Procedures:** 734. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -58,7 +58,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/mcp-dev-tools` | `packages/impl-mcp-dev` | A ready-to-use MCP server for Claude Code and Claude Desktop: 103 developer tools (docker, mongo, sqlite, cue, vitest, workspace) with a strict call policy. | — | `@mark1russell7/text` *(general)*, `bundle-mcp`, `client`, `compiler`, `fs`, `mcp-server`, `pnpm` |
 | `@procedures/ios-backup` | `packages/ios-backup` | Read an iPhone backup (MobileSync): find the newest backup, find a file in Manifest.db, read the messages of sms.db. No native dependency. | `iosBackup.*` (3) | `@mark1russell7/sqlite` *(general)*, `client` |
 | `@procedures/json` | `packages/json` | Pure JSON, YAML and CSV procedures: a query with JSON Pointer or a path, JSON Patch, a diff, a merge patch, a JSON Schema check, YAML to JSON and back, and CSV (RFC 4180) to rows and back. | `json.*` (5), `yaml.*` (2), `csv.*` (2) | `client`, `compiler` |
-| `@procedures/llm` | `packages/llm` | A language model as procedures: a completion with tools, a stream of the answer, a structured answer and the embeddings of texts, with the keys from the environment. | `llm.*` (4) | `@mark1russell7/service` *(general)*, `@mark1russell7/text` *(general)*, `client`, `http`, `json` |
+| `@procedures/llm` | `packages/llm` | A language model as procedures: a completion with tools, a stream of the answer and a structured answer, through the Anthropic Messages API, with the key from the environment. | `llm.*` (3) | `@mark1russell7/service` *(general)*, `client`, `http`, `json` |
 | `@procedures/mail` | `packages/mail` | Email procedures: the headers, addresses and text of a raw MIME message, and the headers of recent IMAP messages, read only. | `mail.*` (2) | `client` |
 | `@procedures/mark` | `packages/mark` | mark: one CLI for every procedure package. It finds the procedures, parses flags by their Zod types, runs local or through a fast warm server, and asks for missing arguments. | — | `@mark1russell7/service` *(general)*, `algebra`, `cli-kit`, `cli-run`, `client`, `collections-graph`, `fs`, `lib`, `mcp-dev-tools`, `optional`, `optional-read`, `peer`, `pnpm`, `predicates`, `procedure`, `quantity`, `rational`, `server`, `shell`, `vitest` |
 | `@procedures/mcp` | `packages/mcp` | Map typed procedures to MCP tools: JSON Schema from Zod, tool names, and input and result conversion for Model Context Protocol servers. | — | — |
@@ -84,7 +84,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/statistics` | `packages/statistics` | The functions of @mark1russell7/rigor-statistics as procedures, made from its types: medians, intervals, tests and fits as typed calls, MCP tools and CLI commands. | `statistics.*` (82) | `@mark1russell7/rigor-statistics` *(general)*, `client`, `compiler` |
 | `@procedures/systems` | `packages/systems` | The timer law of systems for the client: it binds the times of the middleware, the transports and the server to the symbols of the law, and examines the rules of the client. | `systems.*` (1) | `@mark1russell7/service` *(general)*, `client` |
 | `@procedures/tailscale` | `packages/tailscale` | The tailscale CLI as one procedure: status, ip, serve, up and down, with JSON output. | `tailscale.*` (1) | `client`, `shell` |
-| `@procedures/text` | `packages/text` | Text search as procedures: text.load reads the text files of a folder, and text.search ranks their passages for a question with BM25. | `text.*` (2) | `@mark1russell7/files` *(general)*, `@mark1russell7/text` *(general)*, `client` |
+| `@procedures/text` | `packages/text` | Text helpers as procedures: the escapes, word forms and word search of @mark1russell7/text, made from its types, and text.load and text.search for passages with BM25. | `text.*` (12) | `@mark1russell7/files` *(general)*, `@mark1russell7/text` *(general)*, `client`, `compiler` |
 | `@procedures/weather` | `packages/weather` | A weather forecast for a point from Open-Meteo, without a key: each day and each hour, metric or imperial. | `weather.*` (1) | `client`, `http` |
 
 Procedures are counted for the package whose `register.js` adds them first, in dependency order.

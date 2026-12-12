@@ -41,7 +41,16 @@
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/context-async-hooks": "^3.1.1",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "fast-check": "^4.10.2",
+    "@mark1russell7/rigor-generators": "^0.2.0"
   },
   "engines": {
     "node": ">=22"
@@ -53,6 +62,7 @@
     "@mark1russell7/files": "^0.0.13",
     "@mark1russell7/text": "^0.0.36",
     "@procedures/client": "workspace:*",
+    "@procedures/compiler": "workspace:*",
     "zod": "^4.6.5"
   },
   "homepage": "https://mark1russell7.github.io/client/",
@@ -70,5 +80,5 @@
     "url": "git+https://github.com/mark1russell7/client.git",
     "directory": "packages/text"
   },
-  "description": "Text search as procedures: text.load reads the text files of a folder, and text.search ranks their passages for a question with BM25."
+  "description": "Text helpers as procedures: the escapes, word forms and word search of @mark1russell7/text, made from its types, and text.load and text.search for passages with BM25."
 }
