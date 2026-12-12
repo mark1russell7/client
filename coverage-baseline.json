@@ -89,6 +89,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/collections-testing": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/compiler": {
     "lines": 95.3,
     "statements": 92.9,

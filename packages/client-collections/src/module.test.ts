@@ -91,12 +91,18 @@ describe("@procedures/collections", () => {
     );
   });
 
-  it("keeps a collection as a handle in the scope of the caller, and toArray reads the handle", async () => {
+  it("keeps a list and a collector as handles in the scope of the caller, and collect takes the collector handle", async () => {
     const handles = new HandleScope();
     const list = await call<unknown>("range", { start: 2, end: 9, step: 3 }, handles);
     expect(isHandleRef(list)).toBe(true);
-    expect(handles.list()).toMatchObject([{ kind: "@mark1russell7/collections#ArrayList" }]);
-    expect(await call("toArray", { iterable: list }, handles)).toEqual([...home.range(2, 9, 3)]);
+    const collector = await call<unknown>("joining", { delimiter: ", ", prefix: "[", suffix: "]" }, handles);
+    expect(isHandleRef(collector)).toBe(true);
+    expect(handles.list().map(({ kind }) => kind).sort()).toEqual([
+      "@mark1russell7/collections#ArrayList",
+      "@mark1russell7/collections#Collector",
+    ]);
+    const words = ["a", "b", "c"];
+    expect(await call("collect", { iterable: words, collector }, handles)).toBe(home.collect(words, home.joining(", ", "[", "]")));
   });
 
   it("names each procedure in the namespace collections, and exempts summaryTree for the entry /summary-tree", () => {

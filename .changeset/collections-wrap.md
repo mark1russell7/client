@@ -6,7 +6,7 @@
 `@procedures/collections` gives the functions of the root entry of `@mark1russell7/collections` 0.12.6 as procedures, in the namespace `collections`.
 
 - The procedures come from the types of the home. The generator of `@procedures/compiler` writes the manifest, so no procedure can drift from its function.
-- A collection class is a handle kind. For example, `range` gives a handle of an `ArrayList`, and `toArray` reads it.
+- A class of the home is a handle kind. For example, `range` gives a handle of an `ArrayList`. `joining` gives a handle of a `Collector`, and `collect` takes it.
 - The keys of an ordered list (`keyBetween`, `keysBetween`, `compareKeys`), the integer range sets (`normalizeRanges`, `missingRanges`, `planChunks` and the others), the hashes and the compare functions are procedures with JSON inputs.
 - `summaryTree` has no procedure in this namespace: the entry `/summary-tree` and its package `@procedures/collections-summary-tree` cover it.
 - The new entries `./module` and `./register` give the module and its registration. The root registers nothing, as before.

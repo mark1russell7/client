@@ -3,6 +3,10 @@
     "procedures": 45,
     "functions": 46
   },
+  "@mark1russell7/collections": {
+    "procedures": 101,
+    "functions": 167
+  },
   "@mark1russell7/collections/dag": {
     "procedures": 8,
     "functions": 11
@@ -14,6 +18,10 @@
   "@mark1russell7/collections/summary-tree": {
     "procedures": 18,
     "functions": 21
+  },
+  "@mark1russell7/collections/testing": {
+    "procedures": 4,
+    "functions": 5
   },
   "@mark1russell7/geo": {
     "procedures": 77,

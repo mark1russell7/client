@@ -83,7 +83,8 @@ The functions of the root entry of `@mark1russell7/collections` are procedures i
 - The keys of an ordered list: `keyBetween`, `keysBetween`, `compareKeys`, `isValidKey` and `keysForDrop`.
 - The integer range sets: `normalizeRanges`, `unionRanges`, `intersectRanges`, `subtractRanges`, `addRange`, `removeRange`, `rangeLength`, `missingRanges` and `planChunks`.
 - The hashes and the compare functions, for example `hashString` and `numberCompare`.
-- A collection class is a handle kind. For example, `range` gives a handle of an `ArrayList`, and `toArray` reads the handle.
+- A class of the home is a handle kind. For example, `range` gives a handle of an `ArrayList`. `joining` gives a handle of a `Collector`, and `collect` takes it.
+- An iterable input takes a JSON array. It does not take a handle of a list yet.
 
 A host registers the procedures with `createRegistry(collectionsModule)` from `@procedures/collections/module`, or with `import "@procedures/collections/register"` for the global registry. The package root registers nothing.
 

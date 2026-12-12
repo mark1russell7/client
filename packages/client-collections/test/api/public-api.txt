@@ -316,6 +316,19 @@ versionConflictsOf: @procedures/client/query#versionConflictsOf (external)
 window: @mark1russell7/collections#window (external)
 zip: @mark1russell7/collections#zip (external)
 
+## ./module (dist/module.d.ts): names
+
+collectionsManifest: dist/manifest.d.ts#manifest
+collectionsModule: dist/module.d.ts#collectionsModule
+default: dist/module.d.ts#collectionsModule
+registerCollectionsProcedures: dist/module.d.ts#registerCollectionsProcedures
+
+## ./register (dist/register.d.ts): names
+
+collectionsManifest: dist/manifest.d.ts#manifest
+collectionsModule: dist/module.d.ts#collectionsModule
+registerCollectionsProcedures: dist/module.d.ts#registerCollectionsProcedures
+
 ## ./testing (dist/testing/index.d.ts): names
 
 type CollectionStorageContractOptions: dist/testing/storage-contract.d.ts#CollectionStorageContractOptions
@@ -329,6 +342,15 @@ contractVersionOf: dist/testing/storage-contract.d.ts#contractVersionOf
 describeCollectionStorageContract: dist/testing/storage-contract.d.ts#describeCollectionStorageContract
 
 ## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#collectionsModule
+export declare const collectionsModule: ProcedureModule;
+
+### dist/module.d.ts#registerCollectionsProcedures
+export declare function registerCollectionsProcedures(registry?: ProcedureRegistry): void;
 
 ### dist/overlay/overlay.d.ts#DELETED_FIELD
 export declare const DELETED_FIELD = "_deleted";
