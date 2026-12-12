@@ -88,6 +88,8 @@
   ],
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
+    "@mark1russell7/rigor-generators": "^0.2.0",
+    "@mark1russell7/rigor-testkit": "^0.2.10",
     "fast-check": "^4.10.2",
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@^5.9.3",
@@ -113,6 +115,7 @@
   "dependencies": {
     "@cfworker/json-schema": "^4.1.6",
     "@mark1russell7/coeval": "^0.38.1",
+    "@procedures/cli-kit": "workspace:*",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   },

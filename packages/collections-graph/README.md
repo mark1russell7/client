@@ -47,7 +47,7 @@ const path = await outputValue(output);
 
 ## The functions with no procedure
 
-Each function of the entry has a procedure, so the manifest has no exemption.
+Only `stopOrder` has no procedure. The manifest gives it as an exemption with the reason `overlay`, and `wraps.unwrapped.json` has its entry.
 
 ## Update the manifest
 
@@ -59,7 +59,7 @@ node scripts/wraps.ts generate --package collections-graph
 
 The command writes `src/manifest.ts`. It also raises the ratchet of the entry in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry in `wraps.unwrapped.json`.
 
-The other entries of the library, for example `/summary-tree` and `/layers`, have no wrap yet. Most of their functions give a function or a class, so they need a different form.
+The entry `/summary-tree` has its procedures in [`@procedures/collections-summary-tree`](../collections-summary-tree). The other entries of the library, for example `/layers`, have no wrap yet.
 
 ## The gate of a pure wrap
 

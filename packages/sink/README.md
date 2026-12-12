@@ -33,6 +33,7 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.names` | `GET /api/names` | The names of the metrics, the spans or the events of a window, with the count, the newest time and the services of each name. |
 | `sink.logql` | `GET /api/logql` | The answer of a LogQL query on the log records of a window: the records of a log query, or the series of a metric query. |
 | `sink.promql` | `GET /api/promql` | The series of a PromQL query on the metric points of a window, or one point for each series at a time. |
+| `sink.traceShapeRatchet` | `GET /api/trace-shape/ratchet` | The ratchet of each measure of the shape of the traces of each service, over the daily checks of the sink. It also gives the losses. |
 | `sink.profiles` | `GET /api/profiles` | The profiles that start in a window, the newest first. Each profile has its service, its type of values, its counts and the sum of its samples. |
 | `sink.flame` | `GET /api/flame` | The flame graph of the profiles of a window: their samples, merged by the path of functions from the root. |
 
@@ -69,7 +70,13 @@ The procedure `sink.flame` also takes `type` and `unit`: the type and the unit o
 
 `sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.
 
-The procedures `sink.stats`, `sink.metrics`, `sink.slo` and `sink.links` take no window.
+The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.links` and `sink.traceShapeRatchet` take no window.
+
+The sink checks the shape of the traces each day, and keeps the readings of each check. `sink.traceShapeRatchet` gives `runs` (the count of the checks), `lastMs` (the time of the newest check, or null), `verdicts` and `losses`. Each verdict has a service, a measure, its unit, its direction of gain (`better`) and the `ratchet` of its readings. The ratchet has the newest `value`, the `level`, the `band`, the `limit` and the `state`: `gain`, `hold`, `loss` or `too-few`.
+
+A newer sink also gives `silentRuns`, `longestGap` and `quiet`. A quiet verdict is a service that stopped its traces. The losses are the verdicts with the state `loss`, and each quiet verdict. A sink older than otel-sink 0.4.16 has no checks, and its answer is a `404`.
+
+`sink.traceShapeRatchet` is not an MCP tool of `@procedures/bundle-mcp`.
 
 Each procedure also takes `baseUrl` (the default is `http://127.0.0.1:4328`) and `timeoutMs` (the default is 10000).
 

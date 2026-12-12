@@ -64,6 +64,20 @@
         "reason": "With no time windows, the slack of each visit is Infinity."
       }
     },
+    "@mark1russell7/collections/summary-tree": {
+      "leaves": {
+        "kind": "iterator-output",
+        "reason": "It gives a Generator of the leaves. The procedure toArray gives the same leaves as a list."
+      },
+      "split": {
+        "kind": "object-output",
+        "reason": "It gives a pair of trees, and each tree holds the functions of its spec. The generator makes a handle only of a tree at the top of a result."
+      },
+      "splitAt": {
+        "kind": "object-output",
+        "reason": "It gives a pair of trees, and each tree holds the functions of its spec. The procedure slice gives each part as a handle."
+      }
+    },
     "@mark1russell7/cue": {
       "resolveFeatures": {
         "kind": "callback",

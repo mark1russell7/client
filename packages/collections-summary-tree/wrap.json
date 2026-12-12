@@ -1,0 +1,15 @@
+{
+  "home": "@mark1russell7/collections",
+  "entry": "./summary-tree",
+  "namespace": [
+    "collections",
+    "summaryTree"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  }
+}

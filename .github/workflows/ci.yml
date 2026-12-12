@@ -192,14 +192,14 @@ jobs:
         run: |
           node --test scripts/wraps.test.ts scripts/release-train-update.test.ts
           node scripts/wraps.ts check
-      # When the check fails, the generator writes the manifests and the lists again. The changed
-      # files are the artifact generated-wraps: review them and commit them. Thus a wrap needs no
-      # local build of the monorepo. Then the step puts back the files of the commit, because a
-      # later step compares the tree with the commit.
-      - name: Write the files of the wraps again
+      # When the check fails, the generator writes the manifests and the lists again. The new files
+      # are the artifact generated-wraps: review them and commit them. Then the step puts back the
+      # files of the commit and removes the new manifests, because the next step compares the tree
+      # with the commit.
+      - name: Write the wraps again
         if: ${{ !cancelled() && steps.wraps.outcome == 'failure' }}
         run: |
-          node scripts/wraps.ts generate || echo "The generator ended with an error. The artifact has the files that it wrote."
+          node scripts/wraps.ts generate || echo "The generator ended with an error."
           mkdir -p "$RUNNER_TEMP/generated-wraps"
           git ls-files --modified --others --exclude-standard -- 'packages/*/src/manifest.ts' 'wraps.*.json' | tee "$RUNNER_TEMP/wraps-changed.txt"
           xargs -r -a "$RUNNER_TEMP/wraps-changed.txt" cp --parents -t "$RUNNER_TEMP/generated-wraps"
@@ -610,6 +610,44 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @procedures/fs run test
 
+  # The plan of the mutation lane (mutation.json, the job lane of the nightly) on each pull request:
+  # the disables, the relative paths of the tests and the parts. A new source file in no part of
+  # its package thus fails the pull request that adds it. A pull request that changes the lane also
+  # starts the tests of each selection under Stryker with no mutant (a dry run), with the build of
+  # the nightly. The scores and the gates run only in the nightly, because a full run is long.
+  mutation-changes:
+    name: Mutation lane files
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+        with:
+          paths: |
+            mutation.json
+            mutation-disables.json
+            .github/workflows/nightly.yml
+
+  # The if of this job reads no output: an if that reads the output match skips the plan, and then
+  # a new source file in no part merges green (template CI.md). A push to main starts only the plan.
+  mutation:
+    name: Mutation lane
+    needs: mutation-changes
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@cf2c316bed181e9abf65cc3154d24c3071de0e85 # main
+    with:
+      dry-run: ${{ github.event_name == 'pull_request' && needs.mutation-changes.outputs.match == 'true' }}
+      plan-only: ${{ github.event_name != 'pull_request' || needs.mutation-changes.outputs.match != 'true' }}
+      build: pnpm --filter "{$DIR}..." build
+
   # The one check that the ruleset of main names (template CI.md, "The check of the ruleset").
   # It needs each job of the merge gate, starts also after a failure, and fails when one of them
   # did not pass. Only a job that ALLOW_SKIP names can be skipped (changesets skips on a push).
@@ -617,7 +655,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: ${{ !cancelled() }}
-    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows]
+    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation-changes, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -626,7 +664,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           # The jobs that their own if may skip, separated by spaces. Each other job must pass.
-          ALLOW_SKIP: "changesets mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
+          ALLOW_SKIP: "changesets mutation-changes mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
           cat results
