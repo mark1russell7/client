@@ -1,11 +1,29 @@
+/**
+ * The tests of `@procedures/generators`. Each procedure gives the value of the function of the home.
+ * The property tests compare the two on generated inputs. Their seeds come from `rigor-generators`,
+ * so each run checks the same cases. The telemetry test holds the span of a call.
+ */
+
 import * as generators from "@mark1russell7/rigor-generators";
-import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import { describe, expect, it } from "vitest";
+import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import fc from "fast-check";
+import { context, SpanKind } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { generatorsManifest, generatorsModule } from "./module.js";
 
 const registry = createRegistry(generatorsModule);
 const call = async <T>(name: string, input: unknown): Promise<T> =>
   (await outputValue(await invokePath(["generators", name], input, { registry }), ["generators", name])) as T;
+
+/** The number of runs of each property. */
+const RUNS = 100;
+/** The parameters of each property: a seed from the name of the test, and the number of runs. */
+const params = <T>(name: string): fc.Parameters<T> => ({ seed: generators.seedOf(`generators: ${name}`), numRuns: RUNS });
+
+/** A family of two dimensions: a number and an integer. */
+const FAMILY = { name: "family", dimensions: [{ name: "x", min: 0, max: 10 }, { name: "n", min: 1, max: 100, integer: true }] } as const;
 
 describe("@procedures/generators", () => {
   it("gives the same value as the function of the home", async () => {
@@ -45,6 +63,26 @@ describe("@procedures/generators", () => {
     await expect(call("latinHypercube", { n: 5, d: 3, r: generators.random(7) })).rejects.toThrow();
   });
 
+  it("calls the function that a function of the home gives: the procedure takes the inputs of the two calls", async () => {
+    expect(await call("mulberry32", { seed: 7 })).toBe(generators.mulberry32(7)());
+    const spec = { family: "lognormal", mu: 0, sigma: 1 } as const;
+    expect(await call("sampler", { spec, r: { seed: 3 } })).toBe(generators.sampler(spec, generators.random(3))());
+    expect(await call("familyMap", { family: FAMILY, r: { seed: 5 }, unit: [0.5, 0.25] })).toEqual(generators.familyMap(FAMILY, generators.random(5))([0.5, 0.25]));
+    await expect(call("familyMap", { family: FAMILY, r: { seed: 5 } })).rejects.toThrow();
+  });
+
+  it("gives the rows of a covering array: the schema of each value reads the constraint of the type parameter", async () => {
+    const dimensions = { a: [1, 2], b: ["x", "y"], c: [true, false] };
+    expect(await call("coveringRows", { dimensions, r: { seed: 9 } })).toEqual(generators.coveringRows(dimensions, generators.random(9)));
+  });
+
+  it("gives a sub-program to the check of shrinkPointAsync, which can give a promise or a value", async () => {
+    const point = { x: 7, n: 60 };
+    const fails = { $proc: ["generators", "dependsOnLibm"], input: { spec: { family: "lognormal", mu: { $ref: "point.x" }, sigma: 1 } }, $when: "$never" };
+    const expected = await generators.shrinkPointAsync(FAMILY, point, (at) => generators.dependsOnLibm({ family: "lognormal", mu: at["x"]!, sigma: 1 }));
+    expect(await call("shrinkPointAsync", { family: FAMILY, point, fails })).toEqual(expected);
+  });
+
   it("refuses an input that does not match the schema", async () => {
     await expect(call("deriveSeed", { seed: 7, label: 3 })).rejects.toThrow();
   });
@@ -65,5 +103,70 @@ describe("@procedures/generators", () => {
   it("registers each procedure of the manifest in the namespace generators", () => {
     expect(generatorsModule.procedures).toHaveLength(generatorsManifest.procedures.length);
     expect(generatorsManifest.procedures.every((p) => p.path[0] === "generators")).toBe(true);
+  });
+});
+
+describe("the properties of the procedures", () => {
+  it("gives the seeds and the hashes of the home for each seed and text", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.string(), async (seed, text) => {
+        expect(await call("deriveSeed", { seed, label: text })).toBe(generators.deriveSeed(seed, text));
+        expect(await call("seedOf", { seed: text })).toBe(generators.seedOf(text));
+        expect(await call("sha256Hex", { text })).toBe(generators.sha256Hex(text));
+      }),
+      params("seeds and hashes"),
+    );
+  });
+
+  it("gives the canonical JSON of the home for each JSON value", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.jsonValue(), async (value) => {
+        expect(await call("canonicalJson", { value })).toBe(generators.canonicalJson(value));
+      }),
+      params("canonical JSON"),
+    );
+  });
+
+  it("gives the first value of the stream and the first point of the map of each seed", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.tuple(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true })), async (seed, unit) => {
+        expect(await call("mulberry32", { seed })).toBe(generators.mulberry32(seed)());
+        expect(await call("familyMap", { family: FAMILY, r: { seed }, unit })).toEqual(generators.familyMap(FAMILY, generators.random(seed))(unit));
+      }),
+      params("streams and maps"),
+    );
+  });
+});
+
+describe("the telemetry of a call", () => {
+  /** A text of the input. No span may hold it. */
+  const SECRET = "s3cr3t-fixture";
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
+  });
+
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+    context.disable();
+  });
+
+  it("gives one client span for each call, with the RPC attributes and no value of the input", async () => {
+    const client = new Client({ transport: new LocalTransport({ registry }) });
+    const out = await client.call<unknown, unknown>(pathToMethod(["generators", "sha256Hex"]), { text: SECRET });
+    expect(out).toBe(generators.sha256Hex(SECRET));
+
+    const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/client");
+    const hashes = spans.filter((span) => span.name === "generators.sha256Hex" && span.kind === SpanKind.CLIENT);
+    expect(hashes).toHaveLength(1);
+    expect(hashes[0]?.attributes["rpc.method"]).toBe("generators.sha256Hex");
+    expect(hashes[0]?.attributes["rpc.system.name"]).toBe("procedures");
+    for (const span of await capture.spans()) {
+      expect(JSON.stringify({ name: span.name, attributes: span.attributes, events: span.events, status: span.status })).not.toContain(SECRET);
+    }
   });
 });

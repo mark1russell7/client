@@ -71,10 +71,10 @@ describe("generateExportsManifest", () => {
 
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
-      "above", "add", "anything", "apply", "big", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth", "distinct", "drain", "draw",
-      "exactly", "findIndex", "first", "flip", "greet", "identity", "keys", "kindOf", "known", "lookup", "maybeCounter", "maybeRoll", "minus", "norm",
-      "nothing", "pair", "peek", "pick", "present", "read", "reset", "rolls", "scale", "sideOf", "sizeOf", "sizes", "sortBy", "stamp", "step", "strict",
-      "sumOf", "tally", "toggle", "total", "useHandler", "weight",
+      "above", "add", "adder", "adderLater", "anything", "apply", "big", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
+      "distinct", "drain", "draw", "exactly", "findIndex", "first", "flip", "greet", "identity", "keptLater", "keys", "kindOf", "known", "lookup",
+      "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale", "sideOf",
+      "sizeOf", "sizes", "sortBy", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "toggle", "total", "useHandler", "weight",
     ]);
   });
 
@@ -86,6 +86,7 @@ describe("generateExportsManifest", () => {
       ["coin", "output-not-json"],
       ["curried", "function-parameter"],
       ["deck", "output-not-json"],
+      ["deeper", "output-not-json"],
       ["die", "input-not-json"],
       ["each", "function-parameter"],
       ["either", "input-not-json"],
@@ -101,7 +102,9 @@ describe("generateExportsManifest", () => {
       ["naturals", "output-not-json"],
       ["opens", "input-not-json"],
       ["parse", "overload"],
+      ["shadow", "output-not-json"],
       ["sourceOf", "output-not-json"],
+      ["spreader", "output-not-json"],
       ["twice", "function-parameter"],
       ["unset", "input-not-json"],
       ["vanished", "unresolved"],
@@ -202,6 +205,43 @@ describe("generateExportsManifest", () => {
     expect(await client.exec(["fixture", "maybeRoll"], { die: { seed: 2 } })).toBe(fixture.maybeRoll(fixture.die(2)));
     await expect(client.exec(["fixture", "rolls"], { count: 1, die: { seed: "seven" } })).rejects.toThrow();
     await expect(client.exec(["fixture", "rolls"], { count: 1, die: { seed: 7, faces: {} } })).rejects.toThrow();
+  });
+
+  it("takes the inputs of the two calls of a function that gives a function (d40-unwrapped-kind-function-output)", async () => {
+    const adder = manifest.procedures.find((procedure) => procedure.name === "adder")!;
+    expect(adder).toMatchObject({ params: ["base"], secondCall: ["step"], input: { required: ["base", "step"] }, output: { type: "number" } });
+    expect(adder.description).toBe("An adder from a base: the procedure takes the inputs of the two calls. The procedure calls the function that it gives with the inputs step, and gives the result.");
+    expect(manifest.procedures.find((procedure) => procedure.name === "adderLater")).toMatchObject({ secondCall: ["step"], async: true });
+    expect(manifest.procedures.find((procedure) => procedure.name === "streamOf")).toMatchObject({ params: ["seed"], secondCall: [] });
+    const client = clientOf(manifest);
+    expect(await client.exec(["fixture", "adder"], { base: 2, step: 3 })).toBe(5);
+    expect(await client.exec(["fixture", "adderLater"], { base: 2, step: 3 })).toBe(5);
+    // Each call makes a new stream, so each call gives its first value
+    expect(await client.exec(["fixture", "streamOf"], { seed: 4 })).toBe(5);
+    expect(await client.exec(["fixture", "streamOf"], { seed: 4 })).toBe(5);
+    await expect(client.exec(["fixture", "adder"], { base: 2 })).rejects.toThrow();
+  });
+
+  it("exempts a function that gives a function with a rest parameter, a parameter name of the first call, or a function result", () => {
+    const detail = (name: string) => manifest.exempt.find((exemption) => exemption.name === name)?.detail;
+    expect(detail("shadow")).toBe("the function that it gives: the parameter value, which has the name of a parameter of the function");
+    expect(detail("spreader")).toBe("the function that it gives: the rest parameter steps");
+    expect(detail("deeper")).toBe("the result of the function that it gives: (more: number) => number");
+  });
+
+  it("reads the constraint of a type that a type parameter decides (d40-unwrapped-kind-generic-output)", async () => {
+    expect(manifest.procedures.find((procedure) => procedure.name === "rowsOf")!.output).toEqual({
+      type: "array",
+      items: { type: "object", properties: {}, additionalProperties: { type: "number" } },
+    });
+    expect(await clientOf(manifest).exec(["fixture", "rowsOf"], { dimensions: { a: [1, 2], b: [3] } })).toEqual([{ a: 1, b: 3 }]);
+  });
+
+  it("gives a sub-program to a callback whose result is a promise or a value", async () => {
+    const keep = manifest.procedures.find((procedure) => procedure.name === "keptLater")!.input["properties"] as Record<string, Record<string, unknown>>;
+    expect(keep["keep"]?.[PROGRAM_KEYWORD]).toMatchObject({ params: ["value"], output: { type: "boolean" } });
+    const test = { $proc: ["fixture", "above"], input: { value: { $ref: "value" }, limit: 2 }, $when: "$never" };
+    expect(await clientOf(manifest).exec(["fixture", "keptLater"], { values: [1, 2, 3, 4], keep: test })).toBe(2);
   });
 
   it("makes a constructed input in a sub-program", async () => {

@@ -12,14 +12,6 @@
       "item": "d40-unwrapped-kind-error-value",
       "reason": "The input or the result holds an Error or an instance of an error class. JSON loses its class."
     },
-    "function-output": {
-      "item": "d40-unwrapped-kind-function-output",
-      "reason": "The function gives a function. JSON cannot carry a function."
-    },
-    "generic-output": {
-      "item": "d40-unwrapped-kind-generic-output",
-      "reason": "The result type maps a type parameter. The generator cannot make a schema of it."
-    },
     "hand-written": {
       "item": "d40-unwrapped-kind-hand-written",
       "reason": "A hand-written procedure of the wrap package has the name of the function, and it covers the function."
@@ -43,10 +35,6 @@
   },
   "homes": {
     "@mark1russell7/algebra": {
-      "overValues": {
-        "kind": "function-output",
-        "reason": "It gives KnobValues, a function from a knob name to an extent."
-      },
       "runMachine": {
         "kind": "object-input",
         "reason": "Its option clock is an object with the method now."
@@ -87,14 +75,6 @@
         "kind": "error-value",
         "reason": "Its result can hold a GeoError."
       },
-      "pointLocator": {
-        "kind": "object-output",
-        "reason": "It gives a PointLocator, an object with methods."
-      },
-      "regionSimplifier": {
-        "kind": "function-output",
-        "reason": "It gives a function from a tolerance to regions."
-      },
       "simplifyRegionsSteps": {
         "kind": "iterator-output",
         "reason": "It gives a Generator of the steps of a simplification."
@@ -114,28 +94,6 @@
         "reason": "It has two signatures."
       }
     },
-    "@mark1russell7/optional/read": {
-      "decodeArray": {
-        "kind": "function-output",
-        "reason": "It gives a Decoder, a function from an unknown value to a Result."
-      },
-      "decodeFields": {
-        "kind": "function-output",
-        "reason": "It gives a Decoder, a function from an unknown value to a Result."
-      },
-      "decodeOneOf": {
-        "kind": "function-output",
-        "reason": "It gives a Decoder, a function from an unknown value to a Result."
-      },
-      "decodeOptional": {
-        "kind": "function-output",
-        "reason": "It gives a Decoder, a function from an unknown value to a Result."
-      },
-      "decoderOf": {
-        "kind": "function-output",
-        "reason": "It gives a Decoder, a function from an unknown value to a Result."
-      }
-    },
     "@mark1russell7/quantity": {
       "unitSystem": {
         "kind": "object-output",
@@ -143,21 +101,9 @@
       }
     },
     "@mark1russell7/rigor-generators": {
-      "coveringRows": {
-        "kind": "generic-output",
-        "reason": "Its rows map the type parameter of its dimensions."
-      },
       "distributionOf": {
         "kind": "object-output",
         "reason": "It gives a distribution with the method cdf."
-      },
-      "familyMap": {
-        "kind": "function-output",
-        "reason": "It gives a function from a unit point to the values of a family."
-      },
-      "mulberry32": {
-        "kind": "function-output",
-        "reason": "It gives a Source, a function that gives the next number."
       },
       "random": {
         "kind": "callback",
@@ -166,14 +112,6 @@
       "randomOf": {
         "kind": "callback",
         "reason": "It needs source, a function from a seed to a Source."
-      },
-      "sampler": {
-        "kind": "function-output",
-        "reason": "It gives a function that gives the next sample."
-      },
-      "shrinkPointAsync": {
-        "kind": "callback",
-        "reason": "It needs fails, a function of each point."
       }
     },
     "@mark1russell7/sqlite": {

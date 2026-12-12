@@ -16,12 +16,13 @@ A host registers the procedures with `createRegistry(optionalReadModule)`, or wi
 
 ## Procedures
 
-The package has 25 procedures in the namespace `optional.read`, one for each function of the entry with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 30 procedures in the namespace `optional.read`, one for each function of the entry. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name. For example, `optional.read.textOf` takes `{ "value": { "id": "a1" }, "key": "id" }`.
 - A read gives `null` when the function gives `undefined`, as a call over HTTP gives it.
 - A decoder gives `{ "tag": "ok", "value": ... }` or `{ "tag": "err", "error": { "path": [...], "expected": ..., "found": ... } }`.
 - The reader of `optional.read.readArray` and `optional.read.arrayOf` is a sub-program: one call of a pure procedure, as data. It reads the item as `{ "$ref": "value" }`.
+- A function that makes a decoder, for example `decodeArray`, is one procedure with the inputs of the two calls. It makes the decoder and decodes the input `value`. A decoder or a reader in its input is a sub-program.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 
 `optionalReadManifest` gives the names, the schemas and the effects of each procedure.
@@ -39,13 +40,7 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-5 functions of the entry have no procedure. The manifest gives each with its reason:
-
-| Functions | Reason | The cause |
-| --- | --- | --- |
-| `decoderOf`, `decodeArray`, `decodeFields`, `decodeOneOf`, `decodeOptional` | `output-not-json` | The function gives a `Decoder`, which is a function. A procedure gives JSON. |
-
-The decoders that these functions make for one type have a procedure: `decodeText`, `decodeNumber`, `decodeBoolean`, `decodeTime`, `decodeHttpTime` and `decodeRecord`.
+Each function of the entry has a procedure, so the manifest has no exemption.
 
 ## Update the manifest
 

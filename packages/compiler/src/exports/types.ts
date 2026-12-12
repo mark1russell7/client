@@ -107,6 +107,12 @@ export interface ExportProcedure {
   readonly params: readonly string[];
   /** The name of a rest parameter. Its property is an array, and the handler spreads it. */
   readonly rest?: string;
+  /**
+   * The names of the parameters of the function that the function gives, in order. With this field,
+   * the handler calls the given function with these properties of the input, and the output is its
+   * result. An empty list calls it with no argument.
+   */
+  readonly secondCall?: readonly string[];
   /** The JSON Schema of the input object. */
   readonly input: ExportsJsonSchema;
   /** The JSON Schema of the output. A function that gives nothing has the output `null`. */

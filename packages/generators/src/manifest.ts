@@ -759,6 +759,81 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "coveringRows",
+      "path": [
+        "generators",
+        "coveringRows"
+      ],
+      "description": "This function gives a covering array over named dimensions: each row has one value of each dimension. The values of a dimension are its levels, in their order. The options and the draws are those of `coveringArray`. The value of each name in a row has the type of the levels of its dimension. Thus dimensions of different types can be in one call.",
+      "params": [
+        "dimensions",
+        "r",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dimensions": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "r": {
+            "type": "object",
+            "properties": {
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "seed"
+            ],
+            "additionalProperties": false,
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "x-procedures-construct": {
+              "function": "random",
+              "params": [
+                "seed"
+              ]
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/CoveringOptions"
+          }
+        },
+        "required": [
+          "dimensions",
+          "r"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+        }
+      },
+      "generics": [
+        "D"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "dependsOnLibm",
       "path": [
         "generators",
@@ -817,6 +892,78 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "familyMap",
+      "path": [
+        "generators",
+        "familyMap"
+      ],
+      "description": "This function gives the map from a point of the unit cube to a point of the family. Coordinate `i` gives the value of dimension `i`. The parameters of each distribution come from `r.fork(\"dimension:\" + name)` one time. Thus the same seed gives the same map, and a new dimension does not change the others. The procedure calls the function that it gives with the inputs unit, and gives the result.",
+      "params": [
+        "family",
+        "r"
+      ],
+      "secondCall": [
+        "unit"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "$ref": "#/$defs/InputFamily"
+          },
+          "r": {
+            "type": "object",
+            "properties": {
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "seed"
+            ],
+            "additionalProperties": false,
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "x-procedures-construct": {
+              "function": "random",
+              "params": [
+                "seed"
+              ]
+            }
+          },
+          "unit": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "family",
+          "r",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {
+          "type": "number"
+        }
       },
       "effects": {
         "reads": [],
@@ -1005,6 +1152,37 @@ export const manifest: ExportsManifest = {
             "type": "number"
           }
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "mulberry32",
+      "path": [
+        "generators",
+        "mulberry32"
+      ],
+      "description": "The generator mulberry32. The seed is read as a 32-bit unsigned integer. The procedure calls the function that it gives one time, and gives the result.",
+      "params": [
+        "seed"
+      ],
+      "secondCall": [],
+      "input": {
+        "type": "object",
+        "properties": {
+          "seed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "seed"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -1355,6 +1533,65 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "sampler",
+      "path": [
+        "generators",
+        "sampler"
+      ],
+      "description": "This function gives a sampler of a family. It fixes each parameter once, so a range gives one point of the family. Each call of the sampler gives one number. The same seed and the same spec give the same numbers on one platform. The procedure calls the function that it gives one time, and gives the result.",
+      "params": [
+        "spec",
+        "r"
+      ],
+      "secondCall": [],
+      "input": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "$ref": "#/$defs/DistributionSpec"
+          },
+          "r": {
+            "type": "object",
+            "properties": {
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "seed"
+            ],
+            "additionalProperties": false,
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "x-procedures-construct": {
+              "function": "random",
+              "params": [
+                "seed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "spec",
+          "r"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "seedOf",
       "path": [
         "generators",
@@ -1543,6 +1780,89 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Shrunk"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "shrinkPointAsync",
+      "path": [
+        "generators",
+        "shrinkPointAsync"
+      ],
+      "description": "This function is `shrinkPoint` for a function `fails` that gives a promise, for example a check in a child process.",
+      "params": [
+        "family",
+        "point",
+        "fails",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "$ref": "#/$defs/InputFamily"
+          },
+          "point": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "fails": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (point: Readonly<Record<string, number>>) => boolean | Promise<boolean>. It reads each parameter as {\"$ref\": \"<name>\"}: point.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "point"
+              ],
+              "inputs": [
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ShrinkOptions"
+          }
+        },
+        "required": [
+          "family",
+          "point",
+          "fails"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Shrunk"
+      },
+      "async": true,
       "effects": {
         "reads": [],
         "writes": []
@@ -1772,24 +2092,9 @@ export const manifest: ExportsManifest = {
   ],
   "exempt": [
     {
-      "name": "coveringRows",
-      "reason": "output-not-json",
-      "detail": "D[string][number]"
-    },
-    {
       "name": "distributionOf",
       "reason": "output-not-json",
       "detail": "an object with the method cdf"
-    },
-    {
-      "name": "familyMap",
-      "reason": "output-not-json",
-      "detail": "(unit: readonly number[]) => Readonly<Record<string, number>>"
-    },
-    {
-      "name": "mulberry32",
-      "reason": "output-not-json",
-      "detail": "Source"
     },
     {
       "name": "random",
@@ -1800,16 +2105,6 @@ export const manifest: ExportsManifest = {
       "name": "randomOf",
       "reason": "function-parameter",
       "detail": "source: (seed: number) => Source"
-    },
-    {
-      "name": "sampler",
-      "reason": "output-not-json",
-      "detail": "() => number"
-    },
-    {
-      "name": "shrinkPointAsync",
-      "reason": "function-parameter",
-      "detail": "fails: (point: Readonly<Record<string, number>>) => boolean | Promise<boolean>"
     }
   ],
   "others": {

@@ -265,3 +265,19 @@ export declare function distinct(words: Iterable<string>): ReadonlySet<string>;
 export declare function step(value: bigint, by: (value: bigint) => bigint): bigint;
 /** A callback with an iterable parameter: the package can give an iterable with no end, so a sub-program cannot. */
 export declare function feed(fn: (values: Iterable<number>) => number): number;
+/** An adder from a base: the procedure takes the inputs of the two calls. */
+export declare function adder(base: number): (step: number) => number;
+/** An adder from a base, later: a promise of a function. */
+export declare function adderLater(base: number): Promise<(step: number) => number>;
+/** A stream of values from a seed: a function with no parameter. */
+export declare function streamOf(seed: number): () => number;
+/** A function that gives a function with a parameter of the same name: the input cannot hold the two. */
+export declare function shadow(value: number): (value: number) => number;
+/** A function that gives a function with a rest parameter: the input has no place for the spread. */
+export declare function spreader(base: number): (...steps: number[]) => number;
+/** A function that gives a function that gives a function: the procedure makes two calls, not three. */
+export declare function deeper(base: number): (step: number) => (more: number) => number;
+/** The rows of the dimensions: the output maps a type parameter, so its schema reads the constraint. */
+export declare function rowsOf<D extends Readonly<Record<string, readonly number[]>>>(dimensions: D): { [K in keyof D]: D[K][number] }[];
+/** The count of the values that a test keeps: a test that gives a promise or a value takes a value at once. */
+export declare function keptLater(values: readonly number[], keep: (value: number) => boolean | Promise<boolean>): Promise<number>;

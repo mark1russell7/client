@@ -16,11 +16,12 @@ A host registers the procedures with `createRegistry(algebraModule)`, or with `i
 
 ## Procedures
 
-The package has 41 procedures in the namespace `algebra`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 45 procedures in the namespace `algebra`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A parameter of the type `KnobValues` is a sub-program: one call of a pure procedure that gives the value of a knob from its name.
+- `overValues` gives a `KnobValues`, which is a function. Its procedure also takes the input `name` of that function, and gives the value of the knob.
 - The models of the kernel, for example `netemPacketTime` and `oomBadness`, take numbers and plain records, and give numbers.
 
 `algebraManifest` gives the names, the schemas and the effects of each procedure.
@@ -38,13 +39,10 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-5 functions of the library have no procedure. The manifest gives each with its reason:
+1 function of the library has no procedure. The manifest gives it with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
-| `overValues` | `output-not-json` | The result is a `KnobValues`: a function. |
-| `parseExpr` | `output-not-json` | The result holds a `bigint`: an exact number of the expression. |
-| `portSearchChain`, `portSearchShares` | `output-not-json` | The result is a `ReadonlyMap`. |
 | `runMachine` | `input-not-json` | The option `clock` is an object with methods. A clock reads the time, so it is not pure. |
 
 ## Update the manifest

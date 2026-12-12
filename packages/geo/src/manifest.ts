@@ -4753,6 +4753,51 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "pointLocator",
+      "path": [
+        "geo",
+        "pointLocator"
+      ],
+      "description": "This function examines a Polygon or a MultiPolygon one time, and gives a function that locates a point against it. The result for each point is the same as the result of `locatePoint`. The rules are in the description of the module of `locatePoint`. The procedure calls the function that it gives with the inputs point, and gives the result.",
+      "params": [
+        "polygon"
+      ],
+      "secondCall": [
+        "point"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "polygon": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Polygon"
+              },
+              {
+                "$ref": "#/$defs/MultiPolygon"
+              }
+            ],
+            "description": "The Polygon or the MultiPolygon."
+          },
+          "point": {
+            "$ref": "#/$defs/LatLon"
+          }
+        },
+        "required": [
+          "polygon",
+          "point"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/PointLocation"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "polygonIntersectsBBox",
       "path": [
         "geo",
@@ -4837,6 +4882,55 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "regionSimplifier",
+      "path": [
+        "geo",
+        "regionSimplifier"
+      ],
+      "description": "This function prepares the simplification of regions that share borders. It gives a function that simplifies the regions for one tolerance. Thus a map makes the shared arcs one time and simplifies them for each zoom level. The procedure calls the function that it gives with the inputs toleranceKm, and gives the result.",
+      "params": [
+        "regions",
+        "radiusKm"
+      ],
+      "secondCall": [
+        "toleranceKm"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Region"
+            },
+            "description": "The Polygons and MultiPolygons. Regions that share a border must have equal positions on it."
+          },
+          "radiusKm": {
+            "type": "number",
+            "description": "The radius of the sphere, more than 0. The default is `EARTH_MEAN_RADIUS_KM`."
+          },
+          "toleranceKm": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "regions",
+          "toleranceKm"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Region"
+        }
       },
       "effects": {
         "reads": [],
@@ -5744,16 +5838,6 @@ export const manifest: ExportsManifest = {
       "name": "parseLatLon",
       "reason": "output-not-json",
       "detail": "error: an instance of the class GeoError"
-    },
-    {
-      "name": "pointLocator",
-      "reason": "output-not-json",
-      "detail": "PointLocator"
-    },
-    {
-      "name": "regionSimplifier",
-      "reason": "output-not-json",
-      "detail": "(toleranceKm: number) => Region[]"
     },
     {
       "name": "simplifyRegionsSteps",

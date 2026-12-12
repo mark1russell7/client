@@ -16,8 +16,6 @@ const NOT_JSON: Readonly<Record<string, { readonly why: string; readonly jsonFor
   parseGeoJson: { why: "The error of the output is an instance of the class GeoError.", jsonForms: [] },
   parseGeometry: { why: "The error of the output is an instance of the class GeoError.", jsonForms: [] },
   parseLatLon: { why: "The error of the output is an instance of the class GeoError.", jsonForms: ["latLon"] },
-  pointLocator: { why: "The output is an index with methods.", jsonForms: ["locatePoint"] },
-  regionSimplifier: { why: "The output is a function of the tolerance.", jsonForms: ["simplifyRegions"] },
   simplifyRegionsSteps: { why: "The output is a Generator, so a caller can give the event loop a turn between steps.", jsonForms: ["simplifyRegions"] },
 };
 
@@ -31,6 +29,16 @@ describe("the generated procedures of @procedures/geo", () => {
     expect(await call("destinationKm", { from: boston, bearingDegrees: 225, distance: 300 })).toEqual(home.destinationKm(boston, 225, 300));
     expect(await call("bboxOfPoints", { points: [boston, newYork] })).toEqual(home.bboxOfPoints([boston, newYork]));
     expect(await call("decodeGeohash", { hash: "drt2z" })).toEqual(home.decodeGeohash("drt2z"));
+  });
+
+  it("calls the function that pointLocator and regionSimplifier give, with the inputs of the two calls", async () => {
+    const square: home.Polygon = { type: "Polygon", coordinates: [[[-72, 41], [-70, 41], [-70, 43], [-72, 43], [-72, 41]]] };
+    for (const point of [boston, newYork]) {
+      expect(await call("pointLocator", { polygon: square, point })).toEqual(home.locatePoint(point, square));
+    }
+    const regions = [square];
+    expect(await call("regionSimplifier", { regions, toleranceKm: 5 })).toEqual(home.simplifyRegions(regions, 5));
+    expect(await call("regionSimplifier", { regions, radiusKm: 6371, toleranceKm: 5 })).toEqual(home.simplifyRegions(regions, 5, 6371));
   });
 
   it("gives the value of geo.distance from geo.distanceKm with the radius 6371", async () => {

@@ -42,11 +42,12 @@ const { found, result } = await client.exec(["geo", "geocode"], {
 
 ## The generated procedures
 
-The package has 45 procedures in the namespace `geo` that come from the types of `@mark1russell7/geo`. Each one calls one function of the library with JSON inputs and a JSON output. Each one has no effects: it reads nothing and writes nothing.
+The package has 77 procedures in the namespace `geo` that come from the types of `@mark1russell7/geo`. Each one calls one function of the library with JSON inputs and a JSON output. Each one has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A point is `{ lat, lon }` in degrees, for example `{ "lat": 42.3601, "lon": -71.0589 }`.
+- A function that gives a function is one procedure with the inputs of the two calls. For example, `geo.pointLocator` takes `polygon` and `point`, and `geo.regionSimplifier` takes `regions`, `radiusKm` and `toleranceKm`.
 
 `geoManifest` gives the names, the schemas and the effects of each generated procedure. `geoHomeProcedures` gives the procedures. `geoModule` and `createGeoModule()` have them.
 
@@ -61,14 +62,14 @@ const point = await outputValue(output);
 
 ## The functions with no procedure
 
-7 functions of the library have no procedure. The manifest gives each with its reason:
+6 functions of the library have no procedure. The manifest gives each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
 | `geohash` | `overlay` | The hand-written procedure `geo.geohash` has this name. It also gives the cell of the hash. |
 | `parseGeoJson`, `parseGeometry`, `parseLatLon` | `output-not-json` | The result can hold an instance of the class `GeoError`. |
-| `pointLocator`, `regionSimplifier` | `output-not-json` | The result is a function. |
 | `lineReference` | `output-not-json` | The result is an object with functions. |
+| `simplifyRegionsSteps` | `output-not-json` | The result is a `Generator`. `geo.simplifyRegions` gives the same regions. |
 
 ## Update the manifest
 

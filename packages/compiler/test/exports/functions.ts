@@ -359,3 +359,27 @@ export function step(value: bigint, by: (value: bigint) => bigint): bigint {
 export function feed(fn: (values: Iterable<number>) => number): number {
   return fn(naturals(3));
 }
+
+export function adder(base: number): (step: number) => number {
+  return (step) => base + step;
+}
+
+export async function adderLater(base: number): Promise<(step: number) => number> {
+  return adder(base);
+}
+
+export function streamOf(seed: number): () => number {
+  let state = seed;
+  return () => ++state;
+}
+
+export function rowsOf<D extends Readonly<Record<string, readonly number[]>>>(dimensions: D): { [K in keyof D]: D[K][number] }[] {
+  const first = Object.fromEntries(Object.entries(dimensions).map(([key, values]) => [key, values[0]]));
+  return [first as { [K in keyof D]: D[K][number] }];
+}
+
+export async function keptLater(values: readonly number[], keep: (value: number) => boolean | Promise<boolean>): Promise<number> {
+  let count = 0;
+  for (const value of values) if (await keep(value)) count++;
+  return count;
+}
