@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 674 across 62 namespaces. Loaded 59 package register(s).
+**Total procedures:** 699 across 62 namespaces. Loaded 60 package register(s).
 
 ## Namespaces
 
@@ -42,7 +42,7 @@
 - [`notify.*`](#notify) — 7 procedure(s)
 - [`npm.*`](#npm) — 7 procedure(s)
 - [`ocr.*`](#ocr) — 3 procedure(s)
-- [`optional.*`](#optional) — 20 procedure(s)
+- [`optional.*`](#optional) — 45 procedure(s)
 - [`pdf.*`](#pdf) — 2 procedure(s)
 - [`pnpm.*`](#pnpm) — 12 procedure(s)
 - [`predicates.*`](#predicates) — 13 procedure(s)
@@ -645,6 +645,31 @@
 | `optional.mapErr` | This function applies `f` to an error. A value stays the same. |
 | `optional.mapResult` | This function applies `f` to a value. An error stays the same. |
 | `optional.ok` | This function wraps a value of a step that succeeded. |
+| `optional.read.arrayOf` | This function gives the items of the array of an own field of a record (`readArray`), or `undefined`. |
+| `optional.read.booleanOf` | This function gives the boolean of an own field of a record (`readBoolean`), or `undefined`. |
+| `optional.read.decodeBoolean` | This decoder gives a boolean (`readBoolean`). |
+| `optional.read.decodeHttpTime` | This decoder gives the time of a date of HTTP or of mail (`readHttpTime`). |
+| `optional.read.decodeNumber` | This decoder gives a finite number (`readNumber`). |
+| `optional.read.decodeRecord` | This decoder gives a record (`readRecord`). It does not examine the fields. |
+| `optional.read.decodeText` | This decoder gives a text with no space at its two ends (`readText`). |
+| `optional.read.decodeTime` | This decoder gives the time of an ISO 8601 text (`readTime`). |
+| `optional.read.fieldOf` | This function gives the value of an own field of a record. A value that is not a record gives `undefined`. A field of the prototype, for example `constructor` or `__proto__`, also gives `undefined`. |
+| `optional.read.httpTimeOf` | This function gives the time of the HTTP or mail date of an own field of a record (`readHttpTime`), or `undefined`. |
+| `optional.read.isPlainObject` | This function tells if a value is a plain object: a record whose prototype is `Object.prototype` or `null`. An object literal, a value of `JSON.parse` and `Object.create(null)` are plain objects. An array, a class instance, a `Date` and a `Map` are not. An object of a different realm, for example of `node:vm`, has a different `Object.prototype`. Thus it is not a plain object. |
+| `optional.read.isRecord` | This function tells if a value is a record: an object that is not an array and not `null`. |
+| `optional.read.kindOf` | This function gives the kind of a value. |
+| `optional.read.numberOf` | This function gives the finite number of an own field of a record (`readNumber`), or `undefined`. |
+| `optional.read.pathText` | This function gives the text of a path for a message, for example `$.items[0].id`. A key that is not a name goes in brackets. |
+| `optional.read.readArray` | This function gives the items of an array that the reader `item` reads. The reader drops each item of a different type. A value that is not an array gives `undefined`. `decodeArray` refuses an array with a bad item. |
+| `optional.read.readBoolean` | This function gives a boolean. A value that is not a boolean gives `undefined`, also the text `"true"`. |
+| `optional.read.readHttpTime` | This function gives the time of a date of HTTP or of mail, in milliseconds since 1970-01-01T00:00:00Z. It reads the three forms of RFC 9110 and the date and time of RFC 5322, the date of RSS. Some examples: |
+| `optional.read.readNumber` | This function gives a finite number. `NaN`, an infinity and a value that is not a number give `undefined`. |
+| `optional.read.readRecord` | This function gives a record. An array, `null` and a value that is not an object give `undefined`. |
+| `optional.read.readText` | This function gives a text with no space at its two ends. A value that is not a string gives `undefined`. A string of only spaces also gives `undefined`, because an empty text is an absent text in most records. |
+| `optional.read.readTime` | This function gives the time of an ISO 8601 text, in milliseconds since 1970-01-01T00:00:00Z. The text is a date, for example `2026-11-18`, or a date and a time with a zone, for example `2026-11-18T10:30:00.5+01:00`. |
+| `optional.read.recordOf` | This function gives the record of an own field of a record (`readRecord`), or `undefined`. |
+| `optional.read.textOf` | This function gives the text of an own field of a record (`readText`), or `undefined`. |
+| `optional.read.timeOf` | This function gives the time of the ISO 8601 text of an own field of a record (`readTime`), or `undefined`. |
 | `optional.some` | This function wraps a present value. |
 | `optional.toOptional` | This function changes a result into an optional: a value becomes `some`, and an error becomes `none`. |
 | `optional.toSentinel` | This function changes an optional into the sentinel form: an absent value becomes `sentinel`. |
