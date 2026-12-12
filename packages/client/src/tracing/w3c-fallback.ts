@@ -59,8 +59,9 @@ const TRACESTATE_VALUE = /^[ -+\--<>-~]{0,255}[!-+\--<>-~]$/;
  * - A value has at most 32 members and 512 characters. Over a limit, whole members go (section 3.3.1.5).
  *   First the members longer than 128 characters go, then the members at the end.
  *
- * The parser of the API keeps the rightmost member of a key, and it reverses the order of a list of
- * more than 32 members. Thus the fallback gives it only the members of this function.
+ * The propagator of core 3.1.1 keeps the rightmost member of a key. The parser of the API drops a
+ * whole value longer than 512 characters. It also reverses the order of a list of more than 32
+ * members. Thus the fallback gives the parser of the API only the members of this function.
  */
 export function tracestateMembers(tracestate: string): string[] {
   const keys = new Set<string>();
