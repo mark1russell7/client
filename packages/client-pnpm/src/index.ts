@@ -72,5 +72,8 @@ export {
 // How the procedures find pnpm (no shell): other packages that run pnpm use it too
 export { installedPnpmVersion, resolvePnpm, type PnpmHostOptions } from "./procedures/pnpm/shared.js";
 
+// The telemetry of each command: the operation of the span and the metric, and the lease attribute
+export { PNPM_LEASE_ATTRIBUTE, PNPM_OPERATIONS, pnpmOperation, type PnpmOperation } from "./procedures/pnpm/shared.js";
+
 // Registration, and the module of a host with a lease
 export { createPnpmModule, registerPnpmProcedures } from "./module.js";

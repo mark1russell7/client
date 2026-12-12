@@ -404,6 +404,17 @@ const registry = createRegistry(createPnpmModule({ lease: ["lease", "run", "--me
 - `createPnpmModule()` throws for a lease with no word, and for a word with no text.
 - In code, the four functions take the lease as a third parameter: `pnpmInstall(input, ctx, { lease })`.
 
+### The telemetry of the commands
+
+Each pnpm command gives the telemetry of a CLI tool of `@procedures/shell/cli`. It gives a span and a point of the histogram `procedure.cli.duration`. A failure also gives a log record.
+
+- The span name is `pnpm` and the pnpm command, for example `pnpm install`. Its parent is the span of the procedure call.
+- `pnpmOperation(args)` gives the pnpm command of an argument list. `PNPM_OPERATIONS` lists the twelve commands of the package.
+- The attribute `procedure.pnpm.lease` (`PNPM_LEASE_ATTRIBUTE`) is `true` for a command under a lease, and `false` for a command with no lease.
+- Thus a query of the histogram gives the count of the installs with no lease.
+- Exit code 1 of `pnpm.outdated` is an answer, not a failure. It gives no `error.type`.
+- No span, point or record holds a package name, a selector, a path or the output.
+
 ## Complete Procedure List
 
 | Procedure | Description |

@@ -5,11 +5,16 @@
  * shell runs, so a value cannot start a second command. The nested call keeps the rules of the
  * host: the declared calls, the effects, the root of the files and the signal of the call.
  * `packages/documentation/SERVER-LAYERS.md` gives the reason for this run path.
+ *
+ * Each command has telemetry (`telemetry.ts`): a span, a point of the duration histogram and, for a
+ * failure, a log record. The nested `shell.run` call runs in the span of the command.
  */
 
+import { context } from "@opentelemetry/api";
 import type { ProcedureContext } from "@procedures/client";
 import { cliArg, parseJsonDocument } from "./argv.js";
 import type { CliToolJsonOutput, CliToolOutput } from "./output.js";
+import { startCliToolCommand, type CliToolAttributeValue } from "./telemetry.js";
 import type { CliProgram } from "./program.js";
 
 /** The part of the procedure context that a CLI tool uses: the client of the nested call. */
@@ -62,6 +67,23 @@ export interface CliToolOptions {
   readonly resolve?: (() => CliProgram | string) | undefined;
   /** This function makes the error of a failed command for `output()` and `json()` (default: `CliToolError`). */
   readonly error?: ((message: string, exitCode: number, stderr: string) => Error) | undefined;
+  /**
+   * This function gives the operation of a command from its arguments, for example `install`. The
+   * name of the span and each metric point get it, so it must come from a small set of words, and
+   * it must never be a value of the caller. Without it, a command has no operation.
+   */
+  readonly operation?: ((args: readonly string[]) => string | undefined) | undefined;
+  /**
+   * This function gives true when an exit code other than 0 is an answer of the command, not a
+   * failure. Example: `pnpm outdated` exits with 1 when a package is outdated. The telemetry then
+   * records no error. It does not change the result of the command.
+   */
+  readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
+  /**
+   * The attributes of the span and of each metric point of each command, for example the lease of
+   * a host. Each value comes from a small set.
+   */
+  readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 
 /** The runner of a CLI tool that `defineCliTool()` gives. */
@@ -110,7 +132,17 @@ export function defineCliTool(options: CliToolOptions): CliTool {
 
   const call = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput> => {
     const startTime = Date.now();
-    const result = await ctx.client.call<CliShellInput, { exitCode: number; stdout: string; stderr: string }>(["shell", "run"], shellInput(args, run));
+    const telemetry = startCliToolCommand(name, options.operation?.(args), options.attributes);
+    let result: { exitCode: number; stdout: string; stderr: string };
+    try {
+      const input = shellInput(args, run);
+      telemetry.launched(input.command);
+      result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, { exitCode: number; stdout: string; stderr: string }>(["shell", "run"], input));
+    } catch (error) {
+      telemetry.failed(error);
+      throw error;
+    }
+    telemetry.exited(result.exitCode, result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args) === true);
     return {
       exitCode: result.exitCode,
       stdout: result.stdout,

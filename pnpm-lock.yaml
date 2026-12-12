@@ -1112,12 +1112,39 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@procedures/fs':
         specifier: workspace:*
         version: link:../client-fs
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -1251,7 +1278,7 @@ importers:
   packages/client-shell:
     dependencies:
       '@opentelemetry/api':
-        specifier: ^1.9.0
+        specifier: ^1.10.0
         version: 1.10.0
       '@procedures/client':
         specifier: workspace:*
@@ -6434,6 +6461,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -8577,7 +8605,7 @@ snapshots:
   '@mark1russell7/layout-contract@0.11.3(zod@4.6.7)':
     dependencies:
       '@mark1russell7/predicates': 0.1.6
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/rigor-statistics': 0.2.19
       '@mark1russell7/strategy-space': 0.1.1
       '@mark1russell7/typeset': 0.7.1(zod@4.6.7)
@@ -8668,7 +8696,7 @@ snapshots:
 
   '@mark1russell7/rigor-bench@0.3.20(esbuild@0.28.2)':
     dependencies:
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/rigor-statistics': 0.2.35
       '@mark1russell7/text': 0.0.26
     optionalDependencies:
@@ -8697,7 +8725,7 @@ snapshots:
 
   '@mark1russell7/rigor-statistics@0.2.19':
     dependencies:
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
 
   '@mark1russell7/rigor-statistics@0.2.35':
     dependencies:
@@ -8809,7 +8837,7 @@ snapshots:
 
   '@mark1russell7/strategy-space@0.1.1':
     dependencies:
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/rigor-statistics': 0.2.19
 
   '@mark1russell7/text@0.0.13': {}
@@ -8829,7 +8857,7 @@ snapshots:
   '@mark1russell7/typeset@0.7.1(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.11.3(zod@4.6.7)
-      '@mark1russell7/rigor-generators': 0.2.9
+      '@mark1russell7/rigor-generators': 0.2.10
     transitivePeerDependencies:
       - zod
 

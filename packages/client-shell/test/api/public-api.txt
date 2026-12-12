@@ -7,11 +7,17 @@
 ## . (dist/index.d.ts): names
 
 type ArgValue: dist/cli/argv.d.ts#ArgValue
+CLI_TOOL_ATTRIBUTES: dist/cli/telemetry.d.ts#CLI_TOOL_ATTRIBUTES
+CLI_TOOL_DURATION: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
+CLI_TOOL_DURATION_BUCKETS: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION_BUCKETS
+CLI_TOOL_FAILURE_EVENT: dist/cli/telemetry.d.ts#CLI_TOOL_FAILURE_EVENT
+CLI_TOOL_SCOPE: dist/cli/telemetry.d.ts#CLI_TOOL_SCOPE
 COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
 type CliProgram: dist/cli/program.d.ts#CliProgram
 type CliRunOptions: dist/cli/tool.d.ts#CliRunOptions
 type CliShellInput: dist/cli/tool.d.ts#CliShellInput
 type CliTool: dist/cli/tool.d.ts#CliTool
+type CliToolAttributeValue: dist/cli/telemetry.d.ts#CliToolAttributeValue
 type CliToolContext: dist/cli/tool.d.ts#CliToolContext
 CliToolError: dist/cli/tool.d.ts#CliToolError
 type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
@@ -65,6 +71,7 @@ type StreamCommandOptions: dist/command/stream.d.ts#StreamCommandOptions
 TRACE_ENV: dist/command/trace.d.ts#TRACE_ENV
 buildArgv: dist/cli/argv.d.ts#buildArgv
 cliArg: dist/cli/argv.d.ts#cliArg
+cliToolErrorType: dist/cli/telemetry.d.ts#cliToolErrorType
 cliToolJsonOutputSchema: dist/cli/output.d.ts#cliToolJsonOutputSchema
 cliToolOutputFields: dist/cli/output.d.ts#cliToolOutputFields
 cliToolOutputSchema: dist/cli/output.d.ts#cliToolOutputSchema
@@ -149,10 +156,16 @@ streamCommand: dist/command/stream.d.ts#streamCommand
 ## ./cli (dist/cli/index.d.ts): names
 
 type ArgValue: dist/cli/argv.d.ts#ArgValue
+CLI_TOOL_ATTRIBUTES: dist/cli/telemetry.d.ts#CLI_TOOL_ATTRIBUTES
+CLI_TOOL_DURATION: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
+CLI_TOOL_DURATION_BUCKETS: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION_BUCKETS
+CLI_TOOL_FAILURE_EVENT: dist/cli/telemetry.d.ts#CLI_TOOL_FAILURE_EVENT
+CLI_TOOL_SCOPE: dist/cli/telemetry.d.ts#CLI_TOOL_SCOPE
 type CliProgram: dist/cli/program.d.ts#CliProgram
 type CliRunOptions: dist/cli/tool.d.ts#CliRunOptions
 type CliShellInput: dist/cli/tool.d.ts#CliShellInput
 type CliTool: dist/cli/tool.d.ts#CliTool
+type CliToolAttributeValue: dist/cli/telemetry.d.ts#CliToolAttributeValue
 type CliToolContext: dist/cli/tool.d.ts#CliToolContext
 CliToolError: dist/cli/tool.d.ts#CliToolError
 type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
@@ -168,6 +181,7 @@ ProgramMissingError: dist/cli/search.d.ts#ProgramMissingError
 type ProgramSpec: dist/cli/search.d.ts#ProgramSpec
 buildArgv: dist/cli/argv.d.ts#buildArgv
 cliArg: dist/cli/argv.d.ts#cliArg
+cliToolErrorType: dist/cli/telemetry.d.ts#cliToolErrorType
 cliToolJsonOutputSchema: dist/cli/output.d.ts#cliToolJsonOutputSchema
 cliToolOutputFields: dist/cli/output.d.ts#cliToolOutputFields
 cliToolOutputSchema: dist/cli/output.d.ts#cliToolOutputSchema
@@ -329,6 +343,33 @@ export declare function requireProgram(spec: ProgramSpec, options?: FindProgramO
     readonly executable?: string | undefined;
 }): string;
 
+### dist/cli/telemetry.d.ts#CLI_TOOL_ATTRIBUTES
+export declare const CLI_TOOL_ATTRIBUTES: {
+    readonly executableName: "process.executable.name";
+    readonly command: "process.command";
+    readonly exitCode: "process.exit.code";
+    readonly errorType: "error.type";
+    readonly operation: "procedure.cli.operation";
+};
+
+### dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
+export declare const CLI_TOOL_DURATION = "procedure.cli.duration";
+
+### dist/cli/telemetry.d.ts#CLI_TOOL_DURATION_BUCKETS
+export declare const CLI_TOOL_DURATION_BUCKETS: readonly number[];
+
+### dist/cli/telemetry.d.ts#CLI_TOOL_FAILURE_EVENT
+export declare const CLI_TOOL_FAILURE_EVENT = "procedure.cli.failure";
+
+### dist/cli/telemetry.d.ts#CLI_TOOL_SCOPE
+export declare const CLI_TOOL_SCOPE = "@procedures/shell/cli";
+
+### dist/cli/telemetry.d.ts#CliToolAttributeValue
+export type CliToolAttributeValue = string | number | boolean;
+
+### dist/cli/telemetry.d.ts#cliToolErrorType
+export declare function cliToolErrorType(error: unknown): string;
+
 ### dist/cli/tool.d.ts#CliRunOptions
 export interface CliRunOptions {
     cwd?: string | undefined;
@@ -373,6 +414,9 @@ export interface CliToolOptions {
     readonly name: string;
     readonly resolve?: (() => CliProgram | string) | undefined;
     readonly error?: ((message: string, exitCode: number, stderr: string) => Error) | undefined;
+    readonly operation?: ((args: readonly string[]) => string | undefined) | undefined;
+    readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
+    readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 
 ### dist/cli/tool.d.ts#defineCliTool

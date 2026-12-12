@@ -9,6 +9,8 @@
  * - `nodeScript()`, `execPathProgram()` and `findInPath()` find the program without a shell.
  * - `findProgram()`, `requireProgram()` and `programCandidates()` find the program of a local engine from its
  *   `ProgramSpec`. `ProgramMissingError` tells that the host does not have it.
+ * - `CLI_TOOL_SCOPE`, `CLI_TOOL_ATTRIBUTES` and `CLI_TOOL_DURATION` name the telemetry of each
+ *   command of a tool: its span, its point of the duration histogram and the log record of a failure.
  *
  * This entry point has no side effects: it registers no procedures.
  */
@@ -45,3 +47,12 @@ export {
   type CliRunOptions,
   type CliShellInput,
 } from "./tool.js";
+export {
+  CLI_TOOL_ATTRIBUTES,
+  CLI_TOOL_DURATION,
+  CLI_TOOL_DURATION_BUCKETS,
+  CLI_TOOL_FAILURE_EVENT,
+  CLI_TOOL_SCOPE,
+  cliToolErrorType,
+  type CliToolAttributeValue,
+} from "./telemetry.js";
