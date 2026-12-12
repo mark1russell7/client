@@ -267,6 +267,10 @@ export declare function squares(limit: number): Int32Array;
 export declare function halves(values: ArrayLike<number>): { readonly halves: Float64Array };
 /** The bytes of an ASCII text: a Uint8Array holds bytes, so it is not JSON in an output. */
 export declare function bytesOf(text: string): Uint8Array;
+/** The length of a text or of bytes: the procedure takes the member of the union that is JSON, the text. */
+export declare function lengthOf(value: string | Uint8Array): number;
+/** The time of a number of milliseconds or of a date: an optional union takes its JSON members. */
+export declare function timeOf(at?: number | Date): number;
 /** The sum of a packed list: the loader makes the Int32Array of an input from a list. */
 export declare function packedSum(values: Int32Array): number;
 /** The distinct words: a ReadonlySet is a list in JSON. */

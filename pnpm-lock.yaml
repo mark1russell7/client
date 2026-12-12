@@ -1710,8 +1710,8 @@ importers:
   packages/generators:
     dependencies:
       '@mark1russell7/rigor-generators':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.2.10
+        version: 0.2.10
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
