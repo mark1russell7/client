@@ -780,6 +780,9 @@ http.listen(4820);
 - `cors: { origin: ["https://app.example"], credentials: true }` lets a page of that origin call with its cookies. A list or a function of origins sends `Access-Control-Allow-Credentials: true` by default.
 - An origin that the CORS does not permit gets no `Access-Control-*` header. With a list or a function of origins, each response gets `Vary: Origin`.
 - `secretHeaders` names more headers that carry a secret, for example `X-App-Token`. `secretQuery` names the query parameters that carry a secret. Its default is `["token"]`. These values go into the credentials of the request, not into its metadata.
+- A JSON answer of 1 KiB or more goes compressed with `br` or `gzip` when the `Accept-Encoding` header of the request accepts one of them. The answer then has `Content-Encoding` and `Vary: Accept-Encoding`. The compression operates off the event loop. An NDJSON stream goes without compression.
+- `compression: false` sends each answer as it is. `compression: { minBytes, codings, brotliQuality, gzipLevel }` changes the defaults: 1024, `["br", "gzip"]`, 4 and 6. `contentCodingOf(header)` gives the coding that a header accepts.
+- The Express shim `HttpServerTransport` keeps the JSON answer of Express. An Express app adds its own compression middleware.
 - `handler.middleware` mounts the handler in Connect or Express. A request outside `basePath` goes to `next`.
 - The handler has the stop parts of a service transport: `start()`, `stopIntake()`, `drain(deadline, signal)`, `inFlight()` and `close()`. It does not make a server and does not listen.
 
