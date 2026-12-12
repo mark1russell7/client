@@ -1745,8 +1745,8 @@ importers:
         specifier: ^0.2.9
         version: 0.2.9
       '@mark1russell7/sqlite':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.9.0
+        version: 0.9.0(@opentelemetry/api@1.10.0)
     devDependencies:
       '@cfworker/json-schema':
         specifier: ^4.1.6
@@ -1757,6 +1757,24 @@ importers:
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.10(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
@@ -2011,8 +2029,11 @@ importers:
   packages/ios-backup:
     dependencies:
       '@mark1russell7/sqlite':
-        specifier: ^0.3.4
-        version: 0.3.12
+        specifier: ^0.9.0
+        version: 0.9.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -2023,6 +2044,24 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@procedures/fs':
         specifier: workspace:*
         version: link:../client-fs
@@ -5175,9 +5214,14 @@ packages:
     resolution: {integrity: sha512-LANgtuaGCvL1VGbU61F51sgd3ytmqrgMN3pSihPs5EdD1xq93te7rPllmyPV9mH7QetUabHlcVVUZsf+Ju98cA==}
     engines: {node: '>=22.13'}
 
-  '@mark1russell7/sqlite@0.8.0':
-    resolution: {integrity: sha512-eHJFsiUpHqSaPHD98kiip4TwihECpoih5nhHPGc9HiuB1HJz7VQ17UC+IdzVj2C1RHT6ewRG7FHAJAPpv0zzGQ==}
+  '@mark1russell7/sqlite@0.9.0':
+    resolution: {integrity: sha512-8Y1b4v6iBu5RoxJmGlsFljKJbHXLeeE+idpFSjBlBphQulOBJJgskXpZrYy3KeY1hxmGwdq1DAQphnqmqmQGxw==}
     engines: {node: '>=22.13'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.9.0
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
 
   '@mark1russell7/ste-lint@0.12.0':
     resolution: {integrity: sha512-zeD3SmwOtjOyM3BEfL2h1ltyU4BkYcZ4YoFgciHf/CgChaoCO74uUIjho3YKBC4agWrqiuQwrv91AvL3LeKu3g==}
@@ -9276,7 +9320,9 @@ snapshots:
 
   '@mark1russell7/sqlite@0.3.12': {}
 
-  '@mark1russell7/sqlite@0.8.0': {}
+  '@mark1russell7/sqlite@0.9.0(@opentelemetry/api@1.10.0)':
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
 
   '@mark1russell7/ste-lint@0.12.0':
     dependencies:

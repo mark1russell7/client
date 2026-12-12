@@ -14,7 +14,7 @@
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord, type DecodeError } from "@mark1russell7/optional/read";
 import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
-import { eventLog, migrate, readTransaction, transaction, type EventLog, type LogRecord, type Nested, type SqlConnection } from "@mark1russell7/sqlite/portable";
+import { eventLog, migrate, readTransaction, transaction, type EventLog, type LogRecord, type Nested, type SqlConnection, type SqlStatement } from "@mark1russell7/sqlite/portable";
 import { type EventTypeEntry } from "./catalog.js";
 import { CURSOR_UNKNOWN, cursorPosition, encodeCursor } from "./cursor.js";
 import { decodeEvent, eventDecoder, type EventEnvelope } from "./envelope.js";
@@ -223,8 +223,22 @@ function refused(code: RefusedCode, bad: DecodeError, id?: string): AppendResult
 }
 
 /**
+ * This function gives a statement that the connection prepares at its first use, not at the open. A connection with
+ * the trace of `@mark1russell7/sqlite/otel` gives no span at any time to a statement that it prepares before the SDK
+ * starts.
+ */
+function preparedAtUse(db: SqlConnection, sql: string): () => SqlStatement {
+  let statement: SqlStatement | undefined;
+  return () => (statement ??= db.prepare(sql));
+}
+
+/**
  * This function opens the log in a table of a connection. The first open makes the tables and the id of the log. It
  * throws when the catalog has a type two times or a schema that the checker does not support.
+ *
+ * The log prepares each of its statements at its first use. The event log of `@mark1russell7/sqlite` prepares its
+ * append statements at the open. Thus open the log after the SDK starts, so that an append gets the spans of its
+ * statements.
  */
 export function openLog(options: LogOptions): Log {
   const { db, now } = options;
@@ -238,9 +252,10 @@ export function openLog(options: LogOptions): Log {
   migrate(db, logSteps(table, options.newLogId ?? (() => crypto.randomUUID())), { part: `eventlog:${table}`, name: `event log ${table}` });
   const id = (db.prepare(`SELECT value FROM ${table}_meta WHERE key = 'log'`).get() as { value: string }).value;
 
-  const usageOf = db.prepare(`SELECT bytes FROM ${table}_usage WHERE producer = ? AND day = ?`);
-  const addUsage = db.prepare(`INSERT INTO ${table}_usage (producer, day, bytes) VALUES (?, ?, ?) ON CONFLICT (producer, day) DO UPDATE SET bytes = bytes + excluded.bytes`);
-  const readRows = db.prepare(
+  const usageOf = preparedAtUse(db, `SELECT bytes FROM ${table}_usage WHERE producer = ? AND day = ?`);
+  const addUsage = preparedAtUse(db, `INSERT INTO ${table}_usage (producer, day, bytes) VALUES (?, ?, ?) ON CONFLICT (producer, day) DO UPDATE SET bytes = bytes + excluded.bytes`);
+  const readRows = preparedAtUse(
+    db,
     `SELECT seq, body FROM ${table} WHERE seq > ? ` +
       `AND (? IS NULL OR json_extract(body, '$.event.workspace') IN (SELECT value FROM json_each(?))) ` +
       `AND (? = 1 OR EXISTS (SELECT 1 FROM json_each(?) AS t WHERE ${table}.type = t.value ` +
@@ -248,13 +263,14 @@ export function openLog(options: LogOptions): Log {
       `AND (? IS NULL OR substr(json_extract(body, '$.event.subject'), 1, length(?)) = ?) ` +
       `ORDER BY seq LIMIT ?`,
   );
-  const ackRow = db.prepare(
+  const ackRow = preparedAtUse(
+    db,
     `INSERT INTO ${table}_consumers (consumer, position, at) VALUES (?, ?, ?) ` +
       `ON CONFLICT (consumer) DO UPDATE SET position = max(position, excluded.position), at = excluded.at`,
   );
-  const consumerRow = db.prepare(`SELECT consumer, position, at FROM ${table}_consumers WHERE consumer = ?`);
-  const consumerRows = db.prepare(`SELECT consumer, position, at FROM ${table}_consumers ORDER BY consumer`);
-  const lagOf = db.prepare(`SELECT count(*) AS n FROM ${table} WHERE seq > ?`);
+  const consumerRow = preparedAtUse(db, `SELECT consumer, position, at FROM ${table}_consumers WHERE consumer = ?`);
+  const consumerRows = preparedAtUse(db, `SELECT consumer, position, at FROM ${table}_consumers ORDER BY consumer`);
+  const lagOf = preparedAtUse(db, `SELECT count(*) AS n FROM ${table} WHERE seq > ?`);
 
   /** This function examines one event before the write. It gives the stored row, or a refused result. */
   const prepare = (input: unknown, appender: Appender, appendTime: number, recordedtime: string): StoredEvent | AppendResult => {
@@ -294,9 +310,9 @@ export function openLog(options: LogOptions): Log {
     const prepared = events.map((input) => prepare(input, appender, appendTime, recordedtime));
     const rows = prepared.filter((one): one is StoredEvent => "event" in one);
     const written = store.appendAll<AppendResult>(rows, (row) => {
-      const used = (usageOf.get(row.producer, day) as { bytes: number } | undefined)?.bytes ?? 0;
+      const used = (usageOf().get(row.producer, day) as { bytes: number } | undefined)?.bytes ?? 0;
       if (used + row.bytes > budget) return refused("BUDGET", problem([], `at most ${String(budget)} bytes of the producer in the day ${day}`, used + row.bytes), row.id);
-      addUsage.run(row.producer, day, row.bytes);
+      addUsage().run(row.producer, day, row.bytes);
       return undefined;
     });
     let next = 0;
@@ -321,7 +337,7 @@ export function openLog(options: LogOptions): Log {
       const spaces = workspaces === undefined ? null : JSON.stringify(workspaces);
       const anyType = topic.types.includes("*") ? 1 : 0;
       const subject = topic.subjectPrefix ?? null;
-      const rows = readRows.all(from.value, spaces, spaces, anyType, JSON.stringify(topic.types), subject, subject, subject, limit) as { seq: number; body: string }[];
+      const rows = readRows().all(from.value, spaces, spaces, anyType, JSON.stringify(topic.types), subject, subject, subject, limit) as { seq: number; body: string }[];
       const events = rows.map((row) => ({ ...parseStored(JSON.parse(row.body)).event, sequence: sequenceText(row.seq) }));
       const last = rows.at(-1)?.seq;
       // A short page read each row up to the head, so the next read starts at the head.
@@ -333,7 +349,7 @@ export function openLog(options: LogOptions): Log {
     consumer: row.consumer,
     cursor: encodeCursor({ log: id, position: row.position }),
     position: row.position,
-    lag: (lagOf.get(row.position) as { n: number }).n,
+    lag: (lagOf().get(row.position) as { n: number }).n,
     at: row.at,
   });
 
@@ -344,8 +360,8 @@ export function openLog(options: LogOptions): Log {
       () => {
         const position = cursorPosition(cursor, id, store.head());
         if (position.tag === "err") return err(position.error);
-        ackRow.run(consumer, position.value, new Date(now()).toISOString());
-        return ok(positionOf(consumerRow.get(consumer) as { consumer: string; position: number; at: string }));
+        ackRow().run(consumer, position.value, new Date(now()).toISOString());
+        return ok(positionOf(consumerRow().get(consumer) as { consumer: string; position: number; at: string }));
       },
       { nested },
     );
@@ -357,6 +373,6 @@ export function openLog(options: LogOptions): Log {
     read,
     head: () => encodeCursor({ log: id, position: store.head() }),
     ack,
-    positions: () => (consumerRows.all() as { consumer: string; position: number; at: string }[]).map(positionOf),
+    positions: () => (consumerRows().all() as { consumer: string; position: number; at: string }[]).map(positionOf),
   };
 }
