@@ -8,7 +8,19 @@
  * and the description (weight 1). A word of the query also matches the start of a longer word of
  * a document, at half weight, so `boot` finds `bootstrap`. A synonym of a word of the query from
  * the thesaurus also matches at half weight, so `remove` finds `delete`.
+ *
+ * The BM25 index and the BM25 score come from `@mark1russell7/text/bm25`, the home of BM25. This
+ * file gives only the fields, the start of a word and the thesaurus of a catalog of tools.
+ *
+ * Each search gives one span and one point of a duration histogram (`SEARCH_TELEMETRY`). The
+ * count of the points gives the rate, and the points with `error.type` give the errors. With no
+ * OpenTelemetry SDK, the API does nothing.
  */
+
+import { context, metrics, SpanKind } from "@opentelemetry/api";
+import type { Histogram, MeterProvider } from "@opentelemetry/api";
+import { bm25Index, bm25Rank, type Bm25Index } from "@mark1russell7/text/bm25";
+import { endApiSpan, errorTypeOf, SPAN_ATTRIBUTES, startApiSpan, TRACER_NAME } from "../tracing/otel.js";
 
 /** One document of a search: the text of one procedure or one tool. */
 export interface SearchDocument {
@@ -60,7 +72,8 @@ const STOP_WORDS = new Set([
   "its", "of", "on", "or", "that", "the", "this", "to", "with",
 ]);
 
-// The weight of each field in the term frequency of a document
+// The weight of each field in the term frequency of a document. The index counts words, so each
+// weight is a whole number: a word of the name goes into the index 3 times.
 const NAME_WEIGHT = 3;
 const TAG_WEIGHT = 2;
 const DESCRIPTION_WEIGHT = 1;
@@ -72,6 +85,9 @@ const PREFIX_LENGTH = 3;
 // The parameters of BM25
 const K1 = 1.2;
 const B = 0.75;
+
+// The one term of the index of one word of a query, with its start matches (`postingsOf`)
+const QUERY_TERM = "query";
 
 // A synonym of a word of the query matches at this weight, so the word itself counts more
 const SYNONYM_WEIGHT = 0.5;
@@ -212,77 +228,69 @@ function hitDescription(description: string | undefined): string | undefined {
   return line.length <= HIT_DESCRIPTION_LENGTH ? line : `${line.slice(0, HIT_DESCRIPTION_LENGTH - 1).trimEnd()}…`;
 }
 
-interface Indexed {
-  readonly document: SearchDocument;
-  /** The weighted frequency of each word of the document. */
-  readonly frequency: Map<string, number>;
-  readonly length: number;
-}
-
-function indexOf(document: SearchDocument): Indexed {
-  const frequency = new Map<string, number>();
-  let length = 0;
+/**
+ * This function gives the words of a document for the BM25 index. It gives each search word of a
+ * field as many times as the weight of the field. Thus the count of a word in the index is its
+ * weighted frequency, and the length of the document is its weighted length.
+ */
+function fieldWords(document: SearchDocument): string[] {
+  const words: string[] = [];
   const add = (texts: readonly string[], weight: number): void => {
     for (const text of texts) {
       for (const word of searchWords(text)) {
-        frequency.set(word, (frequency.get(word) ?? 0) + weight);
-        length += weight;
+        for (let time = 0; time < weight; time++) words.push(word);
       }
     }
   };
   add(document.words ?? [document.name], NAME_WEIGHT);
   add(document.tags ?? [], TAG_WEIGHT);
   add(document.description === undefined ? [] : [document.description], DESCRIPTION_WEIGHT);
-  return { document, frequency, length };
-}
-
-/** The weighted frequency of the words of a document that match one word of the query. */
-function matchFrequency(indexed: Indexed, query: string): number {
-  let total = 0;
-  for (const [word, frequency] of indexed.frequency) {
-    if (word === query) total += frequency;
-    else if (query.length >= PREFIX_LENGTH && word.startsWith(query)) total += frequency * PREFIX_WEIGHT;
-  }
-  return total;
+  return words;
 }
 
 /**
- * This function gives the documents that match a query, the best match first. A query with no
- * search words (for example only stop words) matches nothing. The ranking is BM25: a rare word
- * counts more than a common word, and a short document with the word counts more than a long one.
+ * This function gives the count of one word of a query in each document of the index that has
+ * it. A longer word of a document that starts with the query word counts at `PREFIX_WEIGHT`, from
+ * `PREFIX_LENGTH` characters. The result is the list of the postings of one term of the index.
  */
-export function searchDocuments(documents: readonly SearchDocument[], query: string, options: SearchOptions = {}): SearchResult {
+function postingsOf(index: Bm25Index, query: string): [document: number, count: number][] {
+  const counts = new Map<number, number>();
+  for (const [word, postings] of Object.entries(index.postings)) {
+    const weight = word === query ? 1 : query.length >= PREFIX_LENGTH && word.startsWith(query) ? PREFIX_WEIGHT : 0;
+    if (weight === 0) continue;
+    for (const [document, count] of postings) counts.set(document, (counts.get(document) ?? 0) + count * weight);
+  }
+  return [...counts];
+}
+
+/** This function gives the result of a search for the search words of a query. */
+function rank(documents: readonly SearchDocument[], words: readonly string[], options: SearchOptions): SearchResult {
   const asked = options.limit !== undefined && Number.isFinite(options.limit) ? Math.trunc(options.limit) : SEARCH_LIMIT;
   const limit = Math.min(SEARCH_MAX_LIMIT, Math.max(1, asked));
-  const words = searchWords(query);
   const total = documents.length;
   if (words.length === 0 || total === 0) return { hits: [], matched: 0, total };
 
-  const index = documents.map(indexOf);
-  const averageLength = index.reduce((sum, indexed) => sum + indexed.length, 0) / total || 1;
+  const index = bm25Index(documents.map(fieldWords), { k1: K1, b: B });
   const scores = new Array<number>(total).fill(0);
   // Each word of a term has its own IDF, so a common synonym does not lower the weight of a rare
   // word. A document scores the best word of each term, so two synonyms do not count two times.
   for (const term of termsOf(words)) {
     const best = new Array<number>(total).fill(0);
     for (const [word, weight] of term) {
-      const frequencies = index.map((indexed) => matchFrequency(indexed, word));
-      const containing = frequencies.filter((frequency) => frequency > 0).length;
-      if (containing === 0) continue;
-      const idf = Math.log(1 + (total - containing + 0.5) / (containing + 0.5));
-      frequencies.forEach((frequency, i) => {
-        if (frequency === 0) return;
-        const norm = K1 * (1 - B + (B * index[i]!.length) / averageLength);
-        best[i] = Math.max(best[i]!, (weight * idf * frequency * (K1 + 1)) / (frequency + norm));
-      });
+      const postings = postingsOf(index, word);
+      if (postings.length === 0) continue;
+      // The BM25 score of the home, for an index with one term: the word and its start matches
+      for (const { index: i, score } of bm25Rank({ ...index, postings: { [QUERY_TERM]: postings } }, [QUERY_TERM])) {
+        best[i] = Math.max(best[i]!, weight * score);
+      }
     }
     best.forEach((score, i) => {
       scores[i]! += score;
     });
   }
 
-  const matches = index
-    .map((indexed, i) => ({ document: indexed.document, score: scores[i]! }))
+  const matches = documents
+    .map((document, i) => ({ document, score: scores[i]! }))
     .filter((match) => match.score > 0)
     .sort((a, b) => b.score - a.score || (a.document.name < b.document.name ? -1 : a.document.name > b.document.name ? 1 : 0));
   const hits = matches.slice(0, limit).map(({ document, score }) => ({
@@ -291,4 +299,89 @@ export function searchDocuments(documents: readonly SearchDocument[], query: str
     score: Math.round(score * 1000) / 1000,
   }));
   return { hits, matched: matches.length, total };
+}
+
+/**
+ * The names of the telemetry of a search. Each search gives one span and one point of the
+ * duration histogram. The count of the points gives the rate of the searches, and the points
+ * with the attribute `error.type` give the errors.
+ */
+export const SEARCH_TELEMETRY = {
+  /** The name of the span of each search: an internal span */
+  span: "catalog.search",
+  /** The histogram of the duration of each search, in seconds */
+  duration: "catalog.search.duration",
+  /** The span attribute of the number of documents of the search */
+  documents: "catalog.search.documents",
+  /** The span attribute of the number of search words of the query */
+  words: "catalog.search.query.words",
+  /** The span attribute of the number of documents that match */
+  matched: "catalog.search.matched",
+  /** The span attribute of the number of hits that the search gives */
+  hits: "catalog.search.hits",
+} as const;
+
+/** The bucket boundaries of the duration histogram, in seconds: from 0.1 ms to 1 s */
+const SEARCH_DURATION_BOUNDARIES: readonly number[] = [1e-4, 2.5e-4, 5e-4, 1e-3, 2.5e-3, 5e-3, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1];
+
+/** The duration histogram of one meter provider */
+interface DurationHistogram {
+  readonly provider: MeterProvider;
+  readonly histogram: Histogram;
+}
+
+let durations: DurationHistogram | undefined;
+
+/**
+ * This function gives the duration histogram of the global meter provider. A program can register
+ * its provider after the first search, so the histogram changes when the provider changes.
+ */
+function durationHistogram(): Histogram {
+  const provider = metrics.getMeterProvider();
+  const cached = durations;
+  if (cached !== undefined && cached.provider === provider) return cached.histogram;
+  const histogram = provider.getMeter(TRACER_NAME).createHistogram(SEARCH_TELEMETRY.duration, {
+    unit: "s",
+    description: "The duration of each search of a catalog of procedures or tools",
+    advice: { explicitBucketBoundaries: [...SEARCH_DURATION_BOUNDARIES] },
+  });
+  durations = { provider, histogram };
+  return histogram;
+}
+
+/** This function records the duration of one search, with the error type of a search that failed. */
+function recordDuration(started: number, errorType?: string): void {
+  const seconds = Math.max(0, performance.now() - started) / 1000;
+  durationHistogram().record(seconds, errorType === undefined ? {} : { [SPAN_ATTRIBUTES.errorType]: errorType });
+}
+
+/**
+ * This function gives the documents that match a query, the best match first. A query with no
+ * search words (for example only stop words) matches nothing. The ranking is BM25. A rare word
+ * counts more than a common word. A short document with the word counts more than a long one.
+ *
+ * Each search gives the span `catalog.search` and a point of `catalog.search.duration`
+ * (`SEARCH_TELEMETRY`). A search that fails gives the span the status of an error and the point
+ * the attribute `error.type`.
+ */
+export function searchDocuments(documents: readonly SearchDocument[], query: string, options: SearchOptions = {}): SearchResult {
+  const started = performance.now();
+  const span = startApiSpan(SEARCH_TELEMETRY.span, SpanKind.INTERNAL, context.active(), { [SEARCH_TELEMETRY.documents]: documents.length });
+  let result: SearchResult;
+  try {
+    const words = searchWords(query);
+    span?.setAttribute(SEARCH_TELEMETRY.words, words.length);
+    result = rank(documents, words, options);
+  } catch (error) {
+    if (span !== undefined) endApiSpan(span, error);
+    recordDuration(started, errorTypeOf(error));
+    throw error;
+  }
+  if (span !== undefined) {
+    span.setAttribute(SEARCH_TELEMETRY.matched, result.matched);
+    span.setAttribute(SEARCH_TELEMETRY.hits, result.hits.length);
+    endApiSpan(span);
+  }
+  recordDuration(started);
+  return result;
 }
