@@ -22,7 +22,7 @@ import type * as WrapFiles from "./exports/wrap-files.js";
 const BIN = "procedures-wraps";
 
 /** The usage of the bin. */
-export const WRAPS_USAGE = `Usage: ${BIN} check|generate [--package <folder> | --package=<folder>]`;
+export const WRAPS_USAGE = "Usage: procedures-wraps check|generate [--package <folder> | --package=<folder>]";
 
 /** The text of a failed load of the peer `typescript-api`, with the command that installs it. */
 export const NO_TYPESCRIPT =
