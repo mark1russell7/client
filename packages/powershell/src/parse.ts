@@ -104,16 +104,28 @@ function clixmlString(text: string): string {
     .replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
 }
 
+const ERROR_OPEN = '<S S="Error">';
+const ERROR_CLOSE = "</S>";
+
 /**
  * This function gives the text of a standard error. Windows PowerShell writes an error outside the
  * wrapper as CLIXML: a line `#< CLIXML`, then XML with one `<S S="Error">` element for each part
  * of the text. The function gives the text of those elements. Other text does not change.
+ *
+ * The scan uses `indexOf`, not a regular expression. Each search starts after the last one, so the
+ * time is linear in the length of the text. An element with no end tag stops the scan.
  */
 export function clixmlText(stderr: string): string {
   const start = stderr.indexOf("#< CLIXML");
   if (start < 0) return stderr;
   const parts: string[] = [];
-  for (const match of stderr.slice(start).matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)) parts.push(clixmlString(match[1] ?? ""));
+  for (let open = stderr.indexOf(ERROR_OPEN, start); open >= 0; ) {
+    const from = open + ERROR_OPEN.length;
+    const close = stderr.indexOf(ERROR_CLOSE, from);
+    if (close < 0) break;
+    parts.push(clixmlString(stderr.slice(from, close)));
+    open = stderr.indexOf(ERROR_OPEN, close + ERROR_CLOSE.length);
+  }
   return stderr.slice(0, start) + parts.join("");
 }
 

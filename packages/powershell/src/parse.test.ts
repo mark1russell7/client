@@ -1,7 +1,7 @@
 /**
- * The parsers of the output of a run, with the output of real runs of the wrapper on Windows
- * PowerShell 5.1 (`test/fixtures/runs.json`). Seeded properties hold that the parser finds the
- * document after each console text, and that no value of a script can look like a second document.
+ * The parsers of the output of PowerShell, with real output of the wrapper on Windows PowerShell
+ * 5.1 (`test/fixtures/runs.json`). Seeded properties hold that the parser finds the document after
+ * each console text. They also hold that no value of a script can look like a second document.
  */
 
 import { describe, expect, it } from "vitest";
@@ -124,6 +124,29 @@ describe("the CLIXML of the standard error", () => {
 
   it("decodes each layer one time: a decoded & or _ does not start a second decode", () => {
     expect(clixmlText('#< CLIXML\r\n<Objs><S S="Error">&amp;lt; &amp;#x41; _x005F_x0041_ &#xFFFFFF;</S></Objs>')).toBe("&lt; &#x41; _x0041_ &#xFFFFFF;");
+  });
+
+  it("gives the same text as a scan with a regular expression, for elements with and without an end tag", () => {
+    const element = fc.constantFrom('<S S="Error">', "</S>", "a", "&amp;", "<S>", "\r\n");
+    fc.assert(
+      fc.property(fc.array(element, { maxLength: 30 }), (pieces) => {
+        const stderr = `#< CLIXML\r\n${pieces.join("")}`;
+        const expected = [...stderr.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)].map((match) => clixmlText(`#< CLIXML<S S="Error">${match[1] ?? ""}</S>`)).join("");
+        expect(clixmlText(stderr)).toBe(expected);
+      }),
+      params("clixml scan")
+    );
+  });
+
+  it("reads a long text of open elements with no end tag in linear time", () => {
+    // A scan with a lazy regular expression takes quadratic time on this text: 47 ms for 5000
+    // elements on a laptop, so about 19 s for 100000. The linear scan takes some milliseconds,
+    // so the limit of 1 s has a large margin.
+    const stderr = `#< CLIXML\r\n${'<S S="Error">a'.repeat(100_000)}`;
+    const began = performance.now();
+    expect(clixmlText(stderr)).toBe("");
+    expect(clixmlText(`${stderr}</S>`)).toBe(`a${'<S S="Error">a'.repeat(99_999)}`);
+    expect(performance.now() - began).toBeLessThan(1000);
   });
 
   it("keeps a text with no CLIXML as it is", () => {
