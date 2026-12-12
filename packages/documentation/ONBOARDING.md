@@ -119,5 +119,5 @@ A procedure that starts programs gives an argument list to `runCommand()` (`@pro
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md): the layers, the hosts, streaming and security.
 - [PROGRAM-FORMAT.md](./PROGRAM-FORMAT.md): the program format.
-- [PACKAGES.md](./PACKAGES.md) and [PROCEDURES.md](./PROCEDURES.md): the packages and the procedures, made from the built packages.
+- [The procedure catalog](https://mark1russell7.github.io/client/catalog/): the packages and the procedures, made from the built packages.
 - [deep-dive-2026-10/STATUS.md](./deep-dive-2026-10/STATUS.md): the status of each known defect.
