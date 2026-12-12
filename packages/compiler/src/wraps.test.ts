@@ -35,6 +35,9 @@ function cliIo(cwd: string, load?: WrapsCliIo["load"]): { io: WrapsCliIo; lines:
   return { lines, io: { cwd, load, out: (text) => void lines.push(`out ${text}`), err: (text) => void lines.push(`err ${text}`) } };
 }
 
+/** The line of a run with no `--package`: it names the working folder. */
+const WORKING_FOLDER = (cwd: string): string => `out The package is the working folder ${cwd}, because the command has no --package.\n`;
+
 // One run of the generator builds a TypeScript program: 1 to 3 s, more under coverage
 const GENERATE_TIMEOUT = 30_000;
 
@@ -274,10 +277,14 @@ describe("the command line of the wraps gate", () => {
   });
 
   it("gives the usage and 2 for no command, a wrong command, and --package with no folder", async () => {
-    for (const args of [[], ["publish"], ["check", "--package"]]) {
+    for (const [args, errors] of [
+      [[], []],
+      [["publish"], ["The command publish is not check or generate"]],
+      [["check", "--package"], ["--package needs a value"]],
+    ] as const) {
       const { io, lines } = cliIo("/");
       expect(await runWrapsCli(args, io)).toBe(2);
-      expect(lines).toEqual([`err ${WRAPS_USAGE}\n`]);
+      expect(lines).toEqual([...errors.map((error) => `err procedures-wraps: ${error}\n`), `err ${WRAPS_USAGE}\n`]);
     }
   });
 
@@ -286,7 +293,7 @@ describe("the command line of the wraps gate", () => {
     expect(isMissingTypeScript(missing)).toBe(true);
     const { io, lines } = cliIo("/", () => Promise.reject(missing));
     expect(await runWrapsCli(["check"], io)).toBe(2);
-    expect(lines).toEqual([`err ${NO_TYPESCRIPT}\n`]);
+    expect(lines).toEqual([WORKING_FOLDER("/"), `err ${NO_TYPESCRIPT}\n`]);
   });
 
   it("gives the message of another failed load, and 2", async () => {
@@ -300,7 +307,7 @@ describe("the command line of the wraps gate", () => {
     ] as const) {
       const { io, lines } = cliIo("/", () => Promise.reject(error));
       expect(await runWrapsCli(["generate"], io)).toBe(2);
-      expect(lines).toEqual([`err ${text}\n`]);
+      expect(lines).toEqual([WORKING_FOLDER("/"), `err ${text}\n`]);
     }
   });
 });
@@ -385,16 +392,19 @@ describe("the gate of one package", () => {
     write("src/index.ts", SOURCE);
     write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { greet: { item: "demo-greet", reason: "Old." } } } }));
     expect(await runWrapsCli(["generate"], io)).toBe(0);
-    // The folder of --package comes before the working folder
+    // The folder of --package comes before the working folder, in each of the two forms
     expect(await runWrapsCli(["check", "--package", dir], { ...io, cwd: join(dir, "no-such-folder") })).toBe(0);
+    expect(await runWrapsCli(["check", `--package=${dir}`], { ...io, cwd: join(dir, "no-such-folder") })).toBe(0);
     write("wrap.json", JSON.stringify({ home: "@demo/lib" }));
     expect(await runWrapsCli(["check"], io)).toBe(2);
     // The two runs with the new export write its problem to err
     expect(lines.filter((line) => line.startsWith("err ") && line.includes("exports day with no procedure"))).toHaveLength(2);
-    expect(lines.slice(-4)).toEqual([
+    expect(lines.slice(-6)).toEqual([
       "out wraps.unwrapped.json: removed the stale entry @demo/lib greet\n",
       "out 1 of 1 functions have a procedure\n",
       "out The manifest is current, and each function with no procedure names an item.\n",
+      "out The manifest is current, and each function with no procedure names an item.\n",
+      WORKING_FOLDER(dir),
       expect.stringMatching(/^err .*needs the fields home, namespace and manifest/),
     ]);
   }, GENERATE_TIMEOUT * 2);

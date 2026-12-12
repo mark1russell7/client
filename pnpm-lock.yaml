@@ -1579,6 +1579,9 @@ importers:
       '@mark1russell7/coeval':
         specifier: ^0.38.1
         version: 0.38.3(zod@4.6.7)
+      '@procedures/cli-kit':
+        specifier: workspace:*
+        version: link:../cli-kit
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -1589,6 +1592,12 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
