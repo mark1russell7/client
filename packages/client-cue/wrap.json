@@ -1,0 +1,36 @@
+{
+  "home": "@mark1russell7/cue",
+  "entry": ".",
+  "namespace": [
+    "cue"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "readFeatures": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {}
+      },
+      "presetFeatures": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {}
+      }
+    }
+  }
+}

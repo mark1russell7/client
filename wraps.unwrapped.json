@@ -78,6 +78,12 @@
         "reason": "It gives a pair of trees, and each tree holds the functions of its spec. The procedure slice gives each part as a handle."
       }
     },
+    "@mark1russell7/cue": {
+      "resolveFeatures": {
+        "kind": "callback",
+        "reason": "It needs onUnknown, a function of each unknown feature that gives no value. cue.presetFeatures resolves the features of a preset."
+      }
+    },
     "@mark1russell7/geo": {
       "geohash": {
         "kind": "hand-written",
