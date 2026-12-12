@@ -2,6 +2,8 @@
 "@procedures/collections-summary-tree": patch
 "@procedures/collections-graph": patch
 "@procedures/compiler": patch
+"@procedures/geo": patch
+"@procedures/sqlite": patch
 ---
 
 A new package: `@procedures/collections-summary-tree` gives 18 of the 21 functions of the entry `/summary-tree` of `@mark1russell7/collections` 0.12.6 as procedures, in the namespace `collections.summaryTree`.
@@ -16,6 +18,11 @@ The generator of `@procedures/compiler` has a new rule: a record handle. A recor
 - A record is a handle when a function gives it at the top of its result and a function takes it. A pure factory that is not generic keeps its earlier form.
 - The kind of the handle is the package and the name of the type, for example `@mark1russell7/collections#SummaryTreeRecord`.
 - A parameter that takes a record or a list takes the two forms. The loader opens only a handle, so a list goes to the function as it is.
+
+The manifests of `@procedures/geo` and `@procedures/sqlite` are written again with the new rule. No procedure changes its input or its output:
+
+- In `@procedures/geo`, two definitions with the same schema change their names.
+- In `@procedures/sqlite`, `salvageEventLog` still has no procedure. Its reason is now the function in `options.parse`.
 
 The README of `@procedures/collections-graph` names the new package, and it lists the one function of the graph entry with no procedure.
 

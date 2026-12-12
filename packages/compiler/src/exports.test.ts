@@ -61,6 +61,8 @@ describe("generateExportsManifest", () => {
     expect(byName("add").fsRoot).toEqual({});
     const greet = exportsModule(ruled, fixture).procedures.find((procedure) => procedure.path[1] === "greet")!;
     expect(greet.metadata.fsRoot).toEqual(rules);
+    // Effects that are not pure make no factory, so the record Handler is a handle
+    expect(byName("handlerOf").output).toEqual(handleSchema("fixture#Handler"));
     expect(() => generateExportsManifest({ ...options, overlay: { functions: { greet: { fsRoot: { paths: ["file"] } } } } })).toThrow(
       "The root rules of greet name the inputs file, but the function has no parameters with these names",
     );
