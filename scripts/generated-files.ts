@@ -3,8 +3,8 @@
  *
  * The rule:
  *
- * 1. A view is a file that a script makes from other files of the repository, and that a person
- *    reads but does not review line by line (for example the procedure catalog). Git does not keep
+ * 1. A view is a file that a script makes from other files of the repository. A person reads it, but
+ *    does not review it line by line (for example the procedure catalog). Git does not keep
  *    a view: `.gitignore` ignores it. CI and the site make it from the commit. Thus a merge of main
  *    cannot make a view stale, and two pull requests cannot conflict on it.
  * 2. A record is a file that a script writes and that a person reviews in the diff (for example the

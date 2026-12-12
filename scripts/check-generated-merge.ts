@@ -2,8 +2,8 @@
 /**
  * The gate of the rule of the generated files (`scripts/generated-files.ts`).
  *
- * 1. It examines each entry of the registry against this repository: git does not keep a view,
- *    `.gitignore` ignores it, and a record is in the folder of a package or states its end.
+ * 1. It examines each entry of the registry against this repository. Git does not keep a view, and
+ *    `.gitignore` ignores it. A record is in the folder of a package, or it states its end.
  * 2. It makes a fixture repository with git, with no hooks and no work tree. Each case has a base and
  *    two branches that each add a procedure. Each commit has the sources of the procedures, and also
  *    each view that git keeps in this repository, from the real renderer of the view. Then the gate

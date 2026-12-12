@@ -88,14 +88,19 @@ jobs:
       # files and the doc comments.
       - run: pnpm typecheck
       - run: pnpm lint:ste
-      # PROCEDURES.md and PACKAGES.md come from the built registry (roadmap R47: before, they
-      # drifted). A difference fails the run, and the new files are an artifact: commit them.
-      - name: The generated catalogs are current
+      # PROCEDURES.md and PACKAGES.md come from the built registry (roadmap R47). They are views of
+      # the build, so git does not keep them (scripts/generated-files.ts), and a merge of main cannot
+      # make them stale. The step writes them and fails when a package does not load. The two files
+      # are the artifact generated-catalogs of each run.
+      - name: The catalogs list each package
         run: |
           node packages/documentation/scripts/generate-procedures.ts
           node packages/documentation/scripts/generate-packages.ts
-          git diff --stat --exit-code packages/documentation/PROCEDURES.md packages/documentation/PACKAGES.md
-      - if: failure()
+          if grep -n "failed to load" packages/documentation/PROCEDURES.md packages/documentation/PACKAGES.md; then
+            echo "::error title=Catalogs::A package did not load. The lines above name it."
+            exit 1
+          fi
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generated-catalogs
