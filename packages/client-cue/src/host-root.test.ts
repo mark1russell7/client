@@ -41,7 +41,7 @@ describe("the cue procedures under the root of a host", () => {
   it("are confined procedures, or generated procedures with no effect", () => {
     const kinds = Object.fromEntries(cueModule.procedures.map((procedure) => [procedure.path.join("."), rootDecisionOf(procedure).kind]));
     for (const key of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate", "cue.readFeatures", "cue.presetFeatures"]) expect(kinds[key], key).toBe("confined");
-    for (const key of ["cue.resolveFeatures", "cue.mergePackageJson", "cue.generateFiles", "cue.gitignoreText"]) expect(kinds[key], key).toBe("unchanged");
+    for (const key of ["cue.cueFiles", "cue.mergePackageJson", "cue.generateFiles", "cue.gitignoreText"]) expect(kinds[key], key).toBe("unchanged");
     expect(new Set(Object.values(kinds))).toEqual(new Set(["confined", "unchanged"]));
   });
 

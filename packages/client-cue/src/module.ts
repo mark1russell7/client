@@ -7,8 +7,11 @@
  * This file is referenced by package.json's client.procedures field.
  */
 
-import { definePackage, createProcedure, type FsRootRules, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import * as cue from "@mark1russell7/cue";
+import { definePackage, createProcedure, type AnyProcedure, type FsRootRules, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { exportsModule } from "@procedures/compiler";
 import fsModule from "@procedures/fs/module";
+import { manifest } from "./manifest.js";
 import { cueInit } from "./procedures/cue/init.js";
 import { cueAdd } from "./procedures/cue/add.js";
 import { cueRemove } from "./procedures/cue/remove.js";
@@ -147,12 +150,23 @@ const cueValidateProcedure = createProcedure()
 // Registration
 // =============================================================================
 
+/** The manifest of the generated procedures: the names, the schemas, the effects and each exemption with its reason. */
+export { manifest as cueManifest };
+
+/**
+ * The functions of the root entry of `@mark1russell7/cue` as procedures. The generator of
+ * `@procedures/compiler` writes `src/manifest.ts` from the types of the entry, so no generated
+ * procedure can drift from its function.
+ */
+export const cueHomeProcedures: readonly AnyProcedure[] = exportsModule(manifest, cue, { name: "@procedures/cue" }).procedures;
+
 const cuePackage: PackageDefinition = definePackage("@procedures/cue", [
     cueInitProcedure,
     cueAddProcedure,
     cueRemoveProcedure,
     cueGenerateProcedure,
     cueValidateProcedure,
+    ...cueHomeProcedures,
   ], [fsModule]);
 
 /**

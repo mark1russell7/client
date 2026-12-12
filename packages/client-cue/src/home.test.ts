@@ -11,11 +11,45 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanKind } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { exportsModule, type ExportsManifest } from "@procedures/compiler";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cueManifest, cueModule } from "./module.js";
 
-const registry = createRegistry(cueModule);
+/**
+ * A fixture operator for the sub-program `has` of `cue.cueFiles`: `fixture.listed` is true when a
+ * list of files has the file. A sub-program calls only the pure procedures of exports manifests.
+ */
+const FIXTURE_MANIFEST: ExportsManifest = {
+  format: "procedures-exports/1",
+  package: "fixture",
+  entry: ".",
+  namespace: ["fixture"],
+  $defs: {},
+  procedures: [
+    {
+      name: "listed",
+      path: ["fixture", "listed"],
+      params: ["file", "files"],
+      input: {
+        type: "object",
+        properties: { file: { type: "string" }, files: { type: "array", items: { type: "string" } } },
+        required: ["file", "files"],
+        additionalProperties: false,
+      },
+      output: { type: "boolean" },
+      effects: { reads: [], writes: [] },
+    },
+  ],
+  exempt: [],
+  others: { classes: [], values: 0, types: 0 },
+};
+const fixtureModule = exportsModule(FIXTURE_MANIFEST, { listed: (file: string, files: readonly string[]) => files.includes(file) }, { name: "fixture" });
+
+/** The sub-program `has` of `cue.cueFiles` that is true for each file of a list. */
+const listedIn = (files: readonly string[]) => ({ $proc: ["fixture", "listed"], input: { file: { $ref: "file" }, files: { $literal: files } }, $when: "$never" });
+
+const registry = createRegistry(cueModule, fixtureModule);
 const call = async <T>(name: string, input: unknown): Promise<T> =>
   (await outputValue(await invokePath(["cue", name], input, { registry }), ["cue", name])) as T;
 
@@ -102,13 +136,40 @@ describe("the generated procedures of @mark1russell7/cue", () => {
     );
   });
 
-  it("resolves the same features as the home for each manifest, also with cycles and unknown names", async () => {
+  it("resolves the presets of each manifest as the home resolves them, also with cycles and unknown names", async () => {
     await fc.assert(
-      fc.asyncProperty(manifests, fc.array(featureNames, { maxLength: 4 }), async (manifest, requested) => {
-        expect(await call("resolveFeatures", { requested, manifest })).toEqual(cue.resolveFeatures(requested, manifest));
+      fc.asyncProperty(manifests, fc.constantFrom("lib", "app"), async (manifest, preset) => {
+        if (!Object.hasOwn(manifest.presets, preset)) {
+          expect(() => cue.presetFeatures(preset, manifest)).toThrow(/Unknown preset/);
+          await expect(call("presetFeatures", { preset, manifest })).rejects.toThrow(/Unknown preset/);
+          return;
+        }
+        expect(await call("presetFeatures", { preset, manifest })).toEqual(cue.presetFeatures(preset, manifest));
       }),
       params("resolve"),
     );
+  });
+
+  it("gives the CUE files of the home, with a sub-program as the test of each file", async () => {
+    const features = ["ts", "node", "vite-react"];
+    const files = [cue.cueFileOf("ts", "package"), cue.cueFileOf("vite-react", "package")];
+    expect(await call("cueFiles", { resolvedFeatures: features, target: "package", has: listedIn(files) })).toEqual(cue.cueFiles(features, "package", (file) => files.includes(file)));
+    expect(await call("cueFiles", { resolvedFeatures: features, target: "ignore", has: listedIn([]) })).toEqual(["base.cue"]);
+
+    const sets = fc.uniqueArray(featureNames, { maxLength: 6 }).chain((names) => fc.tuple(fc.constant(names), fc.subarray(names)));
+    await fc.assert(
+      fc.asyncProperty(sets, fc.constantFrom("package" as const, "ignore" as const), async ([resolved, present], target) => {
+        const listed = present.map((feature) => cue.cueFileOf(feature, target));
+        expect(await call("cueFiles", { resolvedFeatures: resolved, target, has: listedIn(listed) })).toEqual(cue.cueFiles(resolved, target, (file) => listed.includes(file)));
+      }),
+      params("cue files"),
+    );
+  });
+
+  it("refuses a sub-program that calls a procedure with effects, or that is not data", async () => {
+    const input = { resolvedFeatures: ["ts"], target: "package" };
+    await expect(call("cueFiles", { ...input, has: { $proc: ["cue", "readFeatures"], input: {}, $when: "$never" } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(call("cueFiles", { ...input, has: { ...listedIn([]), $when: "$now" } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("merges a package.json as the home merges it", async () => {
@@ -135,21 +196,22 @@ describe("the generated procedures of @mark1russell7/cue", () => {
   });
 
   it("refuses an input that is not in the schema", async () => {
-    await expect(call("featureToFieldName", { feature: 3 })).rejects.toThrow();
-    await expect(call("cueEvalArgs", { files: ["base.cue"], target: "other" })).rejects.toThrow();
-    await expect(call("gitignoreText", {})).rejects.toThrow();
+    await expect(call("featureToFieldName", { feature: 3 })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(call("cueEvalArgs", { files: ["base.cue"], target: "other" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(call("gitignoreText", {})).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("gives the home error for an unknown preset", async () => {
-    expect(() => cue.presetFeatures("no-such-preset")).toThrow(/Unknown preset/);
-    await expect(call("presetFeatures", { preset: "no-such-preset" })).rejects.toThrow();
+    expect(() => cue.presetFeatures("no-such-preset")).toThrow(/Unknown preset 'no-such-preset'/);
+    await expect(call("presetFeatures", { preset: "no-such-preset" })).rejects.toThrow(/Unknown preset 'no-such-preset'/);
   });
 
-  it("has a procedure for each function of the root entry, and only the reads of the package files", () => {
+  it("has a procedure for each function of the root entry but resolveFeatures, and only the reads of the package files", () => {
     const names = cueManifest.procedures.map((procedure) => procedure.name);
-    for (const name of ["featureToFieldName", "cueFileOf", "cueEvalArgs", "mergePackageJson", "tsconfigPresetOf", "generateTsconfigFiles", "gitignoreText", "dependenciesJsonText", "generateFiles", "resolveFeatures", "readFeatures", "presetFeatures", "tsconfigPresetPath"]) {
-      expect(names).toContain(name);
-    }
+    const expected = ["featureToFieldName", "cueFileOf", "cueFiles", "cueEvalArgs", "mergePackageJson", "tsconfigPresetOf", "generateTsconfigFiles", "gitignoreText", "dependenciesJsonText", "generateFiles", "readFeatures", "presetFeatures", "tsconfigPresetPath"];
+    expect([...names].sort()).toEqual([...expected].sort());
+    // The callback onUnknown of resolveFeatures gives no value, so a sub-program cannot give it
+    expect(cueManifest.exempt.map((exemption) => [exemption.name, exemption.reason])).toEqual([["resolveFeatures", "function-parameter"]]);
     for (const procedure of cueManifest.procedures) {
       const reads = procedure.name === "readFeatures" || procedure.name === "presetFeatures" ? ["fs"] : [];
       expect(procedure.effects?.reads, procedure.name).toEqual(reads);
@@ -159,7 +221,8 @@ describe("the generated procedures of @mark1russell7/cue", () => {
 
   it("keeps the hand-written procedures next to the generated ones", () => {
     const paths = cueModule.procedures.map((procedure) => procedure.path.join("."));
-    for (const path of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate", "cue.resolveFeatures", "cue.generateFiles"]) expect(paths).toContain(path);
+    for (const path of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate", "cue.cueFiles", "cue.generateFiles"]) expect(paths).toContain(path);
+    expect(paths).not.toContain("cue.resolveFeatures");
     expect(new Set(paths).size).toBe(paths.length);
   });
 });

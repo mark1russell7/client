@@ -64,6 +64,12 @@
         "reason": "With no time windows, the slack of each visit is Infinity."
       }
     },
+    "@mark1russell7/cue": {
+      "resolveFeatures": {
+        "kind": "callback",
+        "reason": "It needs onUnknown, a function of each unknown feature that gives no value. cue.presetFeatures resolves the features of a preset."
+      }
+    },
     "@mark1russell7/geo": {
       "geohash": {
         "kind": "hand-written",
