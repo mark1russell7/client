@@ -4,7 +4,7 @@
 > from the workspace's package.json files and the live procedure registry.
 > Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.
 
-**Packages:** 75. **Procedures:** 722. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
+**Packages:** 76. **Procedures:** 734. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).
 
 Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.
 
@@ -44,6 +44,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/store` | `packages/client-store` | A program store for procedure-as-data: save the programs that procedure.define makes, load them back after a restart, in memory, a JSON file, IndexedDB or a remote collection storage. | `procedure.*` (5) | `@mark1russell7/service` *(general)*, `client`, `collections` |
 | `@procedures/vite` | `packages/client-vite` | Vite as procedures: dev server, build, preview and stop, with no shell and managed processes. | `vite.*` (4) | `client`, `shell` |
 | `@procedures/vitest` | `packages/client-vitest` | Vitest as procedures: run the tests with results and coverage, watch, and stop the managed watch processes. | `vitest.*` (5) | `client`, `shell` |
+| `@procedures/collections-graph` | `packages/collections-graph` | The graph algorithms of the entry /graph of @mark1russell7/collections as procedures, made from its types: shortest and alternative paths, schedules, reliability, hitting sets and strong components. | `collections.*` (12) | `@mark1russell7/collections` *(general)*, `client`, `compiler` |
 | `@procedures/compiler` | `packages/compiler` | The compiler of procedure programs: it checks a JSON program before the first call (scopes, effects, schemas, capability) and writes it as a plain async function. | `program.*` (4), `sdk.*` (2) | `@mark1russell7/coeval` *(general)*, `client` |
 | `@procedures/documentation` | `packages/documentation` | — | — | — |
 | `@procedures/env` | `packages/env` | Environment variables as procedures: one variable, the names, and the check of the required ones, with the secrets masked. | `env.*` (3) | `client` |
@@ -59,7 +60,7 @@ Dependencies marked *(general)* are separate repositories, published on npm unde
 | `@procedures/json` | `packages/json` | Pure JSON, YAML and CSV procedures: a query with JSON Pointer or a path, JSON Patch, a diff, a merge patch, a JSON Schema check, YAML to JSON and back, and CSV (RFC 4180) to rows and back. | `json.*` (5), `yaml.*` (2), `csv.*` (2) | `client`, `compiler` |
 | `@procedures/llm` | `packages/llm` | A language model as procedures: a completion with tools, a stream of the answer and a structured answer, through the Anthropic Messages API, with the key from the environment. | `llm.*` (3) | `@mark1russell7/service` *(general)*, `client`, `http`, `json` |
 | `@procedures/mail` | `packages/mail` | Email procedures: the headers, addresses and text of a raw MIME message, and the headers of recent IMAP messages, read only. | `mail.*` (2) | `client` |
-| `@procedures/mark` | `packages/mark` | mark: one CLI for every procedure package. It finds the procedures, parses flags by their Zod types, runs local or through a fast warm server, and asks for missing arguments. | — | `@mark1russell7/service` *(general)*, `algebra`, `cli-kit`, `cli-run`, `client`, `fs`, `lib`, `mcp-dev-tools`, `optional`, `optional-read`, `peer`, `pnpm`, `predicates`, `procedure`, `quantity`, `rational`, `server`, `shell`, `vitest` |
+| `@procedures/mark` | `packages/mark` | mark: one CLI for every procedure package. It finds the procedures, parses flags by their Zod types, runs local or through a fast warm server, and asks for missing arguments. | — | `@mark1russell7/service` *(general)*, `algebra`, `cli-kit`, `cli-run`, `client`, `collections-graph`, `fs`, `lib`, `mcp-dev-tools`, `optional`, `optional-read`, `peer`, `pnpm`, `predicates`, `procedure`, `quantity`, `rational`, `server`, `shell`, `vitest` |
 | `@procedures/mcp` | `packages/mcp` | Map typed procedures to MCP tools: JSON Schema from Zod, tool names, and input and result conversion for Model Context Protocol servers. | — | — |
 | `@procedures/media` | `packages/media` | Media documents: a JSON record with a table of its files, and the plan of each transfer in chunks that resume after a cut | — | `client`, `@mark1russell7/optional` *(general)*, `json`, `@mark1russell7/backup` *(general)*, `@mark1russell7/rigor-generators` *(general)*, `fs`, `@mark1russell7/service` *(general)*, `@mark1russell7/algebra` *(general)* |
 | `@procedures/notify` | `packages/notify` | Push notifications through ntfy (the public server or your own) and Pushover, with emergency messages that repeat until acknowledged, and Twilio texts and voice calls. | `notify.*` (7) | `@mark1russell7/algebra` *(general)*, `@mark1russell7/text` *(general)*, `client` |

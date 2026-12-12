@@ -22,7 +22,7 @@ import {
 import { generateExportsManifest } from "./generate.js";
 import { exportInputSchema, exportOutputSchema, exportsModule, jsonValue } from "./exports/load.js";
 import { codecDecoder } from "./exports/codecs.js";
-import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, PROGRAM_KEYWORD, type ExportsManifest, type ExportsProgram } from "./exports/types.js";
+import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, PROGRAM_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsManifest, type ExportsProgram } from "./exports/types.js";
 import { stubTransport } from "../test/harness.js";
 import * as fixture from "../test/exports/functions.js";
 
@@ -72,9 +72,9 @@ describe("generateExportsManifest", () => {
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
       "above", "add", "adder", "adderLater", "anything", "apply", "big", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
-      "distinct", "drain", "draw", "exactly", "findIndex", "first", "flip", "greet", "identity", "keptLater", "keys", "kindOf", "known", "lookup",
-      "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale", "sideOf",
-      "sizeOf", "sizes", "sortBy", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "toggle", "total", "useHandler", "weight",
+      "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lookup",
+      "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale", "sideOf",
+      "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "toggle", "total", "useHandler", "weight",
     ]);
   });
 
@@ -83,6 +83,7 @@ describe("generateExportsManifest", () => {
       ["bag", "output-not-json"],
       ["boxed", "output-not-json"],
       ["broken", "input-not-json"],
+      ["bytesOf", "output-not-json"],
       ["coin", "output-not-json"],
       ["curried", "function-parameter"],
       ["deck", "output-not-json"],
@@ -636,6 +637,36 @@ describe("codecs", () => {
     expect(detail("naturals")).toBe("Iterable");
     expect(detail("sourceOf")).toBe("values: Iterable");
     expect(detail("feed")).toBe("fn: (values: Iterable<number>) => number");
+  });
+
+  it("gives a typed array of numbers the list of its numbers in an input and in an output, and refuses bytes", async () => {
+    const outputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.output;
+    const int32 = { type: "integer", minimum: -(2 ** 31), maximum: 2 ** 31 - 1 };
+    expect(outputOf("squares")).toEqual({ type: "array", items: int32, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Int32Array" });
+    expect(await client.exec(["fixture", "squares"], { limit: 4 })).toEqual([0, 1, 4, 9]);
+    // An ArrayLike is a list, so a list of an input is the value of the parameter
+    const inputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.input;
+    expect((inputOf("halves")["properties"] as Record<string, unknown>)["values"]).toEqual({ type: "array", items: { type: "number" } });
+    expect(await client.exec(["fixture", "halves"], { values: [1, 3] })).toEqual({ halves: [0.5, 1.5] });
+    const detail = (name: string) => manifest.exempt.find((exemption) => exemption.name === name)?.detail;
+    expect(detail("bytesOf")).toBe("Uint8Array");
+    // The loader makes the Int32Array of the input, and the range of the type holds each item
+    expect(await client.exec(["fixture", "packedSum"], { values: [1, 2, 3] })).toBe(6);
+    await expect(client.exec(["fixture", "packedSum"], { values: [2 ** 31] })).rejects.toThrow();
+    await expect(client.exec(["fixture", "packedSum"], { values: [0.5] })).rejects.toThrow();
+    expect(jsonValue({ packed: new Uint16Array([1, 2]), wide: new BigInt64Array([3n]) })).toEqual({ packed: [1, 2], wide: ["3"] });
+  });
+
+  it("refuses the schema of a typed array whose type has no codec", () => {
+    const decode = codecDecoder({ type: "array", items: { type: "integer" }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Uint8Array" }, {});
+    expect(() => decode?.([1])).toThrow(/Uint8Array/);
+  });
+
+  it("lets a property of a type parameter be absent, because its value can be undefined", async () => {
+    const output = manifest.procedures.find((procedure) => procedure.name === "firstOf")!.output;
+    expect(output["required"]).toEqual(["count"]);
+    expect(await client.exec(["fixture", "firstOf"], { items: [] })).toEqual({ count: 0 });
+    expect(await client.exec(["fixture", "firstOf"], { items: [4, 5] })).toEqual({ count: 2, item: 4 });
   });
 
   it("decodes the codecs of a constructed input before its factory makes the value", async () => {

@@ -240,7 +240,10 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - The description comes from the first paragraph of the doc comment. The description of a parameter or a property comes from its own doc comment.
 - An output of `undefined` or `void` is `null`, as in JSON. For a function that gives a promise, the output is the value of the promise.
 - A call in process gives the output that a call over HTTP gives. An `undefined` item of an array becomes `null`, and a property with an `undefined` value is absent.
+- A property can be absent when its value can be `undefined`. Examples are an optional property, a union with `undefined`, `unknown`, and a type parameter with no constraint.
 - A type parameter is any JSON value, or the schema of its constraint. A type that a type parameter decides, for example `D[K][number]` or a conditional type, has the schema of its constraint. With no constraint, it fails closed.
+- An `ArrayLike` is a list. A list of an input is an `ArrayLike`, and the JSON form of an array or a typed array in an output is a list.
+- JSON has no `Infinity` and no `NaN`. An output that holds one fails the check of the output, so the overlay of a package can exempt such a function (item d40-number-codec).
 - A function that gives a function has one procedure for the two calls. The input has the parameters of the two functions, and the output is the result of the second call. The field `secondCall` of the procedure names the parameters of the second function. The second function must have no rest parameter and no parameter with the name of a parameter of the first function. Its result must not be a function. Else the function gets the reason `output-not-json`.
 - The type `{}` is each JSON value but `null`, as in TypeScript. So `NonNullable<T>`, which is `T & {}`, is the schema of `T` without `null`.
 - The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
@@ -299,6 +302,7 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 | `map` | `Map` or `ReadonlyMap` | A list of entries. Each entry is a list of a key and a value. |
 | `set` | `Set` or `ReadonlySet` | A list of the values. |
 | `iterable` | `Iterable`, only in an input | A list of the values. |
+| `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, but not `Uint8Array` | A list of the numbers. The items of an integer type have the range of the type. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
 
 ```json
 { "$proc": ["quantity", "convertExact"], "input": { "value": { "n": "3", "d": "2" }, "from": "h", "to": "s" } }
@@ -310,6 +314,7 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 - A sub-program gets the JSON form of each argument. The function of the package gets the decoded result.
 - The codec of a constructed input is decoded before its factory makes the value.
 - An `Iterable` in an output is not JSON, because an iterable can have no end. Thus a sub-program cannot take an `Iterable`.
+- A typed array in an input is not JSON, because the loader does not make a typed array. An input of the type `ArrayLike<number>` takes a list. A `Uint8Array` holds bytes, and the form of bytes is not decided, so it is not JSON in an output either.
 
 ### A constructed input
 

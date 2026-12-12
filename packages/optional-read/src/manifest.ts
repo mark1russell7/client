@@ -96,8 +96,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_2": {
@@ -124,8 +123,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_4": {
@@ -137,8 +135,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_undefined": {
@@ -240,8 +237,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Result_Readonly_Record_string_unknown_DecodeError": {
