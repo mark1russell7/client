@@ -189,6 +189,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   const factories = factoriesOf(exports);
   // The classes that a function of the package takes or gives at the top: the kinds of its handles
   const handleClasses = handleClassesOf(exports);
+  // The records of the package that a function gives and a function takes, and that are not JSON in
+  // an output, with their kinds: each one is a handle too
+  const recordHandles = recordHandlesOf(exports);
   // A factory whose input reaches its own type has no input: null
   const factoryInputs = new Map<Factory, FactoryInput | null>();
   for (const exported of exports) {
@@ -282,14 +285,19 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       }
     }
     let output: ExportsJsonSchema;
-    try {
-      output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
-    } catch (error) {
-      if (!(error instanceof NotJson)) throw error;
-      // An instance of a class is a handle in the scope of the caller (d40-handles)
-      const handle = handleSchemaOf(returnType, true);
-      if (handle === undefined) return { name, reason: "output-not-json", detail: secondDetail(given, error.detail()) };
-      output = handle;
+    // A record handle is a handle in the scope of the caller
+    const record = recordHandleSchemaOf(returnType, true);
+    if (record !== undefined) output = record;
+    else {
+      try {
+        output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
+      } catch (error) {
+        if (!(error instanceof NotJson)) throw error;
+        // An instance of a class is a handle in the scope of the caller (d40-handles)
+        const handle = handleSchemaOf(returnType, true);
+        if (handle === undefined) return { name, reason: "output-not-json", detail: secondDetail(given, error.detail()) };
+        output = handle;
+      }
     }
     // A named type serves inputs and outputs, so a function in it can reach an output as a sub-program
     const programAt = programPath(output);
@@ -350,7 +358,12 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       let schema: ExportsJsonSchema;
       let narrowed = false;
       try {
-        schema = schemaOf(parameterType, false);
+        // A record handle, also a member of a union, takes its record from the scope of the caller.
+        // In an input, the JSON form of the record has a sub-program for each function
+        const record = recordInputSchema(parameterType);
+        schema = record ?? schemaOf(parameterType, false);
+        // The note of the members that the procedure does not take stays after the text of the parameter
+        narrowed = record?.["description"] !== undefined;
       } catch (error) {
         if (!(error instanceof NotJson)) throw error;
         // An instance of a class has a state: it is a handle in the scope of the caller (d40-handles)
@@ -576,6 +589,142 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       }
     }
     return found;
+  }
+
+  /**
+   * The record handles of the package, with their kinds. A record is an
+   * interface or a type alias of an object. It is a handle when these conditions are true:
+   *
+   * - A function of the package gives the record at the top of its output.
+   * - A function of the package takes the record at the top of a parameter, or as a member of a union.
+   * - The record is not JSON in an output, for example because it holds a function.
+   * - No pure factory of the package gives the record. Such a record gets a constructed input.
+   *
+   * A record that no function takes stays an exemption, because its handle serves no call. Each
+   * instance of a generic record has the symbol of the record, so the record has one kind.
+   */
+  function recordHandlesOf(symbols: readonly TS.Symbol[]): Map<TS.Symbol, string> {
+    const given = new Map<TS.Symbol, TS.Type>();
+    const taken = new Set<TS.Symbol>();
+    for (const exported of symbols) {
+      const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+      if (!symbol.declarations?.length || !(symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
+      if (overlay.functions?.[exported.name]?.exempt !== undefined) continue;
+      const signatures = checker.getTypeOfSymbolAtLocation(symbol, source!).getCallSignatures();
+      if (signatures.length !== 1) continue;
+      const signature = signatures[0]!;
+      const returned = signature.getReturnType();
+      const made = definedMember(promisedType(returned) ?? returned);
+      const record = made === undefined ? undefined : recordSymbolOf(made);
+      if (made !== undefined && record !== undefined && !given.has(record)) given.set(record, made);
+      for (const parameter of signature.getParameters()) {
+        if (!parameter.valueDeclaration) continue;
+        const type = checker.getTypeOfSymbolAtLocation(parameter, parameter.valueDeclaration);
+        for (const member of type.isUnion() ? type.types : [type]) {
+          const defined = definedMember(member);
+          const takenRecord = defined === undefined ? undefined : recordSymbolOf(defined);
+          if (takenRecord !== undefined) taken.add(takenRecord);
+        }
+      }
+    }
+    // A record that a pure factory gives keeps its constructed input
+    const constructed = new Set([...factories.keys()].flatMap((type) => recordSymbolOf(type) ?? []));
+    const found = new Map<TS.Symbol, string>();
+    for (const [symbol, made] of given) {
+      if (taken.has(symbol) && !constructed.has(symbol) && !isJsonOutput(made)) found.set(symbol, handleKind(symbol));
+    }
+    return found;
+  }
+
+  /**
+   * The symbol of a record: an interface or a type alias of an object. The object is not an array,
+   * a function, a class or a global type. The result is undefined for another type.
+   */
+  function recordSymbolOf(type: TS.Type): TS.Symbol | undefined {
+    if (!(type.flags & ts.TypeFlags.Object) || type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return undefined;
+    if (checker.isArrayType(type) || checker.isTupleType(type)) return undefined;
+    const symbol = type.aliasSymbol ?? type.getSymbol();
+    if (symbol === undefined || isGlobal(symbol) || symbol.flags & ts.SymbolFlags.Class) return undefined;
+    return symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias) ? symbol : undefined;
+  }
+
+  /**
+   * True when the output schema of a type is JSON. The walk of the type throws no `NotJson`, and it
+   * reaches no sub-program and no `Iterable`. The walk adds no definition to the manifest.
+   */
+  function isJsonOutput(type: TS.Type): boolean {
+    const savedDefs = new Map(defs);
+    const savedNames = new Map(defNames);
+    try {
+      const schema = schemaOf(type, true);
+      return programPath(schema) === undefined && iterablePath(schema) === undefined;
+    } catch (error) {
+      if (!(error instanceof NotJson)) throw error;
+      return false;
+    } finally {
+      defs.clear();
+      for (const [key, value] of savedDefs) defs.set(key, value);
+      defNames.clear();
+      for (const [key, value] of savedNames) defNames.set(key, value);
+    }
+  }
+
+  /** The kind of a record handle, or undefined for another type. A type parameter gives its constraint. */
+  function recordKindOf(type: TS.Type): string | undefined {
+    const made = definedMember(type);
+    const symbol = made === undefined ? undefined : recordSymbolOf(made);
+    return symbol === undefined ? undefined : recordHandles.get(symbol);
+  }
+
+  /**
+   * The schema of a record handle, or undefined for another type. A member
+   * `null`, or `undefined` in an output, gives `anyOf` with `{ "type": "null" }`.
+   */
+  function recordHandleSchemaOf(type: TS.Type, output: boolean): ExportsJsonSchema | undefined {
+    const kind = recordKindOf(type);
+    return kind === undefined ? undefined : nullable(type, handleSchema(kind), output);
+  }
+
+  /**
+   * The schema of a parameter whose type is a record handle, or a union with a record handle.
+   * The other members that are JSON stay values, for example the list of
+   * `Tree | readonly number[]`: then the schema is `anyOf` with the handle first. The loader takes
+   * the record from the scope only for a value with the form of a handle. A member that is not JSON
+   * drops out, as in `jsonMembersSchema()`. The result is undefined for a type with no record handle.
+   */
+  function recordInputSchema(type: TS.Type): ExportsJsonSchema | undefined {
+    const kinds = new Set<string>();
+    const values: TS.Type[] = [];
+    const dropped: string[] = [];
+    let hasNull = false;
+    for (const member of type.isUnion() ? type.types : [type]) {
+      const kind = recordKindOf(member);
+      if (kind !== undefined) kinds.add(kind);
+      else if (member.flags & ts.TypeFlags.Null) hasNull = true;
+      else if (!(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) {
+        try {
+          schemaOf(member, false);
+          values.push(member);
+        } catch (error) {
+          if (!(error instanceof NotJson)) throw error;
+          const symbol = member.aliasSymbol ?? member.getSymbol();
+          dropped.push(symbol && !symbol.name.startsWith("__") ? symbol.name : checker.typeToString(member));
+        }
+      }
+    }
+    if (kinds.size === 0) return undefined;
+    const handle = handleSchema([...kinds].sort(compare));
+    const others = values.length === 0 ? [] : anyOfMembers(membersSchema(values, false));
+    const schema = others.length === 0 && !hasNull ? handle : { anyOf: [handle, ...others, ...(hasNull ? [{ type: "null" }] : [])] };
+    if (dropped.length === 0) return schema;
+    const note = `The procedure does not take the members of the type that are not JSON: ${[...new Set(dropped)].sort(compare).join(", ")}.`;
+    return { ...schema, description: typeof schema["description"] === "string" ? `${schema["description"]} ${note}` : note };
+  }
+
+  /** The members of a schema with only `anyOf`, or the schema itself. */
+  function anyOfMembers(schema: ExportsJsonSchema): ExportsJsonSchema[] {
+    const members = schema["anyOf"];
+    return Array.isArray(members) && Object.keys(schema).length === 1 ? (members as ExportsJsonSchema[]) : [schema];
   }
 
   /**

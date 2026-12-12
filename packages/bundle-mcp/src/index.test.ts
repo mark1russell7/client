@@ -30,8 +30,8 @@ describe("bundle-mcp", () => {
       expect(procedure?.metadata.effects?.writes, key).toEqual([]);
       expect(mcpExclude, key).not.toContain(key);
     }
-    // sink.promql, sink.profiles and sink.flame are in the registry, but they are not tools
-    for (const name of ["promql", "profiles", "flame"]) {
+    // sink.promql, sink.profiles, sink.flame and sink.traceShapeRatchet are in the registry, but they are not tools
+    for (const name of ["promql", "profiles", "flame", "traceShapeRatchet"]) {
       expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
       expect(mcpExclude).toContain(`sink.${name}`);
     }
@@ -60,6 +60,19 @@ describe("bundle-mcp", () => {
     expect(mcpNamespaces).not.toContain("dag");
     expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.transaction", "sqlite.migrate", "sqlite.backup"]));
     expect(mcpExclude.filter((key) => key.startsWith("db."))).toEqual([]);
+  });
+
+  it("exposes the five hand-written cue procedures, not the generated ones", () => {
+    expect(mcpNamespaces).toContain("cue");
+    for (const key of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate"]) {
+      expect(PROCEDURE_REGISTRY.get(key.split("."))?.handler, key).toBeDefined();
+      expect(mcpExclude, key).not.toContain(key);
+    }
+    const generated = PROCEDURE_REGISTRY.getAll()
+      .map((procedure) => procedure.path.join("."))
+      .filter((key) => key.startsWith("cue.") && !["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate"].includes(key));
+    expect(generated).toEqual(expect.arrayContaining(["cue.cueFiles", "cue.gitignoreText", "cue.readFeatures"]));
+    for (const key of generated) expect(mcpExclude, key).toContain(key);
   });
 
   it("exposes the handles and the generated sqlite procedures, not the two that destroy data", () => {

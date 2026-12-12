@@ -356,6 +356,20 @@ An instance of a class is not JSON, and it can have a state, for example an open
 - Only a parameter or the output gets a handle, not a class instance inside an object. An output of an interface has no kind, so it stays exempt.
 - A class instance is a handle, also when a pure function gives the class. Only when the field `constructors` of the overlay names a factory of the class does the parameter get a constructed input.
 
+### A record handle
+
+A record is an interface or a type alias of an object. A record that holds a function is not JSON, for example a tree with the functions of its summary. Such a record can be a handle too:
+
+- A function of the package gives the record at the top of its output. A function takes it at the top of a parameter or in a union.
+- The record is not JSON in an output.
+- No pure factory of the package gives the record. A factory has no type parameter, and such a record keeps its constructed input.
+- The kind of the handle is the module and the name of the record, for example `@mark1russell7/collections#SummaryTreeRecord`. Each instance of a generic record has this kind.
+- A record that no function takes stays an exemption, because no call can use its handle.
+- A parameter of a union takes a handle or a value of the other members. For example, `Tree | Iterable<number>` takes a handle or a list.
+- The loader gets the record from the scope only for a value with the form of a handle. The other values go to the function as they are.
+- The functions of a record, for example the sub-programs of its input, stay in the record. The next calls of the record use them.
+- A record inside an object is not a handle, as a class instance inside an object.
+
 ## The wraps gate
 
 The wraps gate fails when a public function of a package has no procedure and nobody decided why. A package names its home in the file `wrap.json`:

@@ -33,6 +33,7 @@ import { sinkSlowest } from "./procedures/sink/slowest.js";
 import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
 import { sinkTraces } from "./procedures/sink/traces.js";
+import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
 import {
   SinkErrorsInputSchema,
   SinkErrorsOutputSchema,
@@ -68,6 +69,8 @@ import {
   SinkStatsOutputSchema,
   SinkTraceInputSchema,
   SinkTraceOutputSchema,
+  SinkTraceShapeRatchetInputSchema,
+  SinkTraceShapeRatchetOutputSchema,
   type SinkErrorsInput,
   type SinkErrorsOutput,
   type SinkEventsInput,
@@ -102,6 +105,8 @@ import {
   type SinkStatsOutput,
   type SinkTraceInput,
   type SinkTraceOutput,
+  type SinkTraceShapeRatchetInput,
+  type SinkTraceShapeRatchetOutput,
 } from "./types.js";
 
 /** The name of the module */
@@ -311,6 +316,21 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkPromqlInput, ctx?: ProcedureContext): Promise<SinkPromqlOutput> => sinkPromql(input, context(ctx)))
     .build();
 
+  const traceShapeRatchet = createProcedure()
+    .path(["sink", "traceShapeRatchet"])
+    .input(SinkTraceShapeRatchetInputSchema)
+    .output(SinkTraceShapeRatchetOutputSchema)
+    .meta({
+      description:
+        "Give the ratchet of each measure of the shape of the traces of each service over the daily checks of the OTLP sink: the newest value, the level and the state of each measure, the time of the newest check, and the losses",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(
+      async (input: SinkTraceShapeRatchetInput, ctx?: ProcedureContext): Promise<SinkTraceShapeRatchetOutput> => sinkTraceShapeRatchet(input, context(ctx)),
+    )
+    .build();
+
   const profiles = createProcedure()
     .path(["sink", "profiles"])
     .input(SinkProfilesInputSchema)
@@ -336,7 +356,7 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkFlameInput, ctx?: ProcedureContext): Promise<SinkFlameOutput> => sinkFlame(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql, profiles, flame];
+  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql, traceShapeRatchet, profiles, flame];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());

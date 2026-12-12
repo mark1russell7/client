@@ -83,6 +83,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/collections-summary-tree": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/compiler": {
     "lines": 95.3,
     "statements": 92.9,
@@ -90,10 +96,10 @@
     "branches": 84.7
   },
   "@procedures/cue": {
-    "lines": 87.2,
-    "statements": 86.9,
+    "lines": 92.9,
+    "statements": 92.3,
     "functions": 100,
-    "branches": 60.5
+    "branches": 68.7
   },
   "@procedures/dag": {
     "lines": 100,

@@ -1,0 +1,628 @@
+// The manifest of @mark1russell7/cue 2.1.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+import type { ExportsManifest } from "@procedures/compiler";
+
+export const manifest: ExportsManifest = {
+  "format": "procedures-exports/1",
+  "package": "@mark1russell7/cue",
+  "version": "2.1.5",
+  "entry": ".",
+  "namespace": [
+    "cue"
+  ],
+  "$defs": {
+    "CueOutput": {
+      "type": "object",
+      "properties": {
+        "packageJson": {
+          "$ref": "#/$defs/PackageJson"
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "packageJson",
+        "patterns"
+      ]
+    },
+    "CueTarget": {
+      "enum": [
+        "ignore",
+        "package"
+      ]
+    },
+    "Feature": {
+      "type": "object",
+      "properties": {
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "dependencies"
+      ]
+    },
+    "FeaturesManifest": {
+      "type": "object",
+      "properties": {
+        "features": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/Feature"
+          }
+        },
+        "presets": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "features",
+        "presets"
+      ]
+    },
+    "PackageJson": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    }
+  },
+  "procedures": [
+    {
+      "name": "cueEvalArgs",
+      "path": [
+        "cue",
+        "cueEvalArgs"
+      ],
+      "description": "This function gives the arguments of `cue eval` for the CUE files of a target. CUE starts in the folder of the target.",
+      "params": [
+        "files",
+        "target"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "$ref": "#/$defs/CueTarget"
+          }
+        },
+        "required": [
+          "files",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cueFileOf",
+      "path": [
+        "cue",
+        "cueFileOf"
+      ],
+      "description": "This function gives the name of the CUE file of a feature in the folder of a target.",
+      "params": [
+        "feature",
+        "target"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/$defs/CueTarget"
+          }
+        },
+        "required": [
+          "feature",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cueFiles",
+      "path": [
+        "cue",
+        "cueFiles"
+      ],
+      "description": "This function gives the CUE files that `generate` evaluates for the resolved features: `base.cue`, then the file of each feature that has one. `has` tells if the folder of the target has a file.",
+      "params": [
+        "resolvedFeatures",
+        "target",
+        "has"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "resolvedFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "$ref": "#/$defs/CueTarget"
+          },
+          "has": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (file: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: file.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "file"
+              ],
+              "inputs": [
+                {
+                  "type": "string"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "resolvedFeatures",
+          "target",
+          "has"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dependenciesJsonText",
+      "path": [
+        "cue",
+        "dependenciesJsonText"
+      ],
+      "description": "This function gives the text of the `dependencies.json` that `init` and `add` write for the requested features.",
+      "params": [
+        "dependencies"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dependencies"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "featureToFieldName",
+      "path": [
+        "cue",
+        "featureToFieldName"
+      ],
+      "description": "This function gives the CUE field name of a feature (`vite-react` is `viteReact`, `node-cjs` is `nodeCjs`).",
+      "params": [
+        "feature"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "generateFiles",
+      "path": [
+        "cue",
+        "generateFiles"
+      ],
+      "description": "This function gives the files that `generate` writes, by file name, in the sequence of the CLI: `package.json`, the tsconfig files, then `.gitignore`. `existingPkg` is the `package.json` of the project, or null.",
+      "params": [
+        "resolvedFeatures",
+        "cue",
+        "existingPkg"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "resolvedFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cue": {
+            "$ref": "#/$defs/CueOutput"
+          },
+          "existingPkg": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/PackageJson"
+              }
+            ]
+          }
+        },
+        "required": [
+          "resolvedFeatures",
+          "cue",
+          "existingPkg"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "generateTsconfigFiles",
+      "path": [
+        "cue",
+        "generateTsconfigFiles"
+      ],
+      "description": "This function gives the tsconfig files that `generate` writes for the resolved features, by file name. Without the `ts` feature, it gives no file. The `test` feature (opt-in) adds `tsconfig.test.json`: it extends `tsconfig.json` and the preset `test.json`, which includes the tests and emits nothing.",
+      "params": [
+        "resolvedFeatures"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "resolvedFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "resolvedFeatures"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gitignoreText",
+      "path": [
+        "cue",
+        "gitignoreText"
+      ],
+      "description": "This function gives the text of the `.gitignore` for the patterns that CUE gave.",
+      "params": [
+        "patterns"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "patterns"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "mergePackageJson",
+      "path": [
+        "cue",
+        "mergePackageJson"
+      ],
+      "description": "This function merges the `package.json` that CUE generated into the existing `package.json` of a project. The result starts with `$schema`.",
+      "params": [
+        "generated",
+        "existingPkg"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "generated": {
+            "$ref": "#/$defs/PackageJson"
+          },
+          "existingPkg": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/PackageJson"
+              }
+            ]
+          }
+        },
+        "required": [
+          "generated",
+          "existingPkg"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/PackageJson"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "presetFeatures",
+      "path": [
+        "cue",
+        "presetFeatures"
+      ],
+      "description": "This function gives the features of a preset (for example `lib`) with all the features that they need. It throws for an unknown preset.",
+      "params": [
+        "preset",
+        "manifest"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string"
+          },
+          "manifest": {
+            "$ref": "#/$defs/FeaturesManifest"
+          }
+        },
+        "required": [
+          "preset"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {}
+    },
+    {
+      "name": "readFeatures",
+      "path": [
+        "cue",
+        "readFeatures"
+      ],
+      "description": "This function reads `features.json` of the package. It throws when the file is missing.",
+      "params": [],
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FeaturesManifest"
+      },
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {}
+    },
+    {
+      "name": "tsconfigPresetOf",
+      "path": [
+        "cue",
+        "tsconfigPresetOf"
+      ],
+      "description": "This function gives the name of the tsconfig preset of the features (`ts` when no other one applies).",
+      "params": [
+        "resolvedFeatures"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "resolvedFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "resolvedFeatures"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "tsconfigPresetPath",
+      "path": [
+        "cue",
+        "tsconfigPresetPath"
+      ],
+      "description": "This function gives the absolute path of a tsconfig preset of the package.",
+      "params": [
+        "name"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": [
+              "base",
+              "cjs",
+              "esm",
+              "lib",
+              "node",
+              "node-cjs",
+              "react",
+              "test",
+              "ts",
+              "vite"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    }
+  ],
+  "exempt": [
+    {
+      "name": "resolveFeatures",
+      "reason": "function-parameter",
+      "detail": "onUnknown: (feature: string) => void"
+    }
+  ],
+  "others": {
+    "classes": [],
+    "values": 3,
+    "types": 6
+  }
+};

@@ -10,6 +10,7 @@ import {
   defineProcedure,
   handleModule,
   handleScopeOf,
+  isHandleRef,
   type AnyProcedure,
   type Effects,
   type ProcedureContext,
@@ -167,8 +168,9 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
         const scope = handleScopeOf(ctx);
         record = { ...record };
         for (const [name, kinds] of handleInputs) {
+          // A union of a record handle and a list takes the list as it is
           const ref = record[name];
-          if (ref !== undefined && ref !== null) record[name] = scope.get(ref as { handle: string }, kinds);
+          if (isHandleRef(ref)) record[name] = scope.get(ref, kinds);
         }
       }
       if (handleOutput === undefined) return jsonValue(await call(record));

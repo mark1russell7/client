@@ -38,8 +38,17 @@ afterEach(() => {
 });
 
 describe("the cue procedures under the root of a host", () => {
-  it("are confined procedures", () => {
-    expect([...new Set(cueModule.procedures.map((procedure) => rootDecisionOf(procedure).kind))]).toEqual(["confined"]);
+  it("are confined procedures, or generated procedures with no effect", () => {
+    const kinds = Object.fromEntries(cueModule.procedures.map((procedure) => [procedure.path.join("."), rootDecisionOf(procedure).kind]));
+    for (const key of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate", "cue.readFeatures", "cue.presetFeatures"]) expect(kinds[key], key).toBe("confined");
+    for (const key of ["cue.cueFiles", "cue.mergePackageJson", "cue.generateFiles", "cue.gitignoreText"]) expect(kinds[key], key).toBe("unchanged");
+    expect(new Set(Object.values(kinds))).toEqual(new Set(["confined", "unchanged"]));
+  });
+
+  it("give the features of the installed package in a root: they name no path of the call", async () => {
+    const features = await call<{ features: Record<string, unknown> }>("cue.readFeatures", {});
+    expect(Object.keys(features.features)).toContain("ts");
+    expect(await call<string[]>("cue.presetFeatures", { preset: "lib" })).toContain("cue");
   });
 
   it("work on a project in the root, with the root as the default folder", async () => {
