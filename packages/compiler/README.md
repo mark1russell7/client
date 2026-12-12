@@ -365,7 +365,7 @@ procedures-wraps check      # the gate of CI
 
 The gate has three rules:
 
-1. The manifest is the manifest that the generator gives now. A new export changes the manifest, so the check fails until `generate` writes it again.
+1. The manifest is the manifest that the generator gives from the current types. A new export changes the manifest, so the check fails until `generate` writes it again.
 2. Each function with no procedure has an entry in `wraps.unwrapped.json`. The entry names the item that wraps the function or keeps it unwrapped, with a reason.
 3. An entry is not stale. When the function gets a procedure, or the home does not export it, the check fails until the entry goes.
 

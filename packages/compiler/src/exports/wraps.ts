@@ -2,12 +2,12 @@
  * The wraps gate (direction 40), as pure functions. A wrap is a package with the procedures of a home:
  * the manifest that the generator gives from the types of the home. The gate holds three rules:
  *
- * - The manifest file is the manifest that the generator gives now. Thus each public function of the
+ * - The manifest file is the manifest that the generator gives from the current types. Thus each public function of the
  *   home has a procedure or an exemption.
  * - Each function with no procedure has an entry in the list of the functions with no procedure
  *   (`wraps.unwrapped.json`). The entry names an item: the item that wraps the function, or the item
  *   that decides that it stays unwrapped.
- * - A list entry of a function that has a procedure now, or that the home does not export, is stale.
+ * - A list entry is stale when its function has a procedure, or when the home does not export the function.
  *
  * The functions here read no file. The entry `./wraps` adds the reads and the writes.
  */
@@ -53,7 +53,7 @@ export interface UnwrappedEntry {
   readonly item?: string;
   /** A kind of `kinds`. The function then takes the item of the kind. */
   readonly kind?: string;
-  /** Why the function has no procedure now. */
+  /** Why the function has no procedure. */
   readonly reason: string;
 }
 
@@ -70,7 +70,7 @@ export interface ExemptFunction {
   readonly detail?: string;
 }
 
-/** The functions of one home with no procedure, from its manifest of now. */
+/** The functions of one home with no procedure, from its current manifest. */
 export interface HomeExempt {
   /** The folder of the wrap package, as the messages show it, for example `packages/statistics`. */
   readonly dir: string;
@@ -172,7 +172,7 @@ export function countFell(now: Coverage, ratchet: Coverage): boolean {
 }
 
 /**
- * The ratchet of a home after a write: the coverage of now, unless its count of procedures fell.
+ * The ratchet of a home after a write: the current coverage, unless its count of procedures fell.
  * Then the ratchet stays, so a fall continues to fail the check.
  */
 export function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage {
@@ -189,12 +189,12 @@ function isBlank(value: unknown): boolean {
 }
 
 /**
- * The problems of the list against the manifests of now:
+ * The problems of the list against the current manifests:
  *
- * - a function with no procedure and no entry;
- * - an entry with no reason, with no item and no kind, with an item and a kind, with an unknown
- *   kind, or with an item that is not an item id;
- * - a stale entry: its function has a procedure now, or the home does not export it.
+ * - A function with no procedure has no entry.
+ * - An entry has no reason, or no item and no kind, or an item and a kind.
+ * - An entry has an unknown kind, or an item that is not an item id.
+ * - An entry is stale: its function has a procedure, or the home does not export it.
  *
  * With `all`, `homes` has each wrap of the list. Then an entry of an unknown home, a kind with no
  * function and a kind with no item or no reason are problems too.

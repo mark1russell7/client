@@ -88,7 +88,7 @@ export function homeDirOf(pkg: WrapPackage): string {
 }
 
 /**
- * This function gives the manifest of a wrap now, from the types of its home. The manifest of a
+ * This function gives the current manifest of a wrap, from the types of its home. The manifest of a
  * package that wraps itself has no version, so a new version of the package changes no manifest.
  *
  * @throws Error when the home has no file of types for the entry
@@ -123,9 +123,9 @@ function homeOf(pkg: WrapPackage, manifest: ExportsManifest, label: string): Hom
 /**
  * The problems of the wrap in a folder:
  *
- * - its manifest file is not the manifest that the generator gives now;
- * - a function with no procedure has no entry in its list, or an entry has no item or no reason;
- * - an entry is stale, or names another home.
+ * - Its manifest file is not the current manifest from the generator.
+ * - A function with no procedure has no entry in its list, or an entry has no item or no reason.
+ * - An entry is stale, or names another home.
  *
  * An empty result is a pass. A package that has no list file has an empty list.
  */
