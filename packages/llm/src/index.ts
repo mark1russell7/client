@@ -19,6 +19,22 @@ export {
 export { LlmError, type LlmErrorCode, type LlmErrorOptions } from "./errors.js";
 // The output of llama-bench of llama.cpp, for the speed of a local model
 export { type LlamaBenchTest, parseLlamaBench } from "./llama-bench.js";
+// The local models: their records and the rule of their download. The entry "/browser" keeps the files and runs the models
+export { ANSWER_MODEL, LOCAL_MODELS, SEARCH_MODEL, localModel, type FetchRule, type KeptFile, type LocalModel, type LocalModelRole } from "./local/models.js";
+export {
+  AUTO_FETCH_MAX_BYTES,
+  METERED_TYPES,
+  fetchStep,
+  megabytes,
+  metered,
+  needsTap,
+  offline,
+  type ConnectionFacts,
+  type FetchState,
+  type FetchStep,
+  type FetchStepKind,
+} from "./local/fetch-step.js";
+export { LocalModelError, type LocalModelErrorCode } from "./local/errors.js";
 export { constrainedSchema, parseAnswer, UNSUPPORTED_KEYWORDS } from "./schema.js";
 // The retry of a request, the procedure tools
 export { DEFAULT_BACKOFF, DEFAULT_REQUEST_RETRIES, MAX_REQUEST_RETRIES, MAX_RETRY_AFTER_MS, retryAfterMs } from "./retry.js";

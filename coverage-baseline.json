@@ -96,10 +96,10 @@
     "branches": 84.7
   },
   "@procedures/cue": {
-    "lines": 87.2,
-    "statements": 86.9,
+    "lines": 92.9,
+    "statements": 92.3,
     "functions": 100,
-    "branches": 60.5
+    "branches": 68.7
   },
   "@procedures/dag": {
     "lines": 100,
@@ -304,6 +304,12 @@
     "statements": 98.8,
     "functions": 100,
     "branches": 93.8
+  },
+  "@procedures/powershell": {
+    "lines": 95.8,
+    "statements": 94.9,
+    "functions": 100,
+    "branches": 89.5
   },
   "@procedures/predicates": {
     "lines": 100,

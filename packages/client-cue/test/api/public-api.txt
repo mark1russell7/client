@@ -38,16 +38,26 @@ registerCueProcedures: dist/module.d.ts#registerCueProcedures
 
 ## ./module (dist/module.d.ts): names
 
+cueHomeProcedures: dist/module.d.ts#cueHomeProcedures
+cueManifest: dist/manifest.d.ts#manifest
 cueModule: dist/module.d.ts#cueModule
 default: dist/module.d.ts#cueModule
 registerCueProcedures: dist/module.d.ts#registerCueProcedures
 
 ## ./register (dist/register.d.ts): names
 
+cueHomeProcedures: dist/module.d.ts#cueHomeProcedures
+cueManifest: dist/manifest.d.ts#manifest
 cueModule: dist/module.d.ts#cueModule
 registerCueProcedures: dist/module.d.ts#registerCueProcedures
 
 ## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#cueHomeProcedures
+export declare const cueHomeProcedures: readonly AnyProcedure[];
 
 ### dist/module.d.ts#cueModule
 export declare const cueModule: ProcedureModule;

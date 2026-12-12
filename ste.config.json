@@ -87,7 +87,9 @@
     "packages/eventlog/README.md",
     "packages/eventlog/src/**/*.ts",
     "packages/schtasks/README.md",
-    "packages/schtasks/src/**/*.ts"
+    "packages/schtasks/src/**/*.ts",
+    "packages/powershell/README.md",
+    "packages/powershell/src/**/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",
