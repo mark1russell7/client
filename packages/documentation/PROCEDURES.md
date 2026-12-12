@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 742 across 63 namespaces. Loaded 61 package register(s).
+**Total procedures:** 748 across 64 namespaces. Loaded 62 package register(s).
 
 ## Namespaces
 
@@ -55,6 +55,7 @@
 - [`restic.*`](#restic) — 1 procedure(s)
 - [`s3.*`](#s3) — 13 procedure(s)
 - [`schedule.*`](#schedule) — 4 procedure(s)
+- [`schtasks.*`](#schtasks) — 6 procedure(s)
 - [`sdk.*`](#sdk) — 2 procedure(s)
 - [`server.*`](#server) — 8 procedure(s)
 - [`shell.*`](#shell) — 4 procedure(s)
@@ -887,6 +888,17 @@
 | `schedule.list` | The schedules, with the next time and the last run of each |
 | `schedule.next` | The next times of a cron expression |
 | `schedule.remove` | Remove a schedule |
+
+## schtasks
+
+| Procedure | Description |
+|-----------|-------------|
+| `schtasks.change` | Enable or disable a scheduled task |
+| `schtasks.create` | Create a scheduled task from its task file (XML), or replace a task of the same name |
+| `schtasks.delete` | Delete a scheduled task, with no prompt (/F) |
+| `schtasks.end` | Stop the program of a scheduled task that runs |
+| `schtasks.query` | Give the scheduled tasks as data: the name, the status, the next and last run, the last result, the program and the user |
+| `schtasks.run` | Start a scheduled task now |
 
 ## sdk
 

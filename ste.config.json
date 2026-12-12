@@ -83,7 +83,9 @@
     "packages/signaldb/README.md",
     "packages/signaldb/src/**/*.ts",
     "packages/eventlog/README.md",
-    "packages/eventlog/src/**/*.ts"
+    "packages/eventlog/src/**/*.ts",
+    "packages/schtasks/README.md",
+    "packages/schtasks/src/**/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",
