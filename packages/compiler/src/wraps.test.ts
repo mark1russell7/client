@@ -27,6 +27,13 @@ import {
   type HomeExempt,
   type UnwrappedList,
 } from "./wraps.js";
+import { NO_TYPESCRIPT, WRAPS_USAGE, isMissingTypeScript, runWrapsCli, type WrapsCliIo } from "./wraps-cli.js";
+
+/** The inputs of a run of the command line, and the lines that it writes, each with its stream. */
+function cliIo(cwd: string, load?: WrapsCliIo["load"]): { io: WrapsCliIo; lines: string[] } {
+  const lines: string[] = [];
+  return { lines, io: { cwd, load, out: (text) => void lines.push(`out ${text}`), err: (text) => void lines.push(`err ${text}`) } };
+}
 
 // One run of the generator builds a TypeScript program: 1 to 3 s, more under coverage
 const GENERATE_TIMEOUT = 30_000;
@@ -256,6 +263,48 @@ describe("parseUnwrapped", () => {
   });
 });
 
+describe("the command line of the wraps gate", () => {
+  it("gives the usage for --help, -h and help, and loads no gate", async () => {
+    const load = (): Promise<never> => Promise.reject(new Error("The help loads no gate."));
+    for (const help of ["--help", "-h", "help"]) {
+      const { io, lines } = cliIo("/", load);
+      expect(await runWrapsCli([help], io)).toBe(0);
+      expect(lines).toEqual([`out ${WRAPS_USAGE}\n`]);
+    }
+  });
+
+  it("gives the usage and 2 for no command, a wrong command, and --package with no folder", async () => {
+    for (const args of [[], ["publish"], ["check", "--package"]]) {
+      const { io, lines } = cliIo("/");
+      expect(await runWrapsCli(args, io)).toBe(2);
+      expect(lines).toEqual([`err ${WRAPS_USAGE}\n`]);
+    }
+  });
+
+  it("tells how to install typescript-api when the gate cannot load it, and gives 2", async () => {
+    const missing = Object.assign(new Error("Cannot find package 'typescript-api' imported from /x/wrap-files.js"), { code: "ERR_MODULE_NOT_FOUND" });
+    expect(isMissingTypeScript(missing)).toBe(true);
+    const { io, lines } = cliIo("/", () => Promise.reject(missing));
+    expect(await runWrapsCli(["check"], io)).toBe(2);
+    expect(lines).toEqual([`err ${NO_TYPESCRIPT}\n`]);
+  });
+
+  it("gives the message of another failed load, and 2", async () => {
+    const other = Object.assign(new Error("Cannot find package 'left-pad'"), { code: "ERR_MODULE_NOT_FOUND" });
+    expect(isMissingTypeScript(other)).toBe(false);
+    expect(isMissingTypeScript({ code: "ERR_MODULE_NOT_FOUND", message: "typescript-api" })).toBe(false);
+    expect(isMissingTypeScript(null)).toBe(false);
+    for (const [error, text] of [
+      [other, "Cannot find package 'left-pad'"],
+      ["a text", "a text"],
+    ] as const) {
+      const { io, lines } = cliIo("/", () => Promise.reject(error));
+      expect(await runWrapsCli(["generate"], io)).toBe(2);
+      expect(lines).toEqual([`err ${text}\n`]);
+    }
+  });
+});
+
 describe("the gate of one package", () => {
   let dir: string;
   const label = "packages/lib";
@@ -327,6 +376,28 @@ describe("the gate of one package", () => {
     );
     expect(checkWrap(dir, { label })).toEqual([]);
   }, GENERATE_TIMEOUT);
+
+  it("is the bin procedures-wraps: the exit code is 1 for problems, 0 after generate, and 2 for an error", async () => {
+    const { io, lines } = cliIo(dir);
+    write("src/index.ts", `${SOURCE}\n/** The day of a date. */\nexport function day(when: Date): number {\n  return when.getDay();\n}\n`);
+    expect(await runWrapsCli(["check"], io)).toBe(1);
+    expect(await runWrapsCli(["generate"], io)).toBe(1);
+    write("src/index.ts", SOURCE);
+    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { greet: { item: "demo-greet", reason: "Old." } } } }));
+    expect(await runWrapsCli(["generate"], io)).toBe(0);
+    // The folder of --package comes before the working folder
+    expect(await runWrapsCli(["check", "--package", dir], { ...io, cwd: join(dir, "no-such-folder") })).toBe(0);
+    write("wrap.json", JSON.stringify({ home: "@demo/lib" }));
+    expect(await runWrapsCli(["check"], io)).toBe(2);
+    // The two runs with the new export write its problem to err
+    expect(lines.filter((line) => line.startsWith("err ") && line.includes("exports day with no procedure"))).toHaveLength(2);
+    expect(lines.slice(-4)).toEqual([
+      "out wraps.unwrapped.json: removed the stale entry @demo/lib greet\n",
+      "out 1 of 1 functions have a procedure\n",
+      "out The manifest is current, and each function with no procedure names an item.\n",
+      expect.stringMatching(/^err .*needs the fields home, namespace and manifest/),
+    ]);
+  }, GENERATE_TIMEOUT * 2);
 
   it("refuses a wrap.json with no home, namespace or manifest, and a home with no types", () => {
     write("wrap.json", JSON.stringify({ home: "@demo/lib" }));
