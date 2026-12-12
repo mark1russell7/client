@@ -3,6 +3,10 @@
 //
 // Procedures are attributed by loading each package's built dist/register.js in dependency
 // order and recording which procedures appear in the shared registry after each import.
+// render-catalogs.ts gives the text.
+//
+// The file is a view of the built packages: git does not keep it (.gitignore). CI and a local
+// run write it. The site has the same packages at /catalog/.
 //
 // Usage:  node packages/documentation/scripts/generate-packages.ts   (from the repo root)
 // Requires each package to be built (`pnpm build`).
@@ -10,6 +14,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { renderPackages, type CatalogPackage } from "./render-catalogs.ts";
 
 /** The fields of a `package.json` that this script reads. */
 interface Manifest {
@@ -75,7 +80,9 @@ const registry = core.PROCEDURE_REGISTRY;
 // The key of the codec: a segment with a dot stays one segment (I3)
 const keyOf = (proc: Procedure): string => core.pathToKey(proc.path);
 const seen = new Set(registry.getAll().map(keyOf));
-const owned = new Map<string, string[]>([["@procedures/client", [...seen]]]);
+const owned = new Map<string, CatalogPackage["procedures"]>();
+const procedureOf = (key: string) => ({ key, namespace: core.keyToPath(key)[0]! });
+owned.set("@procedures/client", [...seen].map(procedureOf));
 
 for (const pkg of order) {
   if (pkg.json.name === "@procedures/client") continue;
@@ -84,44 +91,21 @@ for (const pkg of order) {
   try {
     await import(pathToFileURL(register).href);
   } catch (error) {
-    owned.set(pkg.json.name, [`(failed to load: ${(error as Error | null | undefined)?.message ?? error})`]);
+    owned.set(pkg.json.name, { failed: String((error as Error | null | undefined)?.message ?? error) });
     continue;
   }
   const added = registry.getAll().map(keyOf).filter((key) => !seen.has(key));
   for (const key of added) seen.add(key);
-  owned.set(pkg.json.name, added);
+  owned.set(pkg.json.name, added.map(procedureOf));
 }
 
-function procedureSummary(name: string): string {
-  const procs = owned.get(name) ?? [];
-  if (procs.length === 0) return "—";
-  const namespaces = new Map<string, number>();
-  for (const key of procs) {
-    const ns = core.keyToPath(key)[0]!;
-    namespaces.set(ns, (namespaces.get(ns) ?? 0) + 1);
-  }
-  return [...namespaces].map(([ns, n]) => `\`${ns}.*\` (${n})`).join(", ");
-}
+const catalog: CatalogPackage[] = packages.map((pkg) => ({
+  name: pkg.json.name,
+  folder: pkg.folder,
+  description: pkg.json.description,
+  dependencies: deps(pkg.json, "dependencies"),
+  procedures: owned.get(pkg.json.name) ?? [],
+}));
 
-// The backslash first, so that a backslash before a pipe does not undo the escape of the pipe
-const esc = (s: string | undefined): string => String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
-
-let out = "";
-out += "# Package Reference\n\n";
-out += "> **Generated file — do not hand-edit.** Produced by `packages/documentation/scripts/generate-packages.ts`\n";
-out += "> from the workspace's package.json files and the live procedure registry.\n";
-out += "> Regenerate with `node packages/documentation/scripts/generate-packages.ts` after `pnpm build`.\n\n";
-out += `**Packages:** ${packages.length}. **Procedures:** ${seen.size}. The full procedure list is in [PROCEDURES.md](./PROCEDURES.md).\n\n`;
-out += "Dependencies marked *(general)* are separate repositories, published on npm under `@mark1russell7`.\n\n";
-out += "| Package | Folder | Description | Procedures | Depends on |\n|---|---|---|---|---|\n";
-for (const pkg of [...packages].sort((a, b) => a.folder.localeCompare(b.folder))) {
-  const depList = deps(pkg.json, "dependencies")
-    .map((d) => (d.workspace ? `\`${d.name.replace(/^@[^/]+\//, "")}\`` : `\`${d.name}\` *(general)*`))
-    .join(", ") || "—";
-  out += `| \`${pkg.json.name}\` | \`packages/${pkg.folder}\` | ${esc(pkg.json.description) || "—"} | ${procedureSummary(pkg.json.name)} | ${depList} |\n`;
-}
-out += "\nProcedures are counted for the package whose `register.js` adds them first, in dependency order.\n";
-out += "A bundle (`bundle-dev`, `bundle-mcp`) adds none of its own.\n";
-
-writeFileSync(join(DOCS, "PACKAGES.md"), out, "utf8");
+writeFileSync(join(DOCS, "PACKAGES.md"), renderPackages({ packages: catalog, total: seen.size }), "utf8");
 console.error(`Wrote PACKAGES.md: ${packages.length} packages, ${seen.size} procedures.`);
