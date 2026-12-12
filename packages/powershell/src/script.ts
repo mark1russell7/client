@@ -54,7 +54,6 @@ export const WRAPPER_SCRIPT: string = [
   `  $__wrap_script = [string]$env:${SCRIPT_VARIABLE}`,
   `  $__wrap_params = [string]$env:${PARAMS_VARIABLE}`,
   `  $__wrap_depth = [int]$env:${DEPTH_VARIABLE}`,
-  `  Remove-Item -Path Env:${SCRIPT_VARIABLE}, Env:${PARAMS_VARIABLE}, Env:${DEPTH_VARIABLE} -ErrorAction SilentlyContinue`,
   "  $params = if ($__wrap_params -ne '') { ConvertFrom-Json -InputObject $__wrap_params } else { $null }",
   "  $__wrap_block = [scriptblock]::Create($__wrap_script)",
   "  $__wrap_phase = 'run'",
