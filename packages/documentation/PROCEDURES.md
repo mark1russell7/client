@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 748 across 64 namespaces. Loaded 62 package register(s).
+**Total procedures:** 761 across 64 namespaces. Loaded 62 package register(s).
 
 ## Namespaces
 
@@ -16,7 +16,7 @@
 - [`client.*`](#client) — 16 procedure(s)
 - [`collections.*`](#collections) — 12 procedure(s)
 - [`csv.*`](#csv) — 2 procedure(s)
-- [`cue.*`](#cue) — 5 procedure(s)
+- [`cue.*`](#cue) — 18 procedure(s)
 - [`dag.*`](#dag) — 9 procedure(s)
 - [`docker.*`](#docker) — 25 procedure(s)
 - [`ecosystem.*`](#ecosystem) — 1 procedure(s)
@@ -207,9 +207,22 @@
 | Procedure | Description |
 |-----------|-------------|
 | `cue.add` | Add a feature to dependencies.json |
+| `cue.cueEvalArgs` | This function gives the arguments of `cue eval` for the CUE files of a target. CUE starts in the folder of the target. |
+| `cue.cueFileOf` | This function gives the name of the CUE file of a feature in the folder of a target. |
+| `cue.cueFiles` | This function gives the CUE files that `generate` evaluates for the resolved features: `base.cue`, then the file of each feature that has one. `has` tells if the folder of the target has a file. |
+| `cue.dependenciesJsonText` | This function gives the text of the `dependencies.json` that `init` and `add` write for the requested features. |
+| `cue.featureToFieldName` | This function gives the CUE field name of a feature (`vite-react` is `viteReact`, `node-cjs` is `nodeCjs`). |
 | `cue.generate` | Generate config files from dependencies.json |
+| `cue.generateFiles` | This function gives the files that `generate` writes, by file name, in the sequence of the CLI: `package.json`, the tsconfig files, then `.gitignore`. `existingPkg` is the `package.json` of the project, or null. |
+| `cue.generateTsconfigFiles` | This function gives the tsconfig files that `generate` writes for the resolved features, by file name. Without the `ts` feature, it gives no file. The `test` feature (opt-in) adds `tsconfig.test.json`: it extends `tsconfig.json` and the preset `test.json`, which includes the tests and emits nothing. |
+| `cue.gitignoreText` | This function gives the text of the `.gitignore` for the patterns that CUE gave. |
 | `cue.init` | Initialize dependencies.json with a preset |
+| `cue.mergePackageJson` | This function merges the `package.json` that CUE generated into the existing `package.json` of a project. The result starts with `$schema`. |
+| `cue.presetFeatures` | This function gives the features of a preset (for example `lib`) with all the features that they need. It throws for an unknown preset. |
+| `cue.readFeatures` | This function reads `features.json` of the package. It throws when the file is missing. |
 | `cue.remove` | Remove a feature from dependencies.json |
+| `cue.tsconfigPresetOf` | This function gives the name of the tsconfig preset of the features (`ts` when no other one applies). |
+| `cue.tsconfigPresetPath` | This function gives the absolute path of a tsconfig preset of the package. |
 | `cue.validate` | Validate dependencies.json |
 
 ## dag

@@ -21,13 +21,13 @@
  * `bundleMcpModules`. `register.ts` registers the same modules in the global registry.
  */
 
-import { definePackage, clientModule, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { definePackage, clientModule, pathToKey, type ProcedureModule, type PackageDefinition } from "@procedures/client";
 import libModule from "@procedures/lib/module";
 import dagModule from "@procedures/dag/module";
 import procedureModule from "@procedures/procedure/module";
 import compilerModule from "@procedures/compiler/module";
 import jsonModule from "@procedures/json/module";
-import cueModule from "@procedures/cue/module";
+import cueModule, { cueManifest } from "@procedures/cue/module";
 import dockerModule from "@procedures/docker/module";
 import mongoModule from "@procedures/mongo/module";
 import pnpmModule from "@procedures/pnpm/module";
@@ -125,6 +125,9 @@ export const mcpNamespaces: readonly string[] = [
  *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
  * - `sink.promql`, `sink.profiles` and `sink.flame` read the sink and change nothing. They stay out of the tools until
  *   a separate change adds them to the pins of the tool list, the schemas and the listing cost.
+ * - The generated procedures of `@mark1russell7/cue` come from `cueManifest`. The five hand-written
+ *   procedures (`cue.init`, `add`, `remove`, `generate` and `validate`) are the cue tools. A new
+ *   function of the home is not a tool.
  */
 export const mcpExclude: readonly string[] = [
   "docker.prune",
@@ -154,6 +157,7 @@ export const mcpExclude: readonly string[] = [
   "sink.promql",
   "sink.profiles",
   "sink.flame",
+  ...cueManifest.procedures.map((procedure) => pathToKey(procedure.path)),
 ];
 
 /**
