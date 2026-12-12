@@ -140,7 +140,7 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["Set", "set"],
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
-  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open
+  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open (item d40-bytes-codec)
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
 
@@ -348,6 +348,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       }
       const parameterType = checker.getTypeOfSymbolAtLocation(parameter, parameterDeclaration);
       let schema: ExportsJsonSchema;
+      let narrowed = false;
       try {
         schema = schemaOf(parameterType, false);
       } catch (error) {
@@ -360,9 +361,15 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // Else an interface takes a handle of each class of the package that it accepts
         const accepted = error.isFunction || handle !== undefined || constructed !== undefined ? undefined : interfaceHandleSchema(parameterType);
         const handleOrAccepted = handle ?? accepted;
+        // Else a union takes its members that are JSON, for example the string of `string | Uint8Array`
+        const made = (constructed !== undefined && !("problem" in constructed)) || (constructed === undefined && handleOrAccepted !== undefined);
+        const members = made ? undefined : jsonMembersSchema(parameterType);
         if (constructed !== undefined && !("problem" in constructed)) schema = constructed;
         else if (constructed === undefined && handleOrAccepted !== undefined) schema = handleOrAccepted;
-        else {
+        else if (members !== undefined) {
+          schema = members;
+          narrowed = true;
+        } else {
           const problem = constructed !== undefined ? `. ${constructed.problem}` : "";
           return {
             name,
@@ -372,7 +379,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         }
       }
       const own = parameterText(parameter);
-      const generated = CONSTRUCT_KEYWORD in schema || HANDLE_KEYWORD in schema;
+      const generated = CONSTRUCT_KEYWORD in schema || HANDLE_KEYWORD in schema || narrowed;
       const description = own && generated ? `${own} ${String(schema["description"])}` : own;
       properties[parameterName] = description ? { ...schema, description } : schema;
       if (parameterDeclaration.dotDotDotToken) rest = parameterName;
@@ -699,6 +706,37 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     const defined = type.types.filter((member) => !(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)));
     const reference = definition(type, named, () => membersSchema(defined, false));
     return output && defined.length < type.types.length ? { anyOf: [reference, { type: "null" }] } : reference;
+  }
+
+  /**
+   * The schema of the members of a union parameter that are JSON, when one or more members are not JSON.
+   * The procedure takes a part of the inputs of the function, so each input that it takes is correct.
+   * Only a parameter gets this schema: a definition serves the outputs too, and there a member that is not
+   * JSON can be the value. The function gives undefined for another type, and when only `undefined` stays.
+   */
+  function jsonMembersSchema(type: TS.Type): ExportsJsonSchema | undefined {
+    if (!type.isUnion()) return undefined;
+    const kept: TS.Type[] = [];
+    const dropped: string[] = [];
+    for (const member of type.types) {
+      // `undefined` is not JSON, but membersSchema makes it an optional value
+      if (member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)) {
+        kept.push(member);
+        continue;
+      }
+      try {
+        schemaOf(member, false);
+        kept.push(member);
+      } catch (error) {
+        if (!(error instanceof NotJson)) throw error;
+        // The name of the type, for example Uint8Array, not Uint8Array<ArrayBufferLike>
+        const symbol = member.aliasSymbol ?? member.getSymbol();
+        dropped.push(symbol && !symbol.name.startsWith("__") ? symbol.name : checker.typeToString(member));
+      }
+    }
+    if (dropped.length === 0 || kept.every((member) => member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) return undefined;
+    const names = [...new Set(dropped)].sort();
+    return { ...membersSchema(kept, false), description: `The procedure does not take the members of the type that are not JSON: ${names.join(", ")}.` };
   }
 
   function membersSchema(all: readonly TS.Type[], output: boolean): ExportsJsonSchema {

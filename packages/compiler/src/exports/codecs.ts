@@ -28,7 +28,7 @@ const integers = (bits: number, signed: boolean): ExportsJsonSchema =>
 /**
  * The typed arrays of numbers with the codec `typed-array`, by the name of the type. The items of an
  * integer type have the range of the type, so a value out of the range fails the check of an input.
- * A `Uint8Array` holds bytes. It has no codec, so the form of bytes stays open.
+ * A `Uint8Array` holds bytes. It has no codec, so the form of bytes stays open (item d40-bytes-codec).
  */
 export const TYPED_ARRAYS: ReadonlyMap<string, TypedArrayType> = new Map([
   ["Int8Array", { items: integers(8, true), from: (items) => Int8Array.from(items) }],

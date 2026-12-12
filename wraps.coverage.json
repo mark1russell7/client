@@ -36,8 +36,8 @@
     "functions": 24
   },
   "@mark1russell7/rigor-generators": {
-    "procedures": 28,
-    "functions": 31
+    "procedures": 36,
+    "functions": 40
   },
   "@mark1russell7/rigor-statistics": {
     "procedures": 82,
@@ -46,5 +46,9 @@
   "@mark1russell7/sqlite": {
     "procedures": 9,
     "functions": 26
+  },
+  "@mark1russell7/text": {
+    "procedures": 10,
+    "functions": 10
   }
 }
