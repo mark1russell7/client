@@ -52,7 +52,7 @@ export function schtasksExecutable(explicit?: string): string {
  * span then has no error.
  */
 export function schtasksAnswerExitCode(exitCode: number, args: readonly string[]): boolean {
-  return exitCode === 1 && schtasksOperation(args) === "query" && args.includes("/TN");
+  return exitCode === 1 && schtasksOperation(args) === "query" && args.includes("/TN ");
 }
 
 /** The reason that a root of the files cannot confine a schtasks procedure */
