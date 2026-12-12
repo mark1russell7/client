@@ -7,6 +7,10 @@
     "procedures": 8,
     "functions": 11
   },
+  "@mark1russell7/collections/graph": {
+    "procedures": 12,
+    "functions": 13
+  },
   "@mark1russell7/geo": {
     "procedures": 77,
     "functions": 83

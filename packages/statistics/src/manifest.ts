@@ -5879,26 +5879,16 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "gram": {
-            "type": "object",
-            "properties": {
-              "length": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "length"
-            ]
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "moment": {
-            "type": "object",
-            "properties": {
-              "length": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "length"
-            ]
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "lambda": {
             "type": "number"

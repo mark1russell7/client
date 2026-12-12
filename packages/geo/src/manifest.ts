@@ -2388,15 +2388,17 @@ export const manifest: ExportsManifest = {
           "description": "The latitudes of the rows, from -90 to 90. The start can be more than the stop."
         },
         "values": {
-          "type": "object",
-          "properties": {
-            "length": {
-              "type": "number"
-            }
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
-          "required": [
-            "length"
-          ],
           "description": "The values, row by row: the value of the column `i` and the row `j` is `values[j * x.num + i]`. This is the order of the axis names `[\"y\", \"x\"]` of CoverageJSON. `NaN` or `null` is no value."
         }
       },

@@ -3,18 +3,50 @@
  * cannot hold. The keyword `x-procedures-codec` of a schema names the codec (`ExportsCodec`).
  *
  * The loader decodes an input with its schema before the call, so the function gets a `bigint`, a
- * `Map` or a `Set`. `jsonValue()` encodes an output from the value. The codec is in the manifest, so
+ * `Map`, a `Set` or a typed array. `jsonValue()` encodes an output from the value. The codec is in the manifest, so
  * each face of a procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
  */
 
 import * as z from "zod";
 import { reachesNode, resolvedSchema, withDefinitions } from "./definitions.js";
-import { CODEC_KEYWORD, PROGRAM_KEYWORD, type ExportsCodec, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
+import { CODEC_KEYWORD, PROGRAM_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsCodec, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
 
 type Definitions = ExportsManifest["$defs"];
 
 /** The pattern of the JSON form of a bigint: a decimal integer, with no plus sign and no leading zero. */
 export const BIGINT_PATTERN = "^-?(0|[1-9][0-9]*)$";
+
+/** A typed array of numbers with the codec `typed-array`: the schema of its items, and its factory. */
+export interface TypedArrayType {
+  readonly items: ExportsJsonSchema;
+  readonly from: (items: readonly number[]) => ArrayLike<number>;
+}
+
+const integers = (bits: number, signed: boolean): ExportsJsonSchema =>
+  signed ? { type: "integer", minimum: -(2 ** (bits - 1)), maximum: 2 ** (bits - 1) - 1 } : { type: "integer", minimum: 0, maximum: 2 ** bits - 1 };
+
+/**
+ * The typed arrays of numbers with the codec `typed-array`, by the name of the type. The items of an
+ * integer type have the range of the type, so a value out of the range fails the check of an input.
+ * A `Uint8Array` holds bytes. It has no codec, so the form of bytes stays open.
+ */
+export const TYPED_ARRAYS: ReadonlyMap<string, TypedArrayType> = new Map([
+  ["Int8Array", { items: integers(8, true), from: (items) => Int8Array.from(items) }],
+  ["Uint8ClampedArray", { items: integers(8, false), from: (items) => Uint8ClampedArray.from(items) }],
+  ["Int16Array", { items: integers(16, true), from: (items) => Int16Array.from(items) }],
+  ["Uint16Array", { items: integers(16, false), from: (items) => Uint16Array.from(items) }],
+  ["Int32Array", { items: integers(32, true), from: (items) => Int32Array.from(items) }],
+  ["Uint32Array", { items: integers(32, false), from: (items) => Uint32Array.from(items) }],
+  ["Float32Array", { items: { type: "number" }, from: (items) => Float32Array.from(items) }],
+  ["Float64Array", { items: { type: "number" }, from: (items) => Float64Array.from(items) }],
+]);
+
+/** The typed array of a list, with the type that the keyword `x-procedures-typed-array` of the schema names. */
+function typedArrayOf(name: unknown, items: readonly unknown[]): ArrayLike<number> {
+  const type = typeof name === "string" ? TYPED_ARRAYS.get(name) : undefined;
+  if (type === undefined) throw new TypeError(`The schema of a typed array names the type ${String(name)}, which has no codec`);
+  return type.from(items as readonly number[]);
+}
 
 /** The results of `reachesCodec()`, by schema: a schema object belongs to one manifest. */
 const REACHES = new WeakMap<object, boolean>();
@@ -66,6 +98,7 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
       // An `iterable` stays a list: a list is an iterable
       if (codec === "map") return new Map(items as Array<[unknown, unknown]>);
       if (codec === "set") return new Set(items);
+      if (codec === "typed-array") return typedArrayOf(node[TYPED_ARRAY_KEYWORD], items);
       return items;
     }
     if (value === null || typeof value !== "object") return value;

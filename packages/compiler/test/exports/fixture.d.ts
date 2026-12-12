@@ -81,6 +81,8 @@ export declare function depth(tree: Tree): number;
 export declare function pair(word: string): [string, number];
 /** The first item of a list. */
 export declare function first<T>(items: readonly T[]): T | undefined;
+/** The count and the first item of a list: a property of a type parameter can be undefined, so it can be absent. */
+export declare function firstOf<T>(items: readonly T[]): { readonly count: number; readonly item: T };
 /** A greeting, later. */
 export declare function greet(name: string, loud?: boolean): Promise<string>;
 /** Nothing. */
@@ -259,6 +261,14 @@ export declare function sourceOf(limit: number): Source;
 export declare function kindOf(value: number | { readonly at: bigint }): string;
 /** Twice a bigint literal: its decimal string. */
 export declare function exactly(value: -7n | 7n): bigint;
+/** The squares below a limit, packed: a typed array of numbers is a list of numbers. */
+export declare function squares(limit: number): Int32Array;
+/** The halves of the values: a Float64Array in a record of the output. */
+export declare function halves(values: ArrayLike<number>): { readonly halves: Float64Array };
+/** The bytes of an ASCII text: a Uint8Array holds bytes, so it is not JSON in an output. */
+export declare function bytesOf(text: string): Uint8Array;
+/** The sum of a packed list: the loader makes the Int32Array of an input from a list. */
+export declare function packedSum(values: Int32Array): number;
 /** The distinct words: a ReadonlySet is a list in JSON. */
 export declare function distinct(words: Iterable<string>): ReadonlySet<string>;
 /** One more than the step of a bigint: a sub-program gives a bigint to the package. */

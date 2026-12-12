@@ -19,8 +19,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_2": {
@@ -32,8 +31,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_3": {
@@ -45,8 +43,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_4": {
@@ -58,8 +55,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_5": {
@@ -71,8 +67,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_6": {
@@ -84,8 +79,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_7": {
@@ -97,8 +91,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_8": {
@@ -110,8 +103,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_9": {
@@ -123,8 +115,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_E_F": {
@@ -149,8 +140,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "Err_F_2": {
@@ -162,8 +152,7 @@ export const manifest: ExportsManifest = {
         "error": {}
       },
       "required": [
-        "tag",
-        "error"
+        "tag"
       ]
     },
     "None": {
@@ -186,8 +175,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_2": {
@@ -199,8 +187,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_3": {
@@ -212,8 +199,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_4": {
@@ -225,8 +211,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_5": {
@@ -238,8 +223,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_6": {
@@ -251,8 +235,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_7": {
@@ -264,8 +247,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_8": {
@@ -277,8 +259,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_T_9": {
@@ -290,8 +271,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_U": {
@@ -303,8 +283,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Ok_U_2": {
@@ -316,8 +295,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Optional_NonNullable_T": {
@@ -600,8 +578,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_10": {
@@ -613,8 +590,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_11": {
@@ -626,8 +602,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_2": {
@@ -639,8 +614,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_3": {
@@ -652,8 +626,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_4": {
@@ -665,8 +638,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_5": {
@@ -678,8 +650,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_6": {
@@ -691,8 +662,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_7": {
@@ -704,8 +674,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_8": {
@@ -717,8 +686,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_T_9": {
@@ -730,8 +698,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_U": {
@@ -743,8 +710,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     },
     "Some_U_2": {
@@ -756,8 +722,7 @@ export const manifest: ExportsManifest = {
         "value": {}
       },
       "required": [
-        "tag",
-        "value"
+        "tag"
       ]
     }
   },

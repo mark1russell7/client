@@ -517,6 +517,159 @@
         "lat": 39.532415799556425,
         "lon": -74.65024609466887
       }
+    },
+    {
+      "name": "shortest-route-by-great-circle-distance",
+      "description": "The shortest route from Boston to Washington over six roads. geo gives the great-circle distance of each road in kilometres, and collections gives the shortest path over the roads.",
+      "program": {
+        "$proc": [
+          "collections",
+          "graph",
+          "shortestPath"
+        ],
+        "input": {
+          "edges": [
+            {
+              "from": "Boston",
+              "to": "New York",
+              "weight": {
+                "$proc": [
+                  "geo",
+                  "distanceKm"
+                ],
+                "input": {
+                  "a": {
+                    "lat": 42.3601,
+                    "lon": -71.0589
+                  },
+                  "b": {
+                    "lat": 40.7128,
+                    "lon": -74.006
+                  }
+                }
+              }
+            },
+            {
+              "from": "Boston",
+              "to": "Albany",
+              "weight": {
+                "$proc": [
+                  "geo",
+                  "distanceKm"
+                ],
+                "input": {
+                  "a": {
+                    "lat": 42.3601,
+                    "lon": -71.0589
+                  },
+                  "b": {
+                    "lat": 42.6526,
+                    "lon": -73.7562
+                  }
+                }
+              }
+            },
+            {
+              "from": "Albany",
+              "to": "New York",
+              "weight": {
+                "$proc": [
+                  "geo",
+                  "distanceKm"
+                ],
+                "input": {
+                  "a": {
+                    "lat": 42.6526,
+                    "lon": -73.7562
+                  },
+                  "b": {
+                    "lat": 40.7128,
+                    "lon": -74.006
+                  }
+                }
+              }
+            },
+            {
+              "from": "Albany",
+              "to": "Philadelphia",
+              "weight": {
+                "$proc": [
+                  "geo",
+                  "distanceKm"
+                ],
+                "input": {
+                  "a": {
+                    "lat": 42.6526,
+                    "lon": -73.7562
+                  },
+                  "b": {
+                    "lat": 39.9526,
+                    "lon": -75.1652
+                  }
+                }
+              }
+            },
+            {
+              "from": "New York",
+              "to": "Philadelphia",
+              "weight": {
+                "$proc": [
+                  "geo",
+                  "distanceKm"
+                ],
+                "input": {
+                  "a": {
+                    "lat": 40.7128,
+                    "lon": -74.006
+                  },
+                  "b": {
+                    "lat": 39.9526,
+                    "lon": -75.1652
+                  }
+                }
+              }
+            },
+            {
+              "from": "Philadelphia",
+              "to": "Washington",
+              "weight": {
+                "$proc": [
+                  "geo",
+                  "distanceKm"
+                ],
+                "input": {
+                  "a": {
+                    "lat": 39.9526,
+                    "lon": -75.1652
+                  },
+                  "b": {
+                    "lat": 38.9072,
+                    "lon": -77.0369
+                  }
+                }
+              }
+            }
+          ],
+          "from": "Boston",
+          "to": "Washington"
+        }
+      },
+      "result": {
+        "nodes": [
+          "Boston",
+          "New York",
+          "Philadelphia",
+          "Washington"
+        ],
+        "edges": [
+          0,
+          4,
+          5
+        ],
+        "cost": 634.0944600354741,
+        "kind": "path",
+        "steps": 4
+      }
     }
   ]
 }

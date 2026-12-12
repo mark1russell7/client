@@ -20,6 +20,10 @@
       "item": "d40-unwrapped-kind-iterator-output",
       "reason": "The function gives a lazy generator of steps. A procedure gives one result."
     },
+    "non-finite-number": {
+      "item": "d40-number-codec",
+      "reason": "The result can hold Infinity, -Infinity or NaN. JSON has no form for a number that is not finite."
+    },
     "object-input": {
       "item": "d40-unwrapped-kind-object-input",
       "reason": "The input is an object with methods, for example a connection or a clock. JSON cannot carry it."
@@ -52,6 +56,12 @@
       "executeDAGSequential": {
         "kind": "callback",
         "reason": "It needs processor, a function of each node."
+      }
+    },
+    "@mark1russell7/collections/graph": {
+      "stopOrder": {
+        "kind": "non-finite-number",
+        "reason": "With no time windows, the slack of each visit is Infinity."
       }
     },
     "@mark1russell7/geo": {

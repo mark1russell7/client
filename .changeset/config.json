@@ -73,6 +73,7 @@
       "@procedures/algebra",
       "@procedures/optional",
       "@procedures/optional-read",
+      "@procedures/collections-graph",
       "@procedures/rational",
       "@procedures/ocr",
       "@procedures/media",

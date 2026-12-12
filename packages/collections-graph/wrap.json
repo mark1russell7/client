@@ -1,0 +1,21 @@
+{
+  "home": "@mark1russell7/collections",
+  "entry": "./graph",
+  "namespace": [
+    "collections",
+    "graph"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "stopOrder": {
+        "exempt": "Its output can hold Infinity in the field slack of a visit, and JSON has no form for a number that is not finite. Item d40-number-codec gives such a number a JSON form."
+      }
+    }
+  },
+  "pure": true
+}

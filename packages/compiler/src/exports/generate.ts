@@ -16,13 +16,14 @@ import ts from "typescript-api";
 import type * as TS from "typescript-api";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
-import { BIGINT_PATTERN } from "./codecs.js";
+import { BIGINT_PATTERN, TYPED_ARRAYS } from "./codecs.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import {
   CODEC_KEYWORD,
   CONSTRUCT_KEYWORD,
   EXPORTS_MANIFEST_FORMAT,
   PROGRAM_KEYWORD,
+  TYPED_ARRAY_KEYWORD,
   type ExportsCodec,
   type ExportExemption,
   type ExportProcedure,
@@ -139,6 +140,8 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["Set", "set"],
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
+  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open
+  ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
 
 /**
@@ -740,6 +743,13 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const [element] = checker.getTypeArguments(type as TS.TypeReference);
       return { type: "array", items: element ? schemaOf(element, output) : {} };
     }
+    // An ArrayLike is a list. A list of an input is an ArrayLike, so the loader decodes nothing. In an
+    // output, the JSON form of an array or a typed array is a list. Another array-like object fails the
+    // check of the output.
+    if (symbol?.name === "ArrayLike" && isGlobal(symbol) && (type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference) {
+      const [element] = checker.getTypeArguments(type as TS.TypeReference);
+      return { type: "array", items: element ? schemaOf(element, output) : {} };
+    }
     if (symbol && symbol.flags & ts.SymbolFlags.Class) throw new NotJson(`an instance of the class ${symbol.name}`, false);
     if (isEmptyObject(type)) return NOT_NULL;
 
@@ -751,12 +761,19 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   /**
    * The schema of a global type with a codec, or undefined. A `Map` or a `ReadonlyMap` is a list of
    * entries, and a `Set` or a `ReadonlySet` is a list of values. An `Iterable` is a list in an input.
-   * In an output it is not JSON, because an iterable can have no end.
+   * In an output it is not JSON, because an iterable can have no end. A typed array of numbers is a
+   * list of numbers. Its schema names its type, so the loader makes the same type from an input. So
+   * a typed array has one schema in an input and in an output, also in a property of a definition.
    */
   function codecSchema(name: string, type: TS.Type, output: boolean): ExportsJsonSchema | undefined {
     const codec = CODEC_TYPES.get(name);
     if (codec === undefined) return undefined;
     if (codec === "iterable" && output) throw new NotJson(name, false);
+    const typedArray = TYPED_ARRAYS.get(name);
+    if (codec === "typed-array" && typedArray !== undefined) {
+      // A copy of the items, so that no two nodes of a manifest are one object
+      return { type: "array", items: { ...typedArray.items }, [CODEC_KEYWORD]: codec, [TYPED_ARRAY_KEYWORD]: name };
+    }
     // Only a reference to the generic type has type arguments, for example Map<string, number>
     if (!((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return undefined;
     const [first, second] = checker.getTypeArguments(type as TS.TypeReference);
@@ -824,8 +841,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       }
       const description = firstParagraph(text(property.getDocumentationComment(checker)));
       properties[property.name] = description ? { ...schema, description } : schema;
-      // JSON has no undefined: a property with an undefined member can be absent
-      const optional = (property.flags & ts.SymbolFlags.Optional) !== 0 || hasUndefinedMember(propertyType);
+      // JSON has no undefined: a property that can be undefined can be absent
+      const optional = (property.flags & ts.SymbolFlags.Optional) !== 0 || canBeUndefined(propertyType);
       if (!optional) required.push(property.name);
     }
     const schema: Record<string, unknown> = { type: "object", properties };
@@ -955,6 +972,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   // A bare undefined does not get here: schemaOf refuses it in a property
   function hasUndefinedMember(type: TS.Type): boolean {
     return type.isUnion() && type.types.some((member) => (member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)) !== 0);
+  }
+
+  /**
+   * True when a value of the type can be undefined. Examples are a union with an undefined member,
+   * `unknown`, `any` and a type parameter with no constraint. JSON has no undefined, so a property of
+   * such a type can be absent.
+   */
+  function canBeUndefined(type: TS.Type): boolean {
+    if (type.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) return true;
+    if (type.flags & (ts.TypeFlags.TypeParameter | ts.TypeFlags.IndexedAccess | ts.TypeFlags.Conditional | ts.TypeFlags.Substitution)) {
+      const constraint = checker.getBaseConstraintOfType(type);
+      return constraint === undefined || constraint === type || canBeUndefined(constraint);
+    }
+    return hasUndefinedMember(type);
   }
 
   function definitionName(type: TS.Type): string | undefined {
