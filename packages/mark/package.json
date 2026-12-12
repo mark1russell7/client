@@ -106,6 +106,7 @@
     "@opentelemetry/sdk-node": "~0.301.0",
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@opentelemetry/semantic-conventions": "^1.40.0",
+    "@procedures/access": "workspace:*",
     "@procedures/archive": "workspace:*",
     "@procedures/bundle-assistant": "workspace:*",
     "@procedures/bundle-dev": "workspace:*",
