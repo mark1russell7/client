@@ -6,7 +6,7 @@
 npm install @procedures/cli-kit @procedures/client
 ```
 
-A command line for any procedure registry. The flags come from the input schemas, and the help comes from the metadata of the procedures. The package has no procedures, and an import registers nothing. The `mark` CLI uses the same parts.
+The home of command-line arguments. The flags come from the input schemas, and the help comes from the metadata of the procedures. `createProcedureCli()` makes a program for any procedure registry. `commandLineOf()` gives the command line of an input, and the parse of that command line gives the same input. An import of the package root registers nothing. The `mark` CLI uses the same parts.
 
 ## A program in five lines
 
@@ -61,3 +61,41 @@ const cli = createProcedureCli({
 ## The parts
 
 The parts of the program are also exports: `parseCommandLine`, `generateHelp`, `groupHelp`, `rootHelp`, `askMissing`, `formatOutput` and `failureOf`. `mark` uses them with its own modes: the warm server, the manifest and the REPL.
+
+## The command line of an input
+
+`commandLineOf(command, input)` is the inverse of the parse. Use it when a program starts another program with an input.
+
+```ts
+import { commandLineOf } from "@procedures/cli-kit";
+
+commandLineOf(libNew, { name: "my-package", preset: "lib", dryRun: true });
+// ["lib", "new", "--preset=lib", "--dry-run", "--", "my-package"]
+```
+
+The rules:
+
+- Each flag holds its value in the same word: `--name=value`. Thus a value that starts with `-` stays a value.
+- The positional fields (`args` of the metadata) come after `--`. A last array field gives one word for each item.
+- A text that starts with `@` gets a second `@`, because the parse reads `@<file>` as the text of a file. Give `readsFiles: false` for a program that reads no file.
+- A value that the parse cannot give back exactly is a `CommandLineError` with the code `NOT_EXACT`. An example is the number 5 in a field that also takes a text. A field that the command does not declare is an `UNKNOWN_FIELD` error.
+- A command with no input schema gets each key as it is: a text as it is, and each other value as JSON.
+
+A property test holds the law: the parse of `commandLineOf(command, input)` gives `input` for each field kind, each text and each option.
+
+## The procedures
+
+The entry `@procedures/cli-kit/module` gives three procedures as data. `import "@procedures/cli-kit/register"` registers them in the global registry. Each procedure is pure: it reads no file and starts no command. A command is a description with the JSON Schema of its input. Thus a program in any language can use these rules.
+
+| Procedure | Input | Output |
+| --- | --- | --- |
+| `cli.parse` | `argv`, the `commands`, the program `name` and more `globals` | the command `path`, `found`, the `input`, the `globals`, the `extraArguments` and the `errors` |
+| `cli.help` | the program `name`, the `commands`, a `path` and the program `version`, `description` and `footer` | the `kind` (`program`, `group` or `command`) and the `text` |
+| `cli.argv` | a `command`, an `input`, `readsFiles`, `positional` and `extraArguments` | the `argv` |
+
+```ts
+import "@procedures/cli-kit/register";
+
+const { argv } = await client.call(["cli", "argv"], { command: { path: ["lib", "new"] }, input: { name: "x" } });
+// ["lib", "new", "--name=x"]
+```

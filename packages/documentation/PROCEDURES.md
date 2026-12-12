@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 671 across 62 namespaces. Loaded 58 package register(s).
+**Total procedures:** 674 across 62 namespaces. Loaded 59 package register(s).
 
 ## Namespaces
 
@@ -12,7 +12,7 @@
 - [`algebra.*`](#algebra) — 44 procedure(s)
 - [`archive.*`](#archive) — 3 procedure(s)
 - [`claude.*`](#claude) — 4 procedure(s)
-- [`cli.*`](#cli) — 1 procedure(s)
+- [`cli.*`](#cli) — 4 procedure(s)
 - [`client.*`](#client) — 16 procedure(s)
 - [`csv.*`](#csv) — 2 procedure(s)
 - [`cue.*`](#cue) — 5 procedure(s)
@@ -149,6 +149,9 @@
 
 | Procedure | Description |
 |-----------|-------------|
+| `cli.argv` | Give the command line of an input of a command: the parse of the command line gives the same input |
+| `cli.help` | Give the help text of a program, of a group of commands or of one command, from the JSON Schemas of the commands |
+| `cli.parse` | Give the command path, the input and the global flags of a command line, from the JSON Schemas of the commands |
 | `cli.run` | Run a mark CLI command |
 
 ## client

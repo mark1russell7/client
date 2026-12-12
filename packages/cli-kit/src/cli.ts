@@ -133,7 +133,7 @@ export interface ProcedureCli {
 }
 
 /** This function gives the global flags: the standard flags, then the flags of the options. */
-function mergeGlobals(extra: readonly GlobalFlag[]): GlobalFlag[] {
+export function mergeGlobals(extra: readonly GlobalFlag[]): GlobalFlag[] {
   const names = new Set(extra.map((flag) => flag.long));
   return [...STANDARD_GLOBAL_FLAGS.filter((flag) => !names.has(flag.long)), ...extra];
 }

@@ -159,8 +159,9 @@ function fieldTypeOfJson(node: JsonNode | undefined): FieldType {
 
 /**
  * The JSON Schema of a procedure schema (or a JSON Schema itself, as the manifest stores it).
+ * `io` selects the input or the output form of a procedure schema.
  */
-function asJsonSchema(schema: unknown): JsonNode | undefined {
+function asJsonSchema(schema: unknown, io: "input" | "output" = "input"): JsonNode | undefined {
   if (!schema || typeof schema !== "object") {
     return undefined;
   }
@@ -169,7 +170,7 @@ function asJsonSchema(schema: unknown): JsonNode | undefined {
   if (!("~standard" in props) && typeof props["safeParse"] !== "function" && typeof props["parse"] !== "function") {
     return schema as JsonNode;
   }
-  return jsonSchemaOf(schema as ProcedureSchema) as JsonNode | undefined;
+  return jsonSchemaOf(schema as ProcedureSchema, { io }) as JsonNode | undefined;
 }
 
 /**
@@ -414,7 +415,8 @@ export function fieldsOf(command: CommandLike): SchemaFieldInfo[] {
  * object (a union, a stream item or a pass-through schema gives none).
  */
 export function resultFieldsOfSchema(output: unknown): SchemaFieldInfo[] {
-  const json = output ? (jsonSchemaOf(output as ProcedureSchema, { io: "output" }) as JsonNode | undefined) : undefined;
+  // A procedure schema gives its output form. A JSON Schema (of a description) is used as it is.
+  const json = asJsonSchema(output, "output");
   if (!json) return [];
   if (json.type === "object") return extractSchemaFields(json);
   // A number, a string, a boolean or an array: the help shows the one value
