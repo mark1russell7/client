@@ -7,7 +7,7 @@
  * - `procedures-wraps generate` writes the manifest again and removes the stale list entries.
  * - `procedures-wraps --help` gives the usage. It loads no TypeScript.
  *
- * The package is the working folder, or the folder of `--package <folder>`. The gate reads the types with the
+ * The package is the working folder, or the folder of `--package <folder>` or `--package=<folder>`. The gate reads the types with the
  * optional peer `typescript-api`, so the bin loads it only for `check` and `generate`.
  */
 
