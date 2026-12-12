@@ -84,6 +84,47 @@ export type SinkRoute = keyof typeof SINK_ROUTES;
 /** The names of the query routes, in the order of the routes of the sink */
 export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "profiles", "flame"];
 
+/** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | "/api/trace-shape/ratchet";
+
+/** The first version of `@mark1russell7/otel-sink`. Each sink has each route of this version. */
+export const FIRST_SINK_VERSION = "0.1.0";
+
+/**
+ * The first version of `@mark1russell7/otel-sink` with each query route, from the release tags of the sink. A sink
+ * that is older than this version answers the route with `404`. The table also holds the routes that this package
+ * does not read yet, for the other readers of the sink.
+ */
+export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
+  "/api/slowest": "0.1.0",
+  "/api/errors": "0.1.0",
+  "/api/services": "0.1.0",
+  "/api/trace": "0.1.0",
+  "/api/stats": "0.1.0",
+  "/api/events": "0.1.4",
+  "/api/points": "0.2.0",
+  "/api/metrics": "0.2.0",
+  "/api/slo": "0.3.3",
+  "/api/logs": "0.4.0",
+  "/api/links": "0.4.0",
+  "/api/traces": "0.4.4",
+  "/api/names": "0.4.4",
+  "/api/logql": "0.4.5",
+  "/api/promql": "0.4.7",
+  "/api/health": "0.4.8",
+  "/api/coverage": "0.4.11",
+  "/api/profiles": "0.4.12",
+  "/api/flame": "0.4.12",
+  "/api/trace-shape": "0.4.14",
+  "/api/trace-shape/ratchet": "0.4.16",
+};
+
+/** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
+export const SINK_UPGRADE_STEPS: readonly string[] = [
+  "npm install --global @mark1russell7/otel-sink",
+  "otel-sink service restart --env-file <the env file of the sink>",
+];
+
 const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
 /**
@@ -197,11 +238,14 @@ export class SinkQueryError extends Error {
   override readonly name = "SinkQueryError";
   readonly problems: readonly string[];
   readonly position: number | undefined;
+  /** The route of the query, when the extractor knows it */
+  readonly route: SinkRoute | undefined;
 
-  constructor(path: string, problems: readonly string[], position?: number | undefined) {
+  constructor(path: string, problems: readonly string[], position?: number | undefined, route?: SinkRoute | undefined) {
     super(`The sink refused the query ${path}: ${problems.join(". ")}`);
     this.problems = problems;
     this.position = position;
+    this.route = route;
   }
 }
 
@@ -209,11 +253,56 @@ export class SinkQueryError extends Error {
 export class SinkAnswerError extends Error {
   override readonly name = "SinkAnswerError";
   readonly status: number;
+  /** The route of the query, when the extractor knows it */
+  readonly route: SinkRoute | undefined;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, route?: SinkRoute | undefined) {
     super(message);
     this.status = status;
+    this.route = route;
   }
+}
+
+/** The code of a `SinkTooOldError` on each face of a procedure */
+export const SINK_TOO_OLD = "SINK_TOO_OLD";
+
+/**
+ * The extractor throws this error when the sink answers `404` to a route that came after the first version of the
+ * sink. Thus the sink is older than `needs`, the first version with the route. The error gives the steps of the
+ * upgrade. Its code is `SINK_TOO_OLD` on each face of the procedure. A retry gives the same answer.
+ *
+ * Its name stays `SinkAnswerError`, so a check of the name works as before. Use the code to find this error.
+ */
+export class SinkTooOldError extends SinkAnswerError {
+  readonly code: typeof SINK_TOO_OLD = SINK_TOO_OLD;
+  readonly retryable: false = false;
+  override readonly route: SinkRoute;
+  /** The path of the route, for example `/api/profiles` */
+  readonly path: SinkPath;
+  /** The first version of the sink with the route, for example `0.4.12` */
+  readonly needs: string;
+  /** The steps that upgrade the sink, from `SINK_UPGRADE_STEPS` */
+  readonly steps: readonly string[];
+
+  constructor(route: SinkRoute) {
+    const path = SINK_ROUTES[route];
+    const needs = SINK_ROUTE_SINCE[path];
+    const [install, restart] = SINK_UPGRADE_STEPS;
+    super(
+      `The sink is older than version ${needs}, the first version with the route GET ${path}. To upgrade the sink, run "${install}", then "${restart}".`,
+      404,
+      route,
+    );
+    this.route = route;
+    this.path = path;
+    this.needs = needs;
+    this.steps = SINK_UPGRADE_STEPS;
+  }
+}
+
+/** This function tells if an error is a `SinkTooOldError`, also a copy of one from another face with its code. */
+export function isSinkTooOld(error: unknown): boolean {
+  return error instanceof SinkTooOldError || (typeof error === "object" && error !== null && (error as { code?: unknown }).code === SINK_TOO_OLD);
 }
 
 /** This function gives the problems of a window, with the rules of the sink. An empty list is a good window. */
@@ -400,6 +489,8 @@ function parseJson(text: string): unknown {
  *
  * - A 200 with a body of the known shape gives the output of the procedure.
  * - A 400 with problems throws a `SinkQueryError` with the problems of the sink, and the position of a LogQL or PromQL problem.
+ * - A 404 for a route that came after the first sink version throws a `SinkTooOldError` with the version that the route needs.
+ * - A 404 for a route of the first sink version throws a `SinkAnswerError`: each sink has the route, so the server is not a sink.
  * - Another status, or a body of an unknown shape, throws a `SinkAnswerError`.
  */
 export function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R] {
@@ -407,17 +498,18 @@ export function readSinkAnswer<R extends SinkRoute>(route: R, status: number, te
   const body = parseJson(text);
   if (status === 400) {
     const refused = problemsBody.safeParse(body);
-    if (refused.success) throw new SinkQueryError(path, refused.data.problems, refused.data.position);
+    if (refused.success) throw new SinkQueryError(path, refused.data.problems, refused.data.position, route);
   }
-  if (status !== 200) {
-    const hint = status === 404 ? " The sink has no such route: it is an older sink, or another server is on the port." : "";
-    throw new SinkAnswerError(`The sink gave HTTP ${status} for ${path}: ${excerpt(text)}.${hint}`, status);
+  if (status === 404 && SINK_ROUTE_SINCE[SINK_ROUTES[route]] !== FIRST_SINK_VERSION) throw new SinkTooOldError(route);
+  if (status === 404) {
+    throw new SinkAnswerError(`The server gave HTTP 404 for ${path}. Each version of the sink has this route, so the server is not a sink. Examine the base URL and its port.`, status, route);
   }
-  if (body === undefined) throw new SinkAnswerError(`The answer of the sink for ${path} is not JSON: ${excerpt(text)}`, status);
+  if (status !== 200) throw new SinkAnswerError(`The sink gave HTTP ${status} for ${path}: ${excerpt(text)}.`, status, route);
+  if (body === undefined) throw new SinkAnswerError(`The answer of the sink for ${path} is not JSON: ${excerpt(text)}`, status, route);
   try {
     return READERS[route](body);
   } catch (error) {
     const detail = error instanceof z.ZodError ? z.prettifyError(error).replace(/\s+/g, " ") : String(error);
-    throw new SinkAnswerError(`The answer of the sink for ${path} has an unknown shape: ${detail}`, status);
+    throw new SinkAnswerError(`The answer of the sink for ${path} has an unknown shape: ${detail}`, status, route);
   }
 }

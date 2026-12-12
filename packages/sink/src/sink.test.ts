@@ -425,7 +425,7 @@ describe("readSinkAnswer", () => {
   });
 
   it("throws for another status, a body that is not JSON and a body of an unknown shape", () => {
-    expect(() => readSinkAnswer("stats", 404, "Not Found")).toThrow(/HTTP 404 .*no such route/);
+    expect(() => readSinkAnswer("stats", 404, "Not Found")).toThrow(/HTTP 404 for GET \/api\/stats\. .*not a sink/);
     expect(() => readSinkAnswer("stats", 503, "")).toThrow(SinkAnswerError);
     expect(() => readSinkAnswer("stats", 400, "{}")).toThrow(SinkAnswerError);
     expect(() => readSinkAnswer("trace", 200, "<html>")).toThrow(/not JSON/);
