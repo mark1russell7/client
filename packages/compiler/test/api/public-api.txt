@@ -118,6 +118,7 @@ SdkTypescriptOutputSchema: dist/types.d.ts#SdkTypescriptOutputSchema
 type Severity: dist/diagnostics.d.ts#Severity
 type Shape: dist/schema.d.ts#Shape
 type SourceMapLine: dist/codegen-text.d.ts#SourceMapLine
+TYPED_ARRAY_KEYWORD: dist/exports/types.d.ts#TYPED_ARRAY_KEYWORD
 type TextOptions: dist/codegen-text.d.ts#TextOptions
 type TryNode: dist/ir.d.ts#TryNode
 type TypeScriptSdkOptions: dist/typescript-sdk.d.ts#TypeScriptSdkOptions
@@ -688,7 +689,7 @@ export interface ExportProcedure {
 }
 
 ### dist/exports/types.d.ts#ExportsCodec
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
 
 ### dist/exports/types.d.ts#ExportsConstruct
 export interface ExportsConstruct {
@@ -722,6 +723,9 @@ export interface ExportsProgram {
 
 ### dist/exports/types.d.ts#PROGRAM_KEYWORD
 export declare const PROGRAM_KEYWORD: "x-procedures-program";
+
+### dist/exports/types.d.ts#TYPED_ARRAY_KEYWORD
+export declare const TYPED_ARRAY_KEYWORD: "x-procedures-typed-array";
 
 ### dist/exports/wrap-files.d.ts#WrapFilesOptions
 export interface WrapFilesOptions {

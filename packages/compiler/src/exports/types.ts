@@ -68,8 +68,18 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `map`: a `Map` or a `ReadonlyMap` is a list of entries, each one `[key, value]`.
  * - `set`: a `Set` or a `ReadonlySet` is a list of values.
  * - `iterable`: an `Iterable` input is a list. An output stays exempt, because an iterable can have no end.
+ * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
+ *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
+ *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+
+/**
+ * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name
+ * of the type, for example `"Int32Array"`. The loader makes a typed array of this type from the list
+ * of an input.
+ */
+export const TYPED_ARRAY_KEYWORD = "x-procedures-typed-array" as const;
 
 /** The manifest of the procedures of one entry of a package. */
 export interface ExportsManifest {

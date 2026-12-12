@@ -1138,6 +1138,49 @@
       }
     },
     {
+      "name": "firstOf",
+      "path": [
+        "fixture",
+        "firstOf"
+      ],
+      "description": "The count and the first item of a list: a property of a type parameter can be undefined, so it can be absent.",
+      "params": [
+        "items"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "item": {}
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "flip",
       "path": [
         "fixture",
@@ -1207,6 +1250,52 @@
         "type": "string"
       },
       "async": true,
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "halves",
+      "path": [
+        "fixture",
+        "halves"
+      ],
+      "description": "The halves of the values: a Float64Array in a record of the output.",
+      "params": [
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "halves": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "typed-array",
+            "x-procedures-typed-array": "Float64Array"
+          }
+        },
+        "required": [
+          "halves"
+        ]
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -1672,6 +1761,43 @@
       },
       "output": {
         "type": "null"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "packedSum",
+      "path": [
+        "fixture",
+        "packedSum"
+      ],
+      "description": "The sum of a packed list: the loader makes the Int32Array of an input from a list.",
+      "params": [
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "x-procedures-codec": "typed-array",
+            "x-procedures-typed-array": "Int32Array"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -2410,6 +2536,43 @@
       }
     },
     {
+      "name": "squares",
+      "path": [
+        "fixture",
+        "squares"
+      ],
+      "description": "The squares below a limit, packed: a typed array of numbers is a list of numbers.",
+      "params": [
+        "limit"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Int32Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "stamp",
       "path": [
         "fixture",
@@ -2812,6 +2975,11 @@
       "name": "broken",
       "reason": "input-not-json",
       "detail": "value: a type that does not resolve"
+    },
+    {
+      "name": "bytesOf",
+      "reason": "output-not-json",
+      "detail": "Uint8Array"
     },
     {
       "name": "coin",

@@ -80,6 +80,10 @@ export function first<T>(items: readonly T[]): T | undefined {
   return items[0];
 }
 
+export function firstOf<T>(items: readonly T[]): { readonly count: number; readonly item: T } {
+  return { count: items.length, item: items[0] as T };
+}
+
 export async function greet(name: string, loud = false): Promise<string> {
   return loud ? `HELLO ${name.toUpperCase()}` : `hello ${name}`;
 }
@@ -346,6 +350,25 @@ export function kindOf(value: number | { readonly at: bigint }): string {
 
 export function exactly(value: bigint): bigint {
   return value * 2n;
+}
+
+export function squares(limit: number): Int32Array {
+  return Int32Array.from({ length: limit }, (_, index) => index * index);
+}
+
+export function halves(values: ArrayLike<number>): { readonly halves: Float64Array } {
+  return { halves: Float64Array.from(values, (value) => value / 2) };
+}
+
+export function bytesOf(text: string): Uint8Array {
+  // The code of each character of an ASCII text is its byte
+  return Uint8Array.from(text, (character) => character.charCodeAt(0));
+}
+
+export function packedSum(values: Int32Array): number {
+  // The loader decodes the list of the input, so the function gets the type of its parameter
+  if (!(values instanceof Int32Array)) throw new TypeError("values is not an Int32Array");
+  return values.reduce((sum, value) => sum + value, 0);
 }
 
 export function distinct(words: Iterable<string>): ReadonlySet<string> {
