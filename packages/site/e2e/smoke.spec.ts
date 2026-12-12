@@ -194,6 +194,25 @@ test.describe("the keyboard", () => {
 });
 
 test.describe("the new pages", () => {
+  test("the catalog shows the namespaces closed, loads a namespace when it opens, and a search loads all the procedures", async ({ page }) => {
+    // The built page holds the counts of the namespaces and no procedure: the page does not grow with each package
+    const html = await (await page.request.get("catalog/")).text();
+    expect(html).not.toContain("proc-row");
+    await open(page, "catalog/");
+    await expect(page.locator(".proc-row")).toHaveCount(0);
+    const git = page.locator("button[aria-controls='procedures-git']");
+    await expect(git).toHaveAttribute("aria-expanded", "false");
+    await git.click();
+    await expect(git).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("a.proc-row[href$='/catalog/git.status/']")).toBeVisible();
+    await git.click();
+    await expect(page.locator(".proc-row")).toHaveCount(0);
+
+    await page.getByRole("searchbox", { name: "Search the procedures" }).fill("client.chain");
+    await expect(page.locator("a.proc-row[href$='/catalog/client.chain/']")).toBeVisible();
+    await expect(page).toHaveURL(/\/catalog\/\?q=client\.chain$/);
+  });
+
   test("the trace shows a call that ran for an input under the call that got its result", async ({ page }) => {
     await open(page, "composer/?example=nested");
     await expect(page.locator(".status-ok")).toBeVisible();

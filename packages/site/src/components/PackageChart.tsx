@@ -2,11 +2,14 @@
  * The chart of the catalog: one bar for each package, with the count of its procedures. The fill
  * of a bar is the count that matches the other filters. A click on a bar shows only that package.
  * A second click shows all packages again.
+ *
+ * The page gives the bars: from the counts of the catalog, or from the procedures when a filter
+ * needs them (`lib/catalog.ts`). Thus the chart loads no procedure.
  */
 
-import { useMemo, useState, type ReactElement } from "react";
-import { packages, procedures } from "../data";
-import { narrows, packageBars, visibleBars, type CatalogFilters, type PackageBar } from "../lib/catalog";
+import { useState, type ReactElement } from "react";
+import { packages } from "../data/packages";
+import { narrows, visibleBars, type CatalogFilters, type PackageBar } from "../lib/catalog";
 
 /** The bars that show before "Show all". */
 const FIRST_BARS = 8;
@@ -22,13 +25,14 @@ function readout(bar: PackageBar): string {
 }
 
 interface PackageChartProps {
+  /** One bar for each package, the largest first. */
+  bars: readonly PackageBar[];
   filters: CatalogFilters;
   /** This function selects a package, or "" for all packages. */
   onSelect: (pkg: string) => void;
 }
 
-export function PackageChart({ filters, onSelect }: PackageChartProps): ReactElement {
-  const bars = useMemo(() => packageBars(procedures, filters), [filters]);
+export function PackageChart({ bars, filters, onSelect }: PackageChartProps): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const [pointed, setPointed] = useState<string | null>(null);
   const shown = expanded ? bars : visibleBars(bars, FIRST_BARS, filters.pkg);
