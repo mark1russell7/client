@@ -94,7 +94,7 @@ The wire protocol is the format of the bytes between a client and a server. It i
 | R44 | 9 | More operations for fs, mongo, sqlite, s3, node and lib | M | fixed, 5 read-only tools | `f23c7ad`, `ffb35f3`, `3aa6495`, `94dd2a0`, `04cfef8`, `4d3ff39`, `5b7b673` |
 | R45 | 9 | A SQLite collection storage and an IndexedDB program store | M | fixed | `4ef0d44`, `4ec3898` |
 | R46 | 9 | `llm`, `schedule`, `env` and `archive` | M each | fixed, no MCP tools | `53785c6`, `b2175e8`, `808c510`, `c56dce3`, `2a7bd8a` |
-| R47 | 9 | Generate `PROCEDURES.md` and `PACKAGES.md` again | S | fixed, and CI keeps them current | `596190d`, `2315ea9` |
+| R47 | 9 | Generate `PROCEDURES.md` and `PACKAGES.md` again | S | fixed. Views of the build from 2026-12-12: CI writes them, and git does not keep them | `596190d`, `2315ea9` |
 | R48 | 9 | Packages from an app, wave 1: `ics`, `mail`, `geo`, `weather`, `exif`, `notify` (the app session builds them) | M | fixed by the app session, with an opt-in bundle for MCP | `5e2ba76`, `382b0fd`, `120be4c`, `4055a3d` |
 | R49 | 9 | Packages from an app, wave 2: `restic.run` and `tailscale.run` (the app session builds them) | S | fixed by the app session, not tools | `5e2ba76` |
 | R50 | 9 | Packages from an app, wave 3: `git.status` with paths and untracked files, `git.commit` of paths, `gh.workflow.run`, `gh.run.download`, `gh.api`, and an `env` option of the restic function | M | fixed in 0.4.0, not tools | `0ecc788`, `2c02cf0`, `a5f28e5`, `ae08311`, `50fa92d` |
@@ -565,7 +565,7 @@ A study of 2026-10-16 compared `@mark1russell7/service` 0.2.0 with the client. T
 | R44 | fs: append, JSON write, watch, hash, temporary folders. mongo: `distinct`, bulk writes, `explain`, watch. sqlite: tables, schema, transactions, migrations, backup. s3: head, copy, presigned URLs. `node.logs`. `lib.graph`. |
 | R45 | A SQLite collection storage, and an IndexedDB program store for the site. |
 | R46 | `llm` (complete, structured), `schedule` (a cron that starts a stored program), `env` and secrets (not MCP tools), `archive`. |
-| R47 | Generate `PROCEDURES.md` and `PACKAGES.md` again. They say 157 procedures, and the registry has 158. Result: the CI job on Node 26 makes them from the built registry and fails on a difference. Its artifact has the new files. |
+| R47 | Generate `PROCEDURES.md` and `PACKAGES.md` again. They say 157 procedures, and the registry has 158. Result: the CI job on Node 26 makes them from the built registry and fails on a difference. Its artifact has the new files. Later, each merge to main made the catalogs of the open pull requests stale. So from 2026-12-12, git does not keep them: CI writes them and fails when a package does not load. |
 | R48 | Code from an app without personal data: `@procedures/ics` (parse, fetch, occurrences), `@procedures/mail` (parse, headers), `@procedures/geo` (geocode, route), `@procedures/weather` (forecast), `@procedures/exif` (read), `@procedures/notify` (send through ntfy). The app session builds them. This session adds them to the bundles and the MCP snapshots. |
 | R49 | `restic.run` and `tailscale.run`: one procedure for each CLI tool, on `client-shell`. The app session builds them. |
 | R50 | A review of an app (2026-10-16) found copies that the packages could not take yet. The vault of the app commits only some paths, the stage runner starts workflows and downloads their artifacts, and the backup gives the restic passwords only to the child process. The procedure input of restic stays without secrets. |
