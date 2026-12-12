@@ -1,7 +1,9 @@
 /**
- * The filters of the catalog and the data of its chart. The chart has one bar for each package:
- * the length is the count of its procedures, and the fill is the count that matches the filters.
+ * The filters of the catalog and the data of its chart. The chart has one bar for each package.
+ * The length of a bar is the count of its procedures. Its fill is the count that matches the filters.
  */
+
+import { keyToPath } from "@procedures/client/browser";
 
 /** What the filters and the chart need of a procedure. */
 export interface CatalogEntry {
@@ -84,8 +86,8 @@ export function packageBars(entries: readonly CatalogEntry[], filters: CatalogFi
 }
 
 /**
- * This function gives the bars that show when the chart is collapsed: the first `count` bars, and
- * the bar of the selected package when it is not one of them.
+ * This function gives the bars that show when the chart is collapsed. They are the first `count`
+ * bars, and the bar of the selected package when it is not one of them.
  */
 export function visibleBars(bars: readonly PackageBar[], count: number, selected: string): PackageBar[] {
   const first = bars.slice(0, count);
@@ -112,9 +114,12 @@ export interface CatalogCount {
   browser: number;
 }
 
-/** This function gives the namespace of a procedure: the first part of its key. */
+/**
+ * This function gives the namespace of a procedure: the first segment of the path of its key. The
+ * codec of `@procedures/client` decodes the key, so a segment with a dot stays one segment.
+ */
 export function namespaceOf(key: string): string {
-  return key.split(".")[0] ?? "";
+  return keyToPath(key)[0] ?? "";
 }
 
 /** This function gives the counts of the procedures, one for each package and namespace, in the order of the package and the namespace. */

@@ -10,6 +10,7 @@ import {
   matchesExceptPackage,
   matchesFilters,
   namespaceCounts,
+  namespaceOf,
   narrows,
   needsProcedures,
   packageBars,
@@ -96,6 +97,16 @@ describe("visibleBars", () => {
   it("adds the selected package when it is not one of the first bars", () => {
     expect(visibleBars(bars, 2, "client-json").map((bar) => bar.pkg)).toEqual(["client-git", "client-docker", "client-json"]);
     expect(visibleBars(bars, 2, "no-such-package")).toHaveLength(2);
+  });
+});
+
+describe("namespaceOf", () => {
+  it("gives the first segment of the path of a key, also a segment with a dot", () => {
+    expect(namespaceOf("git.status")).toBe("git");
+    expect(namespaceOf("collections.graph.shortestPath")).toBe("collections");
+    // The codec of @procedures/client encodes a dot in a segment as %2E
+    expect(namespaceOf("v1%2E2.read")).toBe("v1.2");
+    expect(namespaceOf("")).toBe("");
   });
 });
 
