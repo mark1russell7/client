@@ -27,7 +27,7 @@ const FAMILY = { name: "family", dimensions: [{ name: "x", min: 0, max: 10 }, { 
 
 describe("@procedures/generators", () => {
   it("gives the same value as the function of the home", async () => {
-    expect(await call("sha256Hex", { text: "abc" })).toBe(generators.sha256Hex("abc"));
+    expect(await call("sha256Hex", { value: "abc" })).toBe(generators.sha256Hex("abc"));
     expect(await call("canonicalJson", { value: { b: 1, a: [2, "x"] } })).toBe(generators.canonicalJson({ b: 1, a: [2, "x"] }));
     expect(await call("deriveSeed", { seed: 7, label: "run" })).toBe(generators.deriveSeed(7, "run"));
     expect(await call("seedOf", { seed: "a name" })).toBe(generators.seedOf("a name"));
@@ -76,6 +76,35 @@ describe("@procedures/generators", () => {
     expect(await call("coveringRows", { dimensions, r: { seed: 9 } })).toEqual(generators.coveringRows(dimensions, generators.random(9)));
   });
 
+  it("takes the text of sha256Hex, the JSON member of string | Uint8Array, and refuses a list of bytes", async () => {
+    const input = generatorsManifest.procedures.find((procedure) => procedure.name === "sha256Hex")!.input;
+    expect(input).toMatchObject({ properties: { value: { type: "string" } }, required: ["value"] });
+    await expect(call("sha256Hex", { value: [97, 98, 99] })).rejects.toThrow();
+  });
+
+  it("gives the rows of a full product, of a test matrix and of a covering subset, with the forbidden pairs of the home", async () => {
+    const dimensions = { a: [1, 2], b: ["x", "y"], c: [true, false] };
+    const forbid = [{ a: [1], b: ["y"] }];
+    expect(await call("productRows", { dimensions })).toEqual(generators.productRows(dimensions));
+    expect(await call("matrixRows", { dimensions, r: { seed: 9 }, options: { forbid } })).toEqual(generators.matrixRows(dimensions, generators.random(9), { forbid }));
+    expect(await call("coveringRows", { dimensions, r: { seed: 9 }, options: { forbid } })).toEqual(generators.coveringRows(dimensions, generators.random(9), { forbid }));
+    expect(await call("breaksRule", { row: { a: 1, b: "y", c: true }, forbid })).toBe(true);
+    expect(await call("breaksRule", { row: { a: 2, b: "y", c: true }, forbid })).toBe(false);
+    const candidates = generators.productRows(dimensions);
+    expect(await call("coveringSubset", { candidates, dimensions, strength: 2 })).toEqual(generators.coveringSubset(candidates, dimensions, 2));
+  });
+
+  it("gives the log gamma, the log beta and the beta shares of the home", async () => {
+    expect(await call("logGamma", { x: 5 })).toBe(generators.logGamma(5));
+    expect(await call("logBeta", { a: 2, b: 3 })).toBe(generators.logBeta(2, 3));
+    expect(await call("betaShares", { x: 0.25, y: 0.75, a: 2, b: 3 })).toEqual(generators.betaShares(0.25, 0.75, 2, 3));
+  });
+
+  it("gives the points of a one-at-a-time design from the seed of its Random", async () => {
+    const base = { x: 5, n: 50 };
+    expect(await call("oneAtATimePoints", { family: FAMILY, n: 3, base, r: { seed: 4 } })).toEqual(generators.oneAtATimePoints(FAMILY, 3, base, generators.random(4)));
+  });
+
   it("gives a sub-program to the check of shrinkPointAsync, which can give a promise or a value", async () => {
     const point = { x: 7, n: 60 };
     const fails = { $proc: ["generators", "dependsOnLibm"], input: { spec: { family: "lognormal", mu: { $ref: "point.x" }, sigma: 1 } }, $when: "$never" };
@@ -112,7 +141,7 @@ describe("the properties of the procedures", () => {
       fc.asyncProperty(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.string(), async (seed, text) => {
         expect(await call("deriveSeed", { seed, label: text })).toBe(generators.deriveSeed(seed, text));
         expect(await call("seedOf", { seed: text })).toBe(generators.seedOf(text));
-        expect(await call("sha256Hex", { text })).toBe(generators.sha256Hex(text));
+        expect(await call("sha256Hex", { value: text })).toBe(generators.sha256Hex(text));
       }),
       params("seeds and hashes"),
     );
@@ -124,6 +153,15 @@ describe("the properties of the procedures", () => {
         expect(await call("canonicalJson", { value })).toBe(generators.canonicalJson(value));
       }),
       params("canonical JSON"),
+    );
+  });
+
+  it("gives the log gamma of the home for each positive number", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.double({ min: 0.01, max: 100, noNaN: true }), async (x) => {
+        expect(await call("logGamma", { x })).toBe(generators.logGamma(x));
+      }),
+      params("log gamma"),
     );
   });
 
@@ -139,7 +177,7 @@ describe("the properties of the procedures", () => {
 });
 
 describe("the telemetry of a call", () => {
-  /** A text of the input. No span may hold it. */
+  /** A text of the input. No span holds it. */
   const SECRET = "s3cr3t-fixture";
   const capture = captureTelemetry();
   let unregister: () => void = () => undefined;
@@ -157,7 +195,7 @@ describe("the telemetry of a call", () => {
 
   it("gives one client span for each call, with the RPC attributes and no value of the input", async () => {
     const client = new Client({ transport: new LocalTransport({ registry }) });
-    const out = await client.call<unknown, unknown>(pathToMethod(["generators", "sha256Hex"]), { text: SECRET });
+    const out = await client.call<unknown, unknown>(pathToMethod(["generators", "sha256Hex"]), { value: SECRET });
     expect(out).toBe(generators.sha256Hex(SECRET));
 
     const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/client");

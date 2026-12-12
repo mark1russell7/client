@@ -365,6 +365,14 @@ export function bytesOf(text: string): Uint8Array {
   return Uint8Array.from(text, (character) => character.charCodeAt(0));
 }
 
+export function lengthOf(value: string | Uint8Array): number {
+  return value.length;
+}
+
+export function timeOf(at?: number | Date): number {
+  return at instanceof Date ? at.getTime() : (at ?? 0);
+}
+
 export function packedSum(values: Int32Array): number {
   // The loader decodes the list of the input, so the function gets the type of its parameter
   if (!(values instanceof Int32Array)) throw new TypeError("values is not an Int32Array");

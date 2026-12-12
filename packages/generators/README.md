@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(generatorsModule)`, or with
 
 ## Procedures
 
-The package has 28 procedures in the namespace `generators`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 36 procedures in the namespace `generators`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type, for example `DistributionSpec`, has one definition in `$defs`.
@@ -24,6 +24,7 @@ The package has 28 procedures in the namespace `generators`, one for each functi
 - A function that gives a function is one procedure with the inputs of the two calls. For example, `generators.mulberry32` takes `{ "seed": 7 }`, makes the generator and calls it one time. `generators.sampler` takes `spec` and `u`.
 - The type of the result of `coveringRows` is a generic mapped type. Its schema comes from the constraint of the type: an array of objects.
 - A parameter `r` of the type `Random` is a constructed input. Its value is the input of `random`, for example `{ "seed": 7 }`.
+- The parameter `value` of `sha256Hex` has the type `string | Uint8Array`. The procedure takes the text only, because a `Uint8Array` has no JSON form (item d40-bytes-codec). The input is `{ "value": "abc" }`.
 
 ## Constructed inputs
 
@@ -52,12 +53,13 @@ const seed = await outputValue(output);
 
 ## The functions with no procedure
 
-3 functions of the library have no procedure. The manifest gives each with its reason:
+4 functions of the library have no procedure. The manifest gives each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
 | `random`, `randomOf` | `function-parameter` | The parameter `source` is a function that gives a function. The result is a `Random`, a constructed input of the other procedures. |
 | `distributionOf` | `output-not-json` | The result is a `Distribution`: an object with methods. |
+| `createSha256` | `output-not-json` | The result is a `Sha256`: an object with the methods `update` and `digest`. |
 
 ## Update the manifest
 

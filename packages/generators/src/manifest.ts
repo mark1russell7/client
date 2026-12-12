@@ -1,15 +1,58 @@
-// The manifest of @mark1russell7/rigor-generators 0.2.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-generators 0.2.10, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-generators",
-  "version": "0.2.0",
+  "version": "0.2.10",
   "entry": ".",
   "namespace": [
     "generators"
   ],
   "$defs": {
+    "ArrayOptions": {
+      "type": "object",
+      "properties": {
+        "forbid": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "description": "No row of the array breaks one of these rules. The array covers only the combinations that an permitted row can hold."
+        },
+        "strength": {
+          "type": "number",
+          "description": "The strength `t`: each `t` values of `t` different dimensions are in one row or more. The default is 2."
+        },
+        "candidates": {
+          "type": "number",
+          "description": "The count of candidate rows for each row that the array keeps. The default is `COVERING_CANDIDATES`."
+        }
+      }
+    },
+    "BetaShares": {
+      "type": "object",
+      "properties": {
+        "below": {
+          "type": "number",
+          "description": "The share of the law below the point: the regularized incomplete beta function."
+        },
+        "above": {
+          "type": "number",
+          "description": "The share of the law above the point."
+        }
+      },
+      "required": [
+        "below",
+        "above"
+      ]
+    },
     "CanonicalOptions": {
       "type": "object",
       "properties": {
@@ -41,11 +84,11 @@ export const manifest: ExportsManifest = {
       "properties": {
         "tuples": {
           "type": "number",
-          "description": "The count of the combinations of `t` values of `t` different dimensions."
+          "description": "The count of the combinations of `t` values of `t` different dimensions that an permitted row can hold."
         },
         "covered": {
           "type": "number",
-          "description": "The count of the combinations that one row or more holds."
+          "description": "The count of the combinations that one permitted row or more holds."
         },
         "share": {
           "type": "number",
@@ -57,6 +100,14 @@ export const manifest: ExportsManifest = {
             "type": "string"
           },
           "description": "The combinations that no row holds, as `<dimension>=<value>&<dimension>=<value>`, in the order of the dimensions."
+        },
+        "infeasible": {
+          "type": "number",
+          "description": "The count of the combinations that no permitted row can hold. They are not in `tuples`. Only a call with rules gives it."
+        },
+        "forbidden": {
+          "type": "number",
+          "description": "The count of the given rows that break a rule. They cover nothing. Only a call with rules gives it."
         }
       },
       "required": [
@@ -65,19 +116,6 @@ export const manifest: ExportsManifest = {
         "share",
         "missing"
       ]
-    },
-    "CoveringOptions": {
-      "type": "object",
-      "properties": {
-        "strength": {
-          "type": "number",
-          "description": "The strength `t`: each `t` values of `t` different dimensions are in one row or more. The default is 2."
-        },
-        "candidates": {
-          "type": "number",
-          "description": "The count of candidate rows for each row that the array keeps. The default is `COVERING_CANDIDATES`."
-        }
-      }
     },
     "Dimension": {
       "type": "object",
@@ -369,6 +407,23 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "ForbidOptions": {
+      "type": "object",
+      "properties": {
+        "forbid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "description": "The rules of the space. No row breaks one of them, and the combinations that no permitted row holds do not count."
+        }
+      }
+    },
     "InputFamily": {
       "type": "object",
       "properties": {
@@ -386,6 +441,35 @@ export const manifest: ExportsManifest = {
         "name",
         "dimensions"
       ]
+    },
+    "MatrixOptions": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "number",
+          "description": "Up to this count of combinations, the matrix is the full product. The default is `MATRIX_FULL_LIMIT`."
+        },
+        "strength": {
+          "type": "number",
+          "description": "The strength `t`: each `t` values of `t` different dimensions are in one row or more. The default is 2."
+        },
+        "candidates": {
+          "type": "number",
+          "description": "The count of candidate rows for each row that the array keeps. The default is `COVERING_CANDIDATES`."
+        },
+        "forbid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "description": "The rules of the space. No row breaks one of them, and the combinations that no permitted row holds do not count."
+        }
+      }
     },
     "Param": {
       "anyOf": [
@@ -461,6 +545,31 @@ export const manifest: ExportsManifest = {
         "median",
         "quantiles"
       ]
+    },
+    "RowsOptions": {
+      "type": "object",
+      "properties": {
+        "strength": {
+          "type": "number",
+          "description": "The strength `t`: each `t` values of `t` different dimensions are in one row or more. The default is 2."
+        },
+        "candidates": {
+          "type": "number",
+          "description": "The count of candidate rows for each row that the array keeps. The default is `COVERING_CANDIDATES`."
+        },
+        "forbid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "description": "The rules of the space. No row breaks one of them, and the combinations that no permitted row holds do not count."
+        }
+      }
     },
     "SaltelliDesign": {
       "type": "object",
@@ -580,6 +689,30 @@ export const manifest: ExportsManifest = {
         "checks",
         "exhausted"
       ]
+    },
+    "SubsetOptions": {
+      "type": "object",
+      "properties": {
+        "cost": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The cost of each candidate, by its index, for example the minutes of its run. Each cost is a finite number above 0. The default cost of each candidate is 1. Thus the default pick has few rows."
+        },
+        "forbid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "description": "The rules of the space. No row breaks one of them, and the combinations that no permitted row holds do not count."
+        }
+      }
     }
   },
   "procedures": [
@@ -589,7 +722,7 @@ export const manifest: ExportsManifest = {
         "generators",
         "betaCdf"
       ],
-      "description": "This function gives the regularized incomplete beta function: the beta cumulative distribution at `x`.",
+      "description": "This function gives the regularized incomplete beta function: the beta cumulative distribution at `x` (`betaShares` with `1 - x`).",
       "params": [
         "x",
         "a",
@@ -617,6 +750,96 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "betaShares",
+      "path": [
+        "generators",
+        "betaShares"
+      ],
+      "description": "This function gives the shares of the beta law with the parameters `a` and `b` below and above `x`. - The caller gives `x` and `y = 1 - x`, each with its full digits. Thus a point near 1 keeps the digits of its distance from 1. For example, `df / (df + t^2)` and `t^2 / (df + t^2)` give both shares of the Student t law with no rounding near 1. - The methods are those of TOMS 708 (Didonato and Morris, 1992), as `pbeta` of R. Each method gives the smaller share with its relative digits. The other share is 1 less that share. - `lambda = a - (a + b) x` comes from the smaller of `x` and `y`, with an exact sum and product. Thus a large `a + b` keeps the digits of the point. - When `a` and `b` are above 100 and `|lambda|` is `0.03 min(a, b)` or less, the asymptotic expansion (`basym`) gives the share. - Elsewhere, the continued fraction (`bfrac`) gives the share. Its terms use `lambda`, so a point near 1 with a large parameter keeps its digits. - When `a` and `b` are 10 or more, the front factor (`brcomp`) uses `x / x0 - 1` with `x0 = a / (a + b)`. Elsewhere, it uses the logs of `x` and `y` and `logBeta`. - The tests hold the relative error below 1e-12 against exact references, with parameters up to 1e13.",
+      "params": [
+        "x",
+        "y",
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "a": {
+            "type": "number"
+          },
+          "b": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BetaShares"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "breaksRule",
+      "path": [
+        "generators",
+        "breaksRule"
+      ],
+      "description": "This function tells if a row over named dimensions breaks one of the rules. A row breaks a rule only when it has a value for each dimension of the rule. Each of these values must also be one of the values of the rule. The values compare as text with `String`.",
+      "params": [
+        "row",
+        "forbid"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {}
+          },
+          "forbid": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "array",
+                "items": {}
+              }
+            }
+          }
+        },
+        "required": [
+          "row",
+          "forbid"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
       },
       "effects": {
         "reads": [],
@@ -735,7 +958,7 @@ export const manifest: ExportsManifest = {
             }
           },
           "options": {
-            "$ref": "#/$defs/CoveringOptions"
+            "$ref": "#/$defs/ArrayOptions"
           }
         },
         "required": [
@@ -764,7 +987,7 @@ export const manifest: ExportsManifest = {
         "generators",
         "coveringRows"
       ],
-      "description": "This function gives a covering array over named dimensions: each row has one value of each dimension. The values of a dimension are its levels, in their order. The options and the draws are those of `coveringArray`. The value of each name in a row has the type of the levels of its dimension. Thus dimensions of different types can be in one call.",
+      "description": "This function gives a covering array over named dimensions: each row has one value of each dimension. The values of a dimension are its levels, in their order. The options and the draws are those of `coveringArray`. The value of each name in a row has the type of the levels of its dimension. Thus dimensions of different types can be in one call. With `options.forbid`, no row breaks a rule, as in `coveringArray`.",
       "params": [
         "dimensions",
         "r",
@@ -808,7 +1031,7 @@ export const manifest: ExportsManifest = {
             }
           },
           "options": {
-            "$ref": "#/$defs/CoveringOptions"
+            "$ref": "#/$defs/RowsOptions"
           }
         },
         "required": [
@@ -828,6 +1051,62 @@ export const manifest: ExportsManifest = {
       "generics": [
         "D"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "coveringSubset",
+      "path": [
+        "generators",
+        "coveringSubset"
+      ],
+      "description": "This function picks few rows from some candidate rows, so that the picked rows hold each combination of `t` values that the candidates hold. The strength `t` has the default 2. Each candidate has one value of each dimension. The function gives the indices of the picked candidates, in the order of the pick. It uses no draws, so the same input gives the same pick.",
+      "params": [
+        "candidates",
+        "dimensions",
+        "strength",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            }
+          },
+          "dimensions": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "strength": {
+            "type": "number"
+          },
+          "options": {
+            "$ref": "#/$defs/SubsetOptions"
+          }
+        },
+        "required": [
+          "candidates",
+          "dimensions"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -1159,6 +1438,146 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "logBeta",
+      "path": [
+        "generators",
+        "logBeta"
+      ],
+      "description": "This function gives the logarithm of the beta function, `logGamma(a) + logGamma(b) - logGamma(a + b)`, for `a` and `b` above 0. - When an argument is 10 or more, the Stirling series gives the difference of the large terms (as `lbeta` of R). Thus the value is accurate also when `a + b` is near 1e13. There, the sum of `logGamma` loses all digits of the difference. - When both arguments are below 10, the value is the sum of `logGamma`.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "number"
+          },
+          "b": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "logGamma",
+      "path": [
+        "generators",
+        "logGamma"
+      ],
+      "description": "This function gives the logarithm of the gamma function for `x` above 0 (Lanczos, g 7, 9 terms). The relative error is below 1e-14, away from the zeros at 1 and 2. Below 0.5, the reflection formula gives the value.",
+      "params": [
+        "x"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "matrixRows",
+      "path": [
+        "generators",
+        "matrixRows"
+      ],
+      "description": "This function gives the rows of a test matrix over named dimensions. Up to `limit` combinations, it gives the full product of `productRows`. Above it, it gives the covering array of `coveringRows` with the same options. Thus a small matrix tests each combination, and a large matrix stays small. Only a covering array uses the draws of `r`. With `options.forbid`, the full product keeps only the permitted rows, and the limit counts the full product before the rules.",
+      "params": [
+        "dimensions",
+        "r",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dimensions": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "r": {
+            "type": "object",
+            "properties": {
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "seed"
+            ],
+            "additionalProperties": false,
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "x-procedures-construct": {
+              "function": "random",
+              "params": [
+                "seed"
+              ]
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/MatrixOptions"
+          }
+        },
+        "required": [
+          "dimensions",
+          "r"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+        }
+      },
+      "generics": [
+        "D"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "mulberry32",
       "path": [
         "generators",
@@ -1245,6 +1664,85 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "oneAtATimePoints",
+      "path": [
+        "generators",
+        "oneAtATimePoints"
+      ],
+      "description": "This function gives a design of one dimension at a time: one block of `n` points for each dimension, in the order of the dimensions. In the block of a dimension, the dimension takes the values of a Latin column of `n` strata. Each other dimension keeps its value in `base`. The column of a dimension comes from `r.fork(\"column:\" + name)`, and the map comes from `familyMap(family, r)`. Thus a new dimension does not change the blocks of the others. A base value can be out of the range of its dimension, for example 0 for a log dimension. A base with no finite value for a dimension is a `RangeError`. A fraction for an integer dimension and a base value with no dimension are also a `RangeError`.",
+      "params": [
+        "family",
+        "n",
+        "base",
+        "r"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "$ref": "#/$defs/InputFamily"
+          },
+          "n": {
+            "type": "number"
+          },
+          "base": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "r": {
+            "type": "object",
+            "properties": {
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "seed"
+            ],
+            "additionalProperties": false,
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "x-procedures-construct": {
+              "function": "random",
+              "params": [
+                "seed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "family",
+          "n",
+          "base",
+          "r"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
       },
       "effects": {
         "reads": [],
@@ -1357,6 +1855,49 @@ export const manifest: ExportsManifest = {
       },
       "generics": [
         "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "productRows",
+      "path": [
+        "generators",
+        "productRows"
+      ],
+      "description": "This function gives each combination of the values of named dimensions: the full product. The last dimension changes first, and the values of a dimension keep their order. No dimensions give one empty row, and a dimension with no level gives no rows. More than `COVERING_LIMIT` combinations is a `RangeError`, not a long run.",
+      "params": [
+        "dimensions"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dimensions": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {}
+            }
+          }
+        },
+        "required": [
+          "dimensions"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+        }
+      },
+      "generics": [
+        "D"
       ],
       "effects": {
         "reads": [],
@@ -1675,23 +2216,24 @@ export const manifest: ExportsManifest = {
         "generators",
         "sha256Hex"
       ],
-      "description": "This function gives the SHA-256 digest of the bytes of a string, as 64 lowercase hex characters. The option `input` selects the bytes of a lone surrogate. It is not for passwords: it has no salt and no cost.",
+      "description": "This function gives the SHA-256 digest of the bytes of a string, or of a `Uint8Array`, as 64 lowercase hex characters. For a string, the option `input` selects the bytes of a lone surrogate. It is not for passwords: it has no salt and no cost.",
       "params": [
-        "text",
+        "value",
         "options"
       ],
       "input": {
         "type": "object",
         "properties": {
-          "text": {
-            "type": "string"
+          "value": {
+            "type": "string",
+            "description": "The procedure does not take the members of the type that are not JSON: Uint8Array."
           },
           "options": {
             "$ref": "#/$defs/Sha256Options"
           }
         },
         "required": [
-          "text"
+          "value"
         ],
         "additionalProperties": false
       },
@@ -2050,7 +2592,8 @@ export const manifest: ExportsManifest = {
       "params": [
         "rows",
         "dimensions",
-        "strength"
+        "strength",
+        "options"
       ],
       "input": {
         "type": "object",
@@ -2073,6 +2616,9 @@ export const manifest: ExportsManifest = {
           },
           "strength": {
             "type": "number"
+          },
+          "options": {
+            "$ref": "#/$defs/ForbidOptions"
           }
         },
         "required": [
@@ -2092,6 +2638,11 @@ export const manifest: ExportsManifest = {
   ],
   "exempt": [
     {
+      "name": "createSha256",
+      "reason": "output-not-json",
+      "detail": "an object with the method update"
+    },
+    {
       "name": "distributionOf",
       "reason": "output-not-json",
       "detail": "an object with the method cdf"
@@ -2109,7 +2660,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 7,
-    "types": 17
+    "values": 8,
+    "types": 26
   }
 };
