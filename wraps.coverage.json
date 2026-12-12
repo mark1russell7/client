@@ -46,5 +46,9 @@
   "@mark1russell7/sqlite": {
     "procedures": 9,
     "functions": 26
+  },
+  "@mark1russell7/text": {
+    "procedures": 10,
+    "functions": 10
   }
 }

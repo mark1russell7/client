@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 724 across 63 namespaces. Loaded 61 package register(s).
+**Total procedures:** 734 across 63 namespaces. Loaded 61 package register(s).
 
 ## Namespaces
 
@@ -66,7 +66,7 @@
 - [`statistics.*`](#statistics) — 82 procedure(s)
 - [`systems.*`](#systems) — 1 procedure(s)
 - [`tailscale.*`](#tailscale) — 1 procedure(s)
-- [`text.*`](#text) — 2 procedure(s)
+- [`text.*`](#text) — 12 procedure(s)
 - [`vite.*`](#vite) — 4 procedure(s)
 - [`vitest.*`](#vitest) — 5 procedure(s)
 - [`weather.*`](#weather) — 1 procedure(s)
@@ -1078,8 +1078,18 @@
 
 | Procedure | Description |
 |-----------|-------------|
+| `text.countOf` | This function gives a count with a noun, for example "1 site" or "1,024 sites". Only the count 1 takes the singular noun. Each other count takes the plural noun, also 0 and -1. The count has the digit groups of English and at most three decimal places. |
+| `text.errorMessage` | This function gives the text of a thrown value, for a log line or a message on a screen. It does not throw. |
+| `text.escapeAttribute` | This function escapes a text for an HTML attribute value in double quotes or in single quotes. It changes `&`, `<`, `>`, `"` and `'`. The result is also correct in element content. |
+| `text.escapeHtml` | This function escapes a text for the content of an HTML element. It changes `&`, `<` and `>` to named character references. The quotes stay, because they have no meaning in element content. |
+| `text.escapeMarkdown` | This function escapes a text for one line of CommonMark or GitHub Markdown: a paragraph, a heading or a table cell. It puts a backslash before each ASCII punctuation character, and changes each line end to a space. |
+| `text.escapeRegExp` | This function escapes a text for the pattern of a regular expression, outside a character class. It puts a backslash before each syntax character of ECMAScript: `^ $ \\ . * + ? ( ) [ ] { } \|`. The pattern matches only the text, with the flag `u`, with the flag `v` and with no flag. |
+| `text.escapeWorkflowData` | This function escapes a text for the data of a GitHub Actions workflow command, the part after `::`. It changes `%`, the carriage return and the line feed to `%25`, `%0D` and `%0A`, so the command stays on one line. |
+| `text.escapeWorkflowProperty` | This function escapes a text for a property value of a GitHub Actions workflow command, for example `title=`. It changes the characters of `escapeWorkflowData`, and also `:` and `,` to `%3A` and `%2C`. |
 | `text.load` | Read the text files of a folder that match the glob patterns, as sources for text.search |
 | `text.search` | Rank the passages of a set of texts for a question with BM25, and give the best passages as numbered context for a prompt |
+| `text.searchKey` | This function gives the search key of a text. `wordSearch` compares the keys of texts. The function does these steps: |
+| `text.wordSearch` | This function gives the test of a search. The function makes the key of the search with `searchKey`. Then it splits the key into words at each run of white space, the class `\\s` of a regular expression. The procedure calls the function that it gives with the inputs text, and gives the result. |
 
 ## vite
 

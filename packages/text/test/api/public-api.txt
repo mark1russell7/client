@@ -21,7 +21,9 @@ TextSearchOutputSchema: dist/types.d.ts#TextSearchOutputSchema
 TextSource: dist/types.d.ts#TextSource
 TextSourceSchema: dist/types.d.ts#TextSourceSchema
 registerTextProcedures: dist/module.d.ts#registerTextProcedures
+textHomeProcedures: dist/module.d.ts#textHomeProcedures
 textLoad: dist/procedures/text/load.d.ts#textLoad
+textManifest: dist/manifest.d.ts#manifest
 textModule: dist/module.d.ts#textModule
 textSearch: dist/procedures/text/search.d.ts#textSearch
 
@@ -29,17 +31,27 @@ textSearch: dist/procedures/text/search.d.ts#textSearch
 
 default: dist/module.d.ts#textModule
 registerTextProcedures: dist/module.d.ts#registerTextProcedures
+textHomeProcedures: dist/module.d.ts#textHomeProcedures
+textManifest: dist/manifest.d.ts#manifest
 textModule: dist/module.d.ts#textModule
 
 ## ./register (dist/register.d.ts): names
 
 registerTextProcedures: dist/module.d.ts#registerTextProcedures
+textHomeProcedures: dist/module.d.ts#textHomeProcedures
+textManifest: dist/manifest.d.ts#manifest
 textModule: dist/module.d.ts#textModule
 
 ## Declarations
 
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
 ### dist/module.d.ts#registerTextProcedures
 export declare function registerTextProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#textHomeProcedures
+export declare const textHomeProcedures: readonly AnyProcedure[];
 
 ### dist/module.d.ts#textModule
 export declare const textModule: ProcedureModule;
