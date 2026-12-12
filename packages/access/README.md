@@ -150,3 +150,42 @@ canReadDoc(model, undefined, folder, doc); // => false
 - In this rights model, `write` does not give `read`, and `share` gives no other right.
 - A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
 - A caller that gets a problem from `modelProblems` uses no part of the model.
+
+### Pipelines
+
+A pipeline is data: the stages of the work, and the moves of the work from one stage into the next. Each stage is a workspace. An automation of a join workspace does each move, so the join reads the source stage and writes the target stage.
+
+```ts
+import { pipelineFindings, pipelineMove, pipelinePlan, withPipelinePlan } from "@procedures/access/workspaces";
+
+const pipeline = {
+  id: "launch",
+  title: "From research to sales",
+  stages: [{ workspace: "research" }, { workspace: "product" }, { workspace: "sales" }],
+  moves: [
+    { from: "research", to: "product", via: "research-to-product" },
+    { from: "product", to: "sales", via: "product-to-sales" },
+  ],
+};
+
+const plan = pipelinePlan(model, pipeline, { members: [{ person: "ada", role: "owner" }] });
+const next = withPipelinePlan(model, plan); // a copy: the model does not change
+pipelineFindings(next, pipeline); // the problems first, then the notes
+pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: true, labels: ["product"], ... }
+```
+
+- `pipelineFindings` gives each problem and each note, with a code and the fix in the text. A caller does not start a pipeline with a problem.
+- A note tells a person what to examine before a decision:
+  - a move that shows data to new readers (`widens`)
+  - a move back into an earlier stage (`back-move`)
+  - a join that reaches more stages than its moves need (`via-wider`)
+  - a stage with no move (`stage-alone`).
+- `pipelineMove` is the check of one step of a workflow in a join. It refuses:
+  - a move that the pipeline does not have
+  - a record that is not of the source stage
+  - a join that cannot read the source or write the target
+  - a record with a label that the join does not read.
+- `pipelinePlan` gives the workspaces and the grants that the model does not have. It chooses no person: the caller gives the members of each new workspace. A new workspace has a share of 0, so the sum of the shares does not change.
+- A move can name the `parent` of its join: the canonical join of its two stages. The plan gives the parent read and write on each stage, so a move and a move back can be two children of one join.
+
+The entry `@procedures/access/register` registers the procedures `access.pipeline.check`, `access.pipeline.plan` and `access.pipeline.move`. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
