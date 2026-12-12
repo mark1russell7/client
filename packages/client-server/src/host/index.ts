@@ -169,6 +169,7 @@ export interface ProcedureHostOptions {
    *
    * - With an SDK, a call of the host is a `SERVER` span, and a nested call is an `INTERNAL` span.
    *   The parent of a `SERVER` span is the `traceparent` of the call, or the active span in the process.
+   *   This is also true with an SDK and no registered propagator: a W3C fallback reads the `traceparent`.
    * - With no SDK, the host makes no span of OpenTelemetry.
    * - When the policy already has a tracing interceptor that makes spans, the host adds no second one.
    * - `false` turns the default off, for example for an app that makes its own spans.
