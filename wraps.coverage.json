@@ -15,6 +15,10 @@
     "procedures": 20,
     "functions": 23
   },
+  "@mark1russell7/optional/read": {
+    "procedures": 25,
+    "functions": 30
+  },
   "@mark1russell7/predicates": {
     "procedures": 13,
     "functions": 13

@@ -1,0 +1,16 @@
+{
+  "home": "@mark1russell7/optional",
+  "entry": "./read",
+  "namespace": [
+    "optional",
+    "read"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  },
+  "pure": true
+}

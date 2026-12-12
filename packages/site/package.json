@@ -102,6 +102,7 @@
     "@procedures/algebra": "workspace:*",
     "@procedures/client": "workspace:*",
     "@procedures/optional": "workspace:*",
+    "@procedures/optional-read": "workspace:*",
     "@procedures/predicates": "workspace:*",
     "@procedures/quantity": "workspace:*",
     "@procedures/rational": "workspace:*",
