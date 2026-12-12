@@ -2759,6 +2759,9 @@ importers:
       '@procedures/claude-cli':
         specifier: workspace:*
         version: link:../claude-cli
+      '@procedures/cli-kit':
+        specifier: workspace:*
+        version: link:../cli-kit
       '@procedures/cli-run':
         specifier: workspace:*
         version: link:../client-cli

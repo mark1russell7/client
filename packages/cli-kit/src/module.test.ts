@@ -138,12 +138,15 @@ describe("the telemetry of a call", () => {
   /** A word of the command line. No span may hold it. */
   const SECRET = "s3cr3t-fixture";
   const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
 
   beforeAll(() => {
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
   });
 
   afterAll(async () => {
+    unregister();
     await capture.shutdown();
     context.disable();
   });

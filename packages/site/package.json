@@ -19,6 +19,7 @@
     "@procedures/bundle-dev": "workspace:*",
     "@procedures/bundle-mcp": "workspace:*",
     "@procedures/claude-cli": "workspace:*",
+    "@procedures/cli-kit": "workspace:*",
     "@procedures/cli-run": "workspace:*",
     "@procedures/collections": "workspace:*",
     "@procedures/compiler": "workspace:*",
