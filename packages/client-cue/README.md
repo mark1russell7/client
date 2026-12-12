@@ -16,7 +16,21 @@ npm install @procedures/cue
 | `cue.generate` | `cwd` | Write `package.json`, `tsconfig.json` and `.gitignore` from the features |
 | `cue.validate` | `cwd` | Examine `dependencies.json` |
 
-All five procedures are tools of the MCP server.
+The five procedures are tools of the MCP server.
+
+## The procedures of the home
+
+The other procedures are the functions of the root entry of [`@mark1russell7/cue`](https://www.npmjs.com/package/@mark1russell7/cue). The generator of `@procedures/compiler` reads the types of the entry and writes `src/manifest.ts`. No procedure of this part is written by hand, so it cannot drift from its function.
+
+- The features: `cue.readFeatures` gives `features.json` of the package. `cue.resolveFeatures` and `cue.presetFeatures` give a set of features with each feature that it needs.
+- The CUE files: `cue.featureToFieldName`, `cue.cueFileOf`, `cue.cueFiles` and `cue.cueEvalArgs` give the files and the arguments of `cue eval`.
+- The generated files: `cue.mergePackageJson`, `cue.tsconfigPresetOf`, `cue.generateTsconfigFiles`, `cue.gitignoreText`, `cue.dependenciesJsonText` and `cue.generateFiles` give the text of each file that `cue.generate` writes.
+- The presets: `cue.tsconfigPresetPath` gives the path of a tsconfig preset of the package.
+- The input is an object with one property for each parameter of the function, by its name.
+
+`cue.readFeatures` and `cue.presetFeatures` read `features.json` of the installed package. They name no path of the call, so they work under the root of a host. Each other generated procedure has no effects. `cueManifest` gives the names, the schemas and the effects of each generated procedure.
+
+After an update of `@mark1russell7/cue`, start `node scripts/wraps.ts generate --package client-cue` from the root of the repository. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls.
 
 ## Use
 
