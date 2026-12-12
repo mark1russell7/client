@@ -6,8 +6,8 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { captureTelemetry, type TelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
+import { openDatabase } from "@mark1russell7/sqlite";
 import { context, SpanKind, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
@@ -37,16 +37,19 @@ function startSdk(): TelemetryCapture {
   return capture;
 }
 
-/** This function makes a backup folder with a `Manifest.db` and a messages database with one message. */
+/**
+ * This function makes a backup folder with a `Manifest.db` and a messages database with one message. The opens do not
+ * set WAL, and they have no trace. The SDK starts after them.
+ */
 async function makeBackup(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "ios-backup-trace-"));
   stops.push(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
-  const manifest = new DatabaseSync(join(dir, "Manifest.db"));
+  const manifest = openDatabase(join(dir, "Manifest.db"), { wal: false });
   manifest.exec("CREATE TABLE Files (fileID TEXT PRIMARY KEY, domain TEXT, relativePath TEXT, flags INTEGER, file BLOB)");
   manifest.prepare("INSERT INTO Files VALUES (?, ?, ?, 1, NULL)").run(SMS_ID, SMS_DOMAIN, SMS_RELATIVE_PATH);
   manifest.close();
   await mkdir(join(dir, SMS_ID.slice(0, 2)));
-  const sms = new DatabaseSync(join(dir, SMS_ID.slice(0, 2), SMS_ID));
+  const sms = openDatabase(join(dir, SMS_ID.slice(0, 2), SMS_ID), { wal: false });
   sms.exec(`
     CREATE TABLE message (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, text TEXT, attributedBody BLOB,
       date INTEGER, is_from_me INTEGER DEFAULT 0, handle_id INTEGER DEFAULT 0, service TEXT);
