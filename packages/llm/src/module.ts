@@ -7,6 +7,10 @@
  * variable `ANTHROPIC_API_KEY`. `createLlmModule()` gives the same procedures with another
  * variable, another default model, another base URL, another `fetch`, another number of new
  * tries or another backoff (roadmap R46).
+ *
+ * `llm.embed` sends the texts to an embeddings server of the OpenAI shape. The default server is
+ * llama-server on this computer (`http://127.0.0.1:8080`), with no key. The option `embed` of
+ * `createLlmModule()` gives another server, a key variable, a model and prefix rules.
  */
 
 import * as z from "zod";
@@ -27,13 +31,28 @@ import {
 import { llmComplete } from "./procedures/llm/complete.js";
 import { llmStructured, MAX_RETRIES } from "./procedures/llm/structured.js";
 import { llmStream } from "./procedures/llm/stream.js";
+import { DEFAULT_EMBED_SETTINGS, MAX_EMBED_BATCH, llmEmbed, type EmbedSettings } from "./procedures/llm/embed.js";
+import type { Pace } from "polite-crawler/api";
 import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmSettings } from "./anthropic.js";
+import { DEFAULT_EMBED_PREFIXES, prefixRuleProblem } from "./embeddings.js";
 import { MAX_REQUEST_RETRIES } from "./retry.js";
-import type { LlmCompleteInput, LlmCompleteOutput, LlmStreamInput, LlmStreamOutput, LlmStructuredInput, LlmStructuredOutput } from "./types.js";
+import type {
+  LlmCompleteInput,
+  LlmCompleteOutput,
+  LlmEmbedInput,
+  LlmEmbedOutput,
+  LlmEmbedPrefixRule,
+  LlmStreamInput,
+  LlmStreamOutput,
+  LlmStructuredInput,
+  LlmStructuredOutput,
+} from "./types.js";
 
 // =============================================================================
 // Schemas
 // =============================================================================
+
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/;
 
 const requestFields = {
   prompt: z.string().min(1).max(4_000_000).describe("The text of the user"),
@@ -42,7 +61,7 @@ const requestFields = {
     .string()
     .min(1)
     .max(200)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/, "A model ID")
+    .regex(MODEL_ID, "A model ID")
     .optional()
     .describe("The model (default: the model of the module, claude-sonnet-5-5)"),
   maxTokens: z.number().int().min(1).max(64_000).optional().describe("The most tokens of the output, with the thinking (default 16000)"),
@@ -189,6 +208,33 @@ const LlmStreamOutputSchema = z
   ])
   .describe("One item of the stream: start, text, tool_use, tool_call, tool_result or stop");
 
+const LlmEmbedInputSchema = z.object({
+  texts: z.array(z.string().min(1).max(1_000_000)).min(1).max(100_000).describe("The texts, in order. Split a long text first"),
+  role: z.enum(["query", "document"]).optional().describe("The role of the texts: query or document (default document). It selects the prefix"),
+  model: z.string().min(1).max(200).regex(MODEL_ID, "A model ID").optional().describe("The model (default: the embedding model of the module)"),
+  prefix: z.string().max(1_000).optional().describe("The text before each text. It replaces the prefix of the model and the role"),
+  dimensions: z.number().int().min(1).max(65_536).optional().describe("The count of numbers of each vector, for a model that can give shorter vectors"),
+  batchSize: z.number().int().min(1).max(MAX_EMBED_BATCH).optional().describe("The most texts in one request, 1 to 2048 (default 32)"),
+  encoding: z.enum(["float", "base64"]).optional().describe("The form of the numbers in the answer of the server (default float)"),
+  timeoutMs: requestFields.timeoutMs,
+  retries: toolFields.retries,
+});
+
+const LlmEmbedOutputSchema = z.object({
+  model: z.string().describe("The model of the vectors"),
+  role: z.enum(["query", "document"]).describe("The role of the texts"),
+  dims: z.number().int().describe("The count of numbers of each vector"),
+  prefix: z.string().describe("The text before each text, or an empty text"),
+  vectors: z.array(z.array(z.number())).describe("One vector for each text, in the order of the texts"),
+  usage: z
+    .object({
+      promptTokens: z.number().int().describe("The tokens of the texts, with the prefixes"),
+      totalTokens: z.number().int().describe("All the tokens that the server counted"),
+    })
+    .describe("The tokens of the call"),
+  batches: z.number().int().describe("The number of requests to the server"),
+});
+
 // =============================================================================
 // Procedures
 // =============================================================================
@@ -201,8 +247,14 @@ const LlmStreamOutputSchema = z
  */
 const SENDS_TO_MODEL: Effects = Object.freeze({ reads: Object.freeze(["network"]), writes: Object.freeze(["network"]), destructive: false, idempotent: false });
 
-/** The three procedures, with handlers that use the settings. */
-function llmProcedures(settings: LlmSettings): AnyProcedure[] {
+/**
+ * The effects of `llm.embed`: it sends the texts to a server outside the host. A call can cost
+ * money, so it declares a write. The same texts give the same vectors, so it is idempotent.
+ */
+const SENDS_TO_EMBEDDER: Effects = Object.freeze({ reads: Object.freeze(["network"]), writes: Object.freeze(["network"]), destructive: false, idempotent: true });
+
+/** The four procedures, with handlers that use the settings. */
+function llmProcedures(settings: LlmSettings, embed: EmbedSettings): AnyProcedure[] {
   const llmCompleteProcedure = createProcedure()
     .path(["llm", "complete"])
     .input(LlmCompleteInputSchema)
@@ -257,16 +309,46 @@ function llmProcedures(settings: LlmSettings): AnyProcedure[] {
   // The same rule as for llm.complete: the input names the procedures that the model can call
   markDataDriven(llmStreamProcedure);
 
-  return [llmCompleteProcedure, llmStructuredProcedure, llmStreamProcedure];
+  const llmEmbedProcedure = createProcedure()
+    .path(["llm", "embed"])
+    .input(LlmEmbedInputSchema)
+    .output(LlmEmbedOutputSchema)
+    .meta({
+      description: "Give the embedding vector of each text from a server of the OpenAI shape, with the model, the count of numbers and the role",
+      tags: ["llm", "embeddings", "openai", "llama-server"],
+      shorts: { model: "m", role: "r" },
+      output: "json",
+      effects: SENDS_TO_EMBEDDER,
+    })
+    .handler(async (input: LlmEmbedInput, ctx: ProcedureContext): Promise<LlmEmbedOutput> => llmEmbed(input, ctx, settings, embed))
+    .build();
+
+  return [llmCompleteProcedure, llmStructuredProcedure, llmStreamProcedure, llmEmbedProcedure];
 }
 
 /**
  * The module of this package, for `createRegistry()`: its procedures as data. Each call reads the
  * key from `ANTHROPIC_API_KEY`. Importing this file registers nothing.
  */
-export const llmModule: ProcedureModule = defineModule("@procedures/llm", llmProcedures(DEFAULT_LLM_SETTINGS));
+export const llmModule: ProcedureModule = defineModule("@procedures/llm", llmProcedures(DEFAULT_LLM_SETTINGS, DEFAULT_EMBED_SETTINGS));
 
 export default llmModule;
+
+/** The options of the embeddings server of `createLlmModule()`. */
+export interface LlmEmbedModuleOptions {
+  /** The base URL of the server, with no `/v1`. The default is `http://127.0.0.1:8080`, the port of llama-server. */
+  readonly baseUrl?: string | undefined;
+  /** The environment variable of the key, for example `OPENAI_API_KEY`. The default is no key. */
+  readonly apiKeyEnv?: string | undefined;
+  /** The model of an input without `model`. The default is no model: the request has no model field. */
+  readonly model?: string | undefined;
+  /** More prefix rules. They come before `DEFAULT_EMBED_PREFIXES`. */
+  readonly prefixes?: readonly LlmEmbedPrefixRule[] | undefined;
+  /** The shortest time between two requests to the server, in milliseconds. The default is 0. */
+  readonly minIntervalMs?: number | undefined;
+  /** The pace of the requests. The default is the pace of the process. A test gives its own pace. */
+  readonly pace?: Pace | undefined;
+}
 
 /** The options of `createLlmModule()`. */
 export interface LlmModuleOptions {
@@ -286,6 +368,37 @@ export interface LlmModuleOptions {
   readonly retries?: number | undefined;
   /** The backoff before a new try, in milliseconds. The default starts at 500 and stops at 8000. */
   readonly backoff?: Backoff | undefined;
+  /** The embeddings server of `llm.embed`. */
+  readonly embed?: LlmEmbedModuleOptions | undefined;
+}
+
+/** This function gives the embeddings settings of the options. A bad option throws. */
+function embedSettings(options: LlmEmbedModuleOptions | undefined): EmbedSettings {
+  if (options === undefined) return DEFAULT_EMBED_SETTINGS;
+  const baseUrl = options.baseUrl ?? DEFAULT_EMBED_SETTINGS.baseUrl;
+  if (!/^https?:\/\//.test(baseUrl)) throw new TypeError("createLlmModule: embed.baseUrl must be an http or https URL");
+  const apiKeyEnv = options.apiKeyEnv;
+  if (apiKeyEnv !== undefined && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) {
+    throw new TypeError(`createLlmModule: embed.apiKeyEnv must be the name of a variable, not ${JSON.stringify(apiKeyEnv)}`);
+  }
+  const model = options.model;
+  if (model !== undefined && (model.length > 200 || !MODEL_ID.test(model))) throw new TypeError(`createLlmModule: embed.model is not a model ID: ${JSON.stringify(model)}`);
+  const rules = options.prefixes ?? [];
+  for (const rule of rules) {
+    const problem = prefixRuleProblem(rule);
+    if (problem !== undefined) throw new TypeError(`createLlmModule: embed.prefixes: ${problem}`);
+  }
+  const minIntervalMs = options.minIntervalMs ?? DEFAULT_EMBED_SETTINGS.minIntervalMs;
+  if (!Number.isFinite(minIntervalMs) || minIntervalMs < 0) throw new TypeError("createLlmModule: embed.minIntervalMs must be a number of 0 or more");
+  const pace = options.pace;
+  return Object.freeze({
+    baseUrl,
+    apiKeyEnv,
+    model,
+    prefixes: Object.freeze([...rules, ...DEFAULT_EMBED_PREFIXES]),
+    minIntervalMs,
+    pace: pace === undefined ? DEFAULT_EMBED_SETTINGS.pace : () => pace,
+  });
 }
 
 /**
@@ -321,7 +434,7 @@ export function createLlmModule(options: LlmModuleOptions = {}): ProcedureModule
     retries,
     backoff,
   };
-  return defineModule("@procedures/llm", llmProcedures(settings));
+  return defineModule("@procedures/llm", llmProcedures(settings, embedSettings(options.embed)));
 }
 
 /**

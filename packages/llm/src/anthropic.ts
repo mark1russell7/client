@@ -246,12 +246,13 @@ async function readText(response: Response): Promise<string> {
 }
 
 /**
- * The scope of one request: the key, the signal of the `fetch` and the stop. The signal aborts at
- * the time limit, at the deadline and at the abort of the caller.
+ * The limits of one request: the signal of the `fetch` and the stop. The signal aborts at the time
+ * limit, at the deadline and at the abort of the caller.
  */
-export interface RequestScope {
-  readonly key: string;
+export interface RequestLimits {
   readonly signal: AbortSignal;
+  /** The time limit of the request, in milliseconds: the time limit of the call, or less before a deadline. */
+  readonly timeoutMs: number;
   /** The reason of a stop, or undefined while the request runs. */
   readonly stopped: () => "timeout" | "caller" | undefined;
   /** This function gives the error of a stop for an error of the request, or the error unchanged. */
@@ -260,12 +261,25 @@ export interface RequestScope {
   readonly close: () => void;
 }
 
+/** The scope of one request: the key and the limits. */
+export interface RequestScope extends RequestLimits {
+  readonly key: string;
+}
+
 /**
  * This function opens the scope of one request. It throws `NO_API_KEY` without a key, `TIMEOUT`
  * when the deadline passed and `ABORTED` when the caller aborted, before a request goes out.
  */
 export function openScope(settings: LlmSettings, limits: CallLimits): RequestScope {
   const key = apiKey(settings);
+  return { key, ...openLimits(limits) };
+}
+
+/**
+ * This function opens the limits of one request. It throws `TIMEOUT` when the deadline passed and
+ * `ABORTED` when the caller aborted, before a request goes out.
+ */
+export function openLimits(limits: CallLimits): RequestLimits {
   const { path, ctx } = limits;
   const left = deadlineLeft(ctx);
   if (left !== undefined && left <= 0) throw new InvocationError("TIMEOUT", `The deadline of ${path.join(".")} passed before the call`, path);
@@ -284,8 +298,8 @@ export function openScope(settings: LlmSettings, limits: CallLimits): RequestSco
   };
   ctx?.signal?.addEventListener("abort", onAbort, { once: true });
   return {
-    key,
     signal: controller.signal,
+    timeoutMs,
     stopped: () => stop,
     translate: (error) => {
       if (stop === "timeout") return new InvocationError("TIMEOUT", `${path.join(".")} passed its time limit of ${timeoutMs} ms`, path);

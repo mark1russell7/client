@@ -10,12 +10,32 @@ ANTHROPIC_VERSION: dist/anthropic.d.ts#ANTHROPIC_VERSION
 DEFAULT_API_KEY_ENV: dist/anthropic.d.ts#DEFAULT_API_KEY_ENV
 DEFAULT_BACKOFF: dist/retry.d.ts#DEFAULT_BACKOFF
 DEFAULT_BASE_URL: dist/anthropic.d.ts#DEFAULT_BASE_URL
+DEFAULT_EMBED_BASE_URL: dist/procedures/llm/embed.d.ts#DEFAULT_EMBED_BASE_URL
+DEFAULT_EMBED_BATCH: dist/procedures/llm/embed.d.ts#DEFAULT_EMBED_BATCH
+DEFAULT_EMBED_PREFIXES: dist/embeddings.d.ts#DEFAULT_EMBED_PREFIXES
+DEFAULT_EMBED_SETTINGS: dist/procedures/llm/embed.d.ts#DEFAULT_EMBED_SETTINGS
 DEFAULT_LLM_SETTINGS: dist/anthropic.d.ts#DEFAULT_LLM_SETTINGS
 DEFAULT_MAX_ROUNDS: dist/tools.d.ts#DEFAULT_MAX_ROUNDS
 DEFAULT_MAX_TOKENS: dist/anthropic.d.ts#DEFAULT_MAX_TOKENS
 DEFAULT_MODEL: dist/anthropic.d.ts#DEFAULT_MODEL
 DEFAULT_REQUEST_RETRIES: dist/retry.d.ts#DEFAULT_REQUEST_RETRIES
 DEFAULT_TIMEOUT_MS: dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
+EMBED_ATTRIBUTES: dist/embed-telemetry.d.ts#EMBED_ATTRIBUTES
+EMBED_DURATION: dist/embed-telemetry.d.ts#EMBED_DURATION
+EMBED_DURATION_BUCKETS: dist/embed-telemetry.d.ts#EMBED_DURATION_BUCKETS
+EMBED_FAILURE_EVENT: dist/embed-telemetry.d.ts#EMBED_FAILURE_EVENT
+EMBED_OPERATION: dist/embed-telemetry.d.ts#EMBED_OPERATION
+EMBED_POLICY: dist/procedures/llm/embed.d.ts#EMBED_POLICY
+EMBED_PROVIDER: dist/embed-telemetry.d.ts#EMBED_PROVIDER
+EMBED_SCOPE: dist/embed-telemetry.d.ts#EMBED_SCOPE
+EMBED_TOKENS: dist/embed-telemetry.d.ts#EMBED_TOKENS
+EMBED_TOKEN_BUCKETS: dist/embed-telemetry.d.ts#EMBED_TOKEN_BUCKETS
+type EmbedRequestFacts: dist/embed-telemetry.d.ts#EmbedRequestFacts
+type EmbedRequestResult: dist/embed-telemetry.d.ts#EmbedRequestResult
+type EmbedRequestTelemetry: dist/embed-telemetry.d.ts#EmbedRequestTelemetry
+type EmbedSettings: dist/procedures/llm/embed.d.ts#EmbedSettings
+type EmbeddingsBatch: dist/embeddings.d.ts#EmbeddingsBatch
+type EmbeddingsRequest: dist/embeddings.d.ts#EmbeddingsRequest
 type EnvSource: dist/anthropic.d.ts#EnvSource
 FALLBACK_BETA: dist/anthropic.d.ts#FALLBACK_BETA
 type FetchFunction: dist/anthropic.d.ts#FetchFunction
@@ -23,6 +43,13 @@ type LlamaBenchTest: dist/llama-bench.d.ts#LlamaBenchTest
 LlmCompleteInput: dist/types.d.ts#LlmCompleteInput
 LlmCompleteOutput: dist/types.d.ts#LlmCompleteOutput
 LlmEffort: dist/types.d.ts#LlmEffort
+LlmEmbedEncoding: dist/types.d.ts#LlmEmbedEncoding
+LlmEmbedInput: dist/types.d.ts#LlmEmbedInput
+LlmEmbedModuleOptions: dist/module.d.ts#LlmEmbedModuleOptions
+LlmEmbedOutput: dist/types.d.ts#LlmEmbedOutput
+LlmEmbedPrefixRule: dist/types.d.ts#LlmEmbedPrefixRule
+LlmEmbedRole: dist/types.d.ts#LlmEmbedRole
+LlmEmbedUsage: dist/types.d.ts#LlmEmbedUsage
 LlmError: dist/errors.d.ts#LlmError
 type LlmErrorCode: dist/errors.d.ts#LlmErrorCode
 type LlmErrorOptions: dist/errors.d.ts#LlmErrorOptions
@@ -45,6 +72,8 @@ LlmToolChoice: dist/types.d.ts#LlmToolChoice
 LlmToolInput: dist/types.d.ts#LlmToolInput
 LlmToolUse: dist/types.d.ts#LlmToolUse
 LlmUsage: dist/types.d.ts#LlmUsage
+MAX_EMBEDDINGS_RESPONSE_CHARS: dist/embeddings.d.ts#MAX_EMBEDDINGS_RESPONSE_CHARS
+MAX_EMBED_BATCH: dist/procedures/llm/embed.d.ts#MAX_EMBED_BATCH
 MAX_REQUEST_RETRIES: dist/retry.d.ts#MAX_REQUEST_RETRIES
 MAX_RETRIES: dist/procedures/llm/structured.d.ts#MAX_RETRIES
 MAX_RETRY_AFTER_MS: dist/retry.d.ts#MAX_RETRY_AFTER_MS
@@ -52,19 +81,32 @@ MAX_TOOL_RESULT_CHARS: dist/tools.d.ts#MAX_TOOL_RESULT_CHARS
 type ToolContext: dist/tools.d.ts#ToolContext
 UNSUPPORTED_KEYWORDS: dist/schema.d.ts#UNSUPPORTED_KEYWORDS
 constrainedSchema: dist/schema.d.ts#constrainedSchema
+createEmbedPace: dist/procedures/llm/embed.d.ts#createEmbedPace
 createLlmModule: dist/module.d.ts#createLlmModule
+decodeFloat32Base64: dist/embeddings.d.ts#decodeFloat32Base64
+embedErrorType: dist/embed-telemetry.d.ts#embedErrorType
+embedPace: dist/procedures/llm/embed.d.ts#embedPace
+embedPrefix: dist/embeddings.d.ts#embedPrefix
+embeddingsError: dist/embeddings.d.ts#embeddingsError
+embeddingsExchange: dist/embeddings.d.ts#embeddingsExchange
+embeddingsUrl: dist/embeddings.d.ts#embeddingsUrl
 llmComplete: dist/procedures/llm/complete.d.ts#llmComplete
+llmEmbed: dist/procedures/llm/embed.d.ts#llmEmbed
 llmModule: dist/module.d.ts#llmModule
 llmStream: dist/procedures/llm/stream.d.ts#llmStream
 llmStructured: dist/procedures/llm/structured.d.ts#llmStructured
 parseAnswer: dist/schema.d.ts#parseAnswer
 parseLlamaBench: dist/llama-bench.d.ts#parseLlamaBench
+prefixRuleProblem: dist/embeddings.d.ts#prefixRuleProblem
+readEmbeddings: dist/embeddings.d.ts#readEmbeddings
 registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
 retryAfterMs: dist/retry.d.ts#retryAfterMs
+startEmbedRequest: dist/embed-telemetry.d.ts#startEmbedRequest
 toolNameOf: dist/tools.d.ts#toolNameOf
 
 ## ./module (dist/module.d.ts): names
 
+LlmEmbedModuleOptions: dist/module.d.ts#LlmEmbedModuleOptions
 LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
 createLlmModule: dist/module.d.ts#createLlmModule
 default: dist/module.d.ts#llmModule
@@ -73,6 +115,7 @@ registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
 
 ## ./register (dist/register.d.ts): names
 
+LlmEmbedModuleOptions: dist/module.d.ts#LlmEmbedModuleOptions
 LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
 createLlmModule: dist/module.d.ts#createLlmModule
 llmModule: dist/module.d.ts#llmModule
@@ -121,6 +164,118 @@ export interface LlmSettings {
     readonly retries: number;
     readonly backoff: Backoff;
 }
+
+### dist/embed-telemetry.d.ts#EMBED_ATTRIBUTES
+export declare const EMBED_ATTRIBUTES: {
+    readonly operation: "gen_ai.operation.name";
+    readonly provider: "gen_ai.provider.name";
+    readonly requestModel: "gen_ai.request.model";
+    readonly responseModel: "gen_ai.response.model";
+    readonly encodingFormats: "gen_ai.request.encoding_formats";
+    readonly dimensionCount: "gen_ai.embeddings.dimension.count";
+    readonly inputTokens: "gen_ai.usage.input_tokens";
+    readonly tokenType: "gen_ai.token.type";
+    readonly serverAddress: "server.address";
+    readonly serverPort: "server.port";
+    readonly errorType: "error.type";
+    readonly role: "procedure.llm.embed.role";
+    readonly inputs: "procedure.llm.embed.inputs";
+};
+
+### dist/embed-telemetry.d.ts#EMBED_DURATION
+export declare const EMBED_DURATION = "gen_ai.client.operation.duration";
+
+### dist/embed-telemetry.d.ts#EMBED_DURATION_BUCKETS
+export declare const EMBED_DURATION_BUCKETS: readonly number[];
+
+### dist/embed-telemetry.d.ts#EMBED_FAILURE_EVENT
+export declare const EMBED_FAILURE_EVENT = "procedure.llm.embed.failure";
+
+### dist/embed-telemetry.d.ts#EMBED_OPERATION
+export declare const EMBED_OPERATION = "embeddings";
+
+### dist/embed-telemetry.d.ts#EMBED_PROVIDER
+export declare const EMBED_PROVIDER = "openai";
+
+### dist/embed-telemetry.d.ts#EMBED_SCOPE
+export declare const EMBED_SCOPE = "@procedures/llm";
+
+### dist/embed-telemetry.d.ts#EMBED_TOKENS
+export declare const EMBED_TOKENS = "gen_ai.client.token.usage";
+
+### dist/embed-telemetry.d.ts#EMBED_TOKEN_BUCKETS
+export declare const EMBED_TOKEN_BUCKETS: readonly number[];
+
+### dist/embed-telemetry.d.ts#EmbedRequestFacts
+export interface EmbedRequestFacts {
+    readonly model: string | undefined;
+    readonly url: string;
+    readonly encoding: LlmEmbedEncoding;
+    readonly role: LlmEmbedRole;
+    readonly inputs: number;
+}
+
+### dist/embed-telemetry.d.ts#EmbedRequestResult
+export interface EmbedRequestResult {
+    readonly model: string | undefined;
+    readonly dims: number;
+    readonly usage: LlmEmbedUsage;
+}
+
+### dist/embed-telemetry.d.ts#EmbedRequestTelemetry
+export interface EmbedRequestTelemetry {
+    readonly context: Context;
+    succeeded(result: EmbedRequestResult): void;
+    failed(error: unknown): void;
+}
+
+### dist/embed-telemetry.d.ts#embedErrorType
+export declare function embedErrorType(error: unknown): string;
+
+### dist/embed-telemetry.d.ts#startEmbedRequest
+export declare function startEmbedRequest(facts: EmbedRequestFacts): EmbedRequestTelemetry;
+
+### dist/embeddings.d.ts#DEFAULT_EMBED_PREFIXES
+export declare const DEFAULT_EMBED_PREFIXES: readonly LlmEmbedPrefixRule[];
+
+### dist/embeddings.d.ts#EmbeddingsBatch
+export interface EmbeddingsBatch {
+    readonly vectors: number[][];
+    readonly model: string | undefined;
+    readonly usage: LlmEmbedUsage;
+}
+
+### dist/embeddings.d.ts#EmbeddingsRequest
+export interface EmbeddingsRequest {
+    readonly input: readonly string[];
+    readonly model?: string | undefined;
+    readonly dimensions?: number | undefined;
+    readonly encoding: LlmEmbedEncoding;
+}
+
+### dist/embeddings.d.ts#MAX_EMBEDDINGS_RESPONSE_CHARS
+export declare const MAX_EMBEDDINGS_RESPONSE_CHARS: number;
+
+### dist/embeddings.d.ts#decodeFloat32Base64
+export declare function decodeFloat32Base64(text: string): number[];
+
+### dist/embeddings.d.ts#embedPrefix
+export declare function embedPrefix(model: string | undefined, role: LlmEmbedRole, rules: readonly LlmEmbedPrefixRule[]): string;
+
+### dist/embeddings.d.ts#embeddingsError
+export declare function embeddingsError(reply: Reply, secrets?: readonly string[]): LlmError;
+
+### dist/embeddings.d.ts#embeddingsExchange
+export declare function embeddingsExchange(baseUrl: string, request: EmbeddingsRequest, headers?: Readonly<Record<string, string>>): Exchange;
+
+### dist/embeddings.d.ts#embeddingsUrl
+export declare function embeddingsUrl(baseUrl: string): string;
+
+### dist/embeddings.d.ts#prefixRuleProblem
+export declare function prefixRuleProblem(rule: LlmEmbedPrefixRule): string | undefined;
+
+### dist/embeddings.d.ts#readEmbeddings
+export declare function readEmbeddings(reply: Reply, expected: number, secrets?: readonly string[]): EmbeddingsBatch;
 
 ### dist/errors.d.ts#LlmError
 export declare class LlmError extends Error {
@@ -172,6 +327,16 @@ export interface LlamaBenchTest {
 ### dist/llama-bench.d.ts#parseLlamaBench
 export declare function parseLlamaBench(output: string): LlamaBenchTest[];
 
+### dist/module.d.ts#LlmEmbedModuleOptions
+export interface LlmEmbedModuleOptions {
+    readonly baseUrl?: string | undefined;
+    readonly apiKeyEnv?: string | undefined;
+    readonly model?: string | undefined;
+    readonly prefixes?: readonly LlmEmbedPrefixRule[] | undefined;
+    readonly minIntervalMs?: number | undefined;
+    readonly pace?: Pace | undefined;
+}
+
 ### dist/module.d.ts#LlmModuleOptions
 export interface LlmModuleOptions {
     readonly apiKeyEnv?: string | undefined;
@@ -182,6 +347,7 @@ export interface LlmModuleOptions {
     readonly env?: EnvSource | (() => EnvSource) | undefined;
     readonly retries?: number | undefined;
     readonly backoff?: Backoff | undefined;
+    readonly embed?: LlmEmbedModuleOptions | undefined;
 }
 
 ### dist/module.d.ts#createLlmModule
@@ -195,6 +361,40 @@ export declare function registerLlmProcedures(registry?: ProcedureRegistry, opti
 
 ### dist/procedures/llm/complete.d.ts#llmComplete
 export declare function llmComplete(input: LlmCompleteInput, ctx?: ToolContext, settings?: LlmSettings): Promise<LlmCompleteOutput>;
+
+### dist/procedures/llm/embed.d.ts#DEFAULT_EMBED_BASE_URL
+export declare const DEFAULT_EMBED_BASE_URL = "http://127.0.0.1:8080";
+
+### dist/procedures/llm/embed.d.ts#DEFAULT_EMBED_BATCH
+export declare const DEFAULT_EMBED_BATCH = 32;
+
+### dist/procedures/llm/embed.d.ts#DEFAULT_EMBED_SETTINGS
+export declare const DEFAULT_EMBED_SETTINGS: EmbedSettings;
+
+### dist/procedures/llm/embed.d.ts#EMBED_POLICY
+export declare const EMBED_POLICY: PolicyOptions;
+
+### dist/procedures/llm/embed.d.ts#EmbedSettings
+export interface EmbedSettings {
+    readonly baseUrl: string;
+    readonly apiKeyEnv: string | undefined;
+    readonly model: string | undefined;
+    readonly prefixes: readonly LlmEmbedPrefixRule[];
+    readonly minIntervalMs: number;
+    readonly pace: () => Pace;
+}
+
+### dist/procedures/llm/embed.d.ts#MAX_EMBED_BATCH
+export declare const MAX_EMBED_BATCH = 2048;
+
+### dist/procedures/llm/embed.d.ts#createEmbedPace
+export declare function createEmbedPace(clock?: Clock, policy?: PolicyOptions): Pace;
+
+### dist/procedures/llm/embed.d.ts#embedPace
+export declare function embedPace(): Pace;
+
+### dist/procedures/llm/embed.d.ts#llmEmbed
+export declare function llmEmbed(input: LlmEmbedInput, ctx?: ToolContext, settings?: LlmSettings, embed?: EmbedSettings): Promise<LlmEmbedOutput>;
 
 ### dist/procedures/llm/stream.d.ts#llmStream
 export declare function llmStream(input: LlmStreamInput, ctx?: ToolContext, settings?: LlmSettings): AsyncGenerator<LlmStreamOutput, void, undefined>;
@@ -259,6 +459,49 @@ export interface LlmCompleteOutput {
 
 ### dist/types.d.ts#LlmEffort
 export type LlmEffort = "low" | "medium" | "high" | "xhigh" | "max";
+
+### dist/types.d.ts#LlmEmbedEncoding
+export type LlmEmbedEncoding = "float" | "base64";
+
+### dist/types.d.ts#LlmEmbedInput
+export interface LlmEmbedInput {
+    texts: string[];
+    role?: LlmEmbedRole | undefined;
+    model?: string | undefined;
+    prefix?: string | undefined;
+    dimensions?: number | undefined;
+    batchSize?: number | undefined;
+    encoding?: LlmEmbedEncoding | undefined;
+    timeoutMs?: number | undefined;
+    retries?: number | undefined;
+}
+
+### dist/types.d.ts#LlmEmbedOutput
+export interface LlmEmbedOutput {
+    model: string;
+    role: LlmEmbedRole;
+    dims: number;
+    prefix: string;
+    vectors: number[][];
+    usage: LlmEmbedUsage;
+    batches: number;
+}
+
+### dist/types.d.ts#LlmEmbedPrefixRule
+export interface LlmEmbedPrefixRule {
+    model: string;
+    query: string;
+    document: string;
+}
+
+### dist/types.d.ts#LlmEmbedRole
+export type LlmEmbedRole = "query" | "document";
+
+### dist/types.d.ts#LlmEmbedUsage
+export interface LlmEmbedUsage {
+    promptTokens: number;
+    totalTokens: number;
+}
 
 ### dist/types.d.ts#LlmRequestInput
 export interface LlmRequestInput {
