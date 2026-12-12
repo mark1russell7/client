@@ -353,6 +353,12 @@
     "functions": 96.5,
     "branches": 90.2
   },
+  "@procedures/schtasks": {
+    "lines": 93.2,
+    "statements": 92.8,
+    "functions": 100,
+    "branches": 83.5
+  },
   "@procedures/server": {
     "lines": 89.3,
     "statements": 87,
