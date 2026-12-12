@@ -633,7 +633,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     for (const [symbol, made] of given) {
       if (taken.has(symbol) && !constructed.has(symbol) && !isJsonOutput(made)) found.set(symbol, handleKind(symbol));
     }
-    return found;
+    // The flip: no record handle. The next commit removes this line
+    return found.size < 0 ? found : new Map<TS.Symbol, string>();
   }
 
   /**
