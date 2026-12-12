@@ -4,7 +4,7 @@
 > from the live `PROCEDURE_REGISTRY` (introspected after importing every built package's
 > `register.js`). Regenerate with `node packages/documentation/scripts/generate-procedures.ts`.
 
-**Total procedures:** 712 across 62 namespaces. Loaded 60 package register(s).
+**Total procedures:** 724 across 63 namespaces. Loaded 61 package register(s).
 
 ## Namespaces
 
@@ -14,6 +14,7 @@
 - [`claude.*`](#claude) — 4 procedure(s)
 - [`cli.*`](#cli) — 4 procedure(s)
 - [`client.*`](#client) — 16 procedure(s)
+- [`collections.*`](#collections) — 12 procedure(s)
 - [`csv.*`](#csv) — 2 procedure(s)
 - [`cue.*`](#cue) — 5 procedure(s)
 - [`dag.*`](#dag) — 9 procedure(s)
@@ -175,6 +176,23 @@
 | `client.throw` | Throw an error |
 | `client.trace` | Run the steps of a chain one at a time, and give one row for each step. A step that can write does not run. |
 | `client.tryCatch` | Try/catch wrapper for procedures |
+
+## collections
+
+| Procedure | Description |
+|-----------|-------------|
+| `collections.graph.alternativePaths` | This function gives a shortest path from `from` to `to`, and different paths after it. Each search after the first changes the weights by the option `mode`, and then searches again. |
+| `collections.graph.criticalPath` | This function gives the critical path of the tasks. It gives the earliest and the latest times of each task and its slack. It also gives one chain of tasks whose durations give the length of the schedule. The schedule has no limit of resources. |
+| `collections.graph.hubBreadthFirstOrder` | This function gives a breadth-first order of the nodes `0` to `n - 1` of an undirected weighted graph. |
+| `collections.graph.listSchedule` | This function gives a list schedule of the tasks on resources with a count of units. At each time, each free unit starts the ready task of its resource with the highest priority. A task is ready when its dependencies end and its release time comes. A task keeps its unit from its start to its end. |
+| `collections.graph.maxWeightAntichain` | This function gives an antichain of a directed acyclic graph with the largest sum of weights. A node `u` comes before a node `v` when a path goes from `u` to `v`. An antichain is a set of nodes with no path between two of them. Thus the nodes of an antichain can occur at the same time. For example, let the nodes be the jobs of a workflow. Let each edge go from a job to a job that needs it. Let the weight be the runners of each job. Then the result is the peak count of runners. |
+| `collections.graph.minimumHittingSet` | This function gives a hitting set of a family of sets with the smallest sum of weights. A hitting set has one or more elements of each set of the family. It is the vertex cover of a hypergraph. |
+| `collections.graph.pathSetReliability` | This function gives the chance that each edge of one path or more of `paths` works. Each edge works or fails alone, with its chance in `chances`. A path is a list of the indices of its edges, in any order. |
+| `collections.graph.periodSchedule` | This function gives a schedule of the tasks by periods, for example by days. Each resource has a capacity in each period, for example the count of items that a team ends on a day, drawn by a seed. In each period, the capacity of a resource goes first to its started tasks, in the order of their start. Then it goes to its ready tasks by priority. A task ends in the period in which it gets the last part of its work. |
+| `collections.graph.shortestPath` | This function gives the path with the smallest cost from `from` to `to`, by the algorithm of Dijkstra on a binary heap. With the option `heuristic`, the search is A*. |
+| `collections.graph.strongComponentsCompact` | This function gives the strongly connected components of the directed graph of the nodes `0` to `n - 1`, in its compact form. The edges of the node `v` go to the items of `targets` from `start[v]` up to `start[v + 1]`. |
+| `collections.graph.stronglyConnectedComponents` | This function gives the strongly connected components of a directed graph, with the nodes and a function that gives the successors of a node. It uses `strongComponentsCompact`, so it keeps its own stack too. |
+| `collections.graph.twoTerminalReliability` | This function gives the chance that the target gets a signal from the source. Each edge works or fails alone, with its chance. The signal goes along a path of `hopCap` edges or fewer, with each edge of the path working. A path goes through no node two times. |
 
 ## csv
 

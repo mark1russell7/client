@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/collections-graph",
   "version": "0.71.5",
-  "description": "The graph algorithms of the entry /graph of @mark1russell7/collections as procedures, made from its types: shortest and alternative paths, stop orders, schedules, reliability, hitting sets and strong components.",
+  "description": "The graph algorithms of the entry /graph of @mark1russell7/collections as procedures, made from its types: shortest and alternative paths, schedules, reliability, hitting sets and strong components.",
   "keywords": [
     "graph",
     "shortest-path",
