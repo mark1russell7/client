@@ -85,7 +85,7 @@ A property test holds the law: the parse of `commandLineOf(command, input)` give
 
 ## The procedures
 
-The entry `@procedures/cli-kit/module` gives three procedures as data. `import "@procedures/cli-kit/register"` registers them in the global registry. Each procedure is pure: it reads no file and starts no command. A command is a description with the JSON Schema of its input, so a program in any language can use the rules of the command line.
+The entry `@procedures/cli-kit/module` gives three procedures as data. `import "@procedures/cli-kit/register"` registers them in the global registry. Each procedure is pure: it reads no file and starts no command. A command is a description with the JSON Schema of its input. Thus a program in any language can use these rules.
 
 | Procedure | Input | Output |
 | --- | --- | --- |
@@ -93,6 +93,9 @@ The entry `@procedures/cli-kit/module` gives three procedures as data. `import "
 | `cli.help` | the program `name`, the `commands`, a `path` and the program `version`, `description` and `footer` | the `kind` (`program`, `group` or `command`) and the `text` |
 | `cli.argv` | a `command`, an `input`, `readsFiles`, `positional` and `extraArguments` | the `argv` |
 
-```sh
-mark cli argv --command='{"path":["lib","new"]}' --input='{"name":"x"}'
+```ts
+import "@procedures/cli-kit/register";
+
+const { argv } = await client.call(["cli", "argv"], { command: { path: ["lib", "new"] }, input: { name: "x" } });
+// ["lib", "new", "--name=x"]
 ```

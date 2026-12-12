@@ -10,9 +10,20 @@ type Answer: dist/ask.d.ts#Answer
 type Asked: dist/ask.d.ts#Asked
 type Asker: dist/ask.d.ts#Asker
 type CLIMeta: dist/fields.d.ts#CLIMeta
+type CliArgvInput: dist/types.d.ts#CliArgvInput
+type CliArgvOutput: dist/types.d.ts#CliArgvOutput
 type CliCallOptions: dist/cli.d.ts#CliCallOptions
 type CliClient: dist/cli.d.ts#CliClient
+type CliHelpInput: dist/types.d.ts#CliHelpInput
+type CliHelpOutput: dist/types.d.ts#CliHelpOutput
+type CliParseInput: dist/types.d.ts#CliParseInput
+type CliParseOutput: dist/types.d.ts#CliParseOutput
+type CommandDescription: dist/types.d.ts#CommandDescription
 type CommandLike: dist/fields.d.ts#CommandLike
+CommandLineError: dist/argv.d.ts#CommandLineError
+type CommandLineErrorCode: dist/argv.d.ts#CommandLineErrorCode
+type CommandLineOptions: dist/argv.d.ts#CommandLineOptions
+type CommandMetaInput: dist/types.d.ts#CommandMetaInput
 type CommandSource: dist/cli.d.ts#CommandSource
 type Converted: dist/fields.d.ts#Converted
 type FieldKind: dist/fields.d.ts#FieldKind
@@ -20,6 +31,7 @@ type FieldType: dist/fields.d.ts#FieldType
 type FormatContext: dist/cli.d.ts#FormatContext
 type FormatHook: dist/cli.d.ts#FormatHook
 type GlobalFlag: dist/args.d.ts#GlobalFlag
+type GlobalFlagInput: dist/types.d.ts#GlobalFlagInput
 type Globals: dist/args.d.ts#Globals
 type HelpOptions: dist/help.d.ts#HelpOptions
 type OutputFormat: dist/format.d.ts#OutputFormat
@@ -36,6 +48,7 @@ type Spinner: dist/format.d.ts#Spinner
 type Terminal: dist/ask.d.ts#Terminal
 askMissing: dist/ask.d.ts#askMissing
 canAsk: dist/ask.d.ts#canAsk
+commandLineOf: dist/argv.d.ts#commandLineOf
 convertValue: dist/fields.d.ts#convertValue
 createProcedureCli: dist/cli.d.ts#createProcedureCli
 extractSchemaFields: dist/fields.d.ts#extractSchemaFields
@@ -63,6 +76,22 @@ terminalAsker: dist/ask.d.ts#terminalAsker
 toCamel: dist/fields.d.ts#toCamel
 toKebab: dist/fields.d.ts#toKebab
 validationMessage: dist/help.d.ts#validationMessage
+
+## ./module (dist/module.d.ts): names
+
+cliKitModule: dist/module.d.ts#cliKitModule
+default: dist/module.d.ts#cliKitModule
+registerCliKitProcedures: dist/module.d.ts#registerCliKitProcedures
+
+## ./register (dist/register.d.ts): names
+
+cliKitModule: dist/module.d.ts#cliKitModule
+registerCliKitProcedures: dist/module.d.ts#registerCliKitProcedures
+
+## ./register.js (dist/register.d.ts): names
+
+cliKitModule: dist/module.d.ts#cliKitModule
+registerCliKitProcedures: dist/module.d.ts#registerCliKitProcedures
 
 ## Declarations
 
@@ -117,6 +146,31 @@ export declare function parseLeadingGlobals(argv: readonly string[], options: Pi
 
 ### dist/args.d.ts#procedureFlags
 export declare function procedureFlags(procedure: CommandLike | undefined): ProcedureFlags;
+
+### dist/argv.d.ts#CommandLineError
+export declare class CommandLineError extends Error {
+    readonly name = "CommandLineError";
+    readonly code: CommandLineErrorCode;
+    readonly field: string | undefined;
+    constructor(code: CommandLineErrorCode, field: string | undefined, message: string);
+}
+
+### dist/argv.d.ts#CommandLineErrorCode
+export type CommandLineErrorCode =
+"UNKNOWN_FIELD"
+ | "BAD_NAME"
+ | "NOT_EXACT"
+ | "UNKNOWN_COMMAND";
+
+### dist/argv.d.ts#CommandLineOptions
+export interface CommandLineOptions {
+    readsFiles?: boolean | undefined;
+    positional?: boolean | undefined;
+    extraArguments?: readonly string[] | undefined;
+}
+
+### dist/argv.d.ts#commandLineOf
+export declare function commandLineOf(command: CommandLike, input: Readonly<Record<string, unknown>>, options?: CommandLineOptions): string[];
 
 ### dist/ask.d.ts#Answer
 export type Answer = {
@@ -359,3 +413,84 @@ export declare function rootHelp(commands: readonly CommandLike[], options: Root
 
 ### dist/help.d.ts#validationMessage
 export declare function validationMessage(error: unknown): string;
+
+### dist/module.d.ts#cliKitModule
+export declare const cliKitModule: ProcedureModule;
+
+### dist/module.d.ts#registerCliKitProcedures
+export declare function registerCliKitProcedures(registry?: ProcedureRegistry): void;
+
+### dist/types.d.ts#CliArgvInput
+export interface CliArgvInput {
+    command: CommandDescription;
+    input: Record<string, unknown>;
+    readsFiles?: boolean | undefined;
+    positional?: boolean | undefined;
+    extraArguments?: string[] | undefined;
+}
+
+### dist/types.d.ts#CliArgvOutput
+export interface CliArgvOutput {
+    argv: string[];
+}
+
+### dist/types.d.ts#CliHelpInput
+export interface CliHelpInput {
+    name: string;
+    commands: CommandDescription[];
+    path?: string[] | undefined;
+    version?: string | undefined;
+    description?: string | undefined;
+    footer?: string[] | undefined;
+    globals?: GlobalFlagInput[] | undefined;
+}
+
+### dist/types.d.ts#CliHelpOutput
+export interface CliHelpOutput {
+    kind: "program" | "group" | "command";
+    text: string;
+}
+
+### dist/types.d.ts#CliParseInput
+export interface CliParseInput {
+    argv: string[];
+    commands: CommandDescription[];
+    name?: string | undefined;
+    globals?: GlobalFlagInput[] | undefined;
+}
+
+### dist/types.d.ts#CliParseOutput
+export interface CliParseOutput {
+    path: string[];
+    found: boolean;
+    input: Record<string, unknown>;
+    globals: Record<string, string | boolean>;
+    extraArguments: string[];
+    errors: string[];
+}
+
+### dist/types.d.ts#CommandDescription
+export interface CommandDescription {
+    path: string[];
+    input?: Record<string, unknown> | undefined;
+    output?: Record<string, unknown> | undefined;
+    metadata?: CommandMetaInput | undefined;
+}
+
+### dist/types.d.ts#CommandMetaInput
+export interface CommandMetaInput {
+    description?: string | undefined;
+    args?: string[] | undefined;
+    shorts?: Record<string, string> | undefined;
+    output?: "text" | "json" | "table" | "streaming" | undefined;
+}
+
+### dist/types.d.ts#GlobalFlagInput
+export interface GlobalFlagInput {
+    long: string;
+    short?: string | undefined;
+    takesValue: boolean;
+    repeatable?: boolean | undefined;
+    hidden?: boolean | undefined;
+    description: string;
+}
