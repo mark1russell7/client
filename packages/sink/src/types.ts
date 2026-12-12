@@ -361,6 +361,71 @@ export interface SinkLinksOutput {
   readonly links: readonly LinkView[];
 }
 
+/**
+ * The state of a ratchet. "gain": the value is better than the level beyond the band. "loss": the value is worse than
+ * the level beyond the band. "hold": the value is in the band. "too-few": the record has too few readings for a level.
+ */
+export type RatchetState = "gain" | "hold" | "loss" | "too-few";
+
+/** The first level of a record of readings, or a move of the level */
+export interface RatchetStepView {
+  /** The index of the newest reading of the window that set the level */
+  readonly at: number;
+  readonly level: number;
+  /** The band at that reading */
+  readonly band: number;
+}
+
+/** The ratchet of one record of readings, as `ratchet` of `@mark1russell7/rigor-statistics` gives it */
+export interface RatchetView {
+  /** The count of readings */
+  readonly n: number;
+  readonly state: RatchetState;
+  /** The median of the newest readings */
+  readonly value: number;
+  /** The level, or null when the state is "too-few" */
+  readonly level: number | null;
+  /** The robust standard deviation of one reading, or null when the state is "too-few" */
+  readonly noise: number | null;
+  /** The larger of the noise band and the margin of the measure, or null when the state is "too-few" */
+  readonly band: number | null;
+  /** The level minus the band when higher is better, or plus the band when lower is better. A value past it is a loss. */
+  readonly limit: number | null;
+  /** The first level and each move of the level, from the oldest */
+  readonly steps: readonly RatchetStepView[];
+}
+
+/** The ratchet of one measure of the shape of the traces of one service, over the record of the daily checks */
+export interface ShapeVerdictView {
+  readonly service: string;
+  /** The id of the measure, for example `orphanShare` */
+  readonly measure: string;
+  readonly unit: string;
+  /** The direction of a gain: "higher" or "lower" */
+  readonly better: "higher" | "lower";
+  /** The end of the window of the newest check with a reading of this measure, as an ISO 8601 time */
+  readonly at: string;
+  /** The count of the checks after the newest reading. An older sink does not give it. */
+  readonly silentRuns?: number | undefined;
+  /** The most checks in a row with no reading, before the newest reading. An older sink does not give it. */
+  readonly longestGap?: number | undefined;
+  /** True when the service stopped its traces. A quiet verdict is a loss. An older sink does not give it. */
+  readonly quiet?: boolean | undefined;
+  readonly ratchet: RatchetView;
+}
+
+/** The output of `sink.traceShapeRatchet`: the record of the daily checks of the shape of the traces */
+export interface SinkTraceShapeRatchetOutput {
+  /** The count of the checks in the record */
+  readonly runs: number;
+  /** The time of the newest check, in milliseconds since the epoch, or null when the sink has no check yet */
+  readonly lastMs: number | null;
+  /** The ratchet of each measure of each service, in the order of the services and then of the measures */
+  readonly verdicts: readonly ShapeVerdictView[];
+  /** The verdicts that fail the gate: the state "loss", and each quiet verdict */
+  readonly losses: readonly ShapeVerdictView[];
+}
+
 /** The input of `sink.slowest`, `sink.errors` and `sink.services`: a window of the store */
 export interface SinkWindowInput {
   readonly baseUrl?: string | undefined;
@@ -456,7 +521,7 @@ export interface SinkNamesInput extends SinkWindowInput {
   readonly of: NameSignal;
 }
 
-/** The input of a query with no parameter: `sink.slo`, `sink.metrics` and `sink.links` */
+/** The input of a query with no parameter: `sink.slo`, `sink.metrics`, `sink.links` and `sink.traceShapeRatchet` */
 export interface SinkPlainInput {
   readonly baseUrl?: string | undefined;
   readonly timeoutMs: number;
@@ -469,6 +534,7 @@ export type SinkProfilesInput = SinkWindowInput;
 export type SinkSloInput = SinkPlainInput;
 export type SinkMetricsInput = SinkPlainInput;
 export type SinkLinksInput = SinkPlainInput;
+export type SinkTraceShapeRatchetInput = SinkPlainInput;
 
 /** The input of a procedure before the defaults */
 type Given<T extends { timeoutMs: number }> = Omit<T, "timeoutMs"> & { readonly timeoutMs?: number | undefined };
@@ -608,6 +674,7 @@ const plainInput: z.ZodType<SinkPlainInput, Given<SinkPlainInput>> = z.object({ 
 export const SinkSloInputSchema: z.ZodType<SinkSloInput, Given<SinkSloInput>> = plainInput;
 export const SinkMetricsInputSchema: z.ZodType<SinkMetricsInput, Given<SinkMetricsInput>> = plainInput;
 export const SinkLinksInputSchema: z.ZodType<SinkLinksInput, Given<SinkLinksInput>> = plainInput;
+export const SinkTraceShapeRatchetInputSchema: z.ZodType<SinkTraceShapeRatchetInput, Given<SinkTraceShapeRatchetInput>> = plainInput;
 
 const attributes = z.record(z.string(), z.unknown());
 
@@ -809,4 +876,38 @@ export const SinkMetricsOutputSchema: z.ZodType<SinkMetricsOutput> = z.object({
 });
 export const SinkLinksOutputSchema: z.ZodType<SinkLinksOutput> = z.object({
   links: z.array(link).describe("The links between the signals: the key, the precision and the state of each link"),
+});
+
+const ratchetStep: z.ZodType<RatchetStepView> = z.object({ at: z.number(), level: z.number(), band: z.number() });
+const ratchetView: z.ZodType<RatchetView> = z.object({
+  n: z.number(),
+  state: z.enum(["gain", "hold", "loss", "too-few"]),
+  value: z.number(),
+  level: z.number().nullable(),
+  noise: z.number().nullable(),
+  band: z.number().nullable(),
+  limit: z.number().nullable(),
+  steps: z.array(ratchetStep),
+});
+const shapeVerdict: z.ZodType<ShapeVerdictView> = z.object({
+  service: z.string(),
+  measure: z.string(),
+  unit: z.string(),
+  better: z.enum(["higher", "lower"]),
+  at: z.string(),
+  silentRuns: z.number().optional(),
+  longestGap: z.number().optional(),
+  quiet: z.boolean().optional(),
+  ratchet: ratchetView,
+});
+
+export const RatchetViewSchema: z.ZodType<RatchetView> = ratchetView;
+export const ShapeVerdictViewSchema: z.ZodType<ShapeVerdictView> = shapeVerdict;
+export const SinkTraceShapeRatchetOutputSchema: z.ZodType<SinkTraceShapeRatchetOutput> = z.object({
+  runs: z.number().describe("The count of the daily checks of the shape in the record"),
+  lastMs: z.number().nullable().describe("The time of the newest check, in milliseconds since the epoch, or null when the sink has no check yet"),
+  verdicts: z
+    .array(shapeVerdict)
+    .describe("The ratchet of each measure of each service: the newest value, the level, the band, the limit and the state gain, hold, loss or too-few"),
+  losses: z.array(shapeVerdict).describe("The verdicts that fail the gate: each measure with the state loss, and each service that stopped its traces (quiet)"),
 });

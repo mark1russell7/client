@@ -80,9 +80,10 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(12);
+    expect(newer).toHaveLength(13);
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
+    expect(newer).toContain("traceShapeRatchet");
   });
 
   it("gives SINK_TOO_OLD with the route, the version that it needs and the upgrade steps, for each newer route", () => {
@@ -116,6 +117,10 @@ describe("a 404 of each route", () => {
   it("names the Profiles routes with the version 0.4.12", () => {
     expect(caught(() => readSinkAnswer("profiles", 404, "Not Found"))).toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.12", path: "/api/profiles" });
     expect(caught(() => readSinkAnswer("flame", 404, "Not Found"))).toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.12", path: "/api/flame" });
+  });
+
+  it("names the ratchet route of the shape with the version 0.4.16", () => {
+    expect(caught(() => readSinkAnswer("traceShapeRatchet", 404, "Not Found"))).toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.16", path: "/api/trace-shape/ratchet" });
   });
 
   it("tells that the server is not a sink, for each route of the first sink", () => {
@@ -175,6 +180,7 @@ describe("the procedures on a sink that is too old", () => {
     names: { of: "events" },
     logql: { query: '{service="shop"}' },
     promql: { query: "up" },
+    traceShapeRatchet: {},
     profiles: {},
     flame: {},
   };
