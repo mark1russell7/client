@@ -3,15 +3,35 @@
  *
  * A JSON answer of `minBytes` or more goes compressed with `br` or `gzip` when the `Accept-Encoding`
  * header of the request accepts one of them. The answer then has `Content-Encoding`, the length of
- * the compressed body in `Content-Length`, and `Vary: Accept-Encoding`. The compression operates on the
- * thread pool of libuv (the callback API of `node:zlib`), so a large body does not stop the event
- * loop. An NDJSON stream does not go through this module: each line must arrive at once.
+ * the compressed body in `Content-Length`, and `Vary: Accept-Encoding`. An NDJSON stream does not
+ * go through this module: each line must arrive at once.
+ *
+ * This module loads no Node module, as the handler (CLI-3). A `Compressor` does the work: the
+ * Node entry gives the compressor of `node:zlib` (`zlib-compressor.ts`), and another runtime
+ * gives its own compressor.
+ *
+ * Each JSON answer of `minBytes` or more records its compression ratio (the bytes on the wire
+ * divided by the bytes of the JSON) in the histogram `procedure.http.response.compression_ratio`,
+ * with its coding: `br`, `gzip` or `identity`. The histogram uses the global meter provider of
+ * `@opentelemetry/api`, so it records nothing until a program registers an SDK.
  */
 
-import { brotliCompress, constants, gzip } from "node:zlib";
+import { metrics, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { TRACER_NAME } from "../../../tracing/otel.js";
 
 /** A content coding that the handler can send. */
 export type ContentCoding = "br" | "gzip";
+
+/**
+ * A compressor of the bodies of the JSON answers. The compression must not stop the event loop
+ * for a large body: the compressor of `node:zlib` operates on the thread pool of libuv.
+ */
+export interface Compressor {
+  /** The codings that the compressor can make. */
+  readonly codings: readonly ContentCoding[];
+  /** This function gives the body in a coding of `codings`. */
+  compress(body: Uint8Array, coding: ContentCoding): Promise<Uint8Array>;
+}
 
 /** The options of the compression of the JSON answers. */
 export interface CompressionOptions {
@@ -24,63 +44,62 @@ export interface CompressionOptions {
   /**
    * The codings that the handler can send, in the order of preference of the server. The request
    * chooses with its q values. When two codings have the same q value, the first one wins.
-   * @default ["br", "gzip"]
+   * @default the codings of the compressor: ["br", "gzip"] for `node:zlib`
    */
   readonly codings?: readonly ContentCoding[] | undefined;
   /**
-   * The quality of Brotli, from 0 to 11. A low quality is fast, as an answer of each request needs.
-   * @default 4
+   * The compressor. `procedureHandler` of `@procedures/client/node` gives `zlibCompressor()` by
+   * default (Brotli quality 4, gzip level 6).
    */
-  readonly brotliQuality?: number | undefined;
-  /**
-   * The level of gzip, from 1 to 9.
-   * @default 6
-   */
-  readonly gzipLevel?: number | undefined;
+  readonly compressor?: Compressor | undefined;
 }
 
 /** The compression settings with their defaults. */
 export interface CompressionPolicy {
   readonly minBytes: number;
   readonly codings: readonly ContentCoding[];
-  readonly brotliQuality: number;
-  readonly gzipLevel: number;
+  readonly compressor: Compressor;
 }
 
 /** The smallest JSON body that goes compressed by default, in bytes. */
 export const COMPRESSION_MIN_BYTES = 1024;
 
-const CODINGS: readonly ContentCoding[] = ["br", "gzip"];
+/** The name of the histogram of the compression ratio of the JSON answers. */
+export const COMPRESSION_RATIO_METRIC = "procedure.http.response.compression_ratio";
 
-function integerIn(name: string, value: number | undefined, min: number, max: number, fallback: number): number {
-  if (value === undefined) return fallback;
-  if (!Number.isInteger(value) || value < min || value > max) {
-    throw new RangeError(`The compression option ${name} must be an integer from ${min} to ${max}, not ${String(value)}`);
-  }
-  return value;
-}
+/** The attribute of the coding of an answer in the histogram: `br`, `gzip` or `identity`. */
+export const CONTENT_CODING_ATTRIBUTE = "procedure.http.response.content_coding";
+
+const CODINGS: readonly ContentCoding[] = ["br", "gzip"];
 
 /**
  * This function gives the compression policy of the option `compression`, or undefined when the
- * compression is off. A value that is not valid throws a `RangeError` at once, not at the first answer.
+ * compression is off. `fallback` is the compressor of the runtime. With no compressor, the default
+ * is off, and an explicit option throws a `TypeError`. A value that is not valid throws a
+ * `RangeError` at once, not at the first answer.
  */
-export function compressionPolicyOf(option: boolean | CompressionOptions | undefined): CompressionPolicy | undefined {
+export function compressionPolicyOf(option: boolean | CompressionOptions | undefined, fallback?: Compressor): CompressionPolicy | undefined {
   if (option === false) return undefined;
   const given: CompressionOptions = option === true || option === undefined ? {} : option;
+  const compressor = given.compressor ?? fallback;
+  if (compressor === undefined) {
+    if (option === undefined) return undefined;
+    throw new TypeError("The option compression needs a compressor: give compression.compressor, or use procedureHandler of @procedures/client/node");
+  }
+  if (typeof compressor.compress !== "function" || !Array.isArray(compressor.codings)) {
+    throw new TypeError("The compressor must have a list of codings and a compress function");
+  }
   const minBytes = given.minBytes ?? COMPRESSION_MIN_BYTES;
   if (typeof minBytes !== "number" || !Number.isFinite(minBytes) || minBytes < 0) {
     throw new RangeError(`The compression option minBytes must be a number of 0 or more, not ${String(minBytes)}`);
   }
-  const codings = given.codings ?? CODINGS;
-  if (codings.length === 0 || codings.some((coding) => !CODINGS.includes(coding))) {
-    throw new RangeError(`The compression option codings must name one or more of br and gzip, not ${JSON.stringify(codings)}`);
+  const codings = given.codings ?? compressor.codings;
+  if (codings.length === 0 || codings.some((coding) => !CODINGS.includes(coding) || !compressor.codings.includes(coding))) {
+    throw new RangeError(
+      `The compression option codings must name one or more of the codings of the compressor (${compressor.codings.join(", ")}), not ${JSON.stringify(codings)}`
+    );
   }
-  return {
-    minBytes,
-    codings: [...new Set(codings)],
-    brotliQuality: integerIn("brotliQuality", given.brotliQuality, constants.BROTLI_MIN_QUALITY, constants.BROTLI_MAX_QUALITY, 4),
-    gzipLevel: integerIn("gzipLevel", given.gzipLevel, 1, 9, 6),
-  };
+  return { minBytes, codings: [...new Set(codings)], compressor };
 }
 
 /** A q value of RFC 9110: 0 to 1, with three decimals at most. */
@@ -138,27 +157,27 @@ export function contentCodingOf(header: string | readonly string[] | undefined, 
   return best;
 }
 
+/** The bucket bounds of the ratio: JSON compresses to 5 % to 30 % of its size, and identity is 1. */
+const RATIO_BUCKETS = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1];
+
+/** The histogram of the ratio, for the meter provider that made it */
+let ratioHistogram: { readonly provider: MeterProvider; readonly histogram: Histogram } | undefined;
+
 /**
- * This function compresses a body with a coding. The work operates on the thread pool of libuv, so the
- * event loop continues while a large body is compressed.
+ * This function records the compression ratio of one JSON answer of `minBytes` or more. The
+ * histogram comes again from the global meter provider when a program registers a new SDK.
+ * `errorType` is the class of the error of a compression that failed.
  */
-export function compressBody(body: Buffer, coding: ContentCoding, policy: Pick<CompressionPolicy, "brotliQuality" | "gzipLevel">): Promise<Buffer> {
-  return new Promise<Buffer>((resolve, reject) => {
-    const done = (error: Error | null, out: Buffer): void => (error ? reject(error) : resolve(out));
-    if (coding === "br") {
-      brotliCompress(
-        body,
-        {
-          params: {
-            [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT,
-            [constants.BROTLI_PARAM_QUALITY]: policy.brotliQuality,
-            [constants.BROTLI_PARAM_SIZE_HINT]: body.length,
-          },
-        },
-        done
-      );
-    } else {
-      gzip(body, { level: policy.gzipLevel }, done);
-    }
-  });
+export function recordCompression(coding: ContentCoding | "identity", ratio: number, errorType?: string): void {
+  const provider = metrics.getMeterProvider();
+  if (ratioHistogram?.provider !== provider) {
+    const histogram = provider.getMeter(TRACER_NAME).createHistogram(COMPRESSION_RATIO_METRIC, {
+      description: "The bytes on the wire of a JSON answer divided by the bytes of its JSON",
+      unit: "1",
+      advice: { explicitBucketBoundaries: RATIO_BUCKETS },
+    });
+    ratioHistogram = { provider, histogram };
+  }
+  const attributes: Attributes = errorType === undefined ? { [CONTENT_CODING_ATTRIBUTE]: coding } : { [CONTENT_CODING_ATTRIBUTE]: coding, "error.type": errorType };
+  ratioHistogram.histogram.record(ratio, attributes);
 }

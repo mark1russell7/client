@@ -14,9 +14,12 @@
  * does not listen: the owner of the listener does that.
  *
  * A JSON answer of 1 KiB or more goes compressed with `br` or `gzip` when the request accepts it
- * (the option `compression`). An NDJSON stream goes without compression.
+ * and the handler has a compressor (the option `compression`). An NDJSON stream goes without
+ * compression.
  *
- * This module imports only the types of `node:http`. The compression of `compression.ts` loads `node:zlib`.
+ * This module imports only the types of `node:http`, and it loads no Node module (CLI-3). The
+ * `procedureHandler` of `@procedures/client/node` (`node-handler.ts`) gives the compressor of
+ * `node:zlib`.
  */
 
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse as NodeResponse } from "node:http";
@@ -34,7 +37,7 @@ import { realClock, type Cancel, type Clock } from "../../../clock.js";
 import { ms, type Duration } from "../../../duration.js";
 import { NDJSON_MEDIA_TYPE as NDJSON, defaultNdjsonError as errorOf, keepAliveMsOf, readLastItem, writeNdjsonStream } from "./ndjson.js";
 import { applyCors, corsOrigins, corsPolicy, vary, type CorsOptions, type CorsPolicy } from "./cors.js";
-import { compressBody, compressionPolicyOf, contentCodingOf, type CompressionOptions, type CompressionPolicy } from "./compression.js";
+import { compressionPolicyOf, contentCodingOf, recordCompression, type CompressionOptions, type CompressionPolicy, type Compressor } from "./compression.js";
 import { urlAddressing, type Addressing } from "./addressing.js";
 import { BodyError, readJsonBody } from "./body.js";
 import { BATCH_HEADER, batchFrames, batchOptionsOf, isBatchPreflight, isBatchRequest, parseBatch, type HandlerBatchOptions, type BatchRun } from "./batch.js";
@@ -126,7 +129,11 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
    * `gzip` when the `Accept-Encoding` header of the request accepts one of them. The answer then
    * has `Content-Encoding` and `Vary: Accept-Encoding`. An NDJSON stream goes without compression,
    * because each line must arrive at once. `false` sends each answer as it is.
-   * @default { minBytes: 1024, codings: ["br", "gzip"], brotliQuality: 4, gzipLevel: 6 }
+   *
+   * The `procedureHandler` of `@procedures/client/node` compresses by default with
+   * `zlibCompressor()`. A handler with no compressor of its runtime sends each answer as it is,
+   * and it needs `compression.compressor` for the compression.
+   * @default { minBytes: 1024, codings: the codings of the compressor, compressor: zlibCompressor() on Node }
    */
   readonly compression?: boolean | CompressionOptions | undefined;
 }
@@ -190,6 +197,8 @@ export interface HandlerCompat {
    * handler does not compress: the framework owns the body, and its own middleware can compress it.
    */
   readonly sendJson?: ((res: NodeResponse, status: number, body: unknown) => void) | undefined;
+  /** The compressor of the runtime: the default compressor of the option `compression`. */
+  readonly compressor?: Compressor | undefined;
   /** True: the framework matched the path already, so the handler takes each request that it gets. */
   readonly matchAll?: boolean | undefined;
   /** The name of the face and of its CORS origin option, for the error of `assertNamedOrigins`. */
@@ -280,24 +289,30 @@ function writeJson(req: IncomingMessage, res: NodeResponse, status: number, body
   vary(res, "Accept-Encoding");
   const coding = contentCodingOf(req.headers["accept-encoding"], compression.codings);
   if (coding === null) {
+    recordCompression("identity", 1);
     res.setHeader("Content-Length", length);
     res.end(text);
     return;
   }
-  return compressBody(Buffer.from(text, "utf8"), coding, compression).then(
-    (packed) => {
-      // The connection can close while the body is compressed: then nothing goes out
-      if (res.destroyed || res.writableEnded) return;
-      res.setHeader("Content-Encoding", coding);
-      res.setHeader("Content-Length", packed.length);
-      res.end(packed);
-    },
-    () => {
-      if (res.destroyed || res.writableEnded) return;
-      res.setHeader("Content-Length", length);
-      res.end(text);
-    }
-  );
+  // A compressor that throws at once fails as a compressor that rejects
+  return Promise.resolve()
+    .then(() => compression.compressor.compress(Buffer.from(text, "utf8"), coding))
+    .then(
+      (packed) => {
+        recordCompression(coding, packed.byteLength / length);
+        // The connection can close while the body is compressed: then nothing goes out
+        if (res.destroyed || res.writableEnded) return;
+        res.setHeader("Content-Encoding", coding);
+        res.setHeader("Content-Length", packed.byteLength);
+        res.end(packed);
+      },
+      (error: unknown) => {
+        recordCompression("identity", 1, error instanceof Error ? error.name : "_OTHER");
+        if (res.destroyed || res.writableEnded) return;
+        res.setHeader("Content-Length", length);
+        res.end(text);
+      }
+    );
 }
 
 /** The path of a request without a framework: the path of `req.url`, without the query. */
@@ -327,6 +342,9 @@ function paramsOf(req: IncomingMessage): Record<string, string> {
 /**
  * This function makes a procedure handler: a request handler of `node:http` that serves the
  * procedures of `server` under `options.basePath`, with wire protocol v1.
+ *
+ * This handler has no compressor of its own: it loads no Node module (CLI-3). The
+ * `procedureHandler` of `@procedures/client/node` gives it the compressor of `node:zlib`.
  *
  * @example
  * ```typescript
@@ -380,10 +398,10 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     urlAddressing(compatMethodOf ? { urlStrategy: (_view, req) => compatMethodOf(req) } : { basePath, urlStrategy: options.urlStrategy });
   // A single endpoint (the path in the body) is the base path itself
   const bareBase = prefix.slice(0, -1);
-  // A value that is not valid fails here, not at the first answer
-  const compression = compressionPolicyOf(options.compression);
   // The JSON response of a framework stays as it is: the framework owns the body
   const compatSendJson = compat.sendJson;
+  // A value that is not valid fails here, not at the first answer
+  const compression = compatSendJson ? undefined : compressionPolicyOf(options.compression, compat.compressor);
   const sendJson: JsonWriter = compatSendJson
     ? (_req, res, status, body) => compatSendJson(res, status, body)
     : (req, res, status, body) => writeJson(req, res, status, body, compression);

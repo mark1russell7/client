@@ -1,26 +1,37 @@
 /**
  * The compression of the JSON answers of `procedureHandler`: the choice of a coding from
  * `Accept-Encoding`, the compressed body, and the answers that go as they are (a small body, an
- * NDJSON stream, the option off and the JSON of the Express shim).
+ * NDJSON stream, the option off and the JSON of the Express shim), the compressor of another
+ * runtime, and the histogram of the compression ratio.
  */
 
 import { describe, it, expect, afterEach } from "vitest";
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { brotliDecompressSync, gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync, gzip } from "node:zlib";
 import express from "express";
 import fc from "fast-check";
 import * as z from "zod";
 import { seedOf } from "@mark1russell7/rigor-generators";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createProcedure } from "../../../procedures/define.js";
 import { createRegistry } from "../../../procedures/module.js";
 import { ProcedureServer } from "../../../server/procedure-server.js";
 import { pathToMethod } from "../../../server/method.js";
 import { Client } from "../../../client/client.js";
 import { HttpTransport } from "../client/transport.js";
-import { procedureHandler, type ProcedureHandlerOptions } from "./handler.js";
+import { procedureHandler as portableHandler, type NodeProcedureHandler, type ProcedureHandlerOptions } from "./handler.js";
+import { procedureHandler } from "./node-handler.js";
 import { HttpServerTransport } from "./transport.js";
-import { compressBody, compressionPolicyOf, contentCodingOf, type ContentCoding } from "./compression.js";
+import {
+  COMPRESSION_RATIO_METRIC,
+  CONTENT_CODING_ATTRIBUTE,
+  compressionPolicyOf,
+  contentCodingOf,
+  type Compressor,
+  type ContentCoding,
+} from "./compression.js";
+import { zlibCompressor } from "./zlib-compressor.js";
 
 const read = { reads: [], writes: [] };
 
@@ -75,9 +86,12 @@ function procedureServer(): ProcedureServer {
   return server;
 }
 
-/** A raw node:http server with the procedures at /api. */
-async function startApp(options: ProcedureHandlerOptions = {}): Promise<number> {
-  const handler = procedureHandler(procedureServer(), options);
+/** A raw node:http server with the procedures at /api: by default, the handler of the Node entry. */
+async function startApp(
+  options: ProcedureHandlerOptions = {},
+  make: (server: ProcedureServer, options: ProcedureHandlerOptions) => NodeProcedureHandler = procedureHandler
+): Promise<number> {
+  const handler = make(procedureServer(), options);
   cleanups.push(() => handler.close());
   return listen(createServer((req: IncomingMessage, res: ServerResponse) => void handler(req, res)));
 }
@@ -159,17 +173,17 @@ describe("contentCodingOf: the coding of an answer from Accept-Encoding", () => 
   });
 });
 
-describe("compressBody: the codings of a body", () => {
+describe("zlibCompressor: the codings of a body on Node", () => {
   it("gives back the same bytes after the decompression, for each JSON value (property)", async () => {
-    const policy = compressionPolicyOf(true)!;
+    const compressor = zlibCompressor();
     await fc.assert(
       fc.asyncProperty(fc.jsonValue(), fc.constantFrom<ContentCoding>("br", "gzip"), async (value, coding) => {
         const raw = Buffer.from(JSON.stringify(value), "utf8");
-        const packed = await compressBody(raw, coding, policy);
+        const packed = await compressor.compress(raw, coding);
         const back = coding === "br" ? brotliDecompressSync(packed) : gunzipSync(packed);
         expect(back.equals(raw)).toBe(true);
       }),
-      { numRuns: 60, seed: seedOf("compression: compressBody") }
+      { numRuns: 60, seed: seedOf("compression: zlibCompressor") }
     );
   });
 
@@ -177,25 +191,32 @@ describe("compressBody: the codings of a body", () => {
     const raw = Buffer.from(JSON.stringify(rows(70_000)), "utf8");
     expect(raw.length).toBeGreaterThan(4_000_000);
     const order: string[] = [];
-    const done = compressBody(raw, "br", compressionPolicyOf(true)!).then((packed) => {
+    const done = zlibCompressor().compress(raw, "br").then((packed) => {
       order.push("compressed");
       return packed;
     });
     setImmediate(() => order.push("loop"));
     const packed = await done;
     expect(order).toEqual(["loop", "compressed"]);
-    expect(packed.length).toBeLessThan(raw.length / 5);
+    expect(packed.byteLength).toBeLessThan(raw.length / 5);
   });
 
   it("refuses an option that is not valid at once", () => {
-    expect(() => compressionPolicyOf({ brotliQuality: 12 })).toThrow(RangeError);
-    expect(() => compressionPolicyOf({ gzipLevel: 0 })).toThrow(RangeError);
-    expect(() => compressionPolicyOf({ minBytes: -1 })).toThrow(RangeError);
-    expect(() => compressionPolicyOf({ codings: [] })).toThrow(RangeError);
-    expect(() => compressionPolicyOf({ codings: ["deflate" as ContentCoding] })).toThrow(RangeError);
+    const zlib = zlibCompressor();
+    expect(() => zlibCompressor({ brotliQuality: 12 })).toThrow(RangeError);
+    expect(() => zlibCompressor({ gzipLevel: 0 })).toThrow(RangeError);
+    expect(() => compressionPolicyOf({ minBytes: -1 }, zlib)).toThrow(RangeError);
+    expect(() => compressionPolicyOf({ codings: [] }, zlib)).toThrow(RangeError);
+    expect(() => compressionPolicyOf({ codings: ["deflate" as ContentCoding] }, zlib)).toThrow(RangeError);
+    // A coding that the compressor cannot make
+    expect(() => compressionPolicyOf({ codings: ["br"], compressor: { codings: ["gzip"], compress: async (body) => body } })).toThrow(RangeError);
     expect(() => procedureHandler(procedureServer(), { compression: { minBytes: Number.NaN } })).toThrow(RangeError);
-    expect(compressionPolicyOf(false)).toBeUndefined();
-    expect(compressionPolicyOf(undefined)).toEqual({ minBytes: 1024, codings: ["br", "gzip"], brotliQuality: 4, gzipLevel: 6 });
+    expect(compressionPolicyOf(false, zlib)).toBeUndefined();
+    expect(compressionPolicyOf(undefined, zlib)).toEqual({ minBytes: 1024, codings: ["br", "gzip"], compressor: zlib });
+    // With no compressor, the default is off, and an explicit option is an error
+    expect(compressionPolicyOf(undefined)).toBeUndefined();
+    expect(() => compressionPolicyOf(true)).toThrow(TypeError);
+    expect(() => portableHandler(procedureServer(), { compression: { minBytes: 0 } })).toThrow(TypeError);
   });
 });
 
@@ -277,5 +298,87 @@ describe("procedureHandler: the compression of the JSON answers", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-encoding"]).toBeUndefined();
     expect(JSON.parse(response.bytes.toString("utf8"))).toEqual(expected);
+  });
+});
+
+/** A compressor of another runtime: gzip only. */
+const gzipOnly: Compressor = {
+  codings: ["gzip"],
+  compress: (body) => new Promise((resolve, reject) => gzip(body, (error, out) => (error ? reject(error) : resolve(out)))),
+};
+
+describe("the handler with no Node module: the compressor of its runtime", () => {
+  const BIG = '{"count":500}';
+  const expected = rows(500);
+
+  it("sends each answer as it is with no compressor, and compresses with a given compressor", async () => {
+    const bare = await startApp({}, portableHandler);
+    const plain = await send(bare, "/api/big/rows", { "accept-encoding": "br, gzip" }, BIG);
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(varies(plain.headers)).toBe(false);
+
+    const given = await startApp({ compression: { compressor: gzipOnly } }, portableHandler);
+    const packed = await send(given, "/api/big/rows", { "accept-encoding": "br, gzip" }, BIG);
+    expect(packed.headers["content-encoding"]).toBe("gzip");
+    expect(Number(packed.headers["content-length"])).toBe(packed.bytes.length);
+    expect(decoded(packed)).toEqual(expected);
+  });
+
+  it("sends the plain body when the compressor fails or throws", async () => {
+    const rejects: Compressor = { codings: ["br", "gzip"], compress: () => Promise.reject(new RangeError("no space")) };
+    const throws: Compressor = {
+      codings: ["br", "gzip"],
+      compress: () => {
+        throw new TypeError("broken");
+      },
+    };
+    for (const compressor of [rejects, throws]) {
+      const port = await startApp({ compression: { compressor } });
+      const response = await send(port, "/api/big/rows", { "accept-encoding": "br" }, BIG);
+      expect(response.status).toBe(200);
+      expect(response.headers["content-encoding"]).toBeUndefined();
+      expect(Number(response.headers["content-length"])).toBe(response.bytes.length);
+      expect(JSON.parse(response.bytes.toString("utf8"))).toEqual(expected);
+    }
+  });
+});
+
+describe("the telemetry of the compression", () => {
+  const BIG = '{"count":500}';
+
+  it("records the ratio and the coding of each large JSON answer in a histogram", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    cleanups.push(async () => {
+      unregister();
+      await capture.shutdown();
+    });
+    const port = await startApp();
+    await send(port, "/api/big/rows", { "accept-encoding": "br" }, BIG);
+    await send(port, "/api/big/rows", { "accept-encoding": "gzip" }, BIG);
+    await send(port, "/api/big/rows", {}, BIG);
+    // A small body gets no record: it is not a candidate for the compression
+    await send(port, "/api/big/rows", { "accept-encoding": "br" }, '{"count":2}');
+    const failing = await startApp({ compression: { compressor: { codings: ["br"], compress: () => Promise.reject(new RangeError("no space")) } } });
+    await send(failing, "/api/big/rows", { "accept-encoding": "br" }, BIG);
+
+    const { resourceMetrics } = await capture.metricReader.collect();
+    const metric = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).find((entry) => entry.descriptor.name === COMPRESSION_RATIO_METRIC);
+    expect(metric?.descriptor.unit).toBe("1");
+    const points = (metric?.dataPoints ?? []).map((point) => {
+      const value = point.value as { count: number; max?: number };
+      return { attributes: point.attributes, count: value.count, max: value.max ?? Number.NaN };
+    });
+    const pointOf = (attributes: Record<string, string>) => points.find((point) => JSON.stringify(point.attributes) === JSON.stringify(attributes));
+    const br = pointOf({ [CONTENT_CODING_ATTRIBUTE]: "br" });
+    const gzip = pointOf({ [CONTENT_CODING_ATTRIBUTE]: "gzip" });
+    expect(br?.count).toBe(1);
+    expect(gzip?.count).toBe(1);
+    // JSON of rows compresses to less than a quarter of its size
+    expect(br!.max).toBeLessThan(0.25);
+    expect(gzip!.max).toBeLessThan(0.25);
+    expect(pointOf({ [CONTENT_CODING_ATTRIBUTE]: "identity" })).toMatchObject({ count: 1, max: 1 });
+    expect(pointOf({ [CONTENT_CODING_ATTRIBUTE]: "identity", "error.type": "RangeError" })).toMatchObject({ count: 1, max: 1 });
+    expect(points).toHaveLength(4);
   });
 });

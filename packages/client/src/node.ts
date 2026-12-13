@@ -28,13 +28,17 @@ export { WebSocketTransport } from "./adapters/websocket/client/node.js";
 export type { WebSocketTransportOptions, WebSocketClass } from "./adapters/websocket/client/types.js";
 export { writeNdjsonStream } from "./adapters/http/server/ndjson.js";
 export type { WriteNdjsonStreamOptions, NdjsonError } from "./adapters/http/server/ndjson.js";
-export { procedureHandler } from "./adapters/http/server/handler.js";
+// The procedure handler with the compressor of node:zlib (the handler itself loads no Node module)
+export { procedureHandler } from "./adapters/http/server/node-handler.js";
 // The JSON body of a request, read to a limit: the procedure handler and the MCP face read it so (CLI-35)
 export { readJsonBody, BodyError } from "./adapters/http/server/body.js";
 export type { ProcedureHandlerOptions, NodeProcedureHandler, NodeUrlStrategy, UrlRequest } from "./adapters/http/server/handler.js";
-// The compression of the JSON answers of the procedure handler, and the choice of a coding from Accept-Encoding
+// The compression of the JSON answers of the procedure handler: the choice of a coding from
+// Accept-Encoding, the compressor of node:zlib, and the type of a compressor of another runtime
 export { contentCodingOf } from "./adapters/http/server/compression.js";
-export type { CompressionOptions, ContentCoding } from "./adapters/http/server/compression.js";
+export type { CompressionOptions, Compressor, ContentCoding } from "./adapters/http/server/compression.js";
+export { zlibCompressor } from "./adapters/http/server/zlib-compressor.js";
+export type { ZlibCompressorOptions } from "./adapters/http/server/zlib-compressor.js";
 // The batches of calls of the procedure handler (CLI-32)
 export type { HandlerBatchOptions } from "./adapters/http/server/batch.js";
 export type { CorsOptions, CredentialedCorsOptions } from "./adapters/http/server/cors.js";
