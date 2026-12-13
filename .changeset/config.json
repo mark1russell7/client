@@ -79,7 +79,8 @@
       "@procedures/rtc",
       "@procedures/speech",
       "@procedures/eventlog",
-      "@procedures/text"
+      "@procedures/text",
+      "@procedures/workflow"
     ]
   ],
   "linked": [],
