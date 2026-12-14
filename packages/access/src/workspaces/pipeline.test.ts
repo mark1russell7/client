@@ -184,6 +184,14 @@ describe("the move of one record", () => {
     expect(decision.why).toBe(`The join "product-to-marketing" cannot move data from "product" into "marketing". "product-to-marketing" has no grant in "product". "product-to-marketing" has no grant in "marketing".`);
   });
 
+  it("refuses a move whose join reads the source but cannot write the target", () => {
+    const model: WorkspaceModel = { ...MODEL, grants: MODEL.grants.filter((one) => !(one.from === "product-to-marketing" && one.to === "marketing")) };
+    const decision = pipelineMove(model, PIPELINE, "product", "marketing", ["product"]);
+    expect(decision).toMatchObject({ ok: false, via: "product-to-marketing", labels: [], widens: [] });
+    expect(decision.flow).toMatchObject({ ok: false, read: { ok: true }, write: { ok: false } });
+    expect(decision.why).toBe(`The join "product-to-marketing" cannot move data from "product" into "marketing". "product-to-marketing" has no grant in "marketing".`);
+  });
+
   it("refuses a record with a second label that the join does not read (the intersection rule)", () => {
     const decision = pipelineMove(MODEL, PIPELINE, "product", "marketing", ["product", "vault", "product"]);
     expect(decision).toMatchObject({ ok: false, via: "product-to-marketing", labels: [], widens: [] });
@@ -305,6 +313,20 @@ describe("the laws of a pipeline", () => {
         );
       }),
       { seed: seedOf("access pipeline move is sound"), numRuns: 400 },
+    );
+  });
+
+  it("moves the record of each move of the pipeline if and only if its join is no stage and flows from the source into the target", () => {
+    fc.assert(
+      fc.property(models, pipelines, (model, pipeline) => {
+        const stages = new Set(pipeline.stages.map((stage) => stage.workspace));
+        return pipeline.moves.every((move) => {
+          const { via } = pipeline.moves.find((one) => one.from === move.from && one.to === move.to) as PipelineMove;
+          const decision = pipelineMove(model, pipeline, move.from, move.to, [move.from]);
+          return decision.ok === (!stages.has(via) && canFlow(model, via, move.from, move.to).ok);
+        });
+      }),
+      { seed: seedOf("access pipeline move flows"), numRuns: 400 },
     );
   });
 
