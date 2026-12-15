@@ -1,0 +1,268 @@
+# The public API of @procedures/datastore
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+CatalogCheckInput: dist/types.d.ts#CatalogCheckInput
+CatalogCheckInputSchema: dist/types.d.ts#CatalogCheckInputSchema
+CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
+CatalogSchema: dist/types.d.ts#CatalogSchema
+DATASTORE_ATTRIBUTES: dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
+DATASTORE_DURATION: dist/telemetry.d.ts#DATASTORE_DURATION
+DATASTORE_DURATION_BUCKETS: dist/telemetry.d.ts#DATASTORE_DURATION_BUCKETS
+DATASTORE_FAILURE_EVENT: dist/telemetry.d.ts#DATASTORE_FAILURE_EVENT
+DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
+DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
+type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
+datastoreModule: dist/module.d.ts#datastoreModule
+registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## ./catalog (dist/catalog/index.d.ts): names
+
+CARDINALITIES: dist/catalog/records.d.ts#CARDINALITIES
+CATALOG_OF_CATALOG: dist/catalog/self.d.ts#CATALOG_OF_CATALOG
+CATALOG_PREFIX: dist/catalog/records.d.ts#CATALOG_PREFIX
+CATALOG_RULES: dist/catalog/check.d.ts#CATALOG_RULES
+Cardinality: dist/catalog/records.d.ts#Cardinality
+Catalog: dist/catalog/records.d.ts#Catalog
+CatalogCell: dist/catalog/self.d.ts#CatalogCell
+CatalogCheck: dist/catalog/check.d.ts#CatalogCheck
+CatalogProblem: dist/catalog/check.d.ts#CatalogProblem
+CatalogRecord: dist/catalog/records.d.ts#CatalogRecord
+CatalogRow: dist/catalog/self.d.ts#CatalogRow
+CatalogRule: dist/catalog/check.d.ts#CatalogRule
+CatalogTableName: dist/catalog/self.d.ts#CatalogTableName
+ColumnRecord: dist/catalog/records.d.ts#ColumnRecord
+DELETE_RULES: dist/catalog/records.d.ts#DELETE_RULES
+DeleteRule: dist/catalog/records.d.ts#DeleteRule
+FORMULA_TYPE: dist/catalog/records.d.ts#FORMULA_TYPE
+ID_PATTERNS: dist/catalog/records.d.ts#ID_PATTERNS
+LinkRecord: dist/catalog/records.d.ts#LinkRecord
+LinkSide: dist/catalog/records.d.ts#LinkSide
+REF_TYPE: dist/catalog/records.d.ts#REF_TYPE
+SIDES: dist/catalog/records.d.ts#SIDES
+Side: dist/catalog/records.d.ts#Side
+Stamp: dist/catalog/records.d.ts#Stamp
+TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
+TableKind: dist/catalog/records.d.ts#TableKind
+TableRecord: dist/catalog/records.d.ts#TableRecord
+catalogRows: dist/catalog/self.d.ts#catalogRows
+checkCatalog: dist/catalog/check.d.ts#checkCatalog
+isLive: dist/catalog/records.d.ts#isLive
+
+## ./module (dist/module.d.ts): names
+
+DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
+datastoreModule: dist/module.d.ts#datastoreModule
+default: dist/module.d.ts#datastoreModule
+registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## ./register (dist/register.d.ts): names
+
+DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
+datastoreModule: dist/module.d.ts#datastoreModule
+registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## Declarations
+
+### dist/catalog/check.d.ts#CATALOG_RULES
+export declare const CATALOG_RULES: {
+    readonly C1: "Each id is in the catalog one time.";
+    readonly C2: "A live name is in its table one time, with the names of the link sides.";
+    readonly C3: "A stored name is given one time, also after a drop.";
+    readonly C4: "The table of each live column is live.";
+    readonly C5: "A ref column names a live link and its side. No other column does.";
+    readonly C6: "Each side of a live link names a live table.";
+    readonly C7: "A link has the correct number of ref columns, join tables and side names.";
+    readonly C8: "The delete rule agrees with the cardinality and with a required column.";
+    readonly C9: "A view and a formula read only live ids.";
+};
+
+### dist/catalog/check.d.ts#CatalogCheck
+export interface CatalogCheck {
+    readonly ok: boolean;
+    readonly problems: readonly CatalogProblem[];
+}
+
+### dist/catalog/check.d.ts#CatalogProblem
+export interface CatalogProblem {
+    readonly rule: CatalogRule;
+    readonly record: string;
+    readonly path: Path;
+    readonly pointer: string;
+    readonly message: string;
+}
+
+### dist/catalog/check.d.ts#CatalogRule
+export type CatalogRule = keyof typeof CATALOG_RULES;
+
+### dist/catalog/check.d.ts#checkCatalog
+export declare function checkCatalog(catalog: Catalog): CatalogCheck;
+
+### dist/catalog/records.d.ts#CARDINALITIES
+export declare const CARDINALITIES: readonly ["one-to-one", "one-to-many", "many-to-many"];
+
+### dist/catalog/records.d.ts#CATALOG_PREFIX
+export declare const CATALOG_PREFIX = "catalog-";
+
+### dist/catalog/records.d.ts#Cardinality
+export type Cardinality = (typeof CARDINALITIES)[number];
+
+### dist/catalog/records.d.ts#Catalog
+export interface Catalog {
+    readonly workspace: string;
+    readonly tables: readonly TableRecord[];
+    readonly columns: readonly ColumnRecord[];
+    readonly links: readonly LinkRecord[];
+}
+
+### dist/catalog/records.d.ts#CatalogRecord
+export interface CatalogRecord {
+    readonly id: string;
+    readonly dropped?: true;
+    readonly by?: string;
+    readonly at?: string;
+    readonly changed?: Stamp;
+}
+
+### dist/catalog/records.d.ts#ColumnRecord
+export interface ColumnRecord extends CatalogRecord {
+    readonly table: string;
+    readonly name: string;
+    readonly stored: string;
+    readonly type: string;
+    readonly order: number;
+    readonly required?: boolean;
+    readonly link?: string;
+    readonly side?: Side;
+    readonly result?: string;
+    readonly program?: Readonly<Record<string, unknown>>;
+}
+
+### dist/catalog/records.d.ts#DELETE_RULES
+export declare const DELETE_RULES: readonly ["refuse", "cascade", "clear"];
+
+### dist/catalog/records.d.ts#DeleteRule
+export type DeleteRule = (typeof DELETE_RULES)[number];
+
+### dist/catalog/records.d.ts#FORMULA_TYPE
+export declare const FORMULA_TYPE = "formula";
+
+### dist/catalog/records.d.ts#ID_PATTERNS
+export declare const ID_PATTERNS: Readonly<Record<"tables" | "columns" | "links", RegExp>>;
+
+### dist/catalog/records.d.ts#LinkRecord
+export interface LinkRecord extends CatalogRecord {
+    readonly cardinality: Cardinality;
+    readonly left: LinkSide;
+    readonly right: LinkSide;
+    readonly onDelete: DeleteRule;
+}
+
+### dist/catalog/records.d.ts#LinkSide
+export interface LinkSide {
+    readonly table: string;
+    readonly name?: string;
+}
+
+### dist/catalog/records.d.ts#REF_TYPE
+export declare const REF_TYPE = "ref";
+
+### dist/catalog/records.d.ts#SIDES
+export declare const SIDES: readonly ["left", "right"];
+
+### dist/catalog/records.d.ts#Side
+export type Side = (typeof SIDES)[number];
+
+### dist/catalog/records.d.ts#Stamp
+export interface Stamp {
+    readonly by: string;
+    readonly at: string;
+}
+
+### dist/catalog/records.d.ts#TABLE_KINDS
+export declare const TABLE_KINDS: readonly ["table", "view", "kept-view", "join"];
+
+### dist/catalog/records.d.ts#TableKind
+export type TableKind = (typeof TABLE_KINDS)[number];
+
+### dist/catalog/records.d.ts#TableRecord
+export interface TableRecord extends CatalogRecord {
+    readonly name: string;
+    readonly title: string;
+    readonly kind: TableKind;
+    readonly stored: string;
+    readonly link?: string;
+    readonly query?: Readonly<Record<string, unknown>>;
+}
+
+### dist/catalog/records.d.ts#isLive
+export declare function isLive(record: CatalogRecord): boolean;
+
+### dist/catalog/self.d.ts#CATALOG_OF_CATALOG
+export declare const CATALOG_OF_CATALOG: Catalog;
+
+### dist/catalog/self.d.ts#CatalogCell
+export type CatalogCell = string | number | boolean | Readonly<Record<string, unknown>>;
+
+### dist/catalog/self.d.ts#CatalogRow
+export interface CatalogRow {
+    readonly id: string;
+    readonly cells: Readonly<Record<string, CatalogCell>>;
+}
+
+### dist/catalog/self.d.ts#CatalogTableName
+export type CatalogTableName = "catalog-tables" | "catalog-columns" | "catalog-links";
+
+### dist/catalog/self.d.ts#catalogRows
+export declare function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName, readonly CatalogRow[]>>;
+
+### dist/module.d.ts#DATASTORE_MODULE_NAME
+export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
+
+### dist/module.d.ts#datastoreModule
+export declare const datastoreModule: ProcedureModule;
+
+### dist/module.d.ts#registerDatastoreProcedures
+export declare function registerDatastoreProcedures(registry?: ProcedureRegistry): void;
+
+### dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
+export declare const DATASTORE_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+    readonly outcome: "procedures.datastore.outcome";
+    readonly problems: "procedures.datastore.problems";
+    readonly rules: "procedures.datastore.rules";
+};
+
+### dist/telemetry.d.ts#DATASTORE_DURATION
+export declare const DATASTORE_DURATION = "procedures.datastore.duration";
+
+### dist/telemetry.d.ts#DATASTORE_DURATION_BUCKETS
+export declare const DATASTORE_DURATION_BUCKETS: readonly number[];
+
+### dist/telemetry.d.ts#DATASTORE_FAILURE_EVENT
+export declare const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
+
+### dist/telemetry.d.ts#DATASTORE_SCOPE
+export declare const DATASTORE_SCOPE = "@procedures/datastore";
+
+### dist/telemetry.d.ts#DatastoreOutcome
+export type DatastoreOutcome = "ok" | "problems" | "error";
+
+### dist/types.d.ts#CatalogCheckInput
+export interface CatalogCheckInput {
+    readonly catalog: Catalog;
+}
+
+### dist/types.d.ts#CatalogCheckInputSchema
+export declare const CatalogCheckInputSchema: z.ZodType<CatalogCheckInput>;
+
+### dist/types.d.ts#CatalogCheckOutputSchema
+export declare const CatalogCheckOutputSchema: z.ZodType<CatalogCheck>;
+
+### dist/types.d.ts#CatalogSchema
+export declare const CatalogSchema: z.ZodType<Catalog>;

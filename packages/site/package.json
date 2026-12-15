@@ -29,6 +29,7 @@
     "@procedures/compiler": "workspace:*",
     "@procedures/cue": "workspace:*",
     "@procedures/dag": "workspace:*",
+    "@procedures/datastore": "workspace:*",
     "@procedures/docker": "workspace:*",
     "@procedures/env": "workspace:*",
     "@procedures/eventlog": "workspace:*",

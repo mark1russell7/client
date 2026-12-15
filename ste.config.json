@@ -7,6 +7,8 @@
     "packages/documentation/*.md",
     "packages/client/docs/CAPABILITIES.md",
     "packages/apps/README.md",
+    "packages/datastore/README.md",
+    "packages/datastore/src/**/*.ts",
     "packages/bundle-dev/README.md",
     "packages/bundle-mcp/README.md",
     "packages/client-cli/README.md",

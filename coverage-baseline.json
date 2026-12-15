@@ -496,5 +496,11 @@
     "statements": 100,
     "functions": 100,
     "branches": 97.3
+  },
+  "@procedures/datastore": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 98.7
   }
 }

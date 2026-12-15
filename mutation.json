@@ -45,6 +45,10 @@
     "shell": {
       "dir": "packages/client-shell",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+    },
+    "datastore": {
+      "dir": "packages/datastore",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/register.ts"]
     }
   }
 }
