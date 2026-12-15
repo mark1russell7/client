@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/apps?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/apps)
 
-An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and two procedures. A person, a builder and an agent write an app in the same form.
+An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks, a reader of `artifact.json` and three procedures. A person, a builder and an agent write an app in the same form.
 
 ## Install
 
@@ -72,17 +72,41 @@ A power gets a line when two real apps need it. Schedules, presence, and import 
 
 `describeApp(manifest)` gives the names and the counts of an app. It also gives the powers that each shape can have, and the operations that no grant lets a role call.
 
+## A folder as an app
+
+A folder of a site can have a settings file `artifact.json`, with a title, an owner, its collections and their rules. `appOfArtifact(artifactJson, folder)` reads it as a manifest, and gives `{ manifest, gaps }`. `checkApp` accepts each manifest of the reader.
+
+| Field of `artifact.json` | Part of the manifest |
+| --- | --- |
+| the name of the folder | `identity.name` |
+| `title`, `owner`, `version` | `identity` |
+| `collections` | one stored table for each collection, with the operations `<collection>.read` and `<collection>.write` |
+| `capabilities.db.rules` | the roles `view`, `admin` and `owner`, and their grants |
+| `capabilities.comments` | the power `comments` |
+| `kind` | the power `pages`, for each kind but `tables` |
+
+The rule of a collection stands before the rule of the whole database. A rule that the reader cannot read in full opens no collection.
+
+Each gap has a code, the path of the field, its JSON Pointer and a message. When the manifest has a stand-in or no value, `target` points at that part.
+
+| Code | Meaning |
+| --- | --- |
+| `no-place` | `app/1` has no place for the field, for example an icon. |
+| `missing` | The file does not give a value that the manifest needs. |
+| `bad-value` | The value, or the name of the folder, has a form that the reader cannot use. |
+
 ## Procedures
 
 | Procedure | Input | Output |
 | --- | --- | --- |
 | `apps.check` | `{ manifest, apps? }` | `{ ok, problems }` |
 | `apps.describe` | `{ manifest }` | the description. A manifest with a problem gives the error `INVALID_MANIFEST`. |
+| `apps.ofArtifact` | `{ artifact, folder }` | `{ manifest, gaps }` |
 
 Each procedure is pure: it reads nothing and writes nothing.
 
 ## Telemetry
 
-Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. The counter `apps.check.problems` counts the problems of each code. A failure also emits one log record in the trace.
+Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
 
-No span, point or log record holds a value of the manifest.
+No span, point or log record holds a value of the manifest or of `artifact.json`.
