@@ -1,0 +1,124 @@
+/**
+ * The tests of the procedures `apps.check` and `apps.describe`, and of their telemetry. The telemetry test holds the
+ * span of each call, the points of the duration and of the problems, and the log record of a failure.
+ */
+
+import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { appsModule } from "./module.js";
+import { APPS_DURATION_METRIC, APPS_FAILURE_EVENT, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
+import type { AppCheck, AppDescription, AppManifest } from "./types.js";
+
+const registry = createRegistry(appsModule);
+const call = async <T>(name: string, input: unknown): Promise<T> => (await outputValue(await invokePath(["apps", name], input, { registry }), ["apps", name])) as T;
+
+/** A text that no span, point or log record can hold: the name of the app is a value of the caller. */
+const SECRET = "secret-app-name";
+
+/** A manifest with no problem. */
+const APP: AppManifest = {
+  format: "app/1",
+  identity: { name: SECRET, title: "Notes", owner: "someone", version: "1.0.0" },
+  shapes: [{ name: "note", kind: "table", version: 1, stored: true, fields: [{ name: "text", type: "text" }] }],
+  operations: [{ name: "notes.add", input: "note", writes: ["note"] }],
+  access: { roles: [{ name: "owner" }], grants: [{ role: "owner", operations: ["*"] }] },
+  needs: { powers: ["pages", "search"], apps: [] },
+  history: { keepDays: 30 },
+  lifecycle: { upgrades: [], remove: "archive" },
+};
+
+/** The manifest with two problems: an unknown power and an unknown shape. */
+const BAD = { ...APP, needs: { powers: ["teleport"], apps: [] }, operations: [{ name: "notes.add", input: "draft" }] };
+
+describe("apps.check and apps.describe", () => {
+  it("gives the result of checkApp", async () => {
+    expect(await call<AppCheck>("check", { manifest: APP })).toEqual({ ok: true, problems: [] });
+    const result = await call<AppCheck>("check", { manifest: BAD });
+    expect(result.ok).toBe(false);
+    expect(result.problems.map((problem) => `${problem.code} ${problem.pointer}`)).toEqual(["unknown-shape /operations/0/input", "unknown-power /needs/powers/0"]);
+  });
+
+  it("reads the other apps for the dependencies", async () => {
+    const manifest = { ...APP, needs: { powers: [], apps: [{ name: "tags", version: "^1.0.0" }] } };
+    expect((await call<AppCheck>("check", { manifest })).problems.map((problem) => problem.code)).toEqual(["unknown-app"]);
+    const tags = { identity: { name: "tags" }, needs: { apps: [{ name: SECRET }] } };
+    expect((await call<AppCheck>("check", { manifest, apps: [tags] })).problems.map((problem) => problem.code)).toEqual(["cycle"]);
+  });
+
+  it("describes a manifest, and refuses a manifest with a problem", async () => {
+    const description = await call<AppDescription>("describe", { manifest: APP });
+    expect(description).toMatchObject({ name: SECRET, operations: ["notes.add"], powers: ["pages", "search"], keepDays: 30 });
+    await expect(call("describe", { manifest: BAD })).rejects.toThrow(/INVALID_MANIFEST|2 problems/);
+  });
+});
+
+describe("telemetry", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+  const client = new Client({ transport: new LocalTransport({ registry }) });
+
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
+  });
+
+  beforeEach(async () => {
+    await capture.reset();
+  });
+
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+    context.disable();
+  });
+
+  it("gives apps.check a span inside the span of the client, a duration point and a point for each code of problem", async () => {
+    await client.call(pathToMethod(["apps", "check"]), { manifest: BAD });
+
+    const spans = await capture.spans();
+    const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE && span.name === "apps.check");
+    expect(own).toHaveLength(1);
+    expect(own[0]!.kind).toBe(SpanKind.INTERNAL);
+    expect(own[0]!.attributes).toMatchObject({ "rpc.method": "apps.check", "apps.ok": false, "apps.problem.count": 2 });
+    const parent = spans.find((span) => span.name === "apps.check" && span.kind === SpanKind.CLIENT);
+    expect(parent).toBeDefined();
+    expect(own[0]!.spanContext().traceId).toBe(parent!.spanContext().traceId);
+    expect(own[0]!.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
+
+    const points = await capture.metricPoints();
+    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.check" } });
+    expect(points).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-power" } });
+    expect(points).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-shape" } });
+  });
+
+  it("gives a failure of apps.describe the status ERROR, error.type on the span and the point, and one log record in the trace", async () => {
+    await expect(client.call(pathToMethod(["apps", "describe"]), { manifest: { ...BAD, identity: { ...APP.identity, title: SECRET } } })).rejects.toThrow();
+
+    const own = (await capture.spans()).filter((span) => span.instrumentationScope.name === APPS_SCOPE);
+    expect(own.map((span) => span.name)).toEqual(["apps.describe"]);
+    expect(own[0]!.status.code).toBe(SpanStatusCode.ERROR);
+    expect(own[0]!.attributes["error.type"]).toBe("INVALID_MANIFEST");
+
+    const points = await capture.metricPoints();
+    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.describe", "error.type": "INVALID_MANIFEST" } });
+
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === APPS_SCOPE);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.eventName).toBe(APPS_FAILURE_EVENT);
+    expect(records[0]!.spanContext?.spanId).toBe(own[0]!.spanContext().spanId);
+  });
+
+  it("puts no value of the manifest in a span, a point or a log record", async () => {
+    await client.call(pathToMethod(["apps", "check"]), { manifest: APP });
+    await client.call(pathToMethod(["apps", "describe"]), { manifest: APP });
+    await expect(client.call(pathToMethod(["apps", "describe"]), { manifest: BAD })).rejects.toThrow();
+    for (const span of await capture.spans()) {
+      expect(JSON.stringify({ name: span.name, attributes: span.attributes, events: span.events, status: span.status })).not.toContain(SECRET);
+    }
+    expect(JSON.stringify(await capture.metricPoints())).not.toContain(SECRET);
+    for (const record of await capture.logRecords()) expect(JSON.stringify({ body: record.body, attributes: record.attributes })).not.toContain(SECRET);
+  });
+});

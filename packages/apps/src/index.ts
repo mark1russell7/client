@@ -1,0 +1,8 @@
+// The root registers nothing: import "@procedures/apps/register", or give the module to createRegistry()
+export * from "./module.js";
+export * from "./types.js";
+export * from "./schema.js";
+export * from "./powers.js";
+export * from "./check.js";
+export * from "./errors.js";
+export { APPS_SCOPE, APPS_DURATION_METRIC, APPS_PROBLEMS_METRIC, APPS_FAILURE_EVENT } from "./telemetry.js";

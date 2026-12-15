@@ -1,0 +1,351 @@
+# The public API of @procedures/apps
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+APPS_DURATION_METRIC: dist/telemetry.d.ts#APPS_DURATION_METRIC
+APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
+APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
+APPS_SCOPE: dist/telemetry.d.ts#APPS_SCOPE
+APP_FORMAT: dist/types.d.ts#APP_FORMAT
+APP_NAME_PATTERN: dist/schema.d.ts#APP_NAME_PATTERN
+APP_SCHEMA: dist/schema.d.ts#APP_SCHEMA
+APP_SCHEMA_ID: dist/schema.d.ts#APP_SCHEMA_ID
+AppAccess: dist/types.d.ts#AppAccess
+AppCheck: dist/types.d.ts#AppCheck
+AppDependency: dist/types.d.ts#AppDependency
+AppDescription: dist/types.d.ts#AppDescription
+AppField: dist/types.d.ts#AppField
+AppGrant: dist/types.d.ts#AppGrant
+AppHistory: dist/types.d.ts#AppHistory
+AppIdentity: dist/types.d.ts#AppIdentity
+AppLifecycle: dist/types.d.ts#AppLifecycle
+AppManifest: dist/types.d.ts#AppManifest
+AppNeeds: dist/types.d.ts#AppNeeds
+AppNode: dist/check.d.ts#AppNode
+AppOperation: dist/types.d.ts#AppOperation
+AppPath: dist/types.d.ts#AppPath
+AppProblem: dist/types.d.ts#AppProblem
+AppProblemCode: dist/types.d.ts#AppProblemCode
+AppRole: dist/types.d.ts#AppRole
+AppShape: dist/types.d.ts#AppShape
+AppUpgrade: dist/types.d.ts#AppUpgrade
+AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsError: dist/errors.d.ts#AppsError
+AppsErrorCode: dist/errors.d.ts#AppsErrorCode
+CheckAppOptions: dist/check.d.ts#CheckAppOptions
+FIELD_TYPES: dist/schema.d.ts#FIELD_TYPES
+FieldType: dist/types.d.ts#FieldType
+NAME_PATTERN: dist/schema.d.ts#NAME_PATTERN
+OPERATION_PATTERN: dist/schema.d.ts#OPERATION_PATTERN
+POWERS: dist/powers.d.ts#POWERS
+POWER_NAMES: dist/powers.d.ts#POWER_NAMES
+Power: dist/powers.d.ts#Power
+SHAPE_KINDS: dist/schema.d.ts#SHAPE_KINDS
+ShapeDescription: dist/types.d.ts#ShapeDescription
+ShapeKind: dist/types.d.ts#ShapeKind
+VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
+WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
+appsCheck: dist/module.d.ts#appsCheck
+appsDescribe: dist/module.d.ts#appsDescribe
+appsModule: dist/module.d.ts#appsModule
+checkApp: dist/check.d.ts#checkApp
+describeApp: dist/check.d.ts#describeApp
+powerOf: dist/powers.d.ts#powerOf
+powersOfShape: dist/powers.d.ts#powersOfShape
+registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+
+## ./module (dist/module.d.ts): names
+
+AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+appsCheck: dist/module.d.ts#appsCheck
+appsDescribe: dist/module.d.ts#appsDescribe
+appsModule: dist/module.d.ts#appsModule
+default: dist/module.d.ts#appsModule
+registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+
+## ./register (dist/register.d.ts): names
+
+AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+appsCheck: dist/module.d.ts#appsCheck
+appsDescribe: dist/module.d.ts#appsDescribe
+appsModule: dist/module.d.ts#appsModule
+registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+
+## Declarations
+
+### dist/check.d.ts#AppNode
+export interface AppNode {
+    readonly identity: {
+        readonly name: string;
+    };
+    readonly needs: {
+        readonly apps: readonly {
+            readonly name: string;
+        }[];
+    };
+}
+
+### dist/check.d.ts#CheckAppOptions
+export interface CheckAppOptions {
+    readonly apps?: readonly AppNode[];
+}
+
+### dist/check.d.ts#checkApp
+export declare function checkApp(value: unknown, options?: CheckAppOptions): AppCheck;
+
+### dist/check.d.ts#describeApp
+export declare function describeApp(manifest: AppManifest): AppDescription;
+
+### dist/errors.d.ts#AppsError
+export declare class AppsError extends Error {
+    readonly name = "AppsError";
+    readonly code: AppsErrorCode;
+    readonly problems: readonly AppProblem[];
+    constructor(code: AppsErrorCode, message: string, problems?: readonly AppProblem[]);
+}
+
+### dist/errors.d.ts#AppsErrorCode
+export type AppsErrorCode = "INVALID_MANIFEST";
+
+### dist/module.d.ts#AppsCheckInput
+export interface AppsCheckInput {
+    readonly manifest: unknown;
+    readonly apps?: readonly AppNode[] | undefined;
+}
+
+### dist/module.d.ts#AppsDescribeInput
+export interface AppsDescribeInput {
+    readonly manifest: unknown;
+}
+
+### dist/module.d.ts#appsCheck
+export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
+
+### dist/module.d.ts#appsDescribe
+export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescription>;
+
+### dist/module.d.ts#appsModule
+export declare const appsModule: ProcedureModule;
+
+### dist/module.d.ts#registerAppsProcedures
+export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
+
+### dist/powers.d.ts#POWERS
+export declare const POWERS: readonly Power[];
+
+### dist/powers.d.ts#POWER_NAMES
+export declare const POWER_NAMES: readonly string[];
+
+### dist/powers.d.ts#Power
+export interface Power {
+    readonly name: string;
+    readonly title: string;
+    readonly needs: string;
+    readonly fits: (shape: AppShape) => boolean;
+}
+
+### dist/powers.d.ts#WAITING_POWERS
+export declare const WAITING_POWERS: readonly string[];
+
+### dist/powers.d.ts#powerOf
+export declare function powerOf(name: string): Power | undefined;
+
+### dist/powers.d.ts#powersOfShape
+export declare function powersOfShape(shape: AppShape): string[];
+
+### dist/schema.d.ts#APP_NAME_PATTERN
+export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
+
+### dist/schema.d.ts#APP_SCHEMA
+export declare const APP_SCHEMA: Readonly<Record<string, unknown>>;
+
+### dist/schema.d.ts#APP_SCHEMA_ID
+export declare const APP_SCHEMA_ID = "https://mark1russell7.github.io/client/schemas/app-1.json";
+
+### dist/schema.d.ts#FIELD_TYPES
+export declare const FIELD_TYPES: readonly FieldType[];
+
+### dist/schema.d.ts#NAME_PATTERN
+export declare const NAME_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}$";
+
+### dist/schema.d.ts#OPERATION_PATTERN
+export declare const OPERATION_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}(\\.[a-z][A-Za-z0-9_-]{0,63}){0,7}$";
+
+### dist/schema.d.ts#SHAPE_KINDS
+export declare const SHAPE_KINDS: readonly ShapeKind[];
+
+### dist/schema.d.ts#VERSION_PATTERN
+export declare const VERSION_PATTERN = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
+
+### dist/telemetry.d.ts#APPS_DURATION_METRIC
+export declare const APPS_DURATION_METRIC = "apps.call.duration";
+
+### dist/telemetry.d.ts#APPS_FAILURE_EVENT
+export declare const APPS_FAILURE_EVENT = "apps.call.failure";
+
+### dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
+export declare const APPS_PROBLEMS_METRIC = "apps.check.problems";
+
+### dist/telemetry.d.ts#APPS_SCOPE
+export declare const APPS_SCOPE = "@procedures/apps";
+
+### dist/types.d.ts#APP_FORMAT
+export declare const APP_FORMAT = "app/1";
+
+### dist/types.d.ts#AppAccess
+export interface AppAccess {
+    readonly roles: readonly AppRole[];
+    readonly grants: readonly AppGrant[];
+}
+
+### dist/types.d.ts#AppCheck
+export interface AppCheck {
+    readonly ok: boolean;
+    readonly problems: readonly AppProblem[];
+}
+
+### dist/types.d.ts#AppDependency
+export interface AppDependency {
+    readonly name: string;
+    readonly version: string;
+}
+
+### dist/types.d.ts#AppDescription
+export interface AppDescription {
+    readonly name: string;
+    readonly title: string;
+    readonly owner: string;
+    readonly version: string;
+    readonly shapes: readonly ShapeDescription[];
+    readonly operations: readonly string[];
+    readonly roles: readonly string[];
+    readonly powers: readonly string[];
+    readonly apps: readonly string[];
+    readonly ungranted: readonly string[];
+    readonly keepDays: number | null;
+    readonly upgrades: number;
+}
+
+### dist/types.d.ts#AppField
+export interface AppField {
+    readonly name: string;
+    readonly type: FieldType;
+    readonly to?: string;
+    readonly cases?: readonly string[];
+    readonly optional?: boolean;
+}
+
+### dist/types.d.ts#AppGrant
+export interface AppGrant {
+    readonly role: string;
+    readonly operations: readonly string[];
+}
+
+### dist/types.d.ts#AppHistory
+export interface AppHistory {
+    readonly keepDays: number | null;
+}
+
+### dist/types.d.ts#AppIdentity
+export interface AppIdentity {
+    readonly name: string;
+    readonly title: string;
+    readonly owner: string;
+    readonly version: string;
+}
+
+### dist/types.d.ts#AppLifecycle
+export interface AppLifecycle {
+    readonly install?: string;
+    readonly upgrades: readonly AppUpgrade[];
+    readonly remove: "archive";
+}
+
+### dist/types.d.ts#AppManifest
+export interface AppManifest {
+    readonly format: typeof APP_FORMAT;
+    readonly identity: AppIdentity;
+    readonly shapes: readonly AppShape[];
+    readonly operations: readonly AppOperation[];
+    readonly access: AppAccess;
+    readonly needs: AppNeeds;
+    readonly history: AppHistory;
+    readonly lifecycle: AppLifecycle;
+}
+
+### dist/types.d.ts#AppNeeds
+export interface AppNeeds {
+    readonly powers: readonly string[];
+    readonly apps: readonly AppDependency[];
+}
+
+### dist/types.d.ts#AppOperation
+export interface AppOperation {
+    readonly name: string;
+    readonly description?: string;
+    readonly input?: string;
+    readonly output?: string;
+    readonly reads?: readonly string[];
+    readonly writes?: readonly string[];
+    readonly errors?: readonly string[];
+}
+
+### dist/types.d.ts#AppPath
+export type AppPath = readonly (string | number)[];
+
+### dist/types.d.ts#AppProblem
+export interface AppProblem {
+    readonly code: AppProblemCode;
+    readonly path: AppPath;
+    readonly pointer: string;
+    readonly message: string;
+}
+
+### dist/types.d.ts#AppProblemCode
+export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "power-without-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle";
+
+### dist/types.d.ts#AppRole
+export interface AppRole {
+    readonly name: string;
+    readonly description?: string;
+}
+
+### dist/types.d.ts#AppShape
+export interface AppShape {
+    readonly name: string;
+    readonly kind: ShapeKind;
+    readonly version: number;
+    readonly fields?: readonly AppField[];
+    readonly stored?: boolean;
+}
+
+### dist/types.d.ts#AppUpgrade
+export interface AppUpgrade {
+    readonly shape: string;
+    readonly from: number;
+    readonly to: number;
+    readonly step: string;
+}
+
+### dist/types.d.ts#FieldType
+export type FieldType = "boolean" | "number" | "text" | "time" | "bytes" | "choice" | "link";
+
+### dist/types.d.ts#ShapeDescription
+export interface ShapeDescription {
+    readonly name: string;
+    readonly kind: ShapeKind;
+    readonly version: number;
+    readonly stored: boolean;
+    readonly fields: number;
+    readonly canHave: readonly string[];
+}
+
+### dist/types.d.ts#ShapeKind
+export type ShapeKind = "value" | "record" | "list" | "set" | "table" | "tree" | "graph" | "grid" | "series" | "stream" | "event" | "document" | "file";

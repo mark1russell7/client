@@ -12,6 +12,7 @@
     "@mark1russell7/text": "^0.0.5",
     "@playwright/test": "^1.64.0",
     "@procedures/access": "workspace:*",
+    "@procedures/apps": "workspace:*",
     "@procedures/archive": "workspace:*",
     "@procedures/better-auth": "workspace:*",
     "@procedures/browser": "workspace:*",
