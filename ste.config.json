@@ -25,6 +25,8 @@
     "packages/npm/README.md",
     "packages/notify/README.md",
     "packages/rtc/README.md",
+    "packages/pages/README.md",
+    "packages/pages/src/*.ts",
     "packages/rtc/src/*.ts",
     "packages/notify/src/pushover.ts",
     "packages/notify/src/pushover-procedures.ts",

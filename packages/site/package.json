@@ -86,7 +86,8 @@
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@^5.9.3",
     "vite": "^6.0.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "@procedures/pages": "workspace:*"
   },
   "scripts": {
     "build": "node scripts/gen-data.ts && vite build && node scripts/check-schema-chunks.ts && node scripts/kpi.ts",

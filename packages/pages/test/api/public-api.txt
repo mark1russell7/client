@@ -1,0 +1,307 @@
+# The public API of @procedures/pages
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+CatalogError: dist/module.d.ts#CatalogError
+ComponentRecordSchema: dist/types.d.ts#ComponentRecordSchema
+ComponentsDescribeInput: dist/types.d.ts#ComponentsDescribeInput
+ComponentsDescribeInputSchema: dist/types.d.ts#ComponentsDescribeInputSchema
+ComponentsDescribeOutputSchema: dist/types.d.ts#ComponentsDescribeOutputSchema
+ComponentsDrawInput: dist/types.d.ts#ComponentsDrawInput
+ComponentsDrawInputSchema: dist/types.d.ts#ComponentsDrawInputSchema
+ComponentsDrawOutputSchema: dist/types.d.ts#ComponentsDrawOutputSchema
+ComponentsListInput: dist/types.d.ts#ComponentsListInput
+ComponentsListInputSchema: dist/types.d.ts#ComponentsListInputSchema
+ComponentsListOutputSchema: dist/types.d.ts#ComponentsListOutputSchema
+ComponentsRankInput: dist/types.d.ts#ComponentsRankInput
+ComponentsRankInputSchema: dist/types.d.ts#ComponentsRankInputSchema
+ComponentsRankOutputSchema: dist/types.d.ts#ComponentsRankOutputSchema
+ComponentsValidateInput: dist/types.d.ts#ComponentsValidateInput
+ComponentsValidateInputSchema: dist/types.d.ts#ComponentsValidateInputSchema
+ComponentsValidateOutput: dist/types.d.ts#ComponentsValidateOutput
+ComponentsValidateOutputSchema: dist/types.d.ts#ComponentsValidateOutputSchema
+DEFAULT_DRAW_LIMITS: dist/limits.d.ts#DEFAULT_DRAW_LIMITS
+DrawBlock: dist/draw.d.ts#DrawBlock
+DrawBudgetError: dist/draw.d.ts#DrawBudgetError
+DrawCut: dist/draw.d.ts#DrawCut
+DrawHost: dist/draw.d.ts#DrawHost
+DrawLimits: dist/limits.d.ts#DrawLimits
+DrawPlan: dist/draw.d.ts#DrawPlan
+DrawResult: dist/draw.d.ts#DrawResult
+PAGES_ATTRIBUTES: dist/telemetry.d.ts#PAGES_ATTRIBUTES
+PAGES_DURATION: dist/telemetry.d.ts#PAGES_DURATION
+PAGES_DURATION_BUCKETS: dist/telemetry.d.ts#PAGES_DURATION_BUCKETS
+PAGES_FAILURE_EVENT: dist/telemetry.d.ts#PAGES_FAILURE_EVENT
+PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
+PAGES_SCOPE: dist/telemetry.d.ts#PAGES_SCOPE
+PagesHostOptions: dist/module.d.ts#PagesHostOptions
+type PagesOutcome: dist/telemetry.d.ts#PagesOutcome
+ProblemSchema: dist/types.d.ts#ProblemSchema
+RowLimitError: dist/module.d.ts#RowLimitError
+createPagesModule: dist/module.d.ts#createPagesModule
+createPagesProcedures: dist/module.d.ts#createPagesProcedures
+cutRows: dist/draw.d.ts#cutRows
+drawBlock: dist/draw.d.ts#drawBlock
+drawLimits: dist/limits.d.ts#drawLimits
+pagesModule: dist/module.d.ts#pagesModule
+registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
+rowCount: dist/draw.d.ts#rowCount
+
+## ./module (dist/module.d.ts): names
+
+CatalogError: dist/module.d.ts#CatalogError
+PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
+PagesHostOptions: dist/module.d.ts#PagesHostOptions
+RowLimitError: dist/module.d.ts#RowLimitError
+createPagesModule: dist/module.d.ts#createPagesModule
+createPagesProcedures: dist/module.d.ts#createPagesProcedures
+default: dist/module.d.ts#pagesModule
+pagesModule: dist/module.d.ts#pagesModule
+registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
+
+## ./register (dist/register.d.ts): names
+
+CatalogError: dist/module.d.ts#CatalogError
+PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
+PagesHostOptions: dist/module.d.ts#PagesHostOptions
+RowLimitError: dist/module.d.ts#RowLimitError
+createPagesModule: dist/module.d.ts#createPagesModule
+createPagesProcedures: dist/module.d.ts#createPagesProcedures
+pagesModule: dist/module.d.ts#pagesModule
+registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
+
+## Declarations
+
+### dist/draw.d.ts#DrawBlock
+export interface DrawBlock {
+    readonly id: string;
+    readonly props?: unknown;
+    readonly rows?: unknown;
+    readonly binding?: unknown;
+    readonly state?: Fields;
+    readonly event?: Fields;
+}
+
+### dist/draw.d.ts#DrawBudgetError
+export declare class DrawBudgetError extends Error {
+    readonly name = "DrawBudgetError";
+    readonly code = "DRAW_BUDGET";
+    readonly budgetMs: number;
+    constructor(message: string, budgetMs: number);
+}
+
+### dist/draw.d.ts#DrawCut
+export interface DrawCut {
+    readonly part: string;
+    readonly limit: number;
+    readonly total: number;
+    readonly step?: number;
+}
+
+### dist/draw.d.ts#DrawHost
+export interface DrawHost {
+    readonly catalog: Catalog;
+    readonly shapes?: readonly Shape[];
+    readonly adapters?: SourceAdapters;
+    readonly runStep?: StepRunner;
+    readonly limits?: DrawLimits;
+    readonly now?: () => number;
+    readonly clock?: () => number;
+}
+
+### dist/draw.d.ts#DrawPlan
+export interface DrawPlan {
+    readonly id: string;
+    readonly version: string;
+    readonly major: number;
+    readonly via: "current" | "kept" | "migrated";
+    readonly module: ModuleAddress;
+    readonly props: unknown;
+    readonly rows?: unknown;
+    readonly at: string;
+    readonly cuts: readonly DrawCut[];
+}
+
+### dist/draw.d.ts#DrawResult
+export type DrawResult = {
+    readonly ok: true;
+    readonly plan: DrawPlan;
+} | {
+    readonly ok: false;
+    readonly problems: readonly CatalogProblem[];
+};
+
+### dist/draw.d.ts#cutRows
+export declare function cutRows(data: Readonly<Record<string, readonly unknown[]>>, maxRows: number): {
+    data: Record<string, readonly unknown[]>;
+    cuts: DrawCut[];
+};
+
+### dist/draw.d.ts#drawBlock
+export declare function drawBlock(host: DrawHost, block: DrawBlock): Promise<DrawResult>;
+
+### dist/draw.d.ts#rowCount
+export declare function rowCount(data: unknown): number;
+
+### dist/limits.d.ts#DEFAULT_DRAW_LIMITS
+export declare const DEFAULT_DRAW_LIMITS: DrawLimits;
+
+### dist/limits.d.ts#DrawLimits
+export interface DrawLimits {
+    readonly maxRows: number;
+    readonly maxStepRows: number;
+    readonly stepBudgetMs: number;
+    readonly maxStepBudgetMs: number;
+    readonly readBudgetMs: number;
+}
+
+### dist/limits.d.ts#drawLimits
+export declare function drawLimits(given?: Partial<DrawLimits>): DrawLimits;
+
+### dist/module.d.ts#CatalogError
+export declare class CatalogError extends Error {
+    readonly name = "CatalogError";
+    readonly code = "BAD_CATALOG";
+    readonly problems: readonly CatalogProblem[];
+    constructor(problems: readonly CatalogProblem[]);
+}
+
+### dist/module.d.ts#PAGES_MODULE_NAME
+export declare const PAGES_MODULE_NAME = "@procedures/pages";
+
+### dist/module.d.ts#PagesHostOptions
+export interface PagesHostOptions {
+    readonly catalog?: unknown;
+    readonly shapes?: readonly Shape[];
+    readonly adapters?: SourceAdapters;
+    readonly runStep?: StepRunner;
+    readonly limits?: Partial<DrawLimits>;
+    readonly now?: () => number;
+    readonly clock?: () => number;
+}
+
+### dist/module.d.ts#RowLimitError
+export declare class RowLimitError extends Error {
+    readonly name = "RowLimitError";
+    readonly code = "ROW_LIMIT";
+    readonly rows: number;
+    readonly limit: number;
+    constructor(rows: number, limit: number);
+}
+
+### dist/module.d.ts#createPagesModule
+export declare function createPagesModule(options?: PagesHostOptions): ProcedureModule;
+
+### dist/module.d.ts#createPagesProcedures
+export declare function createPagesProcedures(options?: PagesHostOptions): AnyProcedure[];
+
+### dist/module.d.ts#pagesModule
+export declare const pagesModule: ProcedureModule;
+
+### dist/module.d.ts#registerPagesProcedures
+export declare function registerPagesProcedures(registry?: ProcedureRegistry): void;
+
+### dist/telemetry.d.ts#PAGES_ATTRIBUTES
+export declare const PAGES_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+    readonly outcome: "procedures.pages.outcome";
+};
+
+### dist/telemetry.d.ts#PAGES_DURATION
+export declare const PAGES_DURATION = "procedures.pages.duration";
+
+### dist/telemetry.d.ts#PAGES_DURATION_BUCKETS
+export declare const PAGES_DURATION_BUCKETS: readonly number[];
+
+### dist/telemetry.d.ts#PAGES_FAILURE_EVENT
+export declare const PAGES_FAILURE_EVENT = "procedures.pages.failure";
+
+### dist/telemetry.d.ts#PAGES_SCOPE
+export declare const PAGES_SCOPE = "@procedures/pages";
+
+### dist/telemetry.d.ts#PagesOutcome
+export type PagesOutcome = "ok" | "problems" | "error";
+
+### dist/types.d.ts#ComponentRecordSchema
+export declare const ComponentRecordSchema: z.ZodType<ComponentRecord>;
+
+### dist/types.d.ts#ComponentsDescribeInput
+export interface ComponentsDescribeInput {
+    readonly id: string;
+}
+
+### dist/types.d.ts#ComponentsDescribeInputSchema
+export declare const ComponentsDescribeInputSchema: z.ZodType<ComponentsDescribeInput>;
+
+### dist/types.d.ts#ComponentsDescribeOutputSchema
+export declare const ComponentsDescribeOutputSchema: z.ZodType<ComponentDescription | null>;
+
+### dist/types.d.ts#ComponentsDrawInput
+export interface ComponentsDrawInput {
+    readonly id: string;
+    readonly props?: unknown;
+    readonly rows?: unknown;
+    readonly binding?: unknown;
+    readonly state?: Record<string, unknown> | undefined;
+    readonly event?: Record<string, unknown> | undefined;
+}
+
+### dist/types.d.ts#ComponentsDrawInputSchema
+export declare const ComponentsDrawInputSchema: z.ZodType<ComponentsDrawInput>;
+
+### dist/types.d.ts#ComponentsDrawOutputSchema
+export declare const ComponentsDrawOutputSchema: z.ZodType<DrawResult>;
+
+### dist/types.d.ts#ComponentsListInput
+export interface ComponentsListInput {
+    readonly place?: string | undefined;
+    readonly kind?: ViewKind | undefined;
+    readonly shape?: string | undefined;
+}
+
+### dist/types.d.ts#ComponentsListInputSchema
+export declare const ComponentsListInputSchema: z.ZodType<ComponentsListInput>;
+
+### dist/types.d.ts#ComponentsListOutputSchema
+export declare const ComponentsListOutputSchema: z.ZodType<ComponentRecord[]>;
+
+### dist/types.d.ts#ComponentsRankInput
+export interface ComponentsRankInput {
+    readonly rows?: unknown;
+    readonly shapes?: string[] | undefined;
+    readonly words?: string[] | undefined;
+    readonly place?: string | undefined;
+}
+
+### dist/types.d.ts#ComponentsRankInputSchema
+export declare const ComponentsRankInputSchema: z.ZodType<ComponentsRankInput>;
+
+### dist/types.d.ts#ComponentsRankOutputSchema
+export declare const ComponentsRankOutputSchema: z.ZodType<Ranked[]>;
+
+### dist/types.d.ts#ComponentsValidateInput
+export interface ComponentsValidateInput {
+    readonly id: string;
+    readonly props?: unknown;
+    readonly rows?: unknown;
+}
+
+### dist/types.d.ts#ComponentsValidateInputSchema
+export declare const ComponentsValidateInputSchema: z.ZodType<ComponentsValidateInput>;
+
+### dist/types.d.ts#ComponentsValidateOutput
+export interface ComponentsValidateOutput {
+    readonly valid: boolean;
+    readonly problems: readonly CatalogProblem[];
+}
+
+### dist/types.d.ts#ComponentsValidateOutputSchema
+export declare const ComponentsValidateOutputSchema: z.ZodType<ComponentsValidateOutput>;
+
+### dist/types.d.ts#ProblemSchema
+export declare const ProblemSchema: z.ZodType<CatalogProblem>;
