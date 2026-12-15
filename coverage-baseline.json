@@ -490,5 +490,11 @@
     "statements": 86.7,
     "functions": 100,
     "branches": 78.2
+  },
+  "@procedures/workflow": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 97.3
   }
 }
