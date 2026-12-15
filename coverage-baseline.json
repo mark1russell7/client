@@ -11,6 +11,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/apps": {
+    "lines": 99.5,
+    "statements": 97.4,
+    "functions": 95.1,
+    "branches": 92.1
+  },
   "@procedures/archive": {
     "lines": 96.8,
     "statements": 92.8,
