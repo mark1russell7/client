@@ -72,7 +72,7 @@ const AppsDescribeOutputSchema = z.object({
   roles: z.array(z.string()),
   powers: z.array(z.string()),
   apps: z.array(z.string()),
-  ungranted: z.array(z.string()).describe("The operations that no grant allows"),
+  ungranted: z.array(z.string()).describe("The operations that no grant lets a role call"),
   keepDays: z.number().int().nullable(),
   upgrades: z.number().int(),
 });

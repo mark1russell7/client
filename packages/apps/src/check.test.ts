@@ -41,7 +41,7 @@ const TAGS: AppNode = { identity: { name: "tags" }, needs: { apps: [] } };
 
 /** This function gives a copy of `NOTES` with a change. */
 const notesWith = (change: (copy: Record<string, any>) => void): unknown => {
-  const copy = structuredClone(NOTES) as unknown as Record<string, any>;
+  const copy = JSON.parse(JSON.stringify(NOTES)) as Record<string, any>;
   change(copy);
   return copy;
 };
@@ -154,7 +154,7 @@ describe("checkApp: one problem at a time", () => {
 });
 
 describe("describeApp", () => {
-  it("gives the names, the counts, the powers that each shape can have and the operations that no grant allows", () => {
+  it("gives the names, the counts, the powers that each shape can have and the operations that no grant lets a role call", () => {
     const description = describeApp({ ...NOTES, access: { roles: [{ name: "owner" }], grants: [{ role: "owner", operations: ["notes.add"] }] } });
     expect(description).toMatchObject({ name: "notes", version: "1.2.0", roles: ["owner"], apps: ["tags"], ungranted: ["notes.moveV1"], keepDays: null, upgrades: 1 });
     expect(description.shapes[0]).toEqual({ name: "note", kind: "table", version: 2, stored: true, fields: 3, canHave: ["pages", "versions", "sync", "search", "comments"] });

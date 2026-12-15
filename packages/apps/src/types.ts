@@ -89,7 +89,7 @@ export interface AppGrant {
   readonly operations: readonly string[];
 }
 
-/** The access part: who can call each operation. The platform refuses each call that no grant allows. */
+/** The access part: who can call each operation. The platform refuses each call that no grant permits. */
 export interface AppAccess {
   /** The roles of the app. */
   readonly roles: readonly AppRole[];
@@ -259,7 +259,7 @@ export interface AppDescription {
   readonly powers: readonly string[];
   /** The names of the apps that the app needs. */
   readonly apps: readonly string[];
-  /** The operations that no grant allows. Nobody can call them. */
+  /** The operations that no grant lets a role call. Nobody can call them. */
   readonly ungranted: readonly string[];
   /** The number of days that the platform keeps the record of a change. `null` keeps each record. */
   readonly keepDays: number | null;

@@ -67,8 +67,8 @@ function uniqueNames(problems: AppProblem[], names: readonly string[], pathOf: (
 export function checkApp(value: unknown, options: CheckAppOptions = {}): AppCheck {
   const checked = schemaCheckerOfApps()(value);
   if (isErr(checked)) {
-    const problems = checked.error.map((error) =>
-      problem("schema", error.path, `The schema refuses the field (${error.keyword}): it expects ${error.expected} and finds ${error.found}.`),
+    const problems = checked.error.map(({ path, keyword, expected, found }) =>
+      problem("schema", path, `The schema refuses the field (${keyword}): it expects ${expected} and finds ${found}.`),
     );
     return { ok: false, problems };
   }
@@ -156,9 +156,9 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
     if (upgrade.to !== upgrade.from + 1) {
       problems.push(problem("bad-upgrade", [...at, "to"], `A step goes from one version to the next one: from ${upgrade.from} to ${upgrade.from + 1}, not to ${upgrade.to}.`));
     } else if (shape !== undefined && upgrade.to > shape.version) {
-      problems.push(problem("bad-upgrade", [...at, "to"], `The shape "${shape.name}" has the version ${shape.version}. A step cannot go to ${upgrade.to}.`));
+      problems.push(problem("bad-upgrade", [...at, "to"], `The shape "${upgrade.shape}" stops at the version ${shape.version}, so no step goes above it.`));
     }
-    const key = JSON.stringify([upgrade.shape, upgrade.from]);
+    const key = `${upgrade.shape}@${upgrade.from}`; // A name has no "@", so the key is unique.
     if (steps.has(key)) problems.push(problem("duplicate", at, `Two steps move the shape "${upgrade.shape}" from the version ${upgrade.from}.`));
     steps.add(key);
   });
@@ -225,7 +225,7 @@ function cycleText(graph: ReadonlyMap<string, readonly string[]>, self: string, 
 
 /**
  * This function gives the description of a manifest: its names, its counts, the powers that each shape can have and
- * the operations that no grant allows. Give it a manifest that `checkApp` accepts.
+ * the operations that no grant lets a role call. Give it a manifest that `checkApp` accepts.
  */
 export function describeApp(manifest: AppManifest): AppDescription {
   const granted = new Set(manifest.access.grants.flatMap((grant) => grant.operations));
