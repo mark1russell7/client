@@ -16,10 +16,10 @@ A host registers the procedure with `createRegistry(datastoreModule)`, or with `
 
 A catalog has three collections: `tables`, `columns` and `links`.
 
-- The `id` is the identity of a record, and it never changes. Each reference in a record, a query or a formula is an id.
+- The `id` is the identity of a record, and it does not change. Each reference in a record, a query or a formula is an id.
 - The `name` is for a person, and it can change. A rename writes one record.
-- The `stored` name is the key in the store, and it never changes. Thus a rename writes no row.
-- A drop sets `dropped`, and the record stays. Thus the catalog never gives its id or its stored name again.
+- The `stored` name is the key in the store, and it does not change. Thus a rename writes no row.
+- A drop sets `dropped`, and the record stays. Thus the catalog does not give its id or its stored name again.
 
 A view is a table record with a query, and a formula is a column record with a program. The join table of a link from many to many is a table record of the kind `join`.
 
@@ -34,7 +34,7 @@ A view is a table record with a query, and a formula is a column record with a p
 | C5 | A `ref` column names a live link and its side. No other column does. |
 | C6 | Each side of a live link names a live table. |
 | C7 | A link has the correct number of `ref` columns, join tables and side names. |
-| C8 | The delete rule agrees with the cardinality and with a required column. |
+| C8 | The delete rule agrees with the cardinality and with a `required` column. |
 | C9 | A view and a formula read only live ids. |
 
 ```ts

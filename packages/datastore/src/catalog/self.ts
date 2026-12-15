@@ -23,7 +23,7 @@ export type CatalogTableName = "catalog-tables" | "catalog-columns" | "catalog-l
 /** One column of a table of the catalog: its name, its type, and if each row has a value. */
 type ColumnSpec = readonly [name: string, type: string, required: boolean, link?: { readonly to: string; readonly back: string }];
 
-/** This function gives the column of a reference: the table that it points to, and the name that this table gives to the rows that point to it. */
+/** This function gives a `ref` column. The name `back` is the name that the other table gives to the rows that point to it. */
 const ref = (name: string, required: boolean, to: string, back: string): ColumnSpec => [name, REF_TYPE, required, { to, back }];
 
 /** The columns of the fields that each record has. The id of a record is the id of its row, so it has no column. */

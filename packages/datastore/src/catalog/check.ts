@@ -190,7 +190,7 @@ function* linkedTables({ links, live }: Index): Generator<Found> {
   }
 }
 
-/** This function gives the problems of the columns of a link to one row: one `ref` column in the right table, which points to the left side. */
+/** This function gives the problems of the columns of a link to one row. The link has one `ref` column, in its right table, for the left side. */
 function* columnOfLink({ record, path }: Placed<LinkRecord>, refs: readonly Placed<ColumnRecord>[]): Generator<Found> {
   if (refs.length !== 1) yield { record: record.id, path, message: `A link of the cardinality ${record.cardinality} has one ref column, and this link has ${refs.length}.` };
   for (const { record: column, path: at } of refs) {
@@ -199,7 +199,7 @@ function* columnOfLink({ record, path }: Placed<LinkRecord>, refs: readonly Plac
   }
 }
 
-/** This function gives the problems of the parts of a link from many to many: one join table with a required `ref` column for each side. */
+/** This function gives the problems of the parts of a link from many to many. The link has one join table, with a `ref` column for each side. */
 function* partsOfManyLink({ record, path }: Placed<LinkRecord>, refs: readonly Placed<ColumnRecord>[], joins: readonly Placed<TableRecord>[]): Generator<Found> {
   if (joins.length !== 1) yield { record: record.id, path, message: `A link from many to many has one join table, and this link has ${joins.length}.` };
   for (const side of SIDES) {
@@ -212,12 +212,12 @@ function* partsOfManyLink({ record, path }: Placed<LinkRecord>, refs: readonly P
   }
 }
 
-/** This function tells if a side of a link has its name in the link. The right side of a link to one row has a column with the name. */
+/** This function tells if a side has its name in the link. The right side of a link to one row has a column with the name. */
 function hasSideName(link: LinkRecord, side: Side): boolean {
   return link.cardinality === "many-to-many" || side === "left";
 }
 
-/** C7: each live link has its `ref` columns, its join table and its side names, and each join table has a link from many to many. */
+/** C7: each live link has its `ref` columns, its join table and its side names. Each join table has a link from many to many. */
 function* partsOfLinks({ tables, links, live, refs, joins }: Index): Generator<Found> {
   for (const link of liveOf(links)) {
     const { record, path } = link;
@@ -238,7 +238,7 @@ function* partsOfLinks({ tables, links, live, refs, joins }: Index): Generator<F
   }
 }
 
-/** C8: a link from many to many has no cascade, and a link with the rule `clear` has no required column. */
+/** C8: a link from many to many has no cascade, and a link with the rule `clear` has no `required` column. */
 function* deleteRules({ links, refs }: Index): Generator<Found> {
   for (const { record, path } of liveOf(links)) {
     const at = [...path, "onDelete"];

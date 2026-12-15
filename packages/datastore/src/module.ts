@@ -5,7 +5,7 @@
  * `@procedures/datastore/catalog`. The procedure is pure: it reads no store.
  */
 
-import { createProcedure, defineModule, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
+import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { checkCatalog } from "./catalog/check.js";
 import { DATASTORE_ATTRIBUTES, observed } from "./telemetry.js";
 import { CatalogCheckInputSchema, CatalogCheckOutputSchema, type CatalogCheckInput } from "./types.js";
@@ -30,7 +30,7 @@ const catalogCheckProcedure: AnyProcedure = createProcedure()
   })
   .handler(async ({ catalog }: CatalogCheckInput) =>
     observed(
-      CHECK_PATH.join("."),
+      pathToKey(CHECK_PATH),
       () => checkCatalog(catalog),
       ({ ok, problems }) => ({
         outcome: ok ? "ok" : "problems",

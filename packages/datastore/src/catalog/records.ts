@@ -1,10 +1,10 @@
 /**
  * The records of the catalog of a datastore. The catalog tells which tables, columns and links a store has.
  *
- * - The `id` of a record is its identity. Each reference in a record, a query or a formula is an id, and an id never changes.
+ * - The `id` of a record is its identity. Each reference in a record, a query or a formula is an id, and an id does not change.
  * - The `name` is for a person, and it can change. A rename writes one record.
- * - The `stored` name is the key in the store, and it never changes. Thus a rename writes no row.
- * - A drop sets `dropped`, and the record stays. Thus the catalog never gives its id or its stored name again.
+ * - The `stored` name is the key in the store, and it does not change. Thus a rename writes no row.
+ * - A drop sets `dropped`, and the record stays. Thus the catalog does not give its id or its stored name again.
  */
 
 /** The kinds of a table record: a table, a view, a view whose rows the store keeps, and the join table of a link. */
@@ -80,7 +80,7 @@ export interface TableRecord extends CatalogRecord {
   /** The title on a page. */
   readonly title: string;
   readonly kind: TableKind;
-  /** The name of the collection in the store. It never changes. */
+  /** The name of the collection in the store. It does not change. */
   readonly stored: string;
   /** For a join table: the id of the link that owns it. */
   readonly link?: string;
@@ -94,7 +94,7 @@ export interface ColumnRecord extends CatalogRecord {
   readonly table: string;
   /** The name that a person sees and writes in a query. */
   readonly name: string;
-  /** The key of the cells in the store. It never changes. */
+  /** The key of the cells in the store. It does not change. */
   readonly stored: string;
   /** The type of the cells. Only `REF_TYPE` and `FORMULA_TYPE` have a meaning for the checks. */
   readonly type: string;

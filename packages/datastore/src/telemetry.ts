@@ -8,7 +8,7 @@
  *   the rate. The points with `error.type` give the errors. The values give the durations.
  * - A check that finds a problem has the outcome `problems`. This is an answer, not an error.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
- * - No span, point or record holds a name or an id of a catalog, or the text of an error, because they can hold private data.
+ * - No span, point or record holds a name or an id of a catalog, or the text of an error. They can hold private data.
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
