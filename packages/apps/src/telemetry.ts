@@ -1,6 +1,6 @@
 /**
- * The telemetry of the procedures `apps.*`: a span, a duration histogram and a problem counter for each call, and a
- * log record for each failure.
+ * The telemetry of the procedures `apps.*`: a span and a duration histogram for each call, a counter of
+ * the problems and of the gaps, and a log record for each failure.
  *
  * - The spans, the metrics and the logs go through `@opentelemetry/api`. The host registers the providers, for example
  *   with `@mark1russell7/otel-ts`. With no provider, each call is a no-op.
@@ -21,6 +21,9 @@ export const APPS_DURATION_METRIC = "apps.call.duration";
 /** The counter of the problems that the checks find, with the code of each problem as an attribute. */
 export const APPS_PROBLEMS_METRIC = "apps.check.problems";
 
+/** The counter of the gaps that the reader of `artifact.json` names, with the code of each gap as an attribute. */
+export const APPS_GAPS_METRIC = "apps.artifact.gaps";
+
 /** The name of the event of the log record of a failure. */
 export const APPS_FAILURE_EVENT = "apps.call.failure";
 
@@ -28,9 +31,9 @@ export const APPS_FAILURE_EVENT = "apps.call.failure";
 const now = (): number => (globalThis as { performance?: { now(): number } }).performance?.now() ?? Date.now();
 
 /** The instruments of one meter provider. A new global provider gets new instruments. */
-let instruments: { provider: MeterProvider; duration: Histogram; problems: Counter } | undefined;
+let instruments: { provider: MeterProvider; duration: Histogram; problems: Counter; gaps: Counter } | undefined;
 
-function instrumentsOf(): { duration: Histogram; problems: Counter } {
+function instrumentsOf(): { duration: Histogram; problems: Counter; gaps: Counter } {
   const provider = metrics.getMeterProvider();
   if (instruments?.provider !== provider) {
     const meter = provider.getMeter(APPS_SCOPE);
@@ -38,6 +41,7 @@ function instrumentsOf(): { duration: Histogram; problems: Counter } {
       provider,
       duration: meter.createHistogram(APPS_DURATION_METRIC, { unit: "s", description: "The duration of a call of a procedure apps.*" }),
       problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems that the checks of app/1 find" }),
+      gaps: meter.createCounter(APPS_GAPS_METRIC, { unit: "{gap}", description: "The fields of artifact.json that the reader did not map" }),
     };
   }
   return instruments;
@@ -49,11 +53,21 @@ export function errorTypeOf(error: unknown): string {
   return error instanceof Error ? error.name : "_OTHER";
 }
 
-/** This function counts the problems of a check, one point for each code. */
-export function countProblems(method: string, codes: readonly string[]): void {
+/** This function adds one point for each code to a counter. */
+function countCodes(counter: Counter, attribute: string, method: string, codes: readonly string[]): void {
   const counts = new Map<string, number>();
   for (const code of codes) counts.set(code, (counts.get(code) ?? 0) + 1);
-  for (const [code, count] of counts) instrumentsOf().problems.add(count, { "rpc.method": method, "apps.problem.code": code });
+  for (const [code, count] of counts) counter.add(count, { "rpc.method": method, [attribute]: code });
+}
+
+/** This function counts the problems of a check, one point for each code. */
+export function countProblems(method: string, codes: readonly string[]): void {
+  countCodes(instrumentsOf().problems, "apps.problem.code", method, codes);
+}
+
+/** This function counts the gaps of a reader, one point for each code. */
+export function countGaps(method: string, codes: readonly string[]): void {
+  countCodes(instrumentsOf().gaps, "apps.gap.code", method, codes);
 }
 
 /**

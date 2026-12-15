@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/apps",
   "version": "0.71.5",
-  "description": "The app/1 manifest of an app as data: its JSON Schema, its checks with the path of each problem, and the procedures apps.check and apps.describe.",
+  "description": "The app/1 manifest of an app as data: its JSON Schema, its checks with the path of each problem, a reader of artifact.json, and the procedures apps.check, apps.describe and apps.ofArtifact.",
   "keywords": [
     "apps",
     "manifest",

@@ -8,6 +8,7 @@
 
 APPS_DURATION_METRIC: dist/telemetry.d.ts#APPS_DURATION_METRIC
 APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
+APPS_GAPS_METRIC: dist/telemetry.d.ts#APPS_GAPS_METRIC
 APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
 APPS_SCOPE: dist/telemetry.d.ts#APPS_SCOPE
 APP_FORMAT: dist/types.d.ts#APP_FORMAT
@@ -37,6 +38,10 @@ AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsError: dist/errors.d.ts#AppsError
 AppsErrorCode: dist/errors.d.ts#AppsErrorCode
+AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
+ArtifactApp: dist/artifact.d.ts#ArtifactApp
+ArtifactGap: dist/artifact.d.ts#ArtifactGap
+ArtifactGapCode: dist/artifact.d.ts#ArtifactGapCode
 CheckAppOptions: dist/check.d.ts#CheckAppOptions
 FIELD_TYPES: dist/schema.d.ts#FIELD_TYPES
 FieldType: dist/types.d.ts#FieldType
@@ -50,9 +55,11 @@ ShapeDescription: dist/types.d.ts#ShapeDescription
 ShapeKind: dist/types.d.ts#ShapeKind
 VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
 WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
+appOfArtifact: dist/artifact.d.ts#appOfArtifact
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
 appsModule: dist/module.d.ts#appsModule
+appsOfArtifact: dist/module.d.ts#appsOfArtifact
 checkApp: dist/check.d.ts#checkApp
 describeApp: dist/check.d.ts#describeApp
 powerOf: dist/powers.d.ts#powerOf
@@ -63,9 +70,11 @@ registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
 appsModule: dist/module.d.ts#appsModule
+appsOfArtifact: dist/module.d.ts#appsOfArtifact
 default: dist/module.d.ts#appsModule
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
@@ -73,12 +82,35 @@ registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
 appsModule: dist/module.d.ts#appsModule
+appsOfArtifact: dist/module.d.ts#appsOfArtifact
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
 ## Declarations
+
+### dist/artifact.d.ts#ArtifactApp
+export interface ArtifactApp {
+    readonly manifest: AppManifest;
+    readonly gaps: readonly ArtifactGap[];
+}
+
+### dist/artifact.d.ts#ArtifactGap
+export interface ArtifactGap {
+    readonly code: ArtifactGapCode;
+    readonly path: AppPath;
+    readonly pointer: string;
+    readonly target?: string;
+    readonly message: string;
+}
+
+### dist/artifact.d.ts#ArtifactGapCode
+export type ArtifactGapCode = "no-place" | "missing" | "bad-value";
+
+### dist/artifact.d.ts#appOfArtifact
+export declare function appOfArtifact(artifactJson: unknown, folder: string): ArtifactApp;
 
 ### dist/check.d.ts#AppNode
 export interface AppNode {
@@ -125,6 +157,12 @@ export interface AppsDescribeInput {
     readonly manifest: unknown;
 }
 
+### dist/module.d.ts#AppsOfArtifactInput
+export interface AppsOfArtifactInput {
+    readonly artifact?: unknown;
+    readonly folder: string;
+}
+
 ### dist/module.d.ts#appsCheck
 export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
 
@@ -133,6 +171,9 @@ export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescr
 
 ### dist/module.d.ts#appsModule
 export declare const appsModule: ProcedureModule;
+
+### dist/module.d.ts#appsOfArtifact
+export declare function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>;
 
 ### dist/module.d.ts#registerAppsProcedures
 export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
@@ -189,6 +230,9 @@ export declare const APPS_DURATION_METRIC = "apps.call.duration";
 
 ### dist/telemetry.d.ts#APPS_FAILURE_EVENT
 export declare const APPS_FAILURE_EVENT = "apps.call.failure";
+
+### dist/telemetry.d.ts#APPS_GAPS_METRIC
+export declare const APPS_GAPS_METRIC = "apps.artifact.gaps";
 
 ### dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
 export declare const APPS_PROBLEMS_METRIC = "apps.check.problems";
