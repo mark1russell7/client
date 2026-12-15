@@ -87,7 +87,8 @@
       "@procedures/eventlog",
       "@procedures/text",
       "@procedures/pages",
-      "@procedures/apps"
+      "@procedures/apps",
+      "@procedures/workflow"
     ]
   ],
   "linked": [],

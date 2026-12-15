@@ -1,0 +1,153 @@
+# The public API of @procedures/workflow
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+CatalogSource: dist/module.d.ts#CatalogSource
+RESERVED_FIELDS: dist/types.d.ts#RESERVED_FIELDS
+WORKFLOW_ATTRIBUTES: dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
+WORKFLOW_DURATION: dist/telemetry.d.ts#WORKFLOW_DURATION
+WORKFLOW_DURATION_BUCKETS: dist/telemetry.d.ts#WORKFLOW_DURATION_BUCKETS
+WORKFLOW_FAILURE_EVENT: dist/telemetry.d.ts#WORKFLOW_FAILURE_EVENT
+WORKFLOW_MODULE_NAME: dist/module.d.ts#WORKFLOW_MODULE_NAME
+WORKFLOW_SCOPE: dist/telemetry.d.ts#WORKFLOW_SCOPE
+WorkflowCheckInput: dist/types.d.ts#WorkflowCheckInput
+WorkflowCheckInputSchema: dist/types.d.ts#WorkflowCheckInputSchema
+WorkflowCheckOutput: dist/types.d.ts#WorkflowCheckOutput
+WorkflowCheckOutputSchema: dist/types.d.ts#WorkflowCheckOutputSchema
+WorkflowCreateInputSchema: dist/types.d.ts#WorkflowCreateInputSchema
+WorkflowCreateOutput: dist/types.d.ts#WorkflowCreateOutput
+WorkflowCreateOutputSchema: dist/types.d.ts#WorkflowCreateOutputSchema
+WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
+WorkflowOperationInput: dist/types.d.ts#WorkflowOperationInput
+WorkflowOperationOutputSchema: dist/types.d.ts#WorkflowOperationOutputSchema
+type WorkflowOutcome: dist/telemetry.d.ts#WorkflowOutcome
+catalogOfCall: dist/module.d.ts#catalogOfCall
+createWorkflowModule: dist/module.d.ts#createWorkflowModule
+createWorkflowProcedures: dist/module.d.ts#createWorkflowProcedures
+operationInputSchema: dist/types.d.ts#operationInputSchema
+registerWorkflowProcedures: dist/module.d.ts#registerWorkflowProcedures
+workflowModule: dist/module.d.ts#workflowModule
+
+## ./module (dist/module.d.ts): names
+
+CatalogSource: dist/module.d.ts#CatalogSource
+WORKFLOW_MODULE_NAME: dist/module.d.ts#WORKFLOW_MODULE_NAME
+WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
+catalogOfCall: dist/module.d.ts#catalogOfCall
+createWorkflowModule: dist/module.d.ts#createWorkflowModule
+createWorkflowProcedures: dist/module.d.ts#createWorkflowProcedures
+default: dist/module.d.ts#workflowModule
+registerWorkflowProcedures: dist/module.d.ts#registerWorkflowProcedures
+workflowModule: dist/module.d.ts#workflowModule
+
+## ./register (dist/register.d.ts): names
+
+CatalogSource: dist/module.d.ts#CatalogSource
+WORKFLOW_MODULE_NAME: dist/module.d.ts#WORKFLOW_MODULE_NAME
+WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
+catalogOfCall: dist/module.d.ts#catalogOfCall
+createWorkflowModule: dist/module.d.ts#createWorkflowModule
+createWorkflowProcedures: dist/module.d.ts#createWorkflowProcedures
+registerWorkflowProcedures: dist/module.d.ts#registerWorkflowProcedures
+workflowModule: dist/module.d.ts#workflowModule
+
+## Declarations
+
+### dist/module.d.ts#CatalogSource
+export type CatalogSource = Catalog | ((ctx: ProcedureContext | undefined) => Catalog | Promise<Catalog>);
+
+### dist/module.d.ts#WORKFLOW_MODULE_NAME
+export declare const WORKFLOW_MODULE_NAME = "@procedures/workflow";
+
+### dist/module.d.ts#WorkflowHostOptions
+export interface WorkflowHostOptions {
+    readonly catalog?: CatalogSource;
+    readonly operations?: OperationTable;
+    readonly check?: Omit<WorkflowCheckOptions, "procedures">;
+}
+
+### dist/module.d.ts#catalogOfCall
+export declare function catalogOfCall(ctx?: ProcedureContext): Promise<Catalog>;
+
+### dist/module.d.ts#createWorkflowModule
+export declare function createWorkflowModule(options?: WorkflowHostOptions): ProcedureModule;
+
+### dist/module.d.ts#createWorkflowProcedures
+export declare function createWorkflowProcedures(options?: WorkflowHostOptions): AnyProcedure[];
+
+### dist/module.d.ts#registerWorkflowProcedures
+export declare function registerWorkflowProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#workflowModule
+export declare const workflowModule: ProcedureModule;
+
+### dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
+export declare const WORKFLOW_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+    readonly outcome: "procedures.workflow.outcome";
+    readonly issues: "procedures.workflow.issues";
+};
+
+### dist/telemetry.d.ts#WORKFLOW_DURATION
+export declare const WORKFLOW_DURATION = "procedures.workflow.duration";
+
+### dist/telemetry.d.ts#WORKFLOW_DURATION_BUCKETS
+export declare const WORKFLOW_DURATION_BUCKETS: readonly number[];
+
+### dist/telemetry.d.ts#WORKFLOW_FAILURE_EVENT
+export declare const WORKFLOW_FAILURE_EVENT = "procedures.workflow.failure";
+
+### dist/telemetry.d.ts#WORKFLOW_SCOPE
+export declare const WORKFLOW_SCOPE = "@procedures/workflow";
+
+### dist/telemetry.d.ts#WorkflowOutcome
+export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
+
+### dist/types.d.ts#RESERVED_FIELDS
+export declare const RESERVED_FIELDS: readonly string[];
+
+### dist/types.d.ts#WorkflowCheckInput
+export interface WorkflowCheckInput {
+    readonly doc: unknown;
+}
+
+### dist/types.d.ts#WorkflowCheckInputSchema
+export declare const WorkflowCheckInputSchema: z.ZodType<WorkflowCheckInput>;
+
+### dist/types.d.ts#WorkflowCheckOutput
+export interface WorkflowCheckOutput {
+    readonly ok: boolean;
+    readonly issues: readonly WorkflowIssue[];
+}
+
+### dist/types.d.ts#WorkflowCheckOutputSchema
+export declare const WorkflowCheckOutputSchema: z.ZodType<WorkflowCheckOutput>;
+
+### dist/types.d.ts#WorkflowCreateInputSchema
+export declare const WorkflowCreateInputSchema: z.ZodType<Readonly<Record<string, never>>>;
+
+### dist/types.d.ts#WorkflowCreateOutput
+export interface WorkflowCreateOutput {
+    readonly ok: true;
+    readonly doc: unknown;
+}
+
+### dist/types.d.ts#WorkflowCreateOutputSchema
+export declare const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput>;
+
+### dist/types.d.ts#WorkflowOperationInput
+export interface WorkflowOperationInput {
+    readonly doc: unknown;
+    readonly [field: string]: unknown;
+}
+
+### dist/types.d.ts#WorkflowOperationOutputSchema
+export declare const WorkflowOperationOutputSchema: z.ZodType<OperationResult>;
+
+### dist/types.d.ts#operationInputSchema
+export declare function operationInputSchema(id: string, spec: OperationSpec): Record<string, unknown>;

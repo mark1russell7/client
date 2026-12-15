@@ -1,0 +1,68 @@
+# @procedures/workflow
+
+[![npm](https://img.shields.io/npm/v/@procedures/workflow?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/workflow)
+
+The operations of a workflow document as procedures. A person in a builder, a program and an agent edit a workflow with the same calls.
+
+The logic is in [`@mark1russell7/workflow`](https://www.npmjs.com/package/@mark1russell7/workflow). This package makes one procedure from each entry of its table `OPERATIONS`.
+
+## Install
+
+```bash
+pnpm add @procedures/workflow @procedures/client
+```
+
+A host registers the procedures with `createRegistry(workflowModule)`, or with `import "@procedures/workflow/register"` for the global registry. The package root and `./module` register nothing.
+
+## Procedures
+
+Each procedure is pure: it takes a document, and it gives a new document. It stores nothing.
+
+| Procedure | Input | What it does |
+| --- | --- | --- |
+| `workflow.create` | `{}` | It gives a new workflow with a manual start and the job `main`. |
+| `workflow.set` | `{ doc, at, value? }` | It sets the value at a JSON path, for example one input of a step. With no `value`, it removes the key or the item. |
+| `workflow.setName` | `{ doc, name? }` | It sets the name of the workflow. With no `name`, it removes the name. |
+| `workflow.setWorkspace` | `{ doc, workspace }` | It sets the workspace. |
+| `workflow.addTrigger` | `{ doc, trigger }` | It adds a start. |
+| `workflow.addJob` | `{ doc, base?, job? }` | It adds a job with a free id, which starts with `base`. The document `job` replaces the empty job. The answer gives the id in `created`. |
+| `workflow.removeJob` | `{ doc, job }` | It removes a job. |
+| `workflow.renameJob` | `{ doc, from, to }` | It gives a job a new id. |
+| `workflow.setNeed` | `{ doc, job, need, on }` | It adds or removes an edge: the job `job` waits for the job `need`. |
+| `workflow.addStep` | `{ doc, job, step, index? }` | It adds a step. |
+| `workflow.addProcedureStep` | `{ doc, job, procedure }` | It adds a step with a call of a procedure of the catalog. |
+| `workflow.moveStep` | `{ doc, job, from, to }` | It moves a step in its job. |
+| `workflow.removeStep` | `{ doc, job, index }` | It removes a step. |
+| `workflow.takeOutput` | `{ doc, at, label }` | It connects an input to the output of an earlier step or job. |
+| `workflow.check` | `{ doc }` | It gives `{ ok, issues }`. Each issue has a level, a code, a JSON path and a message. |
+
+An operation gives `{ ok: true, doc }`. An operation that cannot apply gives `{ ok: false, why }`, with the reason in `why`. This is an answer, not an error. An input that does not fit the schema is an error.
+
+```ts
+import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import { workflowModule } from "@procedures/workflow";
+
+const registry = createRegistry(workflowModule);
+const call = async (name: string, input: unknown) => outputValue(await invokePath(["workflow", name], input, { registry }));
+
+const { doc } = (await call("create", {})) as { doc: unknown };
+const added = await call("addJob", { doc, base: "test" });
+```
+
+## The catalog
+
+Some operations read the catalog of the procedures that a step can call. The default catalog is the registry of the call, with only the procedures that the host exposes to the caller. `createWorkflowModule` takes other settings:
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `catalog` | the registry of the call | A catalog, or a function that gives the catalog of a call. |
+| `operations` | `OPERATIONS` | The table of operations. Each entry is one procedure. |
+| `check` | none | The options of `checkWorkflow`, for example the starts and the grants. |
+
+A table cannot have an operation `create` or `check`, and an operation cannot have an input field `doc` or `op`.
+
+## Telemetry
+
+Each call has a span with the name of the procedure, in the scope `@procedures/workflow`. The histogram `procedures.workflow.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
+
+The attribute `procedures.workflow.outcome` is `ok`, `refused`, `problems` or `error`. No span, point or log record holds a value of the document.
