@@ -1,0 +1,180 @@
+/**
+ * The JSON Schema of the `app/1` manifest, draft 2020-12.
+ *
+ * The schema holds the form of each field. The checks of `check.ts` hold the rules between fields: each name resolves,
+ * each need is a known power, and the dependencies make no cycle. A person, the builder and an agent write the same form.
+ */
+
+import { APP_FORMAT, type FieldType, type ShapeKind } from "./types.js";
+
+/** The address of the schema. */
+export const APP_SCHEMA_ID = "https://mark1russell7.github.io/client/schemas/app-1.json";
+
+/** The pattern of the name of a shape, a field or a role: a lowercase letter, then letters, digits, `_` or `-`. */
+export const NAME_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}$";
+
+/** The pattern of the name of an operation: names with dots between them, for example `notes.add`. */
+export const OPERATION_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}(\\.[a-z][A-Za-z0-9_-]{0,63}){0,7}$";
+
+/** The pattern of the name of an app: lowercase letters, digits and hyphens. */
+export const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
+
+/** The pattern of a version of Semantic Versioning 2.0.0. */
+export const VERSION_PATTERN =
+  "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
+
+/** The kinds of a shape. */
+export const SHAPE_KINDS: readonly ShapeKind[] = Object.freeze<ShapeKind[]>([
+  "value",
+  "record",
+  "list",
+  "set",
+  "table",
+  "tree",
+  "graph",
+  "grid",
+  "series",
+  "stream",
+  "event",
+  "document",
+  "file",
+]);
+
+/** The types of a field. */
+export const FIELD_TYPES: readonly FieldType[] = Object.freeze<FieldType[]>(["boolean", "number", "text", "time", "bytes", "choice", "link"]);
+
+const name = { type: "string", pattern: NAME_PATTERN } as const;
+const operationName = { type: "string", pattern: OPERATION_PATTERN } as const;
+const text = { type: "string", minLength: 1, maxLength: 2000 } as const;
+const version = { type: "integer", minimum: 1 } as const;
+const names = { type: "array", items: name } as const;
+
+/** The JSON Schema of the `app/1` manifest. Do not change it: the checker reads it one time. */
+export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $id: APP_SCHEMA_ID,
+  title: "app/1",
+  description: "An app as data: identity, shapes, operations, access, needs, history and lifecycle.",
+  type: "object",
+  required: ["format", "identity", "shapes", "operations", "access", "needs", "history", "lifecycle"],
+  additionalProperties: false,
+  properties: {
+    $schema: { type: "string" },
+    format: { const: APP_FORMAT },
+    identity: {
+      type: "object",
+      required: ["name", "title", "owner", "version"],
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", pattern: APP_NAME_PATTERN },
+        title: text,
+        owner: text,
+        version: { type: "string", pattern: VERSION_PATTERN },
+      },
+    },
+    shapes: { type: "array", minItems: 1, items: { $ref: "#/$defs/shape" } },
+    operations: { type: "array", items: { $ref: "#/$defs/operation" } },
+    access: {
+      type: "object",
+      required: ["roles", "grants"],
+      additionalProperties: false,
+      properties: {
+        roles: {
+          type: "array",
+          minItems: 1,
+          items: { type: "object", required: ["name"], additionalProperties: false, properties: { name, description: text } },
+        },
+        grants: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["role", "operations"],
+            additionalProperties: false,
+            properties: { role: name, operations: { type: "array", minItems: 1, items: { anyOf: [operationName, { const: "*" }] } } },
+          },
+        },
+      },
+    },
+    needs: {
+      type: "object",
+      required: ["powers", "apps"],
+      additionalProperties: false,
+      properties: {
+        powers: names,
+        apps: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["name", "version"],
+            additionalProperties: false,
+            properties: { name: { type: "string", pattern: APP_NAME_PATTERN }, version: { type: "string", minLength: 1, maxLength: 200 } },
+          },
+        },
+      },
+    },
+    history: {
+      type: "object",
+      required: ["keepDays"],
+      additionalProperties: false,
+      properties: { keepDays: { anyOf: [{ type: "null" }, { type: "integer", minimum: 1 }] } },
+    },
+    lifecycle: {
+      type: "object",
+      required: ["upgrades", "remove"],
+      additionalProperties: false,
+      properties: {
+        install: operationName,
+        upgrades: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["shape", "from", "to", "step"],
+            additionalProperties: false,
+            properties: { shape: name, from: version, to: version, step: operationName },
+          },
+        },
+        remove: { enum: ["archive"] },
+      },
+    },
+  },
+  $defs: {
+    shape: {
+      type: "object",
+      required: ["name", "kind", "version"],
+      additionalProperties: false,
+      properties: {
+        name,
+        kind: { enum: SHAPE_KINDS },
+        version,
+        stored: { type: "boolean" },
+        fields: { type: "array", items: { $ref: "#/$defs/field" } },
+      },
+    },
+    field: {
+      type: "object",
+      required: ["name", "type"],
+      additionalProperties: false,
+      properties: {
+        name,
+        type: { enum: FIELD_TYPES },
+        to: name,
+        cases: { type: "array", minItems: 1, items: { type: "string", minLength: 1, maxLength: 200 } },
+        optional: { type: "boolean" },
+      },
+    },
+    operation: {
+      type: "object",
+      required: ["name"],
+      additionalProperties: false,
+      properties: {
+        name: operationName,
+        description: text,
+        input: name,
+        output: name,
+        reads: names,
+        writes: names,
+        errors: { type: "array", items: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_.-]{0,99}$" } },
+      },
+    },
+  },
+});

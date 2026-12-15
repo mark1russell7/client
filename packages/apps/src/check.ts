@@ -1,0 +1,253 @@
+/**
+ * The checks of the `app/1` manifest, as plain functions. Each problem has the path of its field.
+ *
+ * 1. The JSON Schema of `app/1` checks the form of each field. A manifest with a schema problem gets no more checks.
+ * 2. Each name is unique in its list, and each name resolves: a shape, an operation, a role or an app.
+ * 3. Each need is a known power of the platform, and one shape of the app at least can have it.
+ * 4. Each stored shape has an upgrade step to each of its versions.
+ * 5. The dependencies of apps make no cycle.
+ */
+
+import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
+import { isErr } from "@mark1russell7/optional";
+import { pointerText, schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
+import { POWERS, WAITING_POWERS, powerOf, powersOfShape } from "./powers.js";
+import { APP_SCHEMA } from "./schema.js";
+import type { AppCheck, AppDescription, AppManifest, AppPath, AppProblem, AppProblemCode } from "./types.js";
+
+/** The part of a manifest that the check of cycles reads: the name of the app and the names of its dependencies. */
+export interface AppNode {
+  /** The identity of the app. The check reads only its name. */
+  readonly identity: { readonly name: string };
+  /** The needs of the app. The check reads only the names of the apps. */
+  readonly needs: { readonly apps: readonly { readonly name: string }[] };
+}
+
+/** The options of `checkApp`. */
+export interface CheckAppOptions {
+  /**
+   * The other apps that the platform knows. Each dependency must name one of them, and the check of cycles reads their
+   * dependencies too. The check ignores an app with the name of the checked app.
+   */
+  readonly apps?: readonly AppNode[];
+}
+
+/** The checker of the schema. The first check reads the schema, and the next checks use the same checker. */
+let checker: SchemaChecker<AppManifest> | undefined;
+
+function schemaCheckerOfApps(): SchemaChecker<AppManifest> {
+  if (checker !== undefined) return checker;
+  const made = schemaChecker<AppManifest>(APP_SCHEMA);
+  if (isErr(made)) throw new Error(`The schema of app/1 has problems: ${made.error.map((problem) => `${problem.pointer} ${problem.problem}`).join("; ")}`);
+  checker = made.value;
+  return checker;
+}
+
+/** This function makes a problem from its code, its path and its message. */
+function problem(code: AppProblemCode, path: AppPath, message: string): AppProblem {
+  return { code, path, pointer: pointerText(path), message };
+}
+
+/** This function adds a `duplicate` problem for each item of a list whose name comes before in the list. */
+function uniqueNames(problems: AppProblem[], names: readonly string[], pathOf: (index: number) => AppPath, what: string): void {
+  const seen = new Set<string>();
+  names.forEach((name, index) => {
+    if (seen.has(name)) problems.push(problem("duplicate", pathOf(index), `The ${what} "${name}" comes two times.`));
+    seen.add(name);
+  });
+}
+
+/**
+ * This function checks a manifest of `app/1`. It gives the problems in the order of the checks: the schema, the names,
+ * the fields, the operations, the access, the needs, the upgrades and the cycles.
+ *
+ * @param value - The manifest, as a value of JSON.
+ * @param options - The other apps that the platform knows.
+ */
+export function checkApp(value: unknown, options: CheckAppOptions = {}): AppCheck {
+  const checked = schemaCheckerOfApps()(value);
+  if (isErr(checked)) {
+    const problems = checked.error.map((error) =>
+      problem("schema", error.path, `The schema refuses the field (${error.keyword}): it expects ${error.expected} and finds ${error.found}.`),
+    );
+    return { ok: false, problems };
+  }
+  const manifest = checked.value;
+  const problems: AppProblem[] = [];
+  const shapes = new Map(manifest.shapes.map((shape) => [shape.name, shape]));
+  const operations = new Set(manifest.operations.map((operation) => operation.name));
+  const roles = new Set(manifest.access.roles.map((role) => role.name));
+
+  const shapeName = (name: string | undefined, path: AppPath): void => {
+    if (name !== undefined && !shapes.has(name)) problems.push(problem("unknown-shape", path, `No shape has the name "${name}".`));
+  };
+  const operationName = (name: string | undefined, path: AppPath): void => {
+    if (name !== undefined && !operations.has(name)) problems.push(problem("unknown-operation", path, `No operation has the name "${name}".`));
+  };
+
+  // 2. Unique names.
+  uniqueNames(problems, manifest.shapes.map((shape) => shape.name), (index) => ["shapes", index, "name"], "shape");
+  uniqueNames(problems, manifest.operations.map((operation) => operation.name), (index) => ["operations", index, "name"], "operation");
+  uniqueNames(problems, manifest.access.roles.map((role) => role.name), (index) => ["access", "roles", index, "name"], "role");
+  uniqueNames(problems, manifest.needs.powers, (index) => ["needs", "powers", index], "power");
+  uniqueNames(problems, manifest.needs.apps.map((app) => app.name), (index) => ["needs", "apps", index, "name"], "app");
+
+  // 2. The fields of each shape.
+  manifest.shapes.forEach((shape, s) => {
+    const fields = shape.fields ?? [];
+    uniqueNames(problems, fields.map((field) => field.name), (index) => ["shapes", s, "fields", index, "name"], "field");
+    fields.forEach((field, f) => {
+      const at: AppPath = ["shapes", s, "fields", f];
+      if (field.type === "link") {
+        if (field.to === undefined) problems.push(problem("field-type", at, `The link field "${field.name}" has no "to".`));
+        else shapeName(field.to, [...at, "to"]);
+      } else if (field.to !== undefined) {
+        problems.push(problem("field-type", [...at, "to"], `Only a link field has "to". The field "${field.name}" is a ${field.type}.`));
+      }
+      if (field.type === "choice") {
+        if (field.cases === undefined) problems.push(problem("field-type", at, `The choice field "${field.name}" has no "cases".`));
+      } else if (field.cases !== undefined) {
+        problems.push(problem("field-type", [...at, "cases"], `Only a choice field has "cases". The field "${field.name}" is a ${field.type}.`));
+      }
+    });
+  });
+
+  // 2. The shapes of each operation.
+  manifest.operations.forEach((operation, o) => {
+    const at: AppPath = ["operations", o];
+    shapeName(operation.input, [...at, "input"]);
+    shapeName(operation.output, [...at, "output"]);
+    (operation.reads ?? []).forEach((name, index) => shapeName(name, [...at, "reads", index]));
+    (operation.writes ?? []).forEach((name, index) => shapeName(name, [...at, "writes", index]));
+  });
+
+  // 2. The roles and the operations of each grant.
+  manifest.access.grants.forEach((grant, g) => {
+    const at: AppPath = ["access", "grants", g];
+    if (!roles.has(grant.role)) problems.push(problem("unknown-role", [...at, "role"], `No role has the name "${grant.role}".`));
+    grant.operations.forEach((name, index) => {
+      if (name !== "*") operationName(name, [...at, "operations", index]);
+    });
+  });
+
+  // 3. The powers.
+  manifest.needs.powers.forEach((name, index) => {
+    const at: AppPath = ["needs", "powers", index];
+    const power = powerOf(name);
+    if (power === undefined) {
+      const known = POWERS.map((known) => known.name).join(", ");
+      const waits = WAITING_POWERS.includes(name) ? ` The power "${name}" waits for a second app.` : "";
+      problems.push(problem("unknown-power", at, `The platform has no power "${name}". The known powers are: ${known}.${waits}`));
+    } else if (!manifest.shapes.some((shape) => power.fits(shape))) {
+      problems.push(problem("power-without-shape", at, `No shape of the app can have the power "${name}". It needs ${power.needs}.`));
+    }
+  });
+
+  // 2. The operation of the install.
+  operationName(manifest.lifecycle.install, ["lifecycle", "install"]);
+
+  // 4. The upgrade steps.
+  const steps = new Set<string>();
+  manifest.lifecycle.upgrades.forEach((upgrade, u) => {
+    const at: AppPath = ["lifecycle", "upgrades", u];
+    const shape = shapes.get(upgrade.shape);
+    if (shape === undefined) shapeName(upgrade.shape, [...at, "shape"]);
+    operationName(upgrade.step, [...at, "step"]);
+    if (upgrade.to !== upgrade.from + 1) {
+      problems.push(problem("bad-upgrade", [...at, "to"], `A step goes from one version to the next one: from ${upgrade.from} to ${upgrade.from + 1}, not to ${upgrade.to}.`));
+    } else if (shape !== undefined && upgrade.to > shape.version) {
+      problems.push(problem("bad-upgrade", [...at, "to"], `The shape "${shape.name}" has the version ${shape.version}. A step cannot go to ${upgrade.to}.`));
+    }
+    const key = JSON.stringify([upgrade.shape, upgrade.from]);
+    if (steps.has(key)) problems.push(problem("duplicate", at, `Two steps move the shape "${upgrade.shape}" from the version ${upgrade.from}.`));
+    steps.add(key);
+  });
+  manifest.shapes.forEach((shape, s) => {
+    if (shape.stored !== true) return;
+    for (let to = 2; to <= shape.version; to += 1) {
+      const found = manifest.lifecycle.upgrades.some((upgrade) => upgrade.shape === shape.name && upgrade.from === to - 1 && upgrade.to === to);
+      if (!found) problems.push(problem("missing-upgrade", ["shapes", s, "version"], `The stored shape "${shape.name}" has no step from the version ${to - 1} to ${to}.`));
+    }
+  });
+
+  // 2 and 5. The dependencies and their cycles.
+  problems.push(...dependencyProblems(manifest, options.apps ?? []));
+
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * This function gives the problems of the dependencies of a manifest: each dependency names a known app, and no
+ * dependency is on a cycle. The search of cycles uses `stronglyConnectedComponents` of `@mark1russell7/collections`.
+ */
+function dependencyProblems(manifest: AppNode, apps: readonly AppNode[]): AppProblem[] {
+  const self = manifest.identity.name;
+  const graph = new Map<string, readonly string[]>([[self, manifest.needs.apps.map((app) => app.name)]]);
+  for (const app of apps) {
+    if (app.identity.name !== self && !graph.has(app.identity.name)) graph.set(app.identity.name, app.needs.apps.map((dependency) => dependency.name));
+  }
+  const components = stronglyConnectedComponents(graph.keys(), (node) => graph.get(node) ?? []);
+  const own = components.find((component) => component.includes(self)) ?? [self];
+  const problems: AppProblem[] = [];
+  manifest.needs.apps.forEach((dependency, index) => {
+    const at: AppPath = ["needs", "apps", index, "name"];
+    if (dependency.name === self) {
+      problems.push(problem("cycle", at, `The app "${self}" needs itself.`));
+    } else if (!graph.has(dependency.name)) {
+      problems.push(problem("unknown-app", at, `No known app has the name "${dependency.name}".`));
+    } else if (own.includes(dependency.name)) {
+      problems.push(problem("cycle", at, `The dependencies make a cycle: ${cycleText(graph, self, dependency.name)}.`));
+    }
+  });
+  return problems;
+}
+
+/** This function gives the text of one cycle through an edge: the names from `self` back to `self`. */
+function cycleText(graph: ReadonlyMap<string, readonly string[]>, self: string, next: string): string {
+  // A search by levels from `next` back to `self` gives the shortest way back.
+  const before = new Map<string, string>([[next, self]]);
+  const queue = [next];
+  for (let head = 0; head < queue.length; head += 1) {
+    const node = queue[head]!;
+    if (node === self) break;
+    for (const successor of graph.get(node) ?? []) {
+      if (!before.has(successor) && graph.has(successor)) {
+        before.set(successor, node);
+        queue.push(successor);
+      }
+    }
+  }
+  const way = [self];
+  for (let node: string | undefined = before.get(self); node !== undefined && node !== self; node = before.get(node)) way.push(node);
+  way.push(self);
+  return way.reverse().join(" → ");
+}
+
+/**
+ * This function gives the description of a manifest: its names, its counts, the powers that each shape can have and
+ * the operations that no grant allows. Give it a manifest that `checkApp` accepts.
+ */
+export function describeApp(manifest: AppManifest): AppDescription {
+  const granted = new Set(manifest.access.grants.flatMap((grant) => grant.operations));
+  return {
+    name: manifest.identity.name,
+    title: manifest.identity.title,
+    owner: manifest.identity.owner,
+    version: manifest.identity.version,
+    shapes: manifest.shapes.map((shape) => ({
+      name: shape.name,
+      kind: shape.kind,
+      version: shape.version,
+      stored: shape.stored === true,
+      fields: shape.fields?.length ?? 0,
+      canHave: powersOfShape(shape),
+    })),
+    operations: manifest.operations.map((operation) => operation.name),
+    roles: manifest.access.roles.map((role) => role.name),
+    powers: [...manifest.needs.powers],
+    apps: manifest.needs.apps.map((app) => app.name),
+    ungranted: granted.has("*") ? [] : manifest.operations.map((operation) => operation.name).filter((name) => !granted.has(name)),
+    keepDays: manifest.history.keepDays,
+    upgrades: manifest.lifecycle.upgrades.length,
+  };
+}
