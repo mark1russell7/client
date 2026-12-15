@@ -1,0 +1,89 @@
+// The procedures access.pipeline.check, access.pipeline.plan and access.pipeline.move, called through a registry.
+import { createRegistry, invokePath, outputValue, PROCEDURE_REGISTRY, type ProcedurePath } from "@procedures/client";
+import { describe, expect, it } from "vitest";
+import { accessModule } from "./module.js";
+import "./register.js";
+import { MOVE_REFUSED, type PipelineCheckOutput, type PipelinePlanOutput } from "./procedures.js";
+import type { MoveDecision, Pipeline, Workspace, WorkspaceModel } from "./workspaces/index.js";
+
+const registry = createRegistry(accessModule);
+const call = async <T>(name: string, input: unknown): Promise<T> => {
+  const path: ProcedurePath = ["access", "pipeline", name];
+  return (await outputValue(await invokePath(path, input, { registry }), path)) as T;
+};
+
+const space = (id: string, owner: string, share: number): Workspace => ({ id, title: id, members: [{ person: owner, role: "owner" }], budget: { share } });
+
+/** A made-up model: Ada does the research, Ben the product, and a join moves the work from the first stage into the second. */
+const BEFORE: WorkspaceModel = {
+  people: [
+    { id: "ada", title: "Ada", identities: ["ada"] },
+    { id: "ben", title: "Ben", identities: ["ben"] },
+  ],
+  workspaces: [space("research", "ada", 50), space("product", "ben", 50), space("vault", "ada", 0)],
+  grants: [],
+  labels: { rules: [], fallback: "vault" },
+};
+const MODEL: WorkspaceModel = {
+  ...BEFORE,
+  workspaces: [...BEFORE.workspaces, space("research-to-product", "ada", 0)],
+  grants: [
+    { from: "research-to-product", to: "research", access: ["read"] },
+    { from: "research-to-product", to: "product", access: ["write"] },
+  ],
+};
+const PIPELINE: Pipeline = { id: "launch", title: "Launch", stages: [{ workspace: "research" }, { workspace: "product" }], moves: [{ from: "research", to: "product", via: "research-to-product" }] };
+const WIDENS = { level: "note", code: "widens", subject: "research>product", text: `move "research>product": it shows the data of "research" to ben, who read "product" but not "research". Decide if they can read it.` };
+
+describe("the procedures of a pipeline", () => {
+  it("are in the module and, after the import of the register entry, in the global registry", () => {
+    expect(accessModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["access.pipeline.check", "access.pipeline.plan", "access.pipeline.move"]);
+    for (const procedure of accessModule.procedures) expect(PROCEDURE_REGISTRY.get(procedure.path)?.path).toEqual(procedure.path);
+  });
+
+  it("check gives the problems of the model, the findings of the pipeline and a row for each move", async () => {
+    const output = await call<PipelineCheckOutput>("check", { model: MODEL, pipeline: PIPELINE });
+    expect(output.modelProblems).toEqual([]);
+    expect(output.findings).toEqual([WIDENS]);
+    expect(output.rows.map((row) => [row.move.via, row.flow.ok, row.widens, row.back])).toEqual([["research-to-product", true, ["ben"], false]]);
+  });
+
+  it("plan gives the missing join and its grants, and the checks of the model with them, and changes no data", async () => {
+    const output = await call<PipelinePlanOutput>("plan", { model: BEFORE, pipeline: PIPELINE, members: [{ person: "ada", role: "owner" }] });
+    expect(output.plan.workspaces).toEqual([{ id: "research-to-product", title: "research to product", members: [{ person: "ada", role: "owner" }], budget: { share: 0 } }]);
+    expect(output.plan.grants.map((grant) => `${grant.from} ${grant.to} ${grant.access.join("+")}`)).toEqual(["research-to-product research read", "research-to-product product write"]);
+    expect(output.model.workspaces.map((workspace) => workspace.id)).toEqual(["research", "product", "vault", "research-to-product"]);
+    expect(output.modelProblems).toEqual([]);
+    expect(output.findings).toEqual([WIDENS]);
+    expect(BEFORE.grants).toEqual([]);
+  });
+
+  it("move lets the join move a record of the source stage into the next stage", async () => {
+    const decision = await call<MoveDecision>("move", { model: MODEL, pipeline: PIPELINE, from: "research", to: "product", labels: ["research"] });
+    expect(decision).toMatchObject({ ok: true, via: "research-to-product", labels: ["product"], widens: ["ben"] });
+    expect(decision.why).toBe(`The join "research-to-product" reads "research" and writes "product".`);
+  });
+
+  it("move refuses with an error by default, so the run stops before it writes", async () => {
+    const why = `The record is not of the stage "research": its labels are product.`;
+    await expect(call("move", { model: MODEL, pipeline: PIPELINE, from: "research", to: "product", labels: ["product"] })).rejects.toMatchObject({ code: MOVE_REFUSED, message: why });
+    const decision = await call<MoveDecision>("move", { model: MODEL, pipeline: PIPELINE, from: "research", to: "product", labels: ["product"], require: false });
+    expect(decision).toMatchObject({ ok: false, why, labels: [], widens: [] });
+  });
+
+  it("move refuses each move on a model or a pipeline with a problem, and names each problem", async () => {
+    const bad: WorkspaceModel = { ...MODEL, workspaces: [space("research", "ada", 40), ...MODEL.workspaces.slice(1)] };
+    const decision = await call<MoveDecision>("move", { model: bad, pipeline: { ...PIPELINE, id: "Bad id" }, from: "research", to: "product", labels: ["research"], require: false });
+    expect(decision).toEqual({
+      ok: false,
+      why: `No move runs on a model or a pipeline with a problem. The shares add up to 90, not 100. Change the shares. pipeline "Bad id": the id must be small letters, digits and "-", 1 to 40 characters.`,
+      labels: [],
+      widens: [],
+    });
+    await expect(call("move", { model: bad, pipeline: PIPELINE, from: "research", to: "product", labels: ["research"] })).rejects.toMatchObject({ code: MOVE_REFUSED });
+  });
+
+  it("refuses an input that is not a model", async () => {
+    await expect(call("move", { model: { people: [] }, pipeline: PIPELINE, from: "research", to: "product", labels: ["research"] })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});

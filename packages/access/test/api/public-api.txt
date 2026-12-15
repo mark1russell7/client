@@ -48,9 +48,20 @@ type LinkView: dist/workspaces/checks.d.ts#LinkView
 MEMBER_ROLES: dist/workspaces/model.d.ts#MEMBER_ROLES
 type Member: dist/workspaces/model.d.ts#Member
 type MemberRole: dist/workspaces/model.d.ts#MemberRole
+type MoveDecision: dist/workspaces/pipeline.d.ts#MoveDecision
+PIPELINE_NOTES: dist/workspaces/pipeline.d.ts#PIPELINE_NOTES
+PIPELINE_PROBLEMS: dist/workspaces/pipeline.d.ts#PIPELINE_PROBLEMS
 PRIVATE_ITEM: dist/workspaces/checks.d.ts#PRIVATE_ITEM
 type Person: dist/workspaces/model.d.ts#Person
 type PickResult: dist/workspaces/checks.d.ts#PickResult
+type Pipeline: dist/workspaces/pipeline.d.ts#Pipeline
+type PipelineFinding: dist/workspaces/pipeline.d.ts#PipelineFinding
+type PipelineFindingCode: dist/workspaces/pipeline.d.ts#PipelineFindingCode
+type PipelineMove: dist/workspaces/pipeline.d.ts#PipelineMove
+type PipelinePlan: dist/workspaces/pipeline.d.ts#PipelinePlan
+type PipelinePlanOptions: dist/workspaces/pipeline.d.ts#PipelinePlanOptions
+type PipelineRow: dist/workspaces/pipeline.d.ts#PipelineRow
+type PipelineStage: dist/workspaces/pipeline.d.ts#PipelineStage
 ROLE_RIGHTS: dist/workspaces/policy.d.ts#ROLE_RIGHTS
 type RulePattern: dist/workspaces/model.d.ts#RulePattern
 type Subject: dist/workspaces/labels.d.ts#Subject
@@ -82,15 +93,21 @@ linkView: dist/workspaces/checks.d.ts#linkView
 memberships: dist/workspaces/checks.d.ts#memberships
 mixedLabels: dist/workspaces/checks.d.ts#mixedLabels
 modelProblems: dist/workspaces/model.d.ts#modelProblems
+moveKey: dist/workspaces/pipeline.d.ts#moveKey
 personOf: dist/workspaces/model.d.ts#personOf
 personSubject: dist/workspaces/policy.d.ts#personSubject
 pickWorkspace: dist/workspaces/checks.d.ts#pickWorkspace
+pipelineFindings: dist/workspaces/pipeline.d.ts#pipelineFindings
+pipelineMove: dist/workspaces/pipeline.d.ts#pipelineMove
+pipelinePlan: dist/workspaces/pipeline.d.ts#pipelinePlan
+pipelineTable: dist/workspaces/pipeline.d.ts#pipelineTable
 reach: dist/workspaces/checks.d.ts#reach
 readable: dist/workspaces/checks.d.ts#readable
 readersOf: dist/workspaces/checks.d.ts#readersOf
 ruleMatches: dist/workspaces/labels.d.ts#ruleMatches
 selectionOf: dist/workspaces/checks.d.ts#selectionOf
 valueMatches: dist/workspaces/labels.d.ts#valueMatches
+withPipelinePlan: dist/workspaces/pipeline.d.ts#withPipelinePlan
 workspaceAccess: dist/workspaces/policy.d.ts#workspaceAccess
 workspaceById: dist/workspaces/model.d.ts#workspaceById
 workspaceLists: dist/workspaces/policy.d.ts#workspaceLists
@@ -98,6 +115,17 @@ workspaceScope: dist/workspaces/policy.d.ts#workspaceScope
 workspaceSubject: dist/workspaces/policy.d.ts#workspaceSubject
 writable: dist/workspaces/checks.d.ts#writable
 writeChoices: dist/workspaces/checks.d.ts#writeChoices
+
+## ./module (dist/module.d.ts): names
+
+accessModule: dist/module.d.ts#accessModule
+default: dist/module.d.ts#accessModule
+registerAccessProcedures: dist/module.d.ts#registerAccessProcedures
+
+## ./register (dist/register.d.ts): names
+
+accessModule: dist/module.d.ts#accessModule
+registerAccessProcedures: dist/module.d.ts#registerAccessProcedures
 
 ## Declarations
 
@@ -206,6 +234,12 @@ export declare function accessWriteGuard(options: AccessWriteGuardOptions): Coll
 
 ### dist/admit.d.ts#subjectOf
 export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
+
+### dist/module.d.ts#accessModule
+export declare const accessModule: ProcedureModule;
+
+### dist/module.d.ts#registerAccessProcedures
+export declare const registerAccessProcedures: PackageDefinition["register"];
 
 ### dist/workspaces/checks.d.ts#ALL
 export declare const ALL = "all";
@@ -488,6 +522,95 @@ export declare function personOf(model: WorkspaceModel, identity: string): Perso
 
 ### dist/workspaces/model.d.ts#workspaceById
 export declare function workspaceById(model: WorkspaceModel, id: string): Workspace | undefined;
+
+### dist/workspaces/pipeline.d.ts#MoveDecision
+export interface MoveDecision {
+    readonly ok: boolean;
+    readonly why: string;
+    readonly via?: string | undefined;
+    readonly flow?: FlowCheck | undefined;
+    readonly labels: readonly string[];
+    readonly widens: readonly string[];
+}
+
+### dist/workspaces/pipeline.d.ts#PIPELINE_NOTES
+export declare const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone"];
+
+### dist/workspaces/pipeline.d.ts#PIPELINE_PROBLEMS
+export declare const PIPELINE_PROBLEMS: readonly ["pipeline-id", "no-stage", "stage-twice", "stage-missing", "stage-parent", "move-stage", "move-self", "move-twice", "via-missing", "via-stage", "no-flow"];
+
+### dist/workspaces/pipeline.d.ts#Pipeline
+export interface Pipeline {
+    readonly id: string;
+    readonly title: string;
+    readonly stages: readonly PipelineStage[];
+    readonly moves: readonly PipelineMove[];
+}
+
+### dist/workspaces/pipeline.d.ts#PipelineFinding
+export interface PipelineFinding {
+    readonly level: "problem" | "note";
+    readonly code: PipelineFindingCode;
+    readonly subject: string;
+    readonly text: string;
+}
+
+### dist/workspaces/pipeline.d.ts#PipelineFindingCode
+export type PipelineFindingCode = (typeof PIPELINE_PROBLEMS)[number] | (typeof PIPELINE_NOTES)[number];
+
+### dist/workspaces/pipeline.d.ts#PipelineMove
+export interface PipelineMove {
+    readonly from: string;
+    readonly to: string;
+    readonly via: string;
+    readonly title?: string | undefined;
+    readonly parent?: string | undefined;
+}
+
+### dist/workspaces/pipeline.d.ts#PipelinePlan
+export interface PipelinePlan {
+    readonly workspaces: readonly Workspace[];
+    readonly grants: readonly Grant[];
+}
+
+### dist/workspaces/pipeline.d.ts#PipelinePlanOptions
+export interface PipelinePlanOptions {
+    readonly members: readonly Member[];
+    readonly budget?: Budget | undefined;
+}
+
+### dist/workspaces/pipeline.d.ts#PipelineRow
+export interface PipelineRow {
+    readonly move: PipelineMove;
+    readonly flow: FlowCheck;
+    readonly widens: readonly string[];
+    readonly back: boolean;
+}
+
+### dist/workspaces/pipeline.d.ts#PipelineStage
+export interface PipelineStage {
+    readonly workspace: string;
+    readonly title?: string | undefined;
+    readonly parent?: string | undefined;
+}
+
+### dist/workspaces/pipeline.d.ts#moveKey
+export declare function moveKey(move: Pick<PipelineMove, "from" | "to">): string;
+
+### dist/workspaces/pipeline.d.ts#pipelineFindings
+export declare function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): PipelineFinding[];
+
+### dist/workspaces/pipeline.d.ts#pipelineMove
+export declare function pipelineMove(model: WorkspaceModel, pipeline: Pipeline, from: string, to: string, labels: readonly string[]): MoveDecision;
+
+### dist/workspaces/pipeline.d.ts#pipelinePlan
+export declare function pipelinePlan(model: WorkspaceModel, pipeline: Pipeline, options: PipelinePlanOptions): PipelinePlan;
+
+### dist/workspaces/pipeline.d.ts#pipelineTable
+export declare function pipelineTable(model: WorkspaceModel, pipeline: Pipeline): PipelineRow[];
+
+### dist/workspaces/pipeline.d.ts#withPipelinePlan
+export declare function withPipelinePlan(model: WorkspaceModel, plan: PipelinePlan): WorkspaceModel;
 
 ### dist/workspaces/policy.d.ts#ROLE_RIGHTS
 export declare const ROLE_RIGHTS: Readonly<Record<MemberRole, readonly Right[]>>;
