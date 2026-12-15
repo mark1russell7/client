@@ -5,6 +5,7 @@ import * as root from "./index.js";
 const PATHS = [
   ["apps", "check"],
   ["apps", "describe"],
+  ["apps", "ofArtifact"],
 ];
 
 describe("registration", () => {

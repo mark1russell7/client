@@ -3,8 +3,9 @@
  *
  * - `apps.check` checks a manifest of `app/1` and gives each problem with the path of its field.
  * - `apps.describe` gives what an app has: its shapes, the powers that each shape can have, its operations, roles and needs.
+ * - `apps.ofArtifact` reads the `artifact.json` of a folder as a manifest, and names each field that it did not map.
  *
- * Each procedure is pure: it reads nothing and writes nothing. Each call has a span, a duration and a count of problems.
+ * Each procedure is pure: it reads nothing and writes nothing. Each call has a span, a duration and a count of problems or gaps.
  */
 
 import * as z from "zod";
@@ -17,9 +18,10 @@ import {
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
+import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
-import { countProblems, observed } from "./telemetry.js";
+import { countGaps, countProblems, observed } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
 // =============================================================================
@@ -77,6 +79,24 @@ const AppsDescribeOutputSchema = z.object({
   upgrades: z.number().int(),
 });
 
+const AppsOfArtifactInputSchema = z.object({
+  artifact: z.unknown().describe("The value of artifact.json, as JSON"),
+  folder: z.string().describe("The name of the folder. It is the name of the app"),
+});
+
+const AppsOfArtifactOutputSchema = z.object({
+  manifest: z.looseObject({ format: z.string() }).describe("The manifest of app/1. apps.check accepts it"),
+  gaps: z.array(
+    z.object({
+      code: z.enum(["no-place", "missing", "bad-value"]),
+      path: z.array(z.union([z.string(), z.number()])).describe("The path of the field in artifact.json"),
+      pointer: z.string().describe("The JSON Pointer of the field in artifact.json"),
+      target: z.string().optional().describe("The JSON Pointer of the part of the manifest that has a stand-in or no value"),
+      message: z.string(),
+    }),
+  ),
+});
+
 /** The input of `apps.check`. */
 export interface AppsCheckInput {
   /** The manifest of `app/1`, as JSON. */
@@ -89,6 +109,14 @@ export interface AppsCheckInput {
 export interface AppsDescribeInput {
   /** The manifest of `app/1`, as JSON. */
   readonly manifest: unknown;
+}
+
+/** The input of `apps.ofArtifact`. */
+export interface AppsOfArtifactInput {
+  /** The value of `artifact.json`, as JSON. */
+  readonly artifact?: unknown;
+  /** The name of the folder. It is the name of the app. */
+  readonly folder: string;
 }
 
 // =============================================================================
@@ -120,6 +148,16 @@ export function appsDescribe(input: AppsDescribeInput): Promise<AppDescription> 
     const description = describeApp(input.manifest as AppManifest);
     note({ "apps.shape.count": description.shapes.length, "apps.operation.count": description.operations.length });
     return description;
+  });
+}
+
+/** The handler of `apps.ofArtifact`. */
+export function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp> {
+  return observed("apps.ofArtifact", (note) => {
+    const app = appOfArtifact(input.artifact, input.folder);
+    note({ "apps.gap.count": app.gaps.length, "apps.shape.count": app.manifest.shapes.length, "apps.operation.count": app.manifest.operations.length });
+    countGaps("apps.ofArtifact", app.gaps.map((gap) => gap.code));
+    return app;
   });
 }
 
@@ -157,7 +195,22 @@ const appsDescribeProcedure = createProcedure()
   .handler(async (input: AppsDescribeInput) => (await appsDescribe(input)) as z.infer<typeof AppsDescribeOutputSchema>)
   .build();
 
-export const appsModule: ProcedureModule = defineModule("@procedures/apps", [appsCheckProcedure, appsDescribeProcedure]);
+const appsOfArtifactProcedure = createProcedure()
+  .path(["apps", "ofArtifact"])
+  .input(AppsOfArtifactInputSchema)
+  .output(AppsOfArtifactOutputSchema)
+  .meta({
+    description: "Read the artifact.json of a folder as a manifest of app/1, and name each field that has no place in it",
+    tags: ["apps", "manifest"],
+    args: ["artifact", "folder"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: AppsOfArtifactInput) => (await appsOfArtifact(input)) as unknown as z.infer<typeof AppsOfArtifactOutputSchema>)
+  .build();
+
+export const appsModule: ProcedureModule = defineModule("@procedures/apps", [appsCheckProcedure, appsDescribeProcedure, appsOfArtifactProcedure]);
 
 export default appsModule;
 

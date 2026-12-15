@@ -1,5 +1,5 @@
 /**
- * The tests of the procedures `apps.check` and `apps.describe`, and of their telemetry. The telemetry test holds the
+ * The tests of the procedures `apps.check`, `apps.describe` and `apps.ofArtifact`, and of their telemetry. The telemetry test holds the
  * span of each call, the points of the duration and of the problems, and the log record of a failure.
  */
 
@@ -8,8 +8,9 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { appsModule } from "./module.js";
-import { APPS_DURATION_METRIC, APPS_FAILURE_EVENT, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
+import { APPS_DURATION_METRIC, APPS_FAILURE_EVENT, APPS_GAPS_METRIC, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
 const registry = createRegistry(appsModule);
@@ -32,6 +33,17 @@ const APP: AppManifest = {
 
 /** The manifest with two problems: an unknown power and an unknown shape. */
 const BAD = { ...APP, needs: { powers: ["teleport"], apps: [] }, operations: [{ name: "notes.add", input: "draft" }] };
+
+/** A made-up `artifact.json` whose values are all secret. Its fields give gaps of two codes. */
+const ARTIFACT = { title: SECRET, owner: SECRET, kind: "page", [SECRET]: SECRET, collections: ["notes"], capabilities: { db: { rules: [{ path: "", read: "view", write: "owner" }] } } };
+
+describe("apps.ofArtifact", () => {
+  it("gives the result of appOfArtifact, and apps.check accepts its manifest", async () => {
+    const app = await call<ArtifactApp>("ofArtifact", { artifact: ARTIFACT, folder: SECRET });
+    expect(app).toEqual(appOfArtifact(ARTIFACT, SECRET));
+    expect(await call<AppCheck>("check", { manifest: app.manifest })).toEqual({ ok: true, problems: [] });
+  });
+});
 
 describe("apps.check and apps.describe", () => {
   it("gives the result of checkApp", async () => {
@@ -111,7 +123,24 @@ describe("telemetry", () => {
     expect(records[0]!.spanContext?.spanId).toBe(own[0]!.spanContext().spanId);
   });
 
+  it("gives apps.ofArtifact a span inside the span of the client, a duration point and a point for each code of gap", async () => {
+    await client.call(pathToMethod(["apps", "ofArtifact"]), { artifact: ARTIFACT, folder: "notes" });
+
+    const spans = await capture.spans();
+    const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
+    expect(own.map((span) => span.name)).toEqual(["apps.ofArtifact"]);
+    expect(own[0]!.attributes).toMatchObject({ "rpc.method": "apps.ofArtifact", "apps.gap.count": 4, "apps.shape.count": 1, "apps.operation.count": 2 });
+    const parent = spans.find((span) => span.name === "apps.ofArtifact" && span.kind === SpanKind.CLIENT);
+    expect(own[0]!.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
+
+    const points = await capture.metricPoints();
+    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.ofArtifact" } });
+    expect(points).toContainEqual({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "missing" } });
+    expect(points).toContainEqual({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "no-place" } });
+  });
+
   it("puts no value of the manifest in a span, a point or a log record", async () => {
+    await client.call(pathToMethod(["apps", "ofArtifact"]), { artifact: ARTIFACT, folder: SECRET });
     await client.call(pathToMethod(["apps", "check"]), { manifest: APP });
     await client.call(pathToMethod(["apps", "describe"]), { manifest: APP });
     await expect(client.call(pathToMethod(["apps", "describe"]), { manifest: BAD })).rejects.toThrow();
