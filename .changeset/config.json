@@ -86,6 +86,7 @@
       "@procedures/speech",
       "@procedures/eventlog",
       "@procedures/text",
+      "@procedures/pages",
       "@procedures/apps"
     ]
   ],
