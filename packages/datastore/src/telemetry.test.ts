@@ -1,0 +1,137 @@
+/**
+ * The telemetry of the procedures `datastore.*`, with `captureTelemetry` of rigor-testkit. Each call gives one span and
+ * one point of the duration histogram. A failure gives the status ERROR, `error.type` and a log record with the trace
+ * link. No span, point or record holds a name or an id of a catalog.
+ */
+
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { Client, createRegistry, invokePath, LocalTransport, pathToMethod } from "@procedures/client";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { Catalog } from "./catalog/index.js";
+import { datastoreModule } from "./module.js";
+import { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_SCOPE, observed } from "./telemetry.js";
+
+/** A value that must not go into the telemetry. */
+const SECRET = "secret7f3a";
+
+const METHOD = "datastore.catalog.check";
+const registry = createRegistry(datastoreModule);
+const check = (catalog: Catalog) => invokePath(METHOD.split("."), { catalog }, { registry });
+
+const VALID: Catalog = {
+  workspace: SECRET,
+  tables: [{ id: `tbl-${SECRET}`, name: SECRET, title: SECRET, kind: "table", stored: SECRET }],
+  columns: [{ id: `col-${SECRET}`, table: `tbl-${SECRET}`, name: SECRET, stored: SECRET, type: "text", order: 0 }],
+  links: [],
+};
+/** Two columns with one name and one stored name, and a column in a table that is not there. */
+const BROKEN: Catalog = {
+  ...VALID,
+  columns: [...VALID.columns, { ...(VALID.columns[0] as Catalog["columns"][number]), id: "col-0000000002" }, { id: "col-0000000003", table: SECRET, name: SECRET, stored: "c", type: "text", order: 1 }],
+};
+
+const capture = captureTelemetry();
+let unregister: () => void = () => undefined;
+
+beforeAll(() => {
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+  unregister = capture.register();
+});
+
+afterEach(async () => {
+  await capture.reset();
+});
+
+afterAll(async () => {
+  unregister();
+  await capture.shutdown();
+  context.disable();
+});
+
+/** The spans of this package. */
+const ownSpans = async () => (await capture.spans()).filter((span) => span.instrumentationScope.name === DATASTORE_SCOPE);
+
+/** The points of the duration histogram: the attributes, the count and the boundaries of each one. */
+async function durations() {
+  const { resourceMetrics } = await capture.metricReader.collect();
+  return resourceMetrics.scopeMetrics
+    .flatMap((scope) => scope.metrics.filter((metric) => metric.descriptor.name === DATASTORE_DURATION).flatMap((metric) => [...metric.dataPoints]))
+    .map(({ attributes, value }) => {
+      const { count, sum, buckets } = value as { count: number; sum: number; buckets: { boundaries: number[] } };
+      return { attributes, count, sum, boundaries: buckets.boundaries };
+    });
+}
+
+describe("the telemetry of datastore.catalog.check", () => {
+  it("gives a span and a duration point for each call, so the count gives the rate", async () => {
+    for (let i = 0; i < 3; i++) await check(VALID);
+    const attributes = { [DATASTORE_ATTRIBUTES.method]: METHOD, [DATASTORE_ATTRIBUTES.outcome]: "ok" };
+    const spans = await ownSpans();
+    expect(spans.map(({ name, kind }) => [name, kind])).toEqual(Array.from({ length: 3 }, () => [METHOD, SpanKind.INTERNAL]));
+    expect(spans[0]?.attributes).toEqual({ ...attributes, [DATASTORE_ATTRIBUTES.problems]: 0, [DATASTORE_ATTRIBUTES.rules]: [] });
+    const points = await durations();
+    expect(points).toEqual([{ attributes, count: 3, sum: expect.any(Number), boundaries: [...DATASTORE_DURATION_BUCKETS] }]);
+    // Three small checks take less than 10 seconds, so the unit is the second.
+    expect(points[0]?.sum).toBeGreaterThan(0);
+    expect(points[0]?.sum).toBeLessThan(10);
+  });
+
+  it("puts the span inside the span of the client", async () => {
+    await new Client({ transport: new LocalTransport({ registry }) }).call(pathToMethod(METHOD.split(".")), { catalog: VALID });
+    const parent = (await capture.spans()).find((span) => span.name === METHOD && span.kind === SpanKind.CLIENT);
+    const [own] = await ownSpans();
+    expect(parent).toBeDefined();
+    expect(own?.spanContext().traceId).toBe(parent?.spanContext().traceId);
+    expect(own?.parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+  });
+
+  it("gives a broken catalog the outcome problems, with the count and each rule one time, and no error", async () => {
+    await check(BROKEN);
+    const [span] = await ownSpans();
+    const point = { [DATASTORE_ATTRIBUTES.method]: METHOD, [DATASTORE_ATTRIBUTES.outcome]: "problems" };
+    expect(span?.attributes).toEqual({ ...point, [DATASTORE_ATTRIBUTES.problems]: 3, [DATASTORE_ATTRIBUTES.rules]: ["C2", "C3", "C4"] });
+    expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
+    expect((await durations()).map(({ attributes }) => attributes)).toEqual([point]);
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
+  it.each([
+    ["the code of the error", Object.assign(new Error(SECRET), { code: "NO_STORE" }), "NO_STORE"],
+    ["the class of the error", new RangeError(SECRET), "RangeError"],
+    ["_OTHER for a thrown text", SECRET, "_OTHER"],
+    ["_OTHER for a thrown null", null, "_OTHER"],
+  ])("gives a failure the status ERROR, %s and one log record in the trace", async (_name, thrown, type) => {
+    const call = observed(
+      METHOD,
+      () => {
+        throw thrown;
+      },
+      () => ({ outcome: "ok" }),
+    );
+    await expect(call).rejects.toBe(thrown);
+    const [span] = await ownSpans();
+    const attributes = { [DATASTORE_ATTRIBUTES.method]: METHOD, [DATASTORE_ATTRIBUTES.errorType]: type, [DATASTORE_ATTRIBUTES.outcome]: "error" };
+    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message: type });
+    expect(span?.attributes).toEqual(attributes);
+    expect((await durations()).map((point) => [point.attributes, point.count])).toEqual([[attributes, 1]]);
+    const records = (await capture.logRecords()).filter((record) => record.eventName === DATASTORE_FAILURE_EVENT);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.spanContext?.spanId).toBe(span?.spanContext().spanId);
+    expect(records[0]?.attributes).toEqual(attributes);
+    expect(JSON.stringify([span?.events, span?.status, records[0]?.body])).not.toContain(SECRET);
+  });
+
+  it("puts no name and no id of a catalog into the telemetry", async () => {
+    await check(VALID);
+    await check(BROKEN);
+    const text = JSON.stringify({
+      spans: (await capture.spans()).map((span) => ({ name: span.name, attributes: span.attributes, events: span.events, status: span.status })),
+      records: (await capture.logRecords()).map((record) => ({ body: record.body, attributes: record.attributes })),
+      points: await capture.metricPoints(),
+    });
+    expect(text).toContain(METHOD);
+    expect(text).not.toContain(SECRET);
+  });
+});

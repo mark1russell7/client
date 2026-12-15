@@ -1,0 +1,95 @@
+/**
+ * The schemas of the procedure `datastore.catalog.check`. The input schema checks the form of each record, and the
+ * checks C1 to C9 then compare the records.
+ */
+
+import * as z from "zod";
+import { CATALOG_RULES, type CatalogCheck, type CatalogRule } from "./catalog/check.js";
+import { CARDINALITIES, DELETE_RULES, ID_PATTERNS, SIDES, TABLE_KINDS, type Catalog } from "./catalog/records.js";
+
+/** The input of `datastore.catalog.check`. */
+export interface CatalogCheckInput {
+  /** The catalog: the id of its workspace, and the records of its tables, columns and links. */
+  readonly catalog: Catalog;
+}
+
+/** This function gives the schema of a name. A name is not empty. */
+const name = (what: string) => z.string().min(1).describe(what);
+
+/** A JSON document whose form a different package checks. */
+const document = (what: string) => z.record(z.string(), z.unknown()).describe(what);
+
+/** The fields that each record has. */
+const COMMON = {
+  dropped: z.literal(true).optional().describe("True after a drop. The record stays, so its id and its stored name are not given again"),
+  by: z.string().optional().describe("The person who made the record"),
+  at: z.string().optional().describe("The time when the person made the record, as an ISO 8601 text"),
+  changed: z.strictObject({ by: z.string(), at: z.string() }).optional().describe("The last change of the record"),
+};
+
+const TableSchema = z.strictObject({
+  id: z.string().regex(ID_PATTERNS.tables),
+  name: name("The name that a person sees"),
+  title: z.string(),
+  kind: z.enum(TABLE_KINDS),
+  stored: name("The name in the store. It never changes"),
+  link: z.string().optional().describe("For a join table: the id of its link"),
+  query: document("For a view: its query, with ids in the place of names").optional(),
+  ...COMMON,
+});
+
+const ColumnSchema = z.strictObject({
+  id: z.string().regex(ID_PATTERNS.columns),
+  table: z.string().describe("The id of the table"),
+  name: name("The name that a person sees"),
+  stored: name("The key of the cells in the store. It never changes"),
+  type: name("The type of the cells, for example text, ref or formula"),
+  order: z.number().describe("The place of the column in its table"),
+  required: z.boolean().optional(),
+  link: z.string().optional().describe("For a ref column: the id of its link"),
+  side: z.enum(SIDES).optional().describe("For a ref column: the side that it points to"),
+  result: z.string().optional().describe("For a formula: the type of its result"),
+  program: document("For a formula: its program, with ids in the place of names").optional(),
+  ...COMMON,
+});
+
+const LinkSideSchema = z.strictObject({
+  table: z.string().describe("The id of the table of this side"),
+  name: name("The name that a row of this table gives to the other side").optional(),
+});
+
+const LinkSchema = z.strictObject({
+  id: z.string().regex(ID_PATTERNS.links),
+  cardinality: z.enum(CARDINALITIES),
+  left: LinkSideSchema,
+  right: LinkSideSchema,
+  onDelete: z.enum(DELETE_RULES),
+  ...COMMON,
+});
+
+/** The schema of a catalog: the form of each record, with no rule between two records. */
+export const CatalogSchema: z.ZodType<Catalog> = z.strictObject({
+  workspace: z.string(),
+  tables: z.array(TableSchema),
+  columns: z.array(ColumnSchema),
+  links: z.array(LinkSchema),
+}) as unknown as z.ZodType<Catalog>;
+
+/** The input schema of `datastore.catalog.check`. */
+export const CatalogCheckInputSchema: z.ZodType<CatalogCheckInput> = z.strictObject({
+  catalog: CatalogSchema.describe("The catalog: its workspace, and the records of its tables, columns and links"),
+});
+
+/** The output schema of `datastore.catalog.check`. */
+export const CatalogCheckOutputSchema: z.ZodType<CatalogCheck> = z.object({
+  ok: z.boolean().describe("True when the catalog has no problem"),
+  problems: z.array(
+    z.object({
+      rule: z.enum(Object.keys(CATALOG_RULES) as CatalogRule[]).describe("The rule that the catalog breaks, from C1 to C9"),
+      record: z.string().describe("The id of the record with the problem"),
+      path: z.array(z.union([z.string(), z.number()])).describe("The path of the bad field from the root of the catalog"),
+      pointer: z.string().describe("The path as a JSON Pointer"),
+      message: z.string(),
+    }),
+  ),
+});
