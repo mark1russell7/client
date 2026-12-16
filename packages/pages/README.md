@@ -1,8 +1,12 @@
 # @procedures/pages
 
-This package gives the catalog of view components as procedures. A page, the CLI and an agent use the procedures to find a component by its fit, and to get a draw plan.
+This package gives the catalog of view components and the page documents as procedures. A page, the CLI and an agent use them to find a component and to change a page. They also get draw plans.
 
-The procedures are thin wrappers of the entry `/catalog` of [`@mark1russell7/splay`](https://www.npmjs.com/package/@mark1russell7/splay). The catalog, the shapes and the bindings are data.
+- The `components.*` procedures are thin wrappers of the entry `/catalog` of [`@mark1russell7/splay`](https://www.npmjs.com/package/@mark1russell7/splay).
+- The `pages.*` procedures use the page format of [`@mark1russell7/render-page`](https://www.npmjs.com/package/@mark1russell7/render-page).
+- The versions and the proposals of a page come from the entry `/versions` of [`@mark1russell7/coeval`](https://www.npmjs.com/package/@mark1russell7/coeval).
+
+The catalog, the shapes, the bindings and the pages are data.
 
 ## The procedures
 
@@ -13,6 +17,9 @@ The procedures are thin wrappers of the entry `/catalog` of [`@mark1russell7/spl
 | `components.rank` | rows or shape ids, and optional words | the ids with a score and the reasons, the best first |
 | `components.validate` | an id, props and rows | the problems, each with a JSON Pointer and words |
 | `components.draw` | a block: an id, props, and rows or a binding | a draw plan, or the problems |
+| `pages.read` | the id of a page, and an optional version | the page, its head version, its open proposals and the withheld parts |
+| `pages.change` | an id, a base version, and changes or a decision | the new version and the words of each change |
+| `pages.draw` | an id, the state, and an optional action | the state after the action, the plan of each block and the failures |
 
 ## A host
 
@@ -28,6 +35,54 @@ const registry = createRegistry(createPagesModule({ catalog: records, adapters, 
 - `createPagesModule` checks the catalog with `checkCatalog` of splay. A bad catalog gives a `CatalogError` at the start.
 - The default module `pagesModule` has an empty catalog.
 - An import of the package root registers nothing. The entry `./register` registers the default module.
+
+## The pages of a host
+
+A host gives its store, its workspaces and its sources in the field `pages`:
+
+```ts
+import { createPagesModule, procedureSource } from "@procedures/pages";
+
+createPagesModule({
+  catalog: records,
+  pages: {
+    store,
+    workspaces: () => loadWorkspaces(),
+    sources: { procedure: procedureSource((request) => [String(request.args["workspace"])]) },
+  },
+});
+```
+
+- `store` is a `PageStore`: it gives a page, its version documents and its proposal documents. Its function `commit` writes them in one transaction.
+- `workspaces` is the model of `@procedures/access/workspaces`. It decides each right.
+- `sources` has one `PageSource` for each kind of source. Each one tells the workspaces that the rows of a request come from.
+- `subjectOf` gives the subject of a principal. The default uses the id of the principal as the id of the person.
+- With no field `pages`, each call of `pages.*` gives `NOT_FOUND`.
+
+### The read rule
+
+A read through a page is the intersection of the rights of the caller and the rights of the workspace of the page.
+
+- A caller that cannot read the workspace of a page gets `NOT_FOUND`, as for an absent page.
+- `pages.read` removes each binding and each action whose source the rule refuses. The list `withheld` has the reason.
+- `pages.draw` gives the part `missing` with the reason, and no rows.
+- The rule runs on the value of each argument. A source that names no workspace is refused.
+- The kind `procedure` starts only a read procedure with the metadata `page: true`. Its effects have an empty list `writes`.
+- An action whose input needs the event has no request before its start. It stays in the page, and the rule runs at its start.
+
+A source with `cached: true` uses the cache of the host. The key holds the class of rights: the workspaces that the caller and the page read. Such a source gets only that class, and not the caller. The rule also runs before a hit of the cache.
+
+### The changes
+
+- A change needs the right to write the workspace of the page. Without it, the answer is `FORBIDDEN`.
+- The field `base` has the head version that the writer read. An old base gives `CONFLICT` with the head version.
+- `changes` saves a new version. With `propose`, the changes become a proposal and the page stays the same.
+- `decide` keeps the named changes of a proposal and drops the others.
+- No procedure makes or removes a page, and no change sets its workspace.
+
+### The output of an action
+
+An action can put the output of a call into a state field. `pages.draw` checks the output against the JSON Schema of that field. An output that does not fit gives the failure `BAD_OUTPUT`, and the state stays the same.
 
 ## The limits of a draw
 
@@ -45,10 +100,12 @@ The server half of a draw reads data as the caller. Each read has a bound:
 - A step that runs longer than its budget gives a problem and no rows.
 - Each cut is in the field `cuts` of the plan. A viewer shows a mark for a cut, because the data is not complete.
 - `components.validate` and `components.rank` refuse inline rows above `maxRows`.
+- `pages.draw` applies the same limits to each binding and to the output of each action.
 
 ## Telemetry
 
 - Each call gives a span with the name of the procedure, for example `components.draw`.
 - Each call gives a point of the histogram `procedures.pages.duration`. The count gives the rate, and `error.type` gives the errors.
-- A failure gives a log record with the trace context.
-- No span, point or record holds props, rows or words.
+- Each read of a source of a page gives a child span `pages.source`, with the kind of the source and the state of the cache.
+- A failure gives a log record with the trace context. A failed source and a `BAD_OUTPUT` give one too.
+- No span, point or record holds props, rows, arguments or words.
