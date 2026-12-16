@@ -11,14 +11,18 @@ APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
 APPS_GAPS_METRIC: dist/telemetry.d.ts#APPS_GAPS_METRIC
 APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
 APPS_SCOPE: dist/telemetry.d.ts#APPS_SCOPE
+APP_FAMILIES: dist/families.d.ts#APP_FAMILIES
 APP_FORMAT: dist/types.d.ts#APP_FORMAT
+APP_NAME_KEY: dist/app-context.d.ts#APP_NAME_KEY
 APP_NAME_PATTERN: dist/schema.d.ts#APP_NAME_PATTERN
+APP_RIGHTS: dist/families.d.ts#APP_RIGHTS
 APP_SCHEMA: dist/schema.d.ts#APP_SCHEMA
 APP_SCHEMA_ID: dist/schema.d.ts#APP_SCHEMA_ID
 AppAccess: dist/types.d.ts#AppAccess
 AppCheck: dist/types.d.ts#AppCheck
 AppDependency: dist/types.d.ts#AppDependency
 AppDescription: dist/types.d.ts#AppDescription
+AppFamily: dist/families.d.ts#AppFamily
 AppField: dist/types.d.ts#AppField
 AppGrant: dist/types.d.ts#AppGrant
 AppHistory: dist/types.d.ts#AppHistory
@@ -31,6 +35,7 @@ AppOperation: dist/types.d.ts#AppOperation
 AppPath: dist/types.d.ts#AppPath
 AppProblem: dist/types.d.ts#AppProblem
 AppProblemCode: dist/types.d.ts#AppProblemCode
+AppProcedure: dist/families.d.ts#AppProcedure
 AppRole: dist/types.d.ts#AppRole
 AppShape: dist/types.d.ts#AppShape
 AppUpgrade: dist/types.d.ts#AppUpgrade
@@ -38,7 +43,10 @@ AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsError: dist/errors.d.ts#AppsError
 AppsErrorCode: dist/errors.d.ts#AppsErrorCode
+AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
+AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
+AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 ArtifactApp: dist/artifact.d.ts#ArtifactApp
 ArtifactGap: dist/artifact.d.ts#ArtifactGap
 ArtifactGapCode: dist/artifact.d.ts#ArtifactGapCode
@@ -51,30 +59,47 @@ POWERS: dist/powers.d.ts#POWERS
 POWER_NAMES: dist/powers.d.ts#POWER_NAMES
 Power: dist/powers.d.ts#Power
 SHAPE_KINDS: dist/schema.d.ts#SHAPE_KINDS
+ServedFamily: dist/families.d.ts#ServedFamily
+ServedProcedure: dist/families.d.ts#ServedProcedure
 ShapeDescription: dist/types.d.ts#ShapeDescription
 ShapeKind: dist/types.d.ts#ShapeKind
 VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
+WAITING_FAMILIES: dist/families.d.ts#WAITING_FAMILIES
 WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
 appOfArtifact: dist/artifact.d.ts#appOfArtifact
+appOfContext: dist/app-context.d.ts#appOfContext
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
+appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
+appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
+asApp: dist/app-context.d.ts#asApp
 checkApp: dist/check.d.ts#checkApp
 describeApp: dist/check.d.ts#describeApp
+permitsProcedure: dist/rights.d.ts#permitsProcedure
 powerOf: dist/powers.d.ts#powerOf
 powersOfShape: dist/powers.d.ts#powersOfShape
+proceduresOfRights: dist/rights.d.ts#proceduresOfRights
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+rightOfProcedure: dist/families.d.ts#rightOfProcedure
+rightsOfCall: dist/rights.d.ts#rightsOfCall
+servedFamilies: dist/families.d.ts#servedFamilies
 
 ## ./module (dist/module.d.ts): names
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
+AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
+AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
+appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
+appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 default: dist/module.d.ts#appsModule
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
@@ -82,14 +107,28 @@ registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
+AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
+AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
+appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
+appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
 ## Declarations
+
+### dist/app-context.d.ts#APP_NAME_KEY
+export declare const APP_NAME_KEY = "apps.app.name";
+
+### dist/app-context.d.ts#appOfContext
+export declare function appOfContext(): string | undefined;
+
+### dist/app-context.d.ts#asApp
+export declare function asApp<T>(app: string, run: () => T): T;
 
 ### dist/artifact.d.ts#ArtifactApp
 export interface ArtifactApp {
@@ -144,7 +183,48 @@ export declare class AppsError extends Error {
 }
 
 ### dist/errors.d.ts#AppsErrorCode
-export type AppsErrorCode = "INVALID_MANIFEST";
+export type AppsErrorCode = "INVALID_MANIFEST" | "INVALID_APP_NAME";
+
+### dist/families.d.ts#APP_FAMILIES
+export declare const APP_FAMILIES: readonly AppFamily[];
+
+### dist/families.d.ts#APP_RIGHTS
+export declare const APP_RIGHTS: readonly string[];
+
+### dist/families.d.ts#AppFamily
+export interface AppFamily {
+    readonly name: string;
+    readonly title: string;
+    readonly procedures: readonly AppProcedure[];
+}
+
+### dist/families.d.ts#AppProcedure
+export interface AppProcedure {
+    readonly name: string;
+    readonly right: string;
+}
+
+### dist/families.d.ts#ServedFamily
+export interface ServedFamily extends Omit<AppFamily, "procedures"> {
+    readonly procedures: readonly ServedProcedure[];
+}
+
+### dist/families.d.ts#ServedProcedure
+export interface ServedProcedure extends AppProcedure {
+    readonly served: boolean;
+    readonly description?: string;
+    readonly input?: unknown;
+    readonly output?: unknown;
+}
+
+### dist/families.d.ts#WAITING_FAMILIES
+export declare const WAITING_FAMILIES: readonly string[];
+
+### dist/families.d.ts#rightOfProcedure
+export declare function rightOfProcedure(procedure: string): string | undefined;
+
+### dist/families.d.ts#servedFamilies
+export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
 
 ### dist/module.d.ts#AppsCheckInput
 export interface AppsCheckInput {
@@ -157,10 +237,29 @@ export interface AppsDescribeInput {
     readonly manifest: unknown;
 }
 
+### dist/module.d.ts#AppsFamiliesOutput
+export interface AppsFamiliesOutput {
+    readonly families: readonly ServedFamily[];
+}
+
 ### dist/module.d.ts#AppsOfArtifactInput
 export interface AppsOfArtifactInput {
     readonly artifact?: unknown;
     readonly folder: string;
+}
+
+### dist/module.d.ts#AppsRightsOfCallInput
+export interface AppsRightsOfCallInput {
+    readonly needs: {
+        readonly rights?: readonly string[] | undefined;
+    };
+    readonly callerRights: readonly string[];
+}
+
+### dist/module.d.ts#AppsRightsOfCallOutput
+export interface AppsRightsOfCallOutput {
+    readonly rights: readonly string[];
+    readonly procedures: readonly string[];
 }
 
 ### dist/module.d.ts#appsCheck
@@ -169,11 +268,17 @@ export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
 ### dist/module.d.ts#appsDescribe
 export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescription>;
 
+### dist/module.d.ts#appsFamilies
+export declare function appsFamilies(_input: unknown, ctx?: ProcedureContext): Promise<AppsFamiliesOutput>;
+
 ### dist/module.d.ts#appsModule
 export declare const appsModule: ProcedureModule;
 
 ### dist/module.d.ts#appsOfArtifact
 export declare function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>;
+
+### dist/module.d.ts#appsRightsOfCall
+export declare function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRightsOfCallOutput>;
 
 ### dist/module.d.ts#registerAppsProcedures
 export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
@@ -200,6 +305,15 @@ export declare function powerOf(name: string): Power | undefined;
 
 ### dist/powers.d.ts#powersOfShape
 export declare function powersOfShape(shape: AppShape): string[];
+
+### dist/rights.d.ts#permitsProcedure
+export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
+
+### dist/rights.d.ts#proceduresOfRights
+export declare function proceduresOfRights(rights: readonly string[]): string[];
+
+### dist/rights.d.ts#rightsOfCall
+export declare function rightsOfCall(needs: Pick<AppNeeds, "rights">, callerRights: readonly string[]): string[];
 
 ### dist/schema.d.ts#APP_NAME_PATTERN
 export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
@@ -272,6 +386,7 @@ export interface AppDescription {
     readonly roles: readonly string[];
     readonly powers: readonly string[];
     readonly apps: readonly string[];
+    readonly rights: readonly string[];
     readonly ungranted: readonly string[];
     readonly keepDays: number | null;
     readonly upgrades: number;
@@ -328,6 +443,7 @@ export interface AppManifest {
 export interface AppNeeds {
     readonly powers: readonly string[];
     readonly apps: readonly AppDependency[];
+    readonly rights?: readonly string[];
 }
 
 ### dist/types.d.ts#AppOperation
@@ -353,7 +469,7 @@ export interface AppProblem {
 }
 
 ### dist/types.d.ts#AppProblemCode
-export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "power-without-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle";
+export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "unknown-right" | "power-without-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle";
 
 ### dist/types.d.ts#AppRole
 export interface AppRole {
