@@ -4,23 +4,31 @@
  * - `apps.check` checks a manifest of `app/1` and gives each problem with the path of its field.
  * - `apps.describe` gives what an app has: its shapes, the powers that each shape can have, its operations, roles and needs.
  * - `apps.ofArtifact` reads the `artifact.json` of a folder as a manifest, and names each field that it did not map.
+ * - `apps.families` gives the procedure families of the SDK, with the schemas of the procedures that the host has.
+ * - `apps.rightsOfCall` gives the rights of a call of an app, and the procedures that they permit.
  *
- * Each procedure is pure: it reads nothing and writes nothing. Each call has a span, a duration and a count of problems or gaps.
+ * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems or gaps.
  */
 
 import * as z from "zod";
 import {
   createProcedure,
   defineModule,
+  describeRegistry,
+  loadAllIn,
   registerModules,
   PROCEDURE_REGISTRY,
   PURE_EFFECTS,
+  REGISTRY_READ_EFFECTS,
+  type ProcedureContext,
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
+import { servedFamilies, type ServedFamily } from "./families.js";
+import { proceduresOfRights, rightsOfCall } from "./rights.js";
 import { countGaps, countProblems, observed } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
@@ -74,6 +82,7 @@ const AppsDescribeOutputSchema = z.object({
   roles: z.array(z.string()),
   powers: z.array(z.string()),
   apps: z.array(z.string()),
+  rights: z.array(z.string()).describe("The rights that the app needs"),
   ungranted: z.array(z.string()).describe("The operations that no grant lets a role call"),
   keepDays: z.number().int().nullable(),
   upgrades: z.number().int(),
@@ -97,6 +106,37 @@ const AppsOfArtifactOutputSchema = z.object({
   ),
 });
 
+const AppsFamiliesInputSchema = z.object({});
+
+const AppsFamiliesOutputSchema = z.object({
+  families: z.array(
+    z.object({
+      name: z.string(),
+      title: z.string(),
+      procedures: z.array(
+        z.object({
+          name: z.string(),
+          right: z.string().describe("The right that a call needs, for example tables.read"),
+          served: z.boolean().describe("True when this host has the procedure and shows it to the caller"),
+          description: z.string().optional(),
+          input: z.unknown().optional().describe("The JSON Schema of the input"),
+          output: z.unknown().optional().describe("The JSON Schema of the output"),
+        }),
+      ),
+    }),
+  ),
+});
+
+const AppsRightsOfCallInputSchema = z.object({
+  needs: z.looseObject({ rights: z.array(z.string()).optional() }).describe("The needs part of the manifest of the app"),
+  callerRights: z.array(z.string()).describe("The rights of the caller, for example tables.read"),
+});
+
+const AppsRightsOfCallOutputSchema = z.object({
+  rights: z.array(z.string()).describe("The rights that the app needs and the caller has"),
+  procedures: z.array(z.string()).describe("The procedures of the families that the rights permit"),
+});
+
 /** The input of `apps.check`. */
 export interface AppsCheckInput {
   /** The manifest of `app/1`, as JSON. */
@@ -117,6 +157,28 @@ export interface AppsOfArtifactInput {
   readonly artifact?: unknown;
   /** The name of the folder. It is the name of the app. */
   readonly folder: string;
+}
+
+/** The output of `apps.families`. */
+export interface AppsFamiliesOutput {
+  /** The families, each with its procedures. */
+  readonly families: readonly ServedFamily[];
+}
+
+/** The input of `apps.rightsOfCall`. */
+export interface AppsRightsOfCallInput {
+  /** The needs part of the manifest of the app. */
+  readonly needs: { readonly rights?: readonly string[] | undefined };
+  /** The names of the rights of the caller. */
+  readonly callerRights: readonly string[];
+}
+
+/** The output of `apps.rightsOfCall`. */
+export interface AppsRightsOfCallOutput {
+  /** The rights that the app needs and the caller has. */
+  readonly rights: readonly string[];
+  /** The names of the procedures of the families that the rights permit. */
+  readonly procedures: readonly string[];
 }
 
 // =============================================================================
@@ -158,6 +220,29 @@ export function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>
     note({ "apps.gap.count": app.gaps.length, "apps.shape.count": app.manifest.shapes.length, "apps.operation.count": app.manifest.operations.length });
     countGaps("apps.ofArtifact", app.gaps.map((gap) => gap.code));
     return app;
+  });
+}
+
+/** The handler of `apps.families`. It describes only the procedures that the host exposes to the caller. */
+export function appsFamilies(_input: unknown, ctx?: ProcedureContext): Promise<AppsFamiliesOutput> {
+  return observed("apps.families", async (note) => {
+    const registry = ctx?.registry ?? PROCEDURE_REGISTRY;
+    // A lazy registry loads each package first, as for `procedure.manifest`
+    await loadAllIn(registry);
+    const families = servedFamilies(describeRegistry(registry, ctx?.expose === undefined ? {} : { expose: ctx.expose }).procedures);
+    const procedures = families.flatMap((family) => family.procedures);
+    note({ "apps.family.count": families.length, "apps.procedure.count": procedures.length, "apps.procedure.served": procedures.filter((procedure) => procedure.served).length });
+    return { families };
+  });
+}
+
+/** The handler of `apps.rightsOfCall`. */
+export function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRightsOfCallOutput> {
+  return observed("apps.rightsOfCall", (note) => {
+    const rights = rightsOfCall({ rights: input.needs.rights ?? [] }, input.callerRights);
+    const procedures = proceduresOfRights(rights);
+    note({ "apps.need.count": input.needs.rights?.length ?? 0, "apps.right.count": rights.length, "apps.procedure.count": procedures.length });
+    return { rights, procedures };
   });
 }
 
@@ -210,7 +295,43 @@ const appsOfArtifactProcedure = createProcedure()
   .handler(async (input: AppsOfArtifactInput) => (await appsOfArtifact(input)) as unknown as z.infer<typeof AppsOfArtifactOutputSchema>)
   .build();
 
-export const appsModule: ProcedureModule = defineModule("@procedures/apps", [appsCheckProcedure, appsDescribeProcedure, appsOfArtifactProcedure]);
+const appsFamiliesProcedure = createProcedure()
+  .path(["apps", "families"])
+  .input(AppsFamiliesInputSchema)
+  .output(AppsFamiliesOutputSchema)
+  .meta({
+    description: "Give the procedure families that an app can use, with the right and the schemas of each procedure",
+    tags: ["apps", "rights"],
+    args: [],
+    shorts: {},
+    output: "json",
+    effects: REGISTRY_READ_EFFECTS,
+  })
+  .handler(async (input: unknown, ctx?: ProcedureContext) => (await appsFamilies(input, ctx)) as z.infer<typeof AppsFamiliesOutputSchema>)
+  .build();
+
+const appsRightsOfCallProcedure = createProcedure()
+  .path(["apps", "rightsOfCall"])
+  .input(AppsRightsOfCallInputSchema)
+  .output(AppsRightsOfCallOutputSchema)
+  .meta({
+    description: "Give the rights of a call of an app: the rights that the app needs and the caller has, with the procedures that they permit",
+    tags: ["apps", "rights"],
+    args: ["needs"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: AppsRightsOfCallInput) => (await appsRightsOfCall(input)) as z.infer<typeof AppsRightsOfCallOutputSchema>)
+  .build();
+
+export const appsModule: ProcedureModule = defineModule("@procedures/apps", [
+  appsCheckProcedure,
+  appsDescribeProcedure,
+  appsOfArtifactProcedure,
+  appsFamiliesProcedure,
+  appsRightsOfCallProcedure,
+]);
 
 export default appsModule;
 

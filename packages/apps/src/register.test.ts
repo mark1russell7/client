@@ -6,6 +6,8 @@ const PATHS = [
   ["apps", "check"],
   ["apps", "describe"],
   ["apps", "ofArtifact"],
+  ["apps", "families"],
+  ["apps", "rightsOfCall"],
 ];
 
 describe("registration", () => {
