@@ -1,5 +1,14 @@
 # @procedures/signaldb
 
+## 0.72.0
+
+### Patch Changes
+
+- Updated dependencies [36a8edf]
+- Updated dependencies [52ceba6]
+  - @procedures/collections@0.72.0
+  - @procedures/client@0.72.0
+
 ## 0.71.5
 
 ### Patch Changes
