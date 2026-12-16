@@ -9,6 +9,7 @@ import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorp
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkApp, describeApp, type AppNode } from "./check.js";
+import { APP_RIGHTS } from "./families.js";
 import { POWERS, powersOfShape } from "./powers.js";
 import { FIELD_TYPES, SHAPE_KINDS } from "./schema.js";
 import type { AppCheck, AppField, AppManifest, AppShape } from "./types.js";
@@ -123,6 +124,16 @@ describe("checkApp: one problem at a time", () => {
     expect(result.problems[1]!.message).not.toContain("waits");
   });
 
+  it("finds a right that no family has, and a right that comes two times", () => {
+    const withRights = (...rights: string[]): AppCheck => checkApp(notesWith((copy) => (copy["needs"].rights = rights)), { apps: [TAGS] });
+    expect(withRights("tables.read", "pages.read")).toEqual({ ok: true, problems: [] });
+    const result = withRights("tables.read", "tables.fly", "events.read", "tables.read");
+    expect(found(result)).toEqual(["duplicate /needs/rights/3", "unknown-right /needs/rights/1", "unknown-right /needs/rights/2"]);
+    expect(result.problems[1]!.message).not.toContain("no procedure yet");
+    expect(result.problems[2]!.message).toContain('The family "events" has no procedure yet.');
+    expect(found(withRights("*"))).toEqual(["schema /needs/rights/0"]);
+  });
+
   it("finds a missing upgrade step, a step that skips a version, a step past its shape and a second step", () => {
     const missing = checkApp(notesWith((copy) => (copy["shapes"][0].version = 3)), { apps: [TAGS] });
     expect(found(missing)).toEqual(["missing-upgrade /shapes/0/version"]);
@@ -159,6 +170,8 @@ describe("describeApp", () => {
     expect(description).toMatchObject({ name: "notes", version: "1.2.0", roles: ["owner"], apps: ["tags"], ungranted: ["notes.moveV1"], keepDays: null, upgrades: 1 });
     expect(description.shapes[0]).toEqual({ name: "note", kind: "table", version: 2, stored: true, fields: 3, canHave: ["pages", "versions", "sync", "search", "comments"] });
     expect(describeApp(NOTES).ungranted).toEqual([]);
+    expect(description.rights).toEqual([]);
+    expect(describeApp({ ...NOTES, needs: { ...NOTES.needs, rights: ["tables.read"] } }).rights).toEqual(["tables.read"]);
   });
 
   it("gives no versions to a shape that only grows, and files only to bytes", () => {
@@ -219,8 +232,9 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
         step: pick(operationNames),
         install: fc.option(pick(operationNames), { nil: undefined }),
         wanted: fc.subarray(POWERS.map((power) => power.name)),
+        rights: fc.option(fc.subarray([...APP_RIGHTS]), { nil: undefined }),
       })
-      .map(({ shapes, operations, grants, step, install, wanted }): AppManifest => {
+      .map(({ shapes, operations, grants, step, install, wanted, rights }): AppManifest => {
         const upgrades = shapes.flatMap((shape) =>
           shape.stored ? Array.from({ length: shape.version - 1 }, (_, index) => ({ shape: shape.name, from: index + 1, to: index + 2, step })) : [],
         );
@@ -231,7 +245,7 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
           shapes,
           operations,
           access: { roles: roleNames.map((name) => ({ name })), grants },
-          needs: { powers, apps: [] },
+          needs: rights === undefined ? { powers, apps: [] } : { powers, apps: [], rights },
           history: { keepDays },
           lifecycle: install === undefined ? { upgrades, remove: "archive" } : { install, upgrades, remove: "archive" },
         };

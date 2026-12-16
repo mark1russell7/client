@@ -111,6 +111,11 @@ export interface AppNeeds {
   readonly powers: readonly string[];
   /** The other apps that the app uses. */
   readonly apps: readonly AppDependency[];
+  /**
+   * The rights that the app needs to call the procedures of the platform, for example `tables.read`. A call of the app has
+   * a right only when the caller also has it. No list means no right.
+   */
+  readonly rights?: readonly string[];
 }
 
 /** The history part: the record of each change. */
@@ -183,6 +188,7 @@ export type AppPath = readonly (string | number)[];
  * - `duplicate`: two items of one list have the same name.
  * - `unknown-shape`, `unknown-operation`, `unknown-role`, `unknown-app`: a name points at nothing.
  * - `unknown-power`: a need names no known power of the platform.
+ * - `unknown-right`: a need names no right of a procedure family.
  * - `power-without-shape`: a need names a power that no shape of the app can have.
  * - `field-type`: a field has a key that its type does not use, or misses a key that its type needs.
  * - `bad-upgrade`: an upgrade step does not go from one version to the next one, or goes past its shape.
@@ -197,6 +203,7 @@ export type AppProblemCode =
   | "unknown-role"
   | "unknown-app"
   | "unknown-power"
+  | "unknown-right"
   | "power-without-shape"
   | "field-type"
   | "bad-upgrade"
@@ -259,6 +266,8 @@ export interface AppDescription {
   readonly powers: readonly string[];
   /** The names of the apps that the app needs. */
   readonly apps: readonly string[];
+  /** The rights that the app needs. */
+  readonly rights: readonly string[];
   /** The operations that no grant lets a role call. Nobody can call them. */
   readonly ungranted: readonly string[];
   /** The number of days that the platform keeps the record of a change. `null` keeps each record. */

@@ -101,6 +101,7 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
       additionalProperties: false,
       properties: {
         powers: names,
+        rights: { type: "array", items: operationName },
         apps: {
           type: "array",
           items: {
