@@ -164,7 +164,10 @@ describe("node.logs with follow", () => {
       const controller = new AbortController();
       const items = await stream({ processId: spawned.processId, follow: true }, controller.signal);
       expect((await items.next()).value).toEqual({ type: "output", line: "ready" });
-      expect((await items.next()).value).toMatchObject({ type: "stdout", line: expect.stringMatching(/^tick \d+$/) });
+      // A tick that comes before the follow starts is a kept line. Read up to the first live line.
+      let live = (await items.next()).value;
+      while (live?.type === "output" && /^tick \d+$/.test(live.line)) live = (await items.next()).value;
+      expect(live).toMatchObject({ type: "stdout", line: expect.stringMatching(/^tick \d+$/) });
       expect(subscribers(spawned.processId)).toBe(1);
       controller.abort();
       // The stream ends: quietly, or with ABORTED from the invocation
