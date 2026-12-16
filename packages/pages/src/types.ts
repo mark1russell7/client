@@ -1,11 +1,12 @@
 /**
- * The schemas of the input and the output of each procedure of the catalog. The records, the props and the rows are
+ * The schemas of the input and the output of each procedure of the catalog and of the pages. The records, the props and the rows are
  * plain JSON data. The checks of their content are in the entry `/catalog` of `@mark1russell7/splay`.
  */
 
 import { z } from "zod";
 import { VIEW_KINDS, type CatalogProblem, type ComponentDescription, type ComponentRecord, type Ranked, type ViewKind } from "@mark1russell7/splay/catalog";
 import type { DrawResult } from "./draw.js";
+import type { PagesChangeInput, PagesChangeOutput, PagesDrawInput, PagesDrawOutput, PagesReadInput, PagesReadOutput } from "./pages.js";
 
 /**
  * This function gives a schema with the type of splay. The schema checks the main fields, and splay has the full check.
@@ -161,4 +162,97 @@ const DRAW_PLAN = z.object({
 
 export const ComponentsDrawOutputSchema: z.ZodType<DrawResult> = typed(
   z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), plan: DRAW_PLAN }), z.object({ ok: z.literal(false), problems: z.array(ProblemSchema) })]),
+);
+
+// pages.read, pages.change and pages.draw
+
+/** The id of a page. */
+const PAGE_ID = z.string().min(1).max(200).describe("The id of the page");
+
+/** A version of a page: a whole number of 1 or more. */
+const PAGE_VERSION = z.number().int().min(1);
+
+/** The refusal of a call of a page. */
+const PAGE_REFUSAL = z.object({ ok: z.literal(false), code: z.enum(["NOT_FOUND", "FORBIDDEN", "CONFLICT", "INVALID"]), problems: z.array(ProblemSchema), head: z.number().optional() });
+
+/** A stored page. `@mark1russell7/render-page` has the full check (`readPage`). */
+const STORED_PAGE = z.looseObject({ format: z.string(), id: z.string(), version: z.number(), updated: z.string(), workspace: z.string(), type: z.literal("page"), value: z.looseObject({ title: z.string() }) });
+
+/** The largest count of changes of one call. */
+const MAX_CHANGES = 500;
+
+export const PagesReadInputSchema: z.ZodType<PagesReadInput> = z
+  .object({ id: PAGE_ID, version: PAGE_VERSION.optional().describe("The version. The default is the head version") })
+  .strict();
+
+export const PagesReadOutputSchema: z.ZodType<PagesReadOutput> = typed(
+  z.discriminatedUnion("ok", [
+    z.object({
+      ok: z.literal(true),
+      page: STORED_PAGE,
+      head: z.number(),
+      withheld: z.array(z.object({ binding: z.string().optional(), action: z.string().optional(), words: z.string() })),
+      proposals: z.array(z.object({ number: z.number(), base: z.number(), at: z.string(), by: z.string(), note: z.string(), words: z.array(z.string()) })),
+    }),
+    PAGE_REFUSAL,
+  ]),
+);
+
+export const PagesChangeInputSchema: z.ZodType<PagesChangeInput> = z
+  .object({
+    id: PAGE_ID,
+    base: PAGE_VERSION.describe("The version that the caller read. An old version gives CONFLICT"),
+    changes: z.array(z.unknown()).min(1).max(MAX_CHANGES).optional().describe("The typed changes, for example { op: 'title.set', title: 'Costs' }"),
+    propose: z.object({ note: z.string().max(2000).describe("The words of the proposal") }).strict().optional().describe("Keep the changes as a proposal, with no new version"),
+    decide: z
+      .object({ proposal: z.number().int().min(1).describe("The number of the proposal"), keep: z.array(z.number().int().min(0)).max(MAX_CHANGES).describe("The positions of the kept changes. The others are dropped") })
+      .strict()
+      .optional()
+      .describe("Decide a proposal, in the place of changes"),
+  })
+  .strict()
+  .refine((input) => (input.changes === undefined) !== (input.decide === undefined), { message: "expected changes or decide, and not the two" })
+  .refine((input) => input.propose === undefined || input.changes !== undefined, { message: "expected changes with propose" });
+
+export const PagesChangeOutputSchema: z.ZodType<PagesChangeOutput> = typed(
+  z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), version: z.number(), updated: z.string(), words: z.array(z.string()), proposal: z.number().optional() }),
+    PAGE_REFUSAL,
+  ]),
+);
+
+export const PagesDrawInputSchema: z.ZodType<PagesDrawInput> = z
+  .object({
+    id: PAGE_ID,
+    version: PAGE_VERSION.optional().describe("The version. The default is the head version"),
+    state: FIELDS.optional().describe("The values of the state fields. An absent field has its initial value"),
+    action: z
+      .object({ id: z.string().min(1).describe("The id of an action of the page"), event: z.unknown().optional().describe("The payload of the event") })
+      .strict()
+      .optional()
+      .describe("The action to run before the draw"),
+  })
+  .strict();
+
+/** The schema of the plan of a block. */
+const BLOCK_PLAN = z.discriminatedUnion("kind", [
+  z.looseObject({ kind: z.literal("draw"), block: z.string(), view: z.string(), major: z.number(), module: MODULE_ADDRESS, props: z.unknown(), data: z.unknown().optional() }),
+  z.looseObject({ kind: z.literal("missing"), block: z.string(), missing: z.string(), fallback: z.enum(["table", "none"]), data: z.unknown().optional() }),
+  z.looseObject({ kind: z.literal("hidden"), block: z.string() }),
+]);
+
+export const PagesDrawOutputSchema: z.ZodType<PagesDrawOutput> = typed(
+  z.discriminatedUnion("ok", [
+    z.object({
+      ok: z.literal(true),
+      id: z.string(),
+      version: z.number(),
+      title: z.string(),
+      state: FIELDS,
+      plans: z.array(BLOCK_PLAN),
+      failures: z.array(z.object({ binding: z.string().optional(), action: z.string().optional(), code: z.enum(["REFUSED", "SOURCE", "BAD_OUTPUT"]), problems: z.array(ProblemSchema) })),
+      at: z.string(),
+    }),
+    PAGE_REFUSAL,
+  ]),
 );

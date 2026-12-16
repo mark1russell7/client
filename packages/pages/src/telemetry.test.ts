@@ -1,5 +1,5 @@
 /**
- * The telemetry of the procedures of the catalog, with `captureTelemetry` of rigor-testkit. Each procedure gives a span
+ * The telemetry of the procedures of the catalog and of the pages, with `captureTelemetry` of rigor-testkit. Each procedure gives a span
  * with its name and one point of the duration histogram for each call. A failure gives the status ERROR, `error.type`
  * and a log record with the trace link. No span, point or record holds a value of the props or the rows.
  */
@@ -10,16 +10,34 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { ok } from "@mark1russell7/optional";
 import { createRegistry, invokePath, outputValue, pathToKey, tracingInterceptor } from "@procedures/client";
-import { CATALOG } from "../test/catalog.js";
+import { as, GARDEN, memoryStore, MODEL, PAGE_CATALOG, pageOf, rowsOf, testHost } from "../test/pages.js";
 import { createPagesModule, createPagesProcedures } from "./module.js";
-import { PAGES_ATTRIBUTES, PAGES_DURATION, PAGES_FAILURE_EVENT, PAGES_SCOPE } from "./telemetry.js";
+import type { PagesStoreOptions } from "./pages.js";
+import { PAGES_ATTRIBUTES, PAGES_DURATION, PAGES_FAILURE_EVENT, PAGES_SCOPE, PAGES_SOURCE_SPAN } from "./telemetry.js";
 
 /** A value that must not go into the telemetry. */
 const SECRET = "secret-7f3a91";
 
-const options = { catalog: CATALOG, adapters: { memory: { read: () => [{ name: SECRET }] } }, runStep: () => ok([]) };
-const registry = createRegistry(createPagesModule(options));
-const call = async (key: string, input: unknown): Promise<unknown> => outputValue(await invokePath(key.split("."), input, { registry }));
+/** A page with one block. Its binding, its argument, its rows and its title hold the secret. */
+const page = pageOf("garden", "garden", {
+  title: SECRET,
+  layout: { block: "own" },
+  blocks: { own: { view: "table", bind: "own" } },
+  bindings: { own: { ...rowsOf("garden"), source: { kind: "memory", name: SECRET, args: { item: SECRET } } } },
+  actions: [],
+  state: {},
+});
+
+/** The pages of the samples. Each call of the tests gets a new store, so `pages.change` has the base 1. */
+const pages = (): PagesStoreOptions => ({
+  store: memoryStore(page),
+  workspaces: MODEL,
+  sources: { memory: { workspaces: () => ["garden"], read: () => ({ rows: [{ name: SECRET }] }) } },
+});
+
+const options = { catalog: PAGE_CATALOG, adapters: { memory: { read: () => [{ name: SECRET }] } }, runStep: () => ok([]) };
+const call = async (key: string, input: unknown): Promise<unknown> =>
+  outputValue(await invokePath(key.split("."), input, { registry: createRegistry(createPagesModule({ ...options, pages: pages() })), principal: as("ana") }));
 
 /** One valid input for each procedure. A new procedure with no input here fails the first test. */
 const SAMPLES: Readonly<Record<string, unknown>> = {
@@ -28,6 +46,9 @@ const SAMPLES: Readonly<Record<string, unknown>> = {
   "components.rank": { rows: { rows: [{ name: SECRET }] }, words: ["table", SECRET] },
   "components.validate": { id: "chart.time-series", props: { title: SECRET }, rows: { points: [{ time: "2026-12-01", value: 1 }, { time: "2026-12-02", value: 2 }] } },
   "components.draw": { id: "table", props: { columns: [SECRET] }, binding: { source: { kind: "memory", name: "items" }, shape: "table", map: { rows: { fields: {} } } } },
+  "pages.read": { id: "garden" },
+  "pages.change": { id: "garden", base: 1, changes: [{ op: "title.set", title: `${SECRET} 2` }], propose: { note: SECRET } },
+  "pages.draw": { id: "garden" },
 };
 
 const capture = captureTelemetry();
@@ -68,10 +89,10 @@ async function durationCounts(): Promise<Map<string, number>> {
 
 const keyOf = (attributes: Record<string, unknown>): string => JSON.stringify(attributes, Object.keys(attributes).sort());
 
-describe("the telemetry of the procedures of the catalog", () => {
+describe("the telemetry of the procedures", () => {
   it("gives a span and a duration point for each procedure", async () => {
     const keys = createPagesProcedures(options).map((procedure) => pathToKey(procedure.path));
-    expect(keys).toHaveLength(5);
+    expect(keys).toHaveLength(8);
     for (const key of keys) {
       expect(SAMPLES[key], `a sample input of ${key}`).toBeDefined();
       await call(key, SAMPLES[key]);
@@ -136,5 +157,55 @@ describe("the telemetry of the procedures of the catalog", () => {
       points: await capture.metricPoints(),
     });
     expect(text).not.toContain(SECRET);
+  });
+});
+
+describe("the telemetry of the pages", () => {
+  it("gives a child span for each read of a source, with its kind and the state of its cache", async () => {
+    const kept = new Map<string, { readonly output: unknown }>();
+    const value = { ...GARDEN, layout: { column: [{ block: "a" }] }, blocks: { a: { view: "table", bind: "a" } }, bindings: { a: { ...rowsOf("garden"), source: { kind: "class", name: "all" } } }, actions: [] };
+    const host = testHost({
+      store: memoryStore(pageOf("garden", "garden", value)),
+      pages: { cache: { get: (key) => kept.get(key), set: (key, entry) => kept.set(key, entry) }, sources: { class: { workspaces: () => ["garden"], cached: true, read: () => ({ rows: [{ a: 1 }] }) } } },
+    });
+    for (let i = 0; i < 2; i++) await host.call("pages.draw", { id: "garden" }, "ana");
+    const spans = await pageSpans();
+    const draws = spans.filter((span) => span.name === "pages.draw");
+    const reads = spans.filter((span) => span.name === PAGES_SOURCE_SPAN);
+    expect(reads.map((span) => [span.attributes[PAGES_ATTRIBUTES.sourceKind], span.attributes[PAGES_ATTRIBUTES.sourceCache], span.attributes[PAGES_ATTRIBUTES.outcome]])).toEqual([
+      ["class", "miss", "ok"],
+      ["class", "hit", "ok"],
+    ]);
+    reads.forEach((span, index) => expect(span.parentSpanContext?.spanId).toBe(draws[index]?.spanContext().spanId));
+  });
+
+  it("gives the outcome problems with the code for a refused call, with no error", async () => {
+    await testHost().call("pages.read", { id: "garden" }, "dov");
+    const [span] = await pageSpans();
+    expect(span?.attributes[PAGES_ATTRIBUTES.outcome]).toBe("problems");
+    expect(span?.attributes["procedures.pages.code"]).toBe("NOT_FOUND");
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
+  it("gives a log record with the trace link for a failed source and for a refused output, with no value", async () => {
+    const failing = testHost({ pages: { sources: { procedure: { workspaces: () => ["garden"], read: () => Promise.reject(new TypeError(SECRET)) } } } });
+    await failing.call("pages.draw", { id: "garden" }, "ana");
+    const spans = await pageSpans();
+    const draw = spans.find((span) => span.name === "pages.draw");
+    const reads = spans.filter((span) => span.name === PAGES_SOURCE_SPAN);
+    expect(reads.map((span) => [span.status.code, span.attributes[PAGES_ATTRIBUTES.errorType]])).toEqual(Array(3).fill([SpanStatusCode.ERROR, "TypeError"]));
+    const failed = await capture.logRecords();
+    expect(failed.map((record) => record.eventName)).toEqual(Array(3).fill(PAGES_FAILURE_EVENT));
+    for (const record of failed) expect(record.spanContext?.traceId).toBe(draw?.spanContext().traceId);
+    expect(JSON.stringify([spans.map((span) => [span.attributes, span.events, span.status]), failed.map((record) => [record.body, record.attributes])])).not.toContain(SECRET);
+    await capture.reset();
+
+    const host = testHost();
+    host.output.count = SECRET;
+    await host.call("pages.draw", { id: "garden", action: { id: "count", event: {} } }, "ana");
+    const records = await capture.logRecords();
+    expect(records.map((record) => record.attributes[PAGES_ATTRIBUTES.errorType])).toEqual(["BAD_OUTPUT"]);
+    expect(records[0]?.spanContext?.traceId).toBe((await pageSpans()).find((span) => span.name === "pages.draw")?.spanContext().traceId);
+    expect(JSON.stringify(records.map((record) => [record.body, record.attributes]))).not.toContain(SECRET);
   });
 });
