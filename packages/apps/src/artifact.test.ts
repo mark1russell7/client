@@ -63,14 +63,14 @@ describe("appOfArtifact: the samples", () => {
           { role: "admin", operations: ["beds.read", "beds.write", "seeds.read", "seeds.write"] },
         ],
       },
-      needs: { powers: ["pages"], apps: [] },
+      needs: { powers: { pages: ["beds", "seeds"] }, apps: [] },
       history: { keepDays: null },
       lifecycle: { upgrades: [], remove: "archive" },
     });
   });
 
   it("gives the power of the comments, and no page to a folder of tables", () => {
-    const powers = (index: number): readonly string[] => appOfArtifact(SAMPLES[index]!.artifact, SAMPLES[index]!.folder).manifest.needs.powers;
+    const powers = (index: number): readonly string[] => Object.keys(appOfArtifact(SAMPLES[index]!.artifact, SAMPLES[index]!.folder).manifest.needs.powers);
     expect(powers(2)).toEqual([]);
     expect(powers(3)).toEqual(["pages", "comments"]);
   });

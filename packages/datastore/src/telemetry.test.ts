@@ -5,13 +5,13 @@
  */
 
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { context, SeverityNumber, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, invokePath, LocalTransport, pathToMethod } from "@procedures/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Catalog, SchemaChange } from "./catalog/index.js";
 import { datastoreModule } from "./module.js";
-import { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_SCOPE, observed } from "./telemetry.js";
+import { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_REFUSAL_EVENT, DATASTORE_SCOPE, observed } from "./telemetry.js";
 
 /** A value that must not go into the telemetry. */
 const SECRET = "secret7f3a";
@@ -175,5 +175,59 @@ describe("the telemetry of datastore.catalog.check", () => {
     });
     expect(text).toContain(METHOD);
     expect(text).not.toContain(SECRET);
+  });
+});
+
+describe("the telemetry of the move of the schema documents", () => {
+  const FROM = "datastore.catalog.fromSchemas";
+  const TO = "datastore.catalog.toSchemas";
+  const document = { kind: "table-schema", table: SECRET, title: SECRET, workspace: SECRET, fields: [{ name: SECRET, type: "text" }, { name: "to", type: "ref", table: SECRET, onDelete: "refuse" }], by: SECRET, at: SECRET };
+  const call = (method: string, input: unknown) => new Client({ transport: new LocalTransport({ registry }) }).call(pathToMethod(method.split(".")), input);
+  const countsOf = (documents: number, tables: number, columns: number, links: number, codes: readonly string[]) => ({
+    [DATASTORE_ATTRIBUTES.documents]: documents,
+    [DATASTORE_ATTRIBUTES.tables]: tables,
+    [DATASTORE_ATTRIBUTES.columns]: columns,
+    [DATASTORE_ATTRIBUTES.links]: links,
+    [DATASTORE_ATTRIBUTES.refusals]: codes.length,
+    [DATASTORE_ATTRIBUTES.codes]: [...new Set(codes)],
+  });
+
+  it("gives each direction a span with the counts, inside the span of the client, and a duration point", async () => {
+    const { catalog } = (await call(FROM, { workspace: SECRET, documents: [document] })) as { catalog: Catalog };
+    await call(TO, { catalog });
+    const spans = await ownSpans();
+    const all = await capture.spans();
+    expect(spans.map(({ name }) => name)).toEqual([FROM, TO]);
+    for (const span of spans) {
+      const parent = all.find(({ name, kind }) => name === span.name && kind === SpanKind.CLIENT);
+      expect(span.parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+      expect(span.attributes).toEqual({ [DATASTORE_ATTRIBUTES.method]: span.name, [DATASTORE_ATTRIBUTES.outcome]: "ok", ...countsOf(1, 1, 2, 1, []) });
+    }
+    expect((await durations()).map(({ attributes, count }) => [attributes, count])).toEqual([FROM, TO].map((method) => [{ [DATASTORE_ATTRIBUTES.method]: method, [DATASTORE_ATTRIBUTES.outcome]: "ok" }, 1]));
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
+  it("gives a refused move the outcome refused, no error, and one WARN record in the trace with the codes", async () => {
+    await call(FROM, { workspace: SECRET, documents: [{ ...document, [SECRET]: 1, more: 2 }] });
+    const [span] = await ownSpans();
+    const point = { [DATASTORE_ATTRIBUTES.method]: FROM, [DATASTORE_ATTRIBUTES.outcome]: "refused" };
+    const attributes = { ...point, ...countsOf(1, 0, 0, 0, ["UNKNOWN_FIELD", "UNKNOWN_FIELD"]) };
+    expect(span?.attributes).toEqual(attributes);
+    expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
+    expect((await durations()).map((one) => one.attributes)).toEqual([point]);
+    const records = await capture.logRecords();
+    expect(records.map(({ eventName, severityNumber, body }) => [eventName, severityNumber, body])).toEqual([[DATASTORE_REFUSAL_EVENT, SeverityNumber.WARN, `The procedure ${FROM} was refused`]]);
+    expect(records[0]?.attributes).toEqual(attributes);
+    expect(records[0]?.spanContext?.spanId).toBe(span?.spanContext().spanId);
+  });
+
+  it("puts no name of a document into the telemetry", async () => {
+    const { catalog } = (await call(FROM, { workspace: SECRET, documents: [document] })) as { catalog: Catalog };
+    await call(FROM, { workspace: "other", documents: [document, { ...document, [SECRET]: SECRET }] });
+    await call(TO, { catalog: { ...catalog, tables: catalog.tables.map((table) => ({ ...table, name: `${SECRET}2` })) } });
+    const telemetry = JSON.stringify([(await capture.spans()).map(({ name, attributes, events, status }) => ({ name, attributes, events, status })), (await capture.logRecords()).map(({ body, attributes }) => ({ body, attributes })), await capture.metricPoints()]);
+    expect(telemetry).toContain("OTHER_WORKSPACE");
+    expect(telemetry).toContain("NO_PLACE");
+    expect(telemetry).not.toContain(SECRET);
   });
 });

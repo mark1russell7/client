@@ -3,7 +3,7 @@
  *
  * 1. The JSON Schema of `app/1` checks the form of each field. A manifest with a schema problem gets no more checks.
  * 2. Each name is unique in its list, and each name resolves: a shape, an operation, a role or an app.
- * 3. Each need is a known power of the platform, and one shape of the app at least can have it.
+ * 3. Each power is a known power of the platform, and each shape of its line can have it. Thus a stream has no versions.
  * 4. Each stored shape has an upgrade step to each of its versions.
  * 5. The dependencies of apps make no cycle.
  */
@@ -11,7 +11,7 @@
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
 import { isErr } from "@mark1russell7/optional";
 import { pointerText, schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
-import { POWERS, WAITING_POWERS, powerOf, powersOfShape } from "./powers.js";
+import { POWER_NAMES, WAITING_POWERS, powerOf, powersOfShape } from "./powers.js";
 import { APP_SCHEMA } from "./schema.js";
 import type { AppCheck, AppDescription, AppManifest, AppPath, AppProblem, AppProblemCode } from "./types.js";
 
@@ -89,7 +89,6 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
   uniqueNames(problems, manifest.shapes.map((shape) => shape.name), (index) => ["shapes", index, "name"], "shape");
   uniqueNames(problems, manifest.operations.map((operation) => operation.name), (index) => ["operations", index, "name"], "operation");
   uniqueNames(problems, manifest.access.roles.map((role) => role.name), (index) => ["access", "roles", index, "name"], "role");
-  uniqueNames(problems, manifest.needs.powers, (index) => ["needs", "powers", index], "power");
   uniqueNames(problems, manifest.needs.apps.map((app) => app.name), (index) => ["needs", "apps", index, "name"], "app");
 
   // 2. The fields of each shape.
@@ -131,17 +130,25 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
   });
 
   // 3. The powers.
-  manifest.needs.powers.forEach((name, index) => {
-    const at: AppPath = ["needs", "powers", index];
+  for (const name of Object.keys(manifest.needs.powers)) {
+    const at: AppPath = ["needs", "powers", name];
     const power = powerOf(name);
     if (power === undefined) {
-      const known = POWERS.map((known) => known.name).join(", ");
-      const waits = WAITING_POWERS.includes(name) ? ` The power "${name}" waits for a second app.` : "";
-      problems.push(problem("unknown-power", at, `The platform has no power "${name}". The known powers are: ${known}.${waits}`));
-    } else if (!manifest.shapes.some((shape) => power.fits(shape))) {
-      problems.push(problem("power-without-shape", at, `No shape of the app can have the power "${name}". It needs ${power.needs}.`));
+      const waits = WAITING_POWERS.includes(name) ? ` The power "${name}" waits for its first app.` : "";
+      problems.push(problem("unknown-power", at, `The platform has no power "${name}". The known powers are: ${POWER_NAMES.join(", ")}.${waits}`));
+      continue;
     }
-  });
+    const line = manifest.needs.powers[power.name] ?? [];
+    uniqueNames(problems, line, (index) => [...at, index], power.names === "operations" ? "operation" : "shape");
+    line.forEach((target, index) => {
+      if (power.names === "operations") return operationName(target, [...at, index]);
+      const shape = shapes.get(target);
+      if (shape === undefined) shapeName(target, [...at, index]);
+      else if (!power.fits(shape)) {
+        problems.push(problem("wrong-shape", [...at, index], `The shape "${target}" of the kind "${shape.kind}" cannot have the power "${name}". The power needs ${power.needs}.`));
+      }
+    });
+  }
 
   // 2. The operation of the install.
   operationName(manifest.lifecycle.install, ["lifecycle", "install"]);
@@ -224,10 +231,11 @@ function cycleText(graph: ReadonlyMap<string, readonly string[]>, self: string, 
 }
 
 /**
- * This function gives the description of a manifest: its names, its counts, the powers that each shape can have and
+ * This function gives the description of a manifest: its names, its counts, the powers that each shape can have and has, and
  * the operations that no grant lets a role call. Give it a manifest that `checkApp` accepts.
  */
 export function describeApp(manifest: AppManifest): AppDescription {
+  const { powers } = manifest.needs;
   const granted = new Set(manifest.access.grants.flatMap((grant) => grant.operations));
   return {
     name: manifest.identity.name,
@@ -241,10 +249,12 @@ export function describeApp(manifest: AppManifest): AppDescription {
       stored: shape.stored === true,
       fields: shape.fields?.length ?? 0,
       canHave: powersOfShape(shape),
+      has: powersOfShape(shape).filter((power) => powers[power]?.includes(shape.name)),
     })),
     operations: manifest.operations.map((operation) => operation.name),
     roles: manifest.access.roles.map((role) => role.name),
-    powers: [...manifest.needs.powers],
+    powers: Object.keys(powers),
+    scheduled: [...(powers.schedules ?? [])],
     apps: manifest.needs.apps.map((app) => app.name),
     ungranted: granted.has("*") ? [] : manifest.operations.map((operation) => operation.name).filter((name) => !granted.has(name)),
     keepDays: manifest.history.keepDays,

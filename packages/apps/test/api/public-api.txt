@@ -29,6 +29,7 @@ AppNeeds: dist/types.d.ts#AppNeeds
 AppNode: dist/check.d.ts#AppNode
 AppOperation: dist/types.d.ts#AppOperation
 AppPath: dist/types.d.ts#AppPath
+AppPowers: dist/types.d.ts#AppPowers
 AppProblem: dist/types.d.ts#AppProblem
 AppProblemCode: dist/types.d.ts#AppProblemCode
 AppRole: dist/types.d.ts#AppRole
@@ -50,6 +51,7 @@ OPERATION_PATTERN: dist/schema.d.ts#OPERATION_PATTERN
 POWERS: dist/powers.d.ts#POWERS
 POWER_NAMES: dist/powers.d.ts#POWER_NAMES
 Power: dist/powers.d.ts#Power
+PowerName: dist/types.d.ts#PowerName
 SHAPE_KINDS: dist/schema.d.ts#SHAPE_KINDS
 ShapeDescription: dist/types.d.ts#ShapeDescription
 ShapeKind: dist/types.d.ts#ShapeKind
@@ -182,13 +184,14 @@ export declare function registerAppsProcedures(registry?: ProcedureRegistry): vo
 export declare const POWERS: readonly Power[];
 
 ### dist/powers.d.ts#POWER_NAMES
-export declare const POWER_NAMES: readonly string[];
+export declare const POWER_NAMES: readonly PowerName[];
 
 ### dist/powers.d.ts#Power
 export interface Power {
-    readonly name: string;
+    readonly name: PowerName;
     readonly title: string;
     readonly needs: string;
+    readonly names: "shapes" | "operations";
     readonly fits: (shape: AppShape) => boolean;
 }
 
@@ -199,7 +202,7 @@ export declare const WAITING_POWERS: readonly string[];
 export declare function powerOf(name: string): Power | undefined;
 
 ### dist/powers.d.ts#powersOfShape
-export declare function powersOfShape(shape: AppShape): string[];
+export declare function powersOfShape(shape: AppShape): PowerName[];
 
 ### dist/schema.d.ts#APP_NAME_PATTERN
 export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
@@ -271,6 +274,7 @@ export interface AppDescription {
     readonly operations: readonly string[];
     readonly roles: readonly string[];
     readonly powers: readonly string[];
+    readonly scheduled: readonly string[];
     readonly apps: readonly string[];
     readonly ungranted: readonly string[];
     readonly keepDays: number | null;
@@ -326,7 +330,7 @@ export interface AppManifest {
 
 ### dist/types.d.ts#AppNeeds
 export interface AppNeeds {
-    readonly powers: readonly string[];
+    readonly powers: AppPowers;
     readonly apps: readonly AppDependency[];
 }
 
@@ -344,6 +348,20 @@ export interface AppOperation {
 ### dist/types.d.ts#AppPath
 export type AppPath = readonly (string | number)[];
 
+### dist/types.d.ts#AppPowers
+export interface AppPowers {
+    readonly pages?: readonly string[];
+    readonly versions?: readonly string[];
+    readonly events?: readonly string[];
+    readonly sync?: readonly string[];
+    readonly search?: readonly string[];
+    readonly notifications?: readonly string[];
+    readonly files?: readonly string[];
+    readonly comments?: readonly string[];
+    readonly schedules?: readonly string[];
+    readonly presence?: readonly string[];
+}
+
 ### dist/types.d.ts#AppProblem
 export interface AppProblem {
     readonly code: AppProblemCode;
@@ -353,7 +371,7 @@ export interface AppProblem {
 }
 
 ### dist/types.d.ts#AppProblemCode
-export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "power-without-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle";
+export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "wrong-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle";
 
 ### dist/types.d.ts#AppRole
 export interface AppRole {
@@ -381,6 +399,9 @@ export interface AppUpgrade {
 ### dist/types.d.ts#FieldType
 export type FieldType = "boolean" | "number" | "text" | "time" | "bytes" | "choice" | "link";
 
+### dist/types.d.ts#PowerName
+export type PowerName = keyof AppPowers;
+
 ### dist/types.d.ts#ShapeDescription
 export interface ShapeDescription {
     readonly name: string;
@@ -389,6 +410,7 @@ export interface ShapeDescription {
     readonly stored: boolean;
     readonly fields: number;
     readonly canHave: readonly string[];
+    readonly has: readonly string[];
 }
 
 ### dist/types.d.ts#ShapeKind
