@@ -61,7 +61,7 @@ const DOCUMENT_FORM = z.strictObject({
   kind: z.literal(SCHEMA_DOCUMENT_KIND),
   table: name,
   title: z.string(),
-  workspace: z.string(),
+  workspace: name,
   fields: z.array(z.unknown()),
   by: z.string(),
   at: z.string(),

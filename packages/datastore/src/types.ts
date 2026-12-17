@@ -138,7 +138,7 @@ export interface CatalogFromSchemasInput {
 
 /** The input schema of `datastore.catalog.fromSchemas`. */
 export const CatalogFromSchemasInputSchema: z.ZodType<CatalogFromSchemasInput> = z.strictObject({
-  workspace: z.string().describe("The id of the workspace of the documents"),
+  workspace: name("The id of the workspace of the documents"),
   documents: z.array(document("One schema document: the table, its title and its fields")).describe("The schema documents, one for each table"),
 });
 

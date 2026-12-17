@@ -668,7 +668,7 @@ export declare const MOVE_CODES: {
     readonly MISSING_TABLE: "A ref field points to a table with no document.";
     readonly MISSING_COLUMN: "A formula reads a column that its table does not have.";
     readonly BROKEN_RULE: "The catalog breaks one of the rules C1 to C9.";
-    readonly NO_PLACE: "The schema documents have no place for a record of the catalog.";
+    readonly NO_PLACE: "The schema documents have no place for a record or a field of the catalog.";
 };
 
 ### dist/move/move.d.ts#MoveCode

@@ -98,9 +98,16 @@ if (moved.catalog) schemasOfCatalog(moved.catalog).documents; // The same docume
 | `MISSING_TABLE` | A `ref` field points to a table with no document. |
 | `MISSING_COLUMN` | A formula reads a column that its table does not have. |
 | `BROKEN_RULE` | The catalog breaks one of the rules C1 to C9. |
-| `NO_PLACE` | Only for `schemasOfCatalog`: the documents have no place for a live record, for example a view. |
+| `NO_PLACE` | Only for `schemasOfCatalog`: the documents have no place for a record or a field. |
 
-The documents do not have the dropped records. They also do not have the person and the time of a column or a link.
+`schemasOfCatalog` loses no field. `catalogOfSchemas` gives the same records again from its documents, or the answer has one refusal for each record or field that the documents cannot hold:
+
+- a dropped record, a view, and a link that is not from one to many
+- a name that is not the stored name
+- the fields `by`, `at` and `changed` of a column or a link
+- an `id`, an `order` or a name of the left side of a link, when the move gives a different value
+
+Thus a catalog with random ids does not go back to documents. The place of a record in its list is not data, so the move does not keep it.
 
 ## The capability list
 

@@ -8,9 +8,10 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { catalogs } from "../../test/arbitraries.js";
+import { editedCatalogs, LOSSES, lossyCatalogs } from "../../test/moved-catalogs.js";
 import { FULL_DOCUMENTS, schemaDocuments, WORKSPACE } from "../../test/schema-documents.js";
-import { checkCatalog, isLive, type Catalog } from "../catalog/index.js";
-import { CatalogSchema } from "../types.js";
+import { checkCatalog, type Catalog } from "../catalog/index.js";
+import { CatalogFromSchemasInputSchema, CatalogSchema } from "../types.js";
 import { SchemaDocumentsSchema } from "./documents.js";
 import { catalogOfSchemas, MOVE_CODES, schemasOfCatalog, type SchemaDocument, type SchemaField } from "./index.js";
 
@@ -185,6 +186,7 @@ describe("a catalog that the documents cannot hold", () => {
     ...full,
     [collection]: full[collection].map((record, index) => (index === at ? Object.fromEntries(Object.entries({ ...record, ...fields }).filter(([, value]) => value !== undefined)) : record)),
   });
+  const STAMPS = { by: "ada", at: "2026-03-04T05:06:07Z", changed: { by: "grace", at: "2026-04-05T06:07:08Z" } };
   it.each<[string, Catalog, readonly (readonly string[])[]]>([
     ["a view", { ...full, tables: [...full.tables, { id: "tbl-view000000", name: "v", title: "V", kind: "view", stored: "v", by: "p", at: "t", query: { from: { table: full.tables[0]?.id } } }] }, [["NO_PLACE", "/tables/2/kind"]]],
     ["a table with a query", edit("tables", 0, { query: { from: { table: full.tables[0]?.id } } }), [["NO_PLACE", "/tables/0/query"]]],
@@ -194,33 +196,78 @@ describe("a catalog that the documents cannot hold", () => {
     ["a formula with no result type", edit("columns", 3, { result: undefined }), [["NO_PLACE", "/columns/3"]]],
     ["a text with the fields of a formula", edit("columns", 0, { result: "text", program: {} }), [["NO_PLACE", "/columns/0/result"], ["NO_PLACE", "/columns/0/program"]]],
     ["a link from one to one", edit("links", 0, { cardinality: "one-to-one" }), [["NO_PLACE", "/links/0/cardinality"]]],
-    ["a catalog that breaks a rule", edit("tables", 0, { dropped: true }), [0, 1, 2, 3].map((at) => ["BROKEN_RULE", `/columns/${at}/table`]).concat([["BROKEN_RULE", "/links/0/left/table"]])],
+    ["a table with a name of the catalog", edit("tables", 0, { name: "Catalog-beds" }), [["RESERVED_NAME", "/tables/0/name"], ["NO_PLACE", "/tables/0/stored"]]],
+    ["a column and a link with a person, a time and a change", { ...full, columns: edit("columns", 1, STAMPS).columns, links: edit("links", 1, STAMPS).links }, ["/columns/1", "/links/1"].flatMap((record) => ["by", "at", "changed"].map((key) => ["NO_PLACE", `${record}/${key}`]))],
+    ["a link with a different name of its left side", edit("links", 0, { left: { table: full.tables[0]?.id, name: "guests" } }), [["NO_PLACE", "/links/0/left/name"]]],
+    ["a dropped column", { ...full, columns: [...full.columns, { id: "col-gone000000", table: full.tables[0]?.id as string, name: "label", stored: "old", type: "text", order: 0, dropped: true }] }, [["NO_PLACE", "/columns/7/dropped"]]],
+    ["a catalog that breaks a rule", edit("tables", 0, { dropped: true }), [0, 1, 2, 3].map((at) => ["BROKEN_RULE", `/columns/${at}/table`]).concat([["BROKEN_RULE", "/links/0/left/table"], ["NO_PLACE", "/tables/0/dropped"]])],
   ])("is %s", (_name, catalog, expected) => {
     const back = schemasOfCatalog(catalog);
     expect(codesOf(back)).toEqual(expected);
     expect([back.ok, back.documents, back.counts.documents, back.counts.refusals]).toEqual([false, undefined, 0, expected.length]);
   });
 
-  it("is not a random catalog whose documents give each live record again", () => {
-    const live = ({ tables, columns, links }: Catalog) => ({ tables: tables.filter(isLive).length, columns: columns.filter(isLive).length, links: links.filter(isLive).length });
-    const seen = { moved: 0, refused: 0 };
+  /** The records of a catalog in the order of their ids. The place of a record in its list is not data. */
+  const recordsOf = ({ workspace, ...collections }: Catalog): string => text({ workspace, ...Object.fromEntries(Object.entries(collections).map(([name, records]) => [name, [...records].sort((a, b) => (a.id < b.id ? -1 : 1))])) });
+
+  it("is each catalog that does not come back from its documents", () => {
+    const seen = { back: 0, refused: 0, noPlace: 0 };
     fc.assert(
-      fc.property(catalogs, (catalog) => {
-        const { ok, documents, counts } = schemasOfCatalog(catalog);
-        expect(counts).toMatchObject(live(catalog));
-        seen[ok ? "moved" : "refused"] += 1;
-        if (ok) expect(catalogOfSchemas(catalog.workspace, documents as readonly SchemaDocument[]).counts).toMatchObject(live(catalog));
+      fc.property(fc.oneof({ weight: 5, arbitrary: editedCatalogs }, { weight: 1, arbitrary: catalogs.map((catalog) => ({ catalog, records: [] })) }), ({ catalog, records }) => {
+        const { ok, documents, refusals } = schemasOfCatalog(catalog);
+        expect(ok).toBe(refusals.length === 0);
+        if (ok) {
+          const again = catalogOfSchemas(catalog.workspace, documents as readonly SchemaDocument[]);
+          expect(again.refusals).toEqual([]);
+          expect(recordsOf(again.catalog as Catalog)).toBe(recordsOf(catalog));
+          if (records.length > 0) seen.back += 1;
+          return;
+        }
+        seen.refused += 1;
+        // After one change, the refusal names the record of the change.
+        if (records.length !== 1 || !refusals.every(({ code }) => code === "NO_PLACE")) return;
+        seen.noPlace += 1;
+        expect(refusals.some(({ pointer }) => `${pointer}/`.startsWith(`${records[0]}/`))).toBe(true);
       }),
-      { seed: seedOf("datastore: the documents of a random catalog"), numRuns: 300 },
+      { seed: seedOf("datastore: a catalog comes back or is refused"), numRuns: 2000 },
     );
-    expect(seen.moved).toBeGreaterThan(10);
-    expect(seen.refused).toBeGreaterThan(10);
+    for (const count of Object.values(seen)) expect(count).toBeGreaterThan(50);
   });
 
-  it("leaves out a dropped record, and follows the order of the columns", () => {
-    const [label, width] = full.columns;
-    const catalog: Catalog = { ...full, tables: full.tables.slice(0, 1), links: [], columns: [{ ...width, order: 9 }, label, { ...label, id: "col-gone000000", stored: "old", dropped: true }] as Catalog["columns"] };
-    expect(schemasOfCatalog(catalog).documents?.map(({ fields }) => fields.map(({ name }) => name))).toEqual([["label", "width"]]);
+  it("gives one refusal with the path of each field that gets lost, and no other refusal", () => {
+    const seen = new Set<string>();
+    fc.assert(
+      fc.property(lossyCatalogs, ({ catalog, lost, names }) => {
+        expect(checkCatalog(catalog).problems).toEqual([]);
+        for (const name of names) seen.add(name);
+        expect(codesOf(schemasOfCatalog(catalog)).sort()).toEqual(lost.map((pointer) => ["NO_PLACE", pointer]).sort());
+      }),
+      { seed: seedOf("datastore: the lost fields of a catalog"), numRuns: 500 },
+    );
+    expect([...seen].sort()).toEqual(LOSSES.map(({ name }) => name).sort());
+  });
+
+  it("is not a catalog whose columns are in a different place of the list", () => {
+    const { documents, refusals } = schemasOfCatalog({ ...full, columns: [...full.columns].reverse(), links: [...full.links].reverse() });
+    expect([documents, refusals]).toEqual([FULL_DOCUMENTS, []]);
+  });
+});
+
+describe("an empty workspace", () => {
+  it("stops the move, also with no document", () => {
+    expect(codesOf(catalogOfSchemas("", []))).toEqual([["BAD_FORM", ""]]);
+    expect(codesOf(catalogOfSchemas("", [small({ workspace: "" })]))).toEqual([["BAD_FORM", ""], ["BAD_FORM", "/0/workspace"]]);
+    expect(codesOf(catalogOfSchemas(WORKSPACE, [small({ workspace: "" })]))).toEqual([["BAD_FORM", "/0/workspace"]]);
+  });
+
+  it("stops the way back", () => {
+    const back = schemasOfCatalog({ workspace: "", tables: [], columns: [], links: [] });
+    expect([codesOf(back), back.documents]).toEqual([[["BAD_FORM", "/workspace"]], undefined]);
+  });
+
+  it("is an input error of the procedure", () => {
+    expect(CatalogFromSchemasInputSchema.safeParse({ workspace: "", documents: [] }).error?.issues.map(({ path }) => path)).toEqual([["workspace"]]);
+    expect(CatalogFromSchemasInputSchema.safeParse({ workspace: "w", documents: [] }).success).toBe(true);
   });
 });
 

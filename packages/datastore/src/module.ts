@@ -88,7 +88,7 @@ const catalogToSchemasProcedure: AnyProcedure = createProcedure()
   .input(CatalogCheckInputSchema)
   .output(CatalogToSchemasOutputSchema)
   .meta({
-    description: "Make the schema documents of a catalog, one for each table. It is the inverse of datastore.catalog.fromSchemas. A live record with no place in the documents, for example a view, is a refusal",
+    description: "Make the schema documents of a catalog, one for each table. It is the inverse of datastore.catalog.fromSchemas. A record or a field with no place in the documents is a refusal, for example a view or the person of a column",
     tags: ["datastore", "catalog", "schema", "move"],
     args: ["catalog"],
     shorts: {},
