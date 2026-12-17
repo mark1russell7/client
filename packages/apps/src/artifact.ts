@@ -6,7 +6,8 @@
  * 1. The folder gives the name of the app. The fields `title`, `owner` and `version` give the rest of the identity.
  * 2. Each collection gives a stored table, with one operation that reads it and one that writes it.
  * 3. The rules of the database give the roles and the grants. A rule with an unknown part opens nothing.
- * 4. The kind of the folder gives the power `pages`, and the capability `comments` gives the power `comments`.
+ * 4. The kind of the folder gives the power `pages`, and the capability `comments` gives the power `comments`. The file
+ *    does not tell which collections have a power, so each shape gets it.
  *
  * The check of `app/1` accepts each manifest that the reader gives. A value that the file does not give has a stand-in.
  * The gaps name each stand-in, and each field that `app/1` has no place for.
@@ -15,7 +16,7 @@
 import { isRecord } from "@mark1russell7/optional/read";
 import { pointerText } from "@mark1russell7/optional/schema";
 import { APP_NAME_PATTERN, NAME_PATTERN, VERSION_PATTERN } from "./schema.js";
-import { APP_FORMAT, type AppAccess, type AppGrant, type AppManifest, type AppPath, type AppShape } from "./types.js";
+import { APP_FORMAT, type AppAccess, type AppGrant, type AppManifest, type AppPath, type AppShape, type PowerName } from "./types.js";
 
 /**
  * The code of a gap.
@@ -112,7 +113,7 @@ export function appOfArtifact(artifactJson: unknown, folder: string): ArtifactAp
 
   const collections = collectionsOf(artifactJson["collections"], add);
   const shapes = collections.length === 0 ? [PAGE] : collections.map((collection): AppShape => ({ name: collection, kind: "table", version: 1, stored: true }));
-  const powers: string[] = [];
+  const powers: PowerName[] = [];
   const access = capabilitiesOf(artifactJson["capabilities"], collections, powers, add);
 
   const kind = artifactJson["kind"];
@@ -137,7 +138,7 @@ const NO_ACCESS: AppAccess = { roles: [{ name: "owner" }], grants: [] };
 const operationOf = (collection: string, act: "read" | "write"): string => `${collection}.${act}`;
 
 /** This function makes the manifest. It keeps each record, has no upgrade step, and the remove makes an archive. */
-function manifestOf(identity: AppManifest["identity"], shapes: readonly AppShape[], access: AppAccess, powers: readonly string[]): AppManifest {
+function manifestOf(identity: AppManifest["identity"], shapes: readonly AppShape[], access: AppAccess, powers: readonly PowerName[]): AppManifest {
   return {
     format: APP_FORMAT,
     identity,
@@ -149,7 +150,7 @@ function manifestOf(identity: AppManifest["identity"], shapes: readonly AppShape
         { name: operationOf(name, "write"), input: name, writes: [name] },
       ]),
     access,
-    needs: { powers, apps: [] },
+    needs: { powers: Object.fromEntries(powers.map((power) => [power, shapes.map((shape) => shape.name)])), apps: [] },
     history: { keepDays: null },
     lifecycle: { upgrades: [], remove: "archive" },
   };
@@ -172,7 +173,7 @@ function collectionsOf(value: unknown, add: AddGap): readonly string[] {
 }
 
 /** This function reads the capabilities. It gives the access, and it adds the power of the comments to the powers. */
-function capabilitiesOf(value: unknown, collections: readonly string[], powers: string[], add: AddGap): AppAccess {
+function capabilitiesOf(value: unknown, collections: readonly string[], powers: PowerName[], add: AddGap): AppAccess {
   const at = "capabilities";
   if (value !== undefined && !isRecord(value)) {
     add("bad-value", [at], "The value is not an object, so no role can call an operation.", ["access", "grants"]);

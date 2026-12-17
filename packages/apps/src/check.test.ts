@@ -9,9 +9,9 @@ import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorp
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkApp, describeApp, type AppNode } from "./check.js";
-import { POWERS, powersOfShape } from "./powers.js";
+import { POWERS, POWER_NAMES, WAITING_POWERS, powersOfShape } from "./powers.js";
 import { FIELD_TYPES, SHAPE_KINDS } from "./schema.js";
-import type { AppCheck, AppField, AppManifest, AppShape } from "./types.js";
+import type { AppCheck, AppField, AppManifest, AppPowers, AppShape, PowerName, ShapeKind } from "./types.js";
 
 /** The number of runs of each property. */
 const RUNS = 200;
@@ -31,7 +31,7 @@ const NOTES: AppManifest = {
     { name: "notes.moveV1", reads: ["note"], writes: ["note"] },
   ],
   access: { roles: [{ name: "owner" }, { name: "reader" }], grants: [{ role: "owner", operations: ["*"] }] },
-  needs: { powers: ["pages", "search", "versions"], apps: [{ name: "tags", version: "^1.0.0" }] },
+  needs: { powers: { pages: ["note"], search: ["note"], versions: ["note", "tag"] }, apps: [{ name: "tags", version: "^1.0.0" }] },
   history: { keepDays: null },
   lifecycle: { install: "notes.add", upgrades: [{ shape: "note", from: 1, to: 2, step: "notes.moveV1" }], remove: "archive" },
 };
@@ -69,7 +69,7 @@ describe("checkApp: one problem at a time", () => {
   it("finds a name that comes two times", () => {
     const result = checkApp(notesWith((copy) => copy["shapes"].push({ name: "tag", kind: "value", version: 1 })), { apps: [TAGS] });
     expect(found(result)).toEqual(["duplicate /shapes/2/name"]);
-    expect(found(checkApp(notesWith((copy) => copy["needs"].powers.push("pages")), { apps: [TAGS] }))).toEqual(["duplicate /needs/powers/3"]);
+    expect(found(checkApp(notesWith((copy) => copy["needs"].powers.versions.push("note")), { apps: [TAGS] }))).toEqual(["duplicate /needs/powers/versions/2"]);
     expect(found(checkApp(notesWith((copy) => copy["shapes"][0].fields.push({ name: "text", type: "number" })), { apps: [TAGS] }))).toEqual([
       "duplicate /shapes/0/fields/3/name",
     ]);
@@ -82,6 +82,8 @@ describe("checkApp: one problem at a time", () => {
         copy["operations"][0].input = "draft";
         copy["operations"][1].writes = ["note", "page"];
         copy["access"].grants.push({ role: "admin", operations: ["notes.delete"] });
+        copy["needs"].powers.pages = ["draft"];
+        copy["needs"].powers.schedules = ["notes.digest"];
         copy["lifecycle"].install = "notes.setup";
         copy["lifecycle"].upgrades[0].step = "notes.move";
       }),
@@ -93,6 +95,8 @@ describe("checkApp: one problem at a time", () => {
       "unknown-shape /operations/1/writes/1",
       "unknown-role /access/grants/1/role",
       "unknown-operation /access/grants/1/operations/0",
+      "unknown-shape /needs/powers/pages/0",
+      "unknown-operation /needs/powers/schedules/0",
       "unknown-operation /lifecycle/install",
       "unknown-operation /lifecycle/upgrades/0/step",
     ]);
@@ -111,16 +115,21 @@ describe("checkApp: one problem at a time", () => {
     expect(found(result)).toEqual(["field-type /shapes/0/fields/0/to", "field-type /shapes/0/fields/1", "field-type /shapes/0/fields/2", "field-type /shapes/0/fields/3/cases"]);
   });
 
-  it("finds a need that is not a known power, and a power that no shape can have", () => {
-    const result = checkApp(notesWith((copy) => (copy["needs"].powers = ["pages", "schedules", "teleport", "events", "files"])), { apps: [TAGS] });
+  it("finds a line that is not a known power, and a shape that cannot have the power of its line", () => {
+    const result = checkApp(notesWith((copy) => (copy["needs"].powers = { pages: ["note"], exchange: ["note"], teleport: 5, events: ["note"], files: ["tag"] })), { apps: [TAGS] });
     expect(found(result)).toEqual([
-      "unknown-power /needs/powers/1",
-      "unknown-power /needs/powers/2",
-      "power-without-shape /needs/powers/3",
-      "power-without-shape /needs/powers/4",
+      "unknown-power /needs/powers/exchange",
+      "unknown-power /needs/powers/teleport",
+      "wrong-shape /needs/powers/events/0",
+      "wrong-shape /needs/powers/files/0",
     ]);
-    expect(result.problems[0]!.message).toContain("waits for a second app");
+    expect(result.problems[0]!.message).toContain("waits for its first app");
     expect(result.problems[1]!.message).not.toContain("waits");
+  });
+
+  it("refuses a line with no name, and the powers as a list", () => {
+    expect(found(checkApp(notesWith((copy) => (copy["needs"].powers.pages = [])), { apps: [TAGS] }))).toEqual(["schema /needs/powers/pages"]);
+    expect(found(checkApp(notesWith((copy) => (copy["needs"].powers = ["pages"])), { apps: [TAGS] }))).toEqual(["schema /needs/powers"]);
   });
 
   it("finds a missing upgrade step, a step that skips a version, a step past its shape and a second step", () => {
@@ -153,12 +162,98 @@ describe("checkApp: one problem at a time", () => {
   });
 });
 
+/** An app with one workflow on a schedule. It has no page and no stored shape. */
+const DIGEST: AppManifest = {
+  format: "app/1",
+  identity: { name: "digest", title: "Daily digest", owner: "someone", version: "0.1.0" },
+  shapes: [{ name: "summary", kind: "record", version: 1, fields: [{ name: "text", type: "text" }] }],
+  operations: [{ name: "digest.run", output: "summary", errors: ["no-network"] }],
+  access: { roles: [{ name: "owner" }], grants: [{ role: "owner", operations: ["digest.run"] }] },
+  needs: { powers: { schedules: ["digest.run"] }, apps: [] },
+  history: { keepDays: 30 },
+  lifecycle: { upgrades: [], remove: "archive" },
+};
+
+describe("checkApp: the seven parts", () => {
+  it("accepts an app with one workflow and no page", () => {
+    expect(checkApp(DIGEST)).toEqual({ ok: true, problems: [] });
+  });
+
+  it("accepts an app with one tool that an agent calls, and no power", () => {
+    expect(checkApp({ ...DIGEST, needs: { powers: {}, apps: [] } })).toEqual({ ok: true, problems: [] });
+  });
+
+  it.each(["identity", "shapes", "operations", "access", "needs", "history", "lifecycle"])("refuses an app with no %s", (part) => {
+    const { [part]: _, ...rest } = DIGEST as unknown as Record<string, unknown>;
+    expect(found(checkApp(rest))).toEqual([`schema /${part}`]);
+  });
+
+  it("refuses a lifecycle with no rule for the data of a removed app", () => {
+    expect(found(checkApp({ ...DIGEST, lifecycle: { upgrades: [] } }))).toEqual(["schema /lifecycle/remove"]);
+  });
+});
+
+/** An app with one shape of each kind. The shape `record` has a text and bytes, and the other shapes have no field. */
+const EACH_KIND: AppManifest = {
+  ...DIGEST,
+  shapes: SHAPE_KINDS.map((kind): AppShape => ({ name: kind, kind, version: 1, ...(kind === "record" ? { fields: [{ name: "text", type: "text" }, { name: "scan", type: "bytes" }] } : {}) })),
+  operations: [{ name: "digest.run" }],
+};
+
+/** The shapes of `EACH_KIND` that can have each power. */
+const WITH_ID: readonly ShapeKind[] = ["record", "table", "tree", "graph", "document", "file"];
+const LINES: Readonly<Record<Exclude<PowerName, "schedules">, readonly ShapeKind[]>> = {
+  pages: SHAPE_KINDS,
+  versions: ["value", "record", "list", "set", "table", "tree", "graph", "grid", "series", "document", "file"],
+  events: ["stream", "event"],
+  sync: SHAPE_KINDS,
+  search: ["record", "document"],
+  notifications: ["stream", "event"],
+  files: ["record", "file"],
+  comments: WITH_ID,
+  presence: WITH_ID,
+};
+
+describe("checkApp: the line of each power", () => {
+  const check = (powers: AppPowers): AppCheck => checkApp({ ...EACH_KIND, needs: { powers, apps: [] } });
+
+  it("has ten lines, and import and export waits", () => {
+    expect([...POWER_NAMES].sort()).toEqual([...Object.keys(LINES), "schedules"].sort());
+    expect(WAITING_POWERS).toEqual(["exchange"]);
+  });
+
+  it.each(Object.entries(LINES))("%s: accepts each shape that can have the power, and refuses each other shape", (power, kinds) => {
+    for (const kind of SHAPE_KINDS) {
+      expect(found(check({ [power]: [kind] })), kind).toEqual(kinds.includes(kind) ? [] : [`wrong-shape /needs/powers/${power}/0`]);
+    }
+  });
+
+  it("schedules: accepts an operation, and refuses the name of a shape", () => {
+    expect(found(check({ schedules: ["digest.run"] }))).toEqual([]);
+    expect(found(check({ schedules: ["table"] }))).toEqual(["unknown-operation /needs/powers/schedules/0"]);
+    expect(found(check({ schedules: ["digest.run", "digest.run"] }))).toEqual(["duplicate /needs/powers/schedules/1"]);
+  });
+
+  it("refuses versions of a stream next to versions of a table, with a problem that names the field", () => {
+    expect(check({ versions: ["table", "stream"] }).problems).toEqual([
+      {
+        code: "wrong-shape",
+        path: ["needs", "powers", "versions", 1],
+        pointer: "/needs/powers/versions/1",
+        message: 'The shape "stream" of the kind "stream" cannot have the power "versions". The power needs a diff and an apply.',
+      },
+    ]);
+  });
+});
+
 describe("describeApp", () => {
   it("gives the names, the counts, the powers that each shape can have and the operations that no grant lets a role call", () => {
     const description = describeApp({ ...NOTES, access: { roles: [{ name: "owner" }], grants: [{ role: "owner", operations: ["notes.add"] }] } });
     expect(description).toMatchObject({ name: "notes", version: "1.2.0", roles: ["owner"], apps: ["tags"], ungranted: ["notes.moveV1"], keepDays: null, upgrades: 1 });
-    expect(description.shapes[0]).toEqual({ name: "note", kind: "table", version: 2, stored: true, fields: 3, canHave: ["pages", "versions", "sync", "search", "comments"] });
+    expect(description.shapes[0]).toEqual({ name: "note", kind: "table", version: 2, stored: true, fields: 3, canHave: ["pages", "versions", "sync", "search", "comments", "presence"], has: ["pages", "versions", "search"] });
+    expect(description).toMatchObject({ powers: ["pages", "search", "versions"], scheduled: [] });
     expect(describeApp(NOTES).ungranted).toEqual([]);
+    expect(describeApp(DIGEST)).toMatchObject({ powers: ["schedules"], scheduled: ["digest.run"] });
   });
 
   it("gives no versions to a shape that only grows, and files only to bytes", () => {
@@ -218,13 +313,18 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
         grants: fc.array(grantArb, { maxLength: 3 }),
         step: pick(operationNames),
         install: fc.option(pick(operationNames), { nil: undefined }),
-        wanted: fc.subarray(POWERS.map((power) => power.name)),
+        // A name list for each power. The map keeps the names that fit the power.
+        wanted: fc.tuple(...POWERS.map((power) => fc.subarray<string>(power.names === "operations" ? operationNames : shapeNames))),
       })
       .map(({ shapes, operations, grants, step, install, wanted }): AppManifest => {
         const upgrades = shapes.flatMap((shape) =>
           shape.stored ? Array.from({ length: shape.version - 1 }, (_, index) => ({ shape: shape.name, from: index + 1, to: index + 2, step })) : [],
         );
-        const powers = wanted.filter((name) => shapes.some((shape) => powersOfShape(shape).includes(name)));
+        const lines = POWERS.map((power, index): [PowerName, string[]] => [
+          power.name,
+          wanted[index]!.filter((name) => power.names === "operations" || shapes.some((shape) => shape.name === name && powersOfShape(shape).includes(power.name))),
+        ]);
+        const powers: AppPowers = Object.fromEntries(lines.filter(([, line]) => line.length > 0));
         return {
           format: "app/1",
           identity: { name: appName, title: `The app ${appName}`, owner: "someone", version: "0.1.0" },
@@ -251,7 +351,7 @@ const nodesOf = (edges: readonly (readonly number[])[]): AppNode[] =>
 const manifestOf = (node: AppNode): AppManifest => ({
   ...NOTES,
   identity: { ...NOTES.identity, name: node.identity.name },
-  needs: { powers: [], apps: node.needs.apps.map((app) => ({ name: app.name, version: "*" })) },
+  needs: { powers: {}, apps: node.needs.apps.map((app) => ({ name: app.name, version: "*" })) },
 });
 
 /** The oracle: the node `start` is on a cycle when a walk of one edge or more from it comes back to it. */
@@ -284,6 +384,31 @@ describe("checkApp: properties", () => {
       ],
       manifestArb,
       { numRuns: RUNS, parameters: { seed: seedOf("apps: relations") } },
+    );
+  });
+
+  it("accepts each generated manifest with one power line less, so no power is a must", () => {
+    const pages = { withPage: 0 };
+    fc.assert(
+      fc.property(manifestArb, fc.constantFrom(...POWER_NAMES), (manifest, power) => {
+        const { [power]: line, ...powers } = manifest.needs.powers;
+        if (power === "pages" && line !== undefined) pages.withPage += 1;
+        expect(checkApp({ ...manifest, needs: { ...manifest.needs, powers } })).toEqual({ ok: true, problems: [] });
+      }),
+      params("no power is a must"),
+    );
+    expect(pages.withPage).toBeGreaterThan(0);
+  });
+
+  it("refuses versions of each stream and each event, and only of them, at the index of the shape", () => {
+    fc.assert(
+      fc.property(manifestArb, (manifest) => {
+        const versions = manifest.shapes.map((shape) => shape.name);
+        const result = checkApp({ ...manifest, needs: { ...manifest.needs, powers: { versions } } });
+        const expected = manifest.shapes.flatMap((shape, index) => (shape.kind === "stream" || shape.kind === "event" ? [`wrong-shape /needs/powers/versions/${index}`] : []));
+        expect(found(result)).toEqual(expected);
+      }),
+      params("versions follow the shape"),
     );
   });
 
