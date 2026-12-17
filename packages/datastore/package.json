@@ -110,6 +110,8 @@
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/rigor-bench": "^0.2.60",
+    "@mark1russell7/rigor-statistics": "^0.1.9",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api-logs": "^0.223.0",
