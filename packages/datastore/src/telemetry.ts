@@ -48,10 +48,16 @@ export const DATASTORE_ATTRIBUTES = {
   errorType: "error.type",
   /** The outcome of a call: `ok`, `problems`, `refused` or `error`. */
   outcome: "procedures.datastore.outcome",
-  /** The count of the problems that a check gives. Only the span has it. */
+  /** The count of the problems of a catalog or a change. Only the span has it. */
   problems: "procedures.datastore.problems",
   /** The rules that a catalog breaks, for example `["C2"]`. Only the span has them. */
   rules: "procedures.datastore.rules",
+  /** The count of the typed changes of a catalog. Only the span has it. */
+  changes: "procedures.datastore.changes",
+  /** The kinds of the typed changes, for example `["rename-table"]`. Only the span has them. */
+  changeKinds: "procedures.datastore.change.kinds",
+  /** The codes of the problems of a change, for example `["HAS_READERS"]`. Only the span has them. */
+  problemCodes: "procedures.datastore.problem.codes",
   /** The operation of an open datastore: `write`, `query` or `change`. */
   operation: "procedures.datastore.operation",
   /** The kind of the store, for example `sqlite`. */
