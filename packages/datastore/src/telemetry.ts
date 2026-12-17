@@ -10,6 +10,7 @@
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - Each operation of an open datastore is a span `datastore.<operation>`, and one point of `procedures.datastore.operation.duration`.
  * - Each call to the store is a span of kind CLIENT, and one point of `db.client.operation.duration` of the semantic conventions.
+ * - A move of the schema documents that stops is an answer too. It has the outcome `refused`, and its log record has the codes.
  * - A refusal has the outcome `refused` and a log record of severity WARN. It is an answer of the rules, so its span has no error status.
  * - No span, point or record holds a name or an id of a catalog, a value of a row, or the text of an error. They can hold private data.
  */
@@ -62,6 +63,18 @@ export const DATASTORE_ATTRIBUTES = {
   batchSize: "db.operation.batch.size",
   /** The capability that a refused call needs. Only the span and the log record have it. */
   capability: "procedures.datastore.capability",
+  /** The count of the schema documents of a move. Only the span and the log record have it, as each count of a move. */
+  documents: "procedures.datastore.move.documents",
+  /** The count of the tables of a move. */
+  tables: "procedures.datastore.move.tables",
+  /** The count of the columns of a move. */
+  columns: "procedures.datastore.move.columns",
+  /** The count of the links of a move. */
+  links: "procedures.datastore.move.links",
+  /** The count of the refusals of a move. */
+  refusals: "procedures.datastore.move.refusals",
+  /** The codes of the refusals of a move, for example `["UNKNOWN_FIELD"]`. */
+  codes: "procedures.datastore.move.codes",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
 } as const;
@@ -108,7 +121,7 @@ function errorTypeOf(error: unknown): string {
 
 /** The report of a call: its outcome, and attributes that go only to the span. */
 export interface CallReport {
-  readonly outcome: Exclude<DatastoreOutcome, "error" | "refused">;
+  readonly outcome: Exclude<DatastoreOutcome, "error">;
   readonly spanAttributes?: Attributes;
 }
 
@@ -126,6 +139,11 @@ interface Watched<T> {
   readonly words?: string | undefined;
 }
 
+/** This function gives the log record of a refusal, in the active context. */
+function emitRefusal(body: string, attributes: Attributes): void {
+  logs.getLogger(DATASTORE_SCOPE).emit({ eventName: DATASTORE_REFUSAL_EVENT, severityNumber: SeverityNumber.WARN, severityText: "WARN", body, attributes, context: context.active() });
+}
+
 /** This function observes one call in an active span. The error goes to the caller. */
 async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<T> {
   const started = now();
@@ -136,6 +154,7 @@ async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<
       const { point: more, span: own } = call.done(value);
       point = { ...point, ...more };
       span.setAttributes({ ...point, ...own });
+      if (point[DATASTORE_ATTRIBUTES.outcome] === "refused") emitRefusal(`${call.words} was refused`, { ...point, ...own });
       return value;
     } catch (error) {
       const type = errorTypeOf(error);
@@ -150,14 +169,17 @@ async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<
         span.setStatus({ code: SpanStatusCode.ERROR, message: type });
       }
       if (call.words !== undefined) {
-        logs.getLogger(DATASTORE_SCOPE).emit({
-          eventName: refused ? DATASTORE_REFUSAL_EVENT : DATASTORE_FAILURE_EVENT,
-          severityNumber: refused ? SeverityNumber.WARN : SeverityNumber.ERROR,
-          severityText: refused ? "WARN" : "ERROR",
-          body: `${call.words} ${refused ? "was refused" : "failed"}: ${type}`,
-          attributes,
-          context: context.active(),
-        });
+        if (refused) emitRefusal(`${call.words} was refused: ${type}`, attributes);
+        else {
+          logs.getLogger(DATASTORE_SCOPE).emit({
+            eventName: DATASTORE_FAILURE_EVENT,
+            severityNumber: SeverityNumber.ERROR,
+            severityText: "ERROR",
+            body: `${call.words} failed: ${type}`,
+            attributes,
+            context: context.active(),
+          });
+        }
       }
       throw error;
     } finally {
