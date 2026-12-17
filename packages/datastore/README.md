@@ -6,7 +6,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 
 | Entry | What it has |
 | --- | --- |
-| `./catalog` | The records of a catalog and the checks of its rules. |
+| `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, and `openDatastore`. |
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
@@ -63,6 +63,55 @@ checkCatalog(catalog).problems[0];
 
 `CATALOG_RULES` gives the text of each rule.
 
+## The changes
+
+A change is data with a kind in the field `op`. The examples use a `catalog` that follows the rules. `applyChanges` applies a list of changes and gives the new catalog. Each change gives a catalog that follows the rules, or the list changes nothing and each problem has a code.
+
+| Record | Changes |
+| --- | --- |
+| Table | `add-table`, `rename-table`, `drop-table` |
+| View | `add-view`, `set-view`, and the rename and the drop of a table |
+| Column | `add-column`, `rename-column`, `set-column`, `move-column`, `drop-column` |
+| Link | `add-link`, `add-many-link`, `rename-end`, `set-link`, `drop-link` |
+| Each record | `restore`, `set-records` |
+
+- A rename writes one record. It changes no row, no query and no formula, because they hold ids.
+- A drop keeps the record and its cells. `restore` gives them back.
+- A drop of a record that a view or a formula reads is refused. The problem `HAS_READERS` names each reader.
+- A link makes and drops its `ref` columns and its join table.
+- A change can have a `stamp`: the person and the time that the records keep.
+- `set-records` writes whole records. It is for a difference that no other change can say.
+
+```ts
+import { applyChanges, undoChanges, type SchemaChange } from "@procedures/datastore/catalog";
+
+const changes: SchemaChange[] = [{ op: "rename-column", column: "col-name000000", name: "species" }];
+
+const after = applyChanges(catalog, changes); // { tag: "ok", value: the new catalog }
+const undo = undoChanges(catalog, changes); // { tag: "ok", value: [{ op: "rename-column", column: "col-name000000", name: "name" }] }
+```
+
+The undo gives each record back as it was. A record that the list made stays as a dropped record. An undo does not remove a stamp.
+
+## Versions and proposals
+
+`schemaAlgebra` is the change algebra of a catalog for the entry `/versions` of `@mark1russell7/coeval`. That entry has the versions, the replay and the proposals. A proposal has one decision for each change, so a person can keep some changes of an agent and drop the others.
+
+```ts
+import { changeWords, decide, firstChanges, replayAt } from "@mark1russell7/coeval/versions";
+import { schemaAlgebra } from "@procedures/datastore/catalog";
+
+const algebra = schemaAlgebra("garden");
+const first = { version: 1, changes: firstChanges(algebra, catalog) };
+const second = { version: 2, changes };
+
+replayAt(algebra, [first, second], 2); // the catalog at version 2
+changeWords(algebra, catalog, changes); // ['Rename the column "name" of "plants" to "species"']
+decide(algebra, catalog, { changes }, [0]); // the catalog with the kept changes, and the changes of the next version
+```
+
+The order of the records in a collection has no meaning, and a replay can give a different order.
+
 ## The catalog of the catalog
 
 `CATALOG_OF_CATALOG` describes the three collections in the form of each other catalog: the tables `catalog-tables`, `catalog-columns` and `catalog-links`. It passes the same checks. `catalogRows` gives the records of a catalog as rows of these tables.
@@ -99,7 +148,8 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `collection` gives a `CollectionStorage` of `@procedures/collections` for a table. A row has its cells by stored name, so a rename changes no row.
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column is a text in a query.
-- `change` changes the catalog. The option `changes` gives the language of the changes.
+- `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
+- A change that makes a rule stricter reads the rows of its table. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`.
 
@@ -119,6 +169,7 @@ The suite has one case for each line of the list, one for a change of the catalo
 | Procedure | Input | What it does |
 | --- | --- | --- |
 | `datastore.catalog.check` | `{ catalog }` | It gives `{ ok, problems }`. Each problem has its rule, its record, its path and a message. |
+| `datastore.catalog.change` | `{ catalog, changes }` | It gives `{ ok, catalog, words, undo }`, or `{ ok, problems }`. It stores nothing: the caller keeps the catalog. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
@@ -137,4 +188,4 @@ Each operation of an open datastore has a span too, for example `datastore.write
 
 A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
 
-The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. No span, point or log record holds a name or an id of the catalog, or a value of a row.
+The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. The span of a change has the count and the kinds of the changes, and the codes of the problems. No span, point or log record holds a name or an id of the catalog, or a value of a row.
