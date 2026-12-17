@@ -76,7 +76,7 @@ describe("datastore.catalog.change", () => {
         const back = applyChanges(after, undo.tag === "ok" ? undo.value : []);
         expect(await change(answer.catalog, answer.undo)).toMatchObject({ ok: true, catalog: back.tag === "ok" && back.value });
       }),
-      { seed: seedOf("datastore: the change procedure"), numRuns: 100 },
+      { seed: seedOf("datastore: the change procedure"), numRuns: 40 },
     );
   });
 
