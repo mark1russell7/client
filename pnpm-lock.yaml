@@ -1826,15 +1826,24 @@ importers:
 
   packages/datastore:
     dependencies:
+      '@mark1russell7/coeval':
+        specifier: ^0.39.6
+        version: 0.39.6(3f46b9989118a6a8594e965ed6847fe3)
       '@mark1russell7/optional':
         specifier: ^1.7.0
         version: 1.7.0
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.10
+        version: 0.2.10
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/collections':
+        specifier: workspace:*
+        version: link:../client-collections
       zod:
         specifier: ^4.6.5
         version: 4.6.7
@@ -1842,12 +1851,15 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
-      '@mark1russell7/rigor-generators':
-        specifier: ^0.2.10
-        version: 0.2.10
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(d929bc462a3c8d4bc39a200afb03c76a)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.10(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@7.2.0)(zod@4.6.7)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -1863,6 +1875,18 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@procedures/mcp-server':
+        specifier: workspace:*
+        version: link:../client-mcp
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      express:
+        specifier: ^5.2.1
+        version: 5.3.0(supports-color@7.2.0)
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
@@ -5054,6 +5078,9 @@ packages:
 
   '@mark1russell7/coeval@0.39.5':
     resolution: {integrity: sha512-aazr8tLQ+cG36mY218CUEzfzixwhoTsuEuMA5D0bkljYx4ezcU3CI+Kbb2ESLbihz4o/D0U777ddCko2Y+wKMw==}
+
+  '@mark1russell7/coeval@0.39.6':
+    resolution: {integrity: sha512-rHWCvs4+8rrIP2zRJ+OdhJqDmQuTlb1MMSqLGH6wnExVZRsB3DCBeaRFW11DbZl+jvUzvdBT75nIc1SDtHnosw==}
 
   '@mark1russell7/collections@0.10.0':
     resolution: {integrity: sha512-WsLRfrej6msQLVqcS17x6KODic8bLf/IuOF2tD04NNbOhWKYCQi0xAEGBCy/TtthxRvRa6Yti2fcpeIQbX/nCA==}
@@ -9328,6 +9355,39 @@ snapshots:
       - zod
 
   '@mark1russell7/coeval@0.39.5(3f46b9989118a6a8594e965ed6847fe3)':
+    dependencies:
+      '@mark1russell7/collections': 0.12.6(3f46b9989118a6a8594e965ed6847fe3)
+      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/rigor-generators': 0.2.10
+      '@mark1russell7/rigor-statistics': 0.2.44
+      '@opentelemetry/api': 1.10.0
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
+  '@mark1russell7/coeval@0.39.6(3f46b9989118a6a8594e965ed6847fe3)':
     dependencies:
       '@mark1russell7/collections': 0.12.6(3f46b9989118a6a8594e965ed6847fe3)
       '@mark1russell7/optional': 1.7.0

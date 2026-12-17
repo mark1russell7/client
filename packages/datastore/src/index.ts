@@ -1,4 +1,16 @@
 // The root registers nothing: import "@procedures/datastore/register", or give the module to createRegistry()
 export * from "./module.js";
 export * from "./types.js";
-export { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_SCOPE, type DatastoreOutcome } from "./telemetry.js";
+export {
+  DATASTORE_ATTRIBUTES,
+  DATASTORE_CHANGE_EVENT,
+  DATASTORE_CORE_ROWS,
+  DATASTORE_DURATION,
+  DATASTORE_DURATION_BUCKETS,
+  DATASTORE_FAILURE_EVENT,
+  DATASTORE_OPERATION_DURATION,
+  DATASTORE_REFUSAL_EVENT,
+  DATASTORE_SCOPE,
+  DATASTORE_STORE_DURATION,
+  type DatastoreOutcome,
+} from "./telemetry.js";

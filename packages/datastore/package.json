@@ -2,12 +2,14 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/datastore",
   "version": "0.72.0",
-  "description": "The catalog of a datastore as data: tables, columns and links with stable ids, the checks C1 to C9 as plain functions, and the procedure datastore.catalog.check.",
+  "description": "The catalog of a datastore as data, the contract of a store adapter with its capability list, a memory adapter and the contract tests, and the procedures datastore.*.",
   "keywords": [
     "datastore",
     "catalog",
     "schema",
     "tables",
+    "adapter",
+    "capabilities",
     "procedures",
     "mcp"
   ],
@@ -36,6 +38,16 @@
       "import": "./dist/catalog/index.js",
       "default": "./dist/catalog/index.js"
     },
+    "./contract": {
+      "types": "./dist/contract/index.d.ts",
+      "import": "./dist/contract/index.js",
+      "default": "./dist/contract/index.js"
+    },
+    "./memory": {
+      "types": "./dist/memory/index.d.ts",
+      "import": "./dist/memory/index.js",
+      "default": "./dist/memory/index.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
@@ -45,11 +57,16 @@
       "types": "./dist/register.d.ts",
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
     "dist",
-    "!dist/.tsbuildinfo",
+    "!dist/**/.tsbuildinfo",
     "src",
     "!src/**/*.test.ts",
     "!src/**/*.test.tsx",
@@ -67,36 +84,54 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b tsconfig.testing.json",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@mark1russell7/coeval": "^0.39.6",
     "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/rigor-generators": "^0.2.10",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
+    "@procedures/collections": "workspace:*",
     "zod": "^4.6.5"
   },
+  "peerDependencies": {
+    "@mark1russell7/rigor-testkit": "^0.2.10"
+  },
+  "peerDependenciesMeta": {
+    "@mark1russell7/rigor-testkit": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "typescript": "^7.0.2",
     "@mark1russell7/cue": "^2.1.1",
-    "vitest": "^5.0.3",
-    "@mark1russell7/rigor-generators": "^0.2.10",
+    "@mark1russell7/otel-ts": "^0.16.6",
     "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
-    "fast-check": "^4.10.2"
+    "@procedures/mcp-server": "workspace:*",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.0.0",
+    "express": "^5.2.1",
+    "fast-check": "^4.10.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
   },
   "client": {
     "procedures": "./dist/register.js",
     "browser": [
       ".",
       "./catalog",
+      "./contract",
+      "./memory",
       "./module",
       "./register"
     ]

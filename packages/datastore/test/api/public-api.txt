@@ -6,17 +6,29 @@
 
 ## . (dist/index.d.ts): names
 
+CapabilitiesInput: dist/types.d.ts#CapabilitiesInput
+CapabilitiesInputSchema: dist/types.d.ts#CapabilitiesInputSchema
+CapabilitiesOutput: dist/types.d.ts#CapabilitiesOutput
+CapabilitiesOutputSchema: dist/types.d.ts#CapabilitiesOutputSchema
 CatalogCheckInput: dist/types.d.ts#CatalogCheckInput
 CatalogCheckInputSchema: dist/types.d.ts#CatalogCheckInputSchema
 CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
 CatalogSchema: dist/types.d.ts#CatalogSchema
 DATASTORE_ATTRIBUTES: dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
+DATASTORE_CHANGE_EVENT: dist/telemetry.d.ts#DATASTORE_CHANGE_EVENT
+DATASTORE_CORE_ROWS: dist/telemetry.d.ts#DATASTORE_CORE_ROWS
 DATASTORE_DURATION: dist/telemetry.d.ts#DATASTORE_DURATION
 DATASTORE_DURATION_BUCKETS: dist/telemetry.d.ts#DATASTORE_DURATION_BUCKETS
 DATASTORE_FAILURE_EVENT: dist/telemetry.d.ts#DATASTORE_FAILURE_EVENT
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
+DATASTORE_OPERATION_DURATION: dist/telemetry.d.ts#DATASTORE_OPERATION_DURATION
+DATASTORE_REFUSAL_EVENT: dist/telemetry.d.ts#DATASTORE_REFUSAL_EVENT
 DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
+DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
+DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
+HostStore: dist/module.d.ts#HostStore
+createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 
@@ -53,9 +65,57 @@ catalogRows: dist/catalog/self.d.ts#catalogRows
 checkCatalog: dist/catalog/check.d.ts#checkCatalog
 isLive: dist/catalog/records.d.ts#isLive
 
+## ./contract (dist/contract/index.d.ts): names
+
+AdapterProblem: dist/contract/adapter.d.ts#AdapterProblem
+CAPABILITIES: dist/contract/capabilities.d.ts#CAPABILITIES
+CAPABILITY_GROUPS: dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
+CAPABILITY_IDS: dist/contract/capabilities.d.ts#CAPABILITY_IDS
+CORE_CAPABILITIES: dist/contract/capabilities.d.ts#CORE_CAPABILITIES
+CORE_ROWS: dist/contract/capabilities.d.ts#CORE_ROWS
+CapabilityGroup: dist/contract/capabilities.d.ts#CapabilityGroup
+CapabilityId: dist/contract/capabilities.d.ts#CapabilityId
+CapabilityLevel: dist/contract/capabilities.d.ts#CapabilityLevel
+CapabilityLine: dist/contract/capabilities.d.ts#CapabilityLine
+CapabilityList: dist/contract/capabilities.d.ts#CapabilityList
+CatalogChange: dist/contract/datastore.d.ts#CatalogChange
+CatalogChanges: dist/contract/datastore.d.ts#CatalogChanges
+ClosedContext: dist/contract/closed.d.ts#ClosedContext
+ClosedPart: dist/contract/closed.d.ts#ClosedPart
+Datastore: dist/contract/datastore.d.ts#Datastore
+DatastoreClosedError: dist/contract/closed.d.ts#DatastoreClosedError
+DatastoreOptions: dist/contract/datastore.d.ts#DatastoreOptions
+DatastoreRefusal: dist/contract/refusal.d.ts#DatastoreRefusal
+DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
+DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
+DatastoreWrite: dist/contract/datastore.d.ts#DatastoreWrite
+EVIDENCE: dist/contract/capabilities.d.ts#EVIDENCE
+LEVELS: dist/contract/capabilities.d.ts#LEVELS
+RowProblem: dist/contract/refusal.d.ts#RowProblem
+StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
+StoreChange: dist/contract/adapter.d.ts#StoreChange
+StoreCollection: dist/contract/adapter.d.ts#StoreCollection
+StorePlan: dist/contract/adapter.d.ts#StorePlan
+StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
+StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
+StoreReshape: dist/contract/adapter.d.ts#StoreReshape
+StoreWrite: dist/contract/adapter.d.ts#StoreWrite
+adapterProblems: dist/contract/adapter.d.ts#adapterProblems
+isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
+openDatastore: dist/contract/datastore.d.ts#openDatastore
+
+## ./memory (dist/memory/index.d.ts): names
+
+MEMORY_CAPABILITIES: dist/memory/index.d.ts#MEMORY_CAPABILITIES
+MemoryAdapterOptions: dist/memory/index.d.ts#MemoryAdapterOptions
+memoryAdapter: dist/memory/index.d.ts#memoryAdapter
+
 ## ./module (dist/module.d.ts): names
 
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
+DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
+HostStore: dist/module.d.ts#HostStore
+createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 default: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
@@ -63,8 +123,19 @@ registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 ## ./register (dist/register.d.ts): names
 
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
+DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
+HostStore: dist/module.d.ts#HostStore
+createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## ./testing (dist/testing/index.d.ts): names
+
+AdapterContractCase: dist/testing/contract.d.ts#AdapterContractCase
+AdapterContractOptions: dist/testing/contract.d.ts#AdapterContractOptions
+CONTRACT_CATALOG: dist/testing/fixtures.d.ts#CONTRACT_CATALOG
+adapterContract: dist/testing/contract.d.ts#adapterContract
+describeAdapterContract: dist/testing/contract.d.ts#describeAdapterContract
 
 ## Declarations
 
@@ -220,8 +291,315 @@ export type CatalogTableName = "catalog-tables" | "catalog-columns" | "catalog-l
 ### dist/catalog/self.d.ts#catalogRows
 export declare function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName, readonly CatalogRow[]>>;
 
+### dist/contract/adapter.d.ts#AdapterProblem
+export interface AdapterProblem {
+    readonly capability: string;
+    readonly problem: string;
+}
+
+### dist/contract/adapter.d.ts#DatastoreRow
+export interface DatastoreRow {
+    readonly id: string;
+    readonly values: Readonly<Record<string, unknown>>;
+}
+
+### dist/contract/adapter.d.ts#StoreAdapter
+export interface StoreAdapter {
+    readonly system: string;
+    readonly capabilities: CapabilityList;
+    collection(stored: string): StoreCollection;
+    write(batch: readonly StoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
+    versionOf?(row: DatastoreRow): string | undefined;
+    run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
+    reshape?(change: StoreReshape): Promise<void>;
+    observe?(listener: (changes: readonly StoreChange[]) => void): () => void;
+    close(): Promise<void>;
+}
+
+### dist/contract/adapter.d.ts#StoreChange
+export type StoreChange = StorageChangeEvent<DatastoreRow> & {
+    readonly collection: string;
+};
+
+### dist/contract/adapter.d.ts#StoreCollection
+export type StoreCollection = Pick<CollectionStorage<DatastoreRow>, "get" | "getAll" | "getBatch" | "find" | "has" | "size" | "getEntries" | "getIds" | "getChangesSince" | "query" | "getMetadata">;
+
+### dist/contract/adapter.d.ts#StorePlan
+export interface StorePlan {
+    readonly query: QueryDocument;
+    readonly tables: Readonly<Record<string, StorePlanTable>>;
+}
+
+### dist/contract/adapter.d.ts#StorePlanColumn
+export interface StorePlanColumn {
+    readonly stored: string;
+    readonly type: string;
+    readonly table?: string | undefined;
+}
+
+### dist/contract/adapter.d.ts#StorePlanTable
+export interface StorePlanTable {
+    readonly collection: string;
+    readonly columns: Readonly<Record<string, StorePlanColumn>>;
+}
+
+### dist/contract/adapter.d.ts#StoreReshape
+export interface StoreReshape {
+    readonly before: Catalog;
+    readonly after: Catalog;
+}
+
+### dist/contract/adapter.d.ts#StoreWrite
+export type StoreWrite = ({
+    readonly type: "set";
+    readonly collection: string;
+    readonly id: string;
+    readonly row: DatastoreRow;
+} & Expected) | ({
+    readonly type: "delete";
+    readonly collection: string;
+    readonly id: string;
+} & Expected) | {
+    readonly type: "clear";
+    readonly collection: string;
+};
+
+### dist/contract/adapter.d.ts#adapterProblems
+export declare function adapterProblems(adapter: StoreAdapter): AdapterProblem[];
+
+### dist/contract/capabilities.d.ts#CAPABILITIES
+export declare const CAPABILITIES: {
+    readonly filter: {
+        readonly group: "read";
+        readonly title: "Filter, order and limit";
+    };
+    readonly totals: {
+        readonly group: "read";
+        readonly title: "Group and totals";
+    };
+    readonly link: {
+        readonly group: "read";
+        readonly title: "Follow a link";
+    };
+    readonly "full-join": {
+        readonly group: "read";
+        readonly title: "Keep the rows of each side";
+    };
+    readonly sets: {
+        readonly group: "read";
+        readonly title: "Union, intersect and except";
+    };
+    readonly path: {
+        readonly group: "read";
+        readonly title: "Follow a link many steps";
+    };
+    readonly nested: {
+        readonly group: "read";
+        readonly title: "Open a list in a row";
+    };
+    readonly search: {
+        readonly group: "read";
+        readonly title: "Search the text with a rank";
+    };
+    readonly commit: {
+        readonly group: "write";
+        readonly title: "Write many rows in one commit";
+    };
+    readonly version: {
+        readonly group: "write";
+        readonly title: "Refuse a write over a newer row";
+    };
+    readonly values: {
+        readonly group: "write";
+        readonly title: "Refuse a bad or missing value";
+    };
+    readonly unique: {
+        readonly group: "write";
+        readonly title: "Hold a value one time";
+    };
+    readonly keys: {
+        readonly group: "write";
+        readonly title: "Refuse a link to a missing row";
+    };
+    readonly feed: {
+        readonly group: "live";
+        readonly title: "Tell each change";
+    };
+    readonly kept: {
+        readonly group: "live";
+        readonly title: "Keep the result of a view";
+    };
+    readonly index: {
+        readonly group: "speed";
+        readonly title: "Index a column";
+    };
+    readonly explain: {
+        readonly group: "speed";
+        readonly title: "Explain a query";
+    };
+};
+
+### dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
+export declare const CAPABILITY_GROUPS: readonly ["read", "write", "live", "speed"];
+
+### dist/contract/capabilities.d.ts#CAPABILITY_IDS
+export declare const CAPABILITY_IDS: readonly CapabilityId[];
+
+### dist/contract/capabilities.d.ts#CORE_CAPABILITIES
+export declare const CORE_CAPABILITIES: readonly CapabilityId[];
+
+### dist/contract/capabilities.d.ts#CORE_ROWS
+export declare const CORE_ROWS = 10000;
+
+### dist/contract/capabilities.d.ts#CapabilityGroup
+export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
+
+### dist/contract/capabilities.d.ts#CapabilityId
+export type CapabilityId = keyof typeof CAPABILITIES;
+
+### dist/contract/capabilities.d.ts#CapabilityLevel
+export type CapabilityLevel = (typeof LEVELS)[number];
+
+### dist/contract/capabilities.d.ts#CapabilityLine
+export interface CapabilityLine {
+    readonly level: CapabilityLevel;
+    readonly how: string;
+    readonly evidence: (typeof EVIDENCE)[number];
+    readonly needs?: string;
+}
+
+### dist/contract/capabilities.d.ts#CapabilityList
+export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
+
+### dist/contract/capabilities.d.ts#EVIDENCE
+export declare const EVIDENCE: readonly ["contract", "product"];
+
+### dist/contract/capabilities.d.ts#LEVELS
+export declare const LEVELS: readonly ["store", "core", "none"];
+
+### dist/contract/closed.d.ts#ClosedContext
+export interface ClosedContext {
+    readonly system: string;
+    readonly table?: string;
+}
+
+### dist/contract/closed.d.ts#ClosedPart
+export type ClosedPart = "datastore" | "collection";
+
+### dist/contract/closed.d.ts#DatastoreClosedError
+export declare class DatastoreClosedError extends Error {
+    readonly name = "DatastoreClosedError";
+    readonly code = "DATASTORE_CLOSED";
+    readonly retryable = false;
+    readonly part: ClosedPart;
+    readonly context: ClosedContext;
+    constructor(part: ClosedPart, context: ClosedContext);
+}
+
+### dist/contract/datastore.d.ts#CatalogChange
+export type CatalogChange = {
+    readonly ok: true;
+    readonly catalog: Catalog;
+    readonly records: number;
+} | {
+    readonly ok: false;
+    readonly problems: readonly string[];
+};
+
+### dist/contract/datastore.d.ts#CatalogChanges
+export type CatalogChanges<C, P = unknown> = Pick<ChangeAlgebra<Catalog, C, P>, "apply" | "problemText">;
+
+### dist/contract/datastore.d.ts#Datastore
+export interface Datastore<C = never> {
+    readonly catalog: Catalog;
+    readonly system: string;
+    readonly capabilities: CapabilityList;
+    collection(table: string): CollectionStorage<DatastoreRow>;
+    write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
+    query(query: unknown): Promise<QueryResult>;
+    change(changes: readonly C[]): Promise<CatalogChange>;
+    close(): Promise<void>;
+}
+
+### dist/contract/datastore.d.ts#DatastoreOptions
+export interface DatastoreOptions<C = never, P = unknown> {
+    readonly catalog: Catalog;
+    readonly adapter: StoreAdapter;
+    readonly changes?: CatalogChanges<C, P>;
+}
+
+### dist/contract/datastore.d.ts#DatastoreWrite
+export type DatastoreWrite = {
+    readonly type: "set";
+    readonly table: string;
+    readonly id: string;
+    readonly row: DatastoreRow;
+    readonly expectedVersion?: string | null | undefined;
+} | {
+    readonly type: "delete";
+    readonly table: string;
+    readonly id: string;
+    readonly expectedVersion?: string | null | undefined;
+} | {
+    readonly type: "clear";
+    readonly table: string;
+};
+
+### dist/contract/datastore.d.ts#openDatastore
+export declare function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C>;
+
+### dist/contract/refusal.d.ts#DatastoreRefusal
+export declare class DatastoreRefusal extends Error {
+    readonly name = "DatastoreRefusal";
+    readonly code: DatastoreRefusalCode;
+    readonly retryable = false;
+    readonly capability?: CapabilityId;
+    readonly problems: readonly RowProblem[];
+    constructor(code: DatastoreRefusalCode, message: string, details?: {
+        readonly capability?: CapabilityId;
+        readonly problems?: readonly RowProblem[];
+    });
+}
+
+### dist/contract/refusal.d.ts#DatastoreRefusalCode
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE";
+
+### dist/contract/refusal.d.ts#RowProblem
+export interface RowProblem {
+    readonly capability: "values" | "unique" | "keys";
+    readonly table: string;
+    readonly row: string;
+    readonly column?: string;
+    readonly problem: string;
+}
+
+### dist/contract/refusal.d.ts#isDatastoreRefusal
+export declare function isDatastoreRefusal(error: unknown): boolean;
+
+### dist/memory/index.d.ts#MEMORY_CAPABILITIES
+export declare const MEMORY_CAPABILITIES: CapabilityList;
+
+### dist/memory/index.d.ts#MemoryAdapterOptions
+export interface MemoryAdapterOptions {
+    readonly versionOf?: (row: DatastoreRow) => string | undefined;
+}
+
+### dist/memory/index.d.ts#memoryAdapter
+export declare function memoryAdapter({ versionOf }?: MemoryAdapterOptions): StoreAdapter;
+
 ### dist/module.d.ts#DATASTORE_MODULE_NAME
 export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
+
+### dist/module.d.ts#DatastoreHostOptions
+export interface DatastoreHostOptions {
+    readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
+}
+
+### dist/module.d.ts#HostStore
+export type HostStore = Pick<Datastore, "system" | "capabilities">;
+
+### dist/module.d.ts#createDatastoreModule
+export declare function createDatastoreModule(options?: DatastoreHostOptions): ProcedureModule;
 
 ### dist/module.d.ts#datastoreModule
 export declare const datastoreModule: ProcedureModule;
@@ -236,7 +614,20 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly outcome: "procedures.datastore.outcome";
     readonly problems: "procedures.datastore.problems";
     readonly rules: "procedures.datastore.rules";
+    readonly operation: "procedures.datastore.operation";
+    readonly system: "db.system.name";
+    readonly storeOperation: "db.operation.name";
+    readonly table: "procedures.datastore.table";
+    readonly batchSize: "db.operation.batch.size";
+    readonly capability: "procedures.datastore.capability";
+    readonly rows: "procedures.datastore.rows";
 };
+
+### dist/telemetry.d.ts#DATASTORE_CHANGE_EVENT
+export declare const DATASTORE_CHANGE_EVENT = "procedures.datastore.change";
+
+### dist/telemetry.d.ts#DATASTORE_CORE_ROWS
+export declare const DATASTORE_CORE_ROWS = "procedures.datastore.core.rows";
 
 ### dist/telemetry.d.ts#DATASTORE_DURATION
 export declare const DATASTORE_DURATION = "procedures.datastore.duration";
@@ -247,11 +638,60 @@ export declare const DATASTORE_DURATION_BUCKETS: readonly number[];
 ### dist/telemetry.d.ts#DATASTORE_FAILURE_EVENT
 export declare const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
 
+### dist/telemetry.d.ts#DATASTORE_OPERATION_DURATION
+export declare const DATASTORE_OPERATION_DURATION = "procedures.datastore.operation.duration";
+
+### dist/telemetry.d.ts#DATASTORE_REFUSAL_EVENT
+export declare const DATASTORE_REFUSAL_EVENT = "procedures.datastore.refusal";
+
 ### dist/telemetry.d.ts#DATASTORE_SCOPE
 export declare const DATASTORE_SCOPE = "@procedures/datastore";
 
+### dist/telemetry.d.ts#DATASTORE_STORE_DURATION
+export declare const DATASTORE_STORE_DURATION = "db.client.operation.duration";
+
 ### dist/telemetry.d.ts#DatastoreOutcome
-export type DatastoreOutcome = "ok" | "problems" | "error";
+export type DatastoreOutcome = "ok" | "problems" | "refused" | "error";
+
+### dist/testing/contract.d.ts#AdapterContractCase
+export interface AdapterContractCase extends ContractCase {
+    readonly capability?: CapabilityId;
+}
+
+### dist/testing/contract.d.ts#AdapterContractOptions
+export interface AdapterContractOptions {
+    create(catalog: Catalog): StoreAdapter | Promise<StoreAdapter>;
+}
+
+### dist/testing/contract.d.ts#adapterContract
+export declare function adapterContract(options: AdapterContractOptions): AdapterContractCase[];
+
+### dist/testing/contract.d.ts#describeAdapterContract
+export declare function describeAdapterContract(name: string, options: AdapterContractOptions, api: ContractTestApi): void;
+
+### dist/testing/fixtures.d.ts#CONTRACT_CATALOG
+export declare const CONTRACT_CATALOG: Catalog;
+
+### dist/types.d.ts#CapabilitiesInput
+export interface CapabilitiesInput {
+    readonly store: string;
+}
+
+### dist/types.d.ts#CapabilitiesInputSchema
+export declare const CapabilitiesInputSchema: z.ZodType<CapabilitiesInput>;
+
+### dist/types.d.ts#CapabilitiesOutput
+export type CapabilitiesOutput = {
+    readonly ok: true;
+    readonly system: string;
+    readonly capabilities: CapabilityList;
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+};
+
+### dist/types.d.ts#CapabilitiesOutputSchema
+export declare const CapabilitiesOutputSchema: z.ZodType<CapabilitiesOutput>;
 
 ### dist/types.d.ts#CatalogCheckInput
 export interface CatalogCheckInput {

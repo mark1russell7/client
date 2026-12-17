@@ -1,0 +1,50 @@
+/** The refusals of a datastore. A refusal is an answer of the rules: a retry of the same call gives it again. */
+
+import type { CapabilityId } from "./capabilities.js";
+
+/**
+ * The codes of a refusal.
+ *
+ * - `BAD_CATALOG`: the catalog breaks a rule.
+ * - `BAD_ADAPTER`: the capability list of the adapter has a problem.
+ * - `NO_TABLE`: the catalog has no live table with the name or the id.
+ * - `NO_CAPABILITY`: the call needs a capability with the level `none`.
+ * - `TOO_MANY_ROWS`: the core must read more than `CORE_ROWS` rows.
+ * - `BAD_ROWS`: a row breaks a rule of the catalog.
+ * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
+ */
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE";
+
+/** One problem of a row. The table and the column are ids of the catalog. */
+export interface RowProblem {
+  /** The capability that found the problem. */
+  readonly capability: "values" | "unique" | "keys";
+  readonly table: string;
+  readonly row: string;
+  readonly column?: string;
+  readonly problem: string;
+}
+
+/** The error of a refused call. The call changed nothing. */
+export class DatastoreRefusal extends Error {
+  override readonly name = "DatastoreRefusal";
+  readonly code: DatastoreRefusalCode;
+  /** A retry of the same call is refused again. */
+  readonly retryable = false;
+  /** The capability that the call needs, for `NO_CAPABILITY` and `TOO_MANY_ROWS`. */
+  readonly capability?: CapabilityId;
+  /** The problems of the rows, for `BAD_ROWS`. */
+  readonly problems: readonly RowProblem[];
+
+  constructor(code: DatastoreRefusalCode, message: string, details: { readonly capability?: CapabilityId; readonly problems?: readonly RowProblem[] } = {}) {
+    super(message);
+    this.code = code;
+    if (details.capability !== undefined) this.capability = details.capability;
+    this.problems = details.problems ?? [];
+  }
+}
+
+/** This function tells if an error is a refusal: a `DatastoreRefusal`, or a conflict of versions. */
+export function isDatastoreRefusal(error: unknown): boolean {
+  return error instanceof DatastoreRefusal || (error as { code?: unknown } | null | undefined)?.code === "VERSION_CONFLICT";
+}

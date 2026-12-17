@@ -1,0 +1,401 @@
+/**
+ * `openDatastore` opens a store with its catalog and its adapter. The caller gets the collections of the client, the
+ * commit of many tables, the query document and the changes of the catalog.
+ *
+ * The capability list of the adapter decides who does each part: the store, the core, or no program. A call that needs
+ * a capability with the level `none` is refused before a read.
+ */
+
+import { checkQuery, evaluateQuery, parseQuery, tablesOfQuery, type QueryDocument, type QueryField, type QueryResult, type QueryTableData } from "@mark1russell7/coeval/query";
+import type { ChangeAlgebra } from "@mark1russell7/coeval/versions";
+import { isErr } from "@mark1russell7/optional";
+import { isRecord } from "@mark1russell7/optional/read";
+import { canonicalJson } from "@mark1russell7/rigor-generators";
+import * as filters from "@procedures/client/query";
+import type { CollectionStorage, StorageItemWriteOptions, StorageWriteOptions } from "@procedures/collections";
+import { checkCatalog } from "../catalog/check.js";
+import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
+import { catalogRows } from "../catalog/self.js";
+import { serial } from "../serial.js";
+import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
+import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreWrite } from "./adapter.js";
+import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
+import { DatastoreClosedError } from "./closed.js";
+import { DatastoreRefusal, isDatastoreRefusal } from "./refusal.js";
+import { checkWrites } from "./rows.js";
+import { schemaOf, type TableView } from "./schema.js";
+
+/** The language of the typed changes of a catalog: the part of a `ChangeAlgebra` of coeval that the datastore uses. */
+export type CatalogChanges<C, P = unknown> = Pick<ChangeAlgebra<Catalog, C, P>, "apply" | "problemText">;
+
+/** The options of `openDatastore`. */
+export interface DatastoreOptions<C = never, P = unknown> {
+  readonly catalog: Catalog;
+  readonly adapter: StoreAdapter;
+  /** The language of `change`. Without it, `change` is refused. */
+  readonly changes?: CatalogChanges<C, P>;
+}
+
+/** One write of `write`. `table` is the id or the name of a table. */
+export type DatastoreWrite =
+  | { readonly type: "set"; readonly table: string; readonly id: string; readonly row: DatastoreRow; readonly expectedVersion?: string | null | undefined }
+  | { readonly type: "delete"; readonly table: string; readonly id: string; readonly expectedVersion?: string | null | undefined }
+  | { readonly type: "clear"; readonly table: string };
+
+/** The result of `change`: the new catalog with the number of its written records, or the problems. */
+export type CatalogChange = { readonly ok: true; readonly catalog: Catalog; readonly records: number } | { readonly ok: false; readonly problems: readonly string[] };
+
+/** An open store. */
+export interface Datastore<C = never> {
+  /** The current catalog. */
+  readonly catalog: Catalog;
+  /** The kind of the store, for example `sqlite`. */
+  readonly system: string;
+  /** The capability list of the store. */
+  readonly capabilities: CapabilityList;
+  /** This method gives the collection of a table, by its id or its name. A rename of the table does not change the collection. */
+  collection(table: string): CollectionStorage<DatastoreRow>;
+  /**
+   * This method writes rows of many tables in one commit. The delete rules of the links add their writes.
+   *
+   * @returns For each write of the batch, `true` when it changed the store.
+   * @throws DatastoreRefusal when a row breaks a rule, and VersionConflictError when a row has a newer version
+   */
+  write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
+  /**
+   * This method gives the result of a `query/1` document with the names of a person. A bad document gives its problems.
+   * A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+   *
+   * @throws DatastoreRefusal when no program does a part of the query
+   */
+  query(query: unknown): Promise<QueryResult>;
+  /** This method changes the catalog with typed changes. It writes the changed records of the catalog in one commit. */
+  change(changes: readonly C[]): Promise<CatalogChange>;
+  /** This method closes the datastore and its adapter. After it, each call fails with a `DatastoreClosedError`. */
+  close(): Promise<void>;
+}
+
+/** This function gives the capabilities that a query needs. */
+function needsOf({ joins, where, order, limit, group }: QueryDocument): CapabilityId[] {
+  return [
+    ...(joins?.length ? ["link" as const] : []),
+    ...(where !== undefined || order?.length || limit !== undefined ? ["filter" as const] : []),
+    ...(group !== undefined ? ["totals" as const] : []),
+  ];
+}
+
+/** The fields of a record that do not change. A link has no stored name. */
+interface KeptFields {
+  readonly id: string;
+  readonly stored?: string;
+}
+
+/** This function gives each problem of a new catalog that the rules C1 to C9 do not find, because they read one catalog. */
+function historyProblems(before: Catalog, after: Catalog): string[] {
+  return (["tables", "columns", "links"] as const).flatMap((kind) => {
+    const next = new Map((after[kind] as readonly KeptFields[]).map((record) => [record.id, record]));
+    return (before[kind] as readonly KeptFields[]).flatMap(({ id, stored }) => {
+      const record = next.get(id);
+      if (record === undefined) return [`The record ${id} is not in the new catalog. A drop keeps the record`];
+      return record.stored === stored ? [] : [`The stored name of the record ${id} changed. A stored name does not change`];
+    });
+  });
+}
+
+/** This function gives the rows of a catalog by collection, in the form of the rows of a store. */
+const recordRows = (catalog: Catalog): [collection: string, rows: DatastoreRow[]][] => Object.entries(catalogRows(catalog)).map(([collection, rows]) => [collection, rows.map(({ id, cells }) => ({ id, values: cells }))]);
+
+/** This function gives the problem of the form of a row, or nothing. A patch can give a row with more fields. */
+function formProblem(row: DatastoreRow, id: string): string | undefined {
+  if (row.id !== id) return "the id of the row is not the id of the write";
+  if (!isRecord(row.values)) return "the row has no object of cells in values";
+  return Object.keys(row).every((key) => key === "id" || key === "values") ? undefined : "the row has a field that is not id or values";
+}
+
+/**
+ * This function opens a store.
+ *
+ * @throws DatastoreRefusal with the code `BAD_CATALOG` or `BAD_ADAPTER`
+ */
+export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C> {
+  const { adapter, changes: language } = options;
+  const { capabilities, system } = adapter;
+  const wrong = checkCatalog(options.catalog).problems;
+  if (wrong.length > 0) throw new DatastoreRefusal("BAD_CATALOG", `The catalog breaks a rule: ${wrong.map(({ message }) => message).join(". ")}`);
+  const bad = adapterProblems(adapter);
+  if (bad.length > 0) throw new DatastoreRefusal("BAD_ADAPTER", `The capability list of the adapter is not correct: ${bad.map(({ capability, problem }) => `${capability}: ${problem}`).join(". ")}`);
+
+  const telemetry = datastoreTelemetry(system, isDatastoreRefusal);
+  // One write at a time: the rules of the core read the rows, and no other write changes them before the commit.
+  const inOrder = serial();
+  const level = (id: CapabilityId) => capabilities[id].level;
+  const need = (id: CapabilityId): void => {
+    if (level(id) === "none") throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${id}. ${capabilities[id].how}`, { capability: id });
+  };
+  let catalog = options.catalog;
+  let schema = schemaOf(catalog);
+  let isClosed = false;
+  const checkOpen = (): void => {
+    if (isClosed) throw new DatastoreClosedError("datastore", { system });
+  };
+  /**
+   * This function gives the name of a table in the telemetry: its id. The stored name is the first name that a person gave,
+   * so it is not in a signal. The names of the tables of the catalog are the same in each store.
+   */
+  const signalName = (stored: string): string | undefined => schema.byStored.get(stored)?.record.id ?? (stored.startsWith(CATALOG_PREFIX) ? stored : undefined);
+
+  const tableOf = (name: string): TableView => {
+    const table = schema.byId.get(name) ?? schema.byName.get(name);
+    if (table === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live table ${name}`);
+    return table;
+  };
+
+  /** This function gives the fields of a table for a query. A `ref` column has the name of the table that it points to. */
+  const fieldsOf = ({ columns, refs }: TableView): QueryField[] => {
+    const targets = new Map(refs.map(({ column, target }) => [column.id, schema.byId.get(target)!.record.name]));
+    return columns.map(({ id, name, type }) => ({ name, type, ...(targets.has(id) ? { table: targets.get(id)! } : {}) }));
+  };
+
+  /** This function reads the rows of collections for the core, and refuses more than `CORE_ROWS` rows. */
+  const readForCore = async (collections: readonly string[]): Promise<Map<string, DatastoreRow[]> | undefined> => {
+    let total = 0;
+    for (const name of collections) total += await telemetry.store("size", () => adapter.collection(name).size(), { table: signalName(name) });
+    if (total > CORE_ROWS) return undefined;
+    const rows = new Map<string, DatastoreRow[]>();
+    for (const name of collections) rows.set(name, await telemetry.store("getAll", () => adapter.collection(name).getAll(), { table: signalName(name) }));
+    telemetry.coreRows([...rows.values()].reduce((count, some) => count + some.length, 0));
+    return rows;
+  };
+
+  const reads = {
+    all: async (collection: string, capability: "unique" | "keys") => {
+      const rows = await readForCore([collection]);
+      if (rows === undefined) throw new DatastoreRefusal("TOO_MANY_ROWS", `The core checks ${capability} on ${CORE_ROWS} rows at most, and the table has more`, { capability });
+      return rows.get(collection)!;
+    },
+    some: async (collection: string, ids: readonly string[]) => {
+      const rows = await telemetry.store("getBatch", () => adapter.collection(collection).getBatch([...ids]), { table: signalName(collection) });
+      telemetry.coreRows(rows.size);
+      return rows;
+    },
+  };
+
+  /** This function gives a batch to the store. The span has the name of the table when all the writes are for one table. */
+  const send = (writes: readonly StoreWrite[], origin?: StorageWriteOptions): Promise<readonly boolean[]> => {
+    const [first, ...others] = new Set(writes.map((write) => write.collection));
+    return telemetry.store("write", () => adapter.write(writes, origin), { batch: writes.length, table: others.length > 0 ? undefined : signalName(first!) });
+  };
+
+  /** This function does a batch. The caller is in the queue of the writes. */
+  const writeNow = async (batch: readonly DatastoreWrite[], origin: StorageWriteOptions | undefined): Promise<readonly boolean[]> => {
+    checkOpen();
+    const own = batch.map((write) => {
+      const table = tableOf(write.table);
+      const { table: _name, ...rest } = write;
+      if (write.type !== "clear" && write.expectedVersion !== undefined) need("version");
+      if (write.type === "set") {
+        const problem = formProblem(write.row, write.id);
+        if (problem !== undefined) throw new DatastoreRefusal("BAD_ROWS", `A row has a wrong form: ${problem}`, { problems: [{ capability: "values", table: table.record.id, row: write.id, problem }] });
+      }
+      return { table, write: { ...rest, collection: table.record.stored } as StoreWrite };
+    });
+    if (own.length === 0) return [];
+    if (own.length > 1) need("commit");
+    const checked = await checkWrites(schema, { values: level("values") === "core", unique: level("unique") === "core", keys: level("keys") === "core" }, reads, own);
+    if (!checked.ok) {
+      throw new DatastoreRefusal("BAD_ROWS", `A row breaks a rule of the catalog: ${[...new Set(checked.problems.map(({ problem }) => problem))].join(". ")}`, { problems: checked.problems });
+    }
+    if (checked.writes.length > 1) need("commit");
+    const done = await send(checked.writes, origin);
+    return done.slice(0, own.length);
+  };
+
+  /** This function observes a write and puts it in the queue. */
+  const inWrite = <T>(run: () => Promise<T>, rowsOf: (value: T) => number): Promise<T> =>
+    telemetry.operation("write", () => inOrder(run), (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: rowsOf(value) } }));
+  const changedRows = (done: readonly boolean[]): number => done.filter(Boolean).length;
+  const write = (batch: readonly DatastoreWrite[], origin?: StorageWriteOptions) => inWrite(() => writeNow(batch, origin), changedRows);
+
+  const collection = (name: string): CollectionStorage<DatastoreRow> => {
+    checkOpen();
+    const { id: table, stored } = tableOf(name).record;
+    const source = adapter.collection(stored);
+    let ended = false;
+    const open = (): void => {
+      checkOpen();
+      if (ended) throw new DatastoreClosedError("collection", { system, table });
+    };
+    /** This function makes a read of the collection: one call to the store. */
+    const read =
+      <A extends unknown[], R>(operation: string, run: (...args: A) => Promise<R>) =>
+      async (...args: A): Promise<R> => {
+        open();
+        tableOf(table);
+        return telemetry.store(operation, () => run(...args), { alone: true, table });
+      };
+    const save = async (batch: readonly DatastoreWrite[], origin?: StorageWriteOptions): Promise<readonly boolean[]> => {
+      open();
+      return write(batch, origin);
+    };
+    const expected = (writeOptions: StorageItemWriteOptions | undefined) => (writeOptions?.expectedVersion === undefined ? {} : { expectedVersion: writeOptions.expectedVersion });
+    const { getEntries, getIds, getChangesSince, query: select, getMetadata } = source;
+    return {
+      get: read("get", (id) => source.get(id)),
+      getAll: read("getAll", () => source.getAll()),
+      getBatch: read("getBatch", (ids) => source.getBatch(ids)),
+      find: read("find", (predicate) => source.find(predicate)),
+      has: read("has", (id) => source.has(id)),
+      size: read("size", () => source.size()),
+      ...(getEntries && { getEntries: read("getEntries", () => getEntries.call(source)) }),
+      ...(getIds && { getIds: read("getIds", () => getIds.call(source)) }),
+      ...(getChangesSince && { getChangesSince: read("getChangesSince", (since?: string) => getChangesSince.call(source, since)) }),
+      ...(select && { query: read("query", (...args: Parameters<typeof select>) => select.apply(source, args)) }),
+      ...(getMetadata && { getMetadata: read("getMetadata", () => getMetadata.call(source)) }),
+      ...(level("feed") === "store" && {
+        observe: (observer) => {
+          open();
+          return adapter.observe!((changes) => {
+            const own = changes.filter((change) => change.collection === stored).map(({ collection: _stored, ...change }) => change);
+            if (own.length > 0) observer(own);
+          });
+        },
+      }),
+      set: async (id, row, writeOptions) => {
+        await save([{ type: "set", table, id, row, ...expected(writeOptions) }], writeOptions);
+      },
+      delete: async (id, writeOptions) => (await save([{ type: "delete", table, id, ...expected(writeOptions) }], writeOptions))[0]!,
+      clear: async (writeOptions) => {
+        await save([{ type: "clear", table }], writeOptions);
+      },
+      setBatch: async (items, writeOptions) => {
+        // The last row of an id wins, and an expected version is for the row before the batch.
+        const rows = new Map(items);
+        const versions = new Map(writeOptions?.expectedVersions);
+        await save([...rows].map(([id, row]) => ({ type: "set", table, id, row, ...(versions.has(id) ? { expectedVersion: versions.get(id)! } : {}) })), writeOptions);
+      },
+      deleteBatch: async (ids, writeOptions) => changedRows(await save([...new Set(ids)].map((id) => ({ type: "delete", table, id })), writeOptions)),
+      patch: async (id, fields, writeOptions) => {
+        open();
+        return inWrite(
+          async () => {
+            checkOpen();
+            const row = await telemetry.store("get", () => source.get(id), { table });
+            const next = filters.applyPatch(row ?? {}, fields) as unknown as DatastoreRow;
+            if (row === undefined) return undefined;
+            await writeNow([{ type: "set", table, id, row: next }], writeOptions);
+            return source.get(id);
+          },
+          (row) => (row === undefined ? 0 : 1),
+        );
+      },
+      close: async () => {
+        ended = true;
+      },
+    };
+  };
+
+  const query = (value: unknown): Promise<QueryResult> =>
+    telemetry.operation(
+      "query",
+      async (): Promise<QueryResult> => {
+        checkOpen();
+        const parsed = parseQuery(value);
+        if (!parsed.ok) return parsed;
+        const tables = tablesOfQuery(parsed.query).flatMap((name) => {
+          const table = schema.byName.get(name);
+          return table === undefined ? [] : [[name, table] as const];
+        });
+        const fields = new Map(tables.map(([name, table]) => [name, fieldsOf(table)]));
+        const checked = checkQuery(parsed.query, fields, filters);
+        if (!checked.ok) return checked;
+        const needs = needsOf(checked.query);
+        needs.forEach(need);
+        if (adapter.run !== undefined && ["filter" as const, ...needs].every((id) => level(id) === "store")) {
+          const names = Object.fromEntries(
+            tables.map(([name, { record, columns }]) => [
+              name,
+              { collection: record.stored, columns: Object.fromEntries(fields.get(name)!.map(({ name: field, ...type }, index) => [field, { stored: columns[index]!.stored, ...type }])) },
+            ]),
+          );
+          const only = tables.length === 1 ? tables[0]![1].record.id : undefined;
+          const rows = await telemetry.store("query", () => adapter.run!({ query: checked.query, tables: names }), { table: only });
+          return { ok: true, columns: checked.columns, rows };
+        }
+        const load = (): ReturnType<typeof readForCore> => readForCore(tables.map(([, { record }]) => record.stored));
+        // Two reads can have a commit between them, so a query over many tables waits for its place in the queue.
+        const stored = await (tables.length > 1 ? inOrder(load) : load());
+        if (stored === undefined) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the tables of the query have more` }], stopped: "rows" };
+        const data = new Map(
+          tables.map(([name, { record, columns }]): [string, QueryTableData] => [
+            name,
+            { fields: fields.get(name)!, rows: stored.get(record.stored)!.map(({ id, values }) => ({ id, values: Object.fromEntries(columns.map((column) => [column.name, values[column.stored]])) })) },
+          ]),
+        );
+        return evaluateQuery(checked.query, data, filters, { rows: CORE_ROWS });
+      },
+      (result) => ({ outcome: result.ok ? "ok" : "problems", ...(result.ok ? { spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: result.rows.length } } : {}) }),
+    );
+
+  /** This function gives the writes of the records that the store does not have. It finds a catalog that another program changed. */
+  const recordWrites = async (next: Catalog): Promise<StoreWrite[]> => {
+    const writes: StoreWrite[] = [];
+    const conflicts: filters.VersionConflict[] = [];
+    const before = new Map(recordRows(catalog));
+    for (const [name, rows] of recordRows(next)) {
+      const known = new Map(before.get(name)!.map((row) => [row.id, canonicalJson(row)]));
+      const stored = new Map((await telemetry.store("getAll", () => adapter.collection(name).getAll(), { table: name })).map((row) => [row.id, row]));
+      for (const [id, row] of stored) {
+        if (canonicalJson(row) !== known.get(id)) conflicts.push({ id, expected: null, found: true, value: row });
+      }
+      for (const row of rows) {
+        const current = stored.get(row.id);
+        if (current !== undefined && canonicalJson(current) === canonicalJson(row)) continue;
+        const version = current === undefined ? null : adapter.versionOf?.(current);
+        writes.push({ type: "set", collection: name, id: row.id, row, ...(level("version") === "store" && version !== undefined ? { expectedVersion: version } : {}) });
+      }
+    }
+    if (conflicts.length > 0) throw new filters.VersionConflictError(conflicts);
+    return writes;
+  };
+
+  const change = (changes: readonly C[]): Promise<CatalogChange> =>
+    telemetry.operation(
+      "change",
+      () =>
+        inOrder(async (): Promise<CatalogChange> => {
+          checkOpen();
+          if (language === undefined) throw new DatastoreRefusal("NO_CHANGE_LANGUAGE", "The datastore is open without a language of changes: give openDatastore the option changes");
+          const applied = language.apply(catalog, changes);
+          if (isErr(applied)) return { ok: false, problems: applied.error.map((problem) => language.problemText(problem)) };
+          const next = applied.value;
+          const problems = [...historyProblems(catalog, next), ...checkCatalog(next).problems.map(({ message }) => message)];
+          if (problems.length > 0) return { ok: false, problems };
+          need("commit");
+          const writes = await recordWrites(next);
+          if (adapter.reshape !== undefined) await telemetry.store("reshape", () => adapter.reshape!({ before: catalog, after: next }));
+          if (writes.length > 0) await send(writes);
+          catalog = next;
+          schema = schemaOf(next);
+          telemetry.changed(writes.length);
+          return { ok: true, catalog, records: writes.length };
+        }),
+      (result) => ({ outcome: result.ok ? "ok" : "problems", ...(result.ok ? { spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: result.records } } : {}) }),
+    );
+
+  return {
+    get catalog() {
+      return catalog;
+    },
+    system,
+    capabilities,
+    collection,
+    write,
+    query,
+    change,
+    close: async () => {
+      if (isClosed) return;
+      isClosed = true;
+      await inOrder(() => adapter.close());
+    },
+  };
+}

@@ -1,0 +1,97 @@
+/** The live tables of a catalog, found by id, by name and by stored name. */
+
+import { FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+
+/** A `ref` column with its link and the id of the table that it points to. */
+export interface RefColumn {
+  readonly column: ColumnRecord;
+  readonly link: LinkRecord;
+  readonly target: string;
+}
+
+/** One live table with rows: a table, or the join table of a link. */
+export interface TableView {
+  readonly record: TableRecord;
+  /** The live columns, in their order. */
+  readonly columns: readonly ColumnRecord[];
+  /** The live and dropped columns by stored name. A row can have a cell of a dropped column. */
+  readonly stored: ReadonlyMap<string, ColumnRecord>;
+  readonly refs: readonly RefColumn[];
+  /** The sets of columns whose cells are in the table one time. */
+  readonly unique: readonly (readonly ColumnRecord[])[];
+}
+
+/** The tables of a catalog. */
+export interface Schema {
+  readonly byId: ReadonlyMap<string, TableView>;
+  readonly byName: ReadonlyMap<string, TableView>;
+  readonly byStored: ReadonlyMap<string, TableView>;
+  /** The `ref` columns that point to each table, with their tables. The key is the id of the table that they point to. */
+  readonly incoming: ReadonlyMap<string, readonly { readonly from: TableView; readonly ref: RefColumn }[]>;
+}
+
+/** This function reads the live tables of a good catalog. */
+export function schemaOf(catalog: Catalog): Schema {
+  const links = new Map(catalog.links.filter(isLive).map((link) => [link.id, link]));
+  const byId = new Map<string, TableView>();
+  const byName = new Map<string, TableView>();
+  const byStored = new Map<string, TableView>();
+  const incoming = new Map<string, { from: TableView; ref: RefColumn }[]>();
+  for (const record of catalog.tables) {
+    if (!isLive(record) || (record.kind !== "table" && record.kind !== "join")) continue;
+    const own = catalog.columns.filter(({ table }) => table === record.id);
+    const columns = own.filter(isLive).sort((a, b) => a.order - b.order);
+    // The rule C5 gives each live `ref` column a live link and a side.
+    const refs = columns
+      .filter(({ type }) => type === REF_TYPE)
+      .map((column): RefColumn => {
+        const link = links.get(column.link!)!;
+        return { column, link, target: link[column.side!].table };
+      });
+    const unique = record.kind === "join" ? [refs.map(({ column }) => column)] : refs.filter(({ link }) => link.cardinality === "one-to-one").map(({ column }) => [column]);
+    const view: TableView = { record, columns, stored: new Map(own.map((column) => [column.stored, column])), refs, unique };
+    byId.set(record.id, view);
+    byName.set(record.name, view);
+    byStored.set(record.stored, view);
+    for (const ref of refs) incoming.set(ref.target, [...(incoming.get(ref.target) ?? []), { from: view, ref }]);
+  }
+  return { byId, byName, byStored, incoming };
+}
+
+/** This function tells if a cell has no value. */
+export const isEmpty = (value: unknown): value is null | undefined => value === undefined || value === null;
+
+// `isDay` and `CELLS` are a copy of `isCellOf` in the file `query-document.ts` of `@mark1russell7/coeval`. The entry
+// `@mark1russell7/coeval/query` does not export `isCellOf` in 0.39.6. After a release that exports it, use it here and remove the copy.
+
+/** This function tells if a text is a day of the calendar, for example `2026-02-28`. */
+function isDay(text: string): boolean {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : Number.NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
+}
+
+const isText = (value: unknown): boolean => typeof value === "string";
+
+/** The test of a cell of each type that a query reads. A cell of a different type can have each JSON value. */
+const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
+  ["text", isText],
+  ["link", isText],
+  [REF_TYPE, isText],
+  ["number", (value: unknown) => Number.isFinite(value)],
+  ["yes-no", (value: unknown) => typeof value === "boolean"],
+  ["date", (value: unknown) => typeof value === "string" && isDay(value)],
+]);
+
+/** This function gives the problems of the cells of a row. These are a cell with no column, a value of a wrong type, and a missing value. */
+export function cellProblems(table: TableView, values: Readonly<Record<string, unknown>>): { readonly column?: string; readonly problem: string }[] {
+  const problems: { column?: string; problem: string }[] = [];
+  for (const [stored, value] of Object.entries(values)) {
+    const column = table.stored.get(stored);
+    if (isEmpty(value) || column?.dropped) continue;
+    if (column === undefined) problems.push({ problem: "a cell has no column in the catalog" });
+    else if (column.type === FORMULA_TYPE) problems.push({ column: column.id, problem: "a formula gives this value, so a row cannot hold it" });
+    else if (CELLS.get(column.type)?.(value) === false) problems.push({ column: column.id, problem: `the value is not of the type ${column.type}` });
+  }
+  for (const column of table.columns) if (column.required && isEmpty(values[column.stored])) problems.push({ column: column.id, problem: "the value is missing, and the column is required" });
+  return problems;
+}
