@@ -9,6 +9,7 @@
  */
 
 import { isRecord, type Path } from "@mark1russell7/optional/read";
+import { copyOf } from "../copy.js";
 
 /** The collection of the record that a read names. */
 export type ReadKind = "tables" | "columns" | "links";
@@ -109,7 +110,7 @@ export function* programReads(program: unknown, path: Path = []): Generator<Read
 
 /** This function gives a copy of a program with a different id for each column that it reads. Each other part stays the same. */
 export function withReads(program: Readonly<Record<string, unknown>>, idOf: (id: string) => string): Readonly<Record<string, unknown>> {
-  const copy = structuredClone(program) as Record<string, unknown>;
+  const copy = copyOf(program) as Record<string, unknown>;
   for (const { id, path } of programReads(program)) {
     const parent = path.slice(0, -1).reduce<unknown>((node, key) => (node as Record<string | number, unknown>)[key], copy);
     (parent as Record<string | number, unknown>)[path.at(-1) as string | number] = idOf(id);
