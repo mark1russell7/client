@@ -176,6 +176,13 @@ describe("a refused change", () => {
     ["a name that a live table has", { op: "rename-table", table: "tbl-tasks00000", name: "People" }, { code: "BROKEN_RULE", problem: expect.objectContaining({ rule: "C2" }) as never }],
     ["an id that the catalog has", { op: "add-table", id: "tbl-tasks00000", name: "x", title: "X" }, { code: "BROKEN_RULE", problem: expect.objectContaining({ rule: "C1" }) as never }],
     ["a reserved name", { op: "add-table", id: "tbl-x000000000", name: "Catalog-tables", title: "X" }, { code: "RESERVED_NAME" }],
+    ["a reserved name of a view", { op: "add-view", id: "tbl-x000000000", name: "catalog-x", title: "X", query: { from: { table: "tbl-people0000", as: "a" } } }, { code: "RESERVED_NAME" }],
+    ["a reserved new name", { op: "rename-table", table: "tbl-tasks00000", name: "catalog-x" }, { code: "RESERVED_NAME" }],
+    ["a reserved name of a join table", { op: "add-many-link", id: "lnk-x000000000", join: { id: "tbl-x000000000", name: "catalog-x" }, left: { table: "tbl-people0000", name: "a", column: { id: "col-x000000001", name: "a" } }, right: { table: "tbl-tasks00000", name: "b", column: { id: "col-x000000002", name: "b" } }, onDelete: "clear" }, { code: "RESERVED_NAME" }],
+    ["a reserved name of a whole record", { op: "set-records", tables: [{ ...CONTRACT_CATALOG.tables[0]!, name: "catalog-x" }] }, { code: "RESERVED_NAME" }],
+    ["a new kind of a table", { op: "set-records", tables: [{ ...CONTRACT_CATALOG.tables[0]!, kind: "view" }] }, { code: "KEPT_FIELD" }],
+    ["a new table of a link side", { op: "set-records", links: [{ ...CONTRACT_CATALOG.links[0]!, left: { table: "tbl-tasks00000", name: "owned" } }] }, { code: "KEPT_FIELD" }],
+    ["a result with no program", { op: "add-column", id: "col-x000000000", table: "tbl-tasks00000", name: "x", type: "formula", result: "number" }, { code: "BAD_CHANGE" }],
     ["a dropped column", { op: "rename-column", column: "col-peopold000", name: "older" }, { code: "NO_RECORD" }],
     ["a live record to restore", { op: "restore", record: "tbl-people0000", parts: [] }, { code: "NO_RECORD" }],
     ["a part that is not of the record", { op: "restore", record: "col-peopold000", parts: ["col-peopname00"] }, { code: "NO_RECORD" }],
@@ -193,6 +200,18 @@ describe("a refused change", () => {
   ])("has the code for %s, with the place of the change", (_name, change, problem) => {
     expect(problemsOf(CONTRACT_CATALOG, { op: "rename-table", table: "tbl-people0000", name: "people" }, change)[0]).toMatchObject({ ...problem, change: 1 });
   });
+});
+
+it("has no column for a view, and one for a join table", () => {
+  const column = (table: string): SchemaChange => ({ op: "add-column", id: "col-x000000000", table, name: "since", type: "date" });
+  const view: SchemaChange = { op: "add-view", id: "tbl-view000000", name: "v", title: "V", query: { from: { table: "tbl-people0000", as: "a" } } };
+  expect(problemsOf(CONTRACT_CATALOG, view, column("tbl-view000000"))).toMatchObject([{ code: "BAD_CHANGE", change: 1, record: "tbl-view000000" }]);
+  expect(problemsOf(CONTRACT_CATALOG, column("tbl-members000"))).toEqual([]);
+});
+
+it("has no undo when a change does not fit, and gives the same problems", () => {
+  const changes: SchemaChange[] = [{ op: "drop-link", link: "lnk-teams00000" }, { op: "drop-link", link: "lnk-teams00000" }];
+  expect(undoChanges(CONTRACT_CATALOG, changes)).toEqual({ tag: "err", error: problemsOf(CONTRACT_CATALOG, ...changes) });
 });
 
 describe("the undo of set-column", () => {
