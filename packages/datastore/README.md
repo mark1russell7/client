@@ -149,7 +149,8 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
-- A change that makes a rule stricter reads the rows of its table. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
+- An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
+- A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
 

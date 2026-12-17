@@ -11,7 +11,7 @@ import { CARDINALITIES, DELETE_RULES, ID_PATTERNS, ONE_CARDINALITIES, SIDES, TAB
 export const name = (what: string): z.ZodString => z.string().min(1).describe(what);
 
 /** A JSON document whose form a different package checks. */
-const document = (what: string) => z.record(z.string(), z.unknown()).describe(what);
+export const document = (what: string): z.ZodRecord<z.ZodString, z.ZodUnknown> => z.record(z.string(), z.unknown()).describe(what);
 
 /** The fields that each record has. */
 const COMMON = {

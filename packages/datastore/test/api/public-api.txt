@@ -53,8 +53,8 @@ CatalogRecord: dist/catalog/records.d.ts#CatalogRecord
 CatalogRow: dist/catalog/self.d.ts#CatalogRow
 CatalogRule: dist/catalog/check.d.ts#CatalogRule
 CatalogTableName: dist/catalog/self.d.ts#CatalogTableName
-ChangeProblem: dist/catalog/changes.d.ts#ChangeProblem
-ChangeProblemCode: dist/catalog/changes.d.ts#ChangeProblemCode
+type ChangeProblem: dist/catalog/changes.d.ts#ChangeProblem
+type ChangeProblemCode: dist/catalog/changes.d.ts#ChangeProblemCode
 ColumnRecord: dist/catalog/records.d.ts#ColumnRecord
 DELETE_RULES: dist/catalog/records.d.ts#DELETE_RULES
 DeleteRule: dist/catalog/records.d.ts#DeleteRule
