@@ -80,7 +80,10 @@ CapabilityLine: dist/contract/capabilities.d.ts#CapabilityLine
 CapabilityList: dist/contract/capabilities.d.ts#CapabilityList
 CatalogChange: dist/contract/datastore.d.ts#CatalogChange
 CatalogChanges: dist/contract/datastore.d.ts#CatalogChanges
+ClosedContext: dist/contract/closed.d.ts#ClosedContext
+ClosedPart: dist/contract/closed.d.ts#ClosedPart
 Datastore: dist/contract/datastore.d.ts#Datastore
+DatastoreClosedError: dist/contract/closed.d.ts#DatastoreClosedError
 DatastoreOptions: dist/contract/datastore.d.ts#DatastoreOptions
 DatastoreRefusal: dist/contract/refusal.d.ts#DatastoreRefusal
 DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
@@ -93,6 +96,7 @@ StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
 StoreChange: dist/contract/adapter.d.ts#StoreChange
 StoreCollection: dist/contract/adapter.d.ts#StoreCollection
 StorePlan: dist/contract/adapter.d.ts#StorePlan
+StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
 StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
 StoreReshape: dist/contract/adapter.d.ts#StoreReshape
 StoreWrite: dist/contract/adapter.d.ts#StoreWrite
@@ -326,13 +330,17 @@ export interface StorePlan {
     readonly tables: Readonly<Record<string, StorePlanTable>>;
 }
 
+### dist/contract/adapter.d.ts#StorePlanColumn
+export interface StorePlanColumn {
+    readonly stored: string;
+    readonly type: string;
+    readonly table?: string | undefined;
+}
+
 ### dist/contract/adapter.d.ts#StorePlanTable
 export interface StorePlanTable {
     readonly collection: string;
-    readonly columns: Readonly<Record<string, {
-        readonly stored: string;
-        readonly type: string;
-    }>>;
+    readonly columns: Readonly<Record<string, StorePlanColumn>>;
 }
 
 ### dist/contract/adapter.d.ts#StoreReshape
@@ -469,6 +477,25 @@ export declare const EVIDENCE: readonly ["contract", "product"];
 ### dist/contract/capabilities.d.ts#LEVELS
 export declare const LEVELS: readonly ["store", "core", "none"];
 
+### dist/contract/closed.d.ts#ClosedContext
+export interface ClosedContext {
+    readonly system: string;
+    readonly table?: string;
+}
+
+### dist/contract/closed.d.ts#ClosedPart
+export type ClosedPart = "datastore" | "collection";
+
+### dist/contract/closed.d.ts#DatastoreClosedError
+export declare class DatastoreClosedError extends Error {
+    readonly name = "DatastoreClosedError";
+    readonly code = "DATASTORE_CLOSED";
+    readonly retryable = false;
+    readonly part: ClosedPart;
+    readonly context: ClosedContext;
+    constructor(part: ClosedPart, context: ClosedContext);
+}
+
 ### dist/contract/datastore.d.ts#CatalogChange
 export type CatalogChange = {
     readonly ok: true;
@@ -590,6 +617,7 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly operation: "procedures.datastore.operation";
     readonly system: "db.system.name";
     readonly storeOperation: "db.operation.name";
+    readonly table: "procedures.datastore.table";
     readonly batchSize: "db.operation.batch.size";
     readonly capability: "procedures.datastore.capability";
     readonly rows: "procedures.datastore.rows";

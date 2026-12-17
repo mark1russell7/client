@@ -34,10 +34,17 @@ export type StoreWrite =
 /** One change of the feed: a change of a collection, with the stored name of its table. */
 export type StoreChange = StorageChangeEvent<DatastoreRow> & { readonly collection: string };
 
-/** One table of a query: its stored name, and the stored name and the type of each column by the name in the query. */
+/** One column of a query: its stored name and its type. A `ref` column has `table`, the name in the query of the table that it points to. */
+export interface StorePlanColumn {
+  readonly stored: string;
+  readonly type: string;
+  readonly table?: string | undefined;
+}
+
+/** One table of a query: its stored name, and its columns by the name in the query. */
 export interface StorePlanTable {
   readonly collection: string;
-  readonly columns: Readonly<Record<string, { readonly stored: string; readonly type: string }>>;
+  readonly columns: Readonly<Record<string, StorePlanColumn>>;
 }
 
 /** A query that the store does. The query has names, and `tables` gives the stored name of each one. */

@@ -98,10 +98,10 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 
 - `collection` gives a `CollectionStorage` of `@procedures/collections` for a table. A row has its cells by stored name, so a rename changes no row.
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
-- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column is a text in a query.
+- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `change` changes the catalog. The option `changes` gives the language of the changes.
 
-A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`.
+A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
 
 ## Test an adapter
 
@@ -129,6 +129,8 @@ Each call of a procedure has a span with the name of the procedure, in the scope
 
 Each operation of an open datastore has a span too, for example `datastore.write`. The spans of its calls to the store are inside it.
 
+The name of a span of a call to the store is the operation and the id of the table, for example `getAll tbl-plants0000`. Its attributes are `db.system.name`, `db.operation.name` and `procedures.datastore.table`. A call for more than one table has only the operation in its name. The span does not set `db.collection.name`, because the stored name of a table is the first name that a person gave.
+
 | Metric | What it holds |
 | --- | --- |
 | `procedures.datastore.operation.duration` | The duration of each `write`, `query` and `change`. |
@@ -137,4 +139,4 @@ Each operation of an open datastore has a span too, for example `datastore.write
 
 A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
 
-The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. No span, point or log record holds a name or an id of the catalog, or a value of a row.
+The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. No span, point or log record holds a name that a person gave, the id of a row or a value of a row.

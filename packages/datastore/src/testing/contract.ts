@@ -145,6 +145,14 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
       const text = (pairs: readonly (readonly (string | null)[])[]) => pairs.map(([name, title]) => JSON.stringify({ name, title })).sort();
       assert.deepEqual(await sorted([OWNER]), text(inner), "the rows of an inner join");
       assert.deepEqual(await sorted([{ ...OWNER, kind: "left" }]), text([...inner, ["Ben", null], ["Cleo", null]]), "the rows of a left join");
+      // The table of the first rows has the ref column here, and the pair goes from the ref to the id.
+      const titles = async (from: string, on: object, joined: string) =>
+        (await rowsOf(store, { format: "query/1", from: { table: from }, joins: [{ table: joined, on: [on] }], select: PAIR.slice(joined === "people" ? 0 : 1) })).map((one) => JSON.stringify(one)).sort();
+      assert.deepEqual(await titles("tasks", { left: "tasks.owner", right: "people._id" }, "people"), text(inner), "the rows of a join through a ref column");
+      await fill(store, "notes", [row("n1", { person: "p1" }), row("n2", { person: "p2" })]);
+      assert.deepEqual(await titles("notes", { left: "notes.person", right: "tasks.owner" }, "tasks"), ["Dig", "Water"].map((title) => JSON.stringify({ title })), "the rows of a join of two ref columns of one table");
+      const wrong = await store.query({ format: "query/1", from: { table: "tasks" }, joins: [{ table: "teams", on: [{ left: "tasks.owner", right: "teams._id" }] }] });
+      assert.equal(wrong.ok, false, "a join of a ref column with the id of a different table must give a problem");
     },
   },
   "commit": {

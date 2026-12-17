@@ -1,4 +1,4 @@
-/** The live tables of a catalog, found by id and by name. */
+/** The live tables of a catalog, found by id, by name and by stored name. */
 
 import { FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
 
@@ -25,6 +25,7 @@ export interface TableView {
 export interface Schema {
   readonly byId: ReadonlyMap<string, TableView>;
   readonly byName: ReadonlyMap<string, TableView>;
+  readonly byStored: ReadonlyMap<string, TableView>;
   /** The `ref` columns that point to each table, with their tables. The key is the id of the table that they point to. */
   readonly incoming: ReadonlyMap<string, readonly { readonly from: TableView; readonly ref: RefColumn }[]>;
 }
@@ -34,6 +35,7 @@ export function schemaOf(catalog: Catalog): Schema {
   const links = new Map(catalog.links.filter(isLive).map((link) => [link.id, link]));
   const byId = new Map<string, TableView>();
   const byName = new Map<string, TableView>();
+  const byStored = new Map<string, TableView>();
   const incoming = new Map<string, { from: TableView; ref: RefColumn }[]>();
   for (const record of catalog.tables) {
     if (!isLive(record) || (record.kind !== "table" && record.kind !== "join")) continue;
@@ -50,13 +52,17 @@ export function schemaOf(catalog: Catalog): Schema {
     const view: TableView = { record, columns, stored: new Map(own.map((column) => [column.stored, column])), refs, unique };
     byId.set(record.id, view);
     byName.set(record.name, view);
+    byStored.set(record.stored, view);
     for (const ref of refs) incoming.set(ref.target, [...(incoming.get(ref.target) ?? []), { from: view, ref }]);
   }
-  return { byId, byName, incoming };
+  return { byId, byName, byStored, incoming };
 }
 
 /** This function tells if a cell has no value. */
 export const isEmpty = (value: unknown): value is null | undefined => value === undefined || value === null;
+
+// `isDay` and `CELLS` are a copy of `isCellOf` in the file `query-document.ts` of `@mark1russell7/coeval`. The entry
+// `@mark1russell7/coeval/query` does not export `isCellOf` in 0.39.6. After a release that exports it, use it here and remove the copy.
 
 /** This function tells if a text is a day of the calendar, for example `2026-02-28`. */
 function isDay(text: string): boolean {

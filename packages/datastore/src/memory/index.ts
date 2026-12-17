@@ -10,6 +10,9 @@ import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../con
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
 import { serial } from "../serial.js";
 
+/** The copy function of the host. Each browser and Node.js have it, and the types of this package name no host. */
+const copyOf = <T>(value: T): T => (globalThis as unknown as { structuredClone<V>(value: V): V }).structuredClone(value);
+
 /** This function makes a line that a contract test shows. */
 const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
 
@@ -75,7 +78,7 @@ export function memoryAdapter({ versionOf = canonicalHash }: MemoryAdapterOption
         const conflicts = await conflictsOf(batch);
         if (conflicts.length > 0) throw new VersionConflictError(conflicts);
         // A row that has no copy throws here, before the first write.
-        const writes = structuredClone(batch);
+        const writes = copyOf(batch);
         const tag = origin === undefined ? {} : { origin };
         // Each storage writes before its promise, so no read is between two writes of the batch.
         const done = await Promise.all(

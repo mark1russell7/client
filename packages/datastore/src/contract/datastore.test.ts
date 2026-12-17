@@ -179,12 +179,13 @@ describe("openDatastore", () => {
     const store = open({ ...adapter, close: async () => void closes++ });
     const people = store.collection("people");
     await people.close();
-    await expect(people.getAll()).rejects.toThrow("The collection is closed");
+    const closed = { name: "DatastoreClosedError", code: "DATASTORE_CLOSED", retryable: false };
+    await expect(people.getAll()).rejects.toMatchObject({ ...closed, message: "The collection is closed", part: "collection", context: { system: "memory", table: CONTRACT_CATALOG.tables[0]!.id } });
     await store.close();
     await store.close();
     expect(closes).toBe(1);
-    for (const call of [() => store.query({}), () => store.write([]), () => store.change([])]) await expect(call()).rejects.toThrow("The datastore is closed");
-    expect(() => store.collection("people")).toThrow("The datastore is closed");
+    for (const call of [() => store.query({}), () => store.write([]), () => store.change([])]) await expect(call()).rejects.toMatchObject({ ...closed, message: "The datastore is closed", part: "datastore", context: { system: "memory" } });
+    expect(() => store.collection("people")).toThrow(expect.objectContaining(closed));
   });
 });
 
@@ -247,6 +248,21 @@ describe("query", () => {
     const store = open(withLines({}, { collection: () => { throw new Error("a read"); } }));
     expect(await store.query({ format: "query/1", from: { table: "planets" } })).toMatchObject({ ok: false });
     expect(await store.query("select")).toMatchObject({ ok: false });
+  });
+
+  it("gives a ref column to the store with its type and the name of its table, also after a rename", async () => {
+    const plans: unknown[] = [];
+    const run: StoreAdapter["run"] = async ({ tables }) => {
+      plans.push(tables["tasks"]!.columns);
+      return [];
+    };
+    const store = openWithChanges(withLines({ filter: says("store") }, { run }));
+    const query = { format: "query/1", from: { table: "tasks" }, select: [{ column: "tasks.owner", as: "owner" }] };
+    expect(await store.query(query)).toMatchObject({ ok: true, columns: [{ name: "owner", type: "ref" }] });
+    await store.change([{ ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => (table.name === "people" ? { ...table, name: "persons" } : table)) }]);
+    await store.query(query);
+    const columns = (people: string) => ({ title: { stored: "s_title", type: "text" }, points: { stored: "s_points", type: "number" }, owner: { stored: "s_owner", type: "ref", table: people }, helper: { stored: "s_helper", type: "ref", table: people } });
+    expect(plans).toEqual([columns("people"), columns("persons")]);
   });
 
   it("uses the store only when the store does each part", async () => {

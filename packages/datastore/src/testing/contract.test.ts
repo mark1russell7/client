@@ -28,7 +28,7 @@ const runOf =
       Object.entries(tables).map(async ([name, { collection, columns }]) => {
         const names = Object.entries(columns);
         const rows = await adapter.collection(collection).getAll();
-        const fields = names.map(([column, { type }]) => ({ name: column, type: type === "ref" ? "text" : type }));
+        const fields = names.map(([column, { type, table }]) => ({ name: column, type, table }));
         return [name, { fields, rows: rows.map(({ id, values }) => ({ id, values: Object.fromEntries(names.map(([column, { stored }]) => [column, values[stored]])) })) }] as const;
       }),
     );

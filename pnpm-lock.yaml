@@ -1827,8 +1827,8 @@ importers:
   packages/datastore:
     dependencies:
       '@mark1russell7/coeval':
-        specifier: ^0.39.5
-        version: 0.39.5(3f46b9989118a6a8594e965ed6847fe3)
+        specifier: ^0.39.6
+        version: 0.39.6(3f46b9989118a6a8594e965ed6847fe3)
       '@mark1russell7/optional':
         specifier: ^1.7.0
         version: 1.7.0
@@ -5078,6 +5078,9 @@ packages:
 
   '@mark1russell7/coeval@0.39.5':
     resolution: {integrity: sha512-aazr8tLQ+cG36mY218CUEzfzixwhoTsuEuMA5D0bkljYx4ezcU3CI+Kbb2ESLbihz4o/D0U777ddCko2Y+wKMw==}
+
+  '@mark1russell7/coeval@0.39.6':
+    resolution: {integrity: sha512-rHWCvs4+8rrIP2zRJ+OdhJqDmQuTlb1MMSqLGH6wnExVZRsB3DCBeaRFW11DbZl+jvUzvdBT75nIc1SDtHnosw==}
 
   '@mark1russell7/collections@0.10.0':
     resolution: {integrity: sha512-WsLRfrej6msQLVqcS17x6KODic8bLf/IuOF2tD04NNbOhWKYCQi0xAEGBCy/TtthxRvRa6Yti2fcpeIQbX/nCA==}
@@ -9352,6 +9355,39 @@ snapshots:
       - zod
 
   '@mark1russell7/coeval@0.39.5(3f46b9989118a6a8594e965ed6847fe3)':
+    dependencies:
+      '@mark1russell7/collections': 0.12.6(3f46b9989118a6a8594e965ed6847fe3)
+      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/rigor-generators': 0.2.10
+      '@mark1russell7/rigor-statistics': 0.2.44
+      '@opentelemetry/api': 1.10.0
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
+  '@mark1russell7/coeval@0.39.6(3f46b9989118a6a8594e965ed6847fe3)':
     dependencies:
       '@mark1russell7/collections': 0.12.6(3f46b9989118a6a8594e965ed6847fe3)
       '@mark1russell7/optional': 1.7.0

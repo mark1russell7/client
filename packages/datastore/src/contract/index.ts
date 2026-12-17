@@ -4,6 +4,7 @@
  */
 
 export * from "./capabilities.js";
+export * from "./closed.js";
 export * from "./adapter.js";
 export * from "./refusal.js";
 export * from "./datastore.js";

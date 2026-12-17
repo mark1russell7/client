@@ -10,8 +10,12 @@
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - Each operation of an open datastore is a span `datastore.<operation>`, and one point of `procedures.datastore.operation.duration`.
  * - Each call to the store is a span of kind CLIENT, and one point of `db.client.operation.duration` of the semantic conventions.
+ *   The name of the span is the operation and the id of the table, for example `getAll tbl-plants0000`. A call for more than one
+ *   table has only the operation.
  * - A refusal has the outcome `refused` and a log record of severity WARN. It is an answer of the rules, so its span has no error status.
- * - No span, point or record holds a name or an id of a catalog, a value of a row, or the text of an error. They can hold private data.
+ * - No span, point or record holds a name that a person gave, a value of a row, or the text of an error. They can hold private data.
+ *   The stored name of a table is its first name, so no signal has it, and the span does not set `db.collection.name`.
+ * - The id of a table is on the span only. A point with it makes one series for each table.
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type Meter, type MeterProvider } from "@opentelemetry/api";
@@ -58,6 +62,8 @@ export const DATASTORE_ATTRIBUTES = {
   system: "db.system.name",
   /** The operation of the store, for example `getAll`. */
   storeOperation: "db.operation.name",
+  /** The id of the table of a call to the store, when the call is for one table. Only the span has it. */
+  table: "procedures.datastore.table",
   /** The count of the writes of a batch, when it is 2 or more. Only the span has it. */
   batchSize: "db.operation.batch.size",
   /** The capability that a refused call needs. Only the span and the log record have it. */
@@ -76,7 +82,7 @@ export type DatastoreOutcome = "ok" | "problems" | "refused" | "error";
 const instruments = new WeakMap<MeterProvider, Map<string, Histogram | Counter>>();
 
 /** This function gives the time in milliseconds from the clock of the host. */
-const now = (): number => performance.now();
+const now = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
 /** This function gives an instrument of the global meter provider. It makes each instrument one time. */
 function instrument<I extends Histogram | Counter>(name: string, make: (meter: Meter) => I): I {
@@ -117,6 +123,8 @@ interface Watched<T> {
   readonly name: string;
   readonly kind: SpanKind;
   readonly attributes: Attributes;
+  /** The attributes that only the span has. */
+  readonly spanAttributes?: Attributes | undefined;
   readonly duration: keyof typeof DURATIONS;
   /** The attributes of a result: for the point and the span, and for the span only. */
   readonly done: (value: T) => { readonly point?: Attributes; readonly span?: Attributes | undefined };
@@ -129,7 +137,7 @@ interface Watched<T> {
 /** This function observes one call in an active span. The error goes to the caller. */
 async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<T> {
   const started = now();
-  return trace.getTracer(DATASTORE_SCOPE).startActiveSpan(call.name, { kind: call.kind, attributes: call.attributes }, async (span) => {
+  return trace.getTracer(DATASTORE_SCOPE).startActiveSpan(call.name, { kind: call.kind, attributes: { ...call.attributes, ...call.spanAttributes } }, async (span) => {
     let point = call.attributes;
     try {
       const value = await run();
@@ -193,12 +201,22 @@ export function observed<T>(method: string, run: () => T | Promise<T>, report: (
   );
 }
 
+/** The options of one call to the store. */
+export interface StoreCallOptions {
+  /** This option is `true` for a call outside an operation. Such a call gives its own log record for an error. */
+  readonly alone?: boolean;
+  /** The count of the writes. */
+  readonly batch?: number;
+  /** The id of the table, when the call is for one table. */
+  readonly table?: string | undefined;
+}
+
 /** The telemetry of one open datastore: its operations, its calls to the store, and the rows that the core reads. */
 export interface DatastoreTelemetry {
   /** This function observes one operation, for example `write`. `isRefusal` tells a refusal from a failure. */
   readonly operation: <T>(name: "write" | "query" | "change", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
-  /** This function observes one call to the store. A call outside an operation gives its own log record for an error. */
-  readonly store: <T>(name: string, run: () => Promise<T>, options?: { readonly alone?: boolean; readonly batch?: number }) => Promise<T>;
+  /** This function observes one call to the store. */
+  readonly store: <T>(name: string, run: () => Promise<T>, options?: StoreCallOptions) => Promise<T>;
   /** This function adds the rows that the core read. */
   readonly coreRows: (count: number) => void;
   /** This function gives the log record of a change of the catalog. */
@@ -225,12 +243,13 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
         },
         run,
       ),
-    store: (name, run, { alone = false, batch = 0 } = {}) =>
+    store: (name, run, { alone = false, batch = 0, table } = {}) =>
       watched(
         {
-          name,
+          name: table === undefined ? name : `${name} ${table}`,
           kind: SpanKind.CLIENT,
           attributes: { ...base, [DATASTORE_ATTRIBUTES.storeOperation]: name },
+          spanAttributes: table === undefined ? undefined : { [DATASTORE_ATTRIBUTES.table]: table },
           duration: DATASTORE_STORE_DURATION,
           done: () => ({ span: batch > 1 ? { [DATASTORE_ATTRIBUTES.batchSize]: batch } : undefined }),
           words: alone ? `The call ${name} of the store` : undefined,
