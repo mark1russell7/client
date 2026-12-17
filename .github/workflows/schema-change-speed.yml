@@ -7,7 +7,7 @@ name: Schema change speed
 on:
   pull_request:
   schedule:
-    - cron: "34 4 * * *"
+    - cron: "4 4 * * *"
   workflow_dispatch:
     inputs:
       slow:
