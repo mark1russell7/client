@@ -1,0 +1,133 @@
+/**
+ * The interface of a store adapter. An adapter works with stored names and ids only. The names of a person stay in the
+ * core, so no adapter has a rename.
+ */
+
+import type { QueryCell, QueryDocument } from "@mark1russell7/coeval/query";
+import type { CollectionStorage, StorageChangeEvent, StorageWriteOptions } from "@procedures/collections";
+import type { Catalog } from "../catalog/records.js";
+import { CAPABILITY_IDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
+
+/** One row of a table: its id, and its cells by the stored name of each column. An empty cell has no key, or the value `null`. */
+export interface DatastoreRow {
+  readonly id: string;
+  readonly values: Readonly<Record<string, unknown>>;
+}
+
+/** The reads of one collection of a store. Each `CollectionStorage` has them. */
+export type StoreCollection = Pick<
+  CollectionStorage<DatastoreRow>,
+  "get" | "getAll" | "getBatch" | "find" | "has" | "size" | "getEntries" | "getIds" | "getChangesSince" | "query" | "getMetadata"
+>;
+
+/** The precondition of a write: the version of the current row, or `null` for no row. */
+interface Expected {
+  readonly expectedVersion?: string | null | undefined;
+}
+
+/** One write of a batch. `collection` is the stored name of a table. */
+export type StoreWrite =
+  | ({ readonly type: "set"; readonly collection: string; readonly id: string; readonly row: DatastoreRow } & Expected)
+  | ({ readonly type: "delete"; readonly collection: string; readonly id: string } & Expected)
+  | { readonly type: "clear"; readonly collection: string };
+
+/** One change of the feed: a change of a collection, with the stored name of its table. */
+export type StoreChange = StorageChangeEvent<DatastoreRow> & { readonly collection: string };
+
+/** One table of a query: its stored name, and the stored name and the type of each column by the name in the query. */
+export interface StorePlanTable {
+  readonly collection: string;
+  readonly columns: Readonly<Record<string, { readonly stored: string; readonly type: string }>>;
+}
+
+/** A query that the store does. The query has names, and `tables` gives the stored name of each one. */
+export interface StorePlan {
+  /** A good `query/1` document: the core checked it against the tables. */
+  readonly query: QueryDocument;
+  readonly tables: Readonly<Record<string, StorePlanTable>>;
+}
+
+/** A change of the catalog that the store must follow, for example with a column or an index. */
+export interface StoreReshape {
+  readonly before: Catalog;
+  readonly after: Catalog;
+}
+
+/** The adapter of one store. */
+export interface StoreAdapter {
+  /** The kind of the store, as `db.system.name` of the semantic conventions. For example: `sqlite`. */
+  readonly system: string;
+  /** The capability list of this store, with its settings of now. */
+  readonly capabilities: CapabilityList;
+  /** This method gives the reads of one table, by its stored name. A table with no row is an empty collection. */
+  collection(stored: string): StoreCollection;
+  /**
+   * This method does the writes of a batch in their order, all or none.
+   *
+   * @returns For each write, `true` when it changed the store. A set is always `true`.
+   * @throws VersionConflictError when a row does not have its expected version. Then the batch changes nothing.
+   */
+  write(batch: readonly StoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
+  /** This method gives the version of a row. A store with the capability `version` has it. */
+  versionOf?(row: DatastoreRow): string | undefined;
+  /** This method gives the rows of a query. A store with the level `store` for a read capability has it. */
+  run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
+  /**
+   * This method makes the store follow a change of the catalog. It runs before the commit of the catalog. A second run
+   * with the same change does nothing, because a commit that fails leaves the work of the first run.
+   */
+  reshape?(change: StoreReshape): Promise<void>;
+  /** This method sends each commit to a listener, as one batch. A store with the capability `feed` has it. */
+  observe?(listener: (changes: readonly StoreChange[]) => void): () => void;
+  /** This method ends the use of the store. A second call does nothing. */
+  close(): Promise<void>;
+}
+
+/** A problem of the capability list of an adapter. */
+export interface AdapterProblem {
+  /** The line with the problem. It can be an id that is not a capability. */
+  readonly capability: string;
+  readonly problem: string;
+}
+
+/** The method that an adapter must have for the level `store` of a capability. */
+const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf">>> = {
+  "filter": "run",
+  "totals": "run",
+  "link": "run",
+  "full-join": "run",
+  "sets": "run",
+  "path": "run",
+  "nested": "run",
+  "search": "run",
+  "version": "versionOf",
+  "feed": "observe",
+};
+
+/** This function gives the problem of one line, or nothing. */
+function lineProblem(adapter: StoreAdapter, id: CapabilityId): string | undefined {
+  const line = adapter.capabilities[id] as CapabilityLine | undefined;
+  if (line === undefined) return "the list has no line for it";
+  if (!LEVELS.includes(line.level)) return `its level is not one of ${LEVELS.join(", ")}`;
+  if (!EVIDENCE.includes(line.evidence)) return `its evidence is not one of ${EVIDENCE.join(", ")}`;
+  if (typeof line.how !== "string" || line.how.trim() === "") return "its line has no words of how";
+  if (line.level === "core" && !CORE_CAPABILITIES.includes(id)) return "the core cannot do it";
+  const method = METHODS[id];
+  if (line.level === "store" && method !== undefined && typeof adapter[method] !== "function") return `the adapter has no method ${method}`;
+  return undefined;
+}
+
+/**
+ * This function gives the problems of the capability list of an adapter that need no store: a missing line, a line of a
+ * wrong form, and a level that the adapter or the core cannot have. The contract tests find the other problems.
+ */
+export function adapterProblems(adapter: StoreAdapter): AdapterProblem[] {
+  const unknown = Object.keys(adapter.capabilities).filter((id) => !(CAPABILITY_IDS as readonly string[]).includes(id));
+  return [
+    ...CAPABILITY_IDS.flatMap((capability) => {
+      const problem = lineProblem(adapter, capability);
+      return problem === undefined ? [] : [{ capability, problem }];
+    }),
+    ...unknown.map((capability) => ({ capability, problem: "it is not a capability" })),
+  ];
+}
