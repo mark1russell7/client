@@ -8,8 +8,10 @@ import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import type { WorkspaceModel } from "@procedures/access/workspaces";
-import type { PageValue } from "@mark1russell7/render-page";
+import { readPage, type PageValue } from "@mark1russell7/render-page";
 import { GARDEN, memoryStore, MODEL, pageOf, rowsOf, rowSource, testHost } from "../test/pages.js";
+import { HIDDEN_ARGUMENTS } from "./page-actions.js";
+import type { PagesStoreOptions } from "./pages.js";
 import { sourceCacheKey, type PageCache, type PageSource } from "./page-sources.js";
 
 /** The grant that lets the page read `orchard` too. Then only the rights of the reader hide the rows. */
@@ -36,7 +38,7 @@ describe("the read rule of a page", () => {
       { binding: "trees", words: REASON },
       { action: "count-trees", words: REASON },
     ]);
-    expect(ben.read.page.value.actions.map((action: { id: string }) => action.id)).toEqual(["count", "choose"]);
+    expect(ben.read.page.value.actions.map((action: { id: string }) => action.id)).toEqual(["count", "count-trees", "choose"]);
     expect(JSON.stringify(ben.read)).not.toMatch(/weather|orchard/);
     expect(ben.rows).toEqual(["own"]);
     expect(JSON.stringify(ben.drawn)).not.toMatch(/row-of-weather|row-of-orchard/);
@@ -157,6 +159,108 @@ describe("the read rule of a page", () => {
         expect(host.output.calls).toEqual(expected.map((id) => `read:${id}`));
       }),
       { seed: seedOf("pages read rule: intersection"), numRuns: 80 },
+    );
+  });
+});
+
+describe("the hidden arguments of an action", () => {
+  const on = { block: "pick", event: "pick" };
+  const counts = (id: string, value: unknown): PageValue["actions"][number] => ({ id, label: "Count", on, command: { call: { type: ["rows", "count"], value: value as never }, into: "count" } });
+  const bed = { type: "ref", value: ["event", "id"] };
+  const hostOf = (actions: PageValue["actions"], pages: Partial<PagesStoreOptions> = {}) =>
+    testHost({ store: memoryStore(pageOf("garden", "garden", { ...GARDEN, actions })), pages: { workspaces: OPEN, ...pages } });
+  /** This function gives the arguments of each action, as one reader gets them. */
+  const argumentsOf = async (host: ReturnType<typeof testHost>, who: string): Promise<Record<string, unknown>> => {
+    const read = await host.call("pages.read", { id: "garden" }, who);
+    const checked = readPage(read.page);
+    const problems = checked.tag === "err" ? checked.error.filter(({ pointer }) => pointer.startsWith("/value/actions")) : [];
+    expect(problems, "the problems of the actions").toEqual([]);
+    return Object.fromEntries(read.page.value.actions.map((action: { id: string; command: { call: { value: unknown } } }) => [action.id, action.command.call.value]));
+  };
+
+  it("shows the arguments to the reader with the right, and the marker to the reader with no right", async () => {
+    const fixed = { workspace: "orchard" };
+    const late = { workspace: "orchard", bed };
+    const own = { workspace: "garden", bed };
+    const actions = [counts("fixed", fixed), counts("late", late), counts("own", own)];
+    const host = hostOf(actions);
+    expect(await argumentsOf(host, "ana")).toEqual({ fixed, late, own });
+    expect(await argumentsOf(host, "ben")).toEqual({ fixed: HIDDEN_ARGUMENTS, late: HIDDEN_ARGUMENTS, own });
+    const ben = await host.call("pages.read", { id: "garden" }, "ben");
+    expect(JSON.stringify(ben)).not.toContain("orchard");
+    expect(ben.page.value.actions[1]).toEqual({ ...actions[1], command: { call: { type: ["rows", "count"], value: HIDDEN_ARGUMENTS }, into: "count" } });
+    expect(ben.withheld.filter((part: { action?: string }) => part.action !== undefined)).toEqual([{ action: "fixed", words: REASON }, { action: "late", words: REASON }]);
+  });
+
+  it("starts an action with hidden arguments from the stored page, with the rule at its start", async () => {
+    const host = hostOf([counts("late", { workspace: "orchard", bed })]);
+    const act = (who: string) => host.call("pages.draw", { id: "garden", action: { id: "late", event: { id: "bed-1" } } }, who);
+    expect((await act("ana")).state.count).toBe(3);
+    expect(await act("ben")).toMatchObject({ state: { count: 0 }, failures: expect.arrayContaining([expect.objectContaining({ action: "late", code: "REFUSED" })]) });
+    expect(host.output.calls.filter((name) => name.startsWith("count"))).toEqual(["count:orchard"]);
+  });
+
+  it("finds a name in a list, in a literal document, in a key and in an argument that the source overlooks", async () => {
+    const actions = [
+      counts("list", { workspace: "garden", more: [bed, "orchard"] }),
+      counts("literal", { workspace: "garden", more: { type: "lit", value: { of: "orchard" } }, bed }),
+      counts("key", { workspace: "garden", more: { orchard: 1 } }),
+      counts("state", { workspace: { type: "ref", value: ["names", "state", "place"] }, bed }),
+    ];
+    const value: PageValue = { ...GARDEN, actions, state: { ...GARDEN.state, place: { schema: { type: "string" }, initial: "orchard" } } };
+    const host = testHost({ store: memoryStore(pageOf("garden", "garden", value)), pages: { workspaces: OPEN } });
+    expect(await argumentsOf(host, "ben")).toEqual(Object.fromEntries(actions.map(({ id }) => [id, HIDDEN_ARGUMENTS])));
+    expect(Object.values(await argumentsOf(host, "ana"))).not.toContainEqual(HIDDEN_ARGUMENTS);
+  });
+
+  it("keeps the arguments when the workspace comes from the event, and hides them when the host cannot tell", async () => {
+    const actions = [counts("any", { workspace: bed, size: 2 })];
+    // The source gives the text `undefined` for the absent argument. It is no workspace
+    expect(await argumentsOf(hostOf(actions), "ben")).toEqual({ any: { workspace: bed, size: 2 } });
+    const silent = hostOf(actions, { sources: { procedure: { workspaces: () => [], read: () => 1 } } });
+    expect(await argumentsOf(silent, "ben")).toEqual({ any: { workspace: bed, size: 2 } });
+    // The source knows that the fixed argument belongs to a workspace, and its name is not in the arguments
+    const knows = hostOf(actions, { sources: { procedure: { workspaces: ({ args }) => (args["size"] === 2 ? ["orchard"] : ["garden"]), read: () => 1 } } });
+    expect(await argumentsOf(knows, "ben")).toEqual({ any: HIDDEN_ARGUMENTS });
+    for (const sources of [{ procedure: { workspaces: () => Promise.reject(new Error("no record")), read: () => 1 } }, {}]) {
+      expect(await argumentsOf(hostOf(actions, { sources }), "ana")).toEqual({ any: HIDDEN_ARGUMENTS });
+    }
+  });
+
+  it("hides a name that is no workspace as it hides a workspace that the reader cannot read", async () => {
+    const actions = [counts("fixed", { workspace: "no-such" }), counts("late", { workspace: "no-such", bed })];
+    expect(await argumentsOf(hostOf(actions), "ana")).toEqual({ fixed: HIDDEN_ARGUMENTS, late: HIDDEN_ARGUMENTS });
+  });
+
+  it("removes an action whose procedure is refused", async () => {
+    const drop = { ...counts("drop", { workspace: "garden" }), command: { call: { type: ["rows", "drop"], value: { workspace: "garden" } } } } as PageValue["actions"][number];
+    const read = await hostOf([drop]).call("pages.read", { id: "garden" }, "ana");
+    expect(read.page.value.actions).toEqual([]);
+    expect(read.withheld.map((part: { action?: string }) => part.action)).toContain("drop");
+  });
+
+  it("refuses to save the marker over the stored arguments, and keeps the other changes of the action open", async () => {
+    const host = hostOf([counts("late", { workspace: "orchard", bed })]);
+    const [action] = (await host.call("pages.read", { id: "garden" }, "ben")).page.value.actions;
+    for (const more of [{}, { propose: { note: "a new label" } }]) {
+      const saved = await host.call("pages.change", { id: "garden", base: 1, changes: [{ op: "title.set", title: "Beds" }, { op: "action.set", action: { ...action, label: "New" } }], ...more }, "ben");
+      expect(saved).toMatchObject({ ok: false, code: "INVALID", problems: [{ pointer: "/changes/1/action/command/call/value" }] });
+    }
+    expect(host.store.writes).toEqual([]);
+    expect(await host.call("pages.change", { id: "garden", base: 1, changes: [{ op: "action.remove", id: "late" }] }, "ben")).toMatchObject({ ok: true, version: 2 });
+  });
+
+  it("shows no name of an unreadable workspace in the actions, for each place of the name (seeded property)", async () => {
+    const leaf = fc.constantFrom<unknown>("garden", "orchard", "weather", 1, null, bed, { type: "lit", value: ["orchard"] });
+    const args = fc.record({ workspace: fc.constantFrom<unknown>("garden", "orchard", "weather", bed), more: fc.oneof(leaf, fc.array(leaf, { maxLength: 3 }), fc.dictionary(fc.constantFrom("a", "b", "weather"), leaf, { maxKeys: 2 })) });
+    await fc.assert(
+      fc.asyncProperty(args, async (value) => {
+        const host = hostOf([counts("any", value)]);
+        const named = /orchard|weather/.test(JSON.stringify(value));
+        expect(await argumentsOf(host, "ben")).toEqual({ any: named ? HIDDEN_ARGUMENTS : value });
+        expect(await argumentsOf(host, "ana")).toEqual({ any: value });
+      }),
+      { seed: seedOf("pages read rule: hidden arguments"), numRuns: 150 },
     );
   });
 });

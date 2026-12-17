@@ -4,6 +4,7 @@
  * - The store gives plain data. This file checks each document before a procedure uses it.
  * - A write names the head version that it read. The store refuses the write when the page has a different version.
  * - The store has no function that makes or removes a page. `commit` writes only a page that the store has.
+ * - Each call of the store has a time budget. A store that fails or gives no answer is a `PageStoreCallError` for the caller.
  *
  * The versions and the proposals have the forms of the entry `/versions` of `@mark1russell7/coeval`.
  */
@@ -11,6 +12,8 @@
 import type { Result } from "@mark1russell7/optional";
 import { readProposal, readVersion, replayAt, type ProposalDoc, type VersionDoc } from "@mark1russell7/coeval/versions";
 import { isPageChange, pageAlgebra, readPage, type PageChange, type PageValue, type ReadOptions, type StoredPage } from "@mark1russell7/render-page";
+import { DrawBudgetError, withinBudget } from "./draw.js";
+import { observedStore } from "./telemetry.js";
 
 /** A version document of a page. Its field `page` has the id of the page. */
 export type PageVersion = VersionDoc<PageChange, "page">;
@@ -55,6 +58,72 @@ export class PageStoreError extends Error {
   override readonly name = "PageStoreError";
   /** The code of the error. */
   readonly code = "BAD_STORE";
+}
+
+/** A function of the store of the pages. */
+export type PageStoreOperation = keyof PageStore;
+
+/** The default time budget of each call of the store, in milliseconds. */
+const STORE_BUDGET_MS = 5_000;
+
+/** This function gives the time budget of each call of the store. A budget that is not a positive finite number is an error. */
+export function storeBudget(given: number = STORE_BUDGET_MS): number {
+  if (!Number.isFinite(given) || given <= 0) throw new RangeError(`The time budget storeBudgetMs must be a positive finite number, found ${String(given)}`);
+  return given;
+}
+
+/** The words of a failed call of the store, for each code. */
+const CALL_WORDS = { STORE_TIMEOUT: "gave no answer in its time budget", STORE_FAILED: "failed" } as const;
+
+/**
+ * The error of a call of the store that failed, or that passed its time budget.
+ *
+ * - The message holds no text of the store, because that text can be private. The field `cause` has the first error for
+ *   the code of the host, and no face sends it to a caller.
+ * - A failed read is retryable. A failed write is not, because the store can have the write and lose only its answer.
+ */
+export class PageStoreCallError extends Error {
+  override readonly name = "PageStoreCallError";
+  /** The code: `STORE_TIMEOUT` after the time budget, and `STORE_FAILED` for an error of the store. */
+  readonly code: "STORE_TIMEOUT" | "STORE_FAILED";
+  /** The function of the store. */
+  readonly operation: PageStoreOperation;
+  /** True when the caller can do the same call again. */
+  readonly retryable: boolean;
+  constructor(operation: PageStoreOperation, cause: unknown) {
+    const code = cause instanceof DrawBudgetError ? "STORE_TIMEOUT" : "STORE_FAILED";
+    const write = operation === "commit";
+    super(`The store of the pages ${CALL_WORDS[code]} (${operation})${write ? ". It is not known if the store has the write: read the page again" : ""}`, { cause });
+    this.code = code;
+    this.operation = operation;
+    this.retryable = !write;
+  }
+}
+
+/**
+ * This function gives a store whose calls have a time budget, a span and a point of the store histogram. A call that
+ * fails gives a `PageStoreCallError`. An answer that comes after the budget is lost.
+ */
+export function guardedStore(store: PageStore, budgetMs: number): PageStore {
+  const guard = async <T>(operation: PageStoreOperation, run: () => T | Promise<T>): Promise<T> => {
+    const failure = (error: unknown): PageStoreCallError => (error instanceof PageStoreCallError ? error : new PageStoreCallError(operation, error));
+    // The telemetry has the code of a passed budget, and the class of each other error of the store
+    const timed = (): Promise<T> =>
+      withinBudget(run, budgetMs, "A call of the store of the pages").catch((error: unknown) => {
+        throw error instanceof DrawBudgetError ? failure(error) : error;
+      });
+    try {
+      return await observedStore(operation, timed);
+    } catch (error) {
+      throw failure(error);
+    }
+  };
+  return {
+    page: (id) => guard("page", () => store.page(id)),
+    versions: (id) => guard("versions", () => store.versions(id)),
+    proposals: (id) => guard("proposals", () => store.proposals(id)),
+    commit: (write) => guard("commit", () => store.commit(write)),
+  };
 }
 
 /** This function gives the checked page with the id, or `undefined` when the store has none. */

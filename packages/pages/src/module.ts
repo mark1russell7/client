@@ -41,6 +41,8 @@ import { checkCatalog, describe, list, rank, validate, type Catalog, type Catalo
 import type { Shape } from "@mark1russell7/splay/shapes";
 import { drawBlock, rowCount, type DrawHost, type DrawResult } from "./draw.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
+import { hasHiddenArguments } from "./page-actions.js";
+import { storeBudget } from "./page-store.js";
 import { changePageAs, drawPageAs, readPageAs, type PageRefusal, type PagesChangeInput, type PagesDrawInput, type PagesHost, type PagesReadInput, type PagesStoreOptions } from "./pages.js";
 import { observed, type CallReport } from "./telemetry.js";
 import {
@@ -153,11 +155,13 @@ function catalogOf(value: unknown, shapes: readonly Shape[] | undefined): Catalo
 
 /**
  * This function gives the five procedures of the catalog and the three of the pages with the settings of the host. It
- * checks the catalog and the limits first, so a bad catalog fails at the start of the host, not at a call.
+ * checks the catalog, the limits and the time budget of the store first. Thus a bad one fails at the start of the host,
+ * not at a call.
  */
 export function createPagesProcedures(options: PagesHostOptions = {}): AnyProcedure[] {
   const catalog = catalogOf(options.catalog, options.shapes);
   const limits = drawLimits(options.limits);
+  storeBudget(options.pages?.storeBudgetMs);
   const shapes = options.shapes;
   const host: DrawHost = {
     catalog,
@@ -299,7 +303,11 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       observed(
         "pages.read",
         () => readPageAs(pagesHost, input, ctx),
-        (answer) => pageReport(answer, (page) => ({ "procedures.pages.withheld": page.withheld.length, "procedures.pages.proposals": page.proposals.length })),
+        (answer) => pageReport(answer, (page) => ({
+            "procedures.pages.withheld": page.withheld.length,
+            "procedures.pages.hidden_arguments": page.page.value.actions.filter(hasHiddenArguments).length,
+            "procedures.pages.proposals": page.proposals.length,
+          })),
       ),
     )
     .build();
