@@ -2,7 +2,8 @@
  * The types of the `app/1` manifest, of its problems and of its description.
  *
  * An app is a named set of declarations with a version. The manifest has seven parts: identity, shapes, operations,
- * access, needs, history and lifecycle. A page is not a part: it is one power in the needs.
+ * access, needs, history and lifecycle. A page is not a part: it is one power in the needs. A power follows a shape of
+ * data, so each power has its own optional line, and the line names the shapes that get the power.
  */
 
 /** The name of the format of the manifest. */
@@ -105,10 +106,40 @@ export interface AppDependency {
   readonly version: string;
 }
 
+/**
+ * The powers that the app uses, with one optional line for each power. An absent line means that the app does not use the
+ * power. The line names the shapes that get the power. The line of the schedules names operations.
+ */
+export interface AppPowers {
+  /** The shapes that a page of the app shows. */
+  readonly pages?: readonly string[];
+  /** The shapes that have versions and proposals. Each shape must have a diff and an apply. */
+  readonly versions?: readonly string[];
+  /** The streams and the events that the app shares with other apps. */
+  readonly events?: readonly string[];
+  /** The shapes that a person can use with no network. */
+  readonly sync?: readonly string[];
+  /** The shapes that a person can find by their words. */
+  readonly search?: readonly string[];
+  /** The streams and the events that a person can get a notification of. */
+  readonly notifications?: readonly string[];
+  /** The shapes that hold files. */
+  readonly files?: readonly string[];
+  /** The shapes that a person can comment on. */
+  readonly comments?: readonly string[];
+  /** The operations that the platform starts at a time. The workspace sets the time. */
+  readonly schedules?: readonly string[];
+  /** The shapes that show who has the same item open. */
+  readonly presence?: readonly string[];
+}
+
+/** The name of a power of the platform. */
+export type PowerName = keyof AppPowers;
+
 /** The needs part: what the app can use of the platform and of other apps. The platform gives no more than this. */
 export interface AppNeeds {
-  /** The powers of the platform that the app uses, for example `pages` or `search`. */
-  readonly powers: readonly string[];
+  /** The powers of the platform that the app uses, for example `{ "pages": ["note"] }`. An app with no power has `{}`. */
+  readonly powers: AppPowers;
   /** The other apps that the app uses. */
   readonly apps: readonly AppDependency[];
 }
@@ -182,8 +213,8 @@ export type AppPath = readonly (string | number)[];
  * - `schema`: the JSON Schema of `app/1` refuses the field.
  * - `duplicate`: two items of one list have the same name.
  * - `unknown-shape`, `unknown-operation`, `unknown-role`, `unknown-app`: a name points at nothing.
- * - `unknown-power`: a need names no known power of the platform.
- * - `power-without-shape`: a need names a power that no shape of the app can have.
+ * - `unknown-power`: a line of the powers has the name of no known power of the platform.
+ * - `wrong-shape`: a line of the powers names a shape that cannot have the power, for example versions of a stream.
  * - `field-type`: a field has a key that its type does not use, or misses a key that its type needs.
  * - `bad-upgrade`: an upgrade step does not go from one version to the next one, or goes past its shape.
  * - `missing-upgrade`: a stored shape has no upgrade step to one of its versions.
@@ -197,7 +228,7 @@ export type AppProblemCode =
   | "unknown-role"
   | "unknown-app"
   | "unknown-power"
-  | "power-without-shape"
+  | "wrong-shape"
   | "field-type"
   | "bad-upgrade"
   | "missing-upgrade"
@@ -237,6 +268,8 @@ export interface ShapeDescription {
   readonly fields: number;
   /** The powers that the shape can have, from its kind and its fields. */
   readonly canHave: readonly string[];
+  /** The powers that the app gives to the shape. */
+  readonly has: readonly string[];
 }
 
 /** The description of an app: what it has, in counts and names. */
@@ -255,8 +288,10 @@ export interface AppDescription {
   readonly operations: readonly string[];
   /** The names of the roles. */
   readonly roles: readonly string[];
-  /** The powers that the app needs. */
+  /** The names of the powers that the app needs. */
   readonly powers: readonly string[];
+  /** The operations that the platform starts at a time. */
+  readonly scheduled: readonly string[];
   /** The names of the apps that the app needs. */
   readonly apps: readonly string[];
   /** The operations that no grant lets a role call. Nobody can call them. */

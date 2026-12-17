@@ -26,13 +26,16 @@ const APP: AppManifest = {
   shapes: [{ name: "note", kind: "table", version: 1, stored: true, fields: [{ name: "text", type: "text" }] }],
   operations: [{ name: "notes.add", input: "note", writes: ["note"] }],
   access: { roles: [{ name: "owner" }], grants: [{ role: "owner", operations: ["*"] }] },
-  needs: { powers: ["pages", "search"], apps: [] },
+  needs: { powers: { pages: ["note"], search: ["note"] }, apps: [] },
   history: { keepDays: 30 },
   lifecycle: { upgrades: [], remove: "archive" },
 };
 
+/** The manifest with a stream that asks for versions. */
+const STREAM = { ...APP, shapes: [...APP.shapes, { name: SECRET, kind: "stream", version: 1 }], needs: { powers: { versions: ["note", SECRET] }, apps: [] } };
+
 /** The manifest with two problems: an unknown power and an unknown shape. */
-const BAD = { ...APP, needs: { powers: ["teleport"], apps: [] }, operations: [{ name: "notes.add", input: "draft" }] };
+const BAD = { ...APP, needs: { powers: { teleport: ["note"] }, apps: [] }, operations: [{ name: "notes.add", input: "draft" }] };
 
 /** A made-up `artifact.json` whose values are all secret. Its fields give gaps of two codes. */
 const ARTIFACT = { title: SECRET, owner: SECRET, kind: "page", [SECRET]: SECRET, collections: ["notes"], capabilities: { db: { rules: [{ path: "", read: "view", write: "owner" }] } } };
@@ -50,11 +53,17 @@ describe("apps.check and apps.describe", () => {
     expect(await call<AppCheck>("check", { manifest: APP })).toEqual({ ok: true, problems: [] });
     const result = await call<AppCheck>("check", { manifest: BAD });
     expect(result.ok).toBe(false);
-    expect(result.problems.map((problem) => `${problem.code} ${problem.pointer}`)).toEqual(["unknown-shape /operations/0/input", "unknown-power /needs/powers/0"]);
+    expect(result.problems.map((problem) => `${problem.code} ${problem.pointer}`)).toEqual(["unknown-shape /operations/0/input", "unknown-power /needs/powers/teleport"]);
+  });
+
+  it("refuses versions of a stream, with the path of the field", async () => {
+    const { ok, problems } = await call<AppCheck>("check", { manifest: STREAM });
+    expect(ok).toBe(false);
+    expect(problems).toEqual([expect.objectContaining({ code: "wrong-shape", path: ["needs", "powers", "versions", 1], pointer: "/needs/powers/versions/1" })]);
   });
 
   it("reads the other apps for the dependencies", async () => {
-    const manifest = { ...APP, needs: { powers: [], apps: [{ name: "tags", version: "^1.0.0" }] } };
+    const manifest = { ...APP, needs: { powers: {}, apps: [{ name: "tags", version: "^1.0.0" }] } };
     expect((await call<AppCheck>("check", { manifest })).problems.map((problem) => problem.code)).toEqual(["unknown-app"]);
     const tags = { identity: { name: "tags" }, needs: { apps: [{ name: SECRET }] } };
     expect((await call<AppCheck>("check", { manifest, apps: [tags] })).problems.map((problem) => problem.code)).toEqual(["cycle"]);
@@ -106,6 +115,16 @@ describe("telemetry", () => {
     expect(points).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-shape" } });
   });
 
+  it("counts the versions of a stream as one problem wrong-shape", async () => {
+    await client.call(pathToMethod(["apps", "check"]), { manifest: STREAM });
+
+    const own = (await capture.spans()).filter((span) => span.instrumentationScope.name === APPS_SCOPE);
+    expect(own.map((span) => span.name)).toEqual(["apps.check"]);
+    expect(own[0]!.attributes).toMatchObject({ "apps.ok": false, "apps.problem.count": 1 });
+    const problems = (await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC);
+    expect(problems).toEqual([{ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "wrong-shape" } }]);
+  });
+
   it("gives a failure of apps.describe the status ERROR, error.type on the span and the point, and one log record in the trace", async () => {
     await expect(client.call(pathToMethod(["apps", "describe"]), { manifest: { ...BAD, identity: { ...APP.identity, title: SECRET } } })).rejects.toThrow();
 
@@ -142,6 +161,7 @@ describe("telemetry", () => {
   it("puts no value of the manifest in a span, a point or a log record", async () => {
     await client.call(pathToMethod(["apps", "ofArtifact"]), { artifact: ARTIFACT, folder: SECRET });
     await client.call(pathToMethod(["apps", "check"]), { manifest: APP });
+    await client.call(pathToMethod(["apps", "check"]), { manifest: STREAM });
     await client.call(pathToMethod(["apps", "describe"]), { manifest: APP });
     await expect(client.call(pathToMethod(["apps", "describe"]), { manifest: BAD })).rejects.toThrow();
     for (const span of await capture.spans()) {
