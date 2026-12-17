@@ -79,6 +79,7 @@ appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 asApp: dist/app-context.d.ts#asApp
 checkApp: dist/check.d.ts#checkApp
 describeApp: dist/check.d.ts#describeApp
+exposeOfRights: dist/rights.d.ts#exposeOfRights
 permitsProcedure: dist/rights.d.ts#permitsProcedure
 powerOf: dist/powers.d.ts#powerOf
 powersOfShape: dist/powers.d.ts#powersOfShape
@@ -308,6 +309,9 @@ export declare function powerOf(name: string): Power | undefined;
 
 ### dist/powers.d.ts#powersOfShape
 export declare function powersOfShape(shape: AppShape): PowerName[];
+
+### dist/rights.d.ts#exposeOfRights
+export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
 
 ### dist/rights.d.ts#permitsProcedure
 export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;

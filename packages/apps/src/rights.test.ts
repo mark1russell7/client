@@ -8,7 +8,7 @@ import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorp
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { APP_FAMILIES, APP_RIGHTS, rightOfProcedure } from "./families.js";
-import { permitsProcedure, proceduresOfRights, rightsOfCall } from "./rights.js";
+import { exposeOfRights, permitsProcedure, proceduresOfRights, rightsOfCall } from "./rights.js";
 
 /** The parameters of each property: a seed from the name of the test, and the number of runs. */
 const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`apps rights: ${name}`), numRuns: 500 });
@@ -106,5 +106,17 @@ describe("permitsProcedure and proceduresOfRights", () => {
       }),
       params("procedures"),
     );
+  });
+
+  it("gives the same answer for a path in exposeOfRights as for its name in permitsProcedure", () => {
+    const names = [...APP_FAMILIES.flatMap((family) => family.procedures.map((procedure) => procedure.name)), "shell.run"];
+    fc.assert(
+      fc.property(rightsArb, fc.constantFrom(...names), (rights, name) => {
+        expect(exposeOfRights(rights)(name.split("."))).toBe(permitsProcedure(rights, name));
+      }),
+      params("expose"),
+    );
+    // A dot in a segment is not a separator, so this path is not `datastore.rows`
+    expect(exposeOfRights(APP_RIGHTS)(["datastore.rows"])).toBe(false);
   });
 });

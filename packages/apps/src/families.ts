@@ -55,7 +55,17 @@ function family(name: string, title: string, levels: Readonly<Record<string, rea
 /** The families of the SDK. A procedure that is not in this list is not open to an app. */
 export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
   family("tables", "Tables and their rows", {
-    read: ["datastore.tables", "datastore.rows", "datastore.query", "datastore.catalog.check"],
+    // The four procedures of a catalog are pure: each one gets the catalog as its input and saves nothing
+    read: [
+      "datastore.tables",
+      "datastore.rows",
+      "datastore.query",
+      "datastore.capabilities",
+      "datastore.catalog.check",
+      "datastore.catalog.change",
+      "datastore.catalog.fromSchemas",
+      "datastore.catalog.toSchemas",
+    ],
     write: ["datastore.rowSave", "datastore.rowDelete"],
     manage: ["datastore.tableMake", "datastore.change"],
   }),
@@ -79,7 +89,9 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
     ],
   }),
   family("pages", "Pages and their components", {
-    read: ["components.list", "components.describe", "components.rank", "components.validate", "components.draw"],
+    // A draw starts read procedures of other families. Each one needs its own right: see `exposeOfRights`
+    read: ["components.list", "components.describe", "components.rank", "components.validate", "components.draw", "pages.read", "pages.draw"],
+    write: ["pages.change"],
   }),
   family("apps", "Apps and their manifests", {
     read: ["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall"],

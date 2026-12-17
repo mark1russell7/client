@@ -90,7 +90,7 @@ An app calls typed procedures of the platform. `APP_FAMILIES` is the one list of
 | --- | --- | --- |
 | `tables` | `tables.read`, `tables.write`, `tables.manage` | the procedures `datastore.*` for tables and rows |
 | `workflows` | `workflows.read`, `workflows.write` | the procedures `workflow.*` of `@procedures/workflow` |
-| `pages` | `pages.read` | the procedures `components.*` of `@procedures/pages` |
+| `pages` | `pages.read`, `pages.write` | the procedures `components.*` and `pages.*` of `@procedures/pages` |
 | `apps` | `apps.read` | the procedures `apps.*` of this package |
 
 The families `access` and `events` have no procedure yet. `WAITING_FAMILIES` names them.
@@ -108,7 +108,25 @@ permitsProcedure(rights, "datastore.rowSave"); // false, also when the caller is
 
 - No right gives another right: `tables.write` does not give `tables.read`.
 - A procedure outside the families is refused, also with each right.
+- `datastore.capabilities` needs `tables.read`. `pages.read` and `pages.draw` need `pages.read`, and `pages.change` needs `pages.write`.
 - These functions only calculate. The host gives the rights of the caller, and the host refuses the call.
+
+### A host that refuses the call
+
+`exposeOfRights(rights)` gives the rights as an expose rule. A `ProcedureServer` takes one rule for each caller in its option `exposeTo`:
+
+```ts
+import { exposeOfRights, rightsOfCall } from "@procedures/apps";
+import { ProcedureServer } from "@procedures/client/server";
+
+new ProcedureServer({
+  exposeTo: (principal) => exposeOfRights(rightsOfCall(needsOf(principal), rightsOf(principal))),
+});
+```
+
+The server then refuses each direct call outside the rights. It also gives the rule to each handler, so a procedure that starts other procedures obeys the same rule.
+
+A draw needs only `pages.read`, but it can read no more than the app. An example is an app with `pages.read` and no `tables.read`. Its draw of a page with a table gives the reason in the place of the block, and no row.
 
 The list has no schema. `servedFamilies` and the procedure `apps.families` join the list with the procedures of the host, and give the schemas from there.
 

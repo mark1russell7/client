@@ -99,7 +99,16 @@ describe("apps.families and apps.rightsOfCall", () => {
     const input = { needs: { ...APP.needs, rights: ["tables.read", "pages.read"] }, callerRights: ["tables.read", "tables.write"] };
     expect(await call<AppsRightsOfCallOutput>("rightsOfCall", input)).toEqual({
       rights: ["tables.read"],
-      procedures: ["datastore.tables", "datastore.rows", "datastore.query", "datastore.catalog.check"],
+      procedures: [
+        "datastore.tables",
+        "datastore.rows",
+        "datastore.query",
+        "datastore.capabilities",
+        "datastore.catalog.check",
+        "datastore.catalog.change",
+        "datastore.catalog.fromSchemas",
+        "datastore.catalog.toSchemas",
+      ],
     });
     expect(await call<AppsRightsOfCallOutput>("rightsOfCall", { ...input, needs: APP.needs })).toEqual({ rights: [], procedures: [] });
     await expect(call("rightsOfCall", { ...input, needs: { rights: "tables.read" } })).rejects.toThrow();
@@ -196,7 +205,7 @@ describe("telemetry", () => {
     const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
     expect(own.map((span) => span.name)).toEqual(["apps.families", "apps.rightsOfCall"]);
     expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 5 });
-    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 4 });
+    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 8 });
     for (const span of own) {
       const parent = spans.find((other) => other.name === span.name && other.kind === SpanKind.CLIENT);
       expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);

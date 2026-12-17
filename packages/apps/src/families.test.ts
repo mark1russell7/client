@@ -29,8 +29,20 @@ describe("APP_FAMILIES", () => {
   });
 
   it("gives the known rights, and no right of a family that waits", () => {
-    expect(APP_RIGHTS).toEqual(["tables.read", "tables.write", "tables.manage", "workflows.read", "workflows.write", "pages.read", "apps.read"]);
+    expect(APP_RIGHTS).toEqual(["tables.read", "tables.write", "tables.manage", "workflows.read", "workflows.write", "pages.read", "pages.write", "apps.read"]);
     for (const name of WAITING_FAMILIES) expect(APP_FAMILIES.some((family) => family.name === name)).toBe(false);
+  });
+
+  it.each([
+    ["pages.read", "pages.read"],
+    ["pages.draw", "pages.read"],
+    ["pages.change", "pages.write"],
+    ["datastore.capabilities", "tables.read"],
+    ["datastore.catalog.change", "tables.read"],
+    ["datastore.catalog.fromSchemas", "tables.read"],
+    ["datastore.catalog.toSchemas", "tables.read"],
+  ])("gives %s the right %s", (procedure, right) => {
+    expect(rightOfProcedure(procedure)).toBe(right);
   });
 
   it.each([
