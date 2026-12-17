@@ -120,7 +120,7 @@ describe("a drop", () => {
           const [problem] = problemsOf(catalog, { op: "drop-column", column: column.id });
           expect(problem?.readers?.map(({ id }) => id) ?? []).toEqual(readers.map(({ id }) => id));
           expect(problem?.code).toBe(readers.length === 0 ? undefined : "HAS_READERS");
-          for (const reader of readers) expect(problem?.message).toContain(`"${"title" in reader ? reader.title : (reader as { name: string }).name}"`);
+          for (const reader of readers) expect(problem?.message).toContain(`"${reader.name}"`);
           refused += readers.length === 0 ? 0 : 1;
         }
       }),
@@ -147,11 +147,11 @@ describe("a drop", () => {
     expect(problemsOf(catalog, { op: "drop-column", column: NAME })).toEqual([
       {
         code: "HAS_READERS",
-        message: 'Change or drop the view "All names" and the formula "initial" of "people" first, because the drop takes a record that it reads.',
+        message: 'Change or drop the view "names" and the formula "initial" of "people" first, because the drop takes a record that it reads.',
         change: 0,
         record: NAME,
         readers: [
-          { id: "tbl-view000000", kind: "view", words: 'the view "All names"', reads: [NAME] },
+          { id: "tbl-view000000", kind: "view", words: 'the view "names"', reads: [NAME] },
           { id: "col-formula000", kind: "formula", words: 'the formula "initial" of "people"', reads: [NAME] },
         ],
       },
