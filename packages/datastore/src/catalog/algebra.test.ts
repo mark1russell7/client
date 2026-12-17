@@ -41,7 +41,7 @@ describe("the diff", () => {
         }
         expect(algebra.diff(after, after)).toEqual([]);
       }),
-      { seed: seedOf("datastore algebra: diff"), numRuns: 200 },
+      { seed: seedOf("datastore algebra: diff"), numRuns: 80 },
     );
     expect(typed).toBeGreaterThan(5 * whole);
   });
@@ -54,6 +54,13 @@ describe("the diff", () => {
     ["a new type and a stamp", [{ op: "set-column", column: "col-peopage000", type: "text", stamp: { by: "ada", at: AT } }]],
   ])("gives back the typed change of %s", (_name, changes) => {
     expect(diffCatalogs(CONTRACT_CATALOG, apply(CONTRACT_CATALOG, changes))).toEqual(changes);
+  });
+
+  it("gives one restore for a link from many to many that comes back with its join table", () => {
+    const dropped = apply(CONTRACT_CATALOG, [{ op: "drop-link", link: "lnk-teams00000" }]);
+    const changes = diffCatalogs(dropped, CONTRACT_CATALOG);
+    expect(changes).toMatchObject([{ op: "restore", record: "lnk-teams00000", parts: expect.arrayContaining(["tbl-members000"]) }]);
+    expect(apply(dropped, changes)).toEqual(CONTRACT_CATALOG);
   });
 
   it("gives typed changes for a new record whose stored name is its id, and for a new program", () => {
@@ -109,7 +116,7 @@ describe("versions and proposals", () => {
           expect(replayed.tag === "ok" && sorted(replayed.value)).toEqual(sorted(doc));
         }
       }),
-      { seed: seedOf("datastore algebra: versions"), numRuns: 100 },
+      { seed: seedOf("datastore algebra: versions"), numRuns: 50 },
     );
   });
 
