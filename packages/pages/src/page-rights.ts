@@ -23,15 +23,24 @@ export interface PageRights {
    * Two callers with the same class get the same rows through the page.
    */
   readonly workspaces: readonly string[];
+  /**
+   * Each other workspace of the model, in the order of the ids. `pages.read` hides the arguments that name one. Do not
+   * give this list to a reader.
+   */
+  readonly hidden: readonly string[];
 }
 
 /** This function gives the rights of a caller through a page of the workspace `workspace`. */
 export function pageRights(model: WorkspaceModel, subject: AccessSubject, workspace: string): PageRights {
   const page = workspaceSubject(workspace);
   const both = new Set<string>();
-  for (const { id } of model.workspaces) if (canIn(model, "read", id, subject) && canIn(model, "read", id, page)) both.add(id);
-  return { read: canIn(model, "read", workspace, subject), write: canIn(model, "write", workspace, subject), workspaces: [...both].sort() };
+  const hidden = new Set<string>();
+  for (const { id } of model.workspaces) (canIn(model, "read", id, subject) && canIn(model, "read", id, page) ? both : hidden).add(id);
+  return { read: canIn(model, "read", workspace, subject), write: canIn(model, "write", workspace, subject), workspaces: [...both].sort(), hidden: [...hidden].sort() };
 }
+
+/** This function gives the names that are workspaces of the model outside the class of rights. */
+export const unreadable = (rights: PageRights, names: readonly string[]): string[] => names.filter((name) => rights.hidden.includes(name));
 
 /**
  * This function applies the read rule to the workspaces of a source. It gives the words of the refusal, or `undefined`

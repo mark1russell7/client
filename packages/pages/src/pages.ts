@@ -22,7 +22,6 @@ import {
   pageAlgebra,
   planPage,
   procedureName,
-  resolveArg,
   runAction,
   shows,
   type BlockPlan,
@@ -44,6 +43,7 @@ import { subjectOf as accessSubjectOf, type AccessSubject } from "@procedures/ac
 import type { WorkspaceModel } from "@procedures/access/workspaces";
 import { cutRows, drawBlock, readBinding, rowCount, type DrawHost } from "./draw.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
+import { actionView, hasHiddenArguments, type JsonValue } from "./page-actions.js";
 import { pageRights, type PageRights } from "./page-rights.js";
 import { bindingRequest, PROCEDURE_SOURCE, readOpenSource, requestRefusal, type PageCache, type PageSource, type SourceHost } from "./page-sources.js";
 import { storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
@@ -86,7 +86,10 @@ export interface PageRefusal {
   readonly head?: number;
 }
 
-/** A part of a page that the caller does not get, with the reason: a binding by its key, or an action by its id. */
+/**
+ * A part of a page that the caller does not get, with the reason: a binding by its key, or an action by its id. A
+ * withheld action that is in the page has hidden arguments (`HIDDEN_ARGUMENTS`).
+ */
 export interface WithheldPart {
   readonly binding?: string;
   readonly action?: string;
@@ -114,7 +117,7 @@ export interface PagesReadInput {
 export type PagesReadOutput =
   | {
       readonly ok: true;
-      /** The page. Its value has no withheld binding and no withheld action. */
+      /** The page. Its value has no withheld binding. A withheld action is absent, or it has hidden arguments. */
       readonly page: StoredPage;
       /** The head version. `pages.change` needs it as its base. */
       readonly head: number;
@@ -187,9 +190,6 @@ export type PagesDrawOutput =
       readonly at: string;
     }
   | PageRefusal;
-
-/** A value of a page. render-page has no export of its JSON type. */
-type JsonValue = NonNullable<DrawFacts["state"]>[string];
 
 /** This function tells if a value is a record of fields. */
 const isFields = (value: unknown): value is Fields => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -291,21 +291,9 @@ async function pageAt(open: OpenPage, version: number | undefined): Promise<Stor
 const noVersion = (page: StoredPage): PageRefusal => refused("INVALID", [{ pointer: "/version", words: `the page has the versions 1 to ${page.version}` }]);
 
 /**
- * This function gives the words of the refusal of the call of an action, or `undefined`. An action whose input needs the
- * event has no request before the event, so it stays in the page. `pages.draw` applies the rule at its start.
- */
-async function actionRefusal(action: PageAction, state: ActionResult["state"], sources: SourceHost): Promise<string | undefined> {
-  if (!("call" in action.command)) return undefined;
-  const { type, value } = action.command.call;
-  const name = procedureName(type);
-  const input = resolveArg(value as JsonValue, { state });
-  if (name === undefined || input.tag === "err") return undefined;
-  return requestRefusal({ kind: PROCEDURE_SOURCE, name, args: isFields(input.value) ? input.value : {} }, sources);
-}
-
-/**
- * This function reads a page as the caller. The answer has no binding and no action whose source the rule refuses. The
- * list `withheld` has the key and the reason of each one. The arguments get the initial state.
+ * This function reads a page as the caller. The answer has no binding whose source the rule refuses. An action that names
+ * a workspace that the caller cannot read keeps its place with hidden arguments (`page-actions.ts`). The list
+ * `withheld` has the key and the reason of each one. The arguments get the initial state.
  */
 export async function readPageAs(host: PagesHost, input: PagesReadInput, ctx: ProcedureContext): Promise<PagesReadOutput> {
   const open = await openPage(host, input.id, ctx);
@@ -323,10 +311,10 @@ export async function readPageAs(host: PagesHost, input: PagesReadInput, ctx: Pr
     else withheld.push({ binding: key, words: request.error });
   }
   const actions: PageAction[] = [];
-  for (const action of page.value.actions) {
-    const words = await actionRefusal(action, state, sources);
-    if (words === undefined) actions.push(action);
-    else withheld.push({ action: action.id, words });
+  for (const stored of page.value.actions) {
+    const { action, words } = await actionView(stored, state, sources);
+    if (action !== undefined) actions.push(action);
+    if (words !== undefined) withheld.push({ action: stored.id, words });
   }
   return { ok: true, page: { ...page, value: { ...page.value, bindings, actions } }, head: open.page.version, withheld, proposals: await openProposals(open) };
 }
@@ -367,6 +355,8 @@ export async function changePageAs(host: PagesHost, input: PagesChangeInput, ctx
   const problems = (input.changes ?? []).flatMap((change, index) => changeProblems(change, index));
   if (problems.length > 0) return refused("INVALID", problems);
   const changes = (input.changes ?? []) as readonly PageChange[];
+  const marked = changes.flatMap((change, index) => ("action" in change && hasHiddenArguments(change.action) ? [{ pointer: `/changes/${index}/action/command/call/value`, words: "these arguments are hidden from you, so you cannot save them" }] : []));
+  if (marked.length > 0) return refused("INVALID", marked);
   const next = await nextPage(host, open, changes, at, ctx);
   if (next.tag === "err") return next.error;
   const same = next.value.version === page.version;

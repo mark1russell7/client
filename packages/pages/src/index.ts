@@ -5,6 +5,7 @@ export { cutRows, drawBlock, rowCount, DrawBudgetError, type DrawBlock, type Dra
 export * from "./limits.js";
 export { PAGES_SCOPE, PAGES_DURATION, PAGES_FAILURE_EVENT, PAGES_ATTRIBUTES, PAGES_DURATION_BUCKETS, PAGES_SOURCE_SPAN, type PagesOutcome } from "./telemetry.js";
 export { PageStoreError, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
+export { hasHiddenArguments, HIDDEN_ARGUMENTS } from "./page-actions.js";
 export { pageRights, sourceRefusal, type PageRights } from "./page-rights.js";
 export { procedureSource, sourceCacheKey, PROCEDURE_SOURCE, type CallerReader, type ClassReader, type PageCache, type PageSource, type WorkspacesOf } from "./page-sources.js";
 export type {

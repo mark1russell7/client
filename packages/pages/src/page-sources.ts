@@ -33,7 +33,11 @@ export interface CallerReader extends ClassReader {
   readonly call: (name: string, input: unknown) => Promise<unknown>;
 }
 
-/** The workspaces that the rows of a request come from. No workspace means that the rule refuses the request. */
+/**
+ * The workspaces that the rows of a request come from. No workspace means that the rule refuses the request.
+ *
+ * `pages.read` also asks for an action whose input needs the event. That request has only the fixed arguments.
+ */
 export type WorkspacesOf = (request: SourceRequest) => readonly string[] | Promise<readonly string[]>;
 
 /** One kind of source of the pages of a host. */
@@ -80,23 +84,33 @@ export function sourceCacheKey(workspaces: readonly string[], request: SourceReq
   return canonicalHash({ rights: [...new Set(workspaces)].sort(), kind: request.kind, name: request.name, args: request.args });
 }
 
-/** This function applies the rules to a request. It gives the words of the refusal, or `undefined` when the read is open. */
-export async function requestRefusal(request: SourceRequest, host: SourceHost): Promise<string | undefined> {
-  const source = Object.hasOwn(host.sources, request.kind) ? host.sources[request.kind] : undefined;
-  if (source === undefined) return "this host has no source of this kind for a page";
-  if (request.kind === PROCEDURE_SOURCE) {
-    const refusal = callRefusal(request.name, host.procedures);
-    if (refusal !== undefined) return refusal;
-  }
-  let workspaces: readonly string[];
+/** This function applies the rules of the kind and of the procedure. It gives the words of the refusal, or `undefined`. */
+export function kindRefusal(request: SourceRequest, host: SourceHost): string | undefined {
+  if (!Object.hasOwn(host.sources, request.kind)) return "this host has no source of this kind for a page";
+  return request.kind === PROCEDURE_SOURCE ? callRefusal(request.name, host.procedures) : undefined;
+}
+
+/**
+ * This function asks the source for the workspaces of a request. Call `kindRefusal` first. A question that fails gives
+ * the words of a refusal and a log record.
+ */
+export async function requestWorkspaces(request: SourceRequest, host: SourceHost): Promise<Result<readonly string[], string>> {
+  const source = host.sources[request.kind]!;
   try {
-    workspaces = await withinBudget(() => source.workspaces(request), host.budgetMs, "The question for the workspaces of a source");
+    return ok(await withinBudget(() => source.workspaces(request), host.budgetMs, "The question for the workspaces of a source"));
   } catch (error) {
     // The message of the error can hold private data, so the log record has only its type
     recordQuestionFailure(request.kind, error);
-    return "the host cannot tell the workspace of this source";
+    return err("the host cannot tell the workspace of this source");
   }
-  return sourceRefusal(host.rights, workspaces);
+}
+
+/** This function applies the rules to a request. It gives the words of the refusal, or `undefined` when the read is open. */
+export async function requestRefusal(request: SourceRequest, host: SourceHost): Promise<string | undefined> {
+  const refusal = kindRefusal(request, host);
+  if (refusal !== undefined) return refusal;
+  const workspaces = await requestWorkspaces(request, host);
+  return workspaces.tag === "err" ? workspaces.error : sourceRefusal(host.rights, workspaces.value);
 }
 
 /** This function gives the request of a binding that the rules open, or the words of the refusal. */
