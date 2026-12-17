@@ -7,7 +7,7 @@ name: Page speed
 on:
   pull_request:
   schedule:
-    - cron: "50 4 * * *"
+    - cron: "4 4 * * *"
   workflow_dispatch:
     inputs:
       slow:
