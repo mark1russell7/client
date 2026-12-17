@@ -46,7 +46,7 @@ import { drawLimits, type DrawLimits } from "./limits.js";
 import { actionView, hasHiddenArguments, type JsonValue } from "./page-actions.js";
 import { pageRights, type PageRights } from "./page-rights.js";
 import { bindingRequest, PROCEDURE_SOURCE, readOpenSource, requestRefusal, type PageCache, type PageSource, type SourceHost } from "./page-sources.js";
-import { storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
+import { guardedStore, storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
 import { recordCallFailure } from "./telemetry.js";
 
 /** The settings of the pages of a host. */
@@ -214,8 +214,8 @@ interface OpenPage {
 
 /** This function gives the page with the rights of the caller, or `undefined` when the caller gets no page. */
 async function openPage(host: PagesHost, id: string, ctx: ProcedureContext): Promise<OpenPage | undefined> {
-  const options = host.pages;
-  if (options === undefined) return undefined;
+  if (host.pages === undefined) return undefined;
+  const options = { ...host.pages, store: guardedStore(host.pages.store, limitsOf(host).storeBudgetMs) };
   const shapes = shapesOf(host);
   const page = await storedPage(options.store, id, shapes);
   if (page === undefined) return undefined;
