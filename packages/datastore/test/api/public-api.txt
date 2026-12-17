@@ -10,13 +10,17 @@ CapabilitiesInput: dist/types.d.ts#CapabilitiesInput
 CapabilitiesInputSchema: dist/types.d.ts#CapabilitiesInputSchema
 CapabilitiesOutput: dist/types.d.ts#CapabilitiesOutput
 CapabilitiesOutputSchema: dist/types.d.ts#CapabilitiesOutputSchema
+CatalogChangeInput: dist/types.d.ts#CatalogChangeInput
+CatalogChangeInputSchema: dist/types.d.ts#CatalogChangeInputSchema
+CatalogChangeOutput: dist/types.d.ts#CatalogChangeOutput
+CatalogChangeOutputSchema: dist/types.d.ts#CatalogChangeOutputSchema
 CatalogCheckInput: dist/types.d.ts#CatalogCheckInput
 CatalogCheckInputSchema: dist/types.d.ts#CatalogCheckInputSchema
 CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
 CatalogFromSchemasInput: dist/types.d.ts#CatalogFromSchemasInput
 CatalogFromSchemasInputSchema: dist/types.d.ts#CatalogFromSchemasInputSchema
 CatalogFromSchemasOutputSchema: dist/types.d.ts#CatalogFromSchemasOutputSchema
-CatalogSchema: dist/types.d.ts#CatalogSchema
+CatalogSchema: dist/catalog/schema.d.ts#CatalogSchema
 CatalogToSchemasOutputSchema: dist/types.d.ts#CatalogToSchemasOutputSchema
 DATASTORE_ATTRIBUTES: dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 DATASTORE_CHANGE_EVENT: dist/telemetry.d.ts#DATASTORE_CHANGE_EVENT
@@ -32,6 +36,7 @@ DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
 HostStore: dist/module.d.ts#HostStore
+SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
@@ -42,6 +47,7 @@ CARDINALITIES: dist/catalog/records.d.ts#CARDINALITIES
 CATALOG_OF_CATALOG: dist/catalog/self.d.ts#CATALOG_OF_CATALOG
 CATALOG_PREFIX: dist/catalog/records.d.ts#CATALOG_PREFIX
 CATALOG_RULES: dist/catalog/check.d.ts#CATALOG_RULES
+CHANGE_PROBLEM_CODES: dist/catalog/changes.d.ts#CHANGE_PROBLEM_CODES
 Cardinality: dist/catalog/records.d.ts#Cardinality
 Catalog: dist/catalog/records.d.ts#Catalog
 CatalogCell: dist/catalog/self.d.ts#CatalogCell
@@ -51,23 +57,40 @@ CatalogRecord: dist/catalog/records.d.ts#CatalogRecord
 CatalogRow: dist/catalog/self.d.ts#CatalogRow
 CatalogRule: dist/catalog/check.d.ts#CatalogRule
 CatalogTableName: dist/catalog/self.d.ts#CatalogTableName
+type ChangeProblem: dist/catalog/changes.d.ts#ChangeProblem
+type ChangeProblemCode: dist/catalog/changes.d.ts#ChangeProblemCode
 ColumnRecord: dist/catalog/records.d.ts#ColumnRecord
 DELETE_RULES: dist/catalog/records.d.ts#DELETE_RULES
 DeleteRule: dist/catalog/records.d.ts#DeleteRule
 FORMULA_TYPE: dist/catalog/records.d.ts#FORMULA_TYPE
+Formula: dist/catalog/change.d.ts#Formula
 ID_PATTERNS: dist/catalog/records.d.ts#ID_PATTERNS
 LinkRecord: dist/catalog/records.d.ts#LinkRecord
 LinkSide: dist/catalog/records.d.ts#LinkSide
+NewManySide: dist/catalog/change.d.ts#NewManySide
+NewRefColumn: dist/catalog/change.d.ts#NewRefColumn
+ONE_CARDINALITIES: dist/catalog/records.d.ts#ONE_CARDINALITIES
 REF_TYPE: dist/catalog/records.d.ts#REF_TYPE
+Reader: dist/catalog/readers.d.ts#Reader
 SIDES: dist/catalog/records.d.ts#SIDES
+SchemaAlgebra: dist/catalog/algebra.d.ts#SchemaAlgebra
+SchemaChange: dist/catalog/change.d.ts#SchemaChange
 Side: dist/catalog/records.d.ts#Side
 Stamp: dist/catalog/records.d.ts#Stamp
+Stamped: dist/catalog/change.d.ts#Stamped
 TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
 TableKind: dist/catalog/records.d.ts#TableKind
 TableRecord: dist/catalog/records.d.ts#TableRecord
+applyChanges: dist/catalog/changes.d.ts#applyChanges
 catalogRows: dist/catalog/self.d.ts#catalogRows
+changeText: dist/catalog/algebra.d.ts#changeText
 checkCatalog: dist/catalog/check.d.ts#checkCatalog
+diffCatalogs: dist/catalog/algebra.d.ts#diffCatalogs
 isLive: dist/catalog/records.d.ts#isLive
+readCatalog: dist/catalog/algebra.d.ts#readCatalog
+readersOf: dist/catalog/readers.d.ts#readersOf
+schemaAlgebra: dist/catalog/algebra.d.ts#schemaAlgebra
+undoChanges: dist/catalog/changes.d.ts#undoChanges
 
 ## ./contract (dist/contract/index.d.ts): names
 
@@ -157,6 +180,165 @@ describeAdapterContract: dist/testing/contract.d.ts#describeAdapterContract
 
 ## Declarations
 
+### dist/catalog/algebra.d.ts#SchemaAlgebra
+export type SchemaAlgebra = ChangeAlgebra<Catalog, SchemaChange, ChangeProblem>;
+
+### dist/catalog/algebra.d.ts#changeText
+export declare function changeText(change: SchemaChange, before: Catalog): string;
+
+### dist/catalog/algebra.d.ts#diffCatalogs
+export declare function diffCatalogs(before: Catalog, after: Catalog): readonly SchemaChange[];
+
+### dist/catalog/algebra.d.ts#readCatalog
+export declare function readCatalog(workspace: string, data: unknown): Result<Catalog, readonly ChangeProblem[]>;
+
+### dist/catalog/algebra.d.ts#schemaAlgebra
+export declare function schemaAlgebra(workspace: string): SchemaAlgebra;
+
+### dist/catalog/change.d.ts#Formula
+export interface Formula {
+    readonly result?: string | undefined;
+    readonly program?: Readonly<Record<string, unknown>> | undefined;
+}
+
+### dist/catalog/change.d.ts#NewManySide
+export interface NewManySide {
+    readonly table: string;
+    readonly name: string;
+    readonly column: NewRefColumn;
+}
+
+### dist/catalog/change.d.ts#NewRefColumn
+export interface NewRefColumn {
+    readonly id: string;
+    readonly name: string;
+}
+
+### dist/catalog/change.d.ts#SchemaChange
+export type SchemaChange = ({
+    readonly op: "add-table";
+    readonly id: string;
+    readonly name: string;
+    readonly title: string;
+} & Stamped) | ({
+    readonly op: "rename-table";
+    readonly table: string;
+    readonly name: string;
+    readonly title?: string | undefined;
+} & Stamped) | ({
+    readonly op: "drop-table";
+    readonly table: string;
+} & Stamped) | ({
+    readonly op: "add-view";
+    readonly id: string;
+    readonly name: string;
+    readonly title: string;
+    readonly query: Readonly<Record<string, unknown>>;
+    readonly kept?: boolean | undefined;
+} & Stamped) | ({
+    readonly op: "set-view";
+    readonly view: string;
+    readonly query?: Readonly<Record<string, unknown>> | undefined;
+    readonly kept?: boolean | undefined;
+} & Stamped) | ({
+    readonly op: "add-column";
+    readonly id: string;
+    readonly table: string;
+    readonly name: string;
+    readonly type: string;
+    readonly required?: boolean | undefined;
+    readonly order?: number | undefined;
+} & Formula & Stamped) | ({
+    readonly op: "rename-column";
+    readonly column: string;
+    readonly name: string;
+} & Stamped) | ({
+    readonly op: "set-column";
+    readonly column: string;
+    readonly type?: string | undefined;
+    readonly required?: boolean | undefined;
+} & Formula & Stamped) | ({
+    readonly op: "move-column";
+    readonly column: string;
+    readonly order: number;
+} & Stamped) | ({
+    readonly op: "drop-column";
+    readonly column: string;
+} & Stamped) | ({
+    readonly op: "add-link";
+    readonly id: string;
+    readonly cardinality: (typeof ONE_CARDINALITIES)[number];
+    readonly left: {
+        readonly table: string;
+        readonly name: string;
+    };
+    readonly right: {
+        readonly table: string;
+        readonly column: NewRefColumn;
+    };
+    readonly onDelete: DeleteRule;
+} & Stamped) | ({
+    readonly op: "add-many-link";
+    readonly id: string;
+    readonly join: {
+        readonly id: string;
+        readonly name: string;
+        readonly title?: string | undefined;
+    };
+    readonly left: NewManySide;
+    readonly right: NewManySide;
+    readonly onDelete: DeleteRule;
+} & Stamped) | ({
+    readonly op: "rename-end";
+    readonly link: string;
+    readonly side: Side;
+    readonly name: string;
+} & Stamped) | ({
+    readonly op: "set-link";
+    readonly link: string;
+    readonly cardinality?: (typeof ONE_CARDINALITIES)[number] | undefined;
+    readonly onDelete?: DeleteRule | undefined;
+} & Stamped) | ({
+    readonly op: "drop-link";
+    readonly link: string;
+} & Stamped) | ({
+    readonly op: "restore";
+    readonly record: string;
+    readonly parts: readonly string[];
+} & Stamped) | {
+    readonly op: "set-records";
+    readonly tables?: readonly TableRecord[] | undefined;
+    readonly columns?: readonly ColumnRecord[] | undefined;
+    readonly links?: readonly LinkRecord[] | undefined;
+};
+
+### dist/catalog/change.d.ts#Stamped
+export interface Stamped {
+    readonly stamp?: Stamp | undefined;
+}
+
+### dist/catalog/changes.d.ts#CHANGE_PROBLEM_CODES
+export declare const CHANGE_PROBLEM_CODES: readonly ["BAD_CHANGE", "BAD_CATALOG", "NO_RECORD", "PART_OF_LINK", "HAS_LINKS", "HAS_READERS", "RESERVED_NAME", "KEPT_FIELD", "BROKEN_RULE"];
+
+### dist/catalog/changes.d.ts#ChangeProblem
+export interface ChangeProblem {
+    readonly code: ChangeProblemCode;
+    readonly message: string;
+    readonly change?: number;
+    readonly record?: string;
+    readonly readers?: readonly Reader[];
+    readonly problem?: CatalogProblem;
+}
+
+### dist/catalog/changes.d.ts#ChangeProblemCode
+export type ChangeProblemCode = (typeof CHANGE_PROBLEM_CODES)[number];
+
+### dist/catalog/changes.d.ts#applyChanges
+export declare function applyChanges(catalog: Catalog, changes: readonly SchemaChange[]): Result<Catalog, readonly ChangeProblem[]>;
+
+### dist/catalog/changes.d.ts#undoChanges
+export declare function undoChanges(before: Catalog, changes: readonly SchemaChange[], stamp?: Stamp): Result<readonly SchemaChange[], readonly ChangeProblem[]>;
+
 ### dist/catalog/check.d.ts#CATALOG_RULES
 export declare const CATALOG_RULES: {
     readonly C1: "Each id is in the catalog one time.";
@@ -190,6 +372,17 @@ export type CatalogRule = keyof typeof CATALOG_RULES;
 
 ### dist/catalog/check.d.ts#checkCatalog
 export declare function checkCatalog(catalog: Catalog): CatalogCheck;
+
+### dist/catalog/readers.d.ts#Reader
+export interface Reader {
+    readonly id: string;
+    readonly kind: "view" | "formula";
+    readonly words: string;
+    readonly reads: readonly string[];
+}
+
+### dist/catalog/readers.d.ts#readersOf
+export declare function readersOf(catalog: Catalog, records: Iterable<string>): Reader[];
 
 ### dist/catalog/records.d.ts#CARDINALITIES
 export declare const CARDINALITIES: readonly ["one-to-one", "one-to-many", "many-to-many"];
@@ -257,6 +450,9 @@ export interface LinkSide {
     readonly name?: string;
 }
 
+### dist/catalog/records.d.ts#ONE_CARDINALITIES
+export declare const ONE_CARDINALITIES: readonly ["one-to-one", "one-to-many"];
+
 ### dist/catalog/records.d.ts#REF_TYPE
 export declare const REF_TYPE = "ref";
 
@@ -290,6 +486,12 @@ export interface TableRecord extends CatalogRecord {
 
 ### dist/catalog/records.d.ts#isLive
 export declare function isLive(record: CatalogRecord): boolean;
+
+### dist/catalog/schema.d.ts#CatalogSchema
+export declare const CatalogSchema: z.ZodType<Catalog>;
+
+### dist/catalog/schema.d.ts#SchemaChangeSchema
+export declare const SchemaChangeSchema: z.ZodType<SchemaChange>;
 
 ### dist/catalog/self.d.ts#CATALOG_OF_CATALOG
 export declare const CATALOG_OF_CATALOG: Catalog;
@@ -522,6 +724,7 @@ export type CatalogChange = {
 } | {
     readonly ok: false;
     readonly problems: readonly string[];
+    readonly rows?: readonly RowProblem[];
 };
 
 ### dist/contract/datastore.d.ts#CatalogChanges
@@ -713,6 +916,9 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly outcome: "procedures.datastore.outcome";
     readonly problems: "procedures.datastore.problems";
     readonly rules: "procedures.datastore.rules";
+    readonly changes: "procedures.datastore.changes";
+    readonly changeKinds: "procedures.datastore.change.kinds";
+    readonly problemCodes: "procedures.datastore.problem.codes";
     readonly operation: "procedures.datastore.operation";
     readonly system: "db.system.name";
     readonly storeOperation: "db.operation.name";
@@ -798,6 +1004,28 @@ export type CapabilitiesOutput = {
 ### dist/types.d.ts#CapabilitiesOutputSchema
 export declare const CapabilitiesOutputSchema: z.ZodType<CapabilitiesOutput>;
 
+### dist/types.d.ts#CatalogChangeInput
+export interface CatalogChangeInput extends CatalogCheckInput {
+    readonly changes: readonly SchemaChange[];
+}
+
+### dist/types.d.ts#CatalogChangeInputSchema
+export declare const CatalogChangeInputSchema: z.ZodType<CatalogChangeInput>;
+
+### dist/types.d.ts#CatalogChangeOutput
+export type CatalogChangeOutput = {
+    readonly ok: true;
+    readonly catalog: Catalog;
+    readonly words: readonly string[];
+    readonly undo: readonly SchemaChange[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly ChangeProblem[];
+};
+
+### dist/types.d.ts#CatalogChangeOutputSchema
+export declare const CatalogChangeOutputSchema: z.ZodType<CatalogChangeOutput>;
+
 ### dist/types.d.ts#CatalogCheckInput
 export interface CatalogCheckInput {
     readonly catalog: Catalog;
@@ -820,9 +1048,6 @@ export declare const CatalogFromSchemasInputSchema: z.ZodType<CatalogFromSchemas
 
 ### dist/types.d.ts#CatalogFromSchemasOutputSchema
 export declare const CatalogFromSchemasOutputSchema: z.ZodType<CatalogOfSchemas>;
-
-### dist/types.d.ts#CatalogSchema
-export declare const CatalogSchema: z.ZodType<Catalog>;
 
 ### dist/types.d.ts#CatalogToSchemasOutputSchema
 export declare const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog>;

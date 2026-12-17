@@ -29,6 +29,7 @@ import { Client, createRegistry, invokePath, outputValue, pathToMethod, PortTran
 import { HttpTransport, WebSocketTransport } from "@procedures/client/client";
 import { HttpServerTransport, WebSocketServerTransport } from "@procedures/client/node";
 import { createMcpHost } from "@procedures/mcp-server";
+import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
 import { openDatastore } from "./contract/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule } from "./module.js";
@@ -62,13 +63,18 @@ async function reached(): Promise<void> {
   await run?.();
 }
 
-const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter() });
+const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter(), changes: schemaAlgebra("contract") });
+/** A change that fits each time: the next name of a column. */
+let renames = 0;
+const rename = (): SchemaChange => ({ op: "rename-column", column: "col-peopage000", name: `age ${(renames += 1)}` });
 const datastore = createDatastoreModule({
   storeOf: async (id) => {
     await reached();
-    // The gate tests the operations of an open store too: a read and a write reach the adapter in the context of the call
+    // The gate tests the operations of an open store too: a read, a write and a change of the catalog reach the adapter in the context of the call
     await store.collection("people").set("p1", { id: "p1", values: { s_name: "Ada" } });
     await store.query({ format: "query/1", from: { table: "people" } });
+    expect(await store.change([rename()])).toMatchObject({ ok: true });
+    expect(await outputValue(await invokePath(["datastore", "catalog", "change"], { catalog: store.catalog, changes: [rename()] }, { registry }))).toMatchObject({ ok: true });
     return id === STORE ? store : undefined;
   },
 });
