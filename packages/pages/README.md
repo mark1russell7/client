@@ -66,7 +66,7 @@ A read through a page is the intersection of the rights of the caller and the ri
 - A caller that cannot read the workspace of a page gets `NOT_FOUND`, as for an absent page.
 - `pages.read` removes each binding whose source the rule refuses. The list `withheld` has the reason.
 - An action whose fixed arguments name a workspace that the reader cannot read keeps its place, but its arguments are hidden.
-- An action whose procedure is not a read procedure of a page is removed, as a binding is.
+- An action whose procedure is not a read procedure of a page is removed, as a binding is. When its input needs the event, it stays with hidden arguments.
 - `pages.draw` gives the part `missing` with the reason, and no rows.
 - The rule runs on the value of each argument. A source that names no workspace is refused.
 - The kind `procedure` starts only a read procedure with the metadata `page: true`. Its effects have an empty list `writes`.
