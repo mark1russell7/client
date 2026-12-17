@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { catalogRows, checkCatalog, type Catalog } from "../catalog/index.js";
 import { MEMORY_CAPABILITIES, memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "../testing/fixtures.js";
-import { adapterProblems, CAPABILITIES, CAPABILITY_IDS, CORE_CAPABILITIES, CORE_ROWS, openDatastore, type CapabilityLine, type CapabilityList, type CatalogChanges, type DatastoreRow, type StoreAdapter } from "./index.js";
+import { adapterProblems, CAPABILITIES, CAPABILITY_GROUPS, CAPABILITY_IDS, CORE_CAPABILITIES, CORE_ROWS, openDatastore, type CapabilityLine, type CapabilityList, type CatalogChanges, type DatastoreRow, type StoreAdapter } from "./index.js";
 
 const says = (level: CapabilityLine["level"]): CapabilityLine => ({ level, how: "A test.", evidence: "contract" });
 const withLines = (lines: Partial<CapabilityList>, more: Partial<StoreAdapter> = {}, adapter = memoryAdapter()): StoreAdapter => ({ ...adapter, capabilities: { ...adapter.capabilities, ...lines }, ...more });
@@ -31,7 +31,8 @@ const openWithChanges = (adapter: StoreAdapter, catalog = CONTRACT_CATALOG) => o
 describe("the capability list", () => {
   it("has 17 capabilities, and the core can do 6 of them", () => {
     expect(CAPABILITY_IDS).toHaveLength(17);
-    expect(Object.values(CAPABILITIES).map(({ group }) => group).filter((group) => group === "read")).toHaveLength(8);
+    const groups = Object.values(CAPABILITIES).map(({ group }) => group);
+    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([8, 5, 2, 2]);
     expect(CORE_CAPABILITIES).toHaveLength(6);
     expect(adapterProblems(memoryAdapter())).toEqual([]);
   });

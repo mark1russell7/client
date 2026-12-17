@@ -1,5 +1,5 @@
 /**
- * The contract of a store adapter as one test suite. Each adapter runs the same suite, and the suite proves each line of
+ * The contract of a store adapter as one test suite. Each adapter uses the same suite, and the suite proves each line of
  * the capability list of the adapter.
  *
  * - A line with the level `store` or `core` has one case. The case uses the capability through `openDatastore`, and
@@ -347,7 +347,7 @@ function collectionCases(options: AdapterContractOptions): AdapterContractCase[]
   }));
 }
 
-/** This function gives the cases of the contract for an adapter: the form of its list, one case for each line, and the cases of a collection. */
+/** This function gives the cases of the contract for an adapter. These are the form of its list, one case for each line, and the cases of a collection. */
 export function adapterContract(options: AdapterContractOptions): AdapterContractCase[] {
   return [
     {

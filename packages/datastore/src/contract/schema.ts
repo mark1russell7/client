@@ -73,7 +73,7 @@ const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
   ["date", (value: unknown) => typeof value === "string" && isDay(value)],
 ]);
 
-/** This function gives the problems of the cells of a row: a cell with no column, a value of a wrong type, and a missing value. */
+/** This function gives the problems of the cells of a row. These are a cell with no column, a value of a wrong type, and a missing value. */
 export function cellProblems(table: TableView, values: Readonly<Record<string, unknown>>): { readonly column?: string; readonly problem: string }[] {
   const problems: { column?: string; problem: string }[] = [];
   for (const [stored, value] of Object.entries(values)) {

@@ -45,7 +45,7 @@ export type CatalogChange = { readonly ok: true; readonly catalog: Catalog; read
 
 /** An open store. */
 export interface Datastore<C = never> {
-  /** The catalog of now. */
+  /** The current catalog. */
   readonly catalog: Catalog;
   /** The kind of the store, for example `sqlite`. */
   readonly system: string;

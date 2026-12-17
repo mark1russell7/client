@@ -40,7 +40,7 @@ export const CAPABILITIES = {
   "kept": { group: "live", title: "Keep the result of a view" },
   "index": { group: "speed", title: "Index a column" },
   "explain": { group: "speed", title: "Explain a query" },
-} as const satisfies Readonly<Record<string, { readonly group: CapabilityGroup; readonly title: string }>>;
+} as const;
 
 /** The id of a capability. */
 export type CapabilityId = keyof typeof CAPABILITIES;
@@ -61,7 +61,7 @@ export interface CapabilityLine {
   readonly needs?: string;
 }
 
-/** The capability list of one store, with its settings of now. */
+/** The capability list of one store, with its current settings. */
 export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
 
 /** The capabilities that the core can do for a store that cannot. A different line cannot have the level `core`. */

@@ -57,7 +57,7 @@ export interface StoreReshape {
 export interface StoreAdapter {
   /** The kind of the store, as `db.system.name` of the semantic conventions. For example: `sqlite`. */
   readonly system: string;
-  /** The capability list of this store, with its settings of now. */
+  /** The capability list of this store, with its current settings. */
   readonly capabilities: CapabilityList;
   /** This method gives the reads of one table, by its stored name. A table with no row is an empty collection. */
   collection(stored: string): StoreCollection;
@@ -73,8 +73,8 @@ export interface StoreAdapter {
   /** This method gives the rows of a query. A store with the level `store` for a read capability has it. */
   run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
   /**
-   * This method makes the store follow a change of the catalog. It runs before the commit of the catalog. A second run
-   * with the same change does nothing, because a commit that fails leaves the work of the first run.
+   * This method makes the store follow a change of the catalog. It starts before the commit of the catalog. A second start
+   * with the same change does nothing, because a commit that fails leaves the work of the first start.
    */
   reshape?(change: StoreReshape): Promise<void>;
   /** This method sends each commit to a listener, as one batch. A store with the capability `feed` has it. */
@@ -118,8 +118,8 @@ function lineProblem(adapter: StoreAdapter, id: CapabilityId): string | undefine
 }
 
 /**
- * This function gives the problems of the capability list of an adapter that need no store: a missing line, a line of a
- * wrong form, and a level that the adapter or the core cannot have. The contract tests find the other problems.
+ * This function gives the problems of the capability list of an adapter that need no store. These are a missing line, a
+ * line of a wrong form, and a level that the adapter or the core cannot have. The contract tests find the other problems.
  */
 export function adapterProblems(adapter: StoreAdapter): AdapterProblem[] {
   const unknown = Object.keys(adapter.capabilities).filter((id) => !(CAPABILITY_IDS as readonly string[]).includes(id));

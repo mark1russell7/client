@@ -1,6 +1,6 @@
 /**
- * The entry `@procedures/datastore/contract`: the interface of a store adapter, the capabilities of a store as data,
- * and `openDatastore`, which gives the collections of the client from a catalog and an adapter.
+ * The entry `@procedures/datastore/contract`: the interface of a store adapter, and the capabilities of a store as data.
+ * `openDatastore` gives the collections of the client from a catalog and an adapter.
  */
 
 export * from "./capabilities.js";

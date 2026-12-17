@@ -54,7 +54,7 @@ export function memoryAdapter({ versionOf = canonicalHash }: MemoryAdapterOption
     return storage;
   };
 
-  /** This function gives the conflicts of the expected versions of a batch with the rows of now. */
+  /** This function gives the conflicts of the expected versions of a batch with the current rows. */
   const conflictsOf = async (batch: readonly StoreWrite[]): Promise<VersionConflict[]> => {
     const conflicts: VersionConflict[] = [];
     for (const write of batch) {
