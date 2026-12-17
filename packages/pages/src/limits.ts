@@ -6,7 +6,6 @@
  * - Each step of a binding has a time budget. A step with no budget gets `stepBudgetMs`. A budget above
  *   `maxStepBudgetMs` is a problem. A step that runs longer than its budget gives a problem, not rows.
  * - The read of the source has the time budget `readBudgetMs`.
- * - Each call of the store of the pages has the time budget `storeBudgetMs`.
  */
 
 /** The limits of a draw. The host gives them. Each absent field gets its value from `DEFAULT_DRAW_LIMITS`. */
@@ -21,8 +20,6 @@ export interface DrawLimits {
   readonly maxStepBudgetMs: number;
   /** The time budget of the read of the source of a binding, in milliseconds. */
   readonly readBudgetMs: number;
-  /** The time budget of each call of the store of the pages, in milliseconds. */
-  readonly storeBudgetMs: number;
 }
 
 /** The default limits of a draw. */
@@ -32,7 +29,6 @@ export const DEFAULT_DRAW_LIMITS: DrawLimits = Object.freeze({
   stepBudgetMs: 250,
   maxStepBudgetMs: 2_000,
   readBudgetMs: 5_000,
-  storeBudgetMs: 5_000,
 });
 
 /**

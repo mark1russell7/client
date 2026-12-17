@@ -46,13 +46,15 @@ import { drawLimits, type DrawLimits } from "./limits.js";
 import { actionView, hasHiddenArguments, type JsonValue } from "./page-actions.js";
 import { pageRights, type PageRights } from "./page-rights.js";
 import { bindingRequest, PROCEDURE_SOURCE, readOpenSource, requestRefusal, type PageCache, type PageSource, type SourceHost } from "./page-sources.js";
-import { guardedStore, storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
+import { guardedStore, storeBudget, storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
 import { recordCallFailure } from "./telemetry.js";
 
 /** The settings of the pages of a host. */
 export interface PagesStoreOptions {
   /** The store of the pages. */
   readonly store: PageStore;
+  /** The time budget of each call of the store, in milliseconds. The default is 5000. */
+  readonly storeBudgetMs?: number;
   /** The model of the workspaces, or a function that gives it for each call. It decides each right. */
   readonly workspaces: WorkspaceModel | (() => WorkspaceModel | Promise<WorkspaceModel>);
   /** The subject of the principal of a call. The default is `subjectOf` of `@procedures/access`. */
@@ -215,7 +217,7 @@ interface OpenPage {
 /** This function gives the page with the rights of the caller, or `undefined` when the caller gets no page. */
 async function openPage(host: PagesHost, id: string, ctx: ProcedureContext): Promise<OpenPage | undefined> {
   if (host.pages === undefined) return undefined;
-  const options = { ...host.pages, store: guardedStore(host.pages.store, limitsOf(host).storeBudgetMs) };
+  const options = { ...host.pages, store: guardedStore(host.pages.store, storeBudget(host.pages.storeBudgetMs)) };
   const shapes = shapesOf(host);
   const page = await storedPage(options.store, id, shapes);
   if (page === undefined) return undefined;

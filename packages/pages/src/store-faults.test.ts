@@ -47,7 +47,7 @@ async function hostWith(plan: FaultPlan, budgetMs = BUDGET_MS) {
   const store: MemoryStore = memoryStore(pageOf("garden", "garden", GARDEN));
   const faulty = faultyStore(store, plan);
   const registry = createRegistry(
-    createPagesModule({ catalog: PAGE_CATALOG, limits: { storeBudgetMs: budgetMs }, pages: { store: faulty, workspaces: MODEL, subjectOf: () => ({ user: "ana" }), sources: { procedure: rowSource } } }),
+    createPagesModule({ catalog: PAGE_CATALOG, pages: { store: faulty, storeBudgetMs: budgetMs, workspaces: MODEL, subjectOf: () => ({ user: "ana" }), sources: { procedure: rowSource } } }),
     defineModule("rows", rowProcedures({ count: 1, calls: [] })),
   );
   const server = new ProcedureServer({ registry });
@@ -169,5 +169,12 @@ describe("the faults of the store of the pages", () => {
       }),
       { seed, numRuns: 40 },
     );
+  });
+});
+
+describe("the time budget of the store", () => {
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])("refuses the budget %s at the start of the host", (storeBudgetMs) => {
+    const pages = { store: memoryStore(pageOf("garden", "garden", GARDEN)), workspaces: MODEL, storeBudgetMs };
+    expect(() => createPagesModule({ catalog: PAGE_CATALOG, pages })).toThrow(RangeError);
   });
 });

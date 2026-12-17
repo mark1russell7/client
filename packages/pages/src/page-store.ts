@@ -63,6 +63,15 @@ export class PageStoreError extends Error {
 /** A function of the store of the pages. */
 export type PageStoreOperation = keyof PageStore;
 
+/** The default time budget of each call of the store, in milliseconds. */
+const STORE_BUDGET_MS = 5_000;
+
+/** This function gives the time budget of each call of the store. A budget that is not a positive finite number is an error. */
+export function storeBudget(given: number = STORE_BUDGET_MS): number {
+  if (!Number.isFinite(given) || given <= 0) throw new RangeError(`The time budget storeBudgetMs must be a positive finite number, found ${String(given)}`);
+  return given;
+}
+
 /** The words of a failed call of the store, for each code. */
 const CALL_WORDS = { STORE_TIMEOUT: "gave no answer in its time budget", STORE_FAILED: "failed" } as const;
 
@@ -76,7 +85,7 @@ const CALL_WORDS = { STORE_TIMEOUT: "gave no answer in its time budget", STORE_F
 export class PageStoreCallError extends Error {
   override readonly name = "PageStoreCallError";
   /** The code: `STORE_TIMEOUT` after the time budget, and `STORE_FAILED` for an error of the store. */
-  readonly code: keyof typeof CALL_WORDS;
+  readonly code: "STORE_TIMEOUT" | "STORE_FAILED";
   /** The function of the store. */
   readonly operation: PageStoreOperation;
   /** True when the caller can do the same call again. */

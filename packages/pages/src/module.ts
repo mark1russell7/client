@@ -42,6 +42,7 @@ import type { Shape } from "@mark1russell7/splay/shapes";
 import { drawBlock, rowCount, type DrawHost, type DrawResult } from "./draw.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
 import { hasHiddenArguments } from "./page-actions.js";
+import { storeBudget } from "./page-store.js";
 import { changePageAs, drawPageAs, readPageAs, type PageRefusal, type PagesChangeInput, type PagesDrawInput, type PagesHost, type PagesReadInput, type PagesStoreOptions } from "./pages.js";
 import { observed, type CallReport } from "./telemetry.js";
 import {
@@ -154,11 +155,13 @@ function catalogOf(value: unknown, shapes: readonly Shape[] | undefined): Catalo
 
 /**
  * This function gives the five procedures of the catalog and the three of the pages with the settings of the host. It
- * checks the catalog and the limits first, so a bad catalog fails at the start of the host, not at a call.
+ * checks the catalog, the limits and the time budget of the store first. Thus a bad one fails at the start of the host,
+ * not at a call.
  */
 export function createPagesProcedures(options: PagesHostOptions = {}): AnyProcedure[] {
   const catalog = catalogOf(options.catalog, options.shapes);
   const limits = drawLimits(options.limits);
+  storeBudget(options.pages?.storeBudgetMs);
   const shapes = options.shapes;
   const host: DrawHost = {
     catalog,
