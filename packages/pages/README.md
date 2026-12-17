@@ -94,7 +94,7 @@ The server half of a draw reads data as the caller. Each read has a bound:
 | `maxStepRows` | 10000 | The row limit of each step of a binding is this count or less. |
 | `stepBudgetMs` | 250 | A step with no time budget gets this budget. |
 | `maxStepBudgetMs` | 2000 | The time budget of each step is this count of milliseconds or less. |
-| `readBudgetMs` | 5000 | The read of the source ends within this count of milliseconds. |
+| `readBudgetMs` | 5000 | The read of the source ends within this count of milliseconds. For a page, this includes the cache. |
 
 - The step runner gets each step with its time budget, so it can stop the program in time.
 - A step that runs longer than its budget gives a problem and no rows.
@@ -108,4 +108,5 @@ The server half of a draw reads data as the caller. Each read has a bound:
 - Each call gives a point of the histogram `procedures.pages.duration`. The count gives the rate, and `error.type` gives the errors.
 - Each read of a source of a page gives a child span `pages.source`, with the kind of the source and the state of the cache.
 - A failure gives a log record with the trace context. A failed source and a `BAD_OUTPUT` give one too.
+- A host that cannot tell the workspaces of a source gives a log record too, and the source stays refused.
 - No span, point or record holds props, rows, arguments or words.

@@ -16,7 +16,7 @@ import { callRefusal, type ProcedureLookup } from "@mark1russell7/render-page";
 import { resolveArgs, type Binding, type SourceRequest } from "@mark1russell7/splay/bind";
 import { withinBudget } from "./draw.js";
 import { sourceRefusal, type PageRights } from "./page-rights.js";
-import { observedSource } from "./telemetry.js";
+import { observedSource, recordQuestionFailure } from "./telemetry.js";
 
 /** The kind of a source that is a procedure. The actions of a page start their calls through it too. */
 export const PROCEDURE_SOURCE = "procedure";
@@ -91,7 +91,9 @@ export async function requestRefusal(request: SourceRequest, host: SourceHost): 
   let workspaces: readonly string[];
   try {
     workspaces = await withinBudget(() => source.workspaces(request), host.budgetMs, "The question for the workspaces of a source");
-  } catch {
+  } catch (error) {
+    // The message of the error can hold private data, so the log record has only its type
+    recordQuestionFailure(request.kind, error);
     return "the host cannot tell the workspace of this source";
   }
   return sourceRefusal(host.rights, workspaces);
@@ -108,14 +110,14 @@ export async function bindingRequest(binding: Binding, state: Fields, host: Sour
 
 /**
  * This function reads the source of a request that the rules opened, from the cache or from the source. Call
- * `requestRefusal` first. It gives one span for each read.
+ * `requestRefusal` first. It gives one span for each read. The time budget includes the cache, so a cache with no answer
+ * gives a failed read.
  */
 export function readOpenSource(request: SourceRequest, host: SourceHost): Promise<unknown> {
   const source = host.sources[request.kind]!;
   const { workspaces } = host.rights;
-  const inTime = (read: () => unknown): Promise<unknown> => withinBudget(read, host.budgetMs, "The read of a source");
-  return observedSource(request.kind, async (cacheState) => {
-    if (source.cached !== true) return inTime(() => source.read(request, { workspaces, call: host.call }));
+  const read = async (cacheState: (state: "hit" | "miss") => void): Promise<unknown> => {
+    if (source.cached !== true) return source.read(request, { workspaces, call: host.call });
     const key = sourceCacheKey(workspaces, request);
     const kept = await host.cache?.get(key);
     if (kept !== undefined) {
@@ -123,8 +125,9 @@ export function readOpenSource(request: SourceRequest, host: SourceHost): Promis
       return kept.output;
     }
     if (host.cache !== undefined) cacheState("miss");
-    const output = await inTime(() => source.read(request, { workspaces }));
+    const output = await source.read(request, { workspaces });
     await host.cache?.set(key, { output });
     return output;
-  });
+  };
+  return observedSource(request.kind, (cacheState) => withinBudget(() => read(cacheState), host.budgetMs, "The read of a source"));
 }

@@ -187,6 +187,35 @@ describe("the telemetry of the pages", () => {
     expect(await capture.logRecords()).toEqual([]);
   });
 
+  it("gives the status ERROR, a duration point and a log record with the trace link when the store fails, for each procedure", async () => {
+    const broken = { ...memoryStore(page), page: () => Promise.reject(new TypeError("no connection")) };
+    const host = testHost({ pages: { store: broken } });
+    for (const key of Object.keys(SAMPLES).filter((name) => name.startsWith("pages."))) {
+      await expect(host.call(key, SAMPLES[key], "ana")).rejects.toThrow("no connection");
+      const [span] = await pageSpans();
+      expect([span?.name, span?.status.code, span?.attributes[PAGES_ATTRIBUTES.errorType]]).toEqual([key, SpanStatusCode.ERROR, "TypeError"]);
+      const counts = await durationCounts();
+      expect(counts.get(keyOf({ [PAGES_ATTRIBUTES.method]: key, [PAGES_ATTRIBUTES.errorType]: "TypeError", [PAGES_ATTRIBUTES.outcome]: "error" })), `the error points of ${key}`).toBe(1);
+      const records = await capture.logRecords();
+      expect(records.map((record) => [record.eventName, record.attributes[PAGES_ATTRIBUTES.method], record.spanContext?.spanId])).toEqual([[PAGES_FAILURE_EVENT, key, span?.spanContext().spanId]]);
+      await capture.reset();
+    }
+  });
+
+  it("gives a log record with the trace link when the host cannot tell the workspaces of a source, with no value", async () => {
+    const host = testHost({ store: memoryStore(page), pages: { sources: { memory: { workspaces: () => Promise.reject(new TypeError(SECRET)), read: () => ({ rows: [] }) } } } });
+    for (const key of ["pages.read", "pages.draw"]) {
+      expect(await host.call(key, { id: "garden" }, "ana")).toMatchObject({ ok: true });
+      const [span] = await pageSpans();
+      const records = await capture.logRecords();
+      expect(records.map((record) => [record.eventName, record.attributes, record.spanContext?.spanId])).toEqual([
+        [PAGES_FAILURE_EVENT, { [PAGES_ATTRIBUTES.sourceKind]: "memory", [PAGES_ATTRIBUTES.errorType]: "TypeError" }, span?.spanContext().spanId],
+      ]);
+      expect(JSON.stringify(records.map((record) => record.body))).not.toContain(SECRET);
+      await capture.reset();
+    }
+  });
+
   it("gives a log record with the trace link for a failed source and for a refused output, with no value", async () => {
     const failing = testHost({ pages: { sources: { procedure: { workspaces: () => ["garden"], read: () => Promise.reject(new TypeError(SECRET)) } } } });
     await failing.call("pages.draw", { id: "garden" }, "ana");

@@ -9,6 +9,7 @@
  *   value `problems`.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - Each read of a source of a page is a child span `pages.source`. A failed read gives a log record too.
+ * - A failed question for the workspaces of a source is a log record in the context of the call.
  * - No span, point or record holds props, rows or the text of a binding. They can hold private data.
  * - With no SDK, the API does nothing.
  */
@@ -147,6 +148,12 @@ export async function observedSource<T>(kind: string, run: (cache: (state: "hit"
       span.end();
     }
   });
+}
+
+/** This function records the failure of the question for the workspaces of a source. The record has no message of the error. */
+export function recordQuestionFailure(kind: string, error: unknown): void {
+  const errorType = errorTypeOf(error);
+  failureRecord(`The question for the workspaces of a source of a page failed: ${errorType}`, { [PAGES_ATTRIBUTES.sourceKind]: kind, [PAGES_ATTRIBUTES.errorType]: errorType });
 }
 
 /** This function records the failure of a call of a page whose output is refused. The record has no value of the output. */

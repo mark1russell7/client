@@ -254,6 +254,24 @@ describe("pages.draw", () => {
     expect(drawn.failures).toEqual([expect.objectContaining({ binding: "slow", code: "SOURCE" })]);
   });
 
+  it("holds the time budget when the cache gives no answer, for a binding and for an action", async () => {
+    const never = () => new Promise<undefined>(() => undefined);
+    const value: PageValue = { ...GARDEN, layout: { column: [{ block: "own" }, { block: "pick" }] }, blocks: { own: GARDEN.blocks["own"]!, pick: GARDEN.blocks["pick"]! }, bindings: { own: rowsOf("garden") }, actions: [GARDEN.actions[0]!] };
+    for (const cache of [{ get: never, set: () => undefined }, { get: () => undefined, set: never }]) {
+      const host = testHost({
+        store: memoryStore(pageOf("garden", "garden", value)),
+        host: { limits: { readBudgetMs: 30 } },
+        pages: { cache, sources: { procedure: { workspaces: () => ["garden"], cached: true, read: () => 3 } } },
+      });
+      const drawn = await draw(host, { action: count });
+      expect(drawn.state.count).toBe(0);
+      expect(drawn.failures).toEqual([
+        { action: "count", code: "SOURCE", problems: [{ pointer: "/actions/0/command/call", words: "the call failed" }] },
+        { binding: "own", code: "SOURCE", problems: [{ pointer: "/bindings/own/source", words: "the read of the source failed" }] },
+      ]);
+    }
+  });
+
   it("gives the part missing with a table for rows that a component does not draw", async () => {
     const value: PageValue = {
       ...GARDEN,
