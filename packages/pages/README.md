@@ -64,11 +64,15 @@ createPagesModule({
 A read through a page is the intersection of the rights of the caller and the rights of the workspace of the page.
 
 - A caller that cannot read the workspace of a page gets `NOT_FOUND`, as for an absent page.
-- `pages.read` removes each binding and each action whose source the rule refuses. The list `withheld` has the reason.
+- `pages.read` removes each binding whose source the rule refuses. The list `withheld` has the reason.
+- An action whose fixed arguments name a workspace that the reader cannot read keeps its place, but its arguments are hidden.
+- An action whose procedure is not a read procedure of a page is removed, as a binding is.
 - `pages.draw` gives the part `missing` with the reason, and no rows.
 - The rule runs on the value of each argument. A source that names no workspace is refused.
 - The kind `procedure` starts only a read procedure with the metadata `page: true`. Its effects have an empty list `writes`.
-- An action whose input needs the event has no request before its start. It stays in the page, and the rule runs at its start.
+- An action whose input needs the event has no full request before its start. Thus `pages.read` asks the source with only the fixed arguments, and the rule runs again at the start.
+
+The hidden arguments are the marker `HIDDEN_ARGUMENTS`: the literal `{ "$hidden": true }` in the place of the input of the call. The function `hasHiddenArguments` finds it, so a viewer can show the action as not available. The entry in `withheld` has the reason. When the host cannot tell the workspaces of an action, the arguments are hidden too.
 
 A source with `cached: true` uses the cache of the host. The key holds the class of rights: the workspaces that the caller and the page read. Such a source gets only that class, and not the caller. The rule also runs before a hit of the cache.
 
@@ -79,6 +83,20 @@ A source with `cached: true` uses the cache of the host. The key holds the class
 - `changes` saves a new version. With `propose`, the changes become a proposal and the page stays the same.
 - `decide` keeps the named changes of a proposal and drops the others.
 - No procedure makes or removes a page, and no change sets its workspace.
+- A change that writes the marker of the hidden arguments gives `INVALID`. Thus a reader with hidden arguments cannot save them over the real ones.
+
+### The errors of the store
+
+Each call of the store has a time budget: the field `storeBudgetMs` of `pages`, with a default of 5000 milliseconds. A failed call gives the caller one of two errors:
+
+| Code | Cause |
+| --- | --- |
+| `STORE_TIMEOUT` | The store gave no answer in its time budget. |
+| `STORE_FAILED` | The store gave an error, for example after a cut of its connection. |
+
+- The message names the function of the store, and the field `retryable` tells if the same call is safe to do again.
+- A failed `commit` is not retryable, because the store can have the new version. Read the page again before the next change.
+- The caller does not get the words of the store error. They are in the field `cause`, on the host only.
 
 ### The output of an action
 
@@ -107,6 +125,14 @@ The server half of a draw reads data as the caller. Each read has a bound:
 - Each call gives a span with the name of the procedure, for example `components.draw`.
 - Each call gives a point of the histogram `procedures.pages.duration`. The count gives the rate, and `error.type` gives the errors.
 - Each read of a source of a page gives a child span `pages.source`, with the kind of the source and the state of the cache.
+- Each call of the store gives a child span `pages.store` and a point of the histogram `procedures.pages.store.duration`. The attribute `procedures.pages.store.operation` names the call.
+- The span of `pages.read` has the count of the actions with hidden arguments in `procedures.pages.hidden_arguments`.
 - A failure gives a log record with the trace context. A failed source and a `BAD_OUTPUT` give one too.
 - A host that cannot tell the workspaces of a source gives a log record too, and the source stays refused.
 - No span, point or record holds props, rows, arguments or words.
+
+## The gates
+
+- **Speed:** `bench/page-gate.ts` reads the time of `pages.read` and `pages.draw` on a seeded page of 5 and of 50 blocks. A call grows less than 10 times, and its median at 50 blocks is 5 ms or less. The runs are in CI only.
+- **Faults:** `src/store-faults.test.ts` applies the fault plans of `rigor-chaos` to the store: a delay, a stall, a cut and a reset.
+- **Mutation:** the entry `pages` of `mutation.json` is a selection of the mutation lane.

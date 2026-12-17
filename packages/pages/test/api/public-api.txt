@@ -36,6 +36,7 @@ type DrawHost: dist/draw.d.ts#DrawHost
 DrawLimits: dist/limits.d.ts#DrawLimits
 type DrawPlan: dist/draw.d.ts#DrawPlan
 type DrawResult: dist/draw.d.ts#DrawResult
+HIDDEN_ARGUMENTS: dist/page-actions.d.ts#HIDDEN_ARGUMENTS
 PAGES_ATTRIBUTES: dist/telemetry.d.ts#PAGES_ATTRIBUTES
 PAGES_DURATION: dist/telemetry.d.ts#PAGES_DURATION
 PAGES_DURATION_BUCKETS: dist/telemetry.d.ts#PAGES_DURATION_BUCKETS
@@ -43,6 +44,8 @@ PAGES_FAILURE_EVENT: dist/telemetry.d.ts#PAGES_FAILURE_EVENT
 PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
 PAGES_SCOPE: dist/telemetry.d.ts#PAGES_SCOPE
 PAGES_SOURCE_SPAN: dist/telemetry.d.ts#PAGES_SOURCE_SPAN
+PAGES_STORE_DURATION: dist/telemetry.d.ts#PAGES_STORE_DURATION
+PAGES_STORE_SPAN: dist/telemetry.d.ts#PAGES_STORE_SPAN
 PROCEDURE_SOURCE: dist/page-sources.d.ts#PROCEDURE_SOURCE
 type PageCache: dist/page-sources.d.ts#PageCache
 type PageProposal: dist/page-store.d.ts#PageProposal
@@ -51,7 +54,9 @@ type PageRefusalCode: dist/pages.d.ts#PageRefusalCode
 type PageRights: dist/page-rights.d.ts#PageRights
 type PageSource: dist/page-sources.d.ts#PageSource
 type PageStore: dist/page-store.d.ts#PageStore
+PageStoreCallError: dist/page-store.d.ts#PageStoreCallError
 PageStoreError: dist/page-store.d.ts#PageStoreError
+type PageStoreOperation: dist/page-store.d.ts#PageStoreOperation
 type PageVersion: dist/page-store.d.ts#PageVersion
 type PageWrite: dist/page-store.d.ts#PageWrite
 type PagesChangeInput: dist/pages.d.ts#PagesChangeInput
@@ -79,6 +84,7 @@ createPagesProcedures: dist/module.d.ts#createPagesProcedures
 cutRows: dist/draw.d.ts#cutRows
 drawBlock: dist/draw.d.ts#drawBlock
 drawLimits: dist/limits.d.ts#drawLimits
+hasHiddenArguments: dist/page-actions.d.ts#hasHiddenArguments
 pageRights: dist/page-rights.d.ts#pageRights
 pagesModule: dist/module.d.ts#pagesModule
 procedureSource: dist/page-sources.d.ts#procedureSource
@@ -242,11 +248,23 @@ export declare const pagesModule: ProcedureModule;
 ### dist/module.d.ts#registerPagesProcedures
 export declare function registerPagesProcedures(registry?: ProcedureRegistry): void;
 
+### dist/page-actions.d.ts#HIDDEN_ARGUMENTS
+export declare const HIDDEN_ARGUMENTS: {
+    readonly type: "lit";
+    readonly value: {
+        readonly $hidden: true;
+    };
+};
+
+### dist/page-actions.d.ts#hasHiddenArguments
+export declare function hasHiddenArguments(action: unknown): boolean;
+
 ### dist/page-rights.d.ts#PageRights
 export interface PageRights {
     readonly read: boolean;
     readonly write: boolean;
     readonly workspaces: readonly string[];
+    readonly hidden: readonly string[];
 }
 
 ### dist/page-rights.d.ts#pageRights
@@ -311,11 +329,23 @@ export interface PageStore {
     readonly commit: (write: PageWrite) => boolean | Promise<boolean>;
 }
 
+### dist/page-store.d.ts#PageStoreCallError
+export declare class PageStoreCallError extends Error {
+    readonly name = "PageStoreCallError";
+    readonly code: "STORE_TIMEOUT" | "STORE_FAILED";
+    readonly operation: PageStoreOperation;
+    readonly retryable: boolean;
+    constructor(operation: PageStoreOperation, cause: unknown);
+}
+
 ### dist/page-store.d.ts#PageStoreError
 export declare class PageStoreError extends Error {
     readonly name = "PageStoreError";
     readonly code = "BAD_STORE";
 }
+
+### dist/page-store.d.ts#PageStoreOperation
+export type PageStoreOperation = keyof PageStore;
 
 ### dist/page-store.d.ts#PageVersion
 export type PageVersion = VersionDoc<PageChange, "page">;
@@ -418,6 +448,7 @@ export type PagesReadOutput = {
 ### dist/pages.d.ts#PagesStoreOptions
 export interface PagesStoreOptions {
     readonly store: PageStore;
+    readonly storeBudgetMs?: number;
     readonly workspaces: WorkspaceModel | (() => WorkspaceModel | Promise<WorkspaceModel>);
     readonly subjectOf?: (principal: ProcedureContext["principal"]) => AccessSubject;
     readonly sources?: Readonly<Record<string, PageSource>>;
@@ -449,6 +480,7 @@ export declare const PAGES_ATTRIBUTES: {
     readonly outcome: "procedures.pages.outcome";
     readonly sourceKind: "procedures.pages.source.kind";
     readonly sourceCache: "procedures.pages.source.cache";
+    readonly storeOperation: "procedures.pages.store.operation";
 };
 
 ### dist/telemetry.d.ts#PAGES_DURATION
@@ -465,6 +497,12 @@ export declare const PAGES_SCOPE = "@procedures/pages";
 
 ### dist/telemetry.d.ts#PAGES_SOURCE_SPAN
 export declare const PAGES_SOURCE_SPAN = "pages.source";
+
+### dist/telemetry.d.ts#PAGES_STORE_DURATION
+export declare const PAGES_STORE_DURATION = "procedures.pages.store.duration";
+
+### dist/telemetry.d.ts#PAGES_STORE_SPAN
+export declare const PAGES_STORE_SPAN = "pages.store";
 
 ### dist/telemetry.d.ts#PagesOutcome
 export type PagesOutcome = "ok" | "problems" | "error";
