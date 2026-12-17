@@ -1,10 +1,11 @@
 /**
- * The schemas of the procedure `datastore.catalog.check`. The input schema checks the form of each record, and the
- * checks C1 to C9 then compare the records.
+ * The schemas of the procedures `datastore.*`. The input schema of `datastore.catalog.check` checks the form of each
+ * record, and the checks C1 to C9 then compare the records.
  */
 
 import * as z from "zod";
 import { CATALOG_RULES, type CatalogCheck, type CatalogRule } from "./catalog/check.js";
+import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityList } from "./contract/capabilities.js";
 import { CARDINALITIES, DELETE_RULES, ID_PATTERNS, SIDES, TABLE_KINDS, type Catalog } from "./catalog/records.js";
 
 /** The input of `datastore.catalog.check`. */
@@ -93,3 +94,34 @@ export const CatalogCheckOutputSchema: z.ZodType<CatalogCheck> = z.object({
     }),
   ),
 });
+
+/** The input of `datastore.capabilities`. */
+export interface CapabilitiesInput {
+  /** The id of a store of the host. */
+  readonly store: string;
+}
+
+/** The output of `datastore.capabilities`: the kind of the store and its list, or `NOT_FOUND`. */
+export type CapabilitiesOutput = { readonly ok: true; readonly system: string; readonly capabilities: CapabilityList } | { readonly ok: false; readonly code: "NOT_FOUND" };
+
+/** The input schema of `datastore.capabilities`. */
+export const CapabilitiesInputSchema: z.ZodType<CapabilitiesInput> = z.strictObject({
+  store: name("The id of a store of the host"),
+});
+
+const CapabilityLineSchema = z.object({
+  level: z.enum(LEVELS).describe("Who does the work: the store, the core of the datastore, or no program"),
+  how: z.string().describe("The words for a person: how it is done, or the reason why no program does it"),
+  evidence: z.enum(EVIDENCE).describe("A contract test on this adapter, or only the documents of the product"),
+  needs: z.string().optional().describe("The setting that the store needs for this level"),
+});
+
+/** The output schema of `datastore.capabilities`. */
+export const CapabilitiesOutputSchema: z.ZodType<CapabilitiesOutput> = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    system: z.string().describe("The kind of the store, for example sqlite"),
+    capabilities: z.record(z.enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]]), CapabilityLineSchema).describe("One line for each capability"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller") }),
+]) as unknown as z.ZodType<CapabilitiesOutput>;

@@ -1,6 +1,7 @@
 /**
- * The tests of the procedure `datastore.catalog.check`: its answer is the answer of `checkCatalog`, its input schema
- * checks the form of the records, and its description is a JSON document.
+ * The tests of the procedures `datastore.*`. The answer of `datastore.catalog.check` is the answer of `checkCatalog`,
+ * its input schema checks the form of the records, and its description is a JSON document. `datastore.capabilities`
+ * gives the list of a store of the host.
  */
 
 import { seedOf } from "@mark1russell7/rigor-generators";
@@ -9,7 +10,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BREAKS, catalogs, fullCatalogs } from "../test/arbitraries.js";
 import { CATALOG_OF_CATALOG, checkCatalog, type Catalog } from "./catalog/index.js";
+import { openDatastore } from "./contract/index.js";
 import * as root from "./index.js";
+import { MEMORY_CAPABILITIES, memoryAdapter } from "./memory/index.js";
 
 const PATH = ["datastore", "catalog", "check"];
 const registry = createRegistry(root.datastoreModule);
@@ -45,11 +48,47 @@ describe("datastore.catalog.check", () => {
   });
 
   it("has a description with the JSON Schema of its input, and it is pure", () => {
-    const own = describeRegistry(registry).procedures.filter(({ path }) => path[0] === "datastore");
-    expect(own.map(({ path }) => path)).toEqual([PATH]);
+    const own = describeRegistry(registry).procedures.filter(({ path }) => path.join(".") === PATH.join("."));
     expect(own[0]?.effects).toMatchObject(PURE_EFFECTS);
     const text = JSON.stringify(own[0]);
     for (const word of ["datastore", "cardinality", "onDelete", "^tbl-[a-z0-9]{10}$"]) expect(text).toContain(word);
+  });
+});
+
+describe("datastore.capabilities", () => {
+  const store = openDatastore({ catalog: CATALOG_OF_CATALOG, adapter: memoryAdapter() });
+  const seen: unknown[] = [];
+  const host = createRegistry(
+    root.createDatastoreModule({
+      storeOf: async (id, context) => {
+        seen.push(context.metadata);
+        return id === "garden" ? store : undefined;
+      },
+    }),
+  );
+  const ask = async (input: unknown, from = host): Promise<unknown> => outputValue(await invokePath(["datastore", "capabilities"], input, { registry: from }));
+
+  it("gives the list of the store as JSON", async () => {
+    const answer = await ask({ store: "garden" });
+    expect(answer).toEqual({ ok: true, system: "memory", capabilities: MEMORY_CAPABILITIES });
+    expect(JSON.parse(JSON.stringify(answer))).toEqual(answer);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("gives NOT_FOUND for a store that the host does not give, and for a host with no stores", async () => {
+    expect(await ask({ store: "other" })).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await ask({ store: "garden" }, registry)).toEqual({ ok: false, code: "NOT_FOUND" });
+  });
+
+  it("refuses an input with no store", async () => {
+    await expect(ask({})).rejects.toBeDefined();
+    await expect(ask({ store: "" })).rejects.toBeDefined();
+  });
+
+  it("has the two procedures of the module in a description, and writes nothing", () => {
+    const own = describeRegistry(host).procedures.filter(({ path }) => path[0] === "datastore");
+    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.check"]);
+    expect(own.find(({ path }) => path[1] === "capabilities")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
   });
 });
 

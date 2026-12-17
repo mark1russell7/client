@@ -2,7 +2,14 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/datastore?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/datastore)
 
-The catalog of a datastore as data. The catalog tells which tables, columns and links a store has. This package has the form of its records and the checks of its rules. It has no store.
+A datastore as data: its catalog, and the contract of a store. The catalog tells which tables, columns and links a store has. The contract tells what a store can do, and one set of tests proves it for each store.
+
+| Entry | What it has |
+| --- | --- |
+| `./catalog` | The records of a catalog and the checks of its rules. |
+| `./contract` | The capability list, the interface of an adapter, and `openDatastore`. |
+| `./memory` | An adapter that keeps its rows in memory. |
+| `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 
 ## Install
 
@@ -10,7 +17,7 @@ The catalog of a datastore as data. The catalog tells which tables, columns and 
 pnpm add @procedures/datastore @procedures/client
 ```
 
-A host registers the procedure with `createRegistry(datastoreModule)`, or with `import "@procedures/datastore/register"` for the global registry. The package root and `./module` register nothing.
+A host registers the procedures with `createRegistry(createDatastoreModule({ storeOf }))`. `datastoreModule` is the module with no store, and `import "@procedures/datastore/register"` puts it in the global registry. The package root and `./module` register nothing.
 
 ## The records
 
@@ -60,16 +67,76 @@ checkCatalog(catalog).problems[0];
 
 `CATALOG_OF_CATALOG` describes the three collections in the form of each other catalog: the tables `catalog-tables`, `catalog-columns` and `catalog-links`. It passes the same checks. `catalogRows` gives the records of a catalog as rows of these tables.
 
-## The procedure
+## The capability list
+
+Each adapter gives a capability list: one line for each of the 17 capabilities. A line has a level, the words of how, and the evidence.
+
+- `store`: the store does the work.
+- `core`: the core of this package does the work, on 10,000 rows at most.
+- `none`: no program does it. The datastore refuses a call that needs it, with the reason.
+
+| Group | Capabilities |
+| --- | --- |
+| Read | `filter`, `totals`, `link`, `full-join`, `sets`, `path`, `nested`, `search` |
+| Write | `commit`, `version`, `values`, `unique`, `keys` |
+| Live | `feed`, `kept` |
+| Speed | `index`, `explain` |
+
+The core can do `filter`, `totals`, `link`, `values`, `unique` and `keys`. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
+
+## Open a store
+
+```ts
+import { openDatastore } from "@procedures/datastore/contract";
+import { memoryAdapter } from "@procedures/datastore/memory";
+
+const store = openDatastore({ catalog, adapter: memoryAdapter() });
+
+await store.collection("plants").set("p1", { id: "p1", values: { name: "Fern" } });
+await store.query({ format: "query/1", from: { table: "plants" }, order: [{ column: "plants.name" }] });
+```
+
+- `collection` gives a `CollectionStorage` of `@procedures/collections` for a table. A row has its cells by stored name, so a rename changes no row.
+- `write` writes rows of many tables in one commit, and follows the delete rule of each link.
+- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+- `change` changes the catalog. The option `changes` gives the language of the changes.
+
+A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
+
+## Test an adapter
+
+```ts
+import { describe, it } from "vitest";
+import { describeAdapterContract } from "@procedures/datastore/testing";
+
+describeAdapterContract("my store", { create: (catalog) => myAdapter(catalog) }, { describe, it });
+```
+
+The suite has one case for each line of the list, one for a change of the catalog, and the cases of a collection. A line with the level `store` or `core` must do its work. A line with the level `none` must give a refusal. A false line fails the case of its line. The datastore has no call yet for eight capabilities, for example `search` and `index`. Their level must be `none`.
+
+## The procedures
 
 | Procedure | Input | What it does |
 | --- | --- | --- |
 | `datastore.catalog.check` | `{ catalog }` | It gives `{ ok, problems }`. Each problem has its rule, its record, its path and a message. |
+| `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
 
 ## Telemetry
 
-Each call has a span with the name of the procedure, in the scope `@procedures/datastore`. The histogram `procedures.datastore.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
+Each call of a procedure has a span with the name of the procedure, in the scope `@procedures/datastore`. The histogram `procedures.datastore.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
 
-The attribute `procedures.datastore.outcome` is `ok`, `problems` or `error`. The span also has the count of the problems and the rules that the catalog breaks. No span, point or log record holds a name or an id of the catalog.
+Each operation of an open datastore has a span too, for example `datastore.write`. The spans of its calls to the store are inside it.
+
+The name of a span of a call to the store is the operation and the id of the table, for example `getAll tbl-plants0000`. Its attributes are `db.system.name`, `db.operation.name` and `procedures.datastore.table`. A call for more than one table has only the operation in its name. The span does not set `db.collection.name`, because the stored name of a table is the first name that a person gave.
+
+| Metric | What it holds |
+| --- | --- |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query` and `change`. |
+| `db.client.operation.duration` | The duration of each call to the store. |
+| `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
+
+A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
+
+The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. No span, point or log record holds a name that a person gave, the id of a row or a value of a row.
