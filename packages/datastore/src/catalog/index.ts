@@ -8,5 +8,5 @@ export * from "./check.js";
 export * from "./self.js";
 export * from "./readers.js";
 export * from "./change.js";
-export * from "./changes.js";
+export { applyChanges, CHANGE_PROBLEM_CODES, undoChanges, type ChangeProblem, type ChangeProblemCode } from "./changes.js";
 export * from "./algebra.js";

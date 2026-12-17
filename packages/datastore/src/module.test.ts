@@ -8,14 +8,17 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, describeRegistry, invokePath, outputValue, PROCEDURE_REGISTRY, ProcedureRegistry, PURE_EFFECTS } from "@procedures/client";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BREAKS, catalogs, fullCatalogs } from "../test/arbitraries.js";
 import { OPS, steps, walk } from "../test/changes.js";
-import { applyChanges, CATALOG_OF_CATALOG, checkCatalog, undoChanges, type Catalog, type SchemaChange } from "./catalog/index.js";
+import * as checks from "./catalog/check.js";
+import { applyChanges, CATALOG_OF_CATALOG, changeText, checkCatalog, undoChanges, type Catalog, type SchemaChange } from "./catalog/index.js";
 import { openDatastore } from "./contract/index.js";
 import * as root from "./index.js";
 import { MEMORY_CAPABILITIES, memoryAdapter } from "./memory/index.js";
 import { CONTRACT_CATALOG } from "./testing/fixtures.js";
+
+vi.mock("./catalog/check.js", { spy: true });
 
 const PATH = ["datastore", "catalog", "check"];
 const registry = createRegistry(root.datastoreModule);
@@ -65,19 +68,27 @@ describe("datastore.catalog.change", () => {
   it("gives the new catalog, the words and the undo as JSON, for each walk of changes", async () => {
     await fc.assert(
       fc.asyncProperty(fullCatalogs, steps, async (catalog, list) => {
-        const { changes, after } = walk(catalog, list);
+        const { changes, after, catalogs: steps } = walk(catalog, list);
         fc.pre(changes.length > 0);
         const answer = await change(catalog, changes);
         const undo = undoChanges(catalog, changes);
-        expect(answer).toEqual({ ok: true, catalog: after, words: expect.any(Array), undo: undo.tag === "ok" && undo.value });
+        const words = changes.map((one, index) => changeText(one, index === 0 ? catalog : steps[index - 1]!));
+        expect(answer).toEqual({ ok: true, catalog: after, words, undo: undo.tag === "ok" && undo.value });
         expect(JSON.parse(JSON.stringify(answer))).toEqual(answer);
         if (!answer.ok) return;
-        expect(answer.words).toHaveLength(changes.length);
         const back = applyChanges(after, undo.tag === "ok" ? undo.value : []);
         expect(await change(answer.catalog, answer.undo)).toMatchObject({ ok: true, catalog: back.tag === "ok" && back.value });
       }),
       { seed: seedOf("datastore: the change procedure"), numRuns: 40 },
     );
+  });
+
+  it("applies each change one time: the catalog, the words and the undo come from the same pass", async () => {
+    const renames = ["a", "b", "c", "d"].map((name): SchemaChange => ({ op: "rename-table", table: "tbl-people0000", name }));
+    vi.mocked(checks.checkCatalog).mockClear();
+    expect(await change(CONTRACT_CATALOG, renames)).toMatchObject({ ok: true, undo: [{ name: "c" }, { name: "b" }, { name: "a" }, { name: "people" }] });
+    // Each apply of a change checks the catalog after it. The other check is for the first catalog.
+    expect(vi.mocked(checks.checkCatalog)).toHaveBeenCalledTimes(1 + renames.length);
   });
 
   it("gives the problems of a change that does not fit, with its place and its readers", async () => {

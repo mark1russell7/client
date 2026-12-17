@@ -11,9 +11,9 @@
  */
 
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
-import { changeWords } from "@mark1russell7/coeval/versions";
-import { schemaAlgebra } from "./catalog/algebra.js";
-import { undoChanges } from "./catalog/changes.js";
+import { changeText, readCatalog } from "./catalog/algebra.js";
+import type { SchemaChange } from "./catalog/change.js";
+import { applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import { DATASTORE_ATTRIBUTES, observed } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
@@ -52,14 +52,17 @@ const catalogCheckProcedure: AnyProcedure = createProcedure()
 /** The path of `datastore.catalog.change`. */
 const CHANGE_PATH = ["datastore", "catalog", "change"];
 
-/** This function applies typed changes to a catalog, and gives the new catalog with the words and the undo of the changes. */
+/** This function applies typed changes to a catalog. One pass gives the new catalog, and the words and the undo of the changes. */
 function changeCatalog({ catalog, changes }: CatalogChangeInput): CatalogChangeOutput {
-  const algebra = schemaAlgebra(catalog.workspace);
-  const before = algebra.read(catalog);
-  const after = before.tag === "err" ? before : algebra.apply(before.value, changes);
-  if (after.tag === "err") return { ok: false, problems: after.error };
-  const undo = undoChanges(catalog, changes);
-  return undo.tag === "err" ? { ok: false, problems: undo.error } : { ok: true, catalog: after.value, words: changeWords(algebra, catalog, changes), undo: undo.value };
+  const read = readCatalog(catalog.workspace, catalog);
+  if (read.tag === "err") return { ok: false, problems: read.error };
+  const words: string[] = [];
+  const undo: SchemaChange[] = [];
+  const applied = applyEach(read.value, changes, (before, change, after) => {
+    words.push(changeText(change, before));
+    undo.push(undoOne(before, change, after));
+  });
+  return applied.tag === "err" ? { ok: false, problems: applied.error } : { ok: true, catalog: applied.value, words, undo: undo.reverse() };
 }
 
 const catalogChangeProcedure: AnyProcedure = createProcedure()

@@ -313,18 +313,29 @@ function applyOne(catalog: Catalog, change: SchemaChange, index: number): Result
 }
 
 /**
+ * This function applies typed changes in order, and gives each change that fits to `each`, with the catalog before and
+ * after it. Thus one pass over the list can give the catalog, the undo and the words.
+ *
+ * @returns The catalog after the changes, or the problems of the first change that does not fit
+ */
+export function applyEach(catalog: Catalog, changes: readonly SchemaChange[], each: (before: Catalog, change: SchemaChange, after: Catalog) => void): Result<Catalog, readonly ChangeProblem[]> {
+  let doc = catalog;
+  for (const [index, change] of changes.entries()) {
+    const next = applyOne(doc, change, index);
+    if (next.tag === "err") return next;
+    each(doc, change, next.value);
+    doc = next.value;
+  }
+  return ok(doc);
+}
+
+/**
  * This function applies typed changes in order. Each change gives a catalog that follows the rules C1 to C9.
  *
  * @returns The catalog after the changes, or the problems of the first change that does not fit. Then no change applies.
  */
 export function applyChanges(catalog: Catalog, changes: readonly SchemaChange[]): Result<Catalog, readonly ChangeProblem[]> {
-  let doc = catalog;
-  for (const [index, change] of changes.entries()) {
-    const next = applyOne(doc, change, index);
-    if (next.tag === "err") return next;
-    doc = next.value;
-  }
-  return ok(doc);
+  return applyEach(catalog, changes, () => undefined);
 }
 
 /** This function tells if two records have the same fields. The stamps do not count. */
@@ -343,7 +354,7 @@ function undoRecords(before: Catalog, change: ChangeOf<"set-records">, stamp: St
 }
 
 /** This function gives the undo of one change that fits. `after` is the catalog after the change. */
-function undoOne(before: Catalog, change: SchemaChange, after: Catalog, stamp: Stamp | undefined): SchemaChange {
+export function undoOne(before: Catalog, change: SchemaChange, after: Catalog, stamp?: Stamp): SchemaChange {
   const by = stamp === undefined ? {} : { stamp };
   const table = (id: string): TableRecord => before.tables.find((record) => record.id === id)!;
   const column = (id: string): ColumnRecord => before.columns.find((record) => record.id === id)!;
@@ -424,12 +435,6 @@ function undoOne(before: Catalog, change: SchemaChange, after: Catalog, stamp: S
  */
 export function undoChanges(before: Catalog, changes: readonly SchemaChange[], stamp?: Stamp): Result<readonly SchemaChange[], readonly ChangeProblem[]> {
   const undo: SchemaChange[] = [];
-  let doc = before;
-  for (const [index, change] of changes.entries()) {
-    const next = applyOne(doc, change, index);
-    if (next.tag === "err") return next;
-    undo.unshift(undoOne(doc, change, next.value, stamp));
-    doc = next.value;
-  }
-  return ok(undo);
+  const applied = applyEach(before, changes, (doc, change, after) => undo.push(undoOne(doc, change, after, stamp)));
+  return applied.tag === "err" ? applied : ok(undo.reverse());
 }
