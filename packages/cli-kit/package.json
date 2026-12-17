@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/cli-kit",
-  "version": "0.71.5",
+  "version": "0.72.0",
   "description": "The home of command-line arguments: the parse, the help and the command line of an input, from the procedure schemas, and a whole program for any procedure registry.",
   "keywords": [
     "cli",

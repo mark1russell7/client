@@ -1,5 +1,32 @@
 # @procedures/sink
 
+## 0.72.0
+
+### Patch Changes
+
+- 1452934: A route of a sink that is too old gives a plain message with the version that it needs, not a raw `404`.
+  
+  - `SINK_ROUTE_SINCE` gives the first sink version of each query route, from the release tags of the sink. For example, `/api/profiles` and `/api/flame` need `0.4.12`.
+  - On a `404` for a route that came after the first sink version, `readSinkAnswer` throws a `SinkTooOldError`. Its code is `SINK_TOO_OLD` on each face. It has the route, the path, the version that the route needs and the upgrade steps (`SINK_UPGRADE_STEPS`).
+  - A `404` for a route of the first sink version tells that the server is not a sink.
+  - `sinkErrorRecord(error)` gives the error record of `@mark1russell7/otel-ts/error`, with the trace, the procedure and the facts of the sink. `isSinkTooOld(error)` finds the code also in a copy of the error from another face.
+  - `SinkTooOldError` is a subclass of `SinkAnswerError`, and its name stays `SinkAnswerError`. Thus a check of the class or of the name works as before.
+  - Each error of the reader has its `route`.
+  - The package has a new dependency: `@mark1russell7/otel-ts`.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- dd5ca2e: A new procedure: `sink.traceShapeRatchet` reads the route `GET /api/trace-shape/ratchet` of the OTLP sink (otel-sink 0.4.16 and later).
+  
+  - The sink checks the shape of the traces each day. The procedure gives the count of the checks, the time of the newest check, the ratchet of each measure of each service, and the losses.
+  - The reader also takes the silence fields of a newer sink: `silentRuns`, `longestGap` and `quiet`. A verdict of an older sink has no silence fields.
+  - A sink older than 0.4.16 answers `404`, and the procedure throws `SINK_TOO_OLD` with the upgrade steps.
+  - `@procedures/bundle-mcp` keeps `sink.traceShapeRatchet` out of the MCP tools, as `sink.flame`. A separate change can add it to the pins of the tool list.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [52ceba6]
+  - @procedures/client@0.72.0
+  - @procedures/http@0.72.0
+
 ## 0.71.5
 
 ### Patch Changes

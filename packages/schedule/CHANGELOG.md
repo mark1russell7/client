@@ -1,5 +1,14 @@
 # @procedures/schedule
 
+## 0.72.0
+
+### Patch Changes
+
+- Updated dependencies [52ceba6]
+  - @procedures/client@0.72.0
+  - @procedures/store@0.72.0
+  - @procedures/fs@0.72.0
+
 ## 0.71.5
 
 ### Patch Changes
