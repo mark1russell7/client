@@ -1,0 +1,112 @@
+name: Page speed
+
+# The speed gate of pages.read and pages.draw on a seeded page (packages/pages/bench/page-speed.ts).
+# Each sample is a fresh process, and each job has an A/A pair. The gate needs 5 jobs.
+# A dispatch with slow: 20 is the flip test: it makes the page of 50 blocks slower, and the gate must fail.
+
+on:
+  pull_request:
+  schedule:
+    - cron: "50 4 * * *"
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: The factor of the flip test. 1 is a usual run.
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+        with:
+          paths: |
+            packages/pages/**
+            packages/client/src/procedures/**
+            .github/workflows/page-speed.yml
+
+  bench:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: page speed (job ${{ matrix.job }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        job: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@procedures/pages..." build
+      - name: Run the job
+        working-directory: packages/pages
+        env:
+          JOB: ${{ matrix.job }}
+          SLOW: ${{ inputs.slow || '1' }}
+        run: node --import tsx bench/page-run.ts --job "$JOB" --rounds 6 --slow "$SLOW" --out "bench-out/job-$JOB.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-speed-job-${{ matrix.job }}
+          path: packages/pages/bench-out/job-${{ matrix.job }}.json
+          if-no-files-found: error
+
+  gate:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@procedures/pages..." build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: page-speed-job-*
+          merge-multiple: true
+          path: packages/pages/bench-out
+      - name: The growth gate and the budget
+        working-directory: packages/pages
+        run: node --import tsx bench/page-gate.ts --jobs bench-out
+
+  page-speed-ok:
+    name: Page speed OK
+    if: ${{ !cancelled() }}
+    needs: [changes, bench, gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: speed
