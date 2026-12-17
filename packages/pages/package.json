@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/pages",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "description": "The catalog of view components as procedures: list, describe, rank and validate a component, and draw a block as a plan with a row limit and a time budget. Page documents as procedures: read, change and draw a page over a store of the host.",
   "keywords": [
     "components",
