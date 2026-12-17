@@ -242,7 +242,7 @@ export function schemasOfCatalog(catalog: Catalog): SchemasOfCatalog {
 function documentsOf(workspace: string, tables: readonly TableRecord[], columns: readonly ColumnRecord[], links: ReadonlyMap<string, LinkRecord>): SchemaDocument[] {
   const tableNames = new Map(tables.map(({ id, name }) => [id, name]));
   const columnNames = new Map(columns.map(({ id, name }) => [id, name]));
-  const fieldOf = ({ name, type, required, link, result, program }: ColumnRecord): SchemaField => {
+  const schemaFieldOf = ({ name, type, required, link, result, program }: ColumnRecord): SchemaField => {
     const to = type === REF_TYPE ? links.get(link as string) : undefined;
     return {
       name,
@@ -257,7 +257,7 @@ function documentsOf(workspace: string, tables: readonly TableRecord[], columns:
     table: name,
     title,
     workspace,
-    fields: columns.filter(({ table }) => table === id).sort((a, b) => a.order - b.order).map(fieldOf),
+    fields: columns.filter(({ table }) => table === id).sort((a, b) => a.order - b.order).map(schemaFieldOf),
     by: by as string,
     at: at as string,
     ...(changed === undefined ? {} : { changed }),
