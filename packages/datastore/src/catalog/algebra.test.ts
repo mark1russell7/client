@@ -56,6 +56,18 @@ describe("the diff", () => {
     expect(diffCatalogs(CONTRACT_CATALOG, apply(CONTRACT_CATALOG, changes))).toEqual(changes);
   });
 
+  it("gives typed changes for a new record whose stored name is its id, and for a new program", () => {
+    const formula = (value: number): SchemaChange => ({ op: "set-column", column: "col-x000000000", program: { tag: "lit", value } });
+    const old = CONTRACT_CATALOG.columns.find(({ table }) => table === "tbl-people0000")!;
+    const renamed = apply(CONTRACT_CATALOG, [{ op: "rename-column", column: old.id, name: "before" }]);
+    const first = apply(renamed, [{ op: "add-column", id: "col-x000000000", table: old.table, name: old.stored, type: "formula", result: "number", program: { tag: "lit", value: 1 } }]);
+    const added = first.columns.at(-1)!;
+    expect(added.stored).toBe("col-x000000000");
+    expect(diffCatalogs(renamed, first)).toMatchObject([{ op: "add-column", id: added.id, name: old.stored, type: "formula" }]);
+    expect(apply(renamed, diffCatalogs(renamed, first))).toEqual(first);
+    expect(diffCatalogs(first, apply(first, [formula(2)]))).toEqual([formula(2)]);
+  });
+
   it("writes whole records for two names that change places", () => {
     const names = new Map([["tbl-people0000", "tasks"], ["tbl-tasks00000", "people"]]);
     const after = { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => ({ ...table, name: names.get(table.id) ?? table.name })) };
@@ -155,6 +167,15 @@ describe("the words of a change", () => {
       'Restore the column "old" of "persons"',
       'Change the link "notes" from "persons" to "notes": the delete rule refuse',
     ]);
+  });
+
+  it("have the id of a record that the catalog does not have, and the count of whole records", () => {
+    const words = (change: SchemaChange): string => changeText(change, CONTRACT_CATALOG);
+    expect(words({ op: "drop-table", table: "tbl-none000000" })).toBe('Drop the table "tbl-none000000"');
+    expect(words({ op: "drop-column", column: "col-none000000" })).toBe('Drop the column "col-none000000"');
+    expect(words({ op: "drop-link", link: "lnk-none000000" })).toBe('Drop the link "lnk-none000000"');
+    expect(words({ op: "set-records", tables: CONTRACT_CATALOG.tables.slice(0, 1) })).toBe("Write 1 whole record");
+    expect(words({ op: "set-records", columns: CONTRACT_CATALOG.columns.slice(0, 1), links: CONTRACT_CATALOG.links.slice(0, 1) })).toBe("Write 2 whole records");
   });
 
   it("are a text for each change of a random walk, with no id of a record that the catalog has", () => {

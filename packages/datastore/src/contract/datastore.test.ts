@@ -430,6 +430,16 @@ describe("change with the typed changes of a catalog", () => {
     expect(await store.change(undo.tag === "ok" ? undo.value : [])).toMatchObject({ ok: false, rows: [{ capability: "keys", column: OWNER, row: "t1" }, { capability: "keys", column: OWNER, row: "t2" }] });
   });
 
+  it("refuses a link from many to many that comes back with one pair two times", async () => {
+    const { store, base } = await withRows();
+    await store.collection("teams").set("m1", row("m1", { title: "Garden" }));
+    const drop: SchemaChange = { op: "drop-link", link: "lnk-teams00000" };
+    const undo = undoChanges(store.catalog, [drop]);
+    await store.change([drop]);
+    await base.write(["x1", "x2"].map((id) => ({ type: "set", collection: "s-members", id, row: row(id, { left: "p1", right: "m1" }) })));
+    expect(await store.change(undo.tag === "ok" ? undo.value : [])).toMatchObject({ ok: false, problems: ['The table "members": a different row has the same value (2 rows)'], rows: [{ capability: "unique", row: "x1" }, { capability: "unique", row: "x2" }] });
+  });
+
   it("finds a bad link also when a value is bad, and counts no problem of a column that the change does not touch", async () => {
     // The points of t1 are a text in the store, and the change does not touch them.
     const { store } = await withRows({}, [row("t1", { title: "Dig", points: "five", owner: "p1" }), row("t2", { title: "Rest", owner: "nobody" })]);
