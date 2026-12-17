@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@mark1russell7/cue/ts/config/node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "${configDir}/dist/testing/.tsbuildinfo"
+  },
+  "include": ["${configDir}/src/testing/**/*"],
+  "references": [{ "path": "./tsconfig.json" }]
+}

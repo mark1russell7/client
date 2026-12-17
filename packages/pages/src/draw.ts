@@ -145,7 +145,7 @@ export function cutRows(data: Readonly<Record<string, readonly unknown[]>>, maxR
 }
 
 /** This function gives the result of `run` when it ends within `budgetMs` milliseconds, or a `DrawBudgetError`. */
-function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, what: string): Promise<T> {
+export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, what: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new DrawBudgetError(`${what} passed its time budget of ${budgetMs} ms`, budgetMs)), budgetMs);
     Promise.resolve()
@@ -218,13 +218,13 @@ function partOf(step: Step, binding: Binding): string | undefined {
 }
 
 /** The rows of a binding, read as the caller. */
-interface BoundRows {
+export interface BoundRows {
   readonly data: Readonly<Record<string, readonly unknown[]>>;
   readonly cuts: readonly DrawCut[];
 }
 
 /** This function reads the rows of a binding, with the limits of the draw. */
-async function readBinding(definition: unknown, block: DrawBlock, host: DrawHost, limits: DrawLimits): Promise<Result<BoundRows, CatalogProblem[]>> {
+export async function readBinding(definition: unknown, block: DrawBlock, host: DrawHost, limits: DrawLimits): Promise<Result<BoundRows, CatalogProblem[]>> {
   const shapes = host.shapes ?? SHAPES;
   const checked = checkBinding(definition, shapes);
   if (checked.tag === "err") return err([bindProblem({ ...checked.error, stage: "binding" })]);

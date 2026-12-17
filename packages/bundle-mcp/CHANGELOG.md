@@ -1,5 +1,43 @@
 # @procedures/bundle-mcp
 
+## 0.72.0
+
+### Patch Changes
+
+- 5f7729d: The tools of the dev-tools MCP server do not change. The generated procedures of `@procedures/cue` are in `mcpExclude`, from `cueManifest`. The five hand-written cue procedures stay the cue tools, and a new function of `@mark1russell7/cue` is not a tool.
+- dd5ca2e: A new procedure: `sink.traceShapeRatchet` reads the route `GET /api/trace-shape/ratchet` of the OTLP sink (otel-sink 0.4.16 and later).
+  
+  - The sink checks the shape of the traces each day. The procedure gives the count of the checks, the time of the newest check, the ratchet of each measure of each service, and the losses.
+  - The reader also takes the silence fields of a newer sink: `silentRuns`, `longestGap` and `quiet`. A verdict of an older sink has no silence fields.
+  - A sink older than 0.4.16 answers `404`, and the procedure throws `SINK_TOO_OLD` with the upgrade steps.
+  - `@procedures/bundle-mcp` keeps `sink.traceShapeRatchet` out of the MCP tools, as `sink.flame`. A separate change can add it to the pins of the tool list.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [6ec35b3]
+- Updated dependencies [aa09607]
+- Updated dependencies [4321bb1]
+- Updated dependencies [28cf8f0]
+- Updated dependencies [245d962]
+- Updated dependencies [a3ff20c]
+- Updated dependencies [5f7729d]
+- Updated dependencies [ee799cf]
+- Updated dependencies [52ceba6]
+- Updated dependencies [1452934]
+- Updated dependencies [dd5ca2e]
+  - @procedures/pnpm@0.72.0
+  - @procedures/compiler@0.72.0
+  - @procedures/sqlite@0.72.0
+  - @procedures/cue@0.72.0
+  - @procedures/client@0.72.0
+  - @procedures/sink@0.72.0
+  - @procedures/docker@0.72.0
+  - @procedures/lib@0.72.0
+  - @procedures/vitest@0.72.0
+  - @procedures/dag@0.72.0
+  - @procedures/json@0.72.0
+  - @procedures/mongo@0.72.0
+  - @procedures/procedure@0.72.0
+
 ## 0.71.5
 
 ### Patch Changes

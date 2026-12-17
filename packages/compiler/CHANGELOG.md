@@ -1,5 +1,83 @@
 # @procedures/compiler
 
+## 0.72.0
+
+### Patch Changes
+
+- aa09607: A new package: `@procedures/collections-graph` gives 12 of the 13 functions of the entry `/graph` of `@mark1russell7/collections` 0.12.6 as procedures, in the namespace `collections.graph`.
+  
+  - The generator of `@procedures/compiler` writes each procedure from the types of the entry. Each procedure is pure: it reads nothing and writes nothing.
+  - The procedures give shortest paths, alternative paths, critical paths and schedules of tasks. They also give strongly connected components, the minimum hitting set and the reliability of a network.
+  - A function in an input is a sub-program. For example, the operations of the ring of `collections.graph.twoTerminalReliability` can call `rational.add` and `rational.mul`, so the reliability is an exact fraction.
+  - `stopOrder` has no procedure. Its output can hold `Infinity`, and JSON has no form for a number that is not finite (item d40-number-codec).
+  
+  The generator of `@procedures/compiler` has a new codec, `typed-array`. A typed array of numbers, for example an `Int32Array`, is a list of numbers in an input and in an output. The items of an integer type have the range of the type. The new keyword `x-procedures-typed-array` (the export `TYPED_ARRAY_KEYWORD`) names the type, so the loader makes the same type from an input. A `Uint8Array` holds bytes, so it stays unwrapped.
+  
+  The generator also has two new rules:
+  
+  - An `ArrayLike` is a list. Before, it was an object with a `length`.
+  - A property of a type that can be undefined, for example a type parameter with no constraint or `unknown`, can be absent. JSON has no undefined, so before, such a property failed the check of the output when its value was undefined.
+  
+  The two rules fix four earlier wraps:
+  
+  - `@procedures/statistics`: `statistics.ridgeSolve` takes the lists `gram` and `moment`. Before, its schema wanted an object with a `length`, so no call passed the check of the input.
+  - `@procedures/geo`: the field `values` of the definition `ValueGrid` is a list. Before, it was an object with a `length`.
+  - `@procedures/optional` and `@procedures/optional-read`: the field `value` of `Some` and `Ok` can be absent, and the field `error` of `Err` too. Their type parameter can be undefined.
+  
+  A patch for each package: the rule for 0.x gives a PATCH for a new feature and for a fix.
+- 4321bb1: A new package: `@procedures/collections-summary-tree` gives 18 of the 21 functions of the entry `/summary-tree` of `@mark1russell7/collections` 0.12.6 as procedures, in the namespace `collections.summaryTree`.
+  
+  - A tree holds the functions of its spec, so it is not JSON. The procedure `of` keeps the tree in the handle scope of the caller and gives a handle.
+  - The other procedures take the handle. A change gives a new handle, and the first tree does not change.
+  - The functions of the spec are sub-programs. For example, `monoid.combine` can call `rational.add`, so each summary is an exact fraction.
+  - `splitAt` and `split` give a pair of trees, and `leaves` gives a generator. These three functions have no procedure.
+  
+  The generator of `@procedures/compiler` has a new rule: a record handle. A record is an interface or an object type that is not JSON, for example an object with a function.
+  
+  - A record is a handle when a function gives it at the top of its result and a function takes it. A pure factory that is not generic keeps its earlier form.
+  - The kind of the handle is the package and the name of the type, for example `@mark1russell7/collections#SummaryTreeRecord`.
+  - A parameter that takes a record or a list takes the two forms. The loader opens only a handle, so a list goes to the function as it is.
+  
+  The manifests of `@procedures/geo` and `@procedures/sqlite` are written again with the new rule. No procedure changes its input or its output:
+  
+  - In `@procedures/geo`, two definitions with the same schema change their names.
+  - In `@procedures/sqlite`, `salvageEventLog` still has no procedure. Its reason is now the function in `options.parse`.
+  
+  The README of `@procedures/collections-graph` names the new package, and it lists the one function of the graph entry with no procedure.
+  
+  A patch for each package: the rule for 0.x gives a PATCH for a new feature and for a fix.
+- 28cf8f0: The generator of `@procedures/compiler` wraps three more kinds of export:
+  
+  - A function that gives a function becomes one procedure with the inputs of the two calls. The procedure calls the first function, then the function that it gives, and gives the result. The new field `secondCall` of the procedure names the inputs of the second call. A rest parameter in the second call, or a second-call input with the name of a first-call input, stays unwrapped.
+  - A type that is an indexed access, a conditional type or a substitution gets the schema of its constraint.
+  - A function parameter that gives `T | Promise<T>` takes a sub-program that gives `T`. A function parameter that gives only a promise stays unwrapped.
+  
+  Thus `@procedures/generators` gives more functions of `@mark1russell7/rigor-generators` as procedures, for example `generators.mulberry32`, `generators.sampler`, `generators.familyMap`, `generators.coveringRows` and `generators.shrinkPointAsync`. The tests of the package include property tests and a check of the spans of each call.
+  
+  The same rule gives new procedures to three other wraps: `geo.pointLocator` and `geo.regionSimplifier`, `algebra.overValues`, and the five decoder makers of `optional.read` (`decodeArray`, `decodeFields`, `decodeOneOf`, `decodeOptional` and `decoderOf`). Thus each function of the entry `/read` of `@mark1russell7/optional` has a procedure.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 245d962: The new entry `./wraps` and the new bin `procedures-wraps` give the wraps gate of one package. `procedures-wraps generate` writes the manifest of the home that `wrap.json` names, and `procedures-wraps check` fails for a new export with no procedure and no entry in `wraps.unwrapped.json`, and for a stale entry. The home is the package itself or a package in `node_modules`, and the generator also reads a TypeScript source file of an entry. The wraps script of the monorepo now uses this gate. A patch, as the rule for 0.x gives for a new feature.
+- a3ff20c: The bin `procedures-wraps` reads its flags with the parse of `@procedures/cli-kit`. Thus `--package=<folder>` gives the same folder as `--package <folder>`. Before, the bin ignored the form `--package=<folder>` and checked the working folder, so the gate could pass or fail on the wrong package. An unknown flag, an extra argument and an empty folder stop the bin with the exit code 2, and the gate does not start. A command with no `--package` tells that it checks the working folder. A patch, as the rule for 0.x gives for a fix.
+- ee799cf: `@procedures/generators` takes `@mark1russell7/rigor-generators` 0.2.10. The package gives 36 of the 40 functions of the library as procedures, in the namespace `generators`.
+  
+  - New procedures: `productRows`, `matrixRows`, `breaksRule` and `coveringSubset` give the rows of a test design, with the forbidden combinations of the library. `logGamma`, `logBeta` and `betaShares` give the functions of a beta law. `oneAtATimePoints` gives the points of a one-at-a-time design.
+  - `coveringRows` and `tupleCoverage` take the new option `forbid`.
+  - The input of `generators.sha256Hex` is `{ "value": "abc" }`. Before, it was `{ "text": "abc" }`, because the library renamed the parameter. The procedure takes a text. A `Uint8Array` has no JSON form yet (item d40-bytes-codec).
+  - `createSha256` has no procedure. It gives an object with the methods `update` and `digest`.
+  
+  The generator of `@procedures/compiler` has a new rule. A parameter of a union type with some members that are not JSON takes the members that are JSON. An example is the string of `string | Uint8Array`. The procedure then takes a part of the inputs of the function, so each input is correct. The description of the parameter names the other members.
+  
+  A definition and an output do not get this rule. There, the value can be a member that is not JSON.
+  
+  In `@procedures/sqlite`, the rule changes the detail of three exemptions, but no procedure. `ensureProjection`, `openCheckedEventLog` and `openEventLog` stay exempt for a different part of their signature.
+  
+  `@procedures/generators` gets a MINOR: the rule for 0.x gives a MINOR for a breaking change. The input of `generators.sha256Hex` changes its property `text` to `value`. `@procedures/compiler` and `@procedures/sqlite` get a PATCH: the rule for 0.x gives a PATCH for a new feature and for a fix.
+- Updated dependencies [84d9d2a]
+- Updated dependencies [52ceba6]
+  - @procedures/cli-kit@0.72.0
+  - @procedures/client@0.72.0
+
 ## 0.71.5
 
 ### Patch Changes

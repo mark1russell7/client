@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/collections-testing",
-  "version": "0.71.5",
+  "version": "0.72.0",
   "description": "The checks of the entry /testing of @mark1russell7/collections as procedures, made from their types: deep equality of JSON values and the checks of a contract suite.",
   "keywords": [
     "testing",

@@ -1,5 +1,17 @@
 # @procedures/eventlog
 
+## 0.72.0
+
+### Patch Changes
+
+- d817e12: The new function `openLog` opens a log of durable events in a table of a SQLite connection. It has the append, the read with a cursor, the ack of a consumer and the positions of the consumers. The append examines the envelope, the catalog entry, the producer, the JSON Schema of the data, an access rule and a daily byte budget of each producer. The log sets the time of the append and the actor. A patch, as the rule for 0.x gives for a new feature.
+- 44a1878: The two packages move to `@mark1russell7/sqlite` 0.9.0. A connection with the trace of `@mark1russell7/sqlite/otel` gives a CLIENT span to each statement, under the active span.
+  
+  - `@procedures/ios-backup` opens each database with `sqliteTrace`. The name of the database in the spans is `Manifest.db` or `messages`. It is not the path of the file, because a path can hold the name of a person.
+  - `@procedures/eventlog` prepares each statement when a function first uses it, not at the open. A statement that is prepared before the SDK starts gets no span at any time. Thus a log that opens before the SDK starts gives spans after the start. The event log of `@mark1russell7/sqlite` prepares its append statements at the open, so open the log after the SDK starts.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH. The public API does not change.
+
 ## 0.71.5
 
 No changes in this release.

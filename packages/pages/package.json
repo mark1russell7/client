@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/pages",
-  "version": "0.71.5",
-  "description": "The catalog of view components as procedures: list, describe, rank and validate a component, and draw a block as a plan with a row limit and a time budget.",
+  "version": "0.72.0",
+  "description": "The catalog of view components as procedures: list, describe, rank and validate a component, and draw a block as a plan with a row limit and a time budget. Page documents as procedures: read, change and draw a page over a store of the host.",
   "keywords": [
     "components",
     "catalog",
@@ -54,14 +54,21 @@
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
-    "@mark1russell7/rigor-generators": "^0.2.0",
+    "@mark1russell7/rigor-bench": "^0.2.60",
+    "@mark1russell7/rigor-chaos": "^0.1.0",
+    "@mark1russell7/rigor-statistics": "^0.1.9",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.10.2",
+    "@mark1russell7/otel-ts": "^0.16.6",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@procedures/mcp-server": "workspace:*",
+    "@types/express": "^5.0.6",
+    "express": "^5.2.1"
   },
   "engines": {
     "node": ">=22"
@@ -75,9 +82,13 @@
     ]
   },
   "dependencies": {
+    "@mark1russell7/coeval": "^0.39.5",
     "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/render-page": "^0.1.1",
+    "@mark1russell7/rigor-generators": "^0.2.0",
     "@mark1russell7/splay": "^0.2.8",
     "@opentelemetry/api": "^1.10.0",
+    "@procedures/access": "workspace:*",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   },

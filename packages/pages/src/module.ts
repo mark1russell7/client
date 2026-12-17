@@ -9,8 +9,16 @@
  * - `components.validate` gives the problems of props and rows for one component.
  * - `components.draw` gives the draw plan of a block, with a row limit and a time budget for each read (`DrawLimits`).
  *
+ * The three procedures of the pages read and change the page documents of `@mark1russell7/render-page`:
+ *
+ * - `pages.read` gives a page with only the sources that the caller can read through it.
+ * - `pages.change` saves typed changes as a new version, keeps them as a proposal, or decides a proposal.
+ * - `pages.draw` gives the draw plan of each block, after one action of the page.
+ *
+ * No procedure makes or removes a page. The store of the pages is a parameter (`PageStore`).
+ *
  * Each host gives its catalog, the adapters of its sources and its step runner to `createPagesModule`. The default
- * module has an empty catalog.
+ * module has an empty catalog and no page.
  *
  * Scaffold a procedure with: mark procedure new <name> --path packages/pages
  */
@@ -20,8 +28,11 @@ import {
   defineModule,
   registerModules,
   PROCEDURE_REGISTRY,
+  RAW_INPUT_TAG,
+  RUNS_REFS_TAG,
   type AnyProcedure,
   type Effects,
+  type ProcedureContext,
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
@@ -30,7 +41,10 @@ import { checkCatalog, describe, list, rank, validate, type Catalog, type Catalo
 import type { Shape } from "@mark1russell7/splay/shapes";
 import { drawBlock, rowCount, type DrawHost, type DrawResult } from "./draw.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
-import { observed } from "./telemetry.js";
+import { hasHiddenArguments } from "./page-actions.js";
+import { storeBudget } from "./page-store.js";
+import { changePageAs, drawPageAs, readPageAs, type PageRefusal, type PagesChangeInput, type PagesDrawInput, type PagesHost, type PagesReadInput, type PagesStoreOptions } from "./pages.js";
+import { observed, type CallReport } from "./telemetry.js";
 import {
   ComponentsDescribeInputSchema,
   ComponentsDescribeOutputSchema,
@@ -42,6 +56,12 @@ import {
   ComponentsRankOutputSchema,
   ComponentsValidateInputSchema,
   ComponentsValidateOutputSchema,
+  PagesChangeInputSchema,
+  PagesChangeOutputSchema,
+  PagesDrawInputSchema,
+  PagesDrawOutputSchema,
+  PagesReadInputSchema,
+  PagesReadOutputSchema,
   type ComponentsDescribeInput,
   type ComponentsDrawInput,
   type ComponentsListInput,
@@ -59,6 +79,9 @@ const CATALOG_READ: Effects = { reads: [], writes: [], idempotent: true, destruc
 /** The effects of `components.draw`. A binding reads a source through an adapter of the host, so the reads are not known. */
 const DRAW_EFFECTS: Effects = { writes: [], idempotent: true, destructive: false };
 
+/** The effects of `pages.change`. The first use of a base makes a version. A second use of the same base gives `CONFLICT`. */
+const PAGE_WRITE: Effects = { writes: ["pages"], idempotent: false, destructive: false };
+
 /** The settings of a host. */
 export interface PagesHostOptions {
   /** The catalog: a list of component records. `checkCatalog` of splay checks it. The default is an empty catalog. */
@@ -75,6 +98,15 @@ export interface PagesHostOptions {
   readonly now?: () => number;
   /** The clock of the time of a plan, in milliseconds since the epoch. The default is `Date.now`. */
   readonly clock?: () => number;
+  /** The store, the workspaces and the sources of the pages. With no store, each call of `pages.*` gives `NOT_FOUND`. */
+  readonly pages?: PagesStoreOptions;
+}
+
+/** This function gives the report of an answer of a page: a refusal has the outcome `problems` with its code. */
+function pageReport<T extends { readonly ok: true }>(answer: T | PageRefusal, attributes: (answer: T) => NonNullable<CallReport["spanAttributes"]>): CallReport {
+  return answer.ok
+    ? { outcome: "ok", spanAttributes: attributes(answer) }
+    : { outcome: "problems", spanAttributes: { "procedures.pages.code": answer.code, "procedures.pages.problems": answer.problems.length } };
 }
 
 /** The error of a catalog that does not pass `checkCatalog`. */
@@ -122,12 +154,14 @@ function catalogOf(value: unknown, shapes: readonly Shape[] | undefined): Catalo
 }
 
 /**
- * This function gives the five procedures of the catalog with the settings of the host. It checks the catalog and the
- * limits first, so a bad catalog fails at the start of the host, not at a call.
+ * This function gives the five procedures of the catalog and the three of the pages with the settings of the host. It
+ * checks the catalog, the limits and the time budget of the store first. Thus a bad one fails at the start of the host,
+ * not at a call.
  */
 export function createPagesProcedures(options: PagesHostOptions = {}): AnyProcedure[] {
   const catalog = catalogOf(options.catalog, options.shapes);
   const limits = drawLimits(options.limits);
+  storeBudget(options.pages?.storeBudgetMs);
   const shapes = options.shapes;
   const host: DrawHost = {
     catalog,
@@ -253,17 +287,84 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
     )
     .build();
 
-  return [listProcedure, describeProcedure, rankProcedure, validateProcedure, drawProcedure];
+  const pagesHost: PagesHost = { draw: host, pages: options.pages };
+
+  const readPageProcedure: AnyProcedure = createProcedure()
+    .path(["pages", "read"])
+    .input(PagesReadInputSchema)
+    .output(PagesReadOutputSchema)
+    .meta({
+      description: "Read a page, at its head version or an older one, with its open proposals. A source that you or the page cannot read is withheld with a reason",
+      args: ["id"],
+      output: "json",
+      effects: { reads: ["pages"], writes: [], idempotent: true, destructive: false },
+    })
+    .handler(async (input: PagesReadInput, ctx: ProcedureContext) =>
+      observed(
+        "pages.read",
+        () => readPageAs(pagesHost, input, ctx),
+        (answer) => pageReport(answer, (page) => ({
+            "procedures.pages.withheld": page.withheld.length,
+            "procedures.pages.hidden_arguments": page.page.value.actions.filter(hasHiddenArguments).length,
+            "procedures.pages.proposals": page.proposals.length,
+          })),
+      ),
+    )
+    .build();
+
+  const changePageProcedure: AnyProcedure = createProcedure()
+    .path(["pages", "change"])
+    .input(PagesChangeInputSchema)
+    .output(PagesChangeOutputSchema)
+    .meta({
+      description: "Change a page with typed changes: save a new version, keep a proposal, or keep and drop the changes of a proposal one by one",
+      args: ["id"],
+      output: "json",
+      // The changes are data of a page: a ref in them does not run
+      tags: [RAW_INPUT_TAG],
+      effects: PAGE_WRITE,
+    })
+    .handler(async (input: PagesChangeInput, ctx: ProcedureContext) =>
+      observed(
+        "pages.change",
+        () => changePageAs(pagesHost, input, ctx),
+        (answer) => pageReport(answer, (change) => ({ "procedures.pages.changes": change.words.length })),
+      ),
+    )
+    .build();
+
+  const drawPageProcedure: AnyProcedure = createProcedure()
+    .path(["pages", "draw"])
+    .input(PagesDrawInputSchema)
+    .output(PagesDrawOutputSchema)
+    .meta({
+      description: "Draw a page: run one action, read the sources that you and the page can read within the limits, and give the plan of each block",
+      args: ["id"],
+      output: "json",
+      // A page names the procedures that its sources and actions call, so a host lets it call only exposed ones
+      tags: [RUNS_REFS_TAG],
+      effects: DRAW_EFFECTS,
+    })
+    .handler(async (input: PagesDrawInput, ctx: ProcedureContext) =>
+      observed(
+        "pages.draw",
+        () => drawPageAs(pagesHost, input, ctx),
+        (answer) => pageReport(answer, (page) => ({ "procedures.pages.blocks": page.plans.length, "procedures.pages.failures": page.failures.length })),
+      ),
+    )
+    .build();
+
+  return [listProcedure, describeProcedure, rankProcedure, validateProcedure, drawProcedure, readPageProcedure, changePageProcedure, drawPageProcedure];
 }
 
-/** The module with an empty catalog. A host gives its catalog to `createPagesModule`. */
+/** The module with an empty catalog and no page. A host gives its catalog and its store to `createPagesModule`. */
 export const pagesModule: ProcedureModule = defineModule(PAGES_MODULE_NAME, createPagesProcedures());
 
 export default pagesModule;
 
 /**
- * This function gives the module with the settings of the host: its catalog, its source adapters, its step runner and
- * its limits.
+ * This function gives the module with the settings of the host: its catalog, its source adapters, its step runner,
+ * its limits and its pages.
  *
  * ```ts
  * createRegistry(createPagesModule({ catalog: records, adapters: { procedure: procedureAdapter } }));
