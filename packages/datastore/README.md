@@ -112,7 +112,7 @@ import { describeAdapterContract } from "@procedures/datastore/testing";
 describeAdapterContract("my store", { create: (catalog) => myAdapter(catalog) }, { describe, it });
 ```
 
-The suite has one case for each line of the list, and the cases of a collection. A line with the level `store` or `core` must do its work. A line with the level `none` must give a refusal. A false line fails the case of its line. The datastore has no call yet for nine capabilities, for example `search` and `index`. Their level must be `none`.
+The suite has one case for each line of the list, one for a change of the catalog, and the cases of a collection. A line with the level `store` or `core` must do its work. A line with the level `none` must give a refusal. A false line fails the case of its line. The datastore has no call yet for eight capabilities, for example `search` and `index`. Their level must be `none`.
 
 ## The procedures
 

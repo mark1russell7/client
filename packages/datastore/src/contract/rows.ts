@@ -35,9 +35,7 @@ class RowsAfter {
   }
 
   apply(write: StoreWrite): void {
-    const { collection } = write;
-    const own = this.pending.get(collection) ?? { cleared: false, rows: new Map<string, DatastoreRow | null>() };
-    this.pending.set(collection, own);
+    const own = this.own(write.collection);
     if (write.type === "clear") {
       own.cleared = true;
       own.rows.clear();
@@ -46,22 +44,22 @@ class RowsAfter {
 
   /** The rows that the batch sets in a collection. */
   set(collection: string): DatastoreRow[] {
-    return [...(this.pending.get(collection)?.rows.values() ?? [])].filter((row) => row !== null);
+    return [...this.own(collection).rows.values()].filter((row) => row !== null);
   }
 
   /** The ids that the batch removes from a collection. */
   async removed(collection: string): Promise<Set<string>> {
-    const own = this.pending.get(collection);
-    const ids = new Set([...(own?.rows ?? [])].flatMap(([id, row]) => (row === null ? [id] : [])));
-    if (own?.cleared) for (const { id } of await this.stored(collection, "keys")) if (!own.rows.has(id)) ids.add(id);
+    const own = this.own(collection);
+    const ids = new Set([...own.rows].flatMap(([id, row]) => (row === null ? [id] : [])));
+    if (own.cleared) for (const { id } of await this.stored(collection, "keys")) if (!own.rows.has(id)) ids.add(id);
     return ids;
   }
 
   /** The rows of a collection after the batch. */
   async all(collection: string, capability: "unique" | "keys"): Promise<DatastoreRow[]> {
-    const own = this.pending.get(collection);
-    const rows = new Map(own?.cleared ? [] : (await this.stored(collection, capability)).map((row) => [row.id, row]));
-    for (const [id, row] of own?.rows ?? []) {
+    const own = this.own(collection);
+    const rows = new Map(own.cleared ? [] : (await this.stored(collection, capability)).map((row) => [row.id, row]));
+    for (const [id, row] of own.rows) {
       if (row === null) rows.delete(id);
       else rows.set(id, row);
     }
@@ -70,11 +68,18 @@ class RowsAfter {
 
   /** The ids with no row after the batch. */
   async missing(collection: string, ids: ReadonlySet<string>): Promise<Set<string>> {
-    const own = this.pending.get(collection);
-    const open = [...ids].filter((id) => isEmpty(own?.rows.get(id)));
-    const ask = open.filter((id) => !own?.cleared && !own?.rows.has(id));
+    const own = this.own(collection);
+    const open = [...ids].filter((id) => isEmpty(own.rows.get(id)));
+    const ask = open.filter((id) => !own.cleared && !own.rows.has(id));
     const found = ask.length === 0 ? new Map<string, DatastoreRow>() : await this.reads.some(collection, ask);
     return new Set(open.filter((id) => !found.has(id)));
+  }
+
+  /** The writes of the batch for a collection. */
+  private own(collection: string): Pending {
+    const own = this.pending.get(collection) ?? { cleared: false, rows: new Map<string, DatastoreRow | null>() };
+    this.pending.set(collection, own);
+    return own;
   }
 
   /** The rows of a collection in the store. The rules read each collection one time. */
@@ -105,7 +110,7 @@ async function followDeletes(schema: Schema, after: RowsAfter, tables: ReadonlyS
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
     const { table, ids } = next;
     if (ids.size === 0) continue;
-    for (const { from, ref } of schema.incoming.get(table.record.id) ?? []) {
+    for (const { from, ref } of schema.incoming.get(table.record.id)!) {
       const collection = from.record.stored;
       const cell = ref.column.stored;
       const deleted = new Set<string>();

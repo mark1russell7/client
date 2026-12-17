@@ -39,10 +39,13 @@ export function schemaOf(catalog: Catalog): Schema {
     if (!isLive(record) || (record.kind !== "table" && record.kind !== "join")) continue;
     const own = catalog.columns.filter(({ table }) => table === record.id);
     const columns = own.filter(isLive).sort((a, b) => a.order - b.order);
-    const refs = columns.flatMap((column): RefColumn[] => {
-      const link = column.type === REF_TYPE ? links.get(column.link ?? "") : undefined;
-      return link === undefined || column.side === undefined ? [] : [{ column, link, target: link[column.side].table }];
-    });
+    // The rule C5 gives each live `ref` column a live link and a side.
+    const refs = columns
+      .filter(({ type }) => type === REF_TYPE)
+      .map((column): RefColumn => {
+        const link = links.get(column.link!)!;
+        return { column, link, target: link[column.side!].table };
+      });
     const unique = record.kind === "join" ? [refs.map(({ column }) => column)] : refs.filter(({ link }) => link.cardinality === "one-to-one").map(({ column }) => [column]);
     const view: TableView = { record, columns, stored: new Map(own.map((column) => [column.stored, column])), refs, unique };
     byId.set(record.id, view);

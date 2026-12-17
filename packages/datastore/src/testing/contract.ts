@@ -20,16 +20,18 @@
  * ```
  */
 
+import { ok } from "@mark1russell7/optional";
 import { rejects } from "@mark1russell7/rigor-testkit";
 import type { CollectionStorage } from "@procedures/collections";
 import { collectionStorageContract, type ContractCase, type ContractItem, type ContractStorage, type ContractTestApi, type ContractTestContext } from "@procedures/collections/testing";
 import assert from "node:assert/strict";
 import type { Catalog } from "../catalog/records.js";
+import { catalogRows } from "../catalog/self.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter } from "../contract/adapter.js";
 import { CAPABILITIES, CAPABILITY_IDS, type CapabilityId, type CapabilityList } from "../contract/capabilities.js";
-import { openDatastore, type Datastore, type DatastoreWrite } from "../contract/datastore.js";
+import { openDatastore, type CatalogChanges, type Datastore, type DatastoreWrite } from "../contract/datastore.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
-import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "./fixtures.js";
+import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS } from "./fixtures.js";
 
 /** The options of the suite. */
 export interface AdapterContractOptions {
@@ -50,10 +52,10 @@ function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): 
     capabilities,
     collection: (stored) => adapter.collection(stored),
     write: (batch, options) => adapter.write(batch, options),
-    ...(versionOf && { versionOf: (one) => versionOf.call(adapter, one) }),
-    ...(run && { run: (plan) => run.call(adapter, plan) }),
-    ...(reshape && { reshape: (change) => reshape.call(adapter, change) }),
-    ...(observe && { observe: (listener) => observe.call(adapter, listener) }),
+    ...(versionOf && { versionOf: versionOf.bind(adapter) }),
+    ...(run && { run: run.bind(adapter) }),
+    ...(reshape && { reshape: reshape.bind(adapter) }),
+    ...(observe && { observe: observe.bind(adapter) }),
     close: () => adapter.close(),
   };
 }
@@ -240,7 +242,8 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
       const table = store.collection("people");
       const batches: unknown[] = [];
       const others: unknown[] = [];
-      const stops = [table.observe!((changes) => batches.push(changes)), store.collection("teams").observe!((changes) => others.push(changes))];
+      const listen = (source: CollectionStorage<DatastoreRow>, into: unknown[]) => source.observe!((changes) => into.push(changes));
+      const stops = [listen(table, batches), listen(store.collection("teams"), others)];
       const first = PEOPLE[0]!;
       await table.set(first.id, first, { origin: "test" });
       await table.delete("missing");
@@ -254,11 +257,14 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
   },
 };
 
+/** The language of the changes of the suite: the one change is the next catalog. */
+const TO_CATALOG: CatalogChanges<Catalog, never> = { apply: (_catalog, [next]) => ok(next!), problemText: String };
+
 /** This function makes a datastore for a case, and closes it at the end. */
-async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore, adapter: StoreAdapter) => Promise<void>): Promise<void> {
+async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore<Catalog>, adapter: StoreAdapter) => Promise<void>): Promise<void> {
   const adapter = await options.create(CONTRACT_CATALOG);
   try {
-    await body(openDatastore({ catalog: CONTRACT_CATALOG, adapter: withCapabilities(adapter, listOf(adapter)) }), adapter);
+    await body(openDatastore({ catalog: CONTRACT_CATALOG, adapter: withCapabilities(adapter, listOf(adapter)), changes: TO_CATALOG }), adapter);
   } finally {
     await adapter.close();
   }
@@ -282,6 +288,33 @@ function lineCase(options: AdapterContractOptions, capability: CapabilityId): Ad
           if (level === "none") return proof?.lacks?.(store);
           assert.ok(proof !== undefined, `the list says ${capability}: ${level}, and the datastore has no call that uses it. Name the level none`);
           await proof.has(store, adapter);
+        },
+      ),
+  };
+}
+
+/** This function makes the case of a change of the catalog: the store follows it, and it keeps the records. */
+function changeCase(options: AdapterContractOptions): AdapterContractCase {
+  return {
+    name: "a change of the catalog: the store takes rows of a new column and a new table, and keeps the rows before it",
+    run: (context) =>
+      withStore(
+        options,
+        (adapter) => withNone(adapter.capabilities, otherProblems(adapter)),
+        async (store, adapter) => {
+          if (store.capabilities.commit.level === "none") return context?.skip?.("The store has no commit of many rows");
+          const people = store.collection("people");
+          await people.set("p1", PEOPLE[0]!);
+          const result = await store.change([NEXT_CATALOG]);
+          assert.ok(result.ok, `the change gave problems: ${JSON.stringify(result)}`);
+          const colour = row("p2", { name: "Ben", colour: "red" });
+          await people.set("p2", colour);
+          await store.collection("plants").set("f1", row("f1", { title: "Fern" }));
+          assert.deepEqual([await people.get("p1"), await people.get("p2")], [PEOPLE[0], colour], "the rows of the changed table");
+          assert.deepEqual(await store.collection("plants").getAll(), [row("f1", { title: "Fern" })], "the rows of the new table");
+          const stored = Object.keys(catalogRows(NEXT_CATALOG)).map(async (name) => [name, (await adapter.collection(name).getAll()).sort((a, b) => (a.id < b.id ? -1 : 1))]);
+          const records = Object.entries(catalogRows(NEXT_CATALOG)).map(([name, rows]) => [name, rows.map(({ id, cells }) => ({ id, values: cells })).sort((a, b) => (a.id < b.id ? -1 : 1))]);
+          assert.deepEqual(await Promise.all(stored), records, "the records of the catalog in the store");
         },
       ),
   };
@@ -347,7 +380,7 @@ function collectionCases(options: AdapterContractOptions): AdapterContractCase[]
   }));
 }
 
-/** This function gives the cases of the contract for an adapter. These are the form of its list, one case for each line, and the cases of a collection. */
+/** This function gives the cases of the contract for an adapter. These are the form of its list, one case for each line, a change of the catalog, and the cases of a collection. */
 export function adapterContract(options: AdapterContractOptions): AdapterContractCase[] {
   return [
     {
@@ -363,6 +396,7 @@ export function adapterContract(options: AdapterContractOptions): AdapterContrac
       },
     },
     ...CAPABILITY_IDS.map((capability) => lineCase(options, capability)),
+    changeCase(options),
     ...collectionCases(options),
   ];
 }

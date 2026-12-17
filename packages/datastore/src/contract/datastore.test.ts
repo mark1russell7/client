@@ -98,6 +98,64 @@ describe("openDatastore", () => {
     expect(await store.write([{ type: "clear", table: "people" }, { type: "clear", table: "tasks" }])).toEqual([true, true]);
   });
 
+  it("moves a unique value in one batch, and keeps a row that a clear and a set write again", async () => {
+    const store = open();
+    await store.collection("people").set("p1", PEOPLE[0]!);
+    await store.collection("badges").set("b1", row("b1", { person: "p1" }));
+    expect(await store.write([{ type: "delete", table: "badges", id: "b1" }, { type: "set", table: "badges", id: "b2", row: row("b2", { person: "p1" }) }])).toEqual([true, true]);
+    expect(await store.write([{ type: "clear", table: "people" }, { type: "set", table: "people", id: "p1", row: PEOPLE[0]! }])).toEqual([true, true]);
+    expect(await store.collection("badges").getIds!()).toEqual(["b2"]);
+  });
+
+  it("follows a delete through more than one link", async () => {
+    const person = CONTRACT_CATALOG.tables[0]!.id;
+    const note = CONTRACT_CATALOG.tables.find(({ name }) => name === "notes")!.id;
+    const replies: Catalog = {
+      ...CONTRACT_CATALOG,
+      tables: [...CONTRACT_CATALOG.tables, { id: "tbl-replies000", name: "replies", title: "Replies", kind: "table", stored: "s-replies" }],
+      columns: [...CONTRACT_CATALOG.columns, { id: "col-repliesnot", table: "tbl-replies000", name: "note", stored: "s_note", type: "ref", order: 0, link: "lnk-replies000", side: "left" }],
+      links: [...CONTRACT_CATALOG.links, { id: "lnk-replies000", cardinality: "one-to-many", left: { table: note, name: "replies" }, right: { table: "tbl-replies000" }, onDelete: "cascade" }],
+    };
+    expect(checkCatalog(replies).problems).toEqual([]);
+    const store = openDatastore({ catalog: replies, adapter: memoryAdapter() });
+    await store.write([
+      { type: "set", table: person, id: "p1", row: PEOPLE[0]! },
+      { type: "set", table: "notes", id: "n1", row: row("n1", { person: "p1" }) },
+      { type: "set", table: "replies", id: "r1", row: row("r1", { note: "n1" }) },
+      { type: "set", table: "replies", id: "r2", row: row("r2", {}) },
+    ]);
+    // The batch had one write, so it gives one result. The writes of the delete rules are not in it.
+    expect(await store.write([{ type: "delete", table: "people", id: "p1" }])).toEqual([true]);
+    expect([await store.collection("notes").size(), await store.collection("replies").getIds!()]).toEqual([0, ["r2"]]);
+  });
+
+  it("has no table for a view or a dropped table, and no cell for a formula", async () => {
+    const formula = { id: "col-formula000", table: CONTRACT_CATALOG.tables[0]!.id, name: "double", stored: "s_double", type: "formula", order: 7, result: "number", program: {} };
+    const catalog: Catalog = {
+      ...CONTRACT_CATALOG,
+      tables: [...CONTRACT_CATALOG.tables, { id: "tbl-old0000000", name: "old", title: "Old", kind: "table", stored: "s-old", dropped: true }, { id: "tbl-view000000", name: "adults", title: "Adults", kind: "view", stored: "s-adults", query: { from: { table: CONTRACT_CATALOG.tables[0]!.id } } }],
+      columns: [...CONTRACT_CATALOG.columns, formula],
+    };
+    expect(checkCatalog(catalog).problems).toEqual([]);
+    const store = openDatastore({ catalog, adapter: memoryAdapter() });
+    for (const name of ["old", "adults"]) expect(() => store.collection(name)).toThrow(expect.objectContaining({ code: "NO_TABLE" }));
+    for (const cells of [{ double: 2 }, { born: "yesterday" }]) expect(await codeOf(() => store.collection("people").set("p1", row("p1", { name: "Ada", ...cells })))).toBe("BAD_ROWS");
+  });
+
+  it("writes with no check when no program holds the rules", async () => {
+    const store = open(withLines({ values: says("none"), unique: says("none"), keys: says("none") }));
+    expect(await store.write([{ type: "set", table: "tasks", id: "t1", row: row("t1", { owner: "nobody", points: "many" }) }])).toEqual([true]);
+  });
+
+  it("gives the optional reads of the collection of the store, and no others", async () => {
+    const adapter = memoryAdapter();
+    const page = { items: [PEOPLE[0]!] };
+    const store = open({ ...adapter, collection: (stored) => Object.assign(Object.create(adapter.collection(stored)) as ReturnType<StoreAdapter["collection"]>, { getIds: undefined, query: async () => page }) });
+    const people = store.collection("people");
+    expect(people.getIds).toBeUndefined();
+    expect(await people.query!({} as never)).toBe(page);
+  });
+
   it("holds a unique value when two writes start at the same time", async () => {
     const store = open();
     await store.collection("people").set("p1", PEOPLE[0]!);
@@ -268,6 +326,16 @@ describe("change", () => {
     broken = false;
     await store.change([renamed]);
     expect(calls).toEqual(["reshape people persons", "reshape people persons", "write"]);
+  });
+
+  it("writes nothing for a catalog that the store has, and needs no versions", async () => {
+    const batches: number[] = [];
+    const base = memoryAdapter();
+    const store = openWithChanges(withLines({ version: says("none") }, { write: async (batch, options) => (batches.push(batch.length), base.write(batch, options)) }, base));
+    await store.change([CONTRACT_CATALOG]);
+    expect(await store.change([CONTRACT_CATALOG])).toMatchObject({ ok: true, records: 0 });
+    expect(await store.change([renamed])).toMatchObject({ ok: true, records: 1 });
+    expect(batches).toHaveLength(2);
   });
 
   it("needs a language and a commit", async () => {

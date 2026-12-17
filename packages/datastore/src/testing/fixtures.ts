@@ -38,6 +38,13 @@ export const CONTRACT_CATALOG: Catalog = {
   links: [link("owned", "tasks", "refuse"), link("helped", "tasks", "clear"), link("notes", "notes", "cascade"), link("badge", "badges", "refuse", "one-to-one"), link("teams", "teams", "clear", "many-to-many")],
 };
 
+/** The catalog after the change of the suite: one new column and one new table. */
+export const NEXT_CATALOG: Catalog = {
+  ...CONTRACT_CATALOG,
+  tables: [...CONTRACT_CATALOG.tables, table("plants")],
+  columns: [...CONTRACT_CATALOG.columns, ...columns("people", { colour: {} }).map((column) => ({ ...column, order: 6 })), ...columns("plants", { title: {} })],
+};
+
 /** This function makes a row from its cells. */
 export const row = (id: string, cells: Readonly<Record<string, unknown>>): DatastoreRow => ({ id, values: Object.fromEntries(Object.entries(cells).map(([name, value]) => [`s_${name}`, value])) });
 
