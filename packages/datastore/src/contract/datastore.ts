@@ -103,6 +103,13 @@ function historyProblems(before: Catalog, after: Catalog): string[] {
 /** This function gives the rows of a catalog by collection, in the form of the rows of a store. */
 const recordRows = (catalog: Catalog): [collection: string, rows: DatastoreRow[]][] => Object.entries(catalogRows(catalog)).map(([collection, rows]) => [collection, rows.map(({ id, cells }) => ({ id, values: cells }))]);
 
+/** This function gives the problem of the form of a row, or nothing. A patch can give a row with more fields. */
+function formProblem(row: DatastoreRow, id: string): string | undefined {
+  if (row.id !== id) return "the id of the row is not the id of the write";
+  if (typeof row.values !== "object" || row.values === null || Array.isArray(row.values)) return "the row has no object of cells in values";
+  return Object.keys(row).every((key) => key === "id" || key === "values") ? undefined : "the row has a field that is not id or values";
+}
+
 /** This function throws the error of a closed datastore or collection. */
 function closed(what: string): never {
   throw new Error(`The ${what} is closed`);
@@ -172,8 +179,9 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       const table = tableOf(write.table);
       const { table: _name, ...rest } = write;
       if (write.type !== "clear" && write.expectedVersion !== undefined) need("version");
-      if (write.type === "set" && write.row.id !== write.id) {
-        throw new DatastoreRefusal("BAD_ROWS", "A row has an id that is not the id of its write", { problems: [{ capability: "values", table: table.record.id, row: write.id, problem: "the id of the row is not the id of the write" }] });
+      if (write.type === "set") {
+        const problem = formProblem(write.row, write.id);
+        if (problem !== undefined) throw new DatastoreRefusal("BAD_ROWS", `A row has a wrong form: ${problem}`, { problems: [{ capability: "values", table: table.record.id, row: write.id, problem }] });
       }
       return { table, write: { ...rest, collection: table.record.stored } as StoreWrite };
     });

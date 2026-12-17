@@ -1,0 +1,191 @@
+/**
+ * The telemetry of an open datastore, with `captureTelemetry` of rigor-testkit. Each operation gives a span and a
+ * duration point, and each call to the store is a child span of kind CLIENT. A refusal and a failure give a log record
+ * with the trace link. No span, point or record holds a name, an id or a value of a store.
+ */
+
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { err, ok } from "@mark1russell7/optional";
+import { context, SeverityNumber, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { Catalog } from "../catalog/index.js";
+import { memoryAdapter } from "../memory/index.js";
+import {
+  DATASTORE_ATTRIBUTES as A,
+  DATASTORE_CHANGE_EVENT,
+  DATASTORE_CORE_ROWS,
+  DATASTORE_DURATION_BUCKETS,
+  DATASTORE_FAILURE_EVENT,
+  DATASTORE_OPERATION_DURATION,
+  DATASTORE_REFUSAL_EVENT,
+  DATASTORE_SCOPE,
+  DATASTORE_STORE_DURATION,
+} from "../telemetry.js";
+import { openDatastore, type StoreAdapter } from "./index.js";
+
+/** A value that must not go into the telemetry. */
+const SECRET = "secret7f3a";
+
+const CATALOG: Catalog = {
+  workspace: SECRET,
+  tables: [{ id: `tbl-${SECRET}`, name: SECRET, title: SECRET, kind: "table", stored: `s-${SECRET}` }],
+  columns: [{ id: `col-${SECRET}`, table: `tbl-${SECRET}`, name: "age", stored: "age", type: "number", order: 0 }],
+  links: [],
+};
+const ROW = { id: SECRET, values: { age: 7 } };
+const QUERY = { format: "query/1", from: { table: SECRET } };
+const open = (more: Partial<StoreAdapter> = {}) =>
+  openDatastore({
+    catalog: CATALOG,
+    adapter: { ...memoryAdapter(), ...more },
+    changes: { apply: (catalog, [problem]: readonly string[]) => (problem === undefined ? ok(catalog) : err([problem])), problemText: (problem: string) => problem },
+  });
+
+const capture = captureTelemetry();
+let unregister: () => void = () => undefined;
+
+beforeAll(() => {
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+  unregister = capture.register();
+});
+
+afterEach(async () => {
+  await capture.reset();
+});
+
+afterAll(async () => {
+  unregister();
+  await capture.shutdown();
+  context.disable();
+});
+
+const ownSpans = async () => (await capture.spans()).filter((span) => span.instrumentationScope.name === DATASTORE_SCOPE);
+/** This function reads the metrics one time, and gives a function that gives the points of one metric. A second read has no points. */
+async function readPoints() {
+  const { resourceMetrics } = await capture.metricReader.collect();
+  return (name: string) =>
+    resourceMetrics.scopeMetrics.flatMap((scope) =>
+      scope.metrics.filter((metric) => metric.descriptor.name === name).flatMap((metric) => metric.dataPoints.map(({ attributes, value }) => ({ attributes, value, unit: metric.descriptor.unit }))),
+    );
+}
+
+describe("the telemetry of an open datastore", () => {
+  it("gives an operation a span with its calls to the store inside, and a duration point for each", async () => {
+    const store = open();
+    await store.write([{ type: "set", table: SECRET, id: SECRET, row: ROW }, { type: "delete", table: SECRET, id: "other" }]);
+    const spans = await ownSpans();
+    const write = spans.find(({ name }) => name === "datastore.write")!;
+    const call = spans.find(({ name }) => name === "write")!;
+    const operation = { [A.system]: "memory", [A.operation]: "write", [A.outcome]: "ok" };
+    expect([write.kind, write.attributes]).toEqual([SpanKind.INTERNAL, { ...operation, [A.rows]: 1 }]);
+    expect([call.kind, call.attributes]).toEqual([SpanKind.CLIENT, { [A.system]: "memory", [A.storeOperation]: "write", [A.batchSize]: 2 }]);
+    expect(call.parentSpanContext?.spanId).toBe(write.spanContext().spanId);
+    const points = await readPoints();
+    expect(points(DATASTORE_OPERATION_DURATION)).toEqual([{ attributes: operation, unit: "s", value: expect.objectContaining({ count: 1, buckets: expect.objectContaining({ boundaries: [...DATASTORE_DURATION_BUCKETS] }) }) }]);
+    expect(points(DATASTORE_STORE_DURATION).map(({ attributes }) => attributes)).toEqual([{ [A.system]: "memory", [A.storeOperation]: "write" }]);
+  });
+
+  it("counts the rows that the core reads for a query", async () => {
+    const store = open();
+    await store.collection(SECRET).set(SECRET, ROW);
+    await store.query(QUERY);
+    expect((await readPoints())(DATASTORE_CORE_ROWS)).toEqual([{ attributes: { [A.system]: "memory" }, value: 1, unit: "{row}" }]);
+    expect((await ownSpans()).find(({ name }) => name === "datastore.query")?.attributes).toMatchObject({ [A.outcome]: "ok", [A.rows]: 1 });
+  });
+
+  it("gives a bad query and a refused change of the language the outcome problems, and no log record", async () => {
+    const store = open();
+    await store.query({ ...QUERY, from: { table: "other" } });
+    await store.change([SECRET]);
+    expect((await ownSpans()).map(({ name, attributes }) => [name, attributes[A.outcome]])).toEqual([["datastore.query", "problems"], ["datastore.change", "problems"]]);
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
+  it("gives a change of the catalog a log record in its trace", async () => {
+    await open().change([]);
+    const [record] = await capture.logRecords();
+    const span = (await ownSpans()).find(({ name }) => name === "datastore.change")!;
+    expect(record).toMatchObject({ eventName: DATASTORE_CHANGE_EVENT, severityNumber: SeverityNumber.INFO, attributes: { [A.system]: "memory", [A.rows]: 2 } });
+    expect(record?.spanContext?.spanId).toBe(span.spanContext().spanId);
+  });
+
+  it.each<[string, Partial<StoreAdapter>, string | undefined, () => Parameters<ReturnType<typeof open>["write"]>[0], string]>([
+    ["a bad row", {}, undefined, () => [{ type: "set", table: SECRET, id: SECRET, row: { id: SECRET, values: { age: SECRET } } }], "BAD_ROWS"],
+    ["an old version", {}, undefined, () => [{ type: "set", table: SECRET, id: SECRET, row: ROW, expectedVersion: SECRET }], "VERSION_CONFLICT"],
+    [
+      "a capability that is not there",
+      { capabilities: { ...memoryAdapter().capabilities, commit: { level: "none", how: "A test.", evidence: "product" } } },
+      "commit",
+      () => [{ type: "clear", table: SECRET }, { type: "clear", table: SECRET }],
+      "NO_CAPABILITY",
+    ],
+  ])("gives the refusal of %s the severity WARN, the code and the trace link, and no error status", async (_name, more, capability, batch, code) => {
+    await expect(open(more).write(batch())).rejects.toMatchObject({ code });
+    const span = (await ownSpans()).find(({ name }) => name === "datastore.write")!;
+    const attributes = { [A.system]: "memory", [A.operation]: "write", [A.outcome]: "refused", [A.errorType]: code };
+    expect(span.attributes).toEqual({ ...attributes, ...(capability && { [A.capability]: capability }) });
+    expect(span.status.code).not.toBe(SpanStatusCode.ERROR);
+    const records = await capture.logRecords();
+    expect(records.map(({ eventName, severityNumber }) => [eventName, severityNumber])).toEqual([[DATASTORE_REFUSAL_EVENT, SeverityNumber.WARN]]);
+    expect(records[0]?.spanContext?.spanId).toBe(span.spanContext().spanId);
+    expect((await readPoints())(DATASTORE_OPERATION_DURATION).map((point) => point.attributes)).toEqual([attributes]);
+  });
+
+  it("gives a failure of the store one log record, from the operation or from the read", async () => {
+    const broken = async (): Promise<never> => {
+      throw new RangeError(SECRET);
+    };
+    const store = open({ write: broken });
+    await expect(store.collection(SECRET).clear()).rejects.toThrow(RangeError);
+    const adapter = memoryAdapter();
+    const reads = open({ collection: (stored) => Object.assign(Object.create(adapter.collection(stored)) as ReturnType<StoreAdapter["collection"]>, { get: broken }) });
+    await expect(reads.collection(SECRET).get(SECRET)).rejects.toThrow(RangeError);
+    const spans = await ownSpans();
+    expect(spans.map(({ name, status }) => [name, status.code]).sort()).toEqual([["datastore.write", SpanStatusCode.ERROR], ["get", SpanStatusCode.ERROR], ["write", SpanStatusCode.ERROR]]);
+    const records = await capture.logRecords();
+    expect(records.map(({ eventName, body }) => [eventName, body])).toEqual([
+      [DATASTORE_FAILURE_EVENT, "The operation write of the datastore failed: RangeError"],
+      [DATASTORE_FAILURE_EVENT, "The call get of the store failed: RangeError"],
+    ]);
+  });
+
+  it("takes the trace of the caller through the queue to the adapter", async () => {
+    const adapter = memoryAdapter();
+    const seen: (string | undefined)[] = [];
+    const store = open({
+      write: async (batch, options) => {
+        seen.push(trace.getActiveSpan()?.spanContext().traceId);
+        return adapter.write(batch, options);
+      },
+    });
+    const tracer = trace.getTracer("test");
+    const callers = await Promise.all(
+      [1, 2].map((age) =>
+        tracer.startActiveSpan("caller", async (span) => {
+          await store.collection(SECRET).set(`${SECRET}${age}`, { id: `${SECRET}${age}`, values: { age } });
+          span.end();
+          return span.spanContext().traceId;
+        }),
+      ),
+    );
+    expect(new Set(callers).size).toBe(2);
+    expect(seen).toEqual(callers);
+  });
+
+  it("puts no name, id or value of a store into the telemetry", async () => {
+    const store = open();
+    await store.collection(SECRET).set(SECRET, ROW);
+    await store.collection(SECRET).getAll();
+    await store.query({ ...QUERY, where: { [`${SECRET}.age`]: 7 } });
+    await store.change([]);
+    await expect(store.collection(SECRET).set(SECRET, { ...ROW, values: { [SECRET]: 1 } })).rejects.toThrow();
+    const text = JSON.stringify({
+      spans: (await capture.spans()).map(({ name, attributes, events, status }) => ({ name, attributes, events, status })),
+      records: (await capture.logRecords()).map(({ body, attributes }) => ({ body, attributes })),
+      points: await capture.metricPoints(),
+    });
+    expect(text).toContain("datastore.query");
+    expect(text).not.toContain(SECRET);
+  });
+});

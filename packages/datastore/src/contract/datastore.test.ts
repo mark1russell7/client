@@ -1,0 +1,281 @@
+/**
+ * The tests of `openDatastore` on the memory adapter: the rules of the rows, the limit of the core, the changes of the
+ * catalog, and the choice between the store and the core.
+ */
+
+import { evaluateQuery } from "@mark1russell7/coeval/query";
+import { err, ok } from "@mark1russell7/optional";
+import { seedOf } from "@mark1russell7/rigor-generators";
+import { rejects } from "@mark1russell7/rigor-testkit";
+import * as filters from "@procedures/client/query";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { catalogRows, checkCatalog, type Catalog } from "../catalog/index.js";
+import { MEMORY_CAPABILITIES, memoryAdapter } from "../memory/index.js";
+import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "../testing/fixtures.js";
+import { adapterProblems, CAPABILITIES, CAPABILITY_IDS, CORE_CAPABILITIES, CORE_ROWS, openDatastore, type CapabilityLine, type CapabilityList, type CatalogChanges, type DatastoreRow, type StoreAdapter } from "./index.js";
+
+const says = (level: CapabilityLine["level"]): CapabilityLine => ({ level, how: "A test.", evidence: "contract" });
+const withLines = (lines: Partial<CapabilityList>, more: Partial<StoreAdapter> = {}, adapter = memoryAdapter()): StoreAdapter => ({ ...adapter, capabilities: { ...adapter.capabilities, ...lines }, ...more });
+const open = (adapter: StoreAdapter = memoryAdapter()) => openDatastore({ catalog: CONTRACT_CATALOG, adapter });
+/** This function gives the code of the refusal of a call. */
+const codeOf = async (call: () => Promise<unknown>): Promise<unknown> => ((await rejects(call, "the call")) as { code?: unknown }).code;
+
+/** A language of one change for the tests: the next catalog, or a text that is a problem. */
+const NEXT: CatalogChanges<Catalog | string, string> = {
+  apply: (_catalog, [change]) => (typeof change === "string" ? err([change]) : ok(change!)),
+  problemText: (problem) => `problem: ${problem}`,
+};
+const openWithChanges = (adapter: StoreAdapter, catalog = CONTRACT_CATALOG) => openDatastore({ catalog, adapter, changes: NEXT });
+
+describe("the capability list", () => {
+  it("has 17 capabilities, and the core can do 6 of them", () => {
+    expect(CAPABILITY_IDS).toHaveLength(17);
+    expect(Object.values(CAPABILITIES).map(({ group }) => group).filter((group) => group === "read")).toHaveLength(8);
+    expect(CORE_CAPABILITIES).toHaveLength(6);
+    expect(adapterProblems(memoryAdapter())).toEqual([]);
+  });
+
+  it.each<[string, object, string]>([
+    ["an unknown level", { filter: { ...says("core"), level: "fast" } }, "its level is not one of store, core, none"],
+    ["an unknown evidence", { filter: { ...says("core"), evidence: "hope" } }, "its evidence is not one of contract, product"],
+    ["no words of how", { filter: { ...says("core"), how: " " } }, "its line has no words of how"],
+    ["no line", { filter: undefined }, "the list has no line for it"],
+    ["a method that is not there", { filter: says("store") }, "the adapter has no method run"],
+  ])("finds %s", (_name, lines, problem) => {
+    const adapter = withLines(lines);
+    expect(adapterProblems(adapter)).toEqual([{ capability: "filter", problem }]);
+    expect(() => open(adapter)).toThrow(expect.objectContaining({ name: "DatastoreRefusal", code: "BAD_ADAPTER", message: expect.stringContaining(`filter: ${problem}`) }));
+  });
+
+  it("finds the level core on each capability that the core cannot do", () => {
+    const bad = CAPABILITY_IDS.filter((id) => adapterProblems(withLines({ [id]: says("core") })).length > 0);
+    expect(bad).toEqual(CAPABILITY_IDS.filter((id) => !CORE_CAPABILITIES.includes(id)));
+  });
+});
+
+describe("openDatastore", () => {
+  it("refuses a catalog that breaks a rule", () => {
+    const catalog = { ...CONTRACT_CATALOG, links: [] };
+    expect(() => openDatastore({ catalog, adapter: memoryAdapter() })).toThrow(expect.objectContaining({ code: "BAD_CATALOG" }));
+  });
+
+  it("finds a table by its id and its name, and refuses a different name", async () => {
+    const store = open();
+    const people = CONTRACT_CATALOG.tables[0]!;
+    await store.collection(people.id).set("p1", PEOPLE[0]!);
+    expect(await store.collection("people").getAll()).toEqual([PEOPLE[0]]);
+    expect(() => store.collection(people.stored)).toThrow(expect.objectContaining({ code: "NO_TABLE" }));
+    expect(await codeOf(() => store.write([{ type: "clear", table: "planets" }]))).toBe("NO_TABLE");
+  });
+
+  it("gives the problems of a refused row by id, and not its value", async () => {
+    const store = open();
+    const error = (await rejects(() => store.collection("people").set("p1", row("p1", { name: "Ada", age: "secret" })), "the write")) as unknown as { problems: unknown; message: string; retryable: boolean };
+    const column = CONTRACT_CATALOG.columns.find(({ name }) => name === "age")!.id;
+    expect(error.problems).toEqual([{ capability: "values", table: CONTRACT_CATALOG.tables[0]!.id, row: "p1", column, problem: "the value is not of the type number" }]);
+    expect(error.message).not.toContain("secret");
+    expect(error.retryable).toBe(false);
+  });
+
+  it.each<[string, unknown]>([
+    ["with the id of a different row", PEOPLE[1]],
+    ["with no cells", { id: "p1" }],
+    ["with a list of cells", { id: "p1", values: [] }],
+    ["with one more field", { ...PEOPLE[0], name: "Ada" }],
+  ])("refuses a row %s, also when no program checks the values", async (_name, value) => {
+    const store = open(withLines({ values: says("none") }));
+    expect(await codeOf(() => store.collection("people").set("p1", value as DatastoreRow))).toBe("BAD_ROWS");
+  });
+
+  it("accepts a batch with a link before its row, and refuses it when a later write deletes the row", async () => {
+    const store = open();
+    const batch = [{ type: "set", table: "tasks", id: "t1", row: TASKS[0]! }, { type: "set", table: "people", id: "p1", row: PEOPLE[0]! }] as const;
+    expect(await codeOf(() => store.write([...batch, { type: "delete", table: "people", id: "p1" }]))).toBe("BAD_ROWS");
+    expect(await store.write(batch)).toEqual([true, true]);
+    expect(await codeOf(() => store.collection("people").clear())).toBe("BAD_ROWS");
+    expect(await store.write([{ type: "clear", table: "people" }, { type: "clear", table: "tasks" }])).toEqual([true, true]);
+  });
+
+  it("holds a unique value when two writes start at the same time", async () => {
+    const store = open();
+    await store.collection("people").set("p1", PEOPLE[0]!);
+    const done = await Promise.allSettled(["b1", "b2"].map((id) => store.collection("badges").set(id, row(id, { person: "p1" }))));
+    expect(done.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("patches a row under its rules, with no lost change", async () => {
+    const people = open().collection("people");
+    expect(await people.patch!("p1", { values: { s_name: "Ada" } })).toBeUndefined();
+    await people.set("p1", PEOPLE[0]!);
+    await Promise.all([people.patch!("p1", { $set: { "values.s_age": 37 } }), people.patch!("p1", { $set: { "values.s_name": "Ada B" } })]);
+    expect((await people.get("p1"))?.values).toMatchObject({ s_age: 37, s_name: "Ada B" });
+    // The last patch has no `$set`, so it gives the row a field with a dot in its name.
+    for (const fields of [{ $set: { "values.s_age": "old" } }, { id: "p2" }, { "values.s_age": 38 }]) expect(await codeOf(() => people.patch!("p1", fields))).toBe("BAD_ROWS");
+  });
+
+  it("refuses each call after its close, and closes the adapter one time", async () => {
+    let closes = 0;
+    const adapter = memoryAdapter();
+    const store = open({ ...adapter, close: async () => void closes++ });
+    const people = store.collection("people");
+    await people.close();
+    await expect(people.getAll()).rejects.toThrow("The collection is closed");
+    await store.close();
+    await store.close();
+    expect(closes).toBe(1);
+    for (const call of [() => store.query({}), () => store.write([]), () => store.change([])]) await expect(call()).rejects.toThrow("The datastore is closed");
+    expect(() => store.collection("people")).toThrow("The datastore is closed");
+  });
+});
+
+describe("the limit of the core", () => {
+  /** An adapter with one table that says that it is too large. The core must not read its rows. */
+  const large = (): StoreAdapter => {
+    const adapter = memoryAdapter();
+    return {
+      ...adapter,
+      collection: (stored) => {
+        const source = adapter.collection(stored);
+        const reads = { get: source.get, getBatch: source.getBatch, find: source.find, has: source.has };
+        const bound = Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, (read as (...args: unknown[]) => unknown).bind(source)])) as typeof reads;
+        return { ...bound, size: async () => CORE_ROWS + 1, getAll: async () => Promise.reject(new Error("the core read a large table")) };
+      },
+    };
+  };
+
+  it("stops a query before it reads the rows", async () => {
+    const result = await open(large()).query({ format: "query/1", from: { table: "people" } });
+    expect(result).toMatchObject({ ok: false, stopped: "rows" });
+  });
+
+  it("refuses a check of a unique value, and does a write that needs no check", async () => {
+    const store = open(large());
+    await store.collection("people").set("p1", PEOPLE[0]!);
+    const error = await rejects(() => store.collection("badges").set("b1", row("b1", { person: "p1" })), "the write");
+    expect(error).toMatchObject({ code: "TOO_MANY_ROWS", capability: "unique" });
+  });
+});
+
+describe("query", () => {
+  const people = fc.uniqueArray(
+    fc.record({ id: fc.integer({ min: 0, max: 40 }).map((n) => `p${n}`), name: fc.constantFrom("Ada", "Ben", "Cleo"), age: fc.option(fc.integer({ min: 0, max: 5 })) }),
+    { selector: ({ id }) => id, maxLength: 12 },
+  );
+  const wheres = fc.oneof(
+    fc.constant(undefined),
+    fc.record({ "people.age": fc.record({ $gte: fc.integer({ min: 0, max: 5 }) }) }),
+    fc.record({ "people.name": fc.constantFrom("Ada", "Ben") }),
+  );
+
+  it("gives the rows of the query language, with the names of a person in the place of stored names", async () => {
+    await fc.assert(
+      fc.asyncProperty(people, wheres, fc.integer({ min: 0, max: 5 }), async (some, where, limit) => {
+        const store = open();
+        const rows: DatastoreRow[] = some.map(({ id, ...cells }) => row(id, cells));
+        await store.collection("people").setBatch(rows.map((one) => [one.id, one]));
+        const query = { format: "query/1", from: { table: "people" }, select: [{ column: "people._id", as: "id" }, { column: "people.age", as: "age" }], ...(where && { where }), order: [{ column: "people._id" }], limit };
+        const fields = [{ name: "name", type: "text" }, { name: "age", type: "number" }];
+        const expected = evaluateQuery(query, new Map([["people", { fields, rows: some.map(({ id, ...values }) => ({ id, values })) }]]), filters);
+        const result = await store.query(query);
+        expect(result.ok && result.rows).toEqual(expected.ok && expected.rows);
+      }),
+      { seed: seedOf("datastore: query"), numRuns: 60 },
+    );
+  });
+
+  it("gives the problems of a bad document, and reads nothing", async () => {
+    const store = open(withLines({}, { collection: () => { throw new Error("a read"); } }));
+    expect(await store.query({ format: "query/1", from: { table: "planets" } })).toMatchObject({ ok: false });
+    expect(await store.query("select")).toMatchObject({ ok: false });
+  });
+
+  it("uses the store only when the store does each part", async () => {
+    let runs = 0;
+    const run: StoreAdapter["run"] = async () => {
+      runs++;
+      return [];
+    };
+    const totals = { format: "query/1", from: { table: "people" }, group: { totals: [{ as: "rows", fn: "count" }] } };
+    const partly = open(withLines({ filter: says("store") }, { run }));
+    expect(await partly.query(totals)).toMatchObject({ ok: true, rows: [{ rows: 0 }] });
+    expect(runs).toBe(0);
+    await partly.query({ format: "query/1", from: { table: "people" } });
+    await open(withLines({ filter: says("store"), totals: says("store") }, { run })).query(totals);
+    expect(runs).toBe(2);
+  });
+});
+
+describe("change", () => {
+  const renamed: Catalog = { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => (table.name === "people" ? { ...table, name: "persons" } : table)) };
+
+  it("writes the changed records of the catalog, and a collection lives through a rename", async () => {
+    const adapter = memoryAdapter();
+    const store = openWithChanges(adapter);
+    const people = store.collection("people");
+    await people.set("p1", PEOPLE[0]!);
+    const count = Object.values(catalogRows(CONTRACT_CATALOG)).flat().length;
+    expect(await store.change([CONTRACT_CATALOG])).toEqual({ ok: true, catalog: CONTRACT_CATALOG, records: count });
+    expect(await store.change([renamed])).toEqual({ ok: true, catalog: renamed, records: 1 });
+    expect(store.catalog).toBe(renamed);
+    expect(await people.getAll()).toEqual([PEOPLE[0]]);
+    expect(await store.query({ format: "query/1", from: { table: "persons" }, select: [{ column: "persons.name", as: "name" }] })).toMatchObject({ ok: true, rows: [{ name: "Ada" }] });
+    for (const [name, rows] of Object.entries(catalogRows(renamed))) expect(await adapter.collection(name).size()).toBe(rows.length);
+  });
+
+  it.each<[string, Catalog | string, string]>([
+    ["the problem of the language", "no such table", "problem: no such table"],
+    ["a record that is gone", { ...CONTRACT_CATALOG, columns: CONTRACT_CATALOG.columns.filter(({ name }) => name !== "page") }, "A drop keeps the record"],
+    ["a new stored name", { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => ({ ...table, stored: `${table.stored}-2` })) }, "A stored name does not change"],
+    ["two tables with one name", { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => (table.name === "teams" ? { ...table, name: "people" } : table)) }, "people"],
+  ])("gives %s, and changes nothing", async (_name, next, text) => {
+    const adapter = memoryAdapter();
+    const store = openWithChanges(adapter);
+    const result = await store.change([next]);
+    expect(result).toMatchObject({ ok: false });
+    expect(JSON.stringify(result)).toContain(text);
+    expect(store.catalog).toBe(CONTRACT_CATALOG);
+    for (const name of Object.keys(catalogRows(CONTRACT_CATALOG))) expect(await adapter.collection(name).size()).toBe(0);
+  });
+
+  it("finds a catalog that another program changed", async () => {
+    const adapter = memoryAdapter();
+    const [first, second] = [openWithChanges(adapter), openWithChanges(adapter)];
+    await first.change([CONTRACT_CATALOG]);
+    await first.change([renamed]);
+    expect(await codeOf(() => second.change([CONTRACT_CATALOG]))).toBe("VERSION_CONFLICT");
+  });
+
+  it("changes the store before it writes the catalog, and keeps the catalog when the store fails", async () => {
+    const calls: string[] = [];
+    const base = memoryAdapter();
+    let broken = true;
+    const adapter: StoreAdapter = {
+      ...base,
+      reshape: async ({ before, after }) => {
+        calls.push(`reshape ${before.tables[0]!.name} ${after.tables[0]!.name}`);
+        if (broken) throw new Error("the disk is full");
+      },
+      write: async (batch, options) => {
+        calls.push("write");
+        return base.write(batch, options);
+      },
+    };
+    const store = openWithChanges(adapter);
+    await expect(store.change([renamed])).rejects.toThrow("the disk is full");
+    expect(store.catalog).toBe(CONTRACT_CATALOG);
+    broken = false;
+    await store.change([renamed]);
+    expect(calls).toEqual(["reshape people persons", "reshape people persons", "write"]);
+  });
+
+  it("needs a language and a commit", async () => {
+    expect(await codeOf(() => open().change([]))).toBe("NO_CHANGE_LANGUAGE");
+    expect(await codeOf(() => openWithChanges(withLines({ commit: says("none") })).change([renamed]))).toBe("NO_CAPABILITY");
+  });
+
+  it("starts from a fixture that is a good catalog", () => {
+    expect(checkCatalog(renamed).problems).toEqual([]);
+    expect(Object.keys(MEMORY_CAPABILITIES)).toEqual(CAPABILITY_IDS);
+  });
+});
