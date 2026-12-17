@@ -108,6 +108,7 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
       properties: {
         // The check gives an unknown power its own problem, so the schema accepts each name of a line.
         powers: { type: "object", properties: powerLines },
+        rights: { type: "array", items: operationName },
         apps: {
           type: "array",
           items: {

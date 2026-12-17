@@ -6,7 +6,8 @@
  *   with `@mark1russell7/otel-ts`. With no provider, each call is a no-op.
  * - The span has the name of the procedure, for example `apps.check`. The histogram `apps.call.duration` holds the
  *   duration in seconds. Its count gives the rate, and the points with `error.type` give the errors.
- * - No attribute holds a value of the manifest. The name of an app is a value of the caller, so it is not an attribute.
+ * - This module puts no value of a manifest in an attribute. The app that makes a call is in the context, and `asApp` of
+ *   `app-context.ts` puts it there.
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type MeterProvider } from "@opentelemetry/api";

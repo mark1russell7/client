@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/apps?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/apps)
 
-An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks, a reader of `artifact.json` and three procedures. A person, a builder and an agent write an app in the same form.
+An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, and five procedures. A person, a builder and an agent write an app in the same form.
 
 ## Install
 
@@ -22,7 +22,7 @@ An app is a named set of declarations with a version. Each manifest has seven pa
 | Data shapes | `shapes` | Each shape that the app keeps or takes in, with its kind, its fields and its own version. |
 | Operations | `operations` | Each typed call, with its input, its output, the shapes that it reads and writes, and its errors. |
 | Access | `access` | The roles, and the grants that let a role call operations. |
-| Needs | `needs` | The powers of the platform and the other apps that the app uses. |
+| Needs | `needs` | The powers of the platform, the other apps that the app uses, and the rights that its calls need. |
 | History | `history` | The number of days that the platform keeps the record of each change. |
 | Lifecycle | `lifecycle` | The operation of the install, the upgrade steps of each stored shape, and the rule of the remove. The rule `archive` keeps the data of a removed app in an archive. |
 
@@ -76,11 +76,59 @@ A power gets a line when one real app needs it. Import and export waits for its 
 
 1. The JSON Schema `APP_SCHEMA` checks the form of each field. A manifest with a schema problem gets no more checks.
 2. Each name is unique in its list. Each name resolves: a shape, an operation, a role or an app.
-3. Each line of the powers has the name of a known power, and each shape of the line can have the power.
+3. Each line of the powers has the name of a known power, and each shape of the line can have the power. Each right is a right of a procedure family.
 4. Each stored shape has an upgrade step to each of its versions.
 5. The dependencies make no cycle. The check reads the dependencies of the other apps in `apps`.
 
 `describeApp(manifest)` gives the names and the counts of an app. It also gives the powers that each shape can have, and the powers that it has. Two more lists are the operations on a schedule, and the operations that no grant lets a role call.
+
+## The procedure families and the rights of a call
+
+An app calls typed procedures of the platform. `APP_FAMILIES` is the one list of these procedures, and it gives the right that each procedure needs. A right has the form `<family>.<level>`.
+
+| Family | Rights | Procedures |
+| --- | --- | --- |
+| `tables` | `tables.read`, `tables.write`, `tables.manage` | the procedures `datastore.*` for tables and rows |
+| `workflows` | `workflows.read`, `workflows.write` | the procedures `workflow.*` of `@procedures/workflow` |
+| `pages` | `pages.read`, `pages.write` | the procedures `components.*` and `pages.*` of `@procedures/pages` |
+| `apps` | `apps.read` | the procedures `apps.*` of this package |
+
+The families `access` and `events` have no procedure yet. `WAITING_FAMILIES` names them.
+
+A manifest names its rights in `needs.rights`. The field is optional, and an app with no `rights` gets no right. A call has only the rights that the app needs and the caller also has:
+
+```ts
+import { permitsProcedure, rightsOfCall } from "@procedures/apps";
+
+const rights = rightsOfCall({ rights: ["tables.read"] }, ["tables.read", "tables.write"]);
+// ["tables.read"]
+permitsProcedure(rights, "datastore.rows"); // true
+permitsProcedure(rights, "datastore.rowSave"); // false, also when the caller is the owner
+```
+
+- No right gives another right: `tables.write` does not give `tables.read`.
+- A procedure outside the families is refused, also with each right.
+- `datastore.capabilities` needs `tables.read`. `pages.read` and `pages.draw` need `pages.read`, and `pages.change` needs `pages.write`.
+- These functions only calculate. The host gives the rights of the caller, and the host refuses the call.
+
+### A host that refuses the call
+
+`exposeOfRights(rights)` gives the rights as an expose rule. A `ProcedureServer` takes one rule for each caller in its option `exposeTo`:
+
+```ts
+import { exposeOfRights, rightsOfCall } from "@procedures/apps";
+import { ProcedureServer } from "@procedures/client/server";
+
+new ProcedureServer({
+  exposeTo: (principal) => exposeOfRights(rightsOfCall(needsOf(principal), rightsOf(principal))),
+});
+```
+
+The server then refuses each direct call outside the rights. It also gives the rule to each handler, so a procedure that starts other procedures obeys the same rule.
+
+A draw needs only `pages.read`, but it can read no more than the app. An example is an app with `pages.read` and no `tables.read`. Its draw of a page with a table gives the reason in the place of the block, and no row.
+
+The list has no schema. `servedFamilies` and the procedure `apps.families` join the list with the procedures of the host, and give the schemas from there.
 
 ## A folder as an app
 
@@ -112,11 +160,19 @@ Each gap has a code, the path of the field, its JSON Pointer and a message. When
 | `apps.check` | `{ manifest, apps? }` | `{ ok, problems }` |
 | `apps.describe` | `{ manifest }` | the description. A manifest with a problem gives the error `INVALID_MANIFEST`. |
 | `apps.ofArtifact` | `{ artifact, folder }` | `{ manifest, gaps }` |
+| `apps.families` | `{}` | `{ families }`: each procedure with its right, and with its schemas when the host has it |
+| `apps.rightsOfCall` | `{ needs, callerRights }` | `{ rights, procedures }` |
 
-Each procedure is pure: it reads nothing and writes nothing.
+No procedure writes. `apps.families` reads the registry of the host, and the others read nothing.
 
 ## Telemetry
 
 Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
 
-No span, point or log record holds a value of the manifest or of `artifact.json`.
+No span, point or log record of these procedures holds a value of the manifest or of `artifact.json`.
+
+### The app of a call
+
+`asApp(name, run)` starts a call as a call of an app. Then each span and each log record of the call has the attribute `apps.app.name`. No metric has it, because the number of apps has no limit.
+
+The name goes across an internal call in the W3C baggage. A server takes it only from a caller that it trusts, and the server must import this package. The name is for telemetry only. Do not use it to decide a right.

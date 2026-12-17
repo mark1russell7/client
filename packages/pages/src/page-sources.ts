@@ -6,7 +6,8 @@
  * - The kind `procedure` starts only a read procedure with the flag for pages, as an action of a page does.
  * - A cached output has a key with the class of rights of the reader. A source with a cache does not get the caller,
  *   only that class. Thus its output cannot depend on a right that the key does not hold.
- * - The rule runs before the cache. A hit of the cache opens nothing.
+ * - The expose rule of the call applies to each procedure too. Thus a page starts no procedure that its caller cannot call.
+ * - The rules run before the cache. A hit of the cache opens nothing.
  */
 
 import { err, ok, type Result } from "@mark1russell7/optional";
@@ -15,11 +16,9 @@ import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { callRefusal, type ProcedureLookup } from "@mark1russell7/render-page";
 import { resolveArgs, type Binding, type SourceRequest } from "@mark1russell7/splay/bind";
 import { withinBudget } from "./draw.js";
+import { exposeRefusal, PROCEDURE_SOURCE, type ExposeRule } from "./expose.js";
 import { sourceRefusal, type PageRights } from "./page-rights.js";
 import { observedSource, recordQuestionFailure } from "./telemetry.js";
-
-/** The kind of a source that is a procedure. The actions of a page start their calls through it too. */
-export const PROCEDURE_SOURCE = "procedure";
 
 /** The reader of a source with a cache: only the class of rights. */
 export interface ClassReader {
@@ -59,6 +58,8 @@ export interface SourceHost {
   readonly cache?: PageCache | undefined;
   readonly procedures: ProcedureLookup;
   readonly rights: PageRights;
+  /** The expose rule of the call. With no rule, the caller can call each procedure. */
+  readonly expose: ExposeRule;
   /** The time budget of each read, and of the question for the workspaces of a source, in milliseconds. */
   readonly budgetMs: number;
   readonly call: CallerReader["call"];
@@ -84,10 +85,10 @@ export function sourceCacheKey(workspaces: readonly string[], request: SourceReq
   return canonicalHash({ rights: [...new Set(workspaces)].sort(), kind: request.kind, name: request.name, args: request.args });
 }
 
-/** This function applies the rules of the kind and of the procedure. It gives the words of the refusal, or `undefined`. */
+/** This function applies the rules of the kind, of the caller and of the procedure. It gives the words of the refusal, or `undefined`. */
 export function kindRefusal(request: SourceRequest, host: SourceHost): string | undefined {
   if (!Object.hasOwn(host.sources, request.kind)) return "this host has no source of this kind for a page";
-  return request.kind === PROCEDURE_SOURCE ? callRefusal(request.name, host.procedures) : undefined;
+  return exposeRefusal(request, host.expose) ?? (request.kind === PROCEDURE_SOURCE ? callRefusal(request.name, host.procedures) : undefined);
 }
 
 /**

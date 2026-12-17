@@ -7,7 +7,8 @@ export { PAGES_SCOPE, PAGES_DURATION, PAGES_FAILURE_EVENT, PAGES_ATTRIBUTES, PAG
 export { PageStoreCallError, PageStoreError, type PageStoreOperation, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
 export { hasHiddenArguments, HIDDEN_ARGUMENTS } from "./page-actions.js";
 export { pageRights, sourceRefusal, type PageRights } from "./page-rights.js";
-export { procedureSource, sourceCacheKey, PROCEDURE_SOURCE, type CallerReader, type ClassReader, type PageCache, type PageSource, type WorkspacesOf } from "./page-sources.js";
+export { PROCEDURE_SOURCE, type ExposeRule } from "./expose.js";
+export { procedureSource, sourceCacheKey, type CallerReader, type ClassReader, type PageCache, type PageSource, type WorkspacesOf } from "./page-sources.js";
 export type {
   DrawFailure,
   DrawFailureCode,

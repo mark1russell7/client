@@ -1,5 +1,5 @@
 /**
- * The tests of the procedures `apps.check`, `apps.describe` and `apps.ofArtifact`, and of their telemetry. The telemetry test holds the
+ * The tests of the procedures `apps.*`, and of their telemetry. The telemetry test holds the
  * span of each call, the points of the duration and of the problems, and the log record of a failure.
  */
 
@@ -7,9 +7,11 @@ import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { ProcedureServer } from "@procedures/client/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
-import { appsModule } from "./module.js";
+import { APP_FAMILIES } from "./families.js";
+import { appsModule, type AppsFamiliesOutput, type AppsRightsOfCallOutput } from "./module.js";
 import { APPS_DURATION_METRIC, APPS_FAILURE_EVENT, APPS_GAPS_METRIC, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
@@ -73,6 +75,43 @@ describe("apps.check and apps.describe", () => {
     const description = await call<AppDescription>("describe", { manifest: APP });
     expect(description).toMatchObject({ name: SECRET, operations: ["notes.add"], powers: ["pages", "search"], keepDays: 30 });
     await expect(call("describe", { manifest: BAD })).rejects.toThrow(/INVALID_MANIFEST|2 problems/);
+  });
+});
+
+describe("apps.families and apps.rightsOfCall", () => {
+  it("gives each family, with the schemas of the procedures that the host has", async () => {
+    const { families } = await call<AppsFamiliesOutput>("families", {});
+    expect(families.map((family) => family.name)).toEqual(APP_FAMILIES.map((family) => family.name));
+    const procedures = families.flatMap((family) => family.procedures);
+    expect(procedures.filter((procedure) => procedure.served).map((procedure) => procedure.name)).toEqual(["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall"]);
+    expect(procedures.find((procedure) => procedure.name === "apps.rightsOfCall")!.input).toMatchObject({ type: "object", required: ["needs", "callerRights"] });
+  });
+
+  it("shows no description or schema of a procedure that the host does not expose to the caller", async () => {
+    const server = new ProcedureServer({ registry, expose: (path) => path[1] === "families" });
+    server.registerFromRegistry();
+    const response = await server.handle({ id: "1", method: pathToMethod(["apps", "families"]), payload: {}, metadata: {} });
+    const served = (response.payload as AppsFamiliesOutput).families.flatMap((family) => family.procedures).filter((procedure) => procedure.served);
+    expect(served.map((procedure) => procedure.name)).toEqual(["apps.families"]);
+  });
+
+  it("gives the rights that the app needs and the caller has, with the procedures that they permit", async () => {
+    const input = { needs: { ...APP.needs, rights: ["tables.read", "pages.read"] }, callerRights: ["tables.read", "tables.write"] };
+    expect(await call<AppsRightsOfCallOutput>("rightsOfCall", input)).toEqual({
+      rights: ["tables.read"],
+      procedures: [
+        "datastore.tables",
+        "datastore.rows",
+        "datastore.query",
+        "datastore.capabilities",
+        "datastore.catalog.check",
+        "datastore.catalog.change",
+        "datastore.catalog.fromSchemas",
+        "datastore.catalog.toSchemas",
+      ],
+    });
+    expect(await call<AppsRightsOfCallOutput>("rightsOfCall", { ...input, needs: APP.needs })).toEqual({ rights: [], procedures: [] });
+    await expect(call("rightsOfCall", { ...input, needs: { rights: "tables.read" } })).rejects.toThrow();
   });
 });
 
@@ -158,11 +197,29 @@ describe("telemetry", () => {
     expect(points).toContainEqual({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "no-place" } });
   });
 
+  it("gives apps.families and apps.rightsOfCall a span with counts inside the span of the client, and a duration point", async () => {
+    await client.call(pathToMethod(["apps", "families"]), {});
+    await client.call(pathToMethod(["apps", "rightsOfCall"]), { needs: { rights: ["tables.read", "pages.read"] }, callerRights: ["tables.read"] });
+
+    const spans = await capture.spans();
+    const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
+    expect(own.map((span) => span.name)).toEqual(["apps.families", "apps.rightsOfCall"]);
+    expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 5 });
+    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 8 });
+    for (const span of own) {
+      const parent = spans.find((other) => other.name === span.name && other.kind === SpanKind.CLIENT);
+      expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
+    }
+    const points = await capture.metricPoints();
+    for (const method of ["apps.families", "apps.rightsOfCall"]) expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": method } });
+  });
+
   it("puts no value of the manifest in a span, a point or a log record", async () => {
     await client.call(pathToMethod(["apps", "ofArtifact"]), { artifact: ARTIFACT, folder: SECRET });
     await client.call(pathToMethod(["apps", "check"]), { manifest: APP });
     await client.call(pathToMethod(["apps", "check"]), { manifest: STREAM });
     await client.call(pathToMethod(["apps", "describe"]), { manifest: APP });
+    await client.call(pathToMethod(["apps", "rightsOfCall"]), { needs: { rights: [SECRET] }, callerRights: [SECRET] });
     await expect(client.call(pathToMethod(["apps", "describe"]), { manifest: BAD })).rejects.toThrow();
     for (const span of await capture.spans()) {
       expect(JSON.stringify({ name: span.name, attributes: span.attributes, events: span.events, status: span.status })).not.toContain(SECRET);

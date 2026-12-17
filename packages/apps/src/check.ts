@@ -4,6 +4,7 @@
  * 1. The JSON Schema of `app/1` checks the form of each field. A manifest with a schema problem gets no more checks.
  * 2. Each name is unique in its list, and each name resolves: a shape, an operation, a role or an app.
  * 3. Each power is a known power of the platform, and each shape of its line can have it. Thus a stream has no versions.
+ *    Each right is a right of a procedure family.
  * 4. Each stored shape has an upgrade step to each of its versions.
  * 5. The dependencies of apps make no cycle.
  */
@@ -11,6 +12,7 @@
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
 import { isErr } from "@mark1russell7/optional";
 import { pointerText, schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
+import { APP_RIGHTS, WAITING_FAMILIES } from "./families.js";
 import { POWER_NAMES, WAITING_POWERS, powerOf, powersOfShape } from "./powers.js";
 import { APP_SCHEMA } from "./schema.js";
 import type { AppCheck, AppDescription, AppManifest, AppPath, AppProblem, AppProblemCode } from "./types.js";
@@ -89,6 +91,7 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
   uniqueNames(problems, manifest.shapes.map((shape) => shape.name), (index) => ["shapes", index, "name"], "shape");
   uniqueNames(problems, manifest.operations.map((operation) => operation.name), (index) => ["operations", index, "name"], "operation");
   uniqueNames(problems, manifest.access.roles.map((role) => role.name), (index) => ["access", "roles", index, "name"], "role");
+  uniqueNames(problems, manifest.needs.rights ?? [], (index) => ["needs", "rights", index], "right");
   uniqueNames(problems, manifest.needs.apps.map((app) => app.name), (index) => ["needs", "apps", index, "name"], "app");
 
   // 2. The fields of each shape.
@@ -149,6 +152,14 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
       }
     });
   }
+
+  // 3. The rights.
+  (manifest.needs.rights ?? []).forEach((name, index) => {
+    if (APP_RIGHTS.includes(name)) return;
+    const family = WAITING_FAMILIES.find((one) => name.startsWith(`${one}.`));
+    const waits = family !== undefined ? ` The family "${family}" has no procedure yet.` : "";
+    problems.push(problem("unknown-right", ["needs", "rights", index], `The platform has no right "${name}". The known rights are: ${APP_RIGHTS.join(", ")}.${waits}`));
+  });
 
   // 2. The operation of the install.
   operationName(manifest.lifecycle.install, ["lifecycle", "install"]);
@@ -256,6 +267,7 @@ export function describeApp(manifest: AppManifest): AppDescription {
     powers: Object.keys(powers),
     scheduled: [...(powers.schedules ?? [])],
     apps: manifest.needs.apps.map((app) => app.name),
+    rights: [...(manifest.needs.rights ?? [])],
     ungranted: granted.has("*") ? [] : manifest.operations.map((operation) => operation.name).filter((name) => !granted.has(name)),
     keepDays: manifest.history.keepDays,
     upgrades: manifest.lifecycle.upgrades.length,

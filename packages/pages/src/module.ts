@@ -268,10 +268,10 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       output: "json",
       effects: DRAW_EFFECTS,
     })
-    .handler(async (input: ComponentsDrawInput) =>
+    .handler(async (input: ComponentsDrawInput, ctx: ProcedureContext) =>
       observed(
         "components.draw",
-        () => drawBlock(host, defined(input)),
+        () => drawBlock({ ...host, expose: ctx.expose }, defined(input)),
         (result: DrawResult) =>
           result.ok
             ? {
@@ -349,7 +349,11 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       observed(
         "pages.draw",
         () => drawPageAs(pagesHost, input, ctx),
-        (answer) => pageReport(answer, (page) => ({ "procedures.pages.blocks": page.plans.length, "procedures.pages.failures": page.failures.length })),
+        (answer) => pageReport(answer, (page) => ({
+            "procedures.pages.blocks": page.plans.length,
+            "procedures.pages.failures": page.failures.length,
+            "procedures.pages.refused": page.failures.filter((failure) => failure.code === "REFUSED").length,
+          })),
       ),
     )
     .build();

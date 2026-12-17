@@ -30,6 +30,7 @@ import {
 } from "@mark1russell7/splay/bind";
 import { resolveMajor, validate, type Catalog, type CatalogProblem, type ModuleAddress } from "@mark1russell7/splay/catalog";
 import { SHAPES, type Shape } from "@mark1russell7/splay/shapes";
+import { exposeRefusal, type ExposeRule } from "./expose.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
 
 /** A block to draw: a component, its props, and its rows inline or a binding that reads them. */
@@ -93,6 +94,8 @@ export interface DrawHost {
   readonly shapes?: readonly Shape[];
   /** The adapter of each kind of source. A binding of a kind with no adapter is a problem. */
   readonly adapters?: SourceAdapters;
+  /** The expose rule of the call. A binding of the kind `procedure` reads only a procedure that the rule opens. */
+  readonly expose?: ExposeRule;
   /** The step runner of the host. A binding with steps needs it. */
   readonly runStep?: StepRunner;
   /** The limits. The default is `DEFAULT_DRAW_LIMITS`. */
@@ -229,6 +232,8 @@ export async function readBinding(definition: unknown, block: DrawBlock, host: D
   const checked = checkBinding(definition, shapes);
   if (checked.tag === "err") return err([bindProblem({ ...checked.error, stage: "binding" })]);
   const binding = checked.value;
+  const closed = exposeRefusal(binding.source, host.expose);
+  if (closed !== undefined) return err([problem("/binding/source/name", closed)]);
   const steps = binding.steps ?? [];
   const limitProblems = stepProblems(steps, limits);
   if (limitProblems.length > 0) return err(limitProblems);
