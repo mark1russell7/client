@@ -8,10 +8,8 @@ import { VersionConflictError, versionConflicts, type VersionConflict } from "@p
 import { InMemoryStorage, StorageListeners } from "@procedures/collections";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
+import { copyOf } from "../copy.js";
 import { serial } from "../serial.js";
-
-/** The copy function of the host. Each browser and Node.js have it, and the types of this package name no host. */
-const copyOf = <T>(value: T): T => (globalThis as unknown as { structuredClone<V>(value: V): V }).structuredClone(value);
 
 /** This function makes a line that a contract test shows. */
 const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });

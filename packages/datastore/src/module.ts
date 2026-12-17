@@ -3,16 +3,40 @@
  *
  * - `datastore.catalog.check` gives the problems of a catalog. The logic is the function `checkCatalog` of the entry
  *   `@procedures/datastore/catalog`. The procedure is pure: it reads no store.
+ * - `datastore.catalog.change` applies typed changes to a catalog, and gives the new catalog with the undo. It is pure too:
+ *   the caller keeps the catalog.
+ * - `datastore.catalog.fromSchemas` and `datastore.catalog.toSchemas` move the schema documents to a catalog, and back. They
+ *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
 
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
+import { changeText, readCatalog } from "./catalog/algebra.js";
+import type { SchemaChange } from "./catalog/change.js";
+import { applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
-import { DATASTORE_ATTRIBUTES, observed } from "./telemetry.js";
+import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
+import { DATASTORE_ATTRIBUTES, observed, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
-import { CapabilitiesInputSchema, CapabilitiesOutputSchema, CatalogCheckInputSchema, CatalogCheckOutputSchema, type CapabilitiesInput, type CapabilitiesOutput, type CatalogCheckInput } from "./types.js";
+import {
+  CapabilitiesInputSchema,
+  CapabilitiesOutputSchema,
+  CatalogChangeInputSchema,
+  CatalogChangeOutputSchema,
+  CatalogCheckInputSchema,
+  CatalogCheckOutputSchema,
+  CatalogFromSchemasInputSchema,
+  CatalogFromSchemasOutputSchema,
+  CatalogToSchemasOutputSchema,
+  type CapabilitiesInput,
+  type CapabilitiesOutput,
+  type CatalogChangeInput,
+  type CatalogChangeOutput,
+  type CatalogCheckInput,
+  type CatalogFromSchemasInput,
+} from "./types.js";
 
 /** The name of the module. */
 export const DATASTORE_MODULE_NAME = "@procedures/datastore";
@@ -42,6 +66,107 @@ const catalogCheckProcedure: AnyProcedure = createProcedure()
       }),
     ),
   )
+  .build();
+
+/** The path of `datastore.catalog.change`. */
+const CHANGE_PATH = ["datastore", "catalog", "change"];
+
+/** This function applies typed changes to a catalog. One pass gives the new catalog, and the words and the undo of the changes. */
+function changeCatalog({ catalog, changes }: CatalogChangeInput): CatalogChangeOutput {
+  const read = readCatalog(catalog.workspace, catalog);
+  if (read.tag === "err") return { ok: false, problems: read.error };
+  const words: string[] = [];
+  const undo: SchemaChange[] = [];
+  const applied = applyEach(read.value, changes, (before, change, after) => {
+    words.push(changeText(change, before));
+    undo.push(undoOne(before, change, after));
+  });
+  return applied.tag === "err" ? { ok: false, problems: applied.error } : { ok: true, catalog: applied.value, words, undo: undo.reverse() };
+}
+
+const catalogChangeProcedure: AnyProcedure = createProcedure()
+  .path(CHANGE_PATH)
+  .input(CatalogChangeInputSchema)
+  .output(CatalogChangeOutputSchema)
+  .meta({
+    description: "Apply typed changes to the catalog of a datastore, for example a rename, a new column or a drop. The answer has the new catalog, the words of each change and the undo, or the problems. It stores nothing",
+    tags: ["datastore", "catalog", "change", "undo"],
+    args: ["catalog", "changes"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: CatalogChangeInput) =>
+    observed(
+      pathToKey(CHANGE_PATH),
+      () => changeCatalog(input),
+      (answer) => ({
+        outcome: answer.ok ? "ok" : "problems",
+        spanAttributes: {
+          [DATASTORE_ATTRIBUTES.changes]: input.changes.length,
+          [DATASTORE_ATTRIBUTES.changeKinds]: [...new Set(input.changes.map(({ op }) => op))],
+          ...(answer.ok
+            ? {}
+            : {
+                [DATASTORE_ATTRIBUTES.problems]: answer.problems.length,
+                [DATASTORE_ATTRIBUTES.problemCodes]: [...new Set(answer.problems.map(({ code }) => code))],
+                [DATASTORE_ATTRIBUTES.rules]: [...new Set(answer.problems.flatMap(({ problem }) => (problem === undefined ? [] : [problem.rule])))],
+              }),
+        },
+      }),
+    ),
+  )
+  .build();
+
+/** This function gives the report of a move: the counts of its records, and the codes of its refusals. */
+function moveReport({ ok, counts, refusals }: CatalogOfSchemas | SchemasOfCatalog): CallReport {
+  return {
+    outcome: ok ? "ok" : "refused",
+    spanAttributes: {
+      [DATASTORE_ATTRIBUTES.documents]: counts.documents,
+      [DATASTORE_ATTRIBUTES.tables]: counts.tables,
+      [DATASTORE_ATTRIBUTES.columns]: counts.columns,
+      [DATASTORE_ATTRIBUTES.links]: counts.links,
+      [DATASTORE_ATTRIBUTES.refusals]: counts.refusals,
+      [DATASTORE_ATTRIBUTES.codes]: [...new Set(refusals.map(({ code }) => code))],
+    },
+  };
+}
+
+/** The path of `datastore.catalog.fromSchemas`. */
+const FROM_SCHEMAS_PATH = ["datastore", "catalog", "fromSchemas"];
+
+const catalogFromSchemasProcedure: AnyProcedure = createProcedure()
+  .path(FROM_SCHEMAS_PATH)
+  .input(CatalogFromSchemasInputSchema)
+  .output(CatalogFromSchemasOutputSchema)
+  .meta({
+    description: "Make the catalog of a workspace from its schema documents, with the counts of the tables, columns, links and refusals. It writes nothing, so a call is a dry run. A field with no place in the catalog is a refusal",
+    tags: ["datastore", "catalog", "schema", "move"],
+    args: ["workspace", "documents"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async ({ workspace, documents }: CatalogFromSchemasInput) => observed(pathToKey(FROM_SCHEMAS_PATH), () => catalogOfSchemas(workspace, documents), moveReport))
+  .build();
+
+/** The path of `datastore.catalog.toSchemas`. */
+const TO_SCHEMAS_PATH = ["datastore", "catalog", "toSchemas"];
+
+const catalogToSchemasProcedure: AnyProcedure = createProcedure()
+  .path(TO_SCHEMAS_PATH)
+  .input(CatalogCheckInputSchema)
+  .output(CatalogToSchemasOutputSchema)
+  .meta({
+    description: "Make the schema documents of a catalog, one for each table. It is the inverse of datastore.catalog.fromSchemas. A record or a field with no place in the documents is a refusal, for example a view or the person of a column",
+    tags: ["datastore", "catalog", "schema", "move"],
+    args: ["catalog"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async ({ catalog }: CatalogCheckInput) => observed(pathToKey(TO_SCHEMAS_PATH), () => schemasOfCatalog(catalog), moveReport))
   .build();
 
 /** The path of `datastore.capabilities`. */
@@ -91,7 +216,7 @@ const capabilitiesProcedure = ({ storeOf }: DatastoreHostOptions): AnyProcedure 
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, capabilitiesProcedure(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, capabilitiesProcedure(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

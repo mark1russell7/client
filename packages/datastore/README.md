@@ -6,9 +6,10 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 
 | Entry | What it has |
 | --- | --- |
-| `./catalog` | The records of a catalog and the checks of its rules. |
+| `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, and `openDatastore`. |
 | `./memory` | An adapter that keeps its rows in memory. |
+| `./move` | The move from schema documents to a catalog, and back. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 
 ## Install
@@ -63,9 +64,99 @@ checkCatalog(catalog).problems[0];
 
 `CATALOG_RULES` gives the text of each rule.
 
+## The changes
+
+A change is data with a kind in the field `op`. The examples use a `catalog` that follows the rules. `applyChanges` applies a list of changes and gives the new catalog. Each change gives a catalog that follows the rules, or the list changes nothing and each problem has a code.
+
+| Record | Changes |
+| --- | --- |
+| Table | `add-table`, `rename-table`, `drop-table` |
+| View | `add-view`, `set-view`, and the rename and the drop of a table |
+| Column | `add-column`, `rename-column`, `set-column`, `move-column`, `drop-column` |
+| Link | `add-link`, `add-many-link`, `rename-end`, `set-link`, `drop-link` |
+| Each record | `restore`, `set-records` |
+
+- A rename writes one record. It changes no row, no query and no formula, because they hold ids.
+- A drop keeps the record and its cells. `restore` gives them back.
+- A drop of a record that a view or a formula reads is refused. The problem `HAS_READERS` names each reader.
+- A link makes and drops its `ref` columns and its join table.
+- A change can have a `stamp`: the person and the time that the records keep.
+- `set-records` writes whole records. It is for a difference that no other change can say.
+
+```ts
+import { applyChanges, undoChanges, type SchemaChange } from "@procedures/datastore/catalog";
+
+const changes: SchemaChange[] = [{ op: "rename-column", column: "col-name000000", name: "species" }];
+
+const after = applyChanges(catalog, changes); // { tag: "ok", value: the new catalog }
+const undo = undoChanges(catalog, changes); // { tag: "ok", value: [{ op: "rename-column", column: "col-name000000", name: "name" }] }
+```
+
+The undo gives each record back as it was. A record that the list made stays as a dropped record. An undo does not remove a stamp.
+
+## Versions and proposals
+
+`schemaAlgebra` is the change algebra of a catalog for the entry `/versions` of `@mark1russell7/coeval`. That entry has the versions, the replay and the proposals. A proposal has one decision for each change, so a person can keep some changes of an agent and drop the others.
+
+```ts
+import { changeWords, decide, firstChanges, replayAt } from "@mark1russell7/coeval/versions";
+import { schemaAlgebra } from "@procedures/datastore/catalog";
+
+const algebra = schemaAlgebra("garden");
+const first = { version: 1, changes: firstChanges(algebra, catalog) };
+const second = { version: 2, changes };
+
+replayAt(algebra, [first, second], 2); // the catalog at version 2
+changeWords(algebra, catalog, changes); // ['Rename the column "name" of "plants" to "species"']
+decide(algebra, catalog, { changes }, [0]); // the catalog with the kept changes, and the changes of the next version
+```
+
+The order of the records in a collection has no meaning, and a replay can give a different order.
+
 ## The catalog of the catalog
 
 `CATALOG_OF_CATALOG` describes the three collections in the form of each other catalog: the tables `catalog-tables`, `catalog-columns` and `catalog-links`. It passes the same checks. `catalogRows` gives the records of a catalog as rows of these tables.
+
+## Move the schema documents
+
+A schema document is the older form of the schema of a table: one document for each table, with the names as the identity. `catalogOfSchemas` makes a catalog from the documents of one workspace, and `schemasOfCatalog` makes the same documents again.
+
+```ts
+import { catalogOfSchemas, schemasOfCatalog } from "@procedures/datastore/move";
+
+const moved = catalogOfSchemas("garden", [
+  { kind: "table-schema", table: "plants", title: "Plants", workspace: "garden", fields: [{ name: "label", type: "text" }], by: "ada", at: "2026-01-02T03:04:05Z" },
+]);
+
+moved.counts; // { documents: 1, tables: 1, columns: 1, links: 0, refusals: 0 }
+if (moved.catalog) schemasOfCatalog(moved.catalog).documents; // The same documents
+```
+
+- The functions read and write no store, so a call is a dry run. The counts are in each answer, also when the move stops.
+- The stored name of each record is the name in the document. Thus the move changes no row.
+- The id of a record comes from a hash of the workspace, the table and the column. A second run gives the same ids.
+- A `ref` field becomes a link from one to many. The names in a formula become ids.
+- A refusal has a code, a path and a message. Only a move with no refusal gives a catalog.
+
+| Code | The reason |
+| --- | --- |
+| `UNKNOWN_FIELD` | The document has a field with no place in the catalog. |
+| `BAD_FORM` | A field is missing, or its value has a wrong form. |
+| `OTHER_WORKSPACE` | The document is of a different workspace. |
+| `RESERVED_NAME` | The name of the table starts with `catalog-`. |
+| `MISSING_TABLE` | A `ref` field points to a table with no document. |
+| `MISSING_COLUMN` | A formula reads a column that its table does not have. |
+| `BROKEN_RULE` | The catalog breaks one of the rules C1 to C9. |
+| `NO_PLACE` | Only for `schemasOfCatalog`: the documents have no place for a record or a field. |
+
+`schemasOfCatalog` loses no field. `catalogOfSchemas` gives the same records again from its documents, or the answer has one refusal for each record or field that the documents cannot hold:
+
+- a dropped record, a view, and a link that is not from one to many
+- a name that is not the stored name
+- the fields `by`, `at` and `changed` of a column or a link
+- an `id`, an `order` or a name of the left side of a link, when the move gives a different value
+
+Thus a catalog with random ids does not go back to documents. The place of a record in its list is not data, so the move does not keep it.
 
 ## The capability list
 
@@ -99,7 +190,9 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `collection` gives a `CollectionStorage` of `@procedures/collections` for a table. A row has its cells by stored name, so a rename changes no row.
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
-- `change` changes the catalog. The option `changes` gives the language of the changes.
+- `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
+- An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
+- A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
 
@@ -119,6 +212,9 @@ The suite has one case for each line of the list, one for a change of the catalo
 | Procedure | Input | What it does |
 | --- | --- | --- |
 | `datastore.catalog.check` | `{ catalog }` | It gives `{ ok, problems }`. Each problem has its rule, its record, its path and a message. |
+| `datastore.catalog.change` | `{ catalog, changes }` | It gives `{ ok, catalog, words, undo }`, or `{ ok, problems }`. It stores nothing: the caller keeps the catalog. |
+| `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
+| `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
@@ -137,6 +233,8 @@ The name of a span of a call to the store is the operation and the id of the tab
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
+The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
+
 A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
 
-The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. No span, point or log record holds a name that a person gave, the id of a row or a value of a row.
+The attribute `procedures.datastore.outcome` is `ok`, `problems`, `refused` or `error`. The span also has the count of the problems and the rules that the catalog breaks. The span of a change has the count and the kinds of the changes, and the codes of the problems. No span, point or log record holds a name that a person gave, the id of a row or a value of a row.

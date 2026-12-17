@@ -82,6 +82,21 @@ const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
   ["date", (value: unknown) => typeof value === "string" && isDay(value)],
 ]);
 
+/** The types whose cells are texts. A day is a text too, but not each text is a day. */
+const TEXT_TYPES: ReadonlySet<string> = new Set(["text", "link", REF_TYPE, "date"]);
+
+/**
+ * This function tells if a column of the type `to` accepts each cell of a column of the type `from`. Then a change of the
+ * type needs no read of the rows. A number is not a text: a cell with the number 5 is not a correct cell of a text column.
+ */
+export function acceptsType(from: string, to: string): boolean {
+  // No row can hold a cell of a formula, so each type accepts the cells of a column that was a formula.
+  if (from === to || from === FORMULA_TYPE) return true;
+  if (to === FORMULA_TYPE) return false;
+  const test = CELLS.get(to);
+  return test === undefined || (test === isText && TEXT_TYPES.has(from));
+}
+
 /** This function gives the problems of the cells of a row. These are a cell with no column, a value of a wrong type, and a missing value. */
 export function cellProblems(table: TableView, values: Readonly<Record<string, unknown>>): { readonly column?: string; readonly problem: string }[] {
   const problems: { column?: string; problem: string }[] = [];

@@ -12,6 +12,7 @@
  * - Each call to the store is a span of kind CLIENT, and one point of `db.client.operation.duration` of the semantic conventions.
  *   The name of the span is the operation and the id of the table, for example `getAll tbl-plants0000`. A call for more than one
  *   table has only the operation.
+ * - A move of the schema documents that stops is an answer too. It has the outcome `refused`, and its log record has the codes.
  * - A refusal has the outcome `refused` and a log record of severity WARN. It is an answer of the rules, so its span has no error status.
  * - No span, point or record holds a name that a person gave, a value of a row, or the text of an error. They can hold private data.
  *   The stored name of a table is its first name, so no signal has it, and the span does not set `db.collection.name`.
@@ -52,10 +53,16 @@ export const DATASTORE_ATTRIBUTES = {
   errorType: "error.type",
   /** The outcome of a call: `ok`, `problems`, `refused` or `error`. */
   outcome: "procedures.datastore.outcome",
-  /** The count of the problems that a check gives. Only the span has it. */
+  /** The count of the problems of a catalog or a change. Only the span has it. */
   problems: "procedures.datastore.problems",
   /** The rules that a catalog breaks, for example `["C2"]`. Only the span has them. */
   rules: "procedures.datastore.rules",
+  /** The count of the typed changes of a catalog. Only the span has it. */
+  changes: "procedures.datastore.changes",
+  /** The kinds of the typed changes, for example `["rename-table"]`. Only the span has them. */
+  changeKinds: "procedures.datastore.change.kinds",
+  /** The codes of the problems of a change, for example `["HAS_READERS"]`. Only the span has them. */
+  problemCodes: "procedures.datastore.problem.codes",
   /** The operation of an open datastore: `write`, `query` or `change`. */
   operation: "procedures.datastore.operation",
   /** The kind of the store, for example `sqlite`. */
@@ -68,6 +75,18 @@ export const DATASTORE_ATTRIBUTES = {
   batchSize: "db.operation.batch.size",
   /** The capability that a refused call needs. Only the span and the log record have it. */
   capability: "procedures.datastore.capability",
+  /** The count of the schema documents of a move. Only the span and the log record have it, as each count of a move. */
+  documents: "procedures.datastore.move.documents",
+  /** The count of the tables of a move. */
+  tables: "procedures.datastore.move.tables",
+  /** The count of the columns of a move. */
+  columns: "procedures.datastore.move.columns",
+  /** The count of the links of a move. */
+  links: "procedures.datastore.move.links",
+  /** The count of the refusals of a move. */
+  refusals: "procedures.datastore.move.refusals",
+  /** The codes of the refusals of a move, for example `["UNKNOWN_FIELD"]`. */
+  codes: "procedures.datastore.move.codes",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
 } as const;
@@ -114,7 +133,7 @@ function errorTypeOf(error: unknown): string {
 
 /** The report of a call: its outcome, and attributes that go only to the span. */
 export interface CallReport {
-  readonly outcome: Exclude<DatastoreOutcome, "error" | "refused">;
+  readonly outcome: Exclude<DatastoreOutcome, "error">;
   readonly spanAttributes?: Attributes;
 }
 
@@ -134,6 +153,11 @@ interface Watched<T> {
   readonly words?: string | undefined;
 }
 
+/** This function gives the log record of a refusal, in the active context. */
+function emitRefusal(body: string, attributes: Attributes): void {
+  logs.getLogger(DATASTORE_SCOPE).emit({ eventName: DATASTORE_REFUSAL_EVENT, severityNumber: SeverityNumber.WARN, severityText: "WARN", body, attributes, context: context.active() });
+}
+
 /** This function observes one call in an active span. The error goes to the caller. */
 async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<T> {
   const started = now();
@@ -144,6 +168,7 @@ async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<
       const { point: more, span: own } = call.done(value);
       point = { ...point, ...more };
       span.setAttributes({ ...point, ...own });
+      if (point[DATASTORE_ATTRIBUTES.outcome] === "refused") emitRefusal(`${call.words} was refused`, { ...point, ...own });
       return value;
     } catch (error) {
       const type = errorTypeOf(error);
@@ -158,14 +183,17 @@ async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<
         span.setStatus({ code: SpanStatusCode.ERROR, message: type });
       }
       if (call.words !== undefined) {
-        logs.getLogger(DATASTORE_SCOPE).emit({
-          eventName: refused ? DATASTORE_REFUSAL_EVENT : DATASTORE_FAILURE_EVENT,
-          severityNumber: refused ? SeverityNumber.WARN : SeverityNumber.ERROR,
-          severityText: refused ? "WARN" : "ERROR",
-          body: `${call.words} ${refused ? "was refused" : "failed"}: ${type}`,
-          attributes,
-          context: context.active(),
-        });
+        if (refused) emitRefusal(`${call.words} was refused: ${type}`, attributes);
+        else {
+          logs.getLogger(DATASTORE_SCOPE).emit({
+            eventName: DATASTORE_FAILURE_EVENT,
+            severityNumber: SeverityNumber.ERROR,
+            severityText: "ERROR",
+            body: `${call.words} failed: ${type}`,
+            attributes,
+            context: context.active(),
+          });
+        }
       }
       throw error;
     } finally {

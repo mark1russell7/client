@@ -1,5 +1,32 @@
 # @procedures/mark
 
+## 0.73.0
+
+### Patch Changes
+
+- @procedures/algebra@0.73.0
+  - @procedures/cli-kit@0.73.0
+  - @procedures/client@0.73.0
+  - @procedures/cli-run@0.73.0
+  - @procedures/collections@0.73.0
+  - @procedures/fs@0.73.0
+  - @procedures/lib@0.73.0
+  - @procedures/pnpm@0.73.0
+  - @procedures/procedure@0.73.0
+  - @procedures/peer@0.73.0
+  - @procedures/shell@0.73.0
+  - @procedures/vitest@0.73.0
+  - @procedures/collections-graph@0.73.0
+  - @procedures/collections-summary-tree@0.73.0
+  - @procedures/collections-testing@0.73.0
+  - @procedures/mcp-dev-tools@0.73.0
+  - @procedures/optional@0.73.0
+  - @procedures/optional-read@0.73.0
+  - @procedures/predicates@0.73.0
+  - @procedures/quantity@0.73.0
+  - @procedures/rational@0.73.0
+  - @procedures/server@0.73.0
+
 ## 0.72.0
 
 ### Patch Changes

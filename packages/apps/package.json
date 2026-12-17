@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/apps",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "description": "The app/1 manifest of an app as data: its JSON Schema, its checks with the path of each problem, a reader of artifact.json, the procedure families of an app with the rights of each call, and the procedures apps.*.",
   "keywords": [
     "apps",
