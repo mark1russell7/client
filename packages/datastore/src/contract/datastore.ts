@@ -21,8 +21,8 @@ import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreWrite } from "./adapter.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
-import { DatastoreRefusal, isDatastoreRefusal } from "./refusal.js";
-import { checkWrites } from "./rows.js";
+import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
+import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
 import { schemaOf, type TableView } from "./schema.js";
 
 /** The language of the typed changes of a catalog: the part of a `ChangeAlgebra` of coeval that the datastore uses. */
@@ -42,8 +42,13 @@ export type DatastoreWrite =
   | { readonly type: "delete"; readonly table: string; readonly id: string; readonly expectedVersion?: string | null | undefined }
   | { readonly type: "clear"; readonly table: string };
 
-/** The result of `change`: the new catalog with the number of its written records, or the problems. */
-export type CatalogChange = { readonly ok: true; readonly catalog: Catalog; readonly records: number } | { readonly ok: false; readonly problems: readonly string[] };
+/**
+ * The result of `change`: the new catalog with the number of its written records, or the problems in words. `rows` has
+ * the rows of the store that break a rule of the new catalog.
+ */
+export type CatalogChange =
+  | { readonly ok: true; readonly catalog: Catalog; readonly records: number }
+  | { readonly ok: false; readonly problems: readonly string[]; readonly rows?: readonly RowProblem[] };
 
 /** An open store. */
 export interface Datastore<C = never> {
@@ -69,7 +74,12 @@ export interface Datastore<C = never> {
    * @throws DatastoreRefusal when no program does a part of the query
    */
   query(query: unknown): Promise<QueryResult>;
-  /** This method changes the catalog with typed changes. It writes the changed records of the catalog in one commit. */
+  /**
+   * This method changes the catalog with typed changes. It writes the changed records of the catalog in one commit, and no
+   * row. A change that makes a rule stricter gives problems when a row in the store breaks the new rule.
+   *
+   * @throws DatastoreRefusal with the code `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule
+   */
   change(changes: readonly C[]): Promise<CatalogChange>;
   /** This method closes the datastore and its adapter. After it, each call fails with a `DatastoreClosedError`. */
   close(): Promise<void>;
@@ -110,6 +120,17 @@ function formProblem(row: DatastoreRow, id: string): string | undefined {
   if (row.id !== id) return "the id of the row is not the id of the write";
   if (!isRecord(row.values)) return "the row has no object of cells in values";
   return Object.keys(row).every((key) => key === "id" || key === "values") ? undefined : "the row has a field that is not id or values";
+}
+
+/** This function gives the words of the row problems of a change. Each column and kind of problem has one text, with the count of its rows. */
+function rowWords(rows: readonly RowProblem[], catalog: Catalog): string[] {
+  const names = new Map([...catalog.tables, ...catalog.columns].map(({ id, name }) => [id, name]));
+  const counts = new Map<string, number>();
+  for (const { table, column, problem } of rows) {
+    const words = `${column === undefined ? "" : `The column "${names.get(column)}" of `}${column === undefined ? "The table" : "the table"} "${names.get(table)}": ${problem}`;
+    counts.set(words, (counts.get(words) ?? 0) + 1);
+  }
+  return [...counts].map(([words, count]) => `${words} (${count} ${count === 1 ? "row" : "rows"})`);
 }
 
 /**
@@ -168,7 +189,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   };
 
   const reads = {
-    all: async (collection: string, capability: "unique" | "keys") => {
+    all: async (collection: string, capability: "values" | "unique" | "keys") => {
       const rows = await readForCore([collection]);
       if (rows === undefined) throw new DatastoreRefusal("TOO_MANY_ROWS", `The core checks ${capability} on ${CORE_ROWS} rows at most, and the table has more`, { capability });
       return rows.get(collection)!;
@@ -186,6 +207,9 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     return telemetry.store("write", () => adapter.write(writes, origin), { batch: writes.length, table: others.length > 0 ? undefined : signalName(first!) });
   };
 
+  /** The rules that the core holds for this store. */
+  const coreRules: CoreRules = { values: level("values") === "core", unique: level("unique") === "core", keys: level("keys") === "core" };
+
   /** This function does a batch. The caller is in the queue of the writes. */
   const writeNow = async (batch: readonly DatastoreWrite[], origin: StorageWriteOptions | undefined): Promise<readonly boolean[]> => {
     checkOpen();
@@ -201,7 +225,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     });
     if (own.length === 0) return [];
     if (own.length > 1) need("commit");
-    const checked = await checkWrites(schema, { values: level("values") === "core", unique: level("unique") === "core", keys: level("keys") === "core" }, reads, own);
+    const checked = await checkWrites(schema, coreRules, reads, own);
     if (!checked.ok) {
       throw new DatastoreRefusal("BAD_ROWS", `A row breaks a rule of the catalog: ${[...new Set(checked.problems.map(({ problem }) => problem))].join(". ")}`, { problems: checked.problems });
     }
@@ -371,15 +395,18 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           const problems = [...historyProblems(catalog, next), ...checkCatalog(next).problems.map(({ message }) => message)];
           if (problems.length > 0) return { ok: false, problems };
           need("commit");
+          const nextSchema = schemaOf(next);
+          const rows = Object.values(coreRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), coreRules, reads) : [];
+          if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
           if (adapter.reshape !== undefined) await telemetry.store("reshape", () => adapter.reshape!({ before: catalog, after: next }));
           if (writes.length > 0) await send(writes);
           catalog = next;
-          schema = schemaOf(next);
+          schema = nextSchema;
           telemetry.changed(writes.length);
           return { ok: true, catalog, records: writes.length };
         }),
-      (result) => ({ outcome: result.ok ? "ok" : "problems", ...(result.ok ? { spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: result.records } } : {}) }),
+      (result) => ({ outcome: result.ok ? "ok" : "problems", spanAttributes: result.ok ? { [DATASTORE_ATTRIBUTES.rows]: result.records } : { [DATASTORE_ATTRIBUTES.problems]: result.problems.length } }),
     );
 
   return {
