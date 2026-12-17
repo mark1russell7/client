@@ -2,9 +2,10 @@
  * The JSON Schema of the `app/1` manifest, draft 2020-12.
  *
  * The schema holds the form of each field. The checks of `check.ts` hold the rules between fields: each name resolves,
- * each need is a known power, and the dependencies make no cycle. A person, the builder and an agent write the same form.
+ * each power is known and fits its shapes, and the dependencies make no cycle. A person, the builder and an agent write the same form.
  */
 
+import { POWERS } from "./powers.js";
 import { APP_FORMAT, type FieldType, type ShapeKind } from "./types.js";
 
 /** The address of the schema. */
@@ -48,6 +49,11 @@ const operationName = { type: "string", pattern: OPERATION_PATTERN } as const;
 const text = { type: "string", minLength: 1, maxLength: 2000 } as const;
 const version = { type: "integer", minimum: 1 } as const;
 const names = { type: "array", items: name } as const;
+
+/** The line of each known power: a list with one name at least. An absent line is correct for each power. */
+const powerLines = Object.fromEntries(
+  POWERS.map((power) => [power.name, { type: "array", minItems: 1, items: power.names === "operations" ? operationName : name, description: `${power.title}. The power needs ${power.needs}.` }]),
+);
 
 /** The JSON Schema of the `app/1` manifest. Do not change it: the checker reads it one time. */
 export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
@@ -100,7 +106,8 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
       required: ["powers", "apps"],
       additionalProperties: false,
       properties: {
-        powers: names,
+        // The check gives an unknown power its own problem, so the schema accepts each name of a line.
+        powers: { type: "object", properties: powerLines },
         rights: { type: "array", items: operationName },
         apps: {
           type: "array",

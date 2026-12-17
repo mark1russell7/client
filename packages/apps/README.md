@@ -24,9 +24,9 @@ An app is a named set of declarations with a version. Each manifest has seven pa
 | Access | `access` | The roles, and the grants that let a role call operations. |
 | Needs | `needs` | The powers of the platform, the other apps that the app uses, and the rights that its calls need. |
 | History | `history` | The number of days that the platform keeps the record of each change. |
-| Lifecycle | `lifecycle` | The operation of the install, the upgrade steps of each stored shape, and the remove. |
+| Lifecycle | `lifecycle` | The operation of the install, the upgrade steps of each stored shape, and the rule of the remove. The rule `archive` keeps the data of a removed app in an archive. |
 
-A page is not a part. An app with no page is valid: a page is one power in the needs.
+A page is not a part. An app with no page is valid: a page is one power in the needs. Two examples are an app with one workflow, and an app with one tool for an agent.
 
 This is a small manifest:
 
@@ -37,7 +37,7 @@ This is a small manifest:
   "shapes": [{ "name": "note", "kind": "table", "version": 1, "stored": true, "fields": [{ "name": "text", "type": "text" }] }],
   "operations": [{ "name": "notes.add", "input": "note", "writes": ["note"] }],
   "access": { "roles": [{ "name": "owner" }], "grants": [{ "role": "owner", "operations": ["*"] }] },
-  "needs": { "powers": ["pages", "search"], "apps": [] },
+  "needs": { "powers": { "pages": ["note"], "search": ["note"] }, "apps": [] },
   "history": { "keepDays": null },
   "lifecycle": { "upgrades": [], "remove": "archive" }
 }
@@ -45,20 +45,30 @@ This is a small manifest:
 
 ## Powers
 
-A power follows a shape of data, not an app. Each power has a rule: the shapes that can have it. A need of a power fails the check when no shape of the app can have it.
+A power follows a shape of data, not an app. `needs.powers` has one optional line for each power. The line names the shapes that get the power. An absent line means that the app does not use the power.
 
-| Power | A shape must give |
-| --- | --- |
-| `pages` | a viewer that accepts the shape |
-| `versions` | a diff and an apply: each kind but `stream` and `event` |
-| `events` | an event with a type: the kinds `stream` and `event` |
-| `sync` | a merge rule |
-| `search` | text: a `text` field, or the kind `document` |
-| `notifications` | an event, and a person who wants it |
-| `files` | bytes: a `bytes` field, or the kind `file` |
-| `comments` | an id to reply to |
+| Line | The line names | What each shape must give |
+| --- | --- | --- |
+| `pages` | shapes | a viewer that accepts the shape |
+| `versions` | shapes | a diff and an apply: each kind but `stream` and `event` |
+| `events` | shapes | an event with a type: the kinds `stream` and `event` |
+| `sync` | shapes | a merge rule |
+| `search` | shapes | text: a `text` field, or the kind `document` |
+| `notifications` | shapes | an event, and a person who wants it |
+| `files` | shapes | bytes: a `bytes` field, or the kind `file` |
+| `comments` | shapes | an id to reply to |
+| `schedules` | operations | nothing: the platform starts the operation, and the workspace sets the time |
+| `presence` | shapes | an id that two persons can have open |
 
-A power gets a line when two real apps need it. Schedules, presence, and import and export wait for a second app. `WAITING_POWERS` names them.
+The check examines each shape of a line. This line asks for versions of a table and of a stream:
+
+```json
+{ "versions": ["note", "log"] }
+```
+
+A stream only grows, so it has no diff and no apply. The check gives the problem `wrong-shape` at `/needs/powers/versions/1`.
+
+A power gets a line when one real app needs it. Import and export waits for its first app, and `WAITING_POWERS` names it.
 
 ## The checks
 
@@ -66,11 +76,11 @@ A power gets a line when two real apps need it. Schedules, presence, and import 
 
 1. The JSON Schema `APP_SCHEMA` checks the form of each field. A manifest with a schema problem gets no more checks.
 2. Each name is unique in its list. Each name resolves: a shape, an operation, a role or an app.
-3. Each power is a known power, and one shape of the app at least can have it. Each right is a right of a procedure family.
+3. Each line of the powers has the name of a known power, and each shape of the line can have the power. Each right is a right of a procedure family.
 4. Each stored shape has an upgrade step to each of its versions.
 5. The dependencies make no cycle. The check reads the dependencies of the other apps in `apps`.
 
-`describeApp(manifest)` gives the names and the counts of an app. It also gives the powers that each shape can have, and the operations that no grant lets a role call.
+`describeApp(manifest)` gives the names and the counts of an app. It also gives the powers that each shape can have, and the powers that it has. Two more lists are the operations on a schedule, and the operations that no grant lets a role call.
 
 ## The procedure families and the rights of a call
 
@@ -112,8 +122,8 @@ A folder of a site can have a settings file `artifact.json`, with a title, an ow
 | `title`, `owner`, `version` | `identity` |
 | `collections` | one stored table for each collection, with the operations `<collection>.read` and `<collection>.write` |
 | `capabilities.db.rules` | the roles `view`, `admin` and `owner`, and their grants |
-| `capabilities.comments` | the power `comments` |
-| `kind` | the power `pages`, for each kind but `tables` |
+| `capabilities.comments` | the power `comments` for each shape |
+| `kind` | the power `pages` for each shape. The kind `tables` gives no page. |
 
 The rule of a collection stands before the rule of the whole database. A rule that the reader cannot read in full opens no collection.
 
