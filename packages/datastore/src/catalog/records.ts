@@ -22,6 +22,9 @@ export type Side = (typeof SIDES)[number];
 /** The cardinalities of a link. */
 export const CARDINALITIES = ["one-to-one", "one-to-many", "many-to-many"] as const;
 
+/** The cardinalities of a link with one `ref` column. */
+export const ONE_CARDINALITIES = ["one-to-one", "one-to-many"] as const;
+
 /** The cardinality of a link. */
 export type Cardinality = (typeof CARDINALITIES)[number];
 
