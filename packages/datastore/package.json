@@ -66,7 +66,7 @@
   },
   "files": [
     "dist",
-    "!dist/.tsbuildinfo",
+    "!dist/**/.tsbuildinfo",
     "src",
     "!src/**/*.test.ts",
     "!src/**/*.test.tsx",
@@ -84,7 +84,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b tsconfig.testing.json",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "test": "vitest run",
