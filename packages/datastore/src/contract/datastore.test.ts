@@ -10,9 +10,10 @@ import { rejects } from "@mark1russell7/rigor-testkit";
 import * as filters from "@procedures/client/query";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { catalogRows, checkCatalog, schemaAlgebra, undoChanges, type Catalog, type SchemaChange } from "../catalog/index.js";
+import { CATALOG_PREFIX, catalogRows, checkCatalog, schemaAlgebra, undoChanges, type Catalog, type SchemaChange } from "../catalog/index.js";
 import { MEMORY_CAPABILITIES, memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "../testing/fixtures.js";
+import { acceptsType, cellProblems, schemaOf } from "./schema.js";
 import { adapterProblems, CAPABILITIES, CAPABILITY_GROUPS, CAPABILITY_IDS, CORE_CAPABILITIES, CORE_ROWS, openDatastore, type CapabilityLine, type CapabilityList, type CatalogChanges, type DatastoreRow, type StoreAdapter } from "./index.js";
 
 const says = (level: CapabilityLine["level"]): CapabilityLine => ({ level, how: "A test.", evidence: "contract" });
@@ -190,13 +191,14 @@ describe("openDatastore", () => {
 });
 
 describe("the limit of the core", () => {
-  /** An adapter with one table that says that it is too large. The core must not read its rows. */
+  /** An adapter whose tables of rows say that they are too large. The core must not read their rows. */
   const large = (): StoreAdapter => {
     const adapter = memoryAdapter();
     return {
       ...adapter,
       collection: (stored) => {
         const source = adapter.collection(stored);
+        if (stored.startsWith(CATALOG_PREFIX)) return source;
         const reads = { get: source.get, getBatch: source.getBatch, find: source.find, has: source.has };
         const bound = Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, (read as (...args: unknown[]) => unknown).bind(source)])) as typeof reads;
         return { ...bound, size: async () => CORE_ROWS + 1, getAll: async () => Promise.reject(new Error("the core read a large table")) };
@@ -214,6 +216,103 @@ describe("the limit of the core", () => {
     await store.collection("people").set("p1", PEOPLE[0]!);
     const error = await rejects(() => store.collection("badges").set("b1", row("b1", { person: "p1" })), "the write");
     expect(error).toMatchObject({ code: "TOO_MANY_ROWS", capability: "unique" });
+  });
+
+  const changeLarge = (changes: readonly SchemaChange[]) => openDatastore({ catalog: CONTRACT_CATALOG, adapter: large(), changes: schemaAlgebra("contract") }).change(changes);
+  const NEW = { op: "add-column", id: "col-x000000000", table: "tbl-tasks00000", name: "note" } as const;
+  const newLink = (cardinality: "one-to-one" | "one-to-many"): SchemaChange => ({ op: "add-link", id: "lnk-x000000000", cardinality, left: { table: "tbl-people0000", name: "x" }, right: { table: "tbl-tasks00000", column: { id: "col-x000000000", name: "note" } }, onDelete: "refuse" });
+
+  it.each<[string, SchemaChange]>([
+    ["an optional column", { ...NEW, type: "text" }],
+    ["an optional column of the type number", { ...NEW, type: "number", required: false }],
+    ["a link to one row", newLink("one-to-one")],
+    ["a link to many rows", newLink("one-to-many")],
+    ["a date that becomes a text", { op: "set-column", column: "col-peopborn00", type: "text" }],
+    ["a number that becomes a type with no test", { op: "set-column", column: "col-peopage000", type: "json" }],
+    ["a column that is not required now", { op: "set-column", column: "col-peopname00", required: false }],
+  ])("does a change that no row can break: %s", async (_name, change) => {
+    expect(await changeLarge([change])).toMatchObject({ ok: true });
+  });
+
+  it.each<[string, readonly SchemaChange[]]>([
+    ["a required column", [{ ...NEW, type: "text", required: true }]],
+    ["a column that becomes required", [{ op: "set-column", column: "col-tasktitle0", required: true }]],
+    ["a text that becomes a number", [{ op: "set-column", column: "col-tasktitle0", type: "number" }]],
+    ["a number that becomes a text", [{ op: "set-column", column: "col-peopage000", type: "text" }]],
+    ["a link to one row in the place of many", [{ op: "set-link", link: "lnk-owned00000", cardinality: "one-to-one" }]],
+    ["a column that comes back", [{ op: "restore", record: "col-peopold000", parts: [] }]],
+  ])("refuses a change that a row can break: %s", async (_name, changes) => {
+    expect(await rejects(() => changeLarge(changes), "the change")).toMatchObject({ code: "TOO_MANY_ROWS", capability: "values" });
+  });
+});
+
+describe("a change of the type of a column", () => {
+  const TYPES = ["text", "link", "number", "yes-no", "date", "json", "formula"] as const;
+  type CellType = (typeof TYPES)[number];
+  const COLUMN = "col-cell000000";
+  const day = fc.integer({ min: 0, max: 40_000 }).map((days) => new Date(days * 86_400_000).toISOString().slice(0, 10));
+  const word = fc.oneof(fc.string(), day, fc.constantFrom("2026-02-30", "5", "true"));
+  /** Cells that a row can hold in a column of each type. No row can hold a cell of a formula. */
+  const CELLS: Record<CellType, fc.Arbitrary<unknown>> = {
+    "text": word,
+    "link": word,
+    "number": fc.double({ noNaN: true, noDefaultInfinity: true }),
+    "yes-no": fc.boolean(),
+    "date": day,
+    "json": fc.oneof(word, fc.integer(), fc.boolean(), fc.array(fc.integer(), { maxLength: 2 })),
+    "formula": fc.constant(null),
+  };
+  const cases = fc.constantFrom(...TYPES).chain((from) => fc.record({ from: fc.constant(from), to: fc.constantFrom(...TYPES), cells: fc.array(fc.option(CELLS[from], { freq: 8 }), { minLength: 1, maxLength: 6 }) }));
+  const program = { program: { tag: "lit", value: 1 } };
+  const catalogOf = (type: CellType): Catalog => ({
+    workspace: "types",
+    tables: [{ id: "tbl-cells00000", name: "cells", title: "Cells", kind: "table", stored: "cells" }],
+    columns: [{ id: COLUMN, table: "tbl-cells00000", name: "cell", stored: "cell", type, order: 0, ...(type === "formula" ? program : {}) }],
+    links: [],
+  });
+  const badCells = (type: CellType, cells: readonly unknown[]): number => cells.filter((cell) => cellProblems(schemaOf(catalogOf(type)).byId.get("tbl-cells00000")!, { cell }).length > 0).length;
+
+  it("reads the rows only when the new type does not accept each cell of the old type", async () => {
+    const seen = new Set<string>();
+    const broken = new Set<string>();
+    await fc.assert(
+      fc.asyncProperty(cases, async ({ from, to, cells }) => {
+        expect(badCells(from, cells)).toBe(0);
+        const base = memoryAdapter();
+        let reads = 0;
+        const adapter: StoreAdapter = { ...base, collection: (name) => (reads += name === "cells" ? 1 : 0, base.collection(name)) };
+        const store = openDatastore({ catalog: catalogOf(from), adapter, changes: schemaAlgebra("types") });
+        await base.write(cells.map((cell, index) => ({ type: "set", collection: "cells", id: `r${index}`, row: { id: `r${index}`, values: { cell } } })));
+        const bad = badCells(to, cells);
+        const result = await store.change([{ op: "set-column", column: COLUMN, type: to, ...(to === "formula" ? program : {}) }]);
+        expect([from, to, result.ok, result.ok ? 0 : result.rows?.length]).toEqual([from, to, bad === 0, bad]);
+        expect([from, to, reads > 0]).toEqual([from, to, !acceptsType(from, to)]);
+        seen.add(`${from} ${to}`);
+        if (bad > 0) broken.add(`${from} ${to}`);
+      }),
+      { seed: seedOf("datastore: the types of a column"), numRuns: 1_500 },
+    );
+    // The answer is exact: the walk has each pair, and each pair that reads the rows has rows that break the new type.
+    const pairs = TYPES.flatMap((from) => TYPES.map((to) => ({ from, to })));
+    expect(seen.size).toBe(pairs.length);
+    expect([...broken].sort()).toEqual(pairs.filter(({ from, to }) => !acceptsType(from, to)).map(({ from, to }) => `${from} ${to}`).sort());
+  });
+
+  it("is stricter when the column becomes a link, and looser when a link becomes a text", () => {
+    expect(["text", "link", "number", "json"].map((type) => acceptsType("ref", type))).toEqual([true, true, false, true]);
+    expect(acceptsType("date", "text")).toBe(true);
+    expect(acceptsType("text", "date")).toBe(false);
+    expect(acceptsType("number", "text")).toBe(false);
+  });
+
+  it("finds a text that is no row of the other table, when whole records make a link of the column", async () => {
+    const base = memoryAdapter();
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: base, changes: schemaAlgebra("contract") });
+    await base.write([{ type: "set", collection: "s-tasks", id: "t1", row: row("t1", { title: "nobody" }) }]);
+    const column = CONTRACT_CATALOG.columns.find(({ id }) => id === "col-tasktitle0")!;
+    const link = { id: "lnk-x000000000", cardinality: "one-to-many", left: { table: "tbl-people0000", name: "x" }, right: { table: "tbl-tasks00000" }, onDelete: "refuse" } as const;
+    const change: SchemaChange = { op: "set-records", columns: [{ ...column, type: "ref", link: link.id, side: "left" }], links: [link] };
+    expect(await store.change([change])).toMatchObject({ ok: false, rows: [{ capability: "keys", column: column.id, row: "t1" }] });
   });
 });
 
@@ -409,7 +508,7 @@ describe("change with the typed changes of a catalog", () => {
   it("refuses a drop with a reader, names the reader, and writes nothing", async () => {
     const { store, log } = await withRows();
     const before = store.catalog;
-    expect(await store.change([{ op: "rename-table", table: PEOPLE_ID, name: "x" }, { op: "drop-column", column: NAME }])).toEqual({ ok: false, problems: [expect.stringContaining('the view "Names"')] });
+    expect(await store.change([{ op: "rename-table", table: PEOPLE_ID, name: "x" }, { op: "drop-column", column: NAME }])).toEqual({ ok: false, problems: [expect.stringContaining('the view "names"')] });
     expect([store.catalog, log]).toEqual([before, []]);
   });
 

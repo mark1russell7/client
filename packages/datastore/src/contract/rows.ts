@@ -9,7 +9,7 @@
 import type { DatastoreRow, StoreWrite } from "./adapter.js";
 import type { RowProblem } from "./refusal.js";
 import type { ColumnRecord } from "../catalog/records.js";
-import { cellProblems, isEmpty, type Schema, type TableView } from "./schema.js";
+import { acceptsType, cellProblems, isEmpty, type Schema, type TableView } from "./schema.js";
 
 /** The reads of the rules. `all` refuses a collection that is too large for the core. */
 export interface RowReads {
@@ -186,21 +186,31 @@ export async function checkWrites(schema: Schema, rules: CoreRules, reads: RowRe
   return problems.length > 0 ? { ok: false, problems } : { ok: true, writes: [...writes, ...more] };
 }
 
-/** This function gives the live columns of a table whose rule is new or stricter after a change of the catalog. */
+/**
+ * This function gives the live columns of a table whose rule is stricter after a change of the catalog. Only these columns
+ * can have a cell in the store that breaks the new rule.
+ *
+ * - A new column has no cells, so it is stricter only when it is required. A unique value or a link needs a cell.
+ * - A column or a table that comes back is stricter, because no rule held its cells after the drop.
+ * - A new type is stricter when it does not accept each cell of the old type.
+ */
 function stricterColumns(before: TableView | undefined, after: TableView): Set<string> {
   const isUnique = (table: TableView, id: string): boolean => table.unique.some((columns) => columns.some((column) => column.id === id));
-  const old = new Map(before?.columns.map((column) => [column.id, column]));
+  const targetOf = (table: TableView, id: string): string | undefined => table.refs.find(({ column }) => column.id === id)?.target;
   const isStricter = (column: ColumnRecord): boolean => {
-    const was = old.get(column.id);
-    if (was === undefined) return true;
-    return was.type !== column.type || (column.required === true && was.required !== true) || (isUnique(after, column.id) && !isUnique(before!, column.id));
+    const { id } = column;
+    const was = before?.stored.get(column.stored);
+    if (before === undefined || was?.dropped) return true;
+    if (was === undefined) return column.required === true;
+    const isNewLink = targetOf(after, id) !== undefined && targetOf(after, id) !== targetOf(before, id);
+    return !acceptsType(was.type, column.type) || (column.required === true && was.required !== true) || (isUnique(after, id) && !isUnique(before, id)) || isNewLink;
   };
   return new Set(after.columns.filter(isStricter).map(({ id }) => id));
 }
 
 /**
- * This function finds each row in the store that breaks a rule of a new catalog. It reads only the tables with a new or a
- * stricter rule, so a rename, a move or a drop reads no row. A problem of a column with the same rule does not count.
+ * This function finds each row in the store that breaks a rule of a new catalog. It reads only the tables with a stricter
+ * rule, so a rename, a move, a drop, an optional column or a wider type reads no row. A problem of a column with the same rule does not count.
  *
  * @param known - The ids of the tables of the old catalog, also the dropped ones. A new table has no rows.
  */
@@ -208,11 +218,9 @@ export async function changedRowProblems(before: Schema, after: Schema, known: R
   const problems: RowProblem[] = [];
   for (const table of after.byId.values()) {
     const { id, stored: collection } = table.record;
-    const old = before.byId.get(id);
-    const stricter = stricterColumns(old, table);
-    // A new column with no `required` has no cells. A column that comes back can have cells.
-    const hasRule = table.columns.some((column) => stricter.has(column.id) && (column.required === true || old === undefined || old.stored.has(column.stored)));
-    if (!known.has(id) || !hasRule) continue;
+    if (!known.has(id)) continue;
+    const stricter = stricterColumns(before.byId.get(id), table);
+    if (stricter.size === 0) continue;
     const batch = (await reads.all(collection, "values")).map((row) => ({ table, write: { type: "set", collection, id: row.id, row } as const }));
     const links = table.refs.some(({ column }) => stricter.has(column.id));
     // The values stop the other rules in one check, so the two parts are two checks. Only a ref column has the other rules.
