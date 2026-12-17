@@ -1,5 +1,12 @@
 # @procedures/compiler
 
+## 0.73.0
+
+### Patch Changes
+
+- @procedures/cli-kit@0.73.0
+  - @procedures/client@0.73.0
+
 ## 0.72.0
 
 ### Patch Changes

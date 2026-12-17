@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/workflow",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "description": "The operations of a workflow document as procedures: create a workflow, add a job, edit a step, add a need and check it, from the table of operations of @mark1russell7/workflow.",
   "keywords": [
     "workflow",

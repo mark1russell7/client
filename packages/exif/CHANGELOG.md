@@ -1,5 +1,11 @@
 # @procedures/exif
 
+## 0.73.0
+
+### Patch Changes
+
+- @procedures/client@0.73.0
+
 ## 0.72.0
 
 ### Patch Changes

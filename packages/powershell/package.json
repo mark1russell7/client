@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/powershell",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "description": "PowerShell as typed procedures: run a script with parameters and get its pipeline as JSON values, list the processes of Windows, and read the version of PowerShell.",
   "keywords": [
     "powershell",
