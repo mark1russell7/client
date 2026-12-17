@@ -1,5 +1,5 @@
 /**
- * The telemetry of the procedures of the catalog, with the API of OpenTelemetry.
+ * The telemetry of the procedures of the catalog and of the pages, with the API of OpenTelemetry.
  *
  * - Each call is one span of kind INTERNAL, with the name of the procedure, for example `components.draw`. Its parent
  *   is the active span, for example the server span of the host.
@@ -8,6 +8,8 @@
  * - A draw or a validate with problems is an answer, not an error. Its point has `procedures.pages.outcome` with the
  *   value `problems`.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
+ * - Each read of a source of a page is a child span `pages.source`. A failed read gives a log record too.
+ * - A failed question for the workspaces of a source is a log record in the context of the call.
  * - No span, point or record holds props, rows or the text of a binding. They can hold private data.
  * - With no SDK, the API does nothing.
  */
@@ -31,7 +33,14 @@ export const PAGES_ATTRIBUTES = {
   errorType: "error.type",
   /** The outcome of a call: `ok`, `problems` or `error`. */
   outcome: "procedures.pages.outcome",
+  /** The kind of a source of a page, for example `procedure`. Only a span has it. */
+  sourceKind: "procedures.pages.source.kind",
+  /** The state of the cache for a read of a source: `hit`, `miss` or `none`. */
+  sourceCache: "procedures.pages.source.cache",
 } as const;
+
+/** The name of the span of one read of a source of a page. */
+export const PAGES_SOURCE_SPAN = "pages.source";
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
 export const PAGES_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
@@ -68,6 +77,11 @@ export function errorTypeOf(error: unknown): string {
   return OTHER_ERROR_TYPE;
 }
 
+/** This function gives a log record of severity ERROR in the active context, so the record has the trace link. */
+function failureRecord(body: string, attributes: Attributes): void {
+  logs.getLogger(PAGES_SCOPE).emit({ severityNumber: SeverityNumber.ERROR, severityText: "ERROR", eventName: PAGES_FAILURE_EVENT, body, attributes, context: context.active() });
+}
+
 /** The report of a call: its outcome, and attributes that go only to the span (counts, the id of a component). */
 export interface CallReport {
   readonly outcome: Exclude<PagesOutcome, "error">;
@@ -100,18 +114,49 @@ export async function observed<T>(method: string, run: () => T | Promise<T>, rep
       span.setStatus({ code: SpanStatusCode.ERROR, message: errorType });
       span.setAttributes({ [PAGES_ATTRIBUTES.errorType]: errorType, [PAGES_ATTRIBUTES.outcome]: "error" });
       point = { ...point, [PAGES_ATTRIBUTES.errorType]: errorType, [PAGES_ATTRIBUTES.outcome]: "error" };
-      logs.getLogger(PAGES_SCOPE).emit({
-        severityNumber: SeverityNumber.ERROR,
-        severityText: "ERROR",
-        eventName: PAGES_FAILURE_EVENT,
-        body: `The procedure ${method} failed: ${errorType}`,
-        attributes: { [PAGES_ATTRIBUTES.method]: method, [PAGES_ATTRIBUTES.errorType]: errorType },
-        context: context.active(),
-      });
+      failureRecord(`The procedure ${method} failed: ${errorType}`, { [PAGES_ATTRIBUTES.method]: method, [PAGES_ATTRIBUTES.errorType]: errorType });
       throw error;
     } finally {
       span.end();
       durationHistogram().record((performance.now() - started) / 1000, point);
     }
   });
+}
+
+/**
+ * This function observes one read of a source of a page in an active child span. The span has the kind of the source and
+ * the state of the cache. It has no name and no argument of the source, because a page gives them. The message of an
+ * error can hold private data, so the span and the log record have only its type.
+ *
+ * @param kind - The kind of the source. The host gives the kinds, so the set is small.
+ * @param run - The read. It gets a function that sets the state of the cache.
+ */
+export async function observedSource<T>(kind: string, run: (cache: (state: "hit" | "miss") => void) => Promise<T>): Promise<T> {
+  const attributes: Attributes = { [PAGES_ATTRIBUTES.sourceKind]: kind, [PAGES_ATTRIBUTES.sourceCache]: "none" };
+  return trace.getTracer(PAGES_SCOPE).startActiveSpan(PAGES_SOURCE_SPAN, { kind: SpanKind.INTERNAL, attributes }, async (span) => {
+    try {
+      const value = await run((state) => span.setAttribute(PAGES_ATTRIBUTES.sourceCache, state));
+      span.setAttribute(PAGES_ATTRIBUTES.outcome, "ok");
+      return value;
+    } catch (error) {
+      const errorType = errorTypeOf(error);
+      span.setStatus({ code: SpanStatusCode.ERROR, message: errorType });
+      span.setAttributes({ [PAGES_ATTRIBUTES.errorType]: errorType, [PAGES_ATTRIBUTES.outcome]: "error" });
+      failureRecord(`The read of a source of a page failed: ${errorType}`, { [PAGES_ATTRIBUTES.sourceKind]: kind, [PAGES_ATTRIBUTES.errorType]: errorType });
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+/** This function records the failure of the question for the workspaces of a source. The record has no message of the error. */
+export function recordQuestionFailure(kind: string, error: unknown): void {
+  const errorType = errorTypeOf(error);
+  failureRecord(`The question for the workspaces of a source of a page failed: ${errorType}`, { [PAGES_ATTRIBUTES.sourceKind]: kind, [PAGES_ATTRIBUTES.errorType]: errorType });
+}
+
+/** This function records the failure of a call of a page whose output is refused. The record has no value of the output. */
+export function recordCallFailure(errorType: string, problems: number): void {
+  failureRecord(`The output of a call of a page was refused: ${errorType}`, { [PAGES_ATTRIBUTES.errorType]: errorType, "procedures.pages.problems": problems });
 }
