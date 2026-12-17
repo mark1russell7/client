@@ -13,7 +13,11 @@ CapabilitiesOutputSchema: dist/types.d.ts#CapabilitiesOutputSchema
 CatalogCheckInput: dist/types.d.ts#CatalogCheckInput
 CatalogCheckInputSchema: dist/types.d.ts#CatalogCheckInputSchema
 CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
+CatalogFromSchemasInput: dist/types.d.ts#CatalogFromSchemasInput
+CatalogFromSchemasInputSchema: dist/types.d.ts#CatalogFromSchemasInputSchema
+CatalogFromSchemasOutputSchema: dist/types.d.ts#CatalogFromSchemasOutputSchema
 CatalogSchema: dist/types.d.ts#CatalogSchema
+CatalogToSchemasOutputSchema: dist/types.d.ts#CatalogToSchemasOutputSchema
 DATASTORE_ATTRIBUTES: dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 DATASTORE_CHANGE_EVENT: dist/telemetry.d.ts#DATASTORE_CHANGE_EVENT
 DATASTORE_CORE_ROWS: dist/telemetry.d.ts#DATASTORE_CORE_ROWS
@@ -119,6 +123,20 @@ createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 default: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## ./move (dist/move/index.d.ts): names
+
+CatalogOfSchemas: dist/move/move.d.ts#CatalogOfSchemas
+MOVE_CODES: dist/move/move.d.ts#MOVE_CODES
+MoveCode: dist/move/move.d.ts#MoveCode
+MoveCounts: dist/move/move.d.ts#MoveCounts
+MoveRefusal: dist/move/move.d.ts#MoveRefusal
+SCHEMA_DOCUMENT_KIND: dist/move/documents.d.ts#SCHEMA_DOCUMENT_KIND
+type SchemaDocument: dist/move/documents.d.ts#SchemaDocument
+type SchemaField: dist/move/documents.d.ts#SchemaField
+SchemasOfCatalog: dist/move/move.d.ts#SchemasOfCatalog
+catalogOfSchemas: dist/move/move.d.ts#catalogOfSchemas
+schemasOfCatalog: dist/move/move.d.ts#schemasOfCatalog
 
 ## ./register (dist/register.d.ts): names
 
@@ -607,6 +625,87 @@ export declare const datastoreModule: ProcedureModule;
 ### dist/module.d.ts#registerDatastoreProcedures
 export declare function registerDatastoreProcedures(registry?: ProcedureRegistry): void;
 
+### dist/move/documents.d.ts#SCHEMA_DOCUMENT_KIND
+export declare const SCHEMA_DOCUMENT_KIND = "table-schema";
+
+### dist/move/documents.d.ts#SchemaDocument
+export interface SchemaDocument {
+    readonly kind: typeof SCHEMA_DOCUMENT_KIND;
+    readonly table: string;
+    readonly title: string;
+    readonly workspace: string;
+    readonly fields: readonly SchemaField[];
+    readonly by: string;
+    readonly at: string;
+    readonly changed?: Stamp;
+}
+
+### dist/move/documents.d.ts#SchemaField
+export interface SchemaField {
+    readonly name: string;
+    readonly type: string;
+    readonly required?: boolean;
+    readonly table?: string;
+    readonly onDelete?: DeleteRule;
+    readonly result?: string;
+    readonly program?: Readonly<Record<string, unknown>>;
+}
+
+### dist/move/move.d.ts#CatalogOfSchemas
+export interface CatalogOfSchemas {
+    readonly ok: boolean;
+    readonly counts: MoveCounts;
+    readonly refusals: readonly MoveRefusal[];
+    readonly catalog?: Catalog;
+}
+
+### dist/move/move.d.ts#MOVE_CODES
+export declare const MOVE_CODES: {
+    readonly UNKNOWN_FIELD: "The document has a field with no place in the catalog.";
+    readonly BAD_FORM: "A field is missing, or its value has a wrong form.";
+    readonly OTHER_WORKSPACE: "The document is of a different workspace.";
+    readonly RESERVED_NAME: "The table has a name that is reserved for the catalog.";
+    readonly MISSING_TABLE: "A ref field points to a table with no document.";
+    readonly MISSING_COLUMN: "A formula reads a column that its table does not have.";
+    readonly BROKEN_RULE: "The catalog breaks one of the rules C1 to C9.";
+    readonly NO_PLACE: "The schema documents have no place for a record or a field of the catalog.";
+};
+
+### dist/move/move.d.ts#MoveCode
+export type MoveCode = keyof typeof MOVE_CODES;
+
+### dist/move/move.d.ts#MoveCounts
+export interface MoveCounts {
+    readonly documents: number;
+    readonly tables: number;
+    readonly columns: number;
+    readonly links: number;
+    readonly refusals: number;
+}
+
+### dist/move/move.d.ts#MoveRefusal
+export interface MoveRefusal {
+    readonly code: MoveCode;
+    readonly rule?: CatalogRule;
+    readonly path: Path;
+    readonly pointer: string;
+    readonly message: string;
+}
+
+### dist/move/move.d.ts#SchemasOfCatalog
+export interface SchemasOfCatalog {
+    readonly ok: boolean;
+    readonly counts: MoveCounts;
+    readonly refusals: readonly MoveRefusal[];
+    readonly documents?: readonly SchemaDocument[];
+}
+
+### dist/move/move.d.ts#catalogOfSchemas
+export declare function catalogOfSchemas(workspace: string, documents: readonly unknown[]): CatalogOfSchemas;
+
+### dist/move/move.d.ts#schemasOfCatalog
+export declare function schemasOfCatalog(catalog: Catalog): SchemasOfCatalog;
+
 ### dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 export declare const DATASTORE_ATTRIBUTES: {
     readonly method: "rpc.method";
@@ -620,6 +719,12 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly table: "procedures.datastore.table";
     readonly batchSize: "db.operation.batch.size";
     readonly capability: "procedures.datastore.capability";
+    readonly documents: "procedures.datastore.move.documents";
+    readonly tables: "procedures.datastore.move.tables";
+    readonly columns: "procedures.datastore.move.columns";
+    readonly links: "procedures.datastore.move.links";
+    readonly refusals: "procedures.datastore.move.refusals";
+    readonly codes: "procedures.datastore.move.codes";
     readonly rows: "procedures.datastore.rows";
 };
 
@@ -704,5 +809,20 @@ export declare const CatalogCheckInputSchema: z.ZodType<CatalogCheckInput>;
 ### dist/types.d.ts#CatalogCheckOutputSchema
 export declare const CatalogCheckOutputSchema: z.ZodType<CatalogCheck>;
 
+### dist/types.d.ts#CatalogFromSchemasInput
+export interface CatalogFromSchemasInput {
+    readonly workspace: string;
+    readonly documents: readonly Readonly<Record<string, unknown>>[];
+}
+
+### dist/types.d.ts#CatalogFromSchemasInputSchema
+export declare const CatalogFromSchemasInputSchema: z.ZodType<CatalogFromSchemasInput>;
+
+### dist/types.d.ts#CatalogFromSchemasOutputSchema
+export declare const CatalogFromSchemasOutputSchema: z.ZodType<CatalogOfSchemas>;
+
 ### dist/types.d.ts#CatalogSchema
 export declare const CatalogSchema: z.ZodType<Catalog>;
+
+### dist/types.d.ts#CatalogToSchemasOutputSchema
+export declare const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog>;

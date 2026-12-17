@@ -1,8 +1,12 @@
 /**
- * The propagation gate of rigor-testkit on each transport that serves `datastore.capabilities`. One context id goes from
- * the caller to the host function that gives the store, and to the spans, the log records and the metrics. The SDK is
+ * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`
+ * and `datastore.catalog.toSchemas`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
+ *
+ * The call of `datastore.capabilities` reaches the gate in the host function that gives the store. The procedures of the move are
+ * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
+ * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id.
  *
  * The transports are HTTP, WebSocket, a port, a local call and MCP. The gate of the package `mark` has the CLI, because
  * the CLI calls each procedure through one path. In CI, the report goes to the summary of the job.
@@ -14,47 +18,69 @@ import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { MessageChannel } from "node:worker_threads";
-import { context, propagation, ROOT_CONTEXT } from "@opentelemetry/api";
+import { context, propagation, ROOT_CONTEXT, trace } from "@opentelemetry/api";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { contextValue, defineContextKeys, withContext, withInternalCall } from "@mark1russell7/otel-ts/context";
 import { startNodeTelemetry } from "@mark1russell7/otel-ts/node";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { formatPropagationReport, localTransport, propagationGate, type PropagationTransport } from "@mark1russell7/rigor-testkit/propagation";
-import { Client, createRegistry, invokePath, outputValue, PortTransport, ProcedureServer, tracingInterceptor, type Transport } from "@procedures/client";
+import { Client, createRegistry, invokePath, outputValue, pathToMethod, PortTransport, ProcedureServer, tracingInterceptor, type Transport } from "@procedures/client";
 import { HttpTransport, WebSocketTransport } from "@procedures/client/client";
 import { HttpServerTransport, WebSocketServerTransport } from "@procedures/client/node";
 import { createMcpHost } from "@procedures/mcp-server";
 import { openDatastore } from "./contract/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule } from "./module.js";
+import { catalogOfSchemas } from "./move/index.js";
+import { DATASTORE_SCOPE } from "./telemetry.js";
 import { CONTRACT_CATALOG } from "./testing/fixtures.js";
+import { FULL_DOCUMENTS, WORKSPACE } from "../test/schema-documents.js";
 
 const KEY = "request.id";
 const TOKEN = "gate-token";
-const METHOD = "datastore.capabilities";
-const INPUT = { store: "garden" };
+const STORE = "garden";
+const MOVED = catalogOfSchemas(WORKSPACE, FULL_DOCUMENTS);
+
+/** The input of each procedure, and a part of its answer. */
+const CALLS = {
+  "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
+  "datastore.catalog.fromSchemas": { input: { workspace: WORKSPACE, documents: FULL_DOCUMENTS }, answer: { ok: true, counts: MOVED.counts } },
+  "datastore.catalog.toSchemas": { input: { catalog: MOVED.catalog }, answer: { ok: true, documents: FULL_DOCUMENTS } },
+} as const;
+type Method = keyof typeof CALLS;
+const METHODS = Object.keys(CALLS) as Method[];
 
 /** The capture of rigor-testkit. The SDK of otel-ts exports to it, as in a service. */
 const capture = captureTelemetry({ sdk: "external" });
 
-/** The handler of the gate for the call in progress. The host function starts it one time. */
+/** The handler of the gate for the call in progress. The host function or the interceptor starts it one time. */
 let handler: (() => Promise<void>) | undefined;
+async function reached(): Promise<void> {
+  const run = handler;
+  handler = undefined;
+  await run?.();
+}
 
 const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter() });
 const datastore = createDatastoreModule({
   storeOf: async (id) => {
-    const run = handler;
-    handler = undefined;
-    await run?.();
+    await reached();
     // The gate tests the operations of an open store too: a read and a write reach the adapter in the context of the call
     await store.collection("people").set("p1", { id: "p1", values: { s_name: "Ada" } });
     await store.query({ format: "query/1", from: { table: "people" } });
-    return id === INPUT.store ? store : undefined;
+    return id === STORE ? store : undefined;
   },
 });
 
-const interceptors = [tracingInterceptor({ onSpan: () => {} })] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
+/** The interceptors of each host. The second one starts the gate for a procedure with no host function. */
+const interceptors = [
+  tracingInterceptor({ onSpan: () => {} }),
+  async (invocation: { path: readonly string[] }, next: () => Promise<unknown>) => {
+    if (invocation.path.at(-1)?.endsWith("Schemas")) await reached();
+    return next();
+  },
+] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
 const registry = createRegistry(datastore);
 let telemetry: ReturnType<typeof startNodeTelemetry> | undefined;
 const app = express();
@@ -102,47 +128,60 @@ afterAll(async () => {
   await telemetry?.shutdown();
 });
 
-/** This function makes a transport of the gate: one call through `send`. The call must reach the gate. */
-const gate = (name: string, send: () => Promise<unknown>): PropagationTransport => ({
-  name,
+/** This function examines the span that the procedure makes: it is in the trace of the caller, and it has the context id. */
+async function expectOwnSpan(method: Method): Promise<void> {
+  const caller = trace.getActiveSpan()?.spanContext().traceId;
+  const own = (await capture.spans()).filter(({ name, instrumentationScope }) => name === method && instrumentationScope.name === DATASTORE_SCOPE);
+  expect(caller).toBeDefined();
+  expect(own.map((span) => [span.spanContext().traceId, span.attributes[KEY]])).toEqual([[caller, contextValue(KEY)]]);
+}
+
+/** This function makes a transport of the gate: one call of a procedure through `send`. The call must reach the gate. */
+const gate = (name: string, method: Method, send: () => Promise<unknown>): PropagationTransport => ({
+  name: `${name} ${method}`,
   call: async (run) => {
     handler = run;
     try {
-      expect(await send()).toMatchObject({ ok: true, system: "memory" });
-      if (handler !== undefined) throw new Error(`the call of ${METHOD} did not reach the gate`);
+      expect(await send()).toMatchObject(CALLS[method].answer);
+      if (handler !== undefined) throw new Error(`the call of ${method} did not reach the gate`);
+      await expectOwnSpan(method);
     } finally {
       handler = undefined;
     }
   },
 });
 
-/** This function makes the transport of one call of a `Client` on `transport`. */
-const viaClient = (name: string, transport: Transport): PropagationTransport => {
+/** This function makes the transports of the calls of a `Client` on `transport`. */
+const viaClient = (name: string, transport: Transport): ((method: Method) => PropagationTransport) => {
   const client = new Client(transport);
   cleanups.push(() => (transport as { close?: () => unknown }).close?.() as Promise<void> | void);
-  return gate(name, () => client.call({ service: "datastore", operation: "capabilities" }, INPUT));
+  return (method) => gate(name, method, () => client.call(pathToMethod(method.split(".")), CALLS[method].input));
 };
 
 /** The transport `mcp`: the trace context goes only in the `_meta` of the tool call, because the call runs in the root context. */
-const viaMcp = gate("mcp", async () => {
-  const _meta: Record<string, string> = {};
-  withInternalCall(() => propagation.inject(context.active(), _meta));
-  const result = await context.with(ROOT_CONTEXT, () => mcp.callTool({ name: METHOD, arguments: INPUT, _meta }));
-  if (result.isError === true) throw new Error(`the tool call failed: ${JSON.stringify(result.content)}`);
-  return result.structuredContent ?? JSON.parse((result.content as { text: string }[])[0]!.text);
-});
+const viaMcp = (method: Method): PropagationTransport =>
+  gate("mcp", method, async () => {
+    const _meta: Record<string, string> = {};
+    withInternalCall(() => propagation.inject(context.active(), _meta));
+    const result = await context.with(ROOT_CONTEXT, () => mcp.callTool({ name: method, arguments: CALLS[method].input, _meta }));
+    if (result.isError === true) throw new Error(`the tool call failed: ${JSON.stringify(result.content)}`);
+    return result.structuredContent ?? JSON.parse((result.content as { text: string }[])[0]!.text);
+  });
+
+/** The transport `engine`: a call in this process. */
+const viaEngine = (method: Method): PropagationTransport => gate("engine", method, async () => outputValue(await invokePath(method.split("."), CALLS[method].input, { registry, interceptors })));
 
 describe("the propagation gate on each transport of the datastore", () => {
-  it("takes the context id from the caller to the host and the store, and into each span, log record and metric", async () => {
+  it("takes the context id from the caller to each procedure, the host and the store, and into each span, log record and metric", async () => {
     const { port } = http.address() as AddressInfo;
-    const transports = [
-      localTransport(withInternalCall),
+    const faces = [
       viaClient("http", new HttpTransport({ baseUrl: `http://127.0.0.1:${port}/api`, defaultHeaders: { Authorization: `Bearer ${TOKEN}` } })),
       viaClient("websocket", new WebSocketTransport({ url: `ws://127.0.0.1:${port}/ws?token=${TOKEN}`, heartbeat: { enabled: false } })),
       viaClient("port", new PortTransport(channel.port2)),
-      gate("engine", async () => outputValue(await invokePath(METHOD.split("."), INPUT, { registry, interceptors }))),
+      viaEngine,
       viaMcp,
     ];
+    const transports = [localTransport(withInternalCall), ...faces.flatMap((face) => METHODS.map(face))];
     const report = await propagationGate({
       key: KEY,
       transports,
@@ -153,6 +192,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
+    expect(report.lines).toHaveLength(16);
     expect(report.ok).toBe(true);
   });
 });
