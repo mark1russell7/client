@@ -1,6 +1,7 @@
 /**
  * The tests of the procedures `datastore.*`. The answer of `datastore.catalog.check` is the answer of `checkCatalog`,
- * its input schema checks the form of the records, and its description is a JSON document. `datastore.capabilities`
+ * its input schema checks the form of the records, and its description is a JSON document. `datastore.catalog.change`
+ * gives the answer of `applyChanges` with the words and the undo of the changes. `datastore.capabilities`
  * gives the list of a store of the host.
  */
 
@@ -9,10 +10,12 @@ import { createRegistry, describeRegistry, invokePath, outputValue, PROCEDURE_RE
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BREAKS, catalogs, fullCatalogs } from "../test/arbitraries.js";
-import { CATALOG_OF_CATALOG, checkCatalog, type Catalog } from "./catalog/index.js";
+import { OPS, steps, walk } from "../test/changes.js";
+import { applyChanges, CATALOG_OF_CATALOG, checkCatalog, undoChanges, type Catalog, type SchemaChange } from "./catalog/index.js";
 import { openDatastore } from "./contract/index.js";
 import * as root from "./index.js";
 import { MEMORY_CAPABILITIES, memoryAdapter } from "./memory/index.js";
+import { CONTRACT_CATALOG } from "./testing/fixtures.js";
 
 const PATH = ["datastore", "catalog", "check"];
 const registry = createRegistry(root.datastoreModule);
@@ -55,6 +58,58 @@ describe("datastore.catalog.check", () => {
   });
 });
 
+describe("datastore.catalog.change", () => {
+  const CHANGE = ["datastore", "catalog", "change"];
+  const change = async (catalog: unknown, changes: unknown): Promise<root.CatalogChangeOutput> => (await outputValue(await invokePath(CHANGE, { catalog, changes }, { registry }))) as root.CatalogChangeOutput;
+
+  it("gives the new catalog, the words and the undo as JSON, for each walk of changes", async () => {
+    await fc.assert(
+      fc.asyncProperty(fullCatalogs, steps, async (catalog, list) => {
+        const { changes, after } = walk(catalog, list);
+        fc.pre(changes.length > 0);
+        const answer = await change(catalog, changes);
+        const undo = undoChanges(catalog, changes);
+        expect(answer).toEqual({ ok: true, catalog: after, words: expect.any(Array), undo: undo.tag === "ok" && undo.value });
+        expect(JSON.parse(JSON.stringify(answer))).toEqual(answer);
+        if (!answer.ok) return;
+        expect(answer.words).toHaveLength(changes.length);
+        const back = applyChanges(after, undo.tag === "ok" ? undo.value : []);
+        expect(await change(answer.catalog, answer.undo)).toMatchObject({ ok: true, catalog: back.tag === "ok" && back.value });
+      }),
+      { seed: seedOf("datastore: the change procedure"), numRuns: 100 },
+    );
+  });
+
+  it("gives the problems of a change that does not fit, with its place and its readers", async () => {
+    const drop: SchemaChange = { op: "drop-table", table: CONTRACT_CATALOG.tables[0]!.id };
+    const rename: SchemaChange = { op: "rename-column", column: "col-peopname00", name: "full name" };
+    expect(await change(CONTRACT_CATALOG, [rename, drop])).toMatchObject({ ok: false, problems: [{ code: "HAS_LINKS", change: 1 }] });
+    const view: SchemaChange = { op: "add-view", id: "tbl-view000000", name: "v", title: "V", query: { from: { table: drop.table, as: "a" }, select: [{ column: "a.col-peopname00", as: "x" }] } };
+    expect(await change(CONTRACT_CATALOG, [view, { op: "drop-column", column: "col-peopname00" }])).toMatchObject({ ok: false, problems: [{ code: "HAS_READERS", readers: [{ id: "tbl-view000000", kind: "view" }] }] });
+  });
+
+  it("gives the broken rules of the first catalog with no place of a change", async () => {
+    const answer = await change({ ...CONTRACT_CATALOG, links: [] }, [{ op: "rename-table", table: "tbl-people0000", name: "x" }]);
+    expect(answer).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.objectContaining({ code: "BROKEN_RULE", problem: expect.objectContaining({ rule: "C5" }) })]) });
+    expect(answer.ok ? [] : answer.problems.filter((problem) => problem.change !== undefined)).toEqual([]);
+  });
+
+  it.each<[string, unknown]>([
+    ["no changes", []],
+    ["an unknown kind of change", [{ op: "purge-column", column: "col-peopname00" }]],
+    ["an unknown field", [{ op: "drop-column", column: "col-peopname00", force: true }]],
+  ])("refuses %s", async (_name, changes) => {
+    await expect(change(CONTRACT_CATALOG, changes)).rejects.toBeDefined();
+  });
+
+  it("has a description with each kind of change, and it is pure", () => {
+    const own = describeRegistry(registry).procedures.find(({ path }) => path.join(".") === CHANGE.join("."));
+    expect(own?.effects).toMatchObject(PURE_EFFECTS);
+    const text = JSON.stringify(own);
+    for (const word of OPS) expect(text).toContain(`"${word}"`);
+  });
+});
+
 describe("datastore.capabilities", () => {
   const store = openDatastore({ catalog: CATALOG_OF_CATALOG, adapter: memoryAdapter() });
   const seen: unknown[] = [];
@@ -85,9 +140,9 @@ describe("datastore.capabilities", () => {
     await expect(ask({ store: "" })).rejects.toBeDefined();
   });
 
-  it("has the two procedures of the module in a description, and writes nothing", () => {
+  it("has the procedures of the module in a description, and writes nothing", () => {
     const own = describeRegistry(host).procedures.filter(({ path }) => path[0] === "datastore");
-    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.check"]);
+    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check"]);
     expect(own.find(({ path }) => path[1] === "capabilities")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
   });
 });

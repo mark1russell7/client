@@ -3,16 +3,21 @@
  *
  * - `datastore.catalog.check` gives the problems of a catalog. The logic is the function `checkCatalog` of the entry
  *   `@procedures/datastore/catalog`. The procedure is pure: it reads no store.
+ * - `datastore.catalog.change` applies typed changes to a catalog, and gives the new catalog with the undo. It is pure too:
+ *   the caller keeps the catalog.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
 
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
+import { changeWords } from "@mark1russell7/coeval/versions";
+import { schemaAlgebra } from "./catalog/algebra.js";
+import { undoChanges } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import { DATASTORE_ATTRIBUTES, observed } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
-import { CapabilitiesInputSchema, CapabilitiesOutputSchema, CatalogCheckInputSchema, CatalogCheckOutputSchema, type CapabilitiesInput, type CapabilitiesOutput, type CatalogCheckInput } from "./types.js";
+import { CapabilitiesInputSchema, CapabilitiesOutputSchema, CatalogChangeInputSchema, CatalogChangeOutputSchema, CatalogCheckInputSchema, CatalogCheckOutputSchema, type CapabilitiesInput, type CapabilitiesOutput, type CatalogChangeInput, type CatalogChangeOutput, type CatalogCheckInput } from "./types.js";
 
 /** The name of the module. */
 export const DATASTORE_MODULE_NAME = "@procedures/datastore";
@@ -39,6 +44,53 @@ const catalogCheckProcedure: AnyProcedure = createProcedure()
       ({ ok, problems }) => ({
         outcome: ok ? "ok" : "problems",
         spanAttributes: { [DATASTORE_ATTRIBUTES.problems]: problems.length, [DATASTORE_ATTRIBUTES.rules]: [...new Set(problems.map(({ rule }) => rule))] },
+      }),
+    ),
+  )
+  .build();
+
+/** The path of `datastore.catalog.change`. */
+const CHANGE_PATH = ["datastore", "catalog", "change"];
+
+/** This function applies typed changes to a catalog, and gives the new catalog with the words and the undo of the changes. */
+function changeCatalog({ catalog, changes }: CatalogChangeInput): CatalogChangeOutput {
+  const algebra = schemaAlgebra(catalog.workspace);
+  const before = algebra.read(catalog);
+  const after = before.tag === "err" ? before : algebra.apply(before.value, changes);
+  if (after.tag === "err") return { ok: false, problems: after.error };
+  const undo = undoChanges(catalog, changes);
+  return undo.tag === "err" ? { ok: false, problems: undo.error } : { ok: true, catalog: after.value, words: changeWords(algebra, catalog, changes), undo: undo.value };
+}
+
+const catalogChangeProcedure: AnyProcedure = createProcedure()
+  .path(CHANGE_PATH)
+  .input(CatalogChangeInputSchema)
+  .output(CatalogChangeOutputSchema)
+  .meta({
+    description: "Apply typed changes to the catalog of a datastore, for example a rename, a new column or a drop. The answer has the new catalog, the words of each change and the undo, or the problems. It stores nothing",
+    tags: ["datastore", "catalog", "change", "undo"],
+    args: ["catalog", "changes"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: CatalogChangeInput) =>
+    observed(
+      pathToKey(CHANGE_PATH),
+      () => changeCatalog(input),
+      (answer) => ({
+        outcome: answer.ok ? "ok" : "problems",
+        spanAttributes: {
+          [DATASTORE_ATTRIBUTES.changes]: input.changes.length,
+          [DATASTORE_ATTRIBUTES.changeKinds]: [...new Set(input.changes.map(({ op }) => op))],
+          ...(answer.ok
+            ? {}
+            : {
+                [DATASTORE_ATTRIBUTES.problems]: answer.problems.length,
+                [DATASTORE_ATTRIBUTES.problemCodes]: [...new Set(answer.problems.map(({ code }) => code))],
+                [DATASTORE_ATTRIBUTES.rules]: [...new Set(answer.problems.flatMap(({ problem }) => (problem === undefined ? [] : [problem.rule])))],
+              }),
+        },
       }),
     ),
   )
@@ -91,7 +143,7 @@ const capabilitiesProcedure = ({ storeOf }: DatastoreHostOptions): AnyProcedure 
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, capabilitiesProcedure(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, capabilitiesProcedure(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

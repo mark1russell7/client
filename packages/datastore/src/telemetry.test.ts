@@ -9,7 +9,7 @@ import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, invokePath, LocalTransport, pathToMethod } from "@procedures/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Catalog } from "./catalog/index.js";
+import type { Catalog, SchemaChange } from "./catalog/index.js";
 import { datastoreModule } from "./module.js";
 import { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_SCOPE, observed } from "./telemetry.js";
 
@@ -95,6 +95,48 @@ describe("the telemetry of datastore.catalog.check", () => {
     expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
     expect((await durations()).map(({ attributes }) => attributes)).toEqual([point]);
     expect(await capture.logRecords()).toEqual([]);
+  });
+
+  describe("of datastore.catalog.change", () => {
+    const CHANGE = "datastore.catalog.change";
+    const table = `tbl-${SECRET}`;
+    const change = (catalog: Catalog, ...changes: SchemaChange[]) => invokePath(CHANGE.split("."), { catalog, changes }, { registry });
+    const rename: SchemaChange = { op: "rename-table", table, name: `${SECRET}2` };
+
+    it("has the count and the kinds of the changes", async () => {
+      await change(VALID, rename, rename, { op: "drop-table", table });
+      const [span] = await ownSpans();
+      const point = { [DATASTORE_ATTRIBUTES.method]: CHANGE, [DATASTORE_ATTRIBUTES.outcome]: "ok" };
+      expect([span?.name, span?.kind]).toEqual([CHANGE, SpanKind.INTERNAL]);
+      expect(span?.attributes).toEqual({ ...point, [DATASTORE_ATTRIBUTES.changes]: 3, [DATASTORE_ATTRIBUTES.changeKinds]: ["rename-table", "drop-table"] });
+      expect((await durations()).map(({ attributes, count }) => [attributes, count])).toEqual([[point, 1]]);
+    });
+
+    it("has the codes and the rules of the problems, with the outcome problems and no error", async () => {
+      await change(VALID, { op: "add-table", id: table, name: SECRET, title: SECRET });
+      const [span] = await ownSpans();
+      const point = { [DATASTORE_ATTRIBUTES.method]: CHANGE, [DATASTORE_ATTRIBUTES.outcome]: "problems" };
+      expect(span?.attributes).toEqual({
+        ...point,
+        [DATASTORE_ATTRIBUTES.changes]: 1,
+        [DATASTORE_ATTRIBUTES.changeKinds]: ["add-table"],
+        [DATASTORE_ATTRIBUTES.problems]: 2,
+        [DATASTORE_ATTRIBUTES.problemCodes]: ["BROKEN_RULE"],
+        [DATASTORE_ATTRIBUTES.rules]: ["C1", "C2"],
+      });
+      expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
+      expect((await durations()).map(({ attributes }) => attributes)).toEqual([point]);
+      expect(await capture.logRecords()).toEqual([]);
+    });
+
+    it("holds no name and no id of a catalog", async () => {
+      await change(VALID, rename);
+      await change(VALID, { op: "drop-column", column: `col-${SECRET}` }, { op: "drop-column", column: `col-${SECRET}` });
+      await change(BROKEN, rename);
+      const text = JSON.stringify({ spans: (await ownSpans()).map(({ name, attributes, events, status }) => ({ name, attributes, events, status })), points: await capture.metricPoints() });
+      expect(text).toContain("NO_RECORD");
+      expect(text).not.toContain(SECRET);
+    });
   });
 
   it.each([
