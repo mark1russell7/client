@@ -11,7 +11,8 @@
 import { procedureName, resolveArg, type DrawFacts, type PageAction } from "@mark1russell7/render-page";
 import { isRecord, type Fields } from "@mark1russell7/optional/read";
 import { sourceRefusal, unreadable } from "./page-rights.js";
-import { kindRefusal, PROCEDURE_SOURCE, requestWorkspaces, type SourceHost } from "./page-sources.js";
+import { PROCEDURE_SOURCE } from "./expose.js";
+import { kindRefusal, requestWorkspaces, type SourceHost } from "./page-sources.js";
 
 /** A value of a page. render-page has no export of its JSON type. */
 export type JsonValue = NonNullable<DrawFacts["state"]>[string];

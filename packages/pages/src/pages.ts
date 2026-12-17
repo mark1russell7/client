@@ -42,10 +42,11 @@ import { keyToPath, resolveIn, type ProcedureContext } from "@procedures/client"
 import { subjectOf as accessSubjectOf, type AccessSubject } from "@procedures/access";
 import type { WorkspaceModel } from "@procedures/access/workspaces";
 import { cutRows, drawBlock, readBinding, rowCount, type DrawHost } from "./draw.js";
+import { PROCEDURE_SOURCE } from "./expose.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
 import { actionView, hasHiddenArguments, type JsonValue } from "./page-actions.js";
 import { pageRights, type PageRights } from "./page-rights.js";
-import { bindingRequest, PROCEDURE_SOURCE, readOpenSource, requestRefusal, type PageCache, type PageSource, type SourceHost } from "./page-sources.js";
+import { bindingRequest, readOpenSource, requestRefusal, type PageCache, type PageSource, type SourceHost } from "./page-sources.js";
 import { guardedStore, storeBudget, storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
 import { recordCallFailure } from "./telemetry.js";
 
@@ -273,6 +274,7 @@ async function sourceHost(host: PagesHost, open: OpenPage, value: PageValue, ctx
     cache: options.cache,
     procedures: await procedureFacts(options, value, ctx),
     rights,
+    expose: ctx.expose,
     budgetMs: limitsOf(host).readBudgetMs,
     call: (name, input) => ctx.client.call(keyToPath(name), input),
   };

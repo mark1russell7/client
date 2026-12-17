@@ -36,6 +36,7 @@ type DrawHost: dist/draw.d.ts#DrawHost
 DrawLimits: dist/limits.d.ts#DrawLimits
 type DrawPlan: dist/draw.d.ts#DrawPlan
 type DrawResult: dist/draw.d.ts#DrawResult
+type ExposeRule: dist/expose.d.ts#ExposeRule
 HIDDEN_ARGUMENTS: dist/page-actions.d.ts#HIDDEN_ARGUMENTS
 PAGES_ATTRIBUTES: dist/telemetry.d.ts#PAGES_ATTRIBUTES
 PAGES_DURATION: dist/telemetry.d.ts#PAGES_DURATION
@@ -46,7 +47,7 @@ PAGES_SCOPE: dist/telemetry.d.ts#PAGES_SCOPE
 PAGES_SOURCE_SPAN: dist/telemetry.d.ts#PAGES_SOURCE_SPAN
 PAGES_STORE_DURATION: dist/telemetry.d.ts#PAGES_STORE_DURATION
 PAGES_STORE_SPAN: dist/telemetry.d.ts#PAGES_STORE_SPAN
-PROCEDURE_SOURCE: dist/page-sources.d.ts#PROCEDURE_SOURCE
+PROCEDURE_SOURCE: dist/expose.d.ts#PROCEDURE_SOURCE
 type PageCache: dist/page-sources.d.ts#PageCache
 type PageProposal: dist/page-store.d.ts#PageProposal
 type PageRefusal: dist/pages.d.ts#PageRefusal
@@ -149,6 +150,7 @@ export interface DrawHost {
     readonly catalog: Catalog;
     readonly shapes?: readonly Shape[];
     readonly adapters?: SourceAdapters;
+    readonly expose?: ExposeRule;
     readonly runStep?: StepRunner;
     readonly limits?: DrawLimits;
     readonly now?: () => number;
@@ -188,6 +190,12 @@ export declare function drawBlock(host: DrawHost, block: DrawBlock): Promise<Dra
 
 ### dist/draw.d.ts#rowCount
 export declare function rowCount(data: unknown): number;
+
+### dist/expose.d.ts#ExposeRule
+export type ExposeRule = ProcedureContext["expose"];
+
+### dist/expose.d.ts#PROCEDURE_SOURCE
+export declare const PROCEDURE_SOURCE = "procedure";
 
 ### dist/limits.d.ts#DEFAULT_DRAW_LIMITS
 export declare const DEFAULT_DRAW_LIMITS: DrawLimits;
@@ -282,9 +290,6 @@ export interface CallerReader extends ClassReader {
 export interface ClassReader {
     readonly workspaces: readonly string[];
 }
-
-### dist/page-sources.d.ts#PROCEDURE_SOURCE
-export declare const PROCEDURE_SOURCE = "procedure";
 
 ### dist/page-sources.d.ts#PageCache
 export interface PageCache {

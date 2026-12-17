@@ -72,6 +72,17 @@ A read through a page is the intersection of the rights of the caller and the ri
 - The kind `procedure` starts only a read procedure with the metadata `page: true`. Its effects have an empty list `writes`.
 - An action whose input needs the event has no full request before its start. Thus `pages.read` asks the source with only the fixed arguments, and the rule runs again at the start.
 
+#### The procedures that the caller can call
+
+A server can give each caller an expose rule: the option `exposeTo` of `ProcedureServer`. The rule tells which procedures the caller can call. The pages apply the same rule to each source of the kind `procedure`:
+
+- `pages.draw` refuses the read of a binding or of an action when the rule closes its procedure. The failure has the code `REFUSED`, and the block shows the reason with no rows.
+- `pages.read` withholds the same bindings and actions.
+- `components.draw` gives a problem at `/binding/source/name`.
+- The rule applies before the cache, the adapter and the question for the workspaces.
+
+Thus a draw does not read what a direct call of the same caller cannot read. A source of another kind starts no procedure, so this rule does not see it. A host that reads private data through such a source applies its own check in the function `workspaces` or `read`.
+
 The hidden arguments are the marker `HIDDEN_ARGUMENTS`: the literal `{ "$hidden": true }` in the place of the input of the call. The function `hasHiddenArguments` finds it, so a viewer can show the action as not available. The entry in `withheld` has the reason. When the host cannot tell the workspaces of an action, the arguments are hidden too.
 
 A source with `cached: true` uses the cache of the host. The key holds the class of rights: the workspaces that the caller and the page read. Such a source gets only that class, and not the caller. The rule also runs before a hit of the cache.
@@ -127,6 +138,7 @@ The server half of a draw reads data as the caller. Each read has a bound:
 - Each read of a source of a page gives a child span `pages.source`, with the kind of the source and the state of the cache.
 - Each call of the store gives a child span `pages.store` and a point of the histogram `procedures.pages.store.duration`. The attribute `procedures.pages.store.operation` names the call.
 - The span of `pages.read` has the count of the actions with hidden arguments in `procedures.pages.hidden_arguments`.
+- The span of `pages.draw` has the count of the refused reads in `procedures.pages.refused`. A refusal gives no log record.
 - A failure gives a log record with the trace context. A failed source and a `BAD_OUTPUT` give one too.
 - A host that cannot tell the workspaces of a source gives a log record too, and the source stays refused.
 - No span, point or record holds props, rows, arguments or words.
