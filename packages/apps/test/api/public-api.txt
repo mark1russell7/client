@@ -101,6 +101,7 @@ APP_CHANGES: dist/changes.d.ts#APP_CHANGES
 APP_CHANGE_OPS: dist/changes.d.ts#APP_CHANGE_OPS
 APP_FIELDS: dist/changes.d.ts#APP_FIELDS
 APP_LISTS: dist/changes.d.ts#APP_LISTS
+APP_LIST_LIMIT: dist/changes.d.ts#APP_LIST_LIMIT
 AppChange: dist/changes.d.ts#AppChange
 AppChangeProblem: dist/changes.d.ts#AppChangeProblem
 AppFieldName: dist/changes.d.ts#AppFieldName
@@ -207,6 +208,9 @@ export declare const APP_FIELDS: readonly AppFixedField[];
 
 ### dist/changes.d.ts#APP_LISTS
 export declare const APP_LISTS: readonly AppList[];
+
+### dist/changes.d.ts#APP_LIST_LIMIT
+export declare const APP_LIST_LIMIT = 1000;
 
 ### dist/changes.d.ts#AppChange
 export type AppChange = {

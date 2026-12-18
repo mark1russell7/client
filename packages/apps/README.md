@@ -179,8 +179,9 @@ Each change holds the value before it and the value after it. A change that does
 - a value that is not JSON
 - a fault of form
 - a key two times in a list, and a power line with the value `null`
+- a list, or the power lines, with more items than `APP_LIST_LIMIT` (1000)
 
-A version in the middle of a history can have other problems. `diffApps` needs a manifest that `readAppDoc` accepts. Another manifest causes an `AppsError` with the code `INVALID_MANIFEST`.
+`diffApps` uses O(n log n) time and O(n) memory for a list of n items. A version in the middle of a history can have other problems. `diffApps` needs a manifest that `readAppDoc` accepts. Another manifest causes an `AppsError` with the code `INVALID_MANIFEST`.
 
 The property tests hold these laws:
 
@@ -207,7 +208,9 @@ No procedure writes. `apps.families` reads the registry of the host, and the oth
 
 ## Telemetry
 
-Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
+Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors.
+
+The counter `apps.check.problems` counts the problems of each code. For `apps.diff` and `apps.applyChanges`, the code is `manifest` for a refused manifest and `change` for a refused change. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
 
 No span, point or log record of these procedures holds a value of the manifest or of `artifact.json`.
 
