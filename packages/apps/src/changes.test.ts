@@ -1,0 +1,327 @@
+/**
+ * The laws of the change algebra of an app manifest (`changes.ts`).
+ *
+ * - (a) The inverse law: when the changes `cs` apply to `m`, `inverseOf(cs)` applied to the result gives `m` again.
+ * - (b) The diff law: `apply(a, diff(a, b))` gives `b`, and the inverse of the diff gives `a` back from `b`.
+ * - (c) A change that does not fit the manifest gives a problem with the pointer of the change, and no manifest.
+ * - (d) The algebra fits the entry `/versions` of coeval: the replay of the versions gives the manifest of each version.
+ *
+ * The seeds come from `rigor-generators`. `SEED=<n>` gives other seeds, and a failure prints its seed.
+ */
+
+import { decide, firstChanges, replayAt, type ChangeAlgebra } from "@mark1russell7/coeval/versions";
+import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
+import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { APP_CHANGES, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
+import { checkApp } from "./check.js";
+import type { AppManifest, AppOperation, AppPowers, AppShape } from "./types.js";
+
+const SEEDS = seedsFrom(process.env["SEED"], [seedOf("apps: the change algebra") | 0]);
+
+// The sets of names are small, so two manifests often have the same item with other values, and a rename often meets a name in use.
+const SHAPES = ["parts", "orders", "low-parts", "tools", "notes"];
+const OPERATIONS = ["parts.low", "orders.add", "tools.find", "notes.add", "wf.tech.weekly-order"];
+const ROLES = ["buyer", "reader", "owner"];
+
+/** The app of the unit tests: two tables, one list, two operations, two roles, three power lines and one right. */
+const STOCK: AppManifest = {
+  format: "app/1",
+  identity: { name: "stock", title: "Stock", owner: "ann", version: "1.2.0" },
+  shapes: [
+    { name: "parts", kind: "table", version: 1, stored: true, fields: [{ name: "name", type: "text" }] },
+    { name: "orders", kind: "table", version: 1, stored: true },
+    { name: "low-parts", kind: "list", version: 1 },
+  ],
+  operations: [
+    { name: "parts.low", output: "low-parts", reads: ["parts"] },
+    { name: "wf.tech.weekly-order", description: "Orders the low parts each week.", writes: ["orders"] },
+  ],
+  access: {
+    roles: [{ name: "buyer", description: "A person who orders parts." }, { name: "reader" }],
+    grants: [
+      { role: "buyer", operations: ["*"] },
+      { role: "reader", operations: ["parts.low"] },
+    ],
+  },
+  needs: { powers: { pages: ["parts", "low-parts"], search: ["parts"], schedules: ["wf.tech.weekly-order"] }, apps: [], rights: ["tables.read"] },
+  history: { keepDays: null },
+  lifecycle: { upgrades: [], remove: "archive" },
+};
+
+/** This function keeps the first item of each key, so each list has each key one time, as `checkApp` asks. */
+const unique = <T>(items: readonly T[], key: (item: T) => string): T[] => items.filter((item, index) => items.findIndex((other) => key(other) === key(item)) === index);
+
+const shapeArb: fc.Arbitrary<AppShape> = fc.record(
+  {
+    name: fc.constantFrom(...SHAPES),
+    kind: fc.constantFrom("table" as const, "list" as const, "record" as const, "stream" as const),
+    version: fc.integer({ min: 1, max: 3 }),
+    stored: fc.boolean(),
+    fields: fc.array(fc.oneof(fc.record({ name: fc.constantFrom("name", "count"), type: fc.constant("text" as const) }), fc.record({ name: fc.constant("part"), type: fc.constant("link" as const), to: fc.constantFrom(...SHAPES) })), { maxLength: 2 }),
+  },
+  { requiredKeys: ["name", "kind", "version"] },
+);
+const operationArb: fc.Arbitrary<AppOperation> = fc.record(
+  { name: fc.constantFrom(...OPERATIONS), description: fc.constantFrom("One.", "Two."), input: fc.constantFrom(...SHAPES), output: fc.constantFrom(...SHAPES), reads: fc.uniqueArray(fc.constantFrom(...SHAPES), { maxLength: 3 }), writes: fc.uniqueArray(fc.constantFrom(...SHAPES), { maxLength: 2 }) },
+  { requiredKeys: ["name"] },
+);
+const shapeLine = fc.uniqueArray(fc.constantFrom(...SHAPES), { minLength: 1, maxLength: 3 });
+/** The power lines: known lines of shapes, the line of the schedules with operations, and the line of a power that waits. */
+const powersArb: fc.Arbitrary<AppPowers> = fc.record(
+  { pages: shapeLine, versions: shapeLine, search: shapeLine, events: shapeLine, schedules: fc.uniqueArray(fc.constantFrom(...OPERATIONS), { minLength: 1, maxLength: 2 }), exchange: shapeLine },
+  { requiredKeys: [] },
+) as fc.Arbitrary<AppPowers>;
+const manifestArb: fc.Arbitrary<AppManifest> = fc
+  .record({
+    title: fc.constantFrom("Stock", "Parts"),
+    owner: fc.constantFrom("ann", "bo"),
+    version: fc.constantFrom("1.0.0", "1.2.0"),
+    shapes: fc.array(shapeArb, { minLength: 1, maxLength: 5 }),
+    operations: fc.array(operationArb, { maxLength: 5 }),
+    roles: fc.array(fc.record({ name: fc.constantFrom(...ROLES), description: fc.constantFrom("A person.", "An agent.") }, { requiredKeys: ["name"] }), { minLength: 1, maxLength: 3 }),
+    grants: fc.array(fc.record({ role: fc.constantFrom(...ROLES), operations: fc.uniqueArray(fc.constantFrom("*", ...OPERATIONS), { minLength: 1, maxLength: 3 }) }), { maxLength: 3 }),
+    powers: powersArb,
+    rights: fc.option(fc.uniqueArray(fc.constantFrom("tables.read", "pages.read", "pages.write"), { maxLength: 3 }), { nil: undefined }),
+    apps: fc.uniqueArray(fc.constantFrom("seeds", "search-box"), { maxLength: 2 }).chain((names) => fc.tuple(...names.map((name) => fc.record({ name: fc.constant(name), version: fc.constantFrom("^1.0.0", "^2.0.0") })))),
+    keepDays: fc.constantFrom(null, 30, 90),
+    install: fc.option(fc.constantFrom(...OPERATIONS), { nil: undefined }),
+    upgrades: fc.array(fc.record({ shape: fc.constantFrom(...SHAPES), from: fc.integer({ min: 1, max: 2 }), step: fc.constantFrom(...OPERATIONS) }), { maxLength: 3 }),
+  })
+  .map(
+    (parts): AppManifest => ({
+      format: "app/1",
+      identity: { name: "stock", title: parts.title, owner: parts.owner, version: parts.version },
+      shapes: unique(parts.shapes, (shape) => shape.name),
+      operations: unique(parts.operations, (operation) => operation.name),
+      access: { roles: unique(parts.roles, (role) => role.name), grants: unique(parts.grants, (grant) => grant.role) },
+      needs: { powers: parts.powers, apps: parts.apps, ...(parts.rights === undefined ? {} : { rights: parts.rights }) },
+      history: { keepDays: parts.keepDays },
+      lifecycle: { ...(parts.install === undefined ? {} : { install: parts.install }), upgrades: unique(parts.upgrades, (upgrade) => `${upgrade.shape}@${upgrade.from}`).map((upgrade) => ({ ...upgrade, to: upgrade.from + 1 })), remove: "archive" },
+    }),
+  );
+
+/** A rename of a name that the manifest has, to a name of the same set. It fits when the new name is not in use. */
+const renameArb = (manifest: AppManifest): fc.Arbitrary<AppChange> =>
+  fc.constantFrom(...RENAMED_LISTS).chain((list) => {
+    const names = { shapes: SHAPES, operations: OPERATIONS, roles: ROLES }[list];
+    const have = (list === "shapes" ? manifest.shapes : list === "operations" ? manifest.operations : manifest.access.roles).map((item) => item.name);
+    return fc.record({ op: fc.constant("rename" as const), list: fc.constant(list), from: have.length > 0 ? fc.constantFrom(...have) : fc.constantFrom(...names), to: fc.constantFrom(...names, "renamed") });
+  });
+
+/** A manifest and a list of changes: the diff to a second manifest, with renames among its changes. Some lists do not fit. */
+const caseArb = fc.tuple(manifestArb, manifestArb).chain(([a, b]) => fc.tuple(fc.constant(a), fc.constant(b), fc.array(renameArb(a), { maxLength: 2 }), fc.nat()));
+
+const changesOf = (a: AppManifest, b: AppManifest, renames: readonly AppChange[], at: number): AppChange[] => {
+  const diff = diffApps(a, b);
+  const place = diff.length === 0 ? 0 : at % (diff.length + 1);
+  return [...diff.slice(0, place), ...renames, ...diff.slice(place)];
+};
+
+const good = <T>(result: { readonly tag: "ok"; readonly value: T } | { readonly tag: "err"; readonly error: unknown }): T => {
+  if (result.tag !== "ok") throw new Error(`the apply gave the problems ${JSON.stringify(result.error)}`);
+  return result.value;
+};
+
+const ALGEBRA: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem> = APP_CHANGES;
+
+describe.each(SEEDS)("the change algebra of an app, seed %i", (seed) => {
+  const runs = { seed, numRuns: 400 };
+
+  it("(a) gives the first manifest after the changes and their inverse", () => {
+    let fits = 0;
+    fc.assert(
+      fc.property(caseArb, ([a, b, renames, at]) => {
+        const changes = changesOf(a, b, renames, at);
+        const applied = applyAppChanges(a, changes);
+        if (applied.tag === "err") return;
+        fits++;
+        // Each change of the list is a value of JSON, so a store keeps it as it is.
+        expect(JSON.parse(JSON.stringify(changes))).toEqual(changes);
+        expect(good(applyAppChanges(applied.value, inverseOf(changes)))).toEqual(a);
+        // One change and its inverse also give the first manifest, at each step of the list.
+        let doc = a;
+        for (const change of changes) {
+          const next = good(applyAppChanges(doc, [change]));
+          expect(good(applyAppChanges(next, inverseOf([change])))).toEqual(doc);
+          doc = next;
+        }
+      }),
+      runs,
+    );
+    // Many lists fit, so the law is not true only because no list fits. A rename to a name in use does not fit.
+    expect(fits).toBeGreaterThan(runs.numRuns / 4);
+  });
+
+  it("(b) gives the second manifest from the diff, and the first one from its inverse", () => {
+    fc.assert(
+      fc.property(manifestArb, manifestArb, (a, b) => {
+        const diff = diffApps(a, b);
+        expect(diff.every(isAppChange)).toBe(true);
+        const after = good(applyAppChanges(a, diff));
+        expect(after).toEqual(b);
+        expect(good(applyAppChanges(b, inverseOf(diff)))).toEqual(a);
+        expect(diffApps(a, a)).toEqual([]);
+      }),
+      runs,
+    );
+  });
+
+  it("(b) gives the same diff after a round trip of the two manifests through JSON", () => {
+    checkRelations(
+      ([a, b]: readonly [AppManifest, AppManifest]) => diffApps(a, b),
+      [invariant<readonly [AppManifest, AppManifest], AppChange[], null>("a round trip through JSON", { param: fc.constant(null), change: (pair) => JSON.parse(JSON.stringify(pair)) as readonly [AppManifest, AppManifest] })],
+      fc.tuple(manifestArb, manifestArb),
+      { numRuns: 200, parameters: { seed } },
+    );
+  });
+
+  it("(b) reads each manifest that checkApp finds no fault of form in", () => {
+    fc.assert(
+      fc.property(manifestArb, (manifest) => {
+        const form = checkApp(manifest).problems.filter((problem) => problem.code === "schema");
+        expect(form).toEqual([]);
+        expect(good(readAppDoc(manifest))).toEqual(manifest);
+      }),
+      { seed, numRuns: 100 },
+    );
+  });
+
+  it("(d) gives each version from the replay of coeval, and the decide keeps only the kept changes", () => {
+    fc.assert(
+      fc.property(manifestArb, manifestArb, manifestArb, (one, two, three) => {
+        const versions = [
+          { version: 1, changes: firstChanges(ALGEBRA, one) },
+          { version: 2, changes: diffApps(one, two) },
+          { version: 3, changes: diffApps(two, three) },
+        ];
+        expect(good(replayAt(ALGEBRA, versions, 1))).toEqual(one);
+        expect(good(replayAt(ALGEBRA, versions, 2))).toEqual(two);
+        expect(good(replayAt(ALGEBRA, versions, 3))).toEqual(three);
+        // A decide that keeps each change gives the manifest of the proposal. A decide that keeps none gives the head.
+        const proposal = { changes: diffApps(one, two) };
+        expect(good(decide(ALGEBRA, one, proposal, proposal.changes.keys())).doc).toEqual(two);
+        expect(good(decide(ALGEBRA, one, proposal, [])).doc).toEqual(one);
+      }),
+      { seed, numRuns: 200 },
+    );
+  });
+});
+
+describe("the changes of an app", () => {
+  const roleChange: AppChange = { op: "rename", list: "roles", from: "buyer", to: "orderer" };
+
+  it("passes the checks with the app of the tests", () => {
+    expect(checkApp(STOCK)).toEqual({ ok: true, problems: [] });
+  });
+
+  it("renames a role in each grant, and the inverse gives the old name back", () => {
+    const renamed = good(applyAppChanges(STOCK, [roleChange]));
+    expect(renamed.access.roles.map((role) => role.name)).toEqual(["orderer", "reader"]);
+    expect(renamed.access.grants.map((grant) => grant.role)).toEqual(["orderer", "reader"]);
+    expect(good(applyAppChanges(renamed, inverseOf([roleChange])))).toEqual(STOCK);
+  });
+
+  it("renames a shape in each operation and each power line that names it", () => {
+    const renamed = good(applyAppChanges(STOCK, [{ op: "rename", list: "shapes", from: "parts", to: "items" }]));
+    expect(renamed.operations[0]).toEqual({ name: "parts.low", output: "low-parts", reads: ["items"] });
+    expect(renamed.needs.powers).toEqual({ pages: ["items", "low-parts"], search: ["items"], schedules: ["wf.tech.weekly-order"] });
+    expect(checkApp(renamed).ok).toBe(true);
+  });
+
+  it("renames an operation in each grant and in the line of the schedules", () => {
+    const renamed = good(applyAppChanges(STOCK, [{ op: "rename", list: "operations", from: "wf.tech.weekly-order", to: "orders.weekly" }]));
+    expect(renamed.needs.powers.schedules).toEqual(["orders.weekly"]);
+    expect(checkApp(renamed).ok).toBe(true);
+  });
+
+  it("sets and removes a power line and the rights as single fields", () => {
+    const changed = good(
+      applyAppChanges(STOCK, [
+        { op: "set", field: "powers.search", before: ["parts"], after: null },
+        { op: "set", field: "powers.comments", before: null, after: ["orders"] },
+        { op: "set", field: "rights", before: ["tables.read"], after: null },
+      ]),
+    );
+    expect(changed.needs).toEqual({ powers: { pages: ["parts", "low-parts"], schedules: ["wf.tech.weekly-order"], comments: ["orders"] }, apps: [] });
+    expect(diffApps(STOCK, changed).map((change) => APP_CHANGES.changeText(change, STOCK))).toEqual([
+      'Set the rights from ["tables.read"] to nothing.',
+      'Set the line of the power search from ["parts"] to nothing.',
+      'Set the line of the power comments from nothing to ["orders"].',
+    ]);
+  });
+
+  it("keeps the prototype of the power lines for a line with the name __proto__", () => {
+    const changed = good(applyAppChanges(STOCK, [{ op: "set", field: "powers.__proto__", before: null, after: { polluted: true } }]));
+    expect(Object.getPrototypeOf(changed.needs.powers)).toBe(Object.prototype);
+    expect(Object.hasOwn(changed.needs.powers, "__proto__")).toBe(true);
+    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+    expect(good(applyAppChanges(changed, diffApps(changed, STOCK)))).toEqual(STOCK);
+  });
+
+  it("refuses a change that does not fit, with the pointer of the change", () => {
+    const cases: [AppChange, string][] = [
+      [{ op: "rename", list: "roles", from: "buyer", to: "reader" }, "exists already"],
+      [{ op: "add", list: "roles", after: null, item: { name: "buyer" } }, "exists already"],
+      [{ op: "remove", list: "shapes", after: null, item: { name: "orders", kind: "table", version: 1, stored: true } }, "moved"],
+      [{ op: "edit", list: "roles", key: "buyer", before: { name: "buyer" }, after: { name: "buyer", description: "New." } }, "changed"],
+      [{ op: "set", field: "title", before: "Old", after: "New" }, "is not"],
+      [{ op: "set", field: "powers.pages", before: ["parts"], after: null }, "is not"],
+      [{ op: "add", list: "apps", after: "seeds", item: { name: "tags", version: "^1.0.0" } }, "is not there"],
+    ];
+    for (const [change, words] of cases) {
+      const result = applyAppChanges(STOCK, [{ op: "set", field: "owner", before: "ann", after: "bo" }, change]);
+      expect(result.tag).toBe("err");
+      const [problem] = result.tag === "err" ? result.error : [];
+      expect(problem).toMatchObject({ pointer: "/changes/1", message: expect.stringContaining(words) });
+    }
+  });
+
+  it("refuses more changes that do not fit, and gives the words of each kind of change and problem", () => {
+    const refused: [AppChange, string][] = [
+      [{ op: "add", list: "roles", after: null, item: { description: "No name." } }, "has no key"],
+      [{ op: "add", list: "grants", after: null, item: "buyer" }, "has no key"],
+      [{ op: "remove", list: "roles", after: null, item: { name: "nobody" } }, "is not there"],
+      [{ op: "remove", list: "roles", after: null, item: { name: "buyer" } }, '"buyer" changed'],
+      [{ op: "edit", list: "roles", key: "buyer", before: { name: "buyer", description: "A person who orders parts." }, after: { name: "orderer" } }, "keeps the key"],
+      [{ op: "edit", list: "roles", key: "nobody", before: { name: "nobody" }, after: { name: "nobody" } }, "is not there"],
+      [{ op: "rename", list: "roles", from: "nobody", to: "somebody" }, "is not there"],
+      [{ op: "rename", list: "roles", from: "buyer", to: "buyer" }, "the old name"],
+      [{ op: "rename", list: "shapes", from: "orders", to: "parts" }, "exists already"],
+    ];
+    for (const [change, words] of refused) {
+      const result = applyAppChanges(STOCK, [change]);
+      const problems = result.tag === "err" ? result.error : [];
+      expect(problems[0]?.message).toContain(words);
+      expect(APP_CHANGES.problemText(problems[0]!)).toBe(`/changes/0: ${problems[0]!.message}`);
+    }
+    expect(APP_CHANGES.problemText({ pointer: "", message: "No pointer." })).toBe("No pointer.");
+    // A grant points at a role that is not there. A rename to that name cannot tell the two apart, so it does not fit.
+    const dangling = { ...STOCK, access: { ...STOCK.access, grants: [...STOCK.access.grants, { role: "owner", operations: ["*"] }] } };
+    expect(applyAppChanges(dangling, [{ op: "rename", list: "roles", from: "reader", to: "owner" }]).tag).toBe("err");
+    const twice = { ...STOCK, access: { ...STOCK.access, roles: [...STOCK.access.roles, { name: "buyer" }] } };
+    expect(applyAppChanges(twice, [roleChange]).tag).toBe("err");
+    expect(APP_CHANGES.changeText({ op: "edit", list: "roles", key: "reader", before: { name: "reader" }, after: { name: "reader", description: "New." } }, STOCK)).toBe('Change the role "reader".');
+    expect(APP_CHANGES.changeText(roleChange, STOCK)).toBe('Rename the role "buyer" to "orderer", and each reference to it.');
+    expect(APP_CHANGES.changeText({ op: "set", field: "keepDays", before: null, after: 30 }, STOCK)).toBe("Set the keepDays from nothing to 30.");
+  });
+
+  it("refuses a value that is not a change", () => {
+    expect(isAppChange("set")).toBe(false);
+    expect(isAppChange({ op: "add", list: "roles", after: 3, item: {} })).toBe(false);
+    expect(isAppChange({ op: "rename", list: "grants", from: "a", to: "b" })).toBe(false);
+    expect(isAppChange({ op: "set", field: "format", before: "app/1", after: "app/2" })).toBe(false);
+    expect(isAppChange({ op: "set", field: "powers.", before: null, after: ["a"] })).toBe(false);
+    expect(applyAppChanges(STOCK, [{ op: "drop" } as unknown as AppChange]).tag).toBe("err");
+  });
+
+  it("reads the empty manifest, and gives the words of each change", () => {
+    expect(good(readAppDoc(emptyApp()))).toEqual(emptyApp());
+    expect(readAppDoc({ ...STOCK, shapes: [STOCK.shapes[0], STOCK.shapes[0]] }).tag).toBe("err");
+    expect(readAppDoc({ ...STOCK, format: "app/2" }).tag).toBe("err");
+    const words = diffApps(STOCK, good(applyAppChanges(STOCK, [roleChange, { op: "set", field: "title", before: "Stock", after: "Parts" }]))).map((change) => APP_CHANGES.changeText(change, STOCK));
+    // The diff gives no rename: a rename is a remove and an add, of the role and of its grant.
+    expect(words).toEqual(['Set the title from "Stock" to "Parts".', 'Remove the role "buyer".', 'Add the role "orderer".', 'Remove the grant of the role "buyer".', 'Add the grant of the role "orderer".']);
+  });
+});
