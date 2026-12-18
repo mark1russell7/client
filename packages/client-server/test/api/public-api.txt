@@ -14,6 +14,8 @@ DEFAULT_STATIC_HEADERS: dist/host/static-face.d.ts#DEFAULT_STATIC_HEADERS
 type FaceCallRules: dist/host/faces.d.ts#FaceCallRules
 type FaceHandler: dist/host/tracking.d.ts#FaceHandler
 type FaceHandlerOptions: dist/host/tracking.d.ts#FaceHandlerOptions
+HOST_LOG_PREFIX: dist/host/log-records.d.ts#HOST_LOG_PREFIX
+HOST_LOG_SCOPE: dist/host/log-records.d.ts#HOST_LOG_SCOPE
 HOST_PROBE_PREFIX: dist/host/index.d.ts#HOST_PROBE_PREFIX
 type HostCheck: dist/host/index.d.ts#HostCheck
 type HostCollection: dist/host/index.d.ts#HostCollection
@@ -89,6 +91,7 @@ manifestGenerateProcedure: dist/procedures/manifest.generate.d.ts#manifestGenera
 operationOfCall: dist/host/tracking.d.ts#operationOfCall
 peerHostOptions: dist/peer/index.d.ts#peerHostOptions
 procedures: dist/module.d.ts#procedures
+recordLogger: dist/host/log-records.d.ts#recordLogger
 registerServerProcedures: dist/module.d.ts#registerServerProcedures
 serverConnectProcedure: dist/procedures/server.connect.d.ts#serverConnectProcedure
 serverCreateProcedure: dist/procedures/server.create.d.ts#serverCreateProcedure
@@ -383,7 +386,7 @@ export interface ProcedureHostOptions {
     readonly probes?: boolean | HostProbes | undefined;
     readonly collections?: Readonly<Record<string, CollectionStorage<unknown> | HostCollection>> | undefined;
     readonly clock?: Clock | undefined;
-    readonly logger?: Logger | undefined;
+    readonly logger?: Logger | false | undefined;
     readonly serverOptions?: HostServerOptions | undefined;
     readonly endpoints?: readonly HostEndpoint[] | undefined;
 }
@@ -399,6 +402,15 @@ export interface LocalFace {
 
 ### dist/host/local-face.d.ts#localFace
 export declare function localFace(): LocalFace;
+
+### dist/host/log-records.d.ts#HOST_LOG_PREFIX
+export declare const HOST_LOG_PREFIX = "procedure.log.";
+
+### dist/host/log-records.d.ts#HOST_LOG_SCOPE
+export declare const HOST_LOG_SCOPE = "@procedures/peer";
+
+### dist/host/log-records.d.ts#recordLogger
+export declare function recordLogger(next?: Logger): Logger;
 
 ### dist/host/static-face.d.ts#DEFAULT_STATIC_HEADERS
 export declare const DEFAULT_STATIC_HEADERS: Readonly<Record<string, string>>;
