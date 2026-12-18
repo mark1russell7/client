@@ -14,7 +14,7 @@ import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { APP_CHANGES, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
+import { APP_CHANGES, APP_LIST_LIMIT, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp } from "./check.js";
 import { AppsError } from "./errors.js";
 import type { AppManifest, AppOperation, AppPowers, AppShape } from "./types.js";
@@ -430,5 +430,38 @@ describe("the changes of an app", () => {
     const changes = [...diffApps(STOCK, { ...STOCK, identity: { ...STOCK.identity, title: "Parts" } }), { op: "set", field: "owner", before: "ann", after: "bo" }, { op: "edit", list: "roles", key: "reader", before: { name: "reader" }, after: { name: "reader", description: "New." } }];
     const bad = [...changes, { op: "add", list: "tables", after: null, item: {} }] as unknown as AppChange[];
     expect(applyAppChanges(STOCK, bad)).toEqual({ tag: "err", error: [{ pointer: "/changes/3/list", message: expect.stringContaining("The change 4 is not a change of an app") }] });
+  });
+
+  it("gives the diff of two lists of 20000 items in a short time, with no table of n by m", () => {
+    // The first diff made a table of 20001 by 20001 numbers: some GiB of memory, so one call stopped the host.
+    const count = 20_000;
+    const shapes = Array.from({ length: count }, (_, index): AppShape => ({ name: `s${index}`, kind: "list", version: 1 }));
+    const a: AppManifest = { ...STOCK, shapes, operations: [], access: { roles: [], grants: [] }, needs: { powers: {}, apps: [] } };
+    // b moves a block of 100 shapes to the end, removes 100 shapes and adds 100 shapes.
+    const moved = [...shapes.slice(0, 5_000), ...shapes.slice(5_100, 10_000), ...shapes.slice(10_100), ...shapes.slice(5_000, 5_100)];
+    const b: AppManifest = { ...a, shapes: [...moved, ...Array.from({ length: 100 }, (_, index): AppShape => ({ name: `new${index}`, kind: "list", version: 1 }))] };
+    // A seeded order of the keys has no long common run, so its diff has about 2 times 20000 changes.
+    const random = fc.sample(fc.shuffledSubarray(shapes, { minLength: count, maxLength: count }), { seed: SEEDS[0]!, numRuns: 1 })[0]!;
+    const start = performance.now();
+    const diff = diffApps(a, b);
+    const many = diffApps(a, { ...a, shapes: random });
+    const took = performance.now() - start;
+    expect(took).toBeLessThan(2_000);
+    expect(diff.filter((change) => change.op === "remove")).toHaveLength(200);
+    expect(diff.filter((change) => change.op === "add")).toHaveLength(200);
+    expect(good(applyAppChanges(a, diff))).toEqual(b);
+    expect(many.filter((change) => change.op === "remove").length).toBe(many.filter((change) => change.op === "add").length);
+    expect(many.length).toBeGreaterThan(count);
+  });
+
+  it("refuses a list or the power lines with more items than the limit, before the checks", () => {
+    const shapes = Array.from({ length: APP_LIST_LIMIT + 1 }, (_, index): AppShape => ({ name: `s${index}`, kind: "list", version: 1 }));
+    expect(readAppDoc({ ...STOCK, shapes })).toEqual({ tag: "err", error: [{ pointer: "/shapes", message: `This part has ${APP_LIST_LIMIT + 1} items. The limit is ${APP_LIST_LIMIT}.` }] });
+    const roles = Array.from({ length: APP_LIST_LIMIT + 1 }, (_, index) => ({ name: `r${index}` }));
+    expect(readAppDoc({ ...STOCK, access: { roles, grants: [] } })).toMatchObject({ tag: "err", error: [{ pointer: "/access/roles" }] });
+    const powers = Object.fromEntries(Array.from({ length: APP_LIST_LIMIT + 1 }, (_, index) => [`p${index}`, []]));
+    expect(readAppDoc({ ...STOCK, needs: { ...STOCK.needs, powers } })).toMatchObject({ tag: "err", error: [{ pointer: "/needs/powers" }] });
+    // A list at the limit passes the size rule.
+    expect(readAppDoc({ ...STOCK, access: { roles: roles.slice(0, APP_LIST_LIMIT), grants: [] } })).toMatchObject({ tag: "ok" });
   });
 });

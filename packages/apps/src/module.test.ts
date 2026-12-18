@@ -250,6 +250,22 @@ describe("telemetry", () => {
     expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.applyChanges" } });
   });
 
+  it("counts each manifest that apps.diff and apps.applyChanges refuse with the code manifest, and a refused change with the code change", async () => {
+    const twice = { ...APP, access: { ...APP.access, roles: [{ name: "owner" }, { name: "owner" }] } };
+    await client.call(pathToMethod(["apps", "diff"]), { before: APP, after: APP });
+    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: APP, changes: [] });
+    expect((await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC)).toEqual([]);
+
+    await client.call(pathToMethod(["apps", "diff"]), { before: twice, after: APP });
+    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: twice, changes: [] });
+    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: APP, changes: [{ op: "set", field: "title", before: "Other", after: "x" }] });
+    const problems = (await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC);
+    expect(problems).toHaveLength(3);
+    expect(problems).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.diff", "apps.problem.code": "manifest" } });
+    expect(problems).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.applyChanges", "apps.problem.code": "manifest" } });
+    expect(problems).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.applyChanges", "apps.problem.code": "change" } });
+  });
+
   it("gives apps.families and apps.rightsOfCall a span with counts inside the span of the client, and a duration point", async () => {
     await client.call(pathToMethod(["apps", "families"]), {});
     await client.call(pathToMethod(["apps", "rightsOfCall"]), { needs: { rights: ["tables.read", "pages.read"] }, callerRights: ["tables.read"] });

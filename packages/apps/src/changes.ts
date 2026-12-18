@@ -17,6 +17,7 @@ import { decodeFields, decodeOneOf, decoderOf, fieldOf, isRecord, kindOf, type D
 import { pointerText } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { checkApp } from "./check.js";
+import { commonKeys } from "./common-keys.js";
 import { AppsError } from "./errors.js";
 import { POWER_NAMES, powerOf } from "./powers.js";
 import { APP_FORMAT, type AppManifest, type AppProblem } from "./types.js";
@@ -318,22 +319,6 @@ export function inverseOfChange(change: AppChange): AppChange {
 /** This function gives the changes that undo a list of changes: the inverse of each one, the last one first. */
 export const inverseOf = (changes: readonly AppChange[]): AppChange[] => [...changes].reverse().map(inverseOfChange);
 
-/** This function gives the longest list of keys that is in the two lists in the same order. */
-function commonKeys(a: readonly string[], b: readonly string[]): Set<string> {
-  const table = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) table[i]![j] = a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
-  const kept = new Set<string>();
-  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
-    if (a[i] === b[j]) {
-      kept.add(a[i]!);
-      i++;
-      j++;
-    } else if (table[i + 1]![j]! >= table[i]![j + 1]!) i++;
-    else j++;
-  }
-  return kept;
-}
-
 /** This function gives the changes of one list: the removes from the end, the edits, then the adds from the start. */
 function listChanges(list: AppList, a: readonly unknown[], b: readonly unknown[]): AppChange[] {
   const keysA = a.map((item) => keyOf(list, item)!);
@@ -372,7 +357,8 @@ function diffProblem(manifest: AppManifest): AppProblem | undefined {
     const keys = listOf(doc, list).map((item) => keyOf(list, item));
     const missing = keys.indexOf(undefined);
     if (missing >= 0) return problemAt("schema", [...LIST_PATH[list], missing], "This item has no key of its list.");
-    const twice = keys.findIndex((key, index) => keys.indexOf(key) !== index);
+    const seen = new Set<string | undefined>();
+    const twice = keys.findIndex((key) => seen.size === seen.add(key).size);
     if (twice >= 0) return problemAt("duplicate", [...LIST_PATH[list], twice], "The key of this item comes two times in its list.");
   }
   const powers = doc.needs.powers;
@@ -419,10 +405,26 @@ export function emptyApp(): AppManifest {
   };
 }
 
+/** The most items of each list, and the most power lines, that `readAppDoc` accepts. A larger manifest makes each check, diff and apply slow. */
+export const APP_LIST_LIMIT = 1000;
+
+/** This function gives the first list or the power lines of the data that have more items than `APP_LIST_LIMIT`, or undefined. */
+function sizeProblem(data: unknown): AppChangeProblem | undefined {
+  const tooMany = (path: readonly string[], count: number): AppChangeProblem => ({ pointer: pointerText(path), message: `This part has ${count} items. The limit is ${APP_LIST_LIMIT}.` });
+  for (const list of APP_LISTS) {
+    const items = LIST_PATH[list].reduce<unknown>((value, key) => fieldOf(value, key), data);
+    if (Array.isArray(items) && items.length > APP_LIST_LIMIT) return tooMany(LIST_PATH[list], items.length);
+  }
+  const powers = fieldOf(fieldOf(data, "needs"), "powers");
+  const lines = isItem(powers) ? Object.keys(powers).length : 0;
+  return lines > APP_LIST_LIMIT ? tooMany(["needs", "powers"], lines) : undefined;
+}
+
 /**
  * This function reads a manifest from data. It gives a problem, not an error. It refuses only these values:
  *
  * - a value that is not JSON, for example with a `bigint` or a cycle
+ * - a list with more items than `APP_LIST_LIMIT`, or more power lines than the limit
  * - a value that does not have the form of `app/1`
  * - a list with an item with no key or with a key two times, and a power line with the value `null`
  *
@@ -430,6 +432,9 @@ export function emptyApp(): AppManifest {
  */
 export function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]> {
   if (jsonText(data) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
+  // The size comes before the checks, because their time grows with the lists.
+  const large = sizeProblem(data);
+  if (large !== undefined) return err([large]);
   // The empty manifest has no name and no title, so the schema refuses it. It is the start of each history.
   if (sameValue(data, emptyApp())) return ok(emptyApp());
   const checked = checkApp(data);

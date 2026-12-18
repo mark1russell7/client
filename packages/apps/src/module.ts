@@ -325,6 +325,7 @@ export function appsDiff(input: AppsDiffInput): Promise<AppsDiffOutput> {
     const problems = [...(before.tag === "err" ? under("before", before.error) : []), ...(after.tag === "err" ? under("after", after.error) : [])];
     const changes = before.tag === "ok" && after.tag === "ok" ? diffApps(before.value, after.value) : [];
     note({ "apps.ok": problems.length === 0, "apps.problem.count": problems.length, "apps.change.count": changes.length });
+    countProblems("apps.diff", problems.map(() => "manifest"));
     return { ok: problems.length === 0, changes, problems };
   });
 }
@@ -336,6 +337,7 @@ export function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsAppl
     const applied = read.tag === "ok" ? applyAppChanges(read.value, input.changes as readonly AppChange[]) : undefined;
     const problems = read.tag === "err" ? under("manifest", read.error) : applied?.tag === "err" ? applied.error : [];
     note({ "apps.ok": problems.length === 0, "apps.problem.count": problems.length, "apps.change.count": input.changes.length });
+    countProblems("apps.applyChanges", problems.map(() => (read.tag === "err" ? "manifest" : "change")));
     return { ok: problems.length === 0, manifest: applied?.tag === "ok" ? applied.value : null, problems };
   });
 }
