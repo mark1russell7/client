@@ -1,7 +1,7 @@
 /**
  * The size rules of a manifest and of the changes of one call (`changes.ts` and `module.ts`).
  *
- * This module is not an entry of the package. A rename reads each reference of a manifest, so the time of an apply grows with
+ * This module is not an entry of the package. A rename reads each reference of a manifest. Thus the time of an apply grows with
  * the count of the changes times the size of the manifest. The rules put a limit on the two.
  */
 

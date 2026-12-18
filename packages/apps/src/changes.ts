@@ -302,7 +302,7 @@ export function applyAppChanges(manifest: AppManifest, changes: readonly AppChan
 
 /**
  * This function applies a list of changes of each length. The versions of a manifest need it: the diff of two manifests that
- * `readAppDoc` accepts can have more changes than `APP_CHANGE_LIMIT`. Its two limits never refuse such a diff:
+ * `readAppDoc` accepts can have more changes than `APP_CHANGE_LIMIT`. Its two limits do not refuse such a diff at any time:
  *
  * - No more than `APP_CHANGE_LIMIT` renames, because each rename reads each reference. A diff has no rename.
  * - No more values than two manifests have. A diff holds each item of the two manifests one time or less.

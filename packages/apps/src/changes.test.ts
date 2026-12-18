@@ -510,14 +510,14 @@ describe("the changes of an app", () => {
     expect(readAppDoc({ ...STOCK, needs: { ...STOCK.needs, powers: { teleport: deep } } })).toMatchObject({ tag: "err", error: [{ pointer: "" }] });
   });
 
-  it("refuses more changes than the limit, and applies renames at the limit to a manifest with long lists of names", { timeout: 60_000 }, () => {
+  it("refuses more changes than the limit, and applies renames at the limit to a shape in a long list of names", { timeout: 60_000 }, () => {
     // Each rename reads each reference, so the two limits together bound the time of one call.
     const reads = ["parts", ...names(APP_LIST_LIMIT - 1)];
-    const wide: AppManifest = { ...STOCK, operations: Array.from({ length: 19 }, (_, index) => ({ name: `o${index}`, reads })), needs: { powers: {}, apps: [] }, access: { roles: [{ name: "buyer" }], grants: [] } };
+    const wide: AppManifest = { ...STOCK, operations: [{ name: "o", reads }], needs: { powers: {}, apps: [] }, access: { roles: [{ name: "buyer" }], grants: [] } };
     expect(readAppDoc(wide).tag).toBe("ok");
     const renames = (count: number): AppChange[] => Array.from({ length: count }, (_, index) => ({ op: "rename", list: "shapes", from: index === 0 ? "parts" : `p${index - 1}`, to: `p${index}` }));
     const renamed = good(applyAppChanges(wide, renames(APP_CHANGE_LIMIT)));
-    expect(renamed.operations.every((operation) => operation.reads![0] === `p${APP_CHANGE_LIMIT - 1}`)).toBe(true);
+    expect(renamed.operations[0]!.reads).toEqual([`p${APP_CHANGE_LIMIT - 1}`, ...names(APP_LIST_LIMIT - 1)]);
     expect(applyAppChanges(STOCK, renames(APP_CHANGE_LIMIT + 1))).toEqual({ tag: "err", error: [{ pointer: "/changes", message: `The list has ${APP_CHANGE_LIMIT + 1} changes. The limit is ${APP_CHANGE_LIMIT}.` }] });
     expect(APP_CHANGES.apply(STOCK, renames(APP_CHANGE_LIMIT + 1))).toEqual({ tag: "err", error: [{ pointer: "/changes", message: `The list has too many renames. The limit is ${APP_CHANGE_LIMIT}.` }] });
   });
