@@ -6,14 +6,16 @@
  * - `text.search` ranks the passages of a set of texts for a question with BM25. It has no effects.
  * - `text.load` reads the text files of a folder, as sources for `text.search`.
  *
- * The generated procedures come from the types of the root entry of `@mark1russell7/text`. They are the
- * escapes, the word forms, the word search and the text of a thrown value. `node scripts/wraps.ts generate`
- * writes `src/manifest.ts`, so no generated procedure can drift from its function.
+ * The generated procedures come from the types of `@mark1russell7/text`. The functions of the root entry are
+ * `text.<function>`: the escapes, the word forms, the word search and the text of a thrown value. The functions
+ * of each other entry are `text.<entry>.<function>` (`src/entries.ts`). `node scripts/wraps.ts generate`
+ * writes the manifests, so no generated procedure can drift from its function.
  */
 
 import * as text from "@mark1russell7/text";
 import { defineModule, registerModules, PROCEDURE_REGISTRY, type AnyProcedure, type ProcedureModule, type ProcedureRegistry, createProcedure } from "@procedures/client";
 import { exportsModule } from "@procedures/compiler";
+import { textEntryManifests, textEntryProcedures } from "./entries.js";
 import { manifest } from "./manifest.js";
 import { textLoad } from "./procedures/text/load.js";
 import { textSearch } from "./procedures/text/search.js";
@@ -53,13 +55,15 @@ const textLoadProcedure = createProcedure()
   .handler(async (input): Promise<TextLoadOutput> => textLoad(input))
   .build();
 
-/** The manifest of the generated procedures: the names, the schemas, the effects and each exemption with its reason. */
+export { textEntryManifests, textEntryProcedures };
+
+/** The manifest of the generated procedures of the root entry: the names, the schemas, the effects and each exemption with its reason. */
 export { manifest as textManifest };
 
 /** The generated procedures `text.*`: one for each function of the root entry of the home with JSON inputs and a JSON output. */
 export const textHomeProcedures: readonly AnyProcedure[] = exportsModule(manifest, text, { name: "@procedures/text" }).procedures;
 
-export const textModule: ProcedureModule = defineModule("@procedures/text", [textSearchProcedure, textLoadProcedure, ...textHomeProcedures]);
+export const textModule: ProcedureModule = defineModule("@procedures/text", [textSearchProcedure, textLoadProcedure, ...textHomeProcedures, ...textEntryProcedures]);
 
 export default textModule;
 

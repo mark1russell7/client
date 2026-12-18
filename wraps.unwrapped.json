@@ -34,7 +34,7 @@
     },
     "other-entry": {
       "item": "d40-unwrapped-kind-other-entry",
-      "reason": "Another entry of the same home exports the function, and the wrap package of that entry covers it."
+      "reason": "Another entry of the same home exports the function, and the wrap of that entry covers it."
     },
     "overload": {
       "item": "d40-unwrapped-kind-overload",
@@ -496,6 +496,74 @@
       "wasmConnection": {
         "kind": "object-input",
         "reason": "It needs the sqlite3 WebAssembly module, an object with methods."
+      }
+    },
+    "@mark1russell7/text/english": {
+      "countOf": {
+        "kind": "other-entry",
+        "reason": "The root entry covers it: the procedure text.countOf."
+      }
+    },
+    "@mark1russell7/text/lines": {
+      "textLines": {
+        "kind": "iterator-output",
+        "reason": "It gives an AsyncGenerator of the lines of a stream."
+      }
+    },
+    "@mark1russell7/text/print": {
+      "createPrinter": {
+        "kind": "object-output",
+        "reason": "It gives a Printer: an object with the methods line, table and status."
+      }
+    },
+    "@mark1russell7/text/redact": {
+      "findSecretShapes": {
+        "kind": "object-input",
+        "reason": "Its parameter shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
+      },
+      "findSecretShapesInValue": {
+        "kind": "object-input",
+        "reason": "Its parameter shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
+      },
+      "redactSecretShapes": {
+        "kind": "object-input",
+        "reason": "Its option shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
+      }
+    },
+    "@mark1russell7/text/search": {
+      "searchKey": {
+        "kind": "other-entry",
+        "reason": "The root entry covers it: the procedure text.searchKey."
+      },
+      "wordSearch": {
+        "kind": "other-entry",
+        "reason": "The root entry covers it: the procedure text.wordSearch."
+      }
+    },
+    "@mark1russell7/text/vector": {
+      "fuseRanks": {
+        "item": "d40-wave-libs-layout",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "unitVector": {
+        "item": "d40-wave-libs-layout",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndex": {
+        "item": "d40-wave-libs-layout",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndexBytes": {
+        "item": "d40-wave-libs-layout",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndexOf": {
+        "item": "d40-wave-libs-layout",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorRank": {
+        "item": "d40-wave-libs-layout",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       }
     }
   }
