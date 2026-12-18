@@ -13,11 +13,13 @@
 
 import type { ChangeAlgebra } from "@mark1russell7/coeval/versions";
 import { err, ok, type Result } from "@mark1russell7/optional";
-import { fieldOf, isRecord } from "@mark1russell7/optional/read";
+import { decodeFields, decodeOneOf, decoderOf, fieldOf, isRecord, kindOf, type DecodeError, type Decoder } from "@mark1russell7/optional/read";
+import { pointerText } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { checkApp } from "./check.js";
+import { AppsError } from "./errors.js";
 import { POWER_NAMES, powerOf } from "./powers.js";
-import { APP_FORMAT, type AppManifest } from "./types.js";
+import { APP_FORMAT, type AppManifest, type AppProblem } from "./types.js";
 
 /** The lists of a manifest that a change can change. */
 export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades";
@@ -26,10 +28,10 @@ export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "u
 export const APP_LISTS: readonly AppList[] = ["shapes", "operations", "roles", "grants", "apps", "upgrades"];
 
 /** The fixed single fields of a manifest that a change can set. */
-export type AppFixedField = "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
+export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
 
 /** The fixed single fields in a fixed order. */
-export const APP_FIELDS: readonly AppFixedField[] = ["name", "title", "owner", "version", "keepDays", "install", "remove", "rights"];
+export const APP_FIELDS: readonly AppFixedField[] = ["$schema", "name", "title", "owner", "version", "keepDays", "install", "remove", "rights"];
 
 /** A single field of a manifest that a change can set: a fixed field, or the line of a power, for example `powers.pages`. */
 export type AppFieldName = AppFixedField | `powers.${string}`;
@@ -43,7 +45,7 @@ export const RENAMED_LISTS: readonly RenamedList[] = ["shapes", "operations", "r
 /**
  * A change of an app manifest.
  *
- * - `set`: a single field gets a new value. `null` is an absent `install`, an absent `rights`, an absent line of a power, and the value `null` of `keepDays`.
+ * - `set`: a single field gets a new value. `null` is an absent `$schema`, `install` or `rights`, an absent line of a power, and the value `null` of `keepDays`.
  * - `add`: an item goes into a list, after the item with the key `after`, or at the start when `after` is `null`.
  * - `remove`: the item goes out of the list. `after` is the key of the item before it.
  * - `edit`: the item with the key `key` gets a new value with the same key.
@@ -81,11 +83,26 @@ const isItem = (value: unknown): value is Item => isRecord(value);
 /** The prefix of the field of a power line. */
 const POWER_PREFIX = "powers.";
 
-/** This function tells if two JSON values are equal. The order of the keys of an object does not count. */
-export const sameValue = (a: unknown, b: unknown): boolean => canonicalJson(a ?? null) === canonicalJson(b ?? null);
+/**
+ * This function gives the canonical text of a JSON value, or undefined for a value that is not JSON: a `bigint`, a cycle or a function.
+ * The form `json` writes a lone surrogate as an escape, so a text with a lone surrogate has a text, as in `JSON.stringify`.
+ */
+function jsonText(value: unknown): string | undefined {
+  try {
+    return canonicalJson(value ?? null, { form: "json" });
+  } catch {
+    return undefined;
+  }
+}
+
+/** This function tells if two JSON values are equal. The order of the keys of an object does not count. A value that is not JSON is equal to nothing. */
+function sameValue(a: unknown, b: unknown): boolean {
+  const text = jsonText(a);
+  return text !== undefined && text === jsonText(b);
+}
 
 /** This function gives the key of an item of a list, or undefined for an item that has no key of that list. */
-export function keyOf(list: AppList, item: unknown): string | undefined {
+function keyOf(list: AppList, item: unknown): string | undefined {
   if (!isItem(item)) return undefined;
   if (list === "grants") return typeof item["role"] === "string" ? item["role"] : undefined;
   if (list === "upgrades") return typeof item["shape"] === "string" && typeof item["from"] === "number" ? `${item["shape"]}@${item["from"]}` : undefined;
@@ -97,6 +114,7 @@ const ITEM_WORDS: Readonly<Record<AppList, string>> = { shapes: "table or shape"
 
 /** The place of each fixed field in the manifest: the keys from the root. */
 const FIELD_PLACE: Readonly<Record<AppFixedField, readonly string[]>> = {
+  $schema: ["$schema"],
   name: ["identity", "name"],
   title: ["identity", "title"],
   owner: ["identity", "owner"],
@@ -107,8 +125,8 @@ const FIELD_PLACE: Readonly<Record<AppFixedField, readonly string[]>> = {
   rights: ["needs", "rights"],
 };
 
-/** The JSON Pointer of each list in the manifest. */
-const LIST_POINTER: Readonly<Record<AppList, string>> = { shapes: "/shapes", operations: "/operations", roles: "/access/roles", grants: "/access/grants", apps: "/needs/apps", upgrades: "/lifecycle/upgrades" };
+/** The path of each list in the manifest. */
+const LIST_PATH: Readonly<Record<AppList, readonly string[]>> = { shapes: ["shapes"], operations: ["operations"], roles: ["access", "roles"], grants: ["access", "grants"], apps: ["needs", "apps"], upgrades: ["lifecycle", "upgrades"] };
 
 /** This function tells if a field is the line of a power with a name that is not empty. */
 const isPowerField = (field: string): field is `powers.${string}` => field.startsWith(POWER_PREFIX) && field.length > POWER_PREFIX.length;
@@ -120,7 +138,7 @@ const isFieldName = (value: unknown): value is AppFieldName => typeof value === 
 const placeOf = (field: AppFieldName): readonly string[] => (isPowerField(field) ? ["needs", "powers", field.slice(POWER_PREFIX.length)] : FIELD_PLACE[field]);
 
 /** This function tells if the value `null` of a field is an absent field. Only `keepDays` has the value `null`. */
-const absentWhenNull = (field: AppFieldName): boolean => field === "install" || field === "rights" || isPowerField(field);
+const absentWhenNull = (field: AppFieldName): boolean => field === "$schema" || field === "install" || field === "rights" || isPowerField(field);
 
 /** This function gives a deep copy of a JSON value. A manifest and each change are JSON values, so the copy is equal to the value. */
 const copyJson = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T));
@@ -230,8 +248,12 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
       const key = keyOf(change.list, change.item);
       const index = items.findIndex((item) => keyOf(change.list, item) === key);
       if (key === undefined || index < 0) return `the ${ITEM_WORDS[change.list]} "${key ?? "?"}" is not there`;
+      // The inverse adds the item back by its key. With the key two times, the add does not fit.
+      if (items.findIndex((item, at) => at > index && keyOf(change.list, item) === key) >= 0) return `the ${ITEM_WORDS[change.list]} "${key}" comes two times`;
       if (!sameValue(items[index], change.item)) return `the ${ITEM_WORDS[change.list]} "${key}" changed`;
-      const before = index === 0 ? null : (keyOf(change.list, items[index - 1]) ?? null);
+      const before = index === 0 ? null : keyOf(change.list, items[index - 1]);
+      // The inverse puts the item after the key `after`. An item before it with no key gives no place, and `null` is the start of the list.
+      if (before === undefined) return `the item before the ${ITEM_WORDS[change.list]} "${key}" has no key`;
       if (before !== change.after) return `the ${ITEM_WORDS[change.list]} "${key}" moved`;
       items.splice(index, 1);
       return undefined;
@@ -265,9 +287,12 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
 
 /** This function applies the changes in order. The first change that does not fit stops the apply, with its problem. */
 export function applyAppChanges(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]> {
+  if (jsonText(manifest) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
   const doc = copyOf(manifest);
-  for (const [index, change] of changes.entries()) {
-    if (!isAppChange(change)) return err([{ pointer: `/changes/${index}`, message: "This is not a change of an app." }]);
+  for (const [index, value] of changes.entries()) {
+    const read = readAppChange(value);
+    if (read.tag === "err") return err([{ pointer: `/changes/${index}${pointerText(read.error.path)}`, message: `The change ${index + 1} is not a change of an app: ${decodeErrorText(read.error)}.` }]);
+    const change = read.value;
     const problem = applyOne(doc, change);
     if (problem !== undefined) return err([{ pointer: `/changes/${index}`, message: `The change ${index + 1} does not fit: ${problem}.` }]);
   }
@@ -329,24 +354,46 @@ function listChanges(list: AppList, a: readonly unknown[], b: readonly unknown[]
   return changes;
 }
 
-/** This function gives the pointer of the first item with no key or with a key that comes two times, or undefined. The diff needs keys. */
-function keysProblem(manifest: AppManifest): string | undefined {
+/** The words of a value that is not JSON. */
+const NOT_JSON = "The value is not JSON: it has a bigint, a cycle or a function.";
+
+/** This function makes a problem of a manifest from its path. */
+const problemAt = (code: AppProblem["code"], path: readonly (string | number)[], message: string): AppProblem => ({ code, path, pointer: pointerText(path), message });
+
+/**
+ * This function gives the first part of a manifest that the diff cannot use, or undefined. The diff needs these two rules:
+ *
+ * - Each item of a list has a key, and each key comes one time in its list.
+ * - No power line has the value `null`, because a `set` to `null` removes the line.
+ */
+function diffProblem(manifest: AppManifest): AppProblem | undefined {
   const doc = manifest as unknown as Mutable;
   for (const list of APP_LISTS) {
     const keys = listOf(doc, list).map((item) => keyOf(list, item));
     const missing = keys.indexOf(undefined);
-    if (missing >= 0) return `${LIST_POINTER[list]}/${missing}`;
+    if (missing >= 0) return problemAt("schema", [...LIST_PATH[list], missing], "This item has no key of its list.");
     const twice = keys.findIndex((key, index) => keys.indexOf(key) !== index);
-    if (twice >= 0) return `${LIST_POINTER[list]}/${twice}`;
+    if (twice >= 0) return problemAt("duplicate", [...LIST_PATH[list], twice], "The key of this item comes two times in its list.");
   }
+  const powers = doc.needs.powers;
+  const empty = Object.keys(powers).find((line) => powers[line] === null);
+  if (empty !== undefined) return problemAt("unknown-power", ["needs", "powers", empty], "The line of this power is null. Remove the line to show that the app does not use the power.");
   return undefined;
 }
 
 /**
  * This function gives the changes from the manifest `a` to the manifest `b`: the fixed fields, the power lines, then each list.
- * It gives no rename: a rename in `b` is a remove and an add. Each list of the two manifests has each key one time.
+ * It gives no rename: a rename in `b` is a remove and an add.
+ *
+ * The two manifests are JSON values, each list has each key one time, and no power line is `null`. `readAppDoc` gives such a manifest.
+ * Another manifest causes an `AppsError` with the code `INVALID_MANIFEST` and the problem.
  */
 export function diffApps(a: AppManifest, b: AppManifest): AppChange[] {
+  for (const [side, manifest] of [["first", a], ["second", b]] as const) {
+    if (jsonText(manifest) === undefined) throw new AppsError("INVALID_MANIFEST", `The ${side} manifest has no diff. ${NOT_JSON}`);
+    const problem = diffProblem(manifest);
+    if (problem !== undefined) throw new AppsError("INVALID_MANIFEST", `The ${side} manifest has no diff. At "${problem.pointer}": ${problem.message}`, [problem]);
+  }
   const changes: AppChange[] = [];
   const lines = [...new Set([...powerLines(a), ...powerLines(b)])].map((line): AppFieldName => `powers.${line}`);
   for (const field of [...APP_FIELDS, ...lines]) {
@@ -373,17 +420,23 @@ export function emptyApp(): AppManifest {
 }
 
 /**
- * This function reads a manifest from data. It refuses only a value that does not have the form of `app/1`, or a list with a key two times.
+ * This function reads a manifest from data. It gives a problem and never causes an error. It refuses only these values:
+ *
+ * - a value that is not JSON, for example with a `bigint` or a cycle;
+ * - a value that does not have the form of `app/1`;
+ * - a list with an item with no key or with a key two times, and a power line with the value `null`.
+ *
  * The other problems of `checkApp` stay for a later check, because a version in the middle of a history can have them.
  */
 export function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]> {
+  if (jsonText(data) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
   // The empty manifest has no name and no title, so the schema refuses it. It is the start of each history.
   if (sameValue(data, emptyApp())) return ok(emptyApp());
   const checked = checkApp(data);
   const form = checked.problems.filter((problem) => problem.code === "schema");
   if (form.length > 0) return err(form.map(({ pointer, message }) => ({ pointer, message })));
-  const twice = keysProblem(data as AppManifest);
-  if (twice !== undefined) return err([{ pointer: twice, message: "The key of this item comes two times in its list." }]);
+  const problem = diffProblem(data as AppManifest);
+  if (problem !== undefined) return err([{ pointer: problem.pointer, message: problem.message }]);
   return ok(data as AppManifest);
 }
 
@@ -414,26 +467,46 @@ export function appChangeText(change: AppChange, before: AppManifest): string {
 /** This function gives the words of one problem for a person. */
 export const appChangeProblemText = (problem: AppChangeProblem): string => (problem.pointer === "" ? problem.message : `${problem.pointer}: ${problem.message}`);
 
-const isKeyOrNull = (value: unknown): value is string | null => value === null || typeof value === "string";
+/** This decoder gives a text. An empty text is a text. */
+const decodeString: Decoder<string> = decoderOf((value) => (typeof value === "string" ? value : undefined), "text");
+
+/** This decoder gives the key of the item before an item, or `null` for the start of the list. */
+const decodeKeyOrNull: Decoder<string | null> = decoderOf((value) => (value === null || typeof value === "string" ? value : undefined), "key or null");
+
+/** This decoder gives a value that is present and that is JSON. `null` is a value. */
+const decodeJson: Decoder<unknown> = (value) => (value !== undefined && jsonText(value) !== undefined ? ok(value) : err({ path: [], expected: "JSON value", found: kindOf(value) }));
+
+/** This decoder gives the name of a single field. */
+const decodeField: Decoder<AppFieldName> = decoderOf((value) => (isFieldName(value) ? value : undefined), "field of a manifest");
+
+/** The decoders of the fields of each op. */
+const OP_FIELDS: Readonly<Record<AppChange["op"], Decoder<Readonly<Record<string, unknown>>>>> = {
+  set: decodeFields({ field: decodeField, before: decodeJson, after: decodeJson }),
+  add: decodeFields({ list: decodeOneOf(APP_LISTS, "list of a manifest"), after: decodeKeyOrNull, item: decodeJson }),
+  remove: decodeFields({ list: decodeOneOf(APP_LISTS, "list of a manifest"), after: decodeKeyOrNull, item: decodeJson }),
+  edit: decodeFields({ list: decodeOneOf(APP_LISTS, "list of a manifest"), key: decodeString, before: decodeJson, after: decodeJson }),
+  rename: decodeFields({ list: decodeOneOf(RENAMED_LISTS, "list of names"), from: decodeString, to: decoderOf((value) => (typeof value === "string" && value !== "" ? value : undefined), "name") }),
+};
+
+/** This decoder gives the op of a change. */
+const decodeOp = decodeFields({ op: decodeOneOf(APP_CHANGE_OPS, "op of a change") });
+
+/**
+ * This function reads a change from data: a known op, with the fields of that op. It does not apply the change.
+ * A bad value gives the path of the first bad field, for example `["list"]`. The change has only the fields of its op.
+ */
+export function readAppChange(value: unknown): Result<AppChange, DecodeError> {
+  const op = decodeOp(value);
+  if (op.tag === "err") return op;
+  const fields = OP_FIELDS[op.value.op](value);
+  return fields.tag === "err" ? fields : ok({ op: op.value.op, ...fields.value } as AppChange);
+}
+
+/** This function gives the words of the error of a decoder: the bad field, the expected value and the found kind. */
+const decodeErrorText = (error: DecodeError): string => `the value at "${pointerText(error.path)}" is ${error.found}, and the change needs a ${error.expected} there`;
 
 /** This function tells if a value has the form of a change: a known op, with the fields of that op. It does not apply the change. */
-export function isAppChange(value: unknown): value is AppChange {
-  if (!isItem(value)) return false;
-  const has = (key: string): boolean => Object.hasOwn(value, key);
-  switch (value["op"]) {
-    case "set":
-      return isFieldName(value["field"]) && has("before") && has("after");
-    case "add":
-    case "remove":
-      return (APP_LISTS as readonly unknown[]).includes(value["list"]) && isKeyOrNull(value["after"]) && has("item");
-    case "edit":
-      return (APP_LISTS as readonly unknown[]).includes(value["list"]) && typeof value["key"] === "string" && has("before") && has("after");
-    case "rename":
-      return (RENAMED_LISTS as readonly unknown[]).includes(value["list"]) && typeof value["from"] === "string" && typeof value["to"] === "string" && value["to"] !== "";
-    default:
-      return false;
-  }
-}
+export const isAppChange = (value: unknown): value is AppChange => readAppChange(value).tag === "ok";
 
 /** The change algebra of an app manifest, for the entry `/versions` of coeval. */
 export const APP_CHANGES: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem> = {

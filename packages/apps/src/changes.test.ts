@@ -14,15 +14,20 @@ import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { APP_CHANGES, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
+import { APP_CHANGES, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp } from "./check.js";
+import { AppsError } from "./errors.js";
 import type { AppManifest, AppOperation, AppPowers, AppShape } from "./types.js";
 
 const SEEDS = seedsFrom(process.env["SEED"], [seedOf("apps: the change algebra") | 0]);
 
 // The sets of names are small, so two manifests often have the same item with other values, and a rename often meets a name in use.
 const SHAPES = ["parts", "orders", "low-parts", "tools", "notes"];
-const OPERATIONS = ["parts.low", "orders.add", "tools.find", "notes.add", "wf.tech.weekly-order"];
+const OPERATIONS = ["parts.low", "orders.add", "tools.find", "notes.add", "orders.weekly"];
+const SCHEMAS = ["https://example.org/app-1.json", "./app.schema.json"];
+
+/** Texts with lone surrogates: valid JSON, but RFC 8785 refuses them. A text field of a manifest can hold them. */
+const textArb = (...plain: string[]): fc.Arbitrary<string> => fc.oneof(fc.constantFrom(...plain), fc.constantFrom("\uD800", "a\uDC00b", "\uDBFF\uDBFF"), fc.string({ unit: "binary", minLength: 1, maxLength: 4 }));
 const ROLES = ["buyer", "reader", "owner"];
 
 /** The app of the unit tests: two tables, one list, two operations, two roles, three power lines and one right. */
@@ -36,7 +41,7 @@ const STOCK: AppManifest = {
   ],
   operations: [
     { name: "parts.low", output: "low-parts", reads: ["parts"] },
-    { name: "wf.tech.weekly-order", description: "Orders the low parts each week.", writes: ["orders"] },
+    { name: "orders.weekly", description: "Orders the low parts each week.", writes: ["orders"] },
   ],
   access: {
     roles: [{ name: "buyer", description: "A person who orders parts." }, { name: "reader" }],
@@ -45,7 +50,7 @@ const STOCK: AppManifest = {
       { role: "reader", operations: ["parts.low"] },
     ],
   },
-  needs: { powers: { pages: ["parts", "low-parts"], search: ["parts"], schedules: ["wf.tech.weekly-order"] }, apps: [], rights: ["tables.read"] },
+  needs: { powers: { pages: ["parts", "low-parts"], search: ["parts"], schedules: ["orders.weekly"] }, apps: [], rights: ["tables.read"] },
   history: { keepDays: null },
   lifecycle: { upgrades: [], remove: "archive" },
 };
@@ -64,7 +69,7 @@ const shapeArb: fc.Arbitrary<AppShape> = fc.record(
   { requiredKeys: ["name", "kind", "version"] },
 );
 const operationArb: fc.Arbitrary<AppOperation> = fc.record(
-  { name: fc.constantFrom(...OPERATIONS), description: fc.constantFrom("One.", "Two."), input: fc.constantFrom(...SHAPES), output: fc.constantFrom(...SHAPES), reads: fc.uniqueArray(fc.constantFrom(...SHAPES), { maxLength: 3 }), writes: fc.uniqueArray(fc.constantFrom(...SHAPES), { maxLength: 2 }) },
+  { name: fc.constantFrom(...OPERATIONS), description: textArb("One.", "Two."), input: fc.constantFrom(...SHAPES), output: fc.constantFrom(...SHAPES), reads: fc.uniqueArray(fc.constantFrom(...SHAPES), { maxLength: 3 }), writes: fc.uniqueArray(fc.constantFrom(...SHAPES), { maxLength: 2 }) },
   { requiredKeys: ["name"] },
 );
 const shapeLine = fc.uniqueArray(fc.constantFrom(...SHAPES), { minLength: 1, maxLength: 3 });
@@ -75,12 +80,13 @@ const powersArb: fc.Arbitrary<AppPowers> = fc.record(
 ) as fc.Arbitrary<AppPowers>;
 const manifestArb: fc.Arbitrary<AppManifest> = fc
   .record({
-    title: fc.constantFrom("Stock", "Parts"),
+    schema: fc.option(fc.constantFrom(...SCHEMAS), { nil: undefined }),
+    title: textArb("Stock", "Parts"),
     owner: fc.constantFrom("ann", "bo"),
     version: fc.constantFrom("1.0.0", "1.2.0"),
     shapes: fc.array(shapeArb, { minLength: 1, maxLength: 5 }),
     operations: fc.array(operationArb, { maxLength: 5 }),
-    roles: fc.array(fc.record({ name: fc.constantFrom(...ROLES), description: fc.constantFrom("A person.", "An agent.") }, { requiredKeys: ["name"] }), { minLength: 1, maxLength: 3 }),
+    roles: fc.array(fc.record({ name: fc.constantFrom(...ROLES), description: textArb("A person.", "An agent.") }, { requiredKeys: ["name"] }), { minLength: 1, maxLength: 3 }),
     grants: fc.array(fc.record({ role: fc.constantFrom(...ROLES), operations: fc.uniqueArray(fc.constantFrom("*", ...OPERATIONS), { minLength: 1, maxLength: 3 }) }), { maxLength: 3 }),
     powers: powersArb,
     rights: fc.option(fc.uniqueArray(fc.constantFrom("tables.read", "pages.read", "pages.write"), { maxLength: 3 }), { nil: undefined }),
@@ -91,6 +97,7 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
   })
   .map(
     (parts): AppManifest => ({
+      ...(parts.schema === undefined ? {} : { $schema: parts.schema }),
       format: "app/1",
       identity: { name: "stock", title: parts.title, owner: parts.owner, version: parts.version },
       shapes: unique(parts.shapes, (shape) => shape.name),
@@ -147,6 +154,8 @@ describe.each(SEEDS)("the change algebra of an app, seed %i", (seed) => {
           expect(good(applyAppChanges(next, inverseOf([change])))).toEqual(doc);
           doc = next;
         }
+        // The steps one at a time end at the manifest of the whole list.
+        expect(doc).toEqual(applied.value);
       }),
       runs,
     );
@@ -165,6 +174,28 @@ describe.each(SEEDS)("the change algebra of an app, seed %i", (seed) => {
         expect(diffApps(a, a)).toEqual([]);
       }),
       runs,
+    );
+  });
+
+  it("(a) applies no change as the same manifest, and the inverse of no change is no change", () => {
+    fc.assert(
+      fc.property(manifestArb, (m) => {
+        expect(good(applyAppChanges(m, []))).toEqual(m);
+        expect(inverseOf([])).toEqual([]);
+      }),
+      { seed, numRuns: 100 },
+    );
+  });
+
+  it("(a) applies two lists one after the other as their join, and inverts the join in the reverse order", () => {
+    fc.assert(
+      fc.property(manifestArb, manifestArb, manifestArb, (one, two, three) => {
+        const xs = diffApps(one, two);
+        const ys = diffApps(two, three);
+        expect(good(applyAppChanges(one, [...xs, ...ys]))).toEqual(good(applyAppChanges(good(applyAppChanges(one, xs)), ys)));
+        expect(inverseOf([...xs, ...ys])).toEqual([...inverseOf(ys), ...inverseOf(xs)]);
+      }),
+      { seed, numRuns: 200 },
     );
   });
 
@@ -226,13 +257,13 @@ describe("the changes of an app", () => {
   it("renames a shape in each operation and each power line that names it", () => {
     const renamed = good(applyAppChanges(STOCK, [{ op: "rename", list: "shapes", from: "parts", to: "items" }]));
     expect(renamed.operations[0]).toEqual({ name: "parts.low", output: "low-parts", reads: ["items"] });
-    expect(renamed.needs.powers).toEqual({ pages: ["items", "low-parts"], search: ["items"], schedules: ["wf.tech.weekly-order"] });
+    expect(renamed.needs.powers).toEqual({ pages: ["items", "low-parts"], search: ["items"], schedules: ["orders.weekly"] });
     expect(checkApp(renamed).ok).toBe(true);
   });
 
   it("renames an operation in each grant and in the line of the schedules", () => {
-    const renamed = good(applyAppChanges(STOCK, [{ op: "rename", list: "operations", from: "wf.tech.weekly-order", to: "orders.weekly" }]));
-    expect(renamed.needs.powers.schedules).toEqual(["orders.weekly"]);
+    const renamed = good(applyAppChanges(STOCK, [{ op: "rename", list: "operations", from: "orders.weekly", to: "orders.each-week" }]));
+    expect(renamed.needs.powers.schedules).toEqual(["orders.each-week"]);
     expect(checkApp(renamed).ok).toBe(true);
   });
 
@@ -244,7 +275,7 @@ describe("the changes of an app", () => {
         { op: "set", field: "rights", before: ["tables.read"], after: null },
       ]),
     );
-    expect(changed.needs).toEqual({ powers: { pages: ["parts", "low-parts"], schedules: ["wf.tech.weekly-order"], comments: ["orders"] }, apps: [] });
+    expect(changed.needs).toEqual({ powers: { pages: ["parts", "low-parts"], schedules: ["orders.weekly"], comments: ["orders"] }, apps: [] });
     expect(diffApps(STOCK, changed).map((change) => APP_CHANGES.changeText(change, STOCK))).toEqual([
       'Set the rights from ["tables.read"] to nothing.',
       'Set the line of the power search from ["parts"] to nothing.',
@@ -323,5 +354,81 @@ describe("the changes of an app", () => {
     const words = diffApps(STOCK, good(applyAppChanges(STOCK, [roleChange, { op: "set", field: "title", before: "Stock", after: "Parts" }]))).map((change) => APP_CHANGES.changeText(change, STOCK));
     // The diff gives no rename: a rename is a remove and an add, of the role and of its grant.
     expect(words).toEqual(['Set the title from "Stock" to "Parts".', 'Remove the role "buyer".', 'Add the role "orderer".', 'Remove the grant of the role "buyer".', 'Add the grant of the role "orderer".']);
+  });
+
+  it("sets, changes and removes the root field $schema, and the diff law holds for it", () => {
+    const withSchema = { ...STOCK, $schema: "https://example.org/app-1.json" } as AppManifest;
+    expect(checkApp(withSchema).ok).toBe(true);
+    const there = diffApps(STOCK, withSchema);
+    expect(there).toEqual([{ op: "set", field: "$schema", before: null, after: "https://example.org/app-1.json" }]);
+    expect(good(applyAppChanges(STOCK, there))).toEqual(withSchema);
+    const back = good(applyAppChanges(withSchema, diffApps(withSchema, STOCK)));
+    expect(back).toEqual(STOCK);
+    expect(Object.hasOwn(back, "$schema")).toBe(false);
+    expect(APP_CHANGES.changeText(there[0]!, STOCK)).toBe('Set the $schema from nothing to "https://example.org/app-1.json".');
+  });
+
+  it("refuses a power line with the value null, because a set to null removes the line", () => {
+    const nullLine = { ...STOCK, needs: { ...STOCK.needs, powers: { ...STOCK.needs.powers, teleport: null } } };
+    const read = readAppDoc(nullLine);
+    expect(read).toEqual({ tag: "err", error: [{ pointer: "/needs/powers/teleport", message: expect.stringContaining("null") }] });
+    expect(() => diffApps(nullLine as unknown as AppManifest, STOCK)).toThrow(AppsError);
+    // An unknown line with a value that is not null stays a single field.
+    const otherLine = { ...STOCK, needs: { ...STOCK.needs, powers: { ...STOCK.needs.powers, teleport: ["parts"] } } } as unknown as AppManifest;
+    expect(good(readAppDoc(otherLine))).toEqual(otherLine);
+    expect(good(applyAppChanges(otherLine, diffApps(otherLine, STOCK)))).toEqual(STOCK);
+  });
+
+  it("gives a problem, and never an error, for a value that is not JSON or that RFC 8785 refuses", () => {
+    const surrogate = { ...STOCK, identity: { ...STOCK.identity, title: "Stock \uD800" } };
+    expect(good(readAppDoc(surrogate))).toEqual(surrogate);
+    expect(good(applyAppChanges(STOCK, diffApps(STOCK, surrogate)))).toEqual(surrogate);
+    expect(good(applyAppChanges(surrogate, [{ op: "set", field: "title", before: "Stock \uD800", after: "\uDC00" }])).identity.title).toBe("\uDC00");
+    const cycle: Record<string, unknown> = { ...STOCK };
+    cycle["self"] = cycle;
+    const big = { ...STOCK, history: { keepDays: 30n } };
+    for (const data of [cycle, big]) {
+      expect(readAppDoc(data)).toEqual({ tag: "err", error: [{ pointer: "", message: expect.stringContaining("not JSON") }] });
+      expect(applyAppChanges(data as unknown as AppManifest, []).tag).toBe("err");
+      expect(() => diffApps(data as unknown as AppManifest, STOCK)).toThrow(AppsError);
+    }
+    const bigChange = { op: "set", field: "keepDays", before: null, after: 30n } as unknown as AppChange;
+    expect(applyAppChanges(STOCK, [bigChange])).toEqual({ tag: "err", error: [{ pointer: "/changes/0/after", message: expect.stringContaining("bigint") }] });
+  });
+
+  it("refuses a diff of a manifest with a key two times, with the path of the item", () => {
+    const twoR = { ...STOCK, access: { roles: [{ name: "r" }, { name: "r", description: "Two." }], grants: [] } };
+    // Before the check, the diff gave a list of changes whose apply did not give the second manifest.
+    let thrown: unknown;
+    try {
+      diffApps(STOCK, twoR);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(AppsError);
+    expect(thrown).toMatchObject({ code: "INVALID_MANIFEST", problems: [{ code: "duplicate", pointer: "/access/roles/1" }] });
+    expect(() => diffApps(twoR, STOCK)).toThrow(/first manifest/);
+    expect(readAppDoc(twoR)).toEqual({ tag: "err", error: [{ pointer: "/access/roles/1", message: expect.stringContaining("two times") }] });
+  });
+
+  it("refuses a remove that its inverse cannot undo: a key two times, or an item with no key before it", () => {
+    // Two roles named r: the remove takes the first one, and the inverse add finds the second one and does not fit.
+    const twoR = { ...STOCK, access: { roles: [{ name: "r" }, { name: "r" }], grants: [] } };
+    const removeR: AppChange = { op: "remove", list: "roles", after: null, item: { name: "r" } };
+    expect(applyAppChanges(twoR, [removeR])).toEqual({ tag: "err", error: [{ pointer: "/changes/0", message: expect.stringContaining("comes two times") }] });
+    // An item with no key before r: the remove read its place as the start, so the inverse put r back at the start.
+    const noKey = { ...STOCK, access: { roles: [{ description: "No name." }, { name: "r" }], grants: [] } } as unknown as AppManifest;
+    expect(applyAppChanges(noKey, [removeR])).toEqual({ tag: "err", error: [{ pointer: "/changes/0", message: expect.stringContaining("has no key") }] });
+  });
+
+  it("reads a change with the path of its first bad field", () => {
+    expect(readAppChange({ op: "add", list: "roles", after: null, item: { name: "r" }, extra: 1 })).toEqual({ tag: "ok", value: { op: "add", list: "roles", after: null, item: { name: "r" } } });
+    expect(readAppChange("set")).toMatchObject({ tag: "err", error: { path: [], expected: "record" } });
+    expect(readAppChange({ op: "drop" })).toMatchObject({ tag: "err", error: { path: ["op"], expected: "op of a change" } });
+    expect(readAppChange({ op: "edit", list: "roles", key: "r", before: {} })).toMatchObject({ tag: "err", error: { path: ["after"], found: "undefined" } });
+    expect(readAppChange({ op: "rename", list: "roles", from: "a", to: "" })).toMatchObject({ tag: "err", error: { path: ["to"] } });
+    const changes = [...diffApps(STOCK, { ...STOCK, identity: { ...STOCK.identity, title: "Parts" } }), { op: "set", field: "owner", before: "ann", after: "bo" }, { op: "edit", list: "roles", key: "reader", before: { name: "reader" }, after: { name: "reader", description: "New." } }];
+    const bad = [...changes, { op: "add", list: "tables", after: null, item: {} }] as unknown as AppChange[];
+    expect(applyAppChanges(STOCK, bad)).toEqual({ tag: "err", error: [{ pointer: "/changes/3/list", message: expect.stringContaining("The change 4 is not a change of an app") }] });
   });
 });
