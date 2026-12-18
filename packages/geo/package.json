@@ -86,7 +86,7 @@
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*",
     "@procedures/json": "workspace:*",
-    "polite-crawler": "^0.7.10",
+    "polite-crawler": "^0.8.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
