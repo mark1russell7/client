@@ -2,7 +2,8 @@
 /**
  * The wraps of the homes (direction 40). A wrap package has the procedures of one home: a general
  * package of the map of homes, from npm. Its file `wrap.json` names the home, the entry, the
- * namespace, the manifest file and the overlay.
+ * namespace, the manifest file and the overlay. Its list `entries` names more entries of the same home,
+ * each with its namespace and its manifest file. Each entry has its own ratchet and its own list entries.
  *
  * - `generate` writes the manifest of each wrap package from the types of its home. It also raises
  *   the ratchet of `wraps.coverage.json`, and it never lowers it. It removes the stale entries of
@@ -53,6 +54,7 @@ import {
   prunedUnwrapped,
   raisedRatchet,
   unwrappedProblems,
+  wrapEntriesOf,
   wrapManifest,
   type Coverage,
   type ExemptFunction,
@@ -170,8 +172,8 @@ export function programUseProblems(programs: readonly WrapProgram[], wraps: read
       else used.add(wrap.dir);
     }
   }
-  for (const wrap of wraps) {
-    if (!used.has(wrap.dir)) problems.push(`packages/${wrap.dir}: no program of wraps.programs.json calls a procedure of the pure wrap`);
+  for (const dir of new Set(wraps.map((wrap) => wrap.dir))) {
+    if (!used.has(dir)) problems.push(`packages/${dir}: no program of wraps.programs.json calls a procedure of the pure wrap`);
   }
   return problems;
 }
@@ -203,15 +205,18 @@ interface WrapPackage {
   readonly packageJson: Record<string, unknown>;
 }
 
+/** The wraps of the packages, one for each entry of a `wrap.json`. */
 function wrapPackages(only: string | undefined): WrapPackage[] {
   return workspacePackages()
     .filter(({ dir, path }) => existsSync(join(path, "wrap.json")) && (only === undefined || dir === only))
-    .map(({ dir, path, manifest }) => ({
-      dir,
-      path,
-      packageJson: manifest as Record<string, unknown>,
-      wrap: JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile,
-    }));
+    .flatMap(({ dir, path, manifest }) =>
+      wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile).map((wrap) => ({
+        dir,
+        path,
+        packageJson: manifest as Record<string, unknown>,
+        wrap,
+      })),
+    );
 }
 
 /** The wrap package as the gate of the compiler reads it. */
@@ -306,10 +311,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const homes: HomeExempt[] = [];
   for (const pkg of packages) {
     const manifest = manifestOf(pkg);
-    if (pkg.wrap.pure === true) {
-      pure.push({ pkg, manifest });
-      problems.push(...pureProblems(pkg.dir, manifest, pkg.packageJson));
-    }
+    if (pkg.wrap.pure === true) pure.push({ pkg, manifest });
     const file = join(pkg.path, pkg.wrap.manifest);
     const source = manifestSource(manifest);
     const now = coverageOf(manifest);
@@ -331,6 +333,11 @@ async function main(argv: readonly string[]): Promise<number> {
     else if (countFell(now, before)) {
       problems.push(`packages/${pkg.dir}: ${key} has ${now.procedures} functions with a procedure, below the ratchet of ${before.procedures}`);
     } else console.log(`packages/${pkg.dir}: ${key}, ${share} functions have a procedure`);
+  }
+  // The browser entries are a rule of the package, so the entries of one package are one check
+  for (const dir of new Set(pure.map(({ pkg }) => pkg.dir))) {
+    const own = pure.filter(({ pkg }) => pkg.dir === dir);
+    problems.push(...pureProblems(dir, { procedures: own.flatMap(({ manifest }) => manifest.procedures) }, own[0]!.pkg.packageJson));
   }
   const programs = only === undefined ? readPrograms() : [];
   if (only === undefined) {
@@ -358,7 +365,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   problems.push(...unwrappedProblems(unwrapped, homes, only === undefined, { command: GENERATE_COMMAND }));
   for (const problem of problems) console.error(problem);
-  if (problems.length === 0) console.log(`The ${packages.length} wrap packages are current, no count of procedures fell, and each function with no procedure names an item.`);
+  if (problems.length === 0) console.log(`The ${packages.length} wraps are current, no count of procedures fell, and each function with no procedure names an item.`);
   return problems.length === 0 ? 0 : 1;
 }
 

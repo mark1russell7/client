@@ -31,6 +31,23 @@ export interface WrapFile {
   readonly overlay?: ExportsOverlay;
   /** True for a wrap with no effects. The gate of a monorepo can apply more checks to it. */
   readonly pure?: boolean;
+  /**
+   * The other entries of the home that the package wraps. Each one has its namespace and its manifest
+   * file. `wrapEntriesOf()` gives one wrap for each entry.
+   */
+  readonly entries?: readonly WrapEntry[];
+}
+
+/** One more entry of the home in a `wrap.json`. */
+export interface WrapEntry {
+  /** The entry of the home, for example `./bm25`. */
+  readonly entry: string;
+  /** The first segments of the path of each procedure, for example `["text", "bm25"]`. */
+  readonly namespace: readonly string[];
+  /** The manifest file, from the folder of the package. */
+  readonly manifest: string;
+  /** The overlay of the entry. The fields `effects` and `fsRoot` have the values of the file as their defaults. */
+  readonly overlay?: ExportsOverlay;
 }
 
 /** The counts of one home: the functions with a procedure, and all the functions. */
@@ -153,6 +170,40 @@ export function typesFileOf(manifest: Record<string, unknown>, entry: string): s
   if (declarations !== undefined) return declarations;
   const file = entryFileOf(manifest, entry);
   return file !== undefined && /\.[cm]?tsx?$/.test(file) ? file : undefined;
+}
+
+/**
+ * The wraps of a `wrap.json`: the entry of the file, and then each entry of `entries`. Each wrap has one
+ * entry and no field `entries`. The home and the field `pure` come from the file.
+ *
+ * @throws Error when an entry has a missing field, or when an entry or a manifest file repeats
+ */
+export function wrapEntriesOf(wrap: WrapFile): WrapFile[] {
+  const { entries = [], ...first } = wrap;
+  const { effects, fsRoot } = wrap.overlay ?? {};
+  const wraps: WrapFile[] = [first];
+  for (const { entry, namespace, manifest, overlay } of entries) {
+    if (typeof entry !== "string" || !Array.isArray(namespace) || typeof manifest !== "string") {
+      throw new Error(`${wrap.home}: each entry of entries needs the fields entry, namespace and manifest`);
+    }
+    const whole: ExportsOverlay = { ...(effects !== undefined ? { effects } : {}), ...(fsRoot !== undefined ? { fsRoot } : {}), ...overlay };
+    wraps.push({
+      home: wrap.home,
+      entry,
+      namespace,
+      manifest,
+      ...(Object.keys(whole).length > 0 ? { overlay: whole } : {}),
+      ...(wrap.pure !== undefined ? { pure: wrap.pure } : {}),
+    });
+  }
+  const seen = new Set<string>();
+  for (const each of wraps) {
+    for (const name of [`entry ${each.entry ?? "."}`, `manifest file ${each.manifest}`]) {
+      if (seen.has(name)) throw new Error(`${wrap.home}: wrap.json has the ${name} two times`);
+      seen.add(name);
+    }
+  }
+  return wraps;
 }
 
 /** The key of a home: the package, and the entry when it is not `.`. */
