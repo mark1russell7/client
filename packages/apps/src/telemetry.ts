@@ -21,7 +21,8 @@ export const APPS_DURATION_METRIC = "apps.call.duration";
 
 /**
  * The counter of the problems that the checks find, with the code of each problem as an attribute.
- * `apps.diff` and `apps.applyChanges` count each refused manifest with the code `manifest`, and a refused change with the code `change`.
+ * `apps.diff` and `apps.applyChanges` count each problem of a manifest with the code `manifest`, so one refused manifest can add more than 1.
+ * The problem of the changes of `apps.applyChanges` has the code `change`. One call adds 1 at most, because the first problem stops the apply.
  */
 export const APPS_PROBLEMS_METRIC = "apps.check.problems";
 
@@ -44,7 +45,7 @@ function instrumentsOf(): { duration: Histogram; problems: Counter; gaps: Counte
     instruments = {
       provider,
       duration: meter.createHistogram(APPS_DURATION_METRIC, { unit: "s", description: "The duration of a call of a procedure apps.*" }),
-      problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems that the checks of app/1 find, and the manifests and changes that apps.diff and apps.applyChanges refuse" }),
+      problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems of a manifest of app/1, and the problems of the changes of apps.applyChanges" }),
       gaps: meter.createCounter(APPS_GAPS_METRIC, { unit: "{gap}", description: "The fields of artifact.json that the reader did not map" }),
     };
   }

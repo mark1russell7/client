@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/apps?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/apps)
 
-An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, and five procedures. A person, a builder and an agent write an app in the same form.
+An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, and seven procedures. A person, a builder and an agent write an app in the same form.
 
 ## Install
 
@@ -77,7 +77,7 @@ A power gets a line when one real app needs it. Import and export waits for its 
 1. The JSON Schema `APP_SCHEMA` checks the form of each field. A manifest with a schema problem gets no more checks.
 2. Each name is unique in its list. Each name resolves: a shape, an operation, a role or an app.
 3. Each line of the powers has the name of a known power, and each shape of the line can have the power. Each right is a right of a procedure family.
-4. Each stored shape has an upgrade step to each of its versions.
+4. Each stored shape has an upgrade step to each of its versions. A shape gives one problem, for its first missing step. The highest version of a shape is `SHAPE_VERSION_LIMIT` (1000).
 5. The dependencies make no cycle. The check reads the dependencies of the other apps in `apps`.
 
 `describeApp(manifest)` gives the names and the counts of an app. It also gives the powers that each shape can have, and the powers that it has. Two more lists are the operations on a schedule, and the operations that no grant lets a role call.
@@ -179,9 +179,20 @@ Each change holds the value before it and the value after it. A change that does
 - a value that is not JSON
 - a fault of form
 - a key two times in a list, and a power line with the value `null`
-- a list, or the power lines, with more items than `APP_LIST_LIMIT` (1000)
+- a list, or the power lines, with more items than `APP_LIST_LIMIT` (1000). The rule also holds for a list in an item, for example `reads`.
+- a manifest with more values than `APP_VALUE_LIMIT` (20000)
 
-`diffApps` uses O(n log n) time and O(n) memory for a list of n items. A version in the middle of a history can have other problems. `diffApps` needs a manifest that `readAppDoc` accepts. Another manifest causes an `AppsError` with the code `INVALID_MANIFEST`.
+A version in the middle of a history can have other problems.
+
+`diffApps` uses O(n log n) time and O(n) memory for a list of n items. It needs two manifests with these properties:
+
+- Each manifest is a JSON value.
+- Each item of a list has a key, and each key comes one time in its list.
+- No power line has the value `null`.
+
+A manifest that `readAppDoc` accepts has these properties. A manifest without one of them causes an `AppsError` with the code `INVALID_MANIFEST`. `diffApps` does not check the size or the other rules of `readAppDoc`.
+
+`applyAppChanges` refuses a list with more changes than `APP_CHANGE_LIMIT` (1000). The diff of two large manifests can have more changes. `APP_CHANGES.apply` accepts each diff of two manifests that `readAppDoc` accepts, so a version of a large manifest stays readable. It refuses more than 1000 renames.
 
 The property tests hold these laws:
 
@@ -202,7 +213,7 @@ The generated manifests have texts with lone surrogates. These texts are valid J
 | `apps.families` | `{}` | `{ families }`: each procedure with its right, and with its schemas when the host has it |
 | `apps.rightsOfCall` | `{ needs, callerRights }` | `{ rights, procedures }` |
 | `apps.diff` | `{ before, after }` | `{ ok, changes, problems }`: the pointer of a problem starts with `/before` or `/after` |
-| `apps.applyChanges` | `{ manifest, changes }` | `{ ok, manifest, problems }`: the manifest is `null` when a change does not fit |
+| `apps.applyChanges` | `{ manifest, changes }` | `{ ok, manifest, problems }`: the manifest is `null` when a change does not fit, or when the result is too large. One call takes 1000 changes at most. |
 
 No procedure writes. `apps.families` reads the registry of the host, and the others read nothing.
 
@@ -210,7 +221,7 @@ No procedure writes. `apps.families` reads the registry of the host, and the oth
 
 Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors.
 
-The counter `apps.check.problems` counts the problems of each code. For `apps.diff` and `apps.applyChanges`, the code is `manifest` for a refused manifest and `change` for a refused change. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
+The counter `apps.check.problems` counts the problems of each code. For `apps.diff` and `apps.applyChanges`, the code is `manifest` for each problem of a manifest, so one refused manifest can add more than 1. The code is `change` for the problem of the changes. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
 
 No span, point or log record of these procedures holds a value of the manifest or of `artifact.json`.
 

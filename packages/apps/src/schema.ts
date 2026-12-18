@@ -24,6 +24,9 @@ export const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 export const VERSION_PATTERN =
   "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
 
+/** The highest version of a shape. A stored shape needs an upgrade step to each of its versions. */
+export const SHAPE_VERSION_LIMIT = 1000;
+
 /** The kinds of a shape. */
 export const SHAPE_KINDS: readonly ShapeKind[] = Object.freeze<ShapeKind[]>([
   "value",
@@ -47,7 +50,7 @@ export const FIELD_TYPES: readonly FieldType[] = Object.freeze<FieldType[]>(["bo
 const name = { type: "string", pattern: NAME_PATTERN } as const;
 const operationName = { type: "string", pattern: OPERATION_PATTERN } as const;
 const text = { type: "string", minLength: 1, maxLength: 2000 } as const;
-const version = { type: "integer", minimum: 1 } as const;
+const version = { type: "integer", minimum: 1, maximum: SHAPE_VERSION_LIMIT } as const;
 const names = { type: "array", items: name } as const;
 
 /** The line of each known power: a list with one name at least. An absent line is correct for each power. */

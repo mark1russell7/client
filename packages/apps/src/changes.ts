@@ -20,7 +20,10 @@ import { checkApp } from "./check.js";
 import { commonKeys } from "./common-keys.js";
 import { AppsError } from "./errors.js";
 import { POWER_NAMES, powerOf } from "./powers.js";
+import { APP_CHANGE_LIMIT, APP_LIST_LIMIT, APP_VALUE_LIMIT, moreValuesThan, sizeProblem } from "./size.js";
 import { APP_FORMAT, type AppManifest, type AppProblem } from "./types.js";
+
+export { APP_CHANGE_LIMIT, APP_LIST_LIMIT, APP_VALUE_LIMIT };
 
 /** The lists of a manifest that a change can change. */
 export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades";
@@ -286,8 +289,28 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
   }
 }
 
-/** This function applies the changes in order. The first change that does not fit stops the apply, with its problem. */
+/** This function gives the problem of a list of changes that is too long or too large. */
+const tooLarge = (message: string): Result<never, readonly AppChangeProblem[]> => err([{ pointer: "/changes", message }]);
+
+/**
+ * This function applies the changes in order. The first change that does not fit stops the apply, with its problem.
+ * It refuses more than `APP_CHANGE_LIMIT` changes, with a problem at `/changes`. `APP_CHANGES.apply` also accepts a longer diff.
+ */
 export function applyAppChanges(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]> {
+  return changes.length > APP_CHANGE_LIMIT ? tooLarge(`The list has ${changes.length} changes. The limit is ${APP_CHANGE_LIMIT}.`) : applyAll(manifest, changes);
+}
+
+/**
+ * This function applies a list of changes of each length. The versions of a manifest need it: the diff of two manifests that
+ * `readAppDoc` accepts can have more changes than `APP_CHANGE_LIMIT`. Its two limits never refuse such a diff:
+ *
+ * - No more than `APP_CHANGE_LIMIT` renames, because each rename reads each reference. A diff has no rename.
+ * - No more values than two manifests have. A diff holds each item of the two manifests one time or less.
+ */
+function applyAll(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]> {
+  if (changes.filter((change) => fieldOf(change, "op") === "rename").length > APP_CHANGE_LIMIT) return tooLarge(`The list has too many renames. The limit is ${APP_CHANGE_LIMIT}.`);
+  const limit = 2 * APP_VALUE_LIMIT;
+  if (moreValuesThan(limit, changes.flatMap((change) => ["item", "before", "after"].map((key) => fieldOf(change, key))))) return tooLarge(`The changes have more than ${limit} values.`);
   if (jsonText(manifest) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
   const doc = copyOf(manifest);
   for (const [index, value] of changes.entries()) {
@@ -405,26 +428,12 @@ export function emptyApp(): AppManifest {
   };
 }
 
-/** The most items of each list, and the most power lines, that `readAppDoc` accepts. A larger manifest makes each check, diff and apply slow. */
-export const APP_LIST_LIMIT = 1000;
-
-/** This function gives the first list or the power lines of the data that have more items than `APP_LIST_LIMIT`, or undefined. */
-function sizeProblem(data: unknown): AppChangeProblem | undefined {
-  const tooMany = (path: readonly string[], count: number): AppChangeProblem => ({ pointer: pointerText(path), message: `This part has ${count} items. The limit is ${APP_LIST_LIMIT}.` });
-  for (const list of APP_LISTS) {
-    const items = LIST_PATH[list].reduce<unknown>((value, key) => fieldOf(value, key), data);
-    if (Array.isArray(items) && items.length > APP_LIST_LIMIT) return tooMany(LIST_PATH[list], items.length);
-  }
-  const powers = fieldOf(fieldOf(data, "needs"), "powers");
-  const lines = isItem(powers) ? Object.keys(powers).length : 0;
-  return lines > APP_LIST_LIMIT ? tooMany(["needs", "powers"], lines) : undefined;
-}
-
 /**
  * This function reads a manifest from data. It gives a problem, not an error. It refuses only these values:
  *
  * - a value that is not JSON, for example with a `bigint` or a cycle
- * - a list with more items than `APP_LIST_LIMIT`, or more power lines than the limit
+ * - a list with more items than `APP_LIST_LIMIT`, also a list in an item, for example `reads`, or more power lines than the limit
+ * - a manifest with more than `APP_VALUE_LIMIT` values
  * - a value that does not have the form of `app/1`
  * - a list with an item with no key or with a key two times, and a power line with the value `null`
  *
@@ -432,7 +441,8 @@ function sizeProblem(data: unknown): AppChangeProblem | undefined {
  */
 export function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]> {
   if (jsonText(data) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
-  // The size comes before the checks, because their time grows with the lists.
+  // The size comes before the checks, because their time and the count of their problems grow with the count of the values.
+  // The version of a shape has a limit in the schema, and a shape gives one `missing-upgrade` problem, so a high version costs no more.
   const large = sizeProblem(data);
   if (large !== undefined) return err([large]);
   // The empty manifest has no name and no title, so the schema refuses it. It is the start of each history.
@@ -517,7 +527,7 @@ export const isAppChange = (value: unknown): value is AppChange => readAppChange
 export const APP_CHANGES: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem> = {
   empty: emptyApp,
   diff: diffApps,
-  apply: applyAppChanges,
+  apply: applyAll,
   read: readAppDoc,
   changeText: appChangeText,
   problemText: appChangeProblemText,

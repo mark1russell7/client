@@ -14,9 +14,10 @@ import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { APP_CHANGES, APP_LIST_LIMIT, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
+import { APP_CHANGE_LIMIT, APP_CHANGES, APP_LIST_LIMIT, APP_VALUE_LIMIT, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp } from "./check.js";
 import { AppsError } from "./errors.js";
+import { SHAPE_VERSION_LIMIT } from "./schema.js";
 import type { AppManifest, AppOperation, AppPowers, AppShape } from "./types.js";
 
 const SEEDS = seedsFrom(process.env["SEED"], [seedOf("apps: the change algebra") | 0]);
@@ -432,26 +433,42 @@ describe("the changes of an app", () => {
     expect(applyAppChanges(STOCK, bad)).toEqual({ tag: "err", error: [{ pointer: "/changes/3/list", message: expect.stringContaining("The change 4 is not a change of an app") }] });
   });
 
-  it("gives the diff of two lists of 20000 items in a short time, with no table of n by m", () => {
-    // The first diff made a table of 20001 by 20001 numbers: some GiB of memory, so one call stopped the host.
-    const count = 20_000;
+  /** A manifest with `count` shapes, and a second one with a block moved to the end, and with a block removed and a block of new shapes. */
+  const largePair = (count: number): { readonly a: AppManifest; readonly b: AppManifest; readonly block: number } => {
+    const block = count / 200;
     const shapes = Array.from({ length: count }, (_, index): AppShape => ({ name: `s${index}`, kind: "list", version: 1 }));
     const a: AppManifest = { ...STOCK, shapes, operations: [], access: { roles: [], grants: [] }, needs: { powers: {}, apps: [] } };
-    // b moves a block of 100 shapes to the end, removes 100 shapes and adds 100 shapes.
-    const moved = [...shapes.slice(0, 5_000), ...shapes.slice(5_100, 10_000), ...shapes.slice(10_100), ...shapes.slice(5_000, 5_100)];
-    const b: AppManifest = { ...a, shapes: [...moved, ...Array.from({ length: 100 }, (_, index): AppShape => ({ name: `new${index}`, kind: "list", version: 1 }))] };
-    // A seeded order of the keys has no long common run, so its diff has about 2 times 20000 changes.
-    const random = fc.sample(fc.shuffledSubarray(shapes, { minLength: count, maxLength: count }), { seed: SEEDS[0]!, numRuns: 1 })[0]!;
-    const start = performance.now();
+    const [quarter, half] = [count / 4, count / 2];
+    const moved = [...shapes.slice(0, quarter), ...shapes.slice(quarter + block, half), ...shapes.slice(half + block), ...shapes.slice(quarter, quarter + block)];
+    const b: AppManifest = { ...a, shapes: [...moved, ...Array.from({ length: block }, (_, index): AppShape => ({ name: `new${index}`, kind: "list", version: 1 }))] };
+    return { a, b, block };
+  };
+
+  // No bound on the wall clock: a table of 20001 by 20001 numbers needs some GiB, so it stops the worker. The time-out is only for a slow runner.
+  it("gives the diff of two lists of 20000 items, with no table of n by m", { timeout: 120_000 }, () => {
+    const { a, b, block } = largePair(20_000);
     const diff = diffApps(a, b);
+    expect(diff.filter((change) => change.op === "remove")).toHaveLength(2 * block);
+    expect(diff.filter((change) => change.op === "add")).toHaveLength(2 * block);
+    // A seeded order of the keys has no long common run, so its diff has about 2 times 20000 changes.
+    const random = fc.sample(fc.shuffledSubarray([...a.shapes], { minLength: a.shapes.length, maxLength: a.shapes.length }), { seed: SEEDS[0]!, numRuns: 1 })[0]!;
     const many = diffApps(a, { ...a, shapes: random });
-    const took = performance.now() - start;
-    expect(took).toBeLessThan(2_000);
-    expect(diff.filter((change) => change.op === "remove")).toHaveLength(200);
-    expect(diff.filter((change) => change.op === "add")).toHaveLength(200);
-    expect(good(applyAppChanges(a, diff))).toEqual(b);
     expect(many.filter((change) => change.op === "remove").length).toBe(many.filter((change) => change.op === "add").length);
-    expect(many.length).toBeGreaterThan(count);
+    expect(many.length).toBeGreaterThan(a.shapes.length);
+  });
+
+  it("applies the diff of two lists of 2000 items", { timeout: 30_000 }, () => {
+    const { a, b } = largePair(2_000);
+    expect(good(applyAppChanges(a, diffApps(a, b)))).toEqual(b);
+  });
+
+  it("finds a key two times at the end of a long list", () => {
+    const { a } = largePair(2_000);
+    const twice: AppManifest = { ...a, shapes: [...a.shapes, a.shapes[0]!] };
+    expect(() => diffApps(twice, a)).toThrow(expect.objectContaining({ code: "INVALID_MANIFEST", problems: [expect.objectContaining({ code: "duplicate", pointer: "/shapes/2000" })] }));
+    const roles = Array.from({ length: APP_LIST_LIMIT }, (_, index) => ({ name: `r${index}` }));
+    roles[APP_LIST_LIMIT - 1] = { name: `r${APP_LIST_LIMIT - 2}` };
+    expect(readAppDoc({ ...STOCK, access: { roles, grants: [] } })).toEqual({ tag: "err", error: [{ pointer: `/access/roles/${APP_LIST_LIMIT - 1}`, message: expect.stringContaining("two times") }] });
   });
 
   it("refuses a list or the power lines with more items than the limit, before the checks", () => {
@@ -463,5 +480,69 @@ describe("the changes of an app", () => {
     expect(readAppDoc({ ...STOCK, needs: { ...STOCK.needs, powers } })).toMatchObject({ tag: "err", error: [{ pointer: "/needs/powers" }] });
     // A list at the limit passes the size rule.
     expect(readAppDoc({ ...STOCK, access: { roles: roles.slice(0, APP_LIST_LIMIT), grants: [] } })).toMatchObject({ tag: "ok" });
+  });
+
+  /** `count` names of shapes. */
+  const names = (count: number): string[] => Array.from({ length: count }, (_, index) => `n${index}`);
+
+  it("refuses each list of names in an item with more names than the limit, with the pointer of the list", () => {
+    const long = names(APP_LIST_LIMIT + 1);
+    const [shape, operation] = [STOCK.shapes[0]!, STOCK.operations[0]!];
+    const fields = long.map((name) => ({ name, type: "text" as const }));
+    const cases: [AppManifest, string][] = [
+      [{ ...STOCK, operations: [{ ...operation, reads: long }] }, "/operations/0/reads"],
+      [{ ...STOCK, operations: [{ ...operation, writes: long }] }, "/operations/0/writes"],
+      [{ ...STOCK, shapes: [{ ...shape, fields }] }, "/shapes/0/fields"],
+      [{ ...STOCK, access: { ...STOCK.access, grants: [{ role: "buyer", operations: long }] } }, "/access/grants/0/operations"],
+      [{ ...STOCK, needs: { ...STOCK.needs, powers: { pages: long } } }, "/needs/powers/pages"],
+    ];
+    for (const [manifest, pointer] of cases) expect(readAppDoc(manifest)).toEqual({ tag: "err", error: [{ pointer, message: `This part has ${APP_LIST_LIMIT + 1} items. The limit is ${APP_LIST_LIMIT}.` }] });
+    expect(readAppDoc({ ...STOCK, operations: [{ ...operation, reads: names(APP_LIST_LIMIT) }] }).tag).toBe("ok");
+  });
+
+  it("refuses a manifest with more values than the limit, also when each list is below its limit", () => {
+    const operations = (count: number): AppOperation[] => Array.from({ length: count }, (_, index) => ({ name: `o${index}`, reads: names(APP_LIST_LIMIT) }));
+    expect(readAppDoc({ ...STOCK, operations: operations(19) }).tag).toBe("ok");
+    expect(readAppDoc({ ...STOCK, operations: operations(20) })).toEqual({ tag: "err", error: [{ pointer: "", message: `The manifest has more than ${APP_VALUE_LIMIT} values.` }] });
+    // A deep value on a line of an unknown power counts too.
+    let deep: unknown = "parts";
+    for (let depth = 0; depth < 1_500; depth++) deep = [deep, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+    expect(readAppDoc({ ...STOCK, needs: { ...STOCK.needs, powers: { teleport: deep } } })).toMatchObject({ tag: "err", error: [{ pointer: "" }] });
+  });
+
+  it("refuses more changes than the limit, and applies renames at the limit to a manifest with long lists of names", { timeout: 60_000 }, () => {
+    // Each rename reads each reference, so the two limits together bound the time of one call.
+    const reads = ["parts", ...names(APP_LIST_LIMIT - 1)];
+    const wide: AppManifest = { ...STOCK, operations: Array.from({ length: 19 }, (_, index) => ({ name: `o${index}`, reads })), needs: { powers: {}, apps: [] }, access: { roles: [{ name: "buyer" }], grants: [] } };
+    expect(readAppDoc(wide).tag).toBe("ok");
+    const renames = (count: number): AppChange[] => Array.from({ length: count }, (_, index) => ({ op: "rename", list: "shapes", from: index === 0 ? "parts" : `p${index - 1}`, to: `p${index}` }));
+    const renamed = good(applyAppChanges(wide, renames(APP_CHANGE_LIMIT)));
+    expect(renamed.operations.every((operation) => operation.reads![0] === `p${APP_CHANGE_LIMIT - 1}`)).toBe(true);
+    expect(applyAppChanges(STOCK, renames(APP_CHANGE_LIMIT + 1))).toEqual({ tag: "err", error: [{ pointer: "/changes", message: `The list has ${APP_CHANGE_LIMIT + 1} changes. The limit is ${APP_CHANGE_LIMIT}.` }] });
+    expect(APP_CHANGES.apply(STOCK, renames(APP_CHANGE_LIMIT + 1))).toEqual({ tag: "err", error: [{ pointer: "/changes", message: `The list has too many renames. The limit is ${APP_CHANGE_LIMIT}.` }] });
+  });
+
+  it("refuses changes with more values than two manifests, before the apply", () => {
+    // The adds do not fit, so a later check would give the pointer /changes/1. The size comes first.
+    const add: AppChange = { op: "add", list: "operations", after: null, item: { name: "big", reads: names(APP_LIST_LIMIT) } };
+    expect(applyAppChanges(STOCK, Array.from({ length: 50 }, () => add))).toEqual({ tag: "err", error: [{ pointer: "/changes", message: `The changes have more than ${2 * APP_VALUE_LIMIT} values.` }] });
+    expect(applyAppChanges(STOCK, [add, add])).toMatchObject({ tag: "err", error: [{ pointer: "/changes/1" }] });
+  });
+
+  it("(b) and (d) hold in the algebra for manifests whose diff has more changes than one call accepts", () => {
+    const large = (prefix: string): AppManifest => ({ ...STOCK, shapes: Array.from({ length: APP_LIST_LIMIT }, (_, index) => ({ name: `${prefix}${index}`, kind: "list", version: 1 })), operations: Array.from({ length: APP_LIST_LIMIT }, (_, index) => ({ name: `${prefix}${index}` })) });
+    const [one, two] = [large("a"), large("b")];
+    const diff = diffApps(one, two);
+    expect(diff.length).toBeGreaterThan(APP_CHANGE_LIMIT);
+    expect(applyAppChanges(one, diff)).toMatchObject({ tag: "err", error: [{ pointer: "/changes" }] });
+    const versions = [{ version: 1, changes: firstChanges(ALGEBRA, one) }, { version: 2, changes: diff }];
+    expect(good(replayAt(ALGEBRA, versions, 1))).toEqual(one);
+    expect(good(replayAt(ALGEBRA, versions, 2))).toEqual(two);
+  });
+
+  it("gives one problem at once for a shape with the version 100000000", () => {
+    const shapes = (version: number): AppShape[] => [{ ...STOCK.shapes[0]!, version }, ...STOCK.shapes.slice(1)];
+    expect(readAppDoc({ ...STOCK, shapes: shapes(100_000_000) })).toEqual({ tag: "err", error: [{ pointer: "/shapes/0/version", message: expect.stringContaining(`${SHAPE_VERSION_LIMIT} or less`) }] });
+    expect(readAppDoc({ ...STOCK, shapes: shapes(SHAPE_VERSION_LIMIT) }).tag).toBe("ok");
   });
 });

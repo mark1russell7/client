@@ -65,6 +65,7 @@ POWER_NAMES: dist/powers.d.ts#POWER_NAMES
 Power: dist/powers.d.ts#Power
 PowerName: dist/types.d.ts#PowerName
 SHAPE_KINDS: dist/schema.d.ts#SHAPE_KINDS
+SHAPE_VERSION_LIMIT: dist/schema.d.ts#SHAPE_VERSION_LIMIT
 ServedFamily: dist/families.d.ts#ServedFamily
 ServedProcedure: dist/families.d.ts#ServedProcedure
 ShapeDescription: dist/types.d.ts#ShapeDescription
@@ -98,10 +99,12 @@ servedFamilies: dist/families.d.ts#servedFamilies
 ## ./changes (dist/changes.d.ts): names
 
 APP_CHANGES: dist/changes.d.ts#APP_CHANGES
+APP_CHANGE_LIMIT: dist/size.d.ts#APP_CHANGE_LIMIT
 APP_CHANGE_OPS: dist/changes.d.ts#APP_CHANGE_OPS
 APP_FIELDS: dist/changes.d.ts#APP_FIELDS
 APP_LISTS: dist/changes.d.ts#APP_LISTS
-APP_LIST_LIMIT: dist/changes.d.ts#APP_LIST_LIMIT
+APP_LIST_LIMIT: dist/size.d.ts#APP_LIST_LIMIT
+APP_VALUE_LIMIT: dist/size.d.ts#APP_VALUE_LIMIT
 AppChange: dist/changes.d.ts#AppChange
 AppChangeProblem: dist/changes.d.ts#AppChangeProblem
 AppFieldName: dist/changes.d.ts#AppFieldName
@@ -208,9 +211,6 @@ export declare const APP_FIELDS: readonly AppFixedField[];
 
 ### dist/changes.d.ts#APP_LISTS
 export declare const APP_LISTS: readonly AppList[];
-
-### dist/changes.d.ts#APP_LIST_LIMIT
-export declare const APP_LIST_LIMIT = 1000;
 
 ### dist/changes.d.ts#AppChange
 export type AppChange = {
@@ -513,8 +513,20 @@ export declare const OPERATION_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}(\\.[a-z][A-Z
 ### dist/schema.d.ts#SHAPE_KINDS
 export declare const SHAPE_KINDS: readonly ShapeKind[];
 
+### dist/schema.d.ts#SHAPE_VERSION_LIMIT
+export declare const SHAPE_VERSION_LIMIT = 1000;
+
 ### dist/schema.d.ts#VERSION_PATTERN
 export declare const VERSION_PATTERN = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
+
+### dist/size.d.ts#APP_CHANGE_LIMIT
+export declare const APP_CHANGE_LIMIT = 1000;
+
+### dist/size.d.ts#APP_LIST_LIMIT
+export declare const APP_LIST_LIMIT = 1000;
+
+### dist/size.d.ts#APP_VALUE_LIMIT
+export declare const APP_VALUE_LIMIT = 20000;
 
 ### dist/telemetry.d.ts#APPS_DURATION_METRIC
 export declare const APPS_DURATION_METRIC = "apps.call.duration";

@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { APP_FAMILIES } from "./families.js";
 import { appsModule, type AppsApplyChangesOutput, type AppsDiffOutput, type AppsFamiliesOutput, type AppsRightsOfCallOutput } from "./module.js";
+import { APP_CHANGE_LIMIT, APP_LIST_LIMIT } from "./size.js";
 import { APPS_DURATION_METRIC, APPS_FAILURE_EVENT, APPS_GAPS_METRIC, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
@@ -108,6 +109,26 @@ describe("apps.diff and apps.applyChanges", () => {
     });
     expect(await call<AppsApplyChangesOutput>("applyChanges", { manifest: APP, changes: [{ op: "add", list: "tables", after: null, item: {} }] })).toMatchObject({ ok: false, problems: [{ pointer: "/changes/0/list" }] });
     expect(await call<AppsApplyChangesOutput>("applyChanges", { manifest: twice, changes: [] })).toMatchObject({ ok: false, manifest: null, problems: [{ pointer: "/manifest/access/roles/1" }] });
+  });
+});
+
+describe("the limits of apps.applyChanges", () => {
+  const rename = (index: number) => ({ op: "rename", list: "roles", from: index === 0 ? "owner" : `r${index - 1}`, to: `r${index}` });
+
+  it("accepts changes at the limit, and the input schema refuses one more", async () => {
+    const changes = Array.from({ length: APP_CHANGE_LIMIT }, (_, index) => rename(index));
+    expect(await call<AppsApplyChangesOutput>("applyChanges", { manifest: APP, changes })).toMatchObject({ ok: true, manifest: { access: { roles: [{ name: `r${APP_CHANGE_LIMIT - 1}` }] } } });
+    await expect(call("applyChanges", { manifest: APP, changes: [...changes, rename(APP_CHANGE_LIMIT)] })).rejects.toThrow(/changes/);
+  });
+
+  it("refuses a result that readAppDoc refuses for its size", async () => {
+    const reads = Array.from({ length: APP_LIST_LIMIT + 1 }, () => "note");
+    const grow = [{ op: "add", list: "operations", after: "notes.add", item: { name: "notes.read", reads } }];
+    expect(await call<AppsApplyChangesOutput>("applyChanges", { manifest: APP, changes: grow })).toEqual({
+      ok: false,
+      manifest: null,
+      problems: [{ pointer: "/changes", message: `The manifest after the changes is too large. At "/operations/1/reads": This part has ${APP_LIST_LIMIT + 1} items. The limit is ${APP_LIST_LIMIT}.` }],
+    });
   });
 });
 
@@ -250,20 +271,26 @@ describe("telemetry", () => {
     expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.applyChanges" } });
   });
 
-  it("counts each manifest that apps.diff and apps.applyChanges refuse with the code manifest, and a refused change with the code change", async () => {
+  it("counts each problem of a manifest with the code manifest, and the problem of the changes with the code change", async () => {
+    /** The values of the problem counter after the last collection, by procedure and code. */
+    const counts = async (): Promise<Record<string, unknown>> => {
+      const { resourceMetrics } = await capture.metricReader.collect();
+      const own = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).filter((metric) => metric.descriptor.name === APPS_PROBLEMS_METRIC);
+      return Object.fromEntries(own.flatMap((metric) => metric.dataPoints.map((point) => [`${String(point.attributes["rpc.method"])} ${String(point.attributes["apps.problem.code"])}`, point.value])));
+    };
     const twice = { ...APP, access: { ...APP.access, roles: [{ name: "owner" }, { name: "owner" }] } };
     await client.call(pathToMethod(["apps", "diff"]), { before: APP, after: APP });
     await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: APP, changes: [] });
-    expect((await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC)).toEqual([]);
+    expect(await counts()).toEqual({});
 
-    await client.call(pathToMethod(["apps", "diff"]), { before: twice, after: APP });
-    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: twice, changes: [] });
-    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: APP, changes: [{ op: "set", field: "title", before: "Other", after: "x" }] });
-    const problems = (await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC);
-    expect(problems).toHaveLength(3);
-    expect(problems).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.diff", "apps.problem.code": "manifest" } });
-    expect(problems).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.applyChanges", "apps.problem.code": "manifest" } });
-    expect(problems).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.applyChanges", "apps.problem.code": "change" } });
+    // The first manifest has one problem. The second one has two faults of form, so one refused manifest adds 2.
+    const twoFaults = { ...APP, format: "app/2", identity: { ...APP.identity, owner: "" } };
+    await client.call(pathToMethod(["apps", "diff"]), { before: twice, after: twoFaults });
+    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: twoFaults, changes: [] });
+    // Two changes do not fit. The first one stops the apply, so the call adds 1.
+    const misfit = { op: "set", field: "title", before: "Other", after: "x" };
+    await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: APP, changes: [misfit, misfit] });
+    expect(await counts()).toEqual({ "apps.diff manifest": 3, "apps.applyChanges manifest": 2, "apps.applyChanges change": 1 });
   });
 
   it("gives apps.families and apps.rightsOfCall a span with counts inside the span of the client, and a duration point", async () => {

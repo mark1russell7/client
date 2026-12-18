@@ -32,6 +32,7 @@ import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
 import { servedFamilies, type ServedFamily } from "./families.js";
 import { proceduresOfRights, rightsOfCall } from "./rights.js";
+import { APP_CHANGE_LIMIT, sizeProblem } from "./size.js";
 import { countGaps, countProblems, observed } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
@@ -160,13 +161,13 @@ const AppsDiffOutputSchema = z.object({
 
 const AppsApplyChangesInputSchema = z.object({
   manifest: manifest.describe("The manifest of app/1 that the changes apply to, as JSON"),
-  changes: z.array(z.unknown()).describe("The changes, in order: set, add, remove, edit or rename"),
+  changes: z.array(z.unknown()).max(APP_CHANGE_LIMIT).describe(`The changes, in order: set, add, remove, edit or rename. One call takes ${APP_CHANGE_LIMIT} changes at most`),
 });
 
 const AppsApplyChangesOutputSchema = z.object({
   ok: z.boolean().describe("True when each change fits"),
   manifest: z.looseObject({ format: z.string() }).nullable().describe("The manifest after the changes, or null when a change does not fit"),
-  problems: z.array(changeProblem).describe("The problem of the first change that does not fit, or of the manifest. The pointer starts with /changes or /manifest"),
+  problems: z.array(changeProblem).describe("The problem of the first change that does not fit, of the size of the changes or of their result, or of the manifest. The pointer starts with /changes or /manifest"),
 });
 
 /** The input of `apps.diff`. */
@@ -191,7 +192,7 @@ export interface AppsDiffOutput {
 export interface AppsApplyChangesInput {
   /** The manifest of `app/1` that the changes apply to, as JSON. */
   readonly manifest: unknown;
-  /** The changes, in order. */
+  /** The changes, in order. One call takes `APP_CHANGE_LIMIT` (1000) changes at most. */
   readonly changes: readonly unknown[];
 }
 
@@ -201,7 +202,7 @@ export interface AppsApplyChangesOutput {
   readonly ok: boolean;
   /** The manifest after the changes, or `null` when a change does not fit. */
   readonly manifest: AppManifest | null;
-  /** The problem of the first change that does not fit, or of the manifest. */
+  /** The problem of the first change that does not fit, of the size of the changes or of their result, or of the manifest. */
   readonly problems: readonly AppChangeProblem[];
 }
 
@@ -330,15 +331,26 @@ export function appsDiff(input: AppsDiffInput): Promise<AppsDiffOutput> {
   });
 }
 
-/** The handler of `apps.applyChanges`. A change that does not fit gives its problem, not an error. */
+/**
+ * The handler of `apps.applyChanges`. A change that does not fit gives its problem, not an error. A result that is too large
+ * for `readAppDoc` also gives a problem, because no later call could read it.
+ */
 export function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsApplyChangesOutput> {
   return observed("apps.applyChanges", (note) => {
     const read = readAppDoc(input.manifest);
     const applied = read.tag === "ok" ? applyAppChanges(read.value, input.changes as readonly AppChange[]) : undefined;
-    const problems = read.tag === "err" ? under("manifest", read.error) : applied?.tag === "err" ? applied.error : [];
+    const large = applied?.tag === "ok" ? sizeProblem(applied.value) : undefined;
+    const problems =
+      read.tag === "err"
+        ? under("manifest", read.error)
+        : applied?.tag === "err"
+          ? applied.error
+          : large !== undefined
+            ? [{ pointer: "/changes", message: `The manifest after the changes is too large. At "${large.pointer}": ${large.message}` }]
+            : [];
     note({ "apps.ok": problems.length === 0, "apps.problem.count": problems.length, "apps.change.count": input.changes.length });
     countProblems("apps.applyChanges", problems.map(() => (read.tag === "err" ? "manifest" : "change")));
-    return { ok: problems.length === 0, manifest: applied?.tag === "ok" ? applied.value : null, problems };
+    return { ok: problems.length === 0, manifest: applied?.tag === "ok" && large === undefined ? applied.value : null, problems };
   });
 }
 
