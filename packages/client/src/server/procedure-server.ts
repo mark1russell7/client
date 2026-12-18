@@ -13,8 +13,8 @@ import { HandlerNotFoundError, type Admission, type AmbientCredentials, type Cre
 import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
-import { context as otelContext } from "@opentelemetry/api";
-import { callerContext, servedCallContext } from "../tracing/otel.js";
+import { context as otelContext, type Context } from "@opentelemetry/api";
+import { callerContext, servedCallContext, withCallSlot, type CallSlot } from "../tracing/otel.js";
 import type {
   AnyProcedure,
   ProcedurePath,
@@ -531,6 +531,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * token of the server, or a request with the admission of such a request.
    */
   private readonly trustedCallers = new WeakSet<ServerRequest<unknown>>();
+  /** The context of the call of each request, for the log lines after the call: the trace, the SERVER span and the keys. */
+  private readonly callSlots = new WeakMap<ServerRequest<unknown>, CallSlot>();
   /**
    * The admissions of this server (CLI-2b): the identity of each object of admitted credentials
    * that `admission()` gave. Only this server adds an entry, so a request cannot claim one.
@@ -1351,6 +1353,22 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     }
   }
 
+  /** This method makes the context of the call of `request`, and keeps its slot for the log lines after the call. */
+  private openCall(request: ServerRequest<unknown>): Context {
+    const { context, slot } = withCallSlot(servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request)), enduserOf(request.principal)));
+    this.callSlots.set(request, slot);
+    return context;
+  }
+
+  /**
+   * The context of the log lines about `request`: the context of its SERVER span, with the
+   * `request.id` and the `enduser.id` of the call. A request that was refused before its call
+   * gets the trace of its caller and a `request.id` of its own.
+   */
+  protected override contextOfCall(request: ServerRequest<unknown>): Context {
+    return this.callSlots.get(request)?.active ?? this.openCall(request);
+  }
+
   /** Run a procedure for a request with a signal. */
   private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined): Promise<ServerResponse<unknown>> {
     // The call uses the storages that it takes until its end: the end of a stream, for a stream
@@ -1370,7 +1388,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       // The handler runs in the context of its caller (C10): its trace always, its baggage only
       // when the caller is trusted. The context also has the request.id of the call and the
       // enduser.id of its principal, so each span and log record of the call carries them.
-      const caller = servedCallContext(callerContext(request.metadata, this.trustsCaller(request)), enduserOf(request.principal));
+      const caller = this.openCall(request);
       const output = await otelContext.with(caller, () => invokeProcedure(procedure, request.payload, {
         registry: this.procedureRegistry,
         metadata: request.metadata,

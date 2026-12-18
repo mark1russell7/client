@@ -5,6 +5,7 @@
  * Registers handlers and processes requests in unified format.
  */
 
+import { context as otelContext, type Context } from "@opentelemetry/api";
 import type {
   Method,
   ServerRequest,
@@ -19,7 +20,7 @@ import { HandlerNotFoundError, ServerError } from "./types.js";
 import { compose } from "../middleware/index.js";
 import { callOf, exposeError, exposedResponse, logFailure, markLogged, policyActs, type ExposedError, type HiddenErrorLog, type ServerErrorPolicy } from "./error-policy.js";
 import { withRealError } from "./error-response.js";
-import { CONSOLE_LOGGER, type LogFields, type Logger } from "../logger.js";
+import { CONSOLE_LOGGER, writesConsole, type LogFields, type Logger } from "../logger.js";
 import { methodName } from "./method.js";
 
 /**
@@ -51,7 +52,8 @@ export interface ServerOptions {
   /**
    * The logger of the server and of its faces (CLI-87). The server writes its log lines and its
    * errors to it, also when `onError` gets them. A face that has no logger of its own uses this
-   * logger. Without it, each line goes to the console as before.
+   * logger. Without it, each line goes to the console as before. A logger with `keepsConsole` gets
+   * each line, and the console gets its lines as without a logger.
    */
   logger?: Logger | undefined;
 
@@ -95,7 +97,7 @@ export interface ServerOptions {
 
 /** The third argument of the hook `onError` of a server (CLI-87). */
 export interface ServerErrorContext {
-  /** The logger of the server: the option `logger`, or `CONSOLE_LOGGER` without it. */
+  /** The logger of the server: the option `logger`, or `CONSOLE_LOGGER` without it or when it keeps the console. */
   readonly logger: Logger;
 }
 
@@ -297,7 +299,23 @@ export class Server {
 
   /** The third argument of `onError`: the logger of the server, or the console adapter without it. */
   private errorContext(): ServerErrorContext {
-    return { logger: this.options.logger ?? CONSOLE_LOGGER };
+    const { logger } = this.options;
+    // A logger that keeps the console already gets each error from the server
+    return { logger: logger === undefined || writesConsole(logger) ? CONSOLE_LOGGER : logger };
+  }
+
+  /**
+   * The context of OpenTelemetry of the log lines about `request`. The default is the active context.
+   * `ProcedureServer` gives the context of the call, also after the call ended.
+   */
+  protected contextOfCall(_request: ServerRequest<unknown>): Context {
+    return otelContext.active();
+  }
+
+  /** This method runs `write` in the context of the call of `request`, so a log record has the ids and the keys of the call. */
+  private inCallOf(request: ServerRequest | undefined, write: () => void): void {
+    if (request === undefined) write();
+    else otelContext.with(this.contextOfCall(request), write);
   }
 
   /** True when the server has a log of its failures: `onError` or the option `logger`. */
@@ -312,19 +330,23 @@ export class Server {
   private readonly failureLog: HiddenErrorLog = (error, request) => {
     const real = error instanceof Error ? error : new Error(String(error));
     const { onError, logger } = this.options;
-    if (onError) onError(real, request ?? UNKNOWN_REQUEST, this.errorContext());
-    if (logger) logger.log("error", "A handler failed", errorFields(request, real));
+    this.inCallOf(request, () => {
+      if (onError) onError(real, request ?? UNKNOWN_REQUEST, this.errorContext());
+      logger?.log("error", "A handler failed", errorFields(request, real));
+    });
   };
 
   /** The logger of the errors that the error policy hides: `onError` and the logger, or `console.error` without them. */
   private readonly hiddenErrorLog: HiddenErrorLog = (error, request) => {
     const real = error instanceof Error ? error : new Error(String(error));
     const { onError, logger } = this.options;
-    // A face that failed before it knew the call gives no request: onError gets a request of no call
-    if (onError) onError(real, request ?? UNKNOWN_REQUEST, this.errorContext());
-    if (logger) logger.log("error", "The error policy hid an error", errorFields(request, real));
-    // A constant format: the request id comes from the caller (CodeQL js/tainted-format-string)
-    else if (!onError) console.error("[Server] hidden error of %s: %o", request?.id ?? "a request", real);
+    this.inCallOf(request, () => {
+      // A face that failed before it knew the call gives no request: onError gets a request of no call
+      if (onError) onError(real, request ?? UNKNOWN_REQUEST, this.errorContext());
+      logger?.log("error", "The error policy hid an error", errorFields(request, real));
+      // A constant format: the request id comes from the caller (CodeQL js/tainted-format-string)
+      if (!onError && writesConsole(logger)) console.error("[Server] hidden error of %s: %o", request?.id ?? "a request", real);
+    });
   };
 
   /** The response of a request, before the error policy. */
@@ -368,7 +390,8 @@ export class Server {
       return response;
     } catch (error) {
       // Log error: to onError and to the logger (CLI-87). The error policy does not log it again (CLI-80).
-      if (this.logsFailures()) {
+      // With only a logger that keeps the console, `handle()` logs it, so the console gets a hidden error as before.
+      if (this.options.onError !== undefined || !writesConsole(this.options.logger)) {
         markLogged(error);
         this.failureLog(error, request);
       }
