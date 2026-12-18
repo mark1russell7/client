@@ -19,7 +19,6 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # the pnpm version of "packageManager" in the root package.json. Its native binary for musl comes from npm
 RUN npm install --global --no-audit --no-fund "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
-COPY patches ./patches
 COPY packages/client ./packages/client
 # a dist folder of the machine that started the harness is not the build of this context
 RUN rm -rf packages/client/dist packages/client/*.tsbuildinfo \
