@@ -78,7 +78,7 @@ jobs:
     if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'lane')) }}
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@cf2c316bed181e9abf65cc3154d24c3071de0e85 # main
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
     with:
       selections: ${{ inputs.selections }}
       build: pnpm --filter "{$DIR}..." build
