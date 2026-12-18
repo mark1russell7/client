@@ -12,7 +12,7 @@ import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
 import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "../tracing/traceparent.js";
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Span } from "@opentelemetry/api";
-import { endApiSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
+import { endApiSpan, recordCallSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
 
 // =============================================================================
 // Timeout
@@ -241,6 +241,9 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     // The span has the attributes of the RPC semantic conventions: the system and the method
     const apiSpan =
       options.apiSpans === false ? undefined : startApiSpan(key, invocation.parent ? SpanKind.INTERNAL : SpanKind.SERVER, apiParent, rpcAttributes(key));
+    const apiContext = apiSpan === undefined ? undefined : trace.setSpan(apiParent, apiSpan);
+    // A failure of the call goes to the log after the span ended: the host keeps this context for it
+    if (apiContext !== undefined && !invocation.parent) recordCallSpan(apiContext);
     const apiParentSpan = apiSpan === undefined ? undefined : trace.getSpanContext(apiParent);
     // With no SDK: a call of a host continues the trace of its caller (W3C traceparent, roadmap R16)
     const remote = parent || apiSpan ? undefined : parseTraceparent(invocation.metadata[TRACEPARENT_METADATA_KEY]);
@@ -270,7 +273,7 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
       const sampled = apiSpan === undefined || (apiSpan.spanContext().traceFlags & 1) === 1;
       const run = () => next({ metadata: { ...invocation.metadata, [TRACEPARENT_METADATA_KEY]: formatTraceparent(span.traceId, id, sampled) } });
       // The handler runs in the context of its span, so its logs, metrics and calls get the ids
-      output = await (apiSpan === undefined ? run() : otelContext.with(trace.setSpan(apiParent, apiSpan), run));
+      output = await (apiContext === undefined ? run() : otelContext.with(apiContext, run));
     } catch (error) {
       finish(span, invocation.id, error);
       throw error;

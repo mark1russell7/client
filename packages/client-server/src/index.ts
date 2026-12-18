@@ -78,6 +78,8 @@ export type {
 } from "./host/index.js";
 
 // Peer: a procedures host with a service of its own, for a process that has no service
+// The log records of a host, through the log bridge of otel-ts
+export { HOST_LOG_PREFIX, HOST_LOG_SCOPE, recordLogger } from "./host/log-records.js";
 export { createPeer, peerHostOptions, PEER_PROFILE, type Peer, type PeerOptions, type PeerEndpoint } from "./peer/index.js";
 export { exposeRule } from "./expose.js";
 

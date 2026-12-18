@@ -18,6 +18,8 @@
  *   to the collection procedures. Only `host.*` and `events.subscribe` are always on (CLI-47).
  * - The probes: each listener of the host answers the probes of the service under `/_probes`,
  *   through `probeHandler()` of the service (CLI-9, decision D5). The option `probes` changes them.
+ * - The log: each line is also a log record of OpenTelemetry, in the context of its call
+ *   (`log-records.ts`). The option `logger` replaces the records and the console.
  */
 
 import { createServer } from "node:http";
@@ -50,6 +52,7 @@ import {
   type ProcedureServerOptions,
 } from "@procedures/client";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
+import { recordLogger } from "./log-records.js";
 import { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
 
 /** The knobs of a transport of the service, by the names of the ordering law. */
@@ -203,9 +206,15 @@ export interface ProcedureHostOptions {
    * The logger of the host (CLI-87). The server, each face and each transport write their log lines
    * to it. The `onError` option of the server gets it. It has the shape of the `Logger` of
    * `@mark1russell7/service`, so the same object also goes to `run({ logger })`. It wins over
-   * `serverOptions.logger`. Without both, each line goes to the console as before.
+   * `serverOptions.logger`.
+   *
+   * - Without both, each line goes to the console as before, and it is also a log record of
+   *   OpenTelemetry. The record has the trace id, the span id and the context keys of its call.
+   *   `false` gives the console only.
+   * - With a logger, the lines go to it only. `recordLogger(logger)` gives it the lines and makes
+   *   the records too. Do not use it on a logger that makes log records of its own.
    */
-  readonly logger?: Logger | undefined;
+  readonly logger?: Logger | false | undefined;
   /** More options of the server: `idempotency`, `authenticate`, `ambientCredentials`, the loggers. */
   readonly serverOptions?: HostServerOptions | undefined;
   /** More endpoints for `host.info`, after the endpoints of the listeners, for example `local://in-process`. */
@@ -393,12 +402,13 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     ...(base.interceptors ?? []),
     ...(metrics ? [metrics.interceptor] : []),
   ];
+  const logger = options.logger === false ? undefined : (options.logger ?? options.serverOptions?.logger ?? recordLogger());
   const server = new ProcedureServer({
     ...base,
     ...options.serverOptions,
     ...(interceptors.length > 0 ? { interceptors } : {}),
     // The logger of the host goes to the server, and each face gets it from the handler (CLI-87)
-    ...(options.logger ? { logger: options.logger } : {}),
+    logger,
     autoRegister: options.autoRegister ?? true,
     registry,
     clock,
@@ -425,7 +435,6 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     const handler = faceHandler({ server, controller: name, face: faceName, life: () => life, keyed: keyedWindowMs !== undefined });
     // The tracking of the requests of the face that are not procedure calls, on the same route pattern (CLI-54)
     const track = httpTracker({ controller: name, face: faceName, life: () => life });
-    const logger = server.logger;
     faces.set(faceName, factory({ name: faceName, handler, server, registry, policy, clock, track, ...(logger ? { logger } : {}) }));
   }
 
