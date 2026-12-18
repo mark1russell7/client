@@ -84,7 +84,7 @@ const isItem = (value: unknown): value is Item => isRecord(value);
 const POWER_PREFIX = "powers.";
 
 /**
- * This function gives the canonical text of a JSON value, or undefined for a value that is not JSON: a `bigint`, a cycle or a function.
+ * This function gives the canonical text of a JSON value. A `bigint`, a cycle or a function is not JSON, and gives undefined.
  * The form `json` writes a lone surrogate as an escape, so a text with a lone surrogate has a text, as in `JSON.stringify`.
  */
 function jsonText(value: unknown): string | undefined {
@@ -420,11 +420,11 @@ export function emptyApp(): AppManifest {
 }
 
 /**
- * This function reads a manifest from data. It gives a problem and never causes an error. It refuses only these values:
+ * This function reads a manifest from data. It gives a problem, not an error. It refuses only these values:
  *
- * - a value that is not JSON, for example with a `bigint` or a cycle;
- * - a value that does not have the form of `app/1`;
- * - a list with an item with no key or with a key two times, and a power line with the value `null`.
+ * - a value that is not JSON, for example with a `bigint` or a cycle
+ * - a value that does not have the form of `app/1`
+ * - a list with an item with no key or with a key two times, and a power line with the value `null`
  *
  * The other problems of `checkApp` stay for a later check, because a version in the middle of a history can have them.
  */

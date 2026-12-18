@@ -167,14 +167,29 @@ const undo = inverseOf(changes); // its apply to after gives before
 
 | Op | What it changes |
 | --- | --- |
-| `set` | A single field: the name, the title, the owner, the version, `keepDays`, `install`, `remove`, `rights`, or one power line, for example `powers.pages`. The value `null` is an absent field. |
+| `set` | A single field: `$schema`, the name, the title, the owner, the version, `keepDays`, `install`, `remove`, `rights`, or one power line, for example `powers.pages`. The value `null` is an absent field. |
 | `add`, `remove` | An item of a list: shapes, operations, roles, grants, apps or upgrades. The change names the key of the item before it. |
 | `edit` | An item of a list, with the same key. |
 | `rename` | A shape, an operation or a role, and each reference to it: links, operations, grants, upgrade steps and power lines. |
 
-Each change holds the value before it and the value after it. A change that does not fit gives a problem with the JSON Pointer of the change, and no manifest. `readAppDoc` reads a manifest from data and refuses only a fault of form. A version in the middle of a history can have other problems.
+Each change holds the value before it and the value after it. A change that does not fit gives a problem with the JSON Pointer of the change, and no manifest. `readAppChange` reads a change from data and gives the path of the first bad field, for example `/changes/3/list`.
 
-The property tests hold two laws. An apply of the changes and then of their inverse gives the first manifest. An apply of `diffApps(a, b)` to `a` gives `b`.
+`readAppDoc` reads a manifest from data. It gives a problem, not an error. It refuses these values:
+
+- a value that is not JSON
+- a fault of form
+- a key two times in a list, and a power line with the value `null`
+
+A version in the middle of a history can have other problems. `diffApps` needs a manifest that `readAppDoc` accepts. Another manifest causes an `AppsError` with the code `INVALID_MANIFEST`.
+
+The property tests hold these laws:
+
+- An apply of the changes and then of their inverse gives the first manifest.
+- An apply of `diffApps(a, b)` to `a` gives `b`.
+- An apply of no change gives the same manifest. An apply of two lists one after the other is the apply of their join.
+- The inverse of a join is the join of the two inverses, in the reverse order.
+
+The generated manifests have texts with lone surrogates. These texts are valid JSON, but RFC 8785 refuses them.
 
 ## Procedures
 
@@ -185,6 +200,8 @@ The property tests hold two laws. An apply of the changes and then of their inve
 | `apps.ofArtifact` | `{ artifact, folder }` | `{ manifest, gaps }` |
 | `apps.families` | `{}` | `{ families }`: each procedure with its right, and with its schemas when the host has it |
 | `apps.rightsOfCall` | `{ needs, callerRights }` | `{ rights, procedures }` |
+| `apps.diff` | `{ before, after }` | `{ ok, changes, problems }`: the pointer of a problem starts with `/before` or `/after` |
+| `apps.applyChanges` | `{ manifest, changes }` | `{ ok, manifest, problems }`: the manifest is `null` when a change does not fit |
 
 No procedure writes. `apps.families` reads the registry of the host, and the others read nothing.
 

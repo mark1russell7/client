@@ -40,8 +40,12 @@ AppProcedure: dist/families.d.ts#AppProcedure
 AppRole: dist/types.d.ts#AppRole
 AppShape: dist/types.d.ts#AppShape
 AppUpgrade: dist/types.d.ts#AppUpgrade
+AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
+AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsDiffInput: dist/module.d.ts#AppsDiffInput
+AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
 AppsError: dist/errors.d.ts#AppsError
 AppsErrorCode: dist/errors.d.ts#AppsErrorCode
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
@@ -70,8 +74,10 @@ WAITING_FAMILIES: dist/families.d.ts#WAITING_FAMILIES
 WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
 appOfArtifact: dist/artifact.d.ts#appOfArtifact
 appOfContext: dist/app-context.d.ts#appOfContext
+appsApplyChanges: dist/module.d.ts#appsApplyChanges
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
+appsDiff: dist/module.d.ts#appsDiff
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
@@ -110,20 +116,25 @@ emptyApp: dist/changes.d.ts#emptyApp
 inverseOf: dist/changes.d.ts#inverseOf
 inverseOfChange: dist/changes.d.ts#inverseOfChange
 isAppChange: dist/changes.d.ts#isAppChange
-keyOf: dist/changes.d.ts#keyOf
+readAppChange: dist/changes.d.ts#readAppChange
 readAppDoc: dist/changes.d.ts#readAppDoc
-sameValue: dist/changes.d.ts#sameValue
 
 ## ./module (dist/module.d.ts): names
 
+AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
+AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsDiffInput: dist/module.d.ts#AppsDiffInput
+AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
+appsApplyChanges: dist/module.d.ts#appsApplyChanges
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
+appsDiff: dist/module.d.ts#appsDiff
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
@@ -133,14 +144,20 @@ registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
 ## ./register (dist/register.d.ts): names
 
+AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
+AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
+AppsDiffInput: dist/module.d.ts#AppsDiffInput
+AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
+appsApplyChanges: dist/module.d.ts#appsApplyChanges
 appsCheck: dist/module.d.ts#appsCheck
 appsDescribe: dist/module.d.ts#appsDescribe
+appsDiff: dist/module.d.ts#appsDiff
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
@@ -230,7 +247,7 @@ export interface AppChangeProblem {
 export type AppFieldName = AppFixedField | `powers.${string}`;
 
 ### dist/changes.d.ts#AppFixedField
-export type AppFixedField = "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
+export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
 
 ### dist/changes.d.ts#AppList
 export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades";
@@ -263,16 +280,13 @@ export declare const inverseOf: (changes: readonly AppChange[]) => AppChange[];
 export declare function inverseOfChange(change: AppChange): AppChange;
 
 ### dist/changes.d.ts#isAppChange
-export declare function isAppChange(value: unknown): value is AppChange;
+export declare const isAppChange: (value: unknown) => value is AppChange;
 
-### dist/changes.d.ts#keyOf
-export declare function keyOf(list: AppList, item: unknown): string | undefined;
+### dist/changes.d.ts#readAppChange
+export declare function readAppChange(value: unknown): Result<AppChange, DecodeError>;
 
 ### dist/changes.d.ts#readAppDoc
 export declare function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]>;
-
-### dist/changes.d.ts#sameValue
-export declare const sameValue: (a: unknown, b: unknown) => boolean;
 
 ### dist/check.d.ts#AppNode
 export interface AppNode {
@@ -349,6 +363,19 @@ export declare function rightOfProcedure(procedure: string): string | undefined;
 ### dist/families.d.ts#servedFamilies
 export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
 
+### dist/module.d.ts#AppsApplyChangesInput
+export interface AppsApplyChangesInput {
+    readonly manifest: unknown;
+    readonly changes: readonly unknown[];
+}
+
+### dist/module.d.ts#AppsApplyChangesOutput
+export interface AppsApplyChangesOutput {
+    readonly ok: boolean;
+    readonly manifest: AppManifest | null;
+    readonly problems: readonly AppChangeProblem[];
+}
+
 ### dist/module.d.ts#AppsCheckInput
 export interface AppsCheckInput {
     readonly manifest: unknown;
@@ -358,6 +385,19 @@ export interface AppsCheckInput {
 ### dist/module.d.ts#AppsDescribeInput
 export interface AppsDescribeInput {
     readonly manifest: unknown;
+}
+
+### dist/module.d.ts#AppsDiffInput
+export interface AppsDiffInput {
+    readonly before: unknown;
+    readonly after: unknown;
+}
+
+### dist/module.d.ts#AppsDiffOutput
+export interface AppsDiffOutput {
+    readonly ok: boolean;
+    readonly changes: readonly AppChange[];
+    readonly problems: readonly AppChangeProblem[];
 }
 
 ### dist/module.d.ts#AppsFamiliesOutput
@@ -385,11 +425,17 @@ export interface AppsRightsOfCallOutput {
     readonly procedures: readonly string[];
 }
 
+### dist/module.d.ts#appsApplyChanges
+export declare function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsApplyChangesOutput>;
+
 ### dist/module.d.ts#appsCheck
 export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
 
 ### dist/module.d.ts#appsDescribe
 export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescription>;
+
+### dist/module.d.ts#appsDiff
+export declare function appsDiff(input: AppsDiffInput): Promise<AppsDiffOutput>;
 
 ### dist/module.d.ts#appsFamilies
 export declare function appsFamilies(_input: unknown, ctx?: ProcedureContext): Promise<AppsFamiliesOutput>;
