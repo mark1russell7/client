@@ -6,6 +6,8 @@
  * - `apps.ofArtifact` reads the `artifact.json` of a folder as a manifest, and names each field that it did not map.
  * - `apps.families` gives the procedure families of the SDK, with the schemas of the procedures that the host has.
  * - `apps.rightsOfCall` gives the rights of a call of an app, and the procedures that they permit.
+ * - `apps.diff` gives the typed changes from one manifest to another (the entry `/changes`).
+ * - `apps.applyChanges` applies typed changes to a manifest, or gives the problem of the first change that does not fit.
  *
  * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems or gaps.
  */
@@ -25,10 +27,12 @@ import {
   type ProcedureRegistry,
 } from "@procedures/client";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
+import { applyAppChanges, diffApps, readAppDoc, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
 import { servedFamilies, type ServedFamily } from "./families.js";
 import { proceduresOfRights, rightsOfCall } from "./rights.js";
+import { APP_CHANGE_LIMIT, sizeProblem } from "./size.js";
 import { countGaps, countProblems, observed } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
@@ -139,6 +143,72 @@ const AppsRightsOfCallOutputSchema = z.object({
   procedures: z.array(z.string()).describe("The procedures of the families that the rights permit"),
 });
 
+const changeProblem = z.object({
+  pointer: z.string().describe("The JSON Pointer of the bad part of the input"),
+  message: z.string(),
+});
+
+const AppsDiffInputSchema = z.object({
+  before: manifest.describe("The first manifest of app/1, as JSON"),
+  after: manifest.describe("The second manifest of app/1, as JSON"),
+});
+
+const AppsDiffOutputSchema = z.object({
+  ok: z.boolean().describe("True when the two manifests have a diff"),
+  changes: z.array(z.looseObject({ op: z.string() })).describe("The changes from the first manifest to the second one. An apply of them to the first one gives the second one"),
+  problems: z.array(changeProblem).describe("The problems of the two manifests. The pointer starts with /before or /after"),
+});
+
+const AppsApplyChangesInputSchema = z.object({
+  manifest: manifest.describe("The manifest of app/1 that the changes apply to, as JSON"),
+  changes: z.array(z.unknown()).max(APP_CHANGE_LIMIT).describe(`The changes, in order: set, add, remove, edit or rename. One call takes ${APP_CHANGE_LIMIT} changes at most`),
+});
+
+const AppsApplyChangesOutputSchema = z.object({
+  ok: z.boolean().describe("True when each change fits"),
+  manifest: z.looseObject({ format: z.string() }).nullable().describe("The manifest after the changes, or null when a change does not fit"),
+  problems: z.array(changeProblem).describe("The problem of the first change that does not fit, of the size of the changes or of their result, or of the manifest. The pointer starts with /changes or /manifest"),
+});
+
+/** The input of `apps.diff`. */
+export interface AppsDiffInput {
+  /** The first manifest of `app/1`, as JSON. */
+  readonly before: unknown;
+  /** The second manifest of `app/1`, as JSON. */
+  readonly after: unknown;
+}
+
+/** The output of `apps.diff`. */
+export interface AppsDiffOutput {
+  /** This value is true when the two manifests have a diff. */
+  readonly ok: boolean;
+  /** The changes from the first manifest to the second one. */
+  readonly changes: readonly AppChange[];
+  /** The problems of the two manifests. The pointer starts with `/before` or `/after`. */
+  readonly problems: readonly AppChangeProblem[];
+}
+
+/** The input of `apps.applyChanges`. */
+export interface AppsApplyChangesInput {
+  /** The manifest of `app/1` that the changes apply to, as JSON. */
+  readonly manifest: unknown;
+  /** The changes, in order. One call takes `APP_CHANGE_LIMIT` (1000) changes at most. */
+  readonly changes: readonly unknown[];
+}
+
+/** The output of `apps.applyChanges`. */
+export interface AppsApplyChangesOutput {
+  /** This value is true when each change fits. */
+  readonly ok: boolean;
+  /** The manifest after the changes, or `null` when a change does not fit. */
+  readonly manifest: AppManifest | null;
+  /** The problem of the first change that does not fit, of the size of the changes or of their result, or of the manifest. */
+  readonly problems: readonly AppChangeProblem[];
+}
+
+/** This function puts a part name before the pointer of each problem, for example `/before`. */
+const under = (part: string, problems: readonly AppChangeProblem[]): AppChangeProblem[] => problems.map((problem) => ({ pointer: `/${part}${problem.pointer}`, message: problem.message }));
+
 /** The input of `apps.check`. */
 export interface AppsCheckInput {
   /** The manifest of `app/1`, as JSON. */
@@ -248,6 +318,42 @@ export function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRigh
   });
 }
 
+/** The handler of `apps.diff`. A manifest that `readAppDoc` refuses gives its problems, not an error. */
+export function appsDiff(input: AppsDiffInput): Promise<AppsDiffOutput> {
+  return observed("apps.diff", (note) => {
+    const before = readAppDoc(input.before);
+    const after = readAppDoc(input.after);
+    const problems = [...(before.tag === "err" ? under("before", before.error) : []), ...(after.tag === "err" ? under("after", after.error) : [])];
+    const changes = before.tag === "ok" && after.tag === "ok" ? diffApps(before.value, after.value) : [];
+    note({ "apps.ok": problems.length === 0, "apps.problem.count": problems.length, "apps.change.count": changes.length });
+    countProblems("apps.diff", problems.map(() => "manifest"));
+    return { ok: problems.length === 0, changes, problems };
+  });
+}
+
+/**
+ * The handler of `apps.applyChanges`. A change that does not fit gives its problem, not an error. A result that is too large
+ * for `readAppDoc` also gives a problem, because no later call could read it.
+ */
+export function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsApplyChangesOutput> {
+  return observed("apps.applyChanges", (note) => {
+    const read = readAppDoc(input.manifest);
+    const applied = read.tag === "ok" ? applyAppChanges(read.value, input.changes as readonly AppChange[]) : undefined;
+    const large = applied?.tag === "ok" ? sizeProblem(applied.value) : undefined;
+    const problems =
+      read.tag === "err"
+        ? under("manifest", read.error)
+        : applied?.tag === "err"
+          ? applied.error
+          : large !== undefined
+            ? [{ pointer: "/changes", message: `The manifest after the changes is too large. At "${large.pointer}": ${large.message}` }]
+            : [];
+    note({ "apps.ok": problems.length === 0, "apps.problem.count": problems.length, "apps.change.count": input.changes.length });
+    countProblems("apps.applyChanges", problems.map(() => (read.tag === "err" ? "manifest" : "change")));
+    return { ok: problems.length === 0, manifest: applied?.tag === "ok" && large === undefined ? applied.value : null, problems };
+  });
+}
+
 // =============================================================================
 // Procedures
 // =============================================================================
@@ -327,12 +433,44 @@ const appsRightsOfCallProcedure = createProcedure()
   .handler(async (input: AppsRightsOfCallInput) => (await appsRightsOfCall(input)) as z.infer<typeof AppsRightsOfCallOutputSchema>)
   .build();
 
+const appsDiffProcedure = createProcedure()
+  .path(["apps", "diff"])
+  .input(AppsDiffInputSchema)
+  .output(AppsDiffOutputSchema)
+  .meta({
+    description: "Give the typed changes from one manifest of app/1 to another: the fields, the power lines and the items of each list",
+    tags: ["apps", "manifest", "changes"],
+    args: ["before", "after"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: AppsDiffInput) => (await appsDiff(input)) as unknown as z.infer<typeof AppsDiffOutputSchema>)
+  .build();
+
+const appsApplyChangesProcedure = createProcedure()
+  .path(["apps", "applyChanges"])
+  .input(AppsApplyChangesInputSchema)
+  .output(AppsApplyChangesOutputSchema)
+  .meta({
+    description: "Apply typed changes to a manifest of app/1 in order, or give the problem of the first change that does not fit",
+    tags: ["apps", "manifest", "changes"],
+    args: ["manifest", "changes"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: AppsApplyChangesInput) => (await appsApplyChanges(input)) as unknown as z.infer<typeof AppsApplyChangesOutputSchema>)
+  .build();
+
 export const appsModule: ProcedureModule = defineModule("@procedures/apps", [
   appsCheckProcedure,
   appsDescribeProcedure,
   appsOfArtifactProcedure,
   appsFamiliesProcedure,
   appsRightsOfCallProcedure,
+  appsDiffProcedure,
+  appsApplyChangesProcedure,
 ]);
 
 export default appsModule;
