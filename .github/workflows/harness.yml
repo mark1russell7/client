@@ -43,7 +43,7 @@ concurrency:
 env:
   # The commit of mark1russell7/systems whose harness and cells run. Change it by hand to take a
   # newer harness: the cells run from the source of the repository, not from npm.
-  SYSTEMS_REF: 00ff1eadee6d6892d3b3f48ea282d3c7a75b037a
+  SYSTEMS_REF: 655644d213f93539a404309ea1c1c86084ba5d18
 
 defaults:
   run:

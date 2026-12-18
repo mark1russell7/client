@@ -12,15 +12,18 @@
  *
  * Each size fault goes just over its own budget, by `MARGIN` bytes. So a flip shows the bound of
  * that budget, not only that a very large page fails. The run reads the sizes from the clean copy.
- * The run also fails when a budget cannot fail on its own: when the page budget stops the test
- * first, or when no route loads a worker. The workflow `check-flips.yml` starts this script.
+ * The script fault goes on the route with the most space under the page budget. The run measures
+ * the gzip bytes that the fault adds to that page. The run also fails when a budget cannot fail on
+ * its own. That is, the page budget stops the test first, or no route loads a worker. The workflow
+ * `check-flips.yml` starts this script.
  */
 
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 /** The bytes that a size fault adds over its budget. */
 export const MARGIN = 2048;
@@ -119,11 +122,38 @@ export function overBudget(budget: number, size: number): number {
   return budget - size + MARGIN;
 }
 
-/** This function gives the reason that the script budget cannot fail on its own, or undefined. */
-export function scriptCannotFailAlone(route: RouteSizes, budgets: Budgets): string | undefined {
-  const total = route.total + overBudget(budgets.script, route.script);
+/**
+ * This function gives the reason that the script budget cannot fail on its own, or undefined.
+ * `added` is the count of gzip bytes that the fault adds to the page (`gzipGrowth`). By default, it
+ * is the count that the fault aims at.
+ */
+export function scriptCannotFailAlone(route: RouteSizes, budgets: Budgets, added = overBudget(budgets.script, route.script)): string | undefined {
+  const total = route.total + added;
   if (total <= budgets.page) return undefined;
   return `/${route.route}: over the script budget the page has ${total} bytes, so the page budget ${budgets.page} stops the test first`;
+}
+
+/**
+ * This function gives the routes for the script fault, the route with the most space under the page
+ * budget first. That space is the page budget less the bytes that are not scripts. The home page
+ * is not in the list: the pattern of its test matches the test of each route.
+ */
+export function scriptRoutes(sizes: readonly RouteSizes[]): RouteSizes[] {
+  return sizes.filter((item) => item.route !== "").sort((a, b) => a.total - a.script - (b.total - b.script) || a.route.localeCompare(b.route));
+}
+
+/**
+ * This function gives the count of gzip bytes that a fault adds to a page. For each file, that is
+ * the gzip size of the new text less the gzip size of the old text. A new file has no old text.
+ * `seo.spec.ts` measures each response with the same `gzipSync`.
+ */
+export function gzipGrowth(files: ReadonlyMap<string, string>, old: (file: string) => string | undefined): number {
+  let growth = 0;
+  for (const [file, text] of files) {
+    const before = old(file);
+    growth += gzipSync(text).length - (before === undefined ? 0 : gzipSync(before).length);
+  }
+  return growth;
 }
 
 /** This function gives text that gzip cannot make much smaller: its gzip size is near the argument. */
@@ -199,8 +229,8 @@ function sizeFlips(): Flip[] {
   if (!docs) return [{ name: "the size budgets", held: false, reason: "the clean copy logged no size for /docs/" }];
 
   // A new file in the head of the page of the route. The test counts each response.
-  const withAsset = (tag: (url: string) => string, name: string, text: string): ReadonlyMap<string, string> => {
-    const page = join(dist, "docs", "index.html");
+  const withAsset = (route: string, tag: (url: string) => string, name: string, text: string): ReadonlyMap<string, string> => {
+    const page = join(dist, route, "index.html");
     const html = readFileSync(page, "utf8");
     if (!html.includes("</head>")) throw new Error(`${page} has no head`);
     return new Map([
@@ -209,14 +239,17 @@ function sizeFlips(): Flip[] {
     ]);
   };
   const flips: Flip[] = [];
-  const page = withAsset((url) => `<link rel="stylesheet" href="${url}">`, "flip-fault.css", `/*${fillerOf(overBudget(budgets.page, docs.total))}*/`);
+  const page = withAsset(docs.route, (url) => `<link rel="stylesheet" href="${url}">`, "flip-fault.css", `/*${fillerOf(overBudget(budgets.page, docs.total))}*/`);
   flips.push(flipOf("the page budget", clean, withFault(page, () => check("/docs/ stays within its budget")), /the page loads \d+ kB of gzip/));
 
-  const alone = scriptCannotFailAlone(docs, budgets);
-  if (alone) flips.push({ name: "the script budget", held: false, reason: alone });
+  // On 12-14, /docs/ had 2 kB of space for the script fault: the fault went over the page budget first
+  const target = scriptRoutes(sizes).find((item) => existsSync(join(dist, item.route, "index.html")));
+  if (!target) flips.push({ name: "the script budget", held: false, reason: "the clean copy logged no size for a route with a page file" });
   else {
-    const script = withAsset((url) => `<script src="${url}"></script>`, "flip-fault.js", `globalThis.flipFault = "${fillerOf(overBudget(budgets.script, docs.script))}";\n`);
-    flips.push(flipOf("the script budget", clean, withFault(script, () => check("/docs/ stays within its budget")), /the scripts are \d+ kB of gzip/));
+    const script = withAsset(target.route, (url) => `<script src="${url}"></script>`, "flip-fault.js", `globalThis.flipFault = "${fillerOf(overBudget(budgets.script, target.script))}";\n`);
+    const alone = scriptCannotFailAlone(target, budgets, gzipGrowth(script, readOrUndefined));
+    if (alone) flips.push({ name: "the script budget", held: false, reason: alone });
+    else flips.push(flipOf("the script budget", clean, withFault(script, () => check(`/${target.route} stays within its budget`)), /the scripts are \d+ kB of gzip/));
   }
 
   const withWorker = sizes.find((item) => item.worker > 0 && item.workers.length > 0 && item.route !== "");
