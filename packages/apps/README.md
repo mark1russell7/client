@@ -153,6 +153,29 @@ Each gap has a code, the path of the field, its JSON Pointer and a message. When
 | `missing` | The file does not give a value that the manifest needs. |
 | `bad-value` | The value, or the name of the folder, has a form that the reader cannot use. |
 
+## Changes of a manifest
+
+The entry `@procedures/apps/changes` gives typed changes of a manifest, with an apply, an inverse and a diff. `APP_CHANGES` is the change algebra for the entry `/versions` of `@mark1russell7/coeval`. Thus the versions and the proposals of an app use the same core as other documents.
+
+```ts
+import { APP_CHANGES, applyAppChanges, diffApps, inverseOf } from "@procedures/apps/changes";
+
+const changes = diffApps(before, after);
+const result = applyAppChanges(before, changes); // { tag: "ok", value: after }
+const undo = inverseOf(changes); // its apply to after gives before
+```
+
+| Op | What it changes |
+| --- | --- |
+| `set` | A single field: the name, the title, the owner, the version, `keepDays`, `install`, `remove`, `rights`, or one power line, for example `powers.pages`. The value `null` is an absent field. |
+| `add`, `remove` | An item of a list: shapes, operations, roles, grants, apps or upgrades. The change names the key of the item before it. |
+| `edit` | An item of a list, with the same key. |
+| `rename` | A shape, an operation or a role, and each reference to it: links, operations, grants, upgrade steps and power lines. |
+
+Each change holds the value before it and the value after it. A change that does not fit gives a problem with the JSON Pointer of the change, and no manifest. `readAppDoc` reads a manifest from data and refuses only a fault of form. A version in the middle of a history can have other problems.
+
+The property tests hold two laws. An apply of the changes and then of their inverse gives the first manifest. An apply of `diffApps(a, b)` to `a` gives `b`.
+
 ## Procedures
 
 | Procedure | Input | Output |

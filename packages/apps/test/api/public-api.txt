@@ -89,6 +89,31 @@ rightOfProcedure: dist/families.d.ts#rightOfProcedure
 rightsOfCall: dist/rights.d.ts#rightsOfCall
 servedFamilies: dist/families.d.ts#servedFamilies
 
+## ./changes (dist/changes.d.ts): names
+
+APP_CHANGES: dist/changes.d.ts#APP_CHANGES
+APP_CHANGE_OPS: dist/changes.d.ts#APP_CHANGE_OPS
+APP_FIELDS: dist/changes.d.ts#APP_FIELDS
+APP_LISTS: dist/changes.d.ts#APP_LISTS
+AppChange: dist/changes.d.ts#AppChange
+AppChangeProblem: dist/changes.d.ts#AppChangeProblem
+AppFieldName: dist/changes.d.ts#AppFieldName
+AppFixedField: dist/changes.d.ts#AppFixedField
+AppList: dist/changes.d.ts#AppList
+RENAMED_LISTS: dist/changes.d.ts#RENAMED_LISTS
+RenamedList: dist/changes.d.ts#RenamedList
+appChangeProblemText: dist/changes.d.ts#appChangeProblemText
+appChangeText: dist/changes.d.ts#appChangeText
+applyAppChanges: dist/changes.d.ts#applyAppChanges
+diffApps: dist/changes.d.ts#diffApps
+emptyApp: dist/changes.d.ts#emptyApp
+inverseOf: dist/changes.d.ts#inverseOf
+inverseOfChange: dist/changes.d.ts#inverseOfChange
+isAppChange: dist/changes.d.ts#isAppChange
+keyOf: dist/changes.d.ts#keyOf
+readAppDoc: dist/changes.d.ts#readAppDoc
+sameValue: dist/changes.d.ts#sameValue
+
 ## ./module (dist/module.d.ts): names
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
@@ -153,6 +178,101 @@ export type ArtifactGapCode = "no-place" | "missing" | "bad-value";
 
 ### dist/artifact.d.ts#appOfArtifact
 export declare function appOfArtifact(artifactJson: unknown, folder: string): ArtifactApp;
+
+### dist/changes.d.ts#APP_CHANGES
+export declare const APP_CHANGES: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem>;
+
+### dist/changes.d.ts#APP_CHANGE_OPS
+export declare const APP_CHANGE_OPS: readonly AppChange["op"][];
+
+### dist/changes.d.ts#APP_FIELDS
+export declare const APP_FIELDS: readonly AppFixedField[];
+
+### dist/changes.d.ts#APP_LISTS
+export declare const APP_LISTS: readonly AppList[];
+
+### dist/changes.d.ts#AppChange
+export type AppChange = {
+    readonly op: "set";
+    readonly field: AppFieldName;
+    readonly before: unknown;
+    readonly after: unknown;
+} | {
+    readonly op: "add";
+    readonly list: AppList;
+    readonly after: string | null;
+    readonly item: unknown;
+} | {
+    readonly op: "remove";
+    readonly list: AppList;
+    readonly after: string | null;
+    readonly item: unknown;
+} | {
+    readonly op: "edit";
+    readonly list: AppList;
+    readonly key: string;
+    readonly before: unknown;
+    readonly after: unknown;
+} | {
+    readonly op: "rename";
+    readonly list: RenamedList;
+    readonly from: string;
+    readonly to: string;
+};
+
+### dist/changes.d.ts#AppChangeProblem
+export interface AppChangeProblem {
+    readonly pointer: string;
+    readonly message: string;
+}
+
+### dist/changes.d.ts#AppFieldName
+export type AppFieldName = AppFixedField | `powers.${string}`;
+
+### dist/changes.d.ts#AppFixedField
+export type AppFixedField = "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
+
+### dist/changes.d.ts#AppList
+export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades";
+
+### dist/changes.d.ts#RENAMED_LISTS
+export declare const RENAMED_LISTS: readonly RenamedList[];
+
+### dist/changes.d.ts#RenamedList
+export type RenamedList = "shapes" | "operations" | "roles";
+
+### dist/changes.d.ts#appChangeProblemText
+export declare const appChangeProblemText: (problem: AppChangeProblem) => string;
+
+### dist/changes.d.ts#appChangeText
+export declare function appChangeText(change: AppChange, before: AppManifest): string;
+
+### dist/changes.d.ts#applyAppChanges
+export declare function applyAppChanges(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]>;
+
+### dist/changes.d.ts#diffApps
+export declare function diffApps(a: AppManifest, b: AppManifest): AppChange[];
+
+### dist/changes.d.ts#emptyApp
+export declare function emptyApp(): AppManifest;
+
+### dist/changes.d.ts#inverseOf
+export declare const inverseOf: (changes: readonly AppChange[]) => AppChange[];
+
+### dist/changes.d.ts#inverseOfChange
+export declare function inverseOfChange(change: AppChange): AppChange;
+
+### dist/changes.d.ts#isAppChange
+export declare function isAppChange(value: unknown): value is AppChange;
+
+### dist/changes.d.ts#keyOf
+export declare function keyOf(list: AppList, item: unknown): string | undefined;
+
+### dist/changes.d.ts#readAppDoc
+export declare function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]>;
+
+### dist/changes.d.ts#sameValue
+export declare const sameValue: (a: unknown, b: unknown) => boolean;
 
 ### dist/check.d.ts#AppNode
 export interface AppNode {
