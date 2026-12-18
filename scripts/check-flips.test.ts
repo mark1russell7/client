@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { gzipSync } from "node:zlib";
-import { MARGIN, budgetsOf, cannotFail, fillerOf, flipOf, jobOf, overBudget, scriptCannotFailAlone, sizesOf } from "./check-flips.ts";
+import { MARGIN, budgetsOf, cannotFail, fillerOf, flipOf, gzipGrowth, jobOf, overBudget, scriptCannotFailAlone, scriptRoutes, sizesOf } from "./check-flips.ts";
 
 const passed = { status: 0, log: "" };
 const budgets = { page: 256 * 1024, script: 180 * 1024, worker: 128 * 1024 };
@@ -124,5 +124,59 @@ describe("the size of a fault", () => {
   it("has filler whose gzip size is near the asked size, under the margin", () => {
     const size = gzipSync(fillerOf(50_000)).length;
     assert.ok(size > 50_000 - MARGIN && size < 50_000 + MARGIN, `gzip size ${size}`);
+  });
+});
+
+// The sizes of the clean copy of the scheduled run of 2026-12-14 (run 49218370205), in bytes after gzip
+const sizesOf1214 = `/: 168768 bytes of gzip, 97695 bytes of scripts, 107836 bytes of workers (23236 under the budget: /client/assets/run-worker-BCzXZ22q.js 107836)
+/composer/: 235640 bytes of gzip, 161393 bytes of scripts, 107836 bytes of workers (23236 under the budget: /client/assets/run-worker-BCzXZ22q.js 107836)
+/catalog/: 184793 bytes of gzip, 114074 bytes of scripts, 0 bytes of workers (131072 under the budget: none)
+/catalog/client.chain/: 232185 bytes of gzip, 163007 bytes of scripts, 0 bytes of workers (131072 under the budget: none)
+/catalog/git.status/: 228330 bytes of gzip, 158875 bytes of scripts, 0 bytes of workers (131072 under the budget: none)
+/lab/: 176163 bytes of gzip, 105949 bytes of scripts, 0 bytes of workers (131072 under the budget: none)
+/docs/: 190003 bytes of gzip, 114268 bytes of scripts, 0 bytes of workers (131072 under the budget: none)
+/docs/packages/client-mongo/: 227038 bytes of gzip, 136275 bytes of scripts, 0 bytes of workers (131072 under the budget: none)`;
+
+/** This function gives the files of a script fault on a route, as the run makes them, with a small page. */
+const scriptFault = (script: number): Map<string, string> => {
+  const html = "<!doctype html><html><head><title>Docs</title></head><body><main>docs</main></body></html>";
+  return new Map([
+    ["flip-fault.js", `globalThis.flipFault = "${fillerOf(overBudget(budgets.script, script))}";\n`],
+    ["index.html", html.replace("</head>", '<script src="/client/flip-fault.js"></script></head>')],
+  ]);
+};
+const oldPage = (file: string): string | undefined =>
+  file === "index.html" ? "<!doctype html><html><head><title>Docs</title></head><body><main>docs</main></body></html>" : undefined;
+
+describe("the route of the script fault", () => {
+  const sizes = sizesOf(sizesOf1214);
+  it("puts the route with the most space under the page budget first, and leaves out the home page", () => {
+    const routes = scriptRoutes(sizes).map((item) => item.route);
+    assert.equal(routes[0], "catalog/client.chain/");
+    assert.ok(!routes.includes(""));
+    assert.equal(routes.length, sizes.length - 1);
+  });
+  it("counts the gzip bytes of a new file and the growth of a changed file", () => {
+    const files = new Map([
+      ["new.js", "a".repeat(10_000)],
+      ["index.html", "<html><head></head></html>"],
+    ]);
+    const growth = gzipGrowth(files, (file) => (file === "index.html" ? "<html><head></head></html>" : undefined));
+    assert.equal(growth, gzipSync("a".repeat(10_000)).length);
+  });
+  it("finds that the fault on /docs/ of 12-14 goes over the page budget, which the aimed size did not show", () => {
+    const docs = sizes.find((item) => item.route === "docs/");
+    assert.ok(docs);
+    // the aimed size leaves 41 bytes under the page budget, but the fault adds more than the aimed size
+    assert.equal(scriptCannotFailAlone(docs, budgets), undefined);
+    assert.ok(gzipGrowth(scriptFault(docs.script), oldPage) > overBudget(budgets.script, docs.script));
+    assert.match(scriptCannotFailAlone(docs, budgets, gzipGrowth(scriptFault(docs.script), oldPage)) ?? "", /stops the test first/);
+  });
+  it("finds that the first route of 12-14 holds the fault under the page budget, and over the script budget", () => {
+    const [target] = scriptRoutes(sizes);
+    assert.ok(target);
+    const growth = gzipGrowth(scriptFault(target.script), oldPage);
+    assert.equal(scriptCannotFailAlone(target, budgets, growth), undefined);
+    assert.ok(target.script + growth > budgets.script);
   });
 });
