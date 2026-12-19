@@ -8,6 +8,7 @@
 import * as z from "zod";
 import { isMediaId } from "./document.js";
 import { isMediaName, isOwnerToken } from "./media-store.js";
+import { isJsonPointer } from "./reference.js";
 
 /** The most bytes of one chunk: 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so a client sends 512 KiB or fewer. */
 export const MAX_CHUNK_BYTES: number = 4 * 1024 * 1024;
@@ -239,3 +240,75 @@ export const MediaReadOutputSchema: z.ZodType<MediaReadOutput> = z.object({
   offset: z.number().int().describe("The position of the first byte of the range in the file"),
   base64: z.string().describe("The bytes of the range as canonical base64 text (RFC 4648, with padding)"),
 });
+
+// =============================================================================
+// media.ref.read: a range of the bytes of a file, through a document that references it
+// =============================================================================
+
+const KIND = /^[a-z][a-z0-9-]{0,39}$/;
+
+/** This function tells if a text is the kind of a holding document: 1 to 40 characters of a-z 0-9 -, with a letter first. */
+export function isHolderKind(text: unknown): text is string {
+  return typeof text === "string" && KIND.test(text);
+}
+
+/** The input of `media.ref.read`. */
+export interface MediaRefReadInput {
+  /** The kind of the holding document, for example `page` or `board`. */
+  kind: string;
+  /** The id of the holding document. */
+  holder: string;
+  /** The JSON Pointer of the reference value in the holding document. */
+  path: string;
+  /** The id of the file that the caller expects. When the document references another file at the path, the answer is `NOT_FOUND`. */
+  file?: string | undefined;
+  offset?: number | undefined;
+  length?: number | undefined;
+}
+
+export const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput> = z.object({
+  kind: z
+    .string()
+    .refine(isHolderKind, { message: "A kind has 1 to 40 characters of a-z 0-9 -, with a letter first" })
+    .describe("The kind of the document that holds the reference, for example page or board"),
+  holder: z.string().min(1).max(200).describe("The id of the document that holds the reference"),
+  path: z
+    .string()
+    .max(2048)
+    .refine(isJsonPointer, { message: 'A path is a JSON Pointer: "" or a text that starts with "/"' })
+    .describe("The JSON Pointer of the reference value in the document, for example /blocks/hero/props/image"),
+  file: idSchema.optional().describe("The id of the file that you expect at the path. Another file at the path gives NOT_FOUND"),
+  offset: z.number().int().min(0).optional().describe("The position of the first byte to read. The default is 0"),
+  length: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CHUNK_BYTES)
+    .optional()
+    .describe("The number of bytes to read, at most 4 MiB. The default is the bytes to the end, at most 4 MiB. 0 gives only the size"),
+});
+
+/** The code of an answer with no bytes. */
+export type MediaRefReadCode = "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE";
+
+/** The output of `media.ref.read`. */
+export type MediaRefReadOutput =
+  | { ok: true; file: string; type?: string | undefined; size: number; offset: number; base64: string }
+  | { ok: false; code: MediaRefReadCode };
+
+export const MediaRefReadOutputSchema: z.ZodType<MediaRefReadOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    file: z.string().describe("The id of the file"),
+    type: z.string().optional().describe("The media type that the reference gives"),
+    size: z.number().int().describe("The number of bytes of all the file"),
+    offset: z.number().int().describe("The position of the first byte of the range in the file"),
+    base64: z.string().describe("The bytes of the range as canonical base64 text (RFC 4648, with padding)"),
+  }),
+  z.object({
+    ok: z.literal(false),
+    code: z
+      .enum(["NOT_FOUND", "NOT_COMPLETE", "BAD_RANGE"])
+      .describe("NOT_FOUND: no such document or reference, or no right to the document. NOT_COMPLETE: the store waits for bytes. BAD_RANGE: the range is not in the file"),
+  }),
+]);

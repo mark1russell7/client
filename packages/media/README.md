@@ -40,6 +40,43 @@ A small file can stay in the document (`embedMedia`), or it can be at a URL (`li
 
 `checkMediaDocument` examines an unknown value. It gives `ok(document)`, or `err(issues)` with each problem and its JSON Pointer. `assertMediaDocument` throws a `MediaDocumentError` instead.
 
+## File references in other documents
+
+A document of any type can hold a stored file: a page, a board, a comment, a table row or a message. It holds a reference value at any place of its JSON:
+
+```json
+{ "$file": "<the SHA-256 of the bytes>", "type": "image/png", "name": "map.png" }
+```
+
+- The fields `type` and `name` are optional. A reference value has no other field.
+- `findMediaRefs(document)` examines each reference value of a document. It gives each reference with its JSON Pointer, or each problem with its JSON Pointer.
+- Each document type uses this one check. Thus a reference has the same form in each app.
+- `mediaRefAt(document, path)` gives the reference at a JSON Pointer, or `undefined`.
+- The id is the SHA-256 of the bytes. When two documents reference one file, the store keeps one copy.
+- An app sends the bytes with the upload of a media document. When the store has the file, `media.put` gives no missing id, and the app sends no byte.
+
+### The read through a holding document
+
+A host gives a holder for each kind of document in the option `holders`. A holder gives a document for the caller of a call, with the rights of that document type, or `undefined`.
+
+```ts
+createMediaModule({
+  store,
+  holders: {
+    page: pageMediaHolder(pages),
+    board: (id, ctx) => boardFor(id, ctx.principal),
+  },
+});
+```
+
+- With `holders`, the module has the procedure `media.ref.read` and no `media.read`. A reader gets the bytes of a file only through a document that references the file.
+- `media.ref.read` takes the kind and the id of the document, the JSON Pointer of the reference, and an optional range. The option `file` names the file that the caller expects.
+- Each reason with no bytes gives the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right, no reference at the path, another file there, or no file in the store.
+- Thus the answer does not tell if a file or a document exists.
+- A file that the store waits for gives `NOT_COMPLETE`. A range outside the file gives `BAD_RANGE`.
+- `media.ref.read` is a read procedure with the flag `page`, so a page can start it.
+- Each call gives a span `media.ref.read` and a point of the histogram `procedures.media.duration`, with the kind of the document and the outcome. A failure gives a log record with the trace context. No signal holds an id, a path or a byte.
+
 ## The procedures
 
 A host gives a store to `createMediaModule()`. The entry `./store` makes a store over a blob store of `@mark1russell7/backup`.
@@ -60,6 +97,7 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 | `media.chunk` | `id`, `offset`, `base64`, `token` | the state of the file: `partial` or `complete`, and its ranges |
 | `media.status` | `name`, `token` | the document with the state of each file, and the ranges of each file |
 | `media.read` | `id`, `offset`, `length` | a range of the bytes of a complete file as base64 text, at most 4 MiB |
+| `media.ref.read` | `kind`, `holder`, `path`, `file`, `offset`, `length` | a range of the bytes of a file that a document references, with the rights of that document. Only a host with `holders` has it |
 
 - The store keeps the document at once. The state of each file comes from the store, not from the client.
 - Chunks go in parallel and in any order. A chunk that the store has changes nothing. A chunk that overlaps a part of the store is refused.

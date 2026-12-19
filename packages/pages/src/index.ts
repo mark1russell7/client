@@ -9,6 +9,7 @@ export { hasHiddenArguments, HIDDEN_ARGUMENTS } from "./page-actions.js";
 export { pageRights, sourceRefusal, type PageRights } from "./page-rights.js";
 export { PROCEDURE_SOURCE, type ExposeRule } from "./expose.js";
 export { procedureSource, sourceCacheKey, type CallerReader, type ClassReader, type PageCache, type PageSource, type WorkspacesOf } from "./page-sources.js";
+export { pageMediaHolder } from "./pages.js";
 export type {
   DrawFailure,
   DrawFailureCode,

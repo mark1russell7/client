@@ -12,6 +12,14 @@ type EmbedOptions: dist/transfer.d.ts#EmbedOptions
 type HostMediaStore: dist/media-store.d.ts#HostMediaStore
 MAX_CHUNK_BYTES: dist/types.d.ts#MAX_CHUNK_BYTES
 MAX_READ_BYTES: dist/media-store.d.ts#MAX_READ_BYTES
+MAX_REF_DEPTH: dist/reference.d.ts#MAX_REF_DEPTH
+MAX_REF_NAME: dist/reference.d.ts#MAX_REF_NAME
+MEDIA_ATTRIBUTES: dist/telemetry.d.ts#MEDIA_ATTRIBUTES
+MEDIA_DURATION: dist/telemetry.d.ts#MEDIA_DURATION
+MEDIA_DURATION_BUCKETS: dist/telemetry.d.ts#MEDIA_DURATION_BUCKETS
+MEDIA_FAILURE_EVENT: dist/telemetry.d.ts#MEDIA_FAILURE_EVENT
+MEDIA_REF_KEY: dist/reference.d.ts#MEDIA_REF_KEY
+MEDIA_SCOPE: dist/telemetry.d.ts#MEDIA_SCOPE
 MEDIA_STATES: dist/document.d.ts#MEDIA_STATES
 type ManagedMediaStore: dist/media-store.d.ts#ManagedMediaStore
 MediaCall: dist/module.d.ts#MediaCall
@@ -27,9 +35,12 @@ type MediaDropResult: dist/media-store.d.ts#MediaDropResult
 type MediaEntry: dist/document.d.ts#MediaEntry
 type MediaEntryBase: dist/document.d.ts#MediaEntryBase
 type MediaFileStatus: dist/media-store.d.ts#MediaFileStatus
+type MediaHolder: dist/ref-read.d.ts#MediaHolder
+type MediaHolders: dist/ref-read.d.ts#MediaHolders
 type MediaIssue: dist/document.d.ts#MediaIssue
 type MediaIssueCode: dist/document.d.ts#MediaIssueCode
 MediaModuleOptions: dist/module.d.ts#MediaModuleOptions
+type MediaOutcome: dist/telemetry.d.ts#MediaOutcome
 MediaProceduresOptions: dist/module.d.ts#MediaProceduresOptions
 MediaPutInput: dist/types.d.ts#MediaPutInput
 MediaPutInputSchema: dist/types.d.ts#MediaPutInputSchema
@@ -41,6 +52,16 @@ MediaReadInputSchema: dist/types.d.ts#MediaReadInputSchema
 MediaReadOutput: dist/types.d.ts#MediaReadOutput
 MediaReadOutputSchema: dist/types.d.ts#MediaReadOutputSchema
 type MediaReadResult: dist/media-store.d.ts#MediaReadResult
+type MediaRef: dist/reference.d.ts#MediaRef
+type MediaRefHost: dist/ref-read.d.ts#MediaRefHost
+type MediaRefIssue: dist/reference.d.ts#MediaRefIssue
+type MediaRefIssueCode: dist/reference.d.ts#MediaRefIssueCode
+MediaRefReadCode: dist/types.d.ts#MediaRefReadCode
+MediaRefReadInput: dist/types.d.ts#MediaRefReadInput
+MediaRefReadInputSchema: dist/types.d.ts#MediaRefReadInputSchema
+MediaRefReadOutput: dist/types.d.ts#MediaRefReadOutput
+MediaRefReadOutputSchema: dist/types.d.ts#MediaRefReadOutputSchema
+type MediaRefValue: dist/reference.d.ts#MediaRefValue
 type MediaState: dist/document.d.ts#MediaState
 MediaStatusFile: dist/types.d.ts#MediaStatusFile
 MediaStatusInput: dist/types.d.ts#MediaStatusInput
@@ -70,9 +91,14 @@ createOwnerToken: dist/media-store.d.ts#createOwnerToken
 decodeBase64: dist/base64.d.ts#decodeBase64
 embedMedia: dist/transfer.d.ts#embedMedia
 encodeBase64: dist/base64.d.ts#encodeBase64
+findMediaRefs: dist/reference.d.ts#findMediaRefs
+holderOf: dist/ref-read.d.ts#holderOf
 isByteRange: dist/ranges.d.ts#isByteRange
+isHolderKind: dist/types.d.ts#isHolderKind
+isJsonPointer: dist/reference.d.ts#isJsonPointer
 isMediaId: dist/document.d.ts#isMediaId
 isMediaName: dist/media-store.d.ts#isMediaName
+isMediaRefValue: dist/reference.d.ts#isMediaRefValue
 isMediaType: dist/document.d.ts#isMediaType
 isMediaUrl: dist/document.d.ts#isMediaUrl
 isOwnerToken: dist/media-store.d.ts#isOwnerToken
@@ -81,11 +107,15 @@ linkMedia: dist/transfer.d.ts#linkMedia
 mediaIds: dist/transfer.d.ts#mediaIds
 mediaModule: dist/module.d.ts#mediaModule
 mediaProcedures: dist/module.d.ts#mediaProcedures
+mediaRefAt: dist/reference.d.ts#mediaRefAt
+mediaRefValue: dist/reference.d.ts#mediaRefValue
 missingIds: dist/transfer.d.ts#missingIds
 missingRanges: dist/ranges.d.ts#missingRanges
 normalizeRanges: dist/ranges.d.ts#normalizeRanges
 planChunks: dist/ranges.d.ts#planChunks
 rangeBytes: dist/ranges.d.ts#rangeBytes
+readMediaRef: dist/ref-read.d.ts#readMediaRef
+referencedIds: dist/reference.d.ts#referencedIds
 registerMediaProcedures: dist/module.d.ts#registerMediaProcedures
 stripMedia: dist/transfer.d.ts#stripMedia
 withReceived: dist/transfer.d.ts#withReceived
@@ -333,6 +363,9 @@ export type MediaCall = {
 } | {
     readonly procedure: "read";
     readonly input: MediaReadInput;
+} | {
+    readonly procedure: "ref.read";
+    readonly input: MediaRefReadInput;
 };
 
 ### dist/module.d.ts#MediaModuleOptions
@@ -343,6 +376,7 @@ export interface MediaModuleOptions extends MediaProceduresOptions {
 ### dist/module.d.ts#MediaProceduresOptions
 export interface MediaProceduresOptions {
     readonly before?: ((ctx: ProcedureContext, call: MediaCall) => void | Promise<void>) | undefined;
+    readonly holders?: MediaHolders | undefined;
 }
 
 ### dist/module.d.ts#createMediaModule
@@ -381,6 +415,79 @@ export declare function planChunks(size: number, chunkSize: number, received?: r
 ### dist/ranges.d.ts#rangeBytes
 export declare function rangeBytes(ranges: readonly ByteRange[]): number;
 
+### dist/ref-read.d.ts#MediaHolder
+export type MediaHolder = (id: string, context: ProcedureContext) => unknown;
+
+### dist/ref-read.d.ts#MediaHolders
+export type MediaHolders = Readonly<Record<string, MediaHolder>>;
+
+### dist/ref-read.d.ts#MediaRefHost
+export interface MediaRefHost {
+    readonly holders: MediaHolders;
+    readonly media: Pick<ReadableMediaStore, "read">;
+}
+
+### dist/ref-read.d.ts#holderOf
+export declare function holderOf(holders: MediaHolders, kind: string): MediaHolder | undefined;
+
+### dist/ref-read.d.ts#readMediaRef
+export declare function readMediaRef(host: MediaRefHost, input: MediaRefReadInput, context: ProcedureContext): Promise<MediaRefReadOutput>;
+
+### dist/reference.d.ts#MAX_REF_DEPTH
+export declare const MAX_REF_DEPTH = 64;
+
+### dist/reference.d.ts#MAX_REF_NAME
+export declare const MAX_REF_NAME = 255;
+
+### dist/reference.d.ts#MEDIA_REF_KEY
+export declare const MEDIA_REF_KEY = "$file";
+
+### dist/reference.d.ts#MediaRef
+export interface MediaRef {
+    readonly id: string;
+    readonly path: string;
+    readonly type?: string;
+    readonly name?: string;
+}
+
+### dist/reference.d.ts#MediaRefIssue
+export interface MediaRefIssue {
+    readonly at: string;
+    readonly code: MediaRefIssueCode;
+    readonly message: string;
+}
+
+### dist/reference.d.ts#MediaRefIssueCode
+export type MediaRefIssueCode = "BAD_ID" | "BAD_TYPE" | "BAD_NAME" | "UNKNOWN_FIELD" | "TOO_DEEP";
+
+### dist/reference.d.ts#MediaRefValue
+export type MediaRefValue = {
+    readonly $file: string;
+    readonly type?: string;
+    readonly name?: string;
+};
+
+### dist/reference.d.ts#findMediaRefs
+export declare function findMediaRefs(document: unknown): Result<readonly MediaRef[], readonly MediaRefIssue[]>;
+
+### dist/reference.d.ts#isJsonPointer
+export declare function isJsonPointer(text: unknown): text is string;
+
+### dist/reference.d.ts#isMediaRefValue
+export declare function isMediaRefValue(value: unknown): value is MediaRefValue;
+
+### dist/reference.d.ts#mediaRefAt
+export declare function mediaRefAt(document: unknown, path: string): MediaRef | undefined;
+
+### dist/reference.d.ts#mediaRefValue
+export declare function mediaRefValue(id: string, options?: {
+    readonly type?: string;
+    readonly name?: string;
+}): MediaRefValue;
+
+### dist/reference.d.ts#referencedIds
+export declare function referencedIds(refs: readonly MediaRef[]): string[];
+
 ### dist/store.d.ts#MediaStoreOptions
 export interface MediaStoreOptions {
     readonly chunkBytes?: number | undefined;
@@ -389,6 +496,31 @@ export interface MediaStoreOptions {
 
 ### dist/store.d.ts#mediaStore
 export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): HostMediaStore;
+
+### dist/telemetry.d.ts#MEDIA_ATTRIBUTES
+export declare const MEDIA_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+    readonly outcome: "procedures.media.outcome";
+    readonly holder: "procedures.media.holder";
+    readonly code: "procedures.media.code";
+    readonly bytes: "procedures.media.bytes";
+};
+
+### dist/telemetry.d.ts#MEDIA_DURATION
+export declare const MEDIA_DURATION = "procedures.media.duration";
+
+### dist/telemetry.d.ts#MEDIA_DURATION_BUCKETS
+export declare const MEDIA_DURATION_BUCKETS: readonly number[];
+
+### dist/telemetry.d.ts#MEDIA_FAILURE_EVENT
+export declare const MEDIA_FAILURE_EVENT = "procedures.media.failure";
+
+### dist/telemetry.d.ts#MEDIA_SCOPE
+export declare const MEDIA_SCOPE = "@procedures/media";
+
+### dist/telemetry.d.ts#MediaOutcome
+export type MediaOutcome = "ok" | "refused" | "error";
 
 ### dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
 export declare const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
@@ -512,6 +644,38 @@ export interface MediaReadOutput {
 ### dist/types.d.ts#MediaReadOutputSchema
 export declare const MediaReadOutputSchema: z.ZodType<MediaReadOutput>;
 
+### dist/types.d.ts#MediaRefReadCode
+export type MediaRefReadCode = "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE";
+
+### dist/types.d.ts#MediaRefReadInput
+export interface MediaRefReadInput {
+    kind: string;
+    holder: string;
+    path: string;
+    file?: string | undefined;
+    offset?: number | undefined;
+    length?: number | undefined;
+}
+
+### dist/types.d.ts#MediaRefReadInputSchema
+export declare const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput>;
+
+### dist/types.d.ts#MediaRefReadOutput
+export type MediaRefReadOutput = {
+    ok: true;
+    file: string;
+    type?: string | undefined;
+    size: number;
+    offset: number;
+    base64: string;
+} | {
+    ok: false;
+    code: MediaRefReadCode;
+};
+
+### dist/types.d.ts#MediaRefReadOutputSchema
+export declare const MediaRefReadOutputSchema: z.ZodType<MediaRefReadOutput>;
+
 ### dist/types.d.ts#MediaStatusFile
 export interface MediaStatusFile {
     id: string;
@@ -563,6 +727,9 @@ export interface MediaWantOutput {
 
 ### dist/types.d.ts#MediaWantOutputSchema
 export declare const MediaWantOutputSchema: z.ZodType<MediaWantOutput>;
+
+### dist/types.d.ts#isHolderKind
+export declare function isHolderKind(text: unknown): text is string;
 
 ### dist/upload.d.ts#DEFAULT_UPLOAD_BACKOFF
 export declare const DEFAULT_UPLOAD_BACKOFF: Backoff;
