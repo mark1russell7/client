@@ -17,6 +17,8 @@
  * - The positional fields take the arguments in order. A last array field takes the rest.
  *   An argument that no field takes is an error.
  * - With `readFile`, a value `@<file>` is the text of the file. A value `@@<text>` is the text `@<text>`.
+ * - Each problem is a record (`ParseProblem`): a code, the flag, the field and the text. The
+ *   `errors` list holds the texts of the same records, in the same order.
  */
 
 import {
@@ -67,6 +69,49 @@ export interface ParseOptions {
   readFile?: ((path: string) => string) | undefined;
 }
 
+/**
+ * The kinds of the problems of a parse:
+ *
+ * - `UNKNOWN_GLOBAL`: a flag before the command path that is not a global flag.
+ * - `UNKNOWN_FLAG`: a flag after the command path that neither the command nor the globals declare.
+ * - `NEEDS_VALUE`: a flag that takes a value has no value.
+ * - `TAKES_NO_VALUE`: a flag `--no-<name>` has a value.
+ * - `BAD_VALUE`: the text of a value does not convert to the type of its field or flag.
+ * - `FILE_NOT_READ`: the file of a value `@<file>` cannot be read.
+ * - `GIVEN_TWICE`: a field has a value from an argument and from a flag.
+ * - `EXTRA_ARGUMENTS`: arguments that no positional field takes.
+ */
+export const PARSE_PROBLEM_CODES = [
+  "UNKNOWN_GLOBAL",
+  "UNKNOWN_FLAG",
+  "NEEDS_VALUE",
+  "TAKES_NO_VALUE",
+  "BAD_VALUE",
+  "FILE_NOT_READ",
+  "GIVEN_TWICE",
+  "EXTRA_ARGUMENTS",
+] as const;
+
+/** The kind of a problem of a parse: one of `PARSE_PROBLEM_CODES`. */
+export type ParseProblemCode = (typeof PARSE_PROBLEM_CODES)[number];
+
+/** One problem of a parse, as a record. */
+export interface ParseProblem {
+  /** The kind of the problem. */
+  code: ParseProblemCode;
+  /** The flag as the command line gives it (`--name`, `-n`), or undefined for an argument. */
+  flag: string | undefined;
+  /** The field of the command, or the long name of a global flag, when the problem has one. */
+  field: string | undefined;
+  /** The text of the problem, the same text as in `errors`. */
+  message: string;
+}
+
+/** This function makes a problem record. */
+function problemOf(code: ParseProblemCode, message: string, flag?: string, field?: string): ParseProblem {
+  return { code, flag, field, message };
+}
+
 /** The result of the parse of a command line. */
 export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
   /** The command path */
@@ -81,11 +126,18 @@ export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
   extraArguments: string[];
   /** The problems, one message each */
   errors: string[];
+  /** The problems as records, in the order of `errors` */
+  problems: ParseProblem[];
 }
 
 // The digits before the point and the digits after it are two groups, so each token has one match
 const NEGATIVE_NUMBER = /^-(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/;
 const ANY: FieldType = { kind: "any" };
+
+/** The flag of a label: the label when it is a flag (`--name`, `-n`), else undefined (an argument). */
+function flagOf(label: string): string | undefined {
+  return label.startsWith("-") ? label : undefined;
+}
 
 /** A token that is a flag (not a value, not a negative number, not "-" alone) */
 function isFlag(token: string): boolean {
@@ -196,19 +248,19 @@ function splitInline(body: string): { name: string; inline: string | undefined }
   return eq === -1 ? { name: body, inline: undefined } : { name: body.slice(0, eq), inline: body.slice(eq + 1) };
 }
 
-/** Read one global flag. Returns an error message, or undefined. */
+/** Read one global flag. Returns a problem, or undefined. */
 function readGlobal(
   flag: GlobalFlag,
   label: string,
   inline: string | undefined,
   reader: TokenReader,
   globals: Globals
-): string | undefined {
+): ParseProblem | undefined {
   const name = flag.long;
   if (flag.takesValue) {
     const value = reader.takeValue(inline);
     if (value === undefined) {
-      return `${label} needs a value`;
+      return problemOf("NEEDS_VALUE", `${label} needs a value`, label, name);
     }
     // A repeatable flag (--events) collects its values, separated by commas
     const previous = globals[name];
@@ -216,7 +268,7 @@ function readGlobal(
     return undefined;
   }
   if (inline !== undefined && inline !== "true" && inline !== "false") {
-    return `${label} needs true or false, not "${inline}"`;
+    return problemOf("BAD_VALUE", `${label} needs true or false, not "${inline}"`, label, name);
   }
   globals[name] = inline !== "false";
   return undefined;
@@ -229,9 +281,9 @@ function readGlobal(
 export function parseLeadingGlobals(
   argv: readonly string[],
   options: Pick<ParseOptions, "globals">
-): { globals: Globals; rest: string[]; errors: string[] } {
+): { globals: Globals; rest: string[]; errors: string[]; problems: ParseProblem[] } {
   const globals: Globals = {};
-  const errors: string[] = [];
+  const problems: ParseProblem[] = [];
   const reader = new TokenReader(argv);
 
   for (; reader.index < argv.length; reader.index++) {
@@ -243,12 +295,12 @@ export function parseLeadingGlobals(
     const { name, inline } = splitInline(token.slice(isLong ? 2 : 1));
     const flag = isLong || name.length === 1 ? findGlobalFlag(options.globals, name, !isLong) : undefined;
     if (!flag) {
-      errors.push(`Unknown option before the command: ${token}`);
+      problems.push(problemOf("UNKNOWN_GLOBAL", `Unknown option before the command: ${token}`, isLong ? `--${name}` : `-${name}`));
       continue;
     }
-    const error = readGlobal(flag, isLong ? `--${name}` : `-${name}`, inline, reader, globals);
-    if (error) {
-      errors.push(error);
+    const problem = readGlobal(flag, isLong ? `--${name}` : `-${name}`, inline, reader, globals);
+    if (problem) {
+      problems.push(problem);
     }
   }
 
@@ -256,7 +308,7 @@ export function parseLeadingGlobals(
   if (rest[0] === "--") {
     rest.shift();
   }
-  return { globals, rest, errors };
+  return { globals, rest, errors: problems.map((problem) => problem.message), problems };
 }
 
 /**
@@ -304,7 +356,7 @@ export function parseCommandLine<T extends CommandLike>(
   const { name: program, globals: globalFlags, readFile } = options;
   const leading = parseLeadingGlobals(argv, options);
   const globals = leading.globals;
-  const errors = [...leading.errors];
+  const problems: ParseProblem[] = [...leading.problems];
   const path = readPath(leading.rest, procedures);
   const procedure = findProcedure(procedures, path);
   const flags = procedureFlags(procedure);
@@ -313,7 +365,7 @@ export function parseCommandLine<T extends CommandLike>(
   const positionals: string[] = [];
 
   /** The text of a value: the text of a file for `@<file>`, when the options can read files. */
-  const textOf = (text: string, label: string): string | undefined => {
+  const textOf = (text: string, label: string, field: string | undefined): string | undefined => {
     if (!readFile || !text.startsWith("@") || text.length < 2) {
       return text;
     }
@@ -323,27 +375,33 @@ export function parseCommandLine<T extends CommandLike>(
     try {
       return readFile(text.slice(1));
     } catch (error) {
-      errors.push(`${label}: cannot read ${text.slice(1)}: ${error instanceof Error ? error.message : String(error)}`);
+      const message = `${label}: cannot read ${text.slice(1)}: ${error instanceof Error ? error.message : String(error)}`;
+      problems.push(problemOf("FILE_NOT_READ", message, flagOf(label), field));
       return undefined;
     }
   };
 
-  /** The conversion of a value, after `textOf()`. An error goes to `errors`. */
-  const convert = (raw: string, type: FieldType, label: string): { ok: true; value: unknown } | { ok: false } => {
-    const text = type.kind === "boolean" ? raw : textOf(raw, label);
+  /** The conversion of a value, after `textOf()`. A problem goes to `problems`. */
+  const convert = (
+    raw: string,
+    type: FieldType,
+    label: string,
+    field: string | undefined
+  ): { ok: true; value: unknown } | { ok: false } => {
+    const text = type.kind === "boolean" ? raw : textOf(raw, label, field);
     if (text === undefined) {
       return { ok: false };
     }
     const converted = convertValue(text, type, label);
     if (!converted.ok) {
-      errors.push(converted.error);
+      problems.push(problemOf("BAD_VALUE", converted.error, flagOf(label), field));
       return { ok: false };
     }
     return converted;
   };
 
   const setField = (spec: FlagSpec, raw: string, label: string): void => {
-    const converted = convert(raw, spec.type, label);
+    const converted = convert(raw, spec.type, label, spec.field);
     if (!converted.ok) {
       return;
     }
@@ -367,7 +425,7 @@ export function parseCommandLine<T extends CommandLike>(
     }
     const value = reader.takeValue(inline);
     if (value === undefined) {
-      errors.push(`${label} needs a value`);
+      problems.push(problemOf("NEEDS_VALUE", `${label} needs a value`, label, spec.field));
       return true;
     }
     setField(spec, value, label);
@@ -383,7 +441,7 @@ export function parseCommandLine<T extends CommandLike>(
       return;
     }
     const where = path.length > 0 ? ` for ${program} ${path.join(" ")}` : "";
-    errors.push(`Unknown option${where}: ${label}`);
+    problems.push(problemOf("UNKNOWN_FLAG", `Unknown option${where}: ${label}`, label));
   };
 
   const reader = new TokenReader(leading.rest);
@@ -412,7 +470,7 @@ export function parseCommandLine<T extends CommandLike>(
       const negated = name.startsWith("no-") ? flags.long.get(name.slice(3)) : undefined;
       if (negated?.type.kind === "boolean") {
         if (inline !== undefined) {
-          errors.push(`${label} takes no value`);
+          problems.push(problemOf("TAKES_NO_VALUE", `${label} takes no value`, label, negated.field));
         } else {
           setField(negated, "false", label);
         }
@@ -420,8 +478,8 @@ export function parseCommandLine<T extends CommandLike>(
       }
       const global = findGlobalFlag(globalFlags, name, false);
       if (global) {
-        const error = readGlobal(global, label, inline, reader, globals);
-        if (error) errors.push(error);
+        const problem = readGlobal(global, label, inline, reader, globals);
+        if (problem) problems.push(problem);
         continue;
       }
       readOther(name, label, inline, reader);
@@ -443,7 +501,7 @@ export function parseCommandLine<T extends CommandLike>(
         if (body.length === 1) {
           readOther(letter, label, inline, reader);
         } else {
-          errors.push(`Unknown option ${label} in ${token}`);
+          problems.push(problemOf("UNKNOWN_FLAG", `Unknown option ${label} in ${token}`, label));
         }
         break;
       }
@@ -452,8 +510,8 @@ export function parseCommandLine<T extends CommandLike>(
         if (spec) {
           readProcedureFlag(spec, label, attached === "" ? undefined : attached, reader);
         } else {
-          const error = readGlobal(global!, label, attached === "" ? undefined : attached, reader, globals);
-          if (error) errors.push(error);
+          const problem = readGlobal(global!, label, attached === "" ? undefined : attached, reader, globals);
+          if (problem) problems.push(problem);
         }
         break;
       }
@@ -478,7 +536,7 @@ export function parseCommandLine<T extends CommandLike>(
       const texts = many ? positionals.slice(next) : [positionals[next]!];
       next += texts.length;
       if (fromFlag.has(field)) {
-        errors.push(`${field} is given twice: as an argument and as --${toKebab(field)}`);
+        problems.push(problemOf("GIVEN_TWICE", `${field} is given twice: as an argument and as --${toKebab(field)}`, `--${toKebab(field)}`, field));
         return;
       }
       let value: unknown;
@@ -487,7 +545,7 @@ export function parseCommandLine<T extends CommandLike>(
       if (many) {
         const items: unknown[] = [];
         for (const text of texts) {
-          const converted = convert(text, type.item ?? ANY, field);
+          const converted = convert(text, type.item ?? ANY, field, field);
           if (!converted.ok) {
             return;
           }
@@ -495,7 +553,7 @@ export function parseCommandLine<T extends CommandLike>(
         }
         value = items;
       } else {
-        const converted = convert(texts[0]!, type, field);
+        const converted = convert(texts[0]!, type, field, field);
         if (!converted.ok) {
           return;
         }
@@ -506,10 +564,13 @@ export function parseCommandLine<T extends CommandLike>(
   }
   const extraArguments = positionals.slice(next);
   if (procedure && extraArguments.length > 0) {
-    errors.push(
-      `Unexpected argument${extraArguments.length > 1 ? "s" : ""} for ${program} ${path.join(" ")}: ${extraArguments.join(" ")}`
+    problems.push(
+      problemOf(
+        "EXTRA_ARGUMENTS",
+        `Unexpected argument${extraArguments.length > 1 ? "s" : ""} for ${program} ${path.join(" ")}: ${extraArguments.join(" ")}`
+      )
     );
   }
 
-  return { path, procedure, input, globals, extraArguments, errors };
+  return { path, procedure, input, globals, extraArguments, errors: problems.map((problem) => problem.message), problems };
 }

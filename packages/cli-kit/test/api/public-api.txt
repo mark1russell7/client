@@ -18,6 +18,8 @@ type CliHelpInput: dist/types.d.ts#CliHelpInput
 type CliHelpOutput: dist/types.d.ts#CliHelpOutput
 type CliParseInput: dist/types.d.ts#CliParseInput
 type CliParseOutput: dist/types.d.ts#CliParseOutput
+type CliParseProblem: dist/types.d.ts#CliParseProblem
+CliParseProblemSchema: dist/types.d.ts#CliParseProblemSchema
 type CommandDescription: dist/types.d.ts#CommandDescription
 type CommandLike: dist/fields.d.ts#CommandLike
 CommandLineError: dist/argv.d.ts#CommandLineError
@@ -35,7 +37,10 @@ type GlobalFlagInput: dist/types.d.ts#GlobalFlagInput
 type Globals: dist/args.d.ts#Globals
 type HelpOptions: dist/help.d.ts#HelpOptions
 type OutputFormat: dist/format.d.ts#OutputFormat
+PARSE_PROBLEM_CODES: dist/args.d.ts#PARSE_PROBLEM_CODES
 type ParseOptions: dist/args.d.ts#ParseOptions
+type ParseProblem: dist/args.d.ts#ParseProblem
+type ParseProblemCode: dist/args.d.ts#ParseProblemCode
 type ParsedCommandLine: dist/args.d.ts#ParsedCommandLine
 type Print: dist/format.d.ts#Print
 type ProcedureCli: dist/cli.d.ts#ProcedureCli
@@ -108,12 +113,26 @@ export interface GlobalFlag {
 ### dist/args.d.ts#Globals
 export type Globals = Record<string, string | boolean | undefined>;
 
+### dist/args.d.ts#PARSE_PROBLEM_CODES
+export declare const PARSE_PROBLEM_CODES: readonly ["UNKNOWN_GLOBAL", "UNKNOWN_FLAG", "NEEDS_VALUE", "TAKES_NO_VALUE", "BAD_VALUE", "FILE_NOT_READ", "GIVEN_TWICE", "EXTRA_ARGUMENTS"];
+
 ### dist/args.d.ts#ParseOptions
 export interface ParseOptions {
     name: string;
     globals: readonly GlobalFlag[];
     readFile?: ((path: string) => string) | undefined;
 }
+
+### dist/args.d.ts#ParseProblem
+export interface ParseProblem {
+    code: ParseProblemCode;
+    flag: string | undefined;
+    field: string | undefined;
+    message: string;
+}
+
+### dist/args.d.ts#ParseProblemCode
+export type ParseProblemCode = (typeof PARSE_PROBLEM_CODES)[number];
 
 ### dist/args.d.ts#ParsedCommandLine
 export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
@@ -123,6 +142,7 @@ export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
     globals: Globals;
     extraArguments: string[];
     errors: string[];
+    problems: ParseProblem[];
 }
 
 ### dist/args.d.ts#findChildren
@@ -142,6 +162,7 @@ export declare function parseLeadingGlobals(argv: readonly string[], options: Pi
     globals: Globals;
     rest: string[];
     errors: string[];
+    problems: ParseProblem[];
 };
 
 ### dist/args.d.ts#procedureFlags
@@ -265,6 +286,7 @@ export interface ProcedureCliOptions {
     terminal?: Terminal | undefined;
     ask?: Asker | undefined;
     readFile?: ((path: string) => string) | false | undefined;
+    onProblems?: ((problems: readonly ParseProblem[], path: readonly string[]) => void) | undefined;
 }
 
 ### dist/cli.d.ts#ProcedureCliRunOptions
@@ -467,7 +489,19 @@ export interface CliParseOutput {
     globals: Record<string, string | boolean>;
     extraArguments: string[];
     errors: string[];
+    problems: CliParseProblem[];
 }
+
+### dist/types.d.ts#CliParseProblem
+export interface CliParseProblem {
+    code: ParseProblemCode;
+    flag?: string | undefined;
+    field?: string | undefined;
+    message: string;
+}
+
+### dist/types.d.ts#CliParseProblemSchema
+export declare const CliParseProblemSchema: z.ZodType<CliParseProblem>;
 
 ### dist/types.d.ts#CommandDescription
 export interface CommandDescription {

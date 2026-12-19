@@ -8,6 +8,7 @@
  */
 
 import * as z from "zod";
+import { PARSE_PROBLEM_CODES, type ParseProblemCode } from "./args.js";
 
 // =============================================================================
 // Shared shapes
@@ -99,6 +100,25 @@ export const CliParseInputSchema: z.ZodType<CliParseInput> = z.object({
   globals: z.array(GlobalFlagInputSchema).optional().describe("More global flags. The standard flags of a program are always there."),
 });
 
+/** One problem of a parse in the output of `cli.parse`: a code, the flag, the field and the text. */
+export interface CliParseProblem {
+  /** The kind of the problem. */
+  code: ParseProblemCode;
+  /** The flag as the command line gives it. An argument has no flag. */
+  flag?: string | undefined;
+  /** The field of the command, or the long name of a global flag. */
+  field?: string | undefined;
+  /** The text of the problem, the same text as in `errors`. */
+  message: string;
+}
+
+export const CliParseProblemSchema: z.ZodType<CliParseProblem> = z.object({
+  code: z.enum(PARSE_PROBLEM_CODES).describe("The kind of the problem"),
+  flag: z.string().optional().describe("The flag as the command line gives it. An argument has no flag."),
+  field: z.string().optional().describe("The field of the command, or the long name of a global flag"),
+  message: z.string().describe("The text of the problem, the same text as in errors"),
+});
+
 /** The output of `cli.parse`. */
 export interface CliParseOutput {
   /** The command path. */
@@ -113,6 +133,8 @@ export interface CliParseOutput {
   extraArguments: string[];
   /** The problems, one message each. No problem gives an empty list. */
   errors: string[];
+  /** The problems as records, in the order of `errors`. */
+  problems: CliParseProblem[];
 }
 
 export const CliParseOutputSchema: z.ZodType<CliParseOutput> = z.object({
@@ -122,6 +144,7 @@ export const CliParseOutputSchema: z.ZodType<CliParseOutput> = z.object({
   globals: z.record(z.string(), z.union([z.string(), z.boolean()])),
   extraArguments: z.array(z.string()),
   errors: z.array(z.string()),
+  problems: z.array(CliParseProblemSchema),
 });
 
 // =============================================================================
