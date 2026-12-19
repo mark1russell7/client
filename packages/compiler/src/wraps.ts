@@ -1,4 +1,4 @@
-// The wraps gate (direction 40): the manifest of a wrap is current, and each function with no procedure
+// The wraps gate: the manifest of a wrap is current, and each function with no procedure
 // names an item. It starts the generator, so it runs in Node only. The bin is `procedures-wraps`.
 export {
   coverageKey,

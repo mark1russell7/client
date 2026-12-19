@@ -217,7 +217,7 @@ function facesOf(config: McpServerConfig): McpHostFaces {
 /** This function builds the host. It starts no transport. */
 export async function createDevToolsHost(config: McpServerConfig = loadConfig()): Promise<DevToolsHost> {
   const loaded = await loadBundles(config.bundles);
-  // MCP_PEERS (d40-tool-surface, step 2): a stub for each procedure of each running peer. A path of a
+  // MCP_PEERS: a stub for each procedure of each running peer. A path of a
   // peer that the host already has stops the start, with the error of the registry.
   const peers = await loadPeers(config.peers ?? []);
   // MCP_PNPM_LEASE: the pnpm module with the lease replaces the pnpm module of the bundles
@@ -236,7 +236,7 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
   const bundleSurface = mergeSurfaces(loaded.surfaces);
   const peerSurfaces = peers.modules.map((module) => ({ mcpNamespaces: namespacesOf(module) }));
   const surface = bundleSurface && peerSurfaces.length > 0 ? mergeSurfaces([...loaded.surfaces, ...peerSurfaces]) : bundleSurface;
-  // The instructions of the bundles and module files (d40-tool-surface): a module file of the tools of
+  // The instructions of the bundles and module files: a module file of the tools of
   // another repository keeps the instructions of its own server, for example the tool to read first
   const instructions = mergeInstructions(loaded.surfaces);
   // The content hooks of the bundles and module files: a module file of the tools of another

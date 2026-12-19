@@ -2,7 +2,7 @@
  * The data of the site. `scripts/gen-data.ts` generates it from the workspace before each build.
  *
  * Only the pages that show procedures or packages load this module: the catalog grows with each
- * library that becomes procedures (direction 40). The page of the catalog and the page of a
+ * library that becomes procedures. The page of the catalog and the page of a
  * procedure do not load it: they load the procedures of each package on demand (`summaries.ts`).
  * The main bundle has the facts of the build in `site.ts`. This module has the procedures without
  * their input and output schemas. The page of a procedure loads the schemas of its package (refer

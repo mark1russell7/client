@@ -18,7 +18,7 @@
 // Import client middleware explicitly: import { createRetryMiddleware } from "@procedures/client/client"
 // ============================================================================
 export { Client, ClientError } from "./client/index.js";
-// The module of a running peer over HTTP, and the stubs of a manifest (d40-tool-surface)
+// The module of a running peer over HTTP, and the stubs of a manifest
 export { peerModule } from "./client/index.js";
 export type { PeerAddress, PeerModuleOptions } from "./client/index.js";
 export { HOST_NAMESPACES, forwardedModule } from "./procedures/index.js";
@@ -428,7 +428,7 @@ export type {
   ProcedureSearchOutput,
 } from "./procedures/index.js";
 
-// The search of a catalog of procedures or tools (direction 40, the tool surface)
+// The search of a catalog of procedures or tools (the tool surface)
 export { SEARCH_LIMIT, SEARCH_MAX_LIMIT, searchDocuments, searchWords } from "./procedures/index.js";
 export type { SearchDocument, SearchHit, SearchOptions, SearchResult } from "./procedures/index.js";
 
@@ -537,7 +537,7 @@ export type {
   ConfirmationResult,
 } from "./procedures/elicit.js";
 export type { ProgressUpdate, ReportProgress } from "./procedures/progress.js";
-// The objects with a state of a caller: handles with an owner and an end (d40-handles)
+// The objects with a state of a caller: handles with an owner and an end
 export { HandleScope, HandleError, HANDLE_KEYWORD, DEFAULT_MAX_HANDLES, handleSchema, isHandleRef, handleScopeOf, closeValue } from "./procedures/handles.js";
 export type { HandleRef, HandleInfo, HandleOpenOptions, HandleScopeOptions, HandleCloseFailure, HandleEndReport } from "./procedures/handles.js";
 export { handleModule, handleListProcedure, handleCloseProcedure } from "./procedures/handle-procedures.js";
@@ -575,7 +575,7 @@ export type {
 // The policy of a host (roadmap 2.3): one builder for the MCP server, the server CLI and mark
 export { hostPolicy, procedureServerOptions, exposePatterns, surfaceRule } from "./server/host-policy.js";
 export type { HostPolicy, HostPolicyOptions, ToolSurface } from "./server/host-policy.js";
-// The rules of one face (CLI-43, AG1-B): a narrowing and an expose rule for each call of the face
+// The rules of one face (CLI-43): a narrowing and an expose rule for each call of the face
 export { faceRules } from "./server/face-rules.js";
 export type { FaceRules, FaceRulesOptions } from "./server/face-rules.js";
 

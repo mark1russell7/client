@@ -1,5 +1,5 @@
 /**
- * The sub-programs of an exports manifest (d40-language-ops). A function parameter of a package,
+ * The sub-programs of an exports manifest. A function parameter of a package,
  * for example the statistic of a bootstrap, gets one call of a pure procedure as data:
  *
  * ```json

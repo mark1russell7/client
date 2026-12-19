@@ -1,5 +1,5 @@
 /**
- * The running peers of `MCP_PEERS` (d40-tool-surface, step 2).
+ * The running peers of `MCP_PEERS`.
  *
  * A peer with a state, for example a daemon, keeps its procedures in its own process. The host does
  * not load a second copy of them. It reads the manifest of each peer with `peerModule` of

@@ -68,7 +68,7 @@ function samples(): Record<string, unknown> {
     "sqlite.query": { dbPath: db, sql: "SELECT 1 AS one" },
     "sqlite.tables": { dbPath: db },
     "sqlite.schema": { dbPath: db, table: "t" },
-    // The generated procedures (d40-handles): a call without a handle scope fails, so no file opens
+    // The generated procedures: a call without a handle scope fails, so no file opens
     "sqlite.openDatabase": { path: ":memory:" },
     "sqlite.userVersion": { db: { handle: "h_0" } },
     "sqlite.schemaVersion": { db: { handle: "h_0" } },

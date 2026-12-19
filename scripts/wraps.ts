@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The wraps of the homes (direction 40). A wrap package has the procedures of one home: a general
+ * The wraps of the homes. A wrap package has the procedures of one home: a general
  * package of the map of homes, from npm. Its file `wrap.json` names the home, the entry, the
  * namespace, the manifest file and the overlay.
  *

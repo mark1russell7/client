@@ -173,7 +173,7 @@ const client = new Client({ transport: local.transport });
 
 ### A read-only face for a browser
 
-`httpFace()` and `wsFace()` take two optional options for the calls of the face (AG1-B). With them, a host serves a second face pair next to its full faces. The server enforces the rules of each face, so a page cannot go around them.
+`httpFace()` and `wsFace()` take two optional options for the calls of the face. With them, a host serves a second face pair next to its full faces. The server enforces the rules of each face, so a page cannot go around them.
 
 ```typescript
 import { createProcedureHost, httpFace, wsFace, LOCAL_LISTENER_KNOBS } from "@procedures/peer";

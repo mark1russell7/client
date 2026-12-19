@@ -156,7 +156,7 @@ export interface InvokeOptions {
    * gives it. The nested calls get the same function.
    */
   elicit?: Elicit | undefined;
-  /** The handle scope of the owner of the call (`ctx.handles`, d40-handles). The nested calls get the same scope. */
+  /** The handle scope of the owner of the call (`ctx.handles`). The nested calls get the same scope. */
   handles?: HandleScope | undefined;
   /**
    * The function that tells the caller the progress of the call (`ctx.progress`). Only the call

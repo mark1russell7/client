@@ -1,5 +1,5 @@
 /**
- * The generated procedures of `@mark1russell7/sqlite` (d40-handles). `sqlite.openDatabase` opens a
+ * The generated procedures of `@mark1russell7/sqlite`. `sqlite.openDatabase` opens a
  * database as a handle in the scope of the caller, and the other procedures take the handle. The
  * tests use temporary folders.
  */

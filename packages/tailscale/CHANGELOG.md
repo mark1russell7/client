@@ -964,7 +964,7 @@
 
 ### Patch Changes
 
-- 497e32f: New configuration paths for the five breaks of the second code audit (roadmap O55, decision D35). Each old input keeps working, with a deprecation notice.
+- 497e32f: New configuration paths for the five breaks of the second code audit (roadmap O55). Each old input keeps working, with a deprecation notice.
   
   PATCH: new options and exports, and deprecation notices. No input that works today gets an error. Each notice is a `DeprecationWarning` of Node, one time in each process, and it names the new path.
   

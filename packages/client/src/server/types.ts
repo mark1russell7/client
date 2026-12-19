@@ -42,7 +42,7 @@ export interface ServerRequest<TReq = unknown> {
   elicit?: Elicit | undefined;
 
   /**
-   * The handle scope of the owner of the request (d40-handles): the face gives one scope to each
+   * The handle scope of the owner of the request: the face gives one scope to each
    * MCP session or connection, and ends it at the end of its owner. The server gives it to `ctx.handles`.
    */
   handles?: HandleScope | undefined;
@@ -85,7 +85,7 @@ export interface ServerRequest<TReq = unknown> {
   narrowing?: CapabilityRequest | undefined;
 
   /**
-   * The expose rule of the face that took the request (AG1-B), for example a read-only face of a
+   * The expose rule of the face that took the request, for example a read-only face of a
    * browser. The face sets it, not the caller: it is a function, so JSON cannot carry it.
    * `ProcedureServer` meets it with its own expose rule, for the call and for each nested call.
    * Thus it can only narrow. A path outside it gets `NOT_FOUND`, as a path outside the rule of the server.

@@ -1,5 +1,5 @@
 /**
- * The handle scope of each WebSocket connection (d40-handles): a connection keeps its own objects
+ * The handle scope of each WebSocket connection: a connection keeps its own objects
  * with a state, another connection cannot use them, and the close of the connection or the stop of
  * the server closes them.
  */
@@ -99,7 +99,7 @@ async function start(opened: Tally[], handles?: HandleScopeOptions) {
 const call = <T>(client: Client, path: string[], payload: unknown): Promise<T> => client.call(pathToMethod(path), payload) as Promise<T>;
 const failure = (promise: Promise<unknown>): Promise<unknown> => promise.then(() => undefined, (error: unknown) => error);
 
-describe("the handle scope of each WebSocket connection (d40-handles)", () => {
+describe("the handle scope of each WebSocket connection", () => {
   it("resolves a handle on its connection, and keeps the handles of two connections apart", async () => {
     const opened: Tally[] = [];
     const { connect } = await start(opened);

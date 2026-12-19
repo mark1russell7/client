@@ -1,5 +1,5 @@
 /**
- * The procedures of the saved programs of a tenant (AG1-B): `programs.save`, `get`, `list` and
+ * The procedures of the saved programs of a tenant: `programs.save`, `get`, `list` and
  * `remove` over a store of each partition. The tests pin the isolation of two tenants, the refusal
  * of a resolver, the versions, the effects, and the read-only capability: get and list work, save
  * and remove are refused, and a saved program that writes is refused when it runs.

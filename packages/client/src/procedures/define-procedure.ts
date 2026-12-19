@@ -628,7 +628,7 @@ const SearchOutputSchema = z.looseObject({
 }) as z.ZodType<ProcedureSearchOutput>;
 
 /**
- * Search the procedures of the caller's registry by words (direction 40, the tool surface). The
+ * Search the procedures of the caller's registry by words (the tool surface). The
  * search reads the key, the tags and the description of each procedure that the host exposes and
  * that can run. A session finds a procedure with it, reads its schemas with `procedure.get`, and
  * calls it.

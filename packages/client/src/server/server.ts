@@ -381,7 +381,7 @@ export class Server {
   /**
    * Find handler for a method. A subclass can add handlers that it finds at request time
    * (`ProcedureServer` looks up its registry). The request is absent for a lookup outside a call.
-   * `ProcedureServer` reads the expose rule of its face from it (AG1-B).
+   * `ProcedureServer` reads the expose rule of its face from it.
    */
   protected findHandler(method: Method, _request?: ServerRequest<unknown>): ServerHandler | null {
     for (const entry of this.handlers) {

@@ -390,7 +390,7 @@ for (const summary of summaries) {
 }
 writeByPackage("summaries", summariesByPackage);
 // Each page loads site.js, and only the pages that show procedures or packages load the catalog.
-// The catalog grows with each library that becomes procedures (direction 40). site.js has the
+// The catalog grows with each library that becomes procedures. site.js has the
 // facts of the build, the counts and the examples of the home page (src/data/site.ts).
 const cliExample = summaries.find((procedure) => procedure.key === "git.status" && procedure.cli) ?? summaries.find((procedure) => procedure.cli);
 write("site", {

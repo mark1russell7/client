@@ -1,5 +1,5 @@
 /**
- * The quality gate of the tool search (direction 40). The golden queries of search.golden.json
+ * The quality gate of the tool search. The golden queries of search.golden.json
  * are tasks in the words of a model. The test ranks each query over the tools of the dev-tools
  * server, as `search_tools` ranks them, and it holds three measures:
  * - hit1: the number of queries whose first hit is an expected tool;

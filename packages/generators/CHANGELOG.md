@@ -15,7 +15,7 @@
   
   - New procedures: `productRows`, `matrixRows`, `breaksRule` and `coveringSubset` give the rows of a test design, with the forbidden combinations of the library. `logGamma`, `logBeta` and `betaShares` give the functions of a beta law. `oneAtATimePoints` gives the points of a one-at-a-time design.
   - `coveringRows` and `tupleCoverage` take the new option `forbid`.
-  - The input of `generators.sha256Hex` is `{ "value": "abc" }`. Before, it was `{ "text": "abc" }`, because the library renamed the parameter. The procedure takes a text. A `Uint8Array` has no JSON form yet (item d40-bytes-codec).
+  - The input of `generators.sha256Hex` is `{ "value": "abc" }`. Before, it was `{ "text": "abc" }`, because the library renamed the parameter. The procedure takes a text. A `Uint8Array` has no JSON form yet.
   - `createSha256` has no procedure. It gives an object with the methods `update` and `digest`.
   
   The generator of `@procedures/compiler` has a new rule. A parameter of a union type with some members that are not JSON takes the members that are JSON. An example is the string of `string | Uint8Array`. The procedure then takes a part of the inputs of the function, so each input is correct. The description of the parameter names the other members.
@@ -482,7 +482,7 @@
   - The new program `latin-hypercube-from-a-label` of `wraps.programs.json` uses a constructed input.
   
   PATCH: before 1.0.0, a backward-compatible feature and a fix raise PATCH. The new overlay field is optional, and the old manifests load without a change.
-- 9efdd12: The new package `@procedures/generators` gives the functions of `@mark1russell7/rigor-generators` as procedures: seeds, hashes, canonical JSON, draws and designs. It is the second wrap package of direction 40.
+- 9efdd12: The new package `@procedures/generators` gives the functions of `@mark1russell7/rigor-generators` as procedures: seeds, hashes, canonical JSON, draws and designs. It is the second wrap package.
   
   - The package has 17 procedures in the namespace `generators`, for 17 of the 31 functions of `@mark1russell7/rigor-generators` 0.2.0. Each procedure has no effects. The README gives the reason for each of the other 14 functions.
   - The generator of `@procedures/compiler` puts a named union into `$defs` one time. Before, a recursive union, for example `DistributionSpec` of `rigor-generators`, overflowed the stack. For an output with an `undefined` member, the schema is the definition or `null`.

@@ -589,7 +589,7 @@ export interface StorageChangeSource {
   form: StoredForm;
   /** The partition of the storage, or undefined for the storage of the whole collection. */
   partition: string | undefined;
-  /** This method adopts a raw write (D39): see `RawStorageWrite`. */
+  /** This method adopts a raw write: see `RawStorageWrite`. */
   adopt(raw: RawStorageWrite): Promise<RawAdoption>;
   /**
    * This method adopts several raw writes: the writes of each partition take one block of numbers.
@@ -612,7 +612,7 @@ export interface StorageChangeSource {
 }
 
 /**
- * A raw write of the collection (D39): a change event of a document that the storage did not write.
+ * A raw write of the collection: a change event of a document that the storage did not write.
  * The storage adopts it: one conditional write gives the document a new `_seq` through the path of
  * each write (the transaction, or the watermark and the late move), so `changes(since)` has it.
  *
@@ -1204,7 +1204,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
   /**
    * This method takes numbers and writes with them. On a replica set, the two are one
    * transaction. Else the numbers stay pending until the write ends, and a late write moves its
-   * documents to new numbers. With `own` false (an adoption of a raw write, D39), a watcher of this
+   * documents to new numbers. With `own` false (an adoption of a raw write), a watcher of this
    * process does not take the numbers as its own.
    */
   private async withNumbers<R>(
@@ -1841,7 +1841,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
   }
 
   // ===========================================================================
-  // The raw writes (D39, roadmap CLI-77)
+  // The raw writes (roadmap CLI-77)
   // ===========================================================================
 
   /**

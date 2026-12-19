@@ -19,7 +19,7 @@
  * - `geo.addressPoint` reads the Census Geocoder for scripts. `geo.geocode` already gives the point of an address to a tool call.
  * - `mail.headers` reads a private mailbox.
  * - The other generated procedures of `geo` (`geoManifest`). Each one is pure, but each tool costs
- *   approximately 386 tokens in the tool list of each session. The tool search of the direction 40 decides them.
+ *   approximately 386 tokens in the tool list of each session. The tool search decides them.
  * - `notify.send` (not in the bundle) posts to any topic of a public server.
  * - `restic.run` and `tailscale.run` (not in the bundle) run destructive commands.
  *

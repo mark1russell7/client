@@ -1,6 +1,6 @@
 // Two rules of the architecture that the type checker cannot see (roadmap CLI-84).
 //
-// Rule "path" (invariant I3, decision D36): a segment of a procedure path can have a "." or a "%".
+// Rule "path" (invariant I3): a segment of a procedure path can have a "." or a "%".
 // Only the codec of @procedures/client keeps such a segment as one segment: `encodeSegment`,
 // `decodeSegment`, `segmentsToTopic`, `topicToSegments`, `pathToMethod`, `methodToPath`,
 // `pathToKey`, `keyToPath`, `collectionChangeTopic` and `collectionTopicPartition`. Outside the
@@ -11,7 +11,7 @@
 // - the topic prefix "collections." as a text, a template literal or a `+` that makes a text with
 //   "collections." and a value, and a regular expression with `collections\.`.
 //
-// Rule "write" (invariant I5, decision D39): each write to a storage collection goes through
+// Rule "write" (invariant I5): each write to a storage collection goes through
 // `MongoDocumentStorage`. The rule finds each call of a write method of the MongoDB driver
 // (`insertOne`, `updateMany`, `bulkWrite`, `findOneAndUpdate` and the others of WRITE_METHODS)
 // outside the files of WRITE_FILES.
@@ -35,7 +35,7 @@ import { fileURLToPath } from "node:url";
 import { parse, type ParserPlugin } from "@babel/parser";
 import { root } from "./lib/workspace.ts";
 
-/** The files of the codec (D36): the rule "path" does not examine them. */
+/** The files of the codec: the rule "path" does not examine them. */
 export const CODEC_FILES: ReadonlySet<string> = new Set([
   "packages/client/src/procedures/segments.ts",
   "packages/client/src/server/method.ts",
@@ -70,15 +70,15 @@ export const WRITE_METHODS: ReadonlySet<string> = new Set([
   "findOneAndDelete",
 ]);
 
-/** The files that can write a collection with the driver (D39). Each entry has its reason. */
+/** The files that can write a collection with the driver. Each entry has its reason. */
 export const WRITE_FILES: Readonly<Record<string, string>> = {
-  "packages/client-mongo/src/storage/document-storage.ts": "The storage itself: the write path of `MongoDocumentStorage`, its counters and the adoption of a raw write (D39).",
+  "packages/client-mongo/src/storage/document-storage.ts": "The storage itself: the write path of `MongoDocumentStorage`, its counters and the adoption of a raw write.",
   "packages/client-mongo/src/storage/materializer.ts": "The materializer of the views: it writes as the storage does when the target has the storage form (CLI-81), and it writes its own state documents.",
   "packages/client-mongo/src/storage/mongo-storage.ts": "`MongoStorage`, the simple `CollectionStorage` of `{ _id, data }` documents: it has no `_seq` and no change log.",
-  "packages/client-mongo/src/procedures/documents.bulk.ts": "The procedure `mongo.documents.bulk`: a raw write that the caller asks for. The watcher adopts it on a storage collection (D39).",
-  "packages/client-mongo/src/procedures/documents.delete.ts": "The procedure `mongo.documents.delete`: a raw write that the caller asks for. The watcher adopts it on a storage collection (D39).",
-  "packages/client-mongo/src/procedures/documents.insert.ts": "The procedure `mongo.documents.insert`: a raw write that the caller asks for. The watcher adopts it on a storage collection (D39).",
-  "packages/client-mongo/src/procedures/documents.update.ts": "The procedure `mongo.documents.update`: a raw write that the caller asks for. The watcher adopts it on a storage collection (D39).",
+  "packages/client-mongo/src/procedures/documents.bulk.ts": "The procedure `mongo.documents.bulk`: a raw write that the caller asks for. The watcher adopts it on a storage collection.",
+  "packages/client-mongo/src/procedures/documents.delete.ts": "The procedure `mongo.documents.delete`: a raw write that the caller asks for. The watcher adopts it on a storage collection.",
+  "packages/client-mongo/src/procedures/documents.insert.ts": "The procedure `mongo.documents.insert`: a raw write that the caller asks for. The watcher adopts it on a storage collection.",
+  "packages/client-mongo/src/procedures/documents.update.ts": "The procedure `mongo.documents.update`: a raw write that the caller asks for. The watcher adopts it on a storage collection.",
   "packages/signaldb/src/storage.ts": "A collection of SignalDB in the memory of the page, not a MongoDB collection.",
 };
 

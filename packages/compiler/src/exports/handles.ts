@@ -1,5 +1,5 @@
 /**
- * The handles of an exports manifest (d40-handles). An instance of a class is not JSON. The
+ * The handles of an exports manifest. An instance of a class is not JSON. The
  * generator gives the schema of a handle to a parameter or an output with such a type. The loader
  * keeps the object of an output in the handle scope of the caller. It gets the object of an input
  * from the same scope.
