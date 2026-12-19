@@ -57,6 +57,7 @@ export declare function parseLeadingGlobals(argv: readonly string[]): {
     globals: Globals;
     rest: string[];
     errors: string[];
+    problems: ParseProblem[];
 };
 
 ### dist/cli.d.ts#CliContext
