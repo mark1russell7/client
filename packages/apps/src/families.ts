@@ -65,6 +65,8 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.catalog.change",
       "datastore.catalog.fromSchemas",
       "datastore.catalog.toSchemas",
+      "datastore.file.list",
+      "datastore.file.read",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete"],
     manage: ["datastore.tableMake", "datastore.change"],

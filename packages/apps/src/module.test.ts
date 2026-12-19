@@ -108,6 +108,8 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.catalog.change",
         "datastore.catalog.fromSchemas",
         "datastore.catalog.toSchemas",
+        "datastore.file.list",
+        "datastore.file.read",
       ],
     });
     expect(await call<AppsRightsOfCallOutput>("rightsOfCall", { ...input, needs: APP.needs })).toEqual({ rights: [], procedures: [] });
