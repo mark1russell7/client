@@ -148,6 +148,7 @@ The server finds the method and the payload of a request with its addressing (CL
 - A stream with NDJSON: the status 200, `Content-Type: application/x-ndjson` and `Cache-Control: no-cache`. Each line is one JSON object or a keep-alive line (refer to "The lines of an NDJSON stream").
 - An error: the HTTP status of its code (refer to "Error codes"), and the body `{"error": message, "code": code, "retryable": boolean}`. The body can also have `reason` and `retryAfterMs`. An error with a wait has the header `Retry-After` in seconds.
 - A stream that can run without an end, for a client without NDJSON: the status 406 and the code `NOT_ACCEPTABLE`.
+- A JSON body of 1 KiB or more goes compressed when the `Accept-Encoding` header of the request accepts `br` or `gzip`. The response then has `Content-Encoding`, the compressed length in `Content-Length`, and `Vary: Accept-Encoding`. The largest q value wins, and `br` wins a tie. A coding with `q=0` is refused. An NDJSON stream goes without compression, because each line must arrive at once. The option `compression` of `procedureHandler` changes these rules, and `false` turns them off.
 
 ### The lines of an NDJSON stream
 

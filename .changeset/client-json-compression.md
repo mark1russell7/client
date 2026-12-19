@@ -1,0 +1,5 @@
+---
+"@procedures/client": patch
+---
+
+`procedureHandler` of `@procedures/client/node` compresses its JSON answers. A JSON body of 1 KiB or more goes with `br` (quality 4) or `gzip` (level 6) when the `Accept-Encoding` header of the request accepts one of them. The largest q value wins, `br` wins a tie, and a coding with `q=0` is refused. The answer has `Content-Encoding`, the compressed length in `Content-Length` and `Vary: Accept-Encoding`. The compression runs on the thread pool of libuv, so a large body does not stop the event loop. An NDJSON stream goes without compression. The new option `compression` changes `minBytes`, `codings`, `brotliQuality` and `gzipLevel`, and `compression: false` turns the compression off. The new function `contentCodingOf(header)` gives the coding that a header accepts. The Express shim `HttpServerTransport` keeps the JSON answer of Express. The `httpFace()` of `@procedures/peer` takes the same option. A patch, as the rule for 0.x gives for a new feature.
