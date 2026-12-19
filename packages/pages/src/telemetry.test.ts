@@ -46,6 +46,16 @@ const SAMPLES: Readonly<Record<string, unknown>> = {
   "components.rank": { rows: { rows: [{ name: SECRET }] }, words: ["table", SECRET] },
   "components.validate": { id: "chart.time-series", props: { title: SECRET }, rows: { points: [{ time: "2026-12-01", value: 1 }, { time: "2026-12-02", value: 2 }] } },
   "components.draw": { id: "table", props: { columns: [SECRET] }, binding: { source: { kind: "memory", name: "items" }, shape: "table", map: { rows: { fields: {} } } } },
+  "charts.check": {
+    chart: {
+      format: "chart/1",
+      title: SECRET,
+      bind: { source: { kind: "memory", name: SECRET, args: { item: SECRET } }, shape: "time-series", map: { points: { fields: { time: SECRET, value: "value" } } } },
+      view: { viewer: "chart.time-series", options: { title: SECRET } },
+      limits: [{ value: 1, label: SECRET }],
+    },
+  },
+  "charts.propose": { source: { kind: "memory", name: SECRET, args: { item: SECRET } }, fields: [{ name: SECRET, kind: "time" }, { name: "value", kind: "number" }] },
   "pages.read": { id: "garden" },
   "pages.change": { id: "garden", base: 1, changes: [{ op: "title.set", title: `${SECRET} 2` }], propose: { note: SECRET } },
   "pages.draw": { id: "garden" },
@@ -102,7 +112,7 @@ const keyOf = (attributes: Record<string, unknown>): string => JSON.stringify(at
 describe("the telemetry of the procedures", () => {
   it("gives a span and a duration point for each procedure", async () => {
     const keys = createPagesProcedures(options).map((procedure) => pathToKey(procedure.path));
-    expect(keys).toHaveLength(8);
+    expect(keys).toHaveLength(10);
     for (const key of keys) {
       expect(SAMPLES[key], `a sample input of ${key}`).toBeDefined();
       await call(key, SAMPLES[key]);
@@ -143,6 +153,17 @@ describe("the telemetry of the procedures", () => {
     expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
     const counts = await durationCounts();
     expect(counts.get(keyOf({ [PAGES_ATTRIBUTES.method]: "components.draw", [PAGES_ATTRIBUTES.outcome]: "problems" }))).toBe(1);
+  });
+
+  it("gives the outcome problems for a bad chart, with no field of the chart", async () => {
+    await call("charts.check", { chart: { format: "chart/1", title: "Cost", [SECRET]: 1 } });
+    const [span] = await pageSpans();
+    expect(span?.name).toBe("charts.check");
+    expect(span?.attributes[PAGES_ATTRIBUTES.outcome]).toBe("problems");
+    expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
+    expect(JSON.stringify(span?.attributes)).not.toContain(SECRET);
+    const counts = await durationCounts();
+    expect(counts.get(keyOf({ [PAGES_ATTRIBUTES.method]: "charts.check", [PAGES_ATTRIBUTES.outcome]: "problems" }))).toBe(1);
   });
 
   it("gives the status ERROR, error.type and a log record with the trace link for a failure", async () => {

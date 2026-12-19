@@ -2260,7 +2260,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "stopOrder",
       "reason": "overlay",
-      "detail": "Its output can hold Infinity in the field slack of a visit, and JSON has no form for a number that is not finite. Item d40-number-codec gives such a number a JSON form."
+      "detail": "Its output can hold Infinity in the field slack of a visit, and JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form."
     }
   ],
   "others": {

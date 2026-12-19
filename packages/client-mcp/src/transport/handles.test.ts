@@ -1,5 +1,5 @@
 /**
- * The handle scope of each MCP session (d40-handles): a session keeps its own objects with a state,
+ * The handle scope of each MCP session: a session keeps its own objects with a state,
  * and the end of the session or the stop of the transport closes them.
  */
 
@@ -95,7 +95,7 @@ async function until(condition: () => boolean, timeoutMs = 5_000): Promise<void>
   }
 }
 
-describe("the handle scope of each MCP session (d40-handles)", () => {
+describe("the handle scope of each MCP session", () => {
   it("keeps the handles of two sessions apart", async () => {
     const opened: Database[] = [];
     const { url } = await start(opened);

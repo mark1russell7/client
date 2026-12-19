@@ -1,5 +1,5 @@
 /**
- * The module of a running peer over HTTP (d40-tool-surface, step 2). Each peer of the test is a
+ * The module of a running peer over HTTP. Each peer of the test is a
  * procedures server with a token on a free port of `127.0.0.1`. A local server serves the stubs of
  * `peerModule`, and each call goes to the peer.
  */

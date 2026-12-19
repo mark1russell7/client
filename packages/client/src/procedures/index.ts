@@ -62,7 +62,7 @@ export { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects, INFERRED_EFFECTS_META
 // One manifest type (roadmap R17)
 export { MANIFEST_FORMAT, describeProcedure as describeProcedureEntry, describeRegistry, exposedProcedures, hashOf } from "./manifest.js";
 export type { ProcedureEntry, ProcedureManifest, CliDescription, DescribeOptions, DescribeRegistryOptions } from "./manifest.js";
-// The procedures of a running peer, forwarded (d40-tool-surface)
+// The procedures of a running peer, forwarded
 export { HOST_NAMESPACES, forwardedModule } from "./forward.js";
 export type { ForwardCall, ForwardOptions } from "./forward.js";
 // Idempotency of calls (roadmap R1)
@@ -108,7 +108,7 @@ export type {
   ConfirmationResult,
 } from "./elicit.js";
 export type { ProgressUpdate, ReportProgress } from "./progress.js";
-// The objects with a state of a caller: handles with an owner and an end (d40-handles)
+// The objects with a state of a caller: handles with an owner and an end
 export { HandleScope, HandleError, HANDLE_KEYWORD, DEFAULT_MAX_HANDLES, handleSchema, isHandleRef, handleScopeOf, closeValue } from "./handles.js";
 export type { HandleRef, HandleInfo, HandleOpenOptions, HandleScopeOptions, HandleCloseFailure, HandleEndReport } from "./handles.js";
 export { handleModule, handleListProcedure, handleCloseProcedure } from "./handle-procedures.js";

@@ -1,5 +1,5 @@
 /**
- * The rules of one face (CLI-43, AG1-B): `faceRules()`, and the expose rule of a request
+ * The rules of one face (CLI-43): `faceRules()`, and the expose rule of a request
  * (`ServerRequest.expose`) in `ProcedureServer`.
  *
  * - `apply()` adds the narrowing as one more source of the narrowing key, and meets the expose rule
@@ -76,7 +76,7 @@ describe("faceRules", () => {
   });
 });
 
-describe("the expose rule of a request in ProcedureServer (AG1-B)", () => {
+describe("the expose rule of a request in ProcedureServer", () => {
   function makeServer(): { server: ProcedureServer; ran: string[] } {
     const ran: string[] = [];
     const registry = new ProcedureRegistry();

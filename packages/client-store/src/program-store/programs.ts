@@ -1,5 +1,5 @@
 /**
- * The procedures of the saved programs of a tenant (AG1-B): `programs.save`, `get`, `list` and
+ * The procedures of the saved programs of a tenant: `programs.save`, `get`, `list` and
  * `remove`.
  *
  * One program store has two scopes:

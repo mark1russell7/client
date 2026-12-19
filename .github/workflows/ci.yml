@@ -180,7 +180,7 @@ jobs:
         run: |
           node --test scripts/check-identity-peers.test.ts
           node scripts/check-identity-peers.ts
-      # Each wrap package (direction 40) has the manifest that the generator gives now from the
+      # Each wrap package has the manifest that the generator gives now from the
       # types of its home, so each public function of the home has a procedure or an exemption.
       # The count of the functions with a procedure does not fall below the ratchet in
       # wraps.coverage.json. Each function with no procedure names an item in wraps.unwrapped.json.

@@ -582,7 +582,7 @@
 
 ### Patch Changes
 
-- 500a6cf: The MCP server shows nine more tools (d40-handles). `handle.list` and `handle.close` are tools, and seven generated procedures of `@procedures/sqlite` are tools: `sqlite.openDatabase`, `sqlite.userVersion`, `sqlite.schemaVersion`, `sqlite.tableColumns`, `sqlite.addMissingColumns`, `sqlite.checkIntegrity` and `sqlite.checkpoint`. `sqlite.openDatabase` gives a handle, and the other six take it. Each MCP session has its own handles, and the end of the session closes them. `sqlite.clearDatabase` and `sqlite.snapshot` are not tools, because they destroy data.
+- 500a6cf: The MCP server shows nine more tools. `handle.list` and `handle.close` are tools, and seven generated procedures of `@procedures/sqlite` are tools: `sqlite.openDatabase`, `sqlite.userVersion`, `sqlite.schemaVersion`, `sqlite.tableColumns`, `sqlite.addMissingColumns`, `sqlite.checkIntegrity` and `sqlite.checkpoint`. `sqlite.openDatabase` gives a handle, and the other six take it. Each MCP session has its own handles, and the end of the session closes them. `sqlite.clearDatabase` and `sqlite.snapshot` are not tools, because they destroy data.
   
   Each output field of `handle.list` and `handle.close` has a description, and the `handle` field of each handle has a description. The MCP structured output of these tools then describes each field.
   
@@ -641,7 +641,7 @@
 
 ### Patch Changes
 
-- 3761ba1: A bundle or a module file can export `mcpInstructions`: a text for the model, for example the tool to read first (d40-tool-surface). `mergeInstructions` of `@procedures/mcp-server` joins the texts of some bundles. The dev-tools server gives the joined instructions of its bundles and module files to the client at the start of each session. A module file of the tools of another repository thus keeps the instructions of its own server.
+- 3761ba1: A bundle or a module file can export `mcpInstructions`: a text for the model, for example the tool to read first. `mergeInstructions` of `@procedures/mcp-server` joins the texts of some bundles. The dev-tools server gives the joined instructions of its bundles and module files to the client at the start of each session. A module file of the tools of another repository thus keeps the instructions of its own server.
 - Updated dependencies [3761ba1]
   - @procedures/mcp-server@0.66.0
   - @procedures/bundle-mcp@0.66.0
@@ -726,7 +726,7 @@
   - The golden set of the dev tools has 20 new held-out queries, written before the first run of the synonyms. On the 48 old queries, hit5 goes from 43 to 48 and hit1 from 39 to 43. On the 20 held-out queries, hit5 goes from 16 to 19 and hit1 from 7 to 15.
   
   PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The API does not change: `searchDocuments` keeps its signature and only ranks better.
-- 365aad4: The tool search (direction 40, the tool surface). A server with thousands of tools now gives the model three tools in place of each tool.
+- 365aad4: The tool search (the tool surface). A server with thousands of tools now gives the model three tools in place of each tool.
   
   - `@procedures/client`: the new core procedure `procedure.search` finds the procedures by words. It searches only the procedures that the host exposes. The ranking is BM25 over the key, the tags and the description. The functions `searchDocuments` and `searchWords` give the same ranking to each catalog of tools.
   - `@procedures/mcp-server`: the new option `listing: "search"` of the transport and of `createMcpHost()` lists three tools: `search_tools`, `describe_tool` and `call_tool`. The expose rule and the call policy do not change. The default `"each"` keeps the list of each tool.
@@ -1411,7 +1411,7 @@
 
 - 2572f41: The MCP face stays on its listener through the drain (roadmap CLI-74).
   
-  PATCH: a fix with no API change (D34).
+  PATCH: a fix with no API change.
   
   - Before, the mount of the MCP face stopped at the stage `stop intake`. On the listener of a procedures host, the listener closed, and each request got its plain 503. Thus the answer of an elicitation and a cancel did not reach a call in progress.
   - Now the handler of `mcpFace()` and `McpHost.handleHttp` have `until: "close transports"`, as a `RequestHandler` of `@mark1russell7/service/http`. The procedures host gives the `until` of the handler of each face to its mount.
@@ -1422,7 +1422,7 @@
   - Note on the stop time: the cap of the drain does not change, and a stream of the face does not hold the drain past its deadline. A listener with the MCP face now answers a new connection with 503 until the stage `close transports`, and does not refuse it. The test `mcp-stop.test.ts` of `@procedures/peer` measures each stop on the fake clock.
 - 21dc858: Fixes for the security findings of the second code audit (roadmap O55).
   
-  PATCH: bug fixes and additive options. Each fix refuses only an input that the documentation does not give. A caller that uses the documented behavior sees no change. A request to a loopback, private or link-local host still works, with a deprecation notice. Version 0.29.0 refuses it (decision D35).
+  PATCH: bug fixes and additive options. Each fix refuses only an input that the documentation does not give. A caller that uses the documented behavior sees no change. A request to a loopback, private or link-local host still works, with a deprecation notice. Version 0.29.0 refuses it.
   
   - `procedure.delete` and `procedure.define` of `@procedures/client` obey the expose rule of the host, as `procedure.get` does (R17). `procedure.delete` does not find a hidden procedure, and `procedure.define` refuses to replace one with `NOT_EXPOSED`. A new procedure at a free path stays possible, as before. Before, a caller could remove or replace a hidden procedure that the host defined.
   - The task store of `@procedures/mcp-server` keeps a task without a session (stdio, an SDK transport) apart from the HTTP sessions, both ways. Before, each HTTP session could list, read and cancel such a task.

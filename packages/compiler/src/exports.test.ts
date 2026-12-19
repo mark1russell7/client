@@ -211,7 +211,7 @@ describe("generateExportsManifest", () => {
     await expect(client.exec(["fixture", "rolls"], { count: 1, die: { seed: 7, faces: {} } })).rejects.toThrow();
   });
 
-  it("takes the inputs of the two calls of a function that gives a function (d40-unwrapped-kind-function-output)", async () => {
+  it("takes the inputs of the two calls of a function that gives a function", async () => {
     const adder = manifest.procedures.find((procedure) => procedure.name === "adder")!;
     expect(adder).toMatchObject({ params: ["base"], secondCall: ["step"], input: { required: ["base", "step"] }, output: { type: "number" } });
     expect(adder.description).toBe("An adder from a base: the procedure takes the inputs of the two calls. The procedure calls the function that it gives with the inputs step, and gives the result.");
@@ -233,7 +233,7 @@ describe("generateExportsManifest", () => {
     expect(detail("deeper")).toBe("the result of the function that it gives: (more: number) => number");
   });
 
-  it("reads the constraint of a type that a type parameter decides (d40-unwrapped-kind-generic-output)", async () => {
+  it("reads the constraint of a type that a type parameter decides", async () => {
     expect(manifest.procedures.find((procedure) => procedure.name === "rowsOf")!.output).toEqual({
       type: "array",
       items: { type: "object", properties: {}, additionalProperties: { type: "number" } },
@@ -720,7 +720,7 @@ describe("codecs", () => {
   });
 });
 
-describe("handles (d40-handles)", () => {
+describe("handles", () => {
   const COUNTER = "fixture#Counter";
   const procedureOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!;
   const run = async (functions: Readonly<Record<string, unknown>>, name: string, input: unknown, handles?: HandleScope): Promise<unknown> => {

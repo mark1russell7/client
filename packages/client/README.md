@@ -152,6 +152,9 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 - Each call that a `ProcedureServer` serves has `request.id` in its context. The value of a trusted caller stays, else the call gets a new random id.
 - The call also has `enduser.id`, from a trusted caller or from the principal of the request. The principal of the server token gives none.
 - The SDK of otel-ts copies the two keys to each span and log record of the call, and to no metric.
+- With an SDK, `tracingInterceptor` also records each call of a host in the histogram `rpc.server.call.duration`, in seconds. A nested call gives no point.
+- A point has only attributes of low cardinality: `rpc.system.name`, `rpc.method` and `rpc.status_code`. A failed call also has `error.type`.
+- The status of a point is `OK` or the error code. A code that is not a short name becomes `_OTHER`, so a text or an id makes no new series.
 - A nested call in the process keeps the two keys of its outer call. Its own span gives each call its place in the trace.
 - With no SDK, the client sends the W3C `traceparent` of its own ids, as before.
 

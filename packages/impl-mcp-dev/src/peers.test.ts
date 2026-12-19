@@ -1,5 +1,5 @@
 /**
- * The running peers of `MCP_PEERS` (d40-tool-surface, step 2). Each peer of the test is a
+ * The running peers of `MCP_PEERS`. Each peer of the test is a
  * procedures server with a token on a free port of `127.0.0.1`. It writes a discovery file of the
  * form of a daemon: `endpoint` and `token`. The host reads its manifest, and each call of a tool of
  * the peer goes to the peer.

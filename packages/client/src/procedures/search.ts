@@ -1,5 +1,5 @@
 /**
- * The search of a catalog of procedures or tools (direction 40, the tool surface). A server with
+ * The search of a catalog of procedures or tools (the tool surface). A server with
  * thousands of procedures cannot give each tool to the context of a session. The session searches
  * the catalog, reads the description of a hit, and calls it. This file holds the one ranking:
  * `procedure.search` and the search listing of the MCP server use it.

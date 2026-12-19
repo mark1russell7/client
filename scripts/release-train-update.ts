@@ -4,7 +4,7 @@
  * install of each update of the general packages. The train adds the changed files and the new files
  * of the script to the commit of the update.
  *
- * A wrap package has the procedures of one home (direction 40), so an update of a home can change
+ * A wrap package has the procedures of one home, so an update of a home can change
  * the manifest of its wrap. The script does these steps:
  *
  * 1. It builds `@procedures/compiler`, `@procedures/client` and their dependencies.

@@ -116,7 +116,7 @@ describe("the ratchet", () => {
 });
 
 describe("the list of the functions with no procedure", () => {
-  const kinds = { callback: { item: "d40-unwrapped-kind-callback", reason: "It needs a function." } };
+  const kinds = { callback: { item: "callback-inputs", reason: "It needs a function." } };
   const home = (exempt: readonly string[], key = "@scope/home"): HomeExempt => ({
     dir: "packages/home",
     key,
@@ -129,7 +129,7 @@ describe("the list of the functions with no procedure", () => {
   });
 
   it("passes when each function with no procedure has an entry with an item or a kind", () => {
-    const entries = { a: { item: "d40-wrap-a", reason: "An item wraps it." }, b: { kind: "callback", reason: "It needs fn." } };
+    const entries = { a: { item: "wrap-a", reason: "An item wraps it." }, b: { kind: "callback", reason: "It needs fn." } };
     expect(unwrappedProblems(list(entries), [home(["a", "b"])], true)).toEqual([]);
   });
 
@@ -141,7 +141,7 @@ describe("the list of the functions with no procedure", () => {
   });
 
   it("fails for a stale entry: the function has a procedure now, or the home does not export it", () => {
-    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." }, gone: { item: "d40-wrap-gone", reason: "An item wraps it." } }), [home(["a"])], true);
+    const problems = unwrappedProblems(list({ a: { kind: "callback", reason: "It needs fn." }, gone: { item: "wrap-gone", reason: "An item wraps it." } }), [home(["a"])], true);
     expect(problems.length).toBe(1);
     expect(problems[0]!).toMatch(/^wraps\.unwrapped\.json: the entry @scope\/home gone is stale/);
   });
@@ -150,10 +150,10 @@ describe("the list of the functions with no procedure", () => {
     const problems = unwrappedProblems(
       list({
         a: { reason: "No item." },
-        b: { item: "d40-wrap-b", reason: " " },
+        b: { item: "wrap-b", reason: " " },
         c: { item: "TODO", reason: "Not an item id." },
         d: { kind: "absent", reason: "An unknown kind." },
-        e: { item: "d40-wrap-e", kind: "callback", reason: "Two decisions." },
+        e: { item: "wrap-e", kind: "callback", reason: "Two decisions." },
       }),
       [home(["a", "b", "c", "d", "e"])],
       false,
@@ -169,8 +169,8 @@ describe("the list of the functions with no procedure", () => {
 
   it("checks the kinds and the homes only with all the wraps", () => {
     const bad = list(
-      { a: { item: "d40-wrap-a", reason: "An item wraps it." } },
-      { kinds: { ...kinds, unused: { item: "none", reason: "" } }, homes: { "@scope/home": { a: { item: "d40-wrap-a", reason: "It." } }, "@scope/gone": { x: { kind: "callback", reason: "It." } } } },
+      { a: { item: "wrap-a", reason: "An item wraps it." } },
+      { kinds: { ...kinds, unused: { item: "none", reason: "" } }, homes: { "@scope/home": { a: { item: "wrap-a", reason: "It." } }, "@scope/gone": { x: { kind: "callback", reason: "It." } } } },
     );
     expect(unwrappedProblems(bad, [home(["a"])], false)).toEqual([]);
     expect(unwrappedProblems(bad, [home(["a"])], true)).toEqual([
@@ -184,15 +184,15 @@ describe("the list of the functions with no procedure", () => {
 
   it("takes the item of an entry, or the item of its kind", () => {
     const value = list({});
-    expect(itemOf(value, { item: "d40-wrap-a", reason: "It." })).toBe("d40-wrap-a");
-    expect(itemOf(value, { kind: "callback", reason: "It." })).toBe("d40-unwrapped-kind-callback");
+    expect(itemOf(value, { item: "wrap-a", reason: "It." })).toBe("wrap-a");
+    expect(itemOf(value, { kind: "callback", reason: "It." })).toBe("callback-inputs");
     expect(itemOf(value, { kind: "absent", reason: "It." })).toBe(undefined);
   });
 
   it("removes the stale entries for generate, and adds no entry", () => {
     const value = list(
-      { a: { kind: "callback", reason: "It." }, gone: { item: "d40-wrap-gone", reason: "It." } },
-      { kinds: { ...kinds, unused: { item: "d40-unused", reason: "It." } } },
+      { a: { kind: "callback", reason: "It." }, gone: { item: "wrap-gone", reason: "It." } },
+      { kinds: { ...kinds, unused: { item: "unused-kind", reason: "It." } } },
     );
     const withGone: UnwrappedList = { ...value, homes: { ...value.homes, "@scope/gone": { x: { kind: "unused", reason: "It." } } } };
     const pruned = prunedUnwrapped(withGone, [home(["a", "b"])], true);

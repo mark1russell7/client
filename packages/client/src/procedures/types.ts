@@ -381,7 +381,7 @@ export interface ProcedureContext {
   elicit?: Elicit | undefined;
 
   /**
-   * The handle scope of the owner of the call (d40-handles): an MCP session, a connection, or a
+   * The handle scope of the owner of the call: an MCP session, a connection, or a
    * scope in the process. A procedure that opens an object with a state keeps it here and gives a
    * handle. `handleScopeOf(ctx)` gives the scope, or an error when the face keeps no handles. The
    * nested calls get the same scope.

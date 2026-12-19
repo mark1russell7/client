@@ -1,47 +1,47 @@
 {
   "kinds": {
     "callback": {
-      "item": "d40-unwrapped-kind-callback",
+      "item": "callback-inputs",
       "reason": "The function needs a function as an input. A call of a procedure cannot give a function with arguments."
     },
     "date": {
-      "item": "d40-unwrapped-kind-date",
+      "item": "date-codec",
       "reason": "The input holds a Date. The generator has no codec for a Date."
     },
     "error-value": {
-      "item": "d40-unwrapped-kind-error-value",
+      "item": "error-value-codec",
       "reason": "The input or the result holds an Error or an instance of an error class. JSON loses its class."
     },
     "hand-written": {
-      "item": "d40-unwrapped-kind-hand-written",
+      "item": "hand-written-procedures",
       "reason": "A hand-written procedure of the wrap package has the name of the function, and it covers the function."
     },
     "iterator-output": {
-      "item": "d40-unwrapped-kind-iterator-output",
+      "item": "iterator-outputs",
       "reason": "The function gives a lazy generator of steps. A procedure gives one result."
     },
     "non-finite-number": {
-      "item": "d40-number-codec",
+      "item": "non-finite-number-codec",
       "reason": "The result can hold Infinity, -Infinity or NaN. JSON has no form for a number that is not finite."
     },
     "object-input": {
-      "item": "d40-unwrapped-kind-object-input",
+      "item": "object-inputs",
       "reason": "The input is an object with methods, for example a connection or a clock. JSON cannot carry it."
     },
     "object-output": {
-      "item": "d40-unwrapped-kind-object-output",
+      "item": "object-outputs",
       "reason": "The result is an object with methods. JSON cannot carry its methods."
     },
     "other-entry": {
-      "item": "d40-unwrapped-kind-other-entry",
-      "reason": "Another entry of the same home exports the function, and the wrap of that entry covers it."
+      "item": "other-entry-functions",
+      "reason": "Another entry of the same home exports the function, and the wrap package of that entry covers it."
     },
     "overload": {
-      "item": "d40-unwrapped-kind-overload",
+      "item": "overload-signatures",
       "reason": "The function has two or more signatures. The generator makes one schema for each function."
     },
     "symbol-input": {
-      "item": "d40-unwrapped-kind-symbol-input",
+      "item": "symbol-inputs",
       "reason": "The input can hold a symbol. JSON has no form for a symbol."
     }
   },
@@ -470,7 +470,7 @@
         "reason": "Its option now is a Date."
       },
       "readTransaction": {
-        "item": "d40-optional-function-options",
+        "item": "optional-function-options",
         "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
       },
       "salvageEventLog": {
@@ -486,11 +486,11 @@
         "reason": "Its result holds the Error."
       },
       "syncedTransaction": {
-        "item": "d40-optional-function-options",
+        "item": "optional-function-options",
         "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
       },
       "transaction": {
-        "item": "d40-optional-function-options",
+        "item": "optional-function-options",
         "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
       },
       "wasmConnection": {
@@ -542,27 +542,27 @@
     },
     "@mark1russell7/text/vector": {
       "fuseRanks": {
-        "item": "d40-wave-libs-layout",
+        "item": "vector-entry-move",
         "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       },
       "unitVector": {
-        "item": "d40-wave-libs-layout",
+        "item": "vector-entry-move",
         "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       },
       "vectorIndex": {
-        "item": "d40-wave-libs-layout",
+        "item": "vector-entry-move",
         "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       },
       "vectorIndexBytes": {
-        "item": "d40-wave-libs-layout",
+        "item": "vector-entry-move",
         "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       },
       "vectorIndexOf": {
-        "item": "d40-wave-libs-layout",
+        "item": "vector-entry-move",
         "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       },
       "vectorRank": {
-        "item": "d40-wave-libs-layout",
+        "item": "vector-entry-move",
         "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       }
     }

@@ -1,5 +1,5 @@
 /**
- * The module of a running peer over HTTP (d40-tool-surface, step 2): `peerModule` reads the
+ * The module of a running peer over HTTP: `peerModule` reads the
  * manifest of the peer, and each stub of the module sends its call to the peer.
  *
  * A peer gets a new port or token when it starts again. Thus the address can be a function, for

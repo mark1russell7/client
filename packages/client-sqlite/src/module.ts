@@ -574,7 +574,7 @@ const sqliteProcedures: readonly AnyProcedure[] = [
 export { manifest as sqliteManifest };
 
 /**
- * The generated module of the functions of `@mark1russell7/sqlite` (d40-handles). The database of
+ * The generated module of the functions of `@mark1russell7/sqlite`. The database of
  * `sqlite.openDatabase` is a handle in the scope of the caller, and the other procedures take the
  * handle. The first call loads the package, as the other procedures do.
  */

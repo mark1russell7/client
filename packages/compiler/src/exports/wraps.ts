@@ -1,5 +1,5 @@
 /**
- * The wraps gate (direction 40), as pure functions. A wrap is a package with the procedures of a home:
+ * The wraps gate, as pure functions. A wrap is a package with the procedures of a home:
  * the manifest that the generator gives from the types of the home. The gate holds three rules:
  *
  * - The manifest file is the manifest that the generator gives from the current types. Thus each public function of the
@@ -111,7 +111,7 @@ export const UNWRAPPED_FILE = "wraps.unwrapped.json";
 /** The command of the bin of this package that writes the manifest and the list again. */
 export const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
 
-/** The form of an item id: lower-case words with hyphens, for example `d40-optional-function-options`. */
+/** The form of an item id: lower-case words with hyphens, for example `optional-function-options`. */
 export const ITEM_ID: RegExp = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
 
 /**

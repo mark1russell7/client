@@ -155,7 +155,7 @@ export interface McpHostOptions {
   toolFilter?: Omit<McpToolFilter, "include"> | undefined;
   /** The name of the tool of a procedure, for example `(path) => path.join("_")`. The default is `git.status`. */
   toolName?: ((path: readonly string[]) => string) | undefined;
-  /** How each face lists the tools: `"each"` (the default) or `"search"`, three search tools (direction 40). */
+  /** How each face lists the tools: `"each"` (the default) or `"search"`, three search tools. */
   listing?: McpToolListing | undefined;
   /** The limits of a stream that can continue without an end. */
   streamLimits?: { items?: number; time?: Duration } | undefined;

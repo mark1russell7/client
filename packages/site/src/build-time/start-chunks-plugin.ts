@@ -1,7 +1,7 @@
 /**
  * The check of the start chunks of the site. Each page loads the entry chunk and each chunk that
  * the entry chunk imports statically. The catalog of the procedures and the list of the packages
- * grow with each library that becomes procedures (direction 40). Thus they must not be in a
+ * grow with each library that becomes procedures. Thus they must not be in a
  * start chunk: only the pages that show procedures or packages load them.
  *
  * Before this check, the main bundle held the catalog: 585 procedures, and each wrap of a library

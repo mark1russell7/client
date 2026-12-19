@@ -16,7 +16,7 @@
  *   `updateDescription.updatedFields`, an insert or a replace with `_seq`. With the image before
  *   the change, a replace whose `_seq` is the `_seq` before is a raw write (a copy). Without the
  *   image, a replace with `_seq` counts as a write of the storage.
- * - A raw write (D39), with `rawWrites: "adopt"` (the default): the watcher publishes nothing for
+ * - A raw write, with `rawWrites: "adopt"` (the default): the watcher publishes nothing for
  *   its event. The storage adopts it: one conditional write through the path of each write gives
  *   the document a new `_seq` (and the storage fields and partition fields that a raw replace took
  *   away), so `changes(since)` has it. The event of the adoption is a write of the storage: its
@@ -153,7 +153,7 @@ export interface WatchStorageChangesOptions {
   ownWrites?: "skip" | "publish" | undefined;
   /**
    * `adopt`: the storage gives each raw write a new `_seq`, so `changes(since)` has it, and the hint
-   * goes out with the new version (D39). The watcher needs write access. `ignore`: the hint of a raw
+   * goes out with the new version. The watcher needs write access. `ignore`: the hint of a raw
    * write goes out without a version, and the storage writes nothing (for a user that can only read).
    * @default "adopt"
    */
@@ -438,7 +438,7 @@ function idKey(storedId: unknown): string | undefined {
  * This function watches the change stream of the collection of a `MongoDocumentStorage`, and
  * publishes a hint of each change of an item on the topic of the collection procedures (roadmap
  * CLI-77). The writes that do not go through the procedures (a raw write, another process, a
- * script) then reach the subscribers too, and the storage adopts each raw write (D39). See the
+ * script) then reach the subscribers too, and the storage adopts each raw write. See the
  * module comment for the rules.
  *
  * - The storage of a partition (`forPartition()`) publishes only the documents of its partition.
@@ -738,7 +738,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     if (!adopting) void work();
   };
 
-  /** The adoption of a raw write (D39), through the queue. */
+  /** The adoption of a raw write, through the queue. */
   const adopt = (item: StorageChange, change: Document, before: Document | undefined): void => {
     const after = change["operationType"] === "delete" ? undefined : asDocument(change["fullDocument"]);
     // A hard delete without the image before the change: the storage cannot write its tombstone

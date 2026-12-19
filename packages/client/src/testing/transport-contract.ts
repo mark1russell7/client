@@ -5,7 +5,7 @@
  * A face gives a factory (`ContractFace`): it starts a server of the face with the procedures of
  * the suite, and it connects callers. The suite then runs the same cases over each face:
  *
- * - a call and its value, on paths of 1, 2 and 4 segments, and segments with "." and "%" (D36, CLI-75)
+ * - a call and its value, on paths of 1, 2 and 4 segments, and segments with "." and "%" (CLI-75)
  * - `NOT_FOUND` for an unknown path and for an empty segment, and `VALIDATION_ERROR`
  * - the code, the message and the retryable flag of a handler error, for a value and for a stream (CLI-58, CLI-68)
  * - the error policy `expose: "coded"` of the server (CLI-80)
@@ -175,7 +175,7 @@ export const CONTRACT_TOKEN = "contract-token-0123456789";
 /** The principal that the request hook gives for the token. */
 export const CONTRACT_PRINCIPAL = "contract-user";
 
-/** The collection of the suite. Its name has a dot and a `%`, so the codec must keep it one segment (D36). */
+/** The collection of the suite. Its name has a dot and a `%`, so the codec must keep it one segment. */
 export const CONTRACT_COLLECTION = "contract.tabs%";
 
 /** The paths of the path case: 1, 2 and 4 segments, and segments with "." and "%" (CLI-28, CLI-75). */

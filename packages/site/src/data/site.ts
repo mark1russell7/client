@@ -3,7 +3,7 @@
  * packages that did not load, the measured numbers, the counts and the examples of the home page.
  * `scripts/gen-data.ts` writes them in a small module, so the main bundle does not hold the catalog.
  *
- * The catalog grows with each library that becomes procedures (direction 40). Thus only the pages
+ * The catalog grows with each library that becomes procedures. Thus only the pages
  * that show procedures or packages load it (refer to `index.ts`). The plugin of
  * `build-time/start-chunks-plugin.ts` stops the build when a start chunk holds the catalog.
  */

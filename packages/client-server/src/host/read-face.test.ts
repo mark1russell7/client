@@ -1,5 +1,5 @@
 /**
- * A read-only face of a browser next to the full faces of the same host (AG1-B).
+ * A read-only face of a browser next to the full faces of the same host.
  *
  * The host has the full HTTP and WebSocket faces (`/api`, `/ws`), and a second pair with the
  * options `narrowing: { effects: { writes: [] } }` and `expose` (`/rpc/read`, `/rpc/read/ws`).
@@ -198,7 +198,7 @@ async function logged(call: () => Promise<Outcome>): Promise<{ outcome: Outcome;
   return { outcome, ran: log.slice(start) };
 }
 
-describe.each(["HTTP", "WebSocket"] as const)("a read-only face of the %s face (AG1-B)", (kind) => {
+describe.each(["HTTP", "WebSocket"] as const)("a read-only face of the %s face", (kind) => {
   it("refuses a direct call of a writer with effects-exceeded, and the handler does not run", async () => {
     const { read } = faces[kind];
     expect(await logged(() => read(WRITE))).toEqual({ outcome: { code: "FORBIDDEN", reason: "effects-exceeded" }, ran: [] });
@@ -287,7 +287,7 @@ describe.each(["HTTP", "WebSocket"] as const)("a read-only face of the %s face (
   });
 });
 
-describe("the options of the read-only face (AG1-B)", () => {
+describe("the options of the read-only face", () => {
   it("stop the factory for a narrowing that is not valid", () => {
     const bad = { efects: { writes: [] } } as unknown as CapabilityRequest;
     expect(() => createProcedureHost({ registry: createRegistry(), faces: { read: httpFace({ narrowing: bad }) } })).toThrow(/narrowing of the HTTP face is not valid/);

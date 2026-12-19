@@ -244,7 +244,7 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - A property can be absent when its value can be `undefined`. Examples are an optional property, a union with `undefined`, `unknown`, and a type parameter with no constraint.
 - A type parameter is any JSON value, or the schema of its constraint. A type that a type parameter decides, for example `D[K][number]` or a conditional type, has the schema of its constraint. With no constraint, it fails closed.
 - An `ArrayLike` is a list. A list of an input is an `ArrayLike`, and the JSON form of an array or a typed array in an output is a list.
-- JSON has no `Infinity` and no `NaN`. An output that holds one fails the check of the output, so the overlay of a package can exempt such a function (item d40-number-codec).
+- JSON has no `Infinity` and no `NaN`. An output that holds one fails the check of the output, so the overlay of a package can exempt such a function.
 - A function that gives a function has one procedure for the two calls. The input has the parameters of the two functions, and the output is the result of the second call. The field `secondCall` of the procedure names the parameters of the second function. The second function must have no rest parameter and no parameter with the name of a parameter of the first function. Its result must not be a function. Else the function gets the reason `output-not-json`.
 - The type `{}` is each JSON value but `null`, as in TypeScript. So `NonNullable<T>`, which is `T & {}`, is the schema of `T` without `null`.
 - The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
@@ -256,7 +256,7 @@ Each other function gets an exemption with its reason and the part of the signat
 | Reason | The cause | The plan |
 |---|---|---|
 | `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, only a promise, no value or a type that is not JSON. | No change. |
-| `input-not-json` | An input is not JSON and has no codec: a `Date`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | A form for bytes (item d40-bytes-codec). |
+| `input-not-json` | An input is not JSON and has no codec: a `Date`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | A form for bytes. |
 | `output-not-json` | The output is not JSON, for example an `Iterable`, an object with methods or a class instance inside an object. A function that gives a function that the procedure cannot call also gets this reason. | The handle of an instance inside an object. |
 | `overload` | The function has more than one signature. | One procedure for each signature. |
 | `overlay` | The overlay exempts the function. | No change. |
@@ -484,7 +484,7 @@ The normalize pass makes the IR. Each node has the pointer of its source.
 
 `printIR()` gives the IR as text. The passes are also exports: `normalize()`, `resolveScopes()`, `inferEffects()`, `checkCalls()`, `foldProgram()`, `compileClosure()` and `emitText()`.
 
-The order of the diagnostics of `resolveScopes()` (D26): first the warnings for the raw input, and then the diagnostics of the names. Before 0.26.0, the diagnostics came in the order of the program tree. Sort the diagnostics by `pointer` when the order matters.
+The order of the diagnostics of `resolveScopes()`: first the warnings for the raw input, and then the diagnostics of the names. Before 0.26.0, the diagnostics came in the order of the program tree. Sort the diagnostics by `pointer` when the order matters.
 
 ## Tests
 

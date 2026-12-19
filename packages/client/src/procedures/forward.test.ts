@@ -1,5 +1,5 @@
 /**
- * The stubs of a manifest (d40-tool-surface, step 2): `forwardedModule` makes a stub for each entry
+ * The stubs of a manifest: `forwardedModule` makes a stub for each entry
  * of the manifest of a peer, and each stub sends its call through the call function.
  */
 

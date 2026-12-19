@@ -4,7 +4,7 @@
  *
  * The page of the catalog shows the counts at once, and it loads the procedures of a package only
  * when it shows them. The page of a procedure loads only the packages of its namespace. Thus these
- * pages do not grow with each library that becomes procedures (direction 40): they grow by one
+ * pages do not grow with each library that becomes procedures: they grow by one
  * count for each package.
  */
 

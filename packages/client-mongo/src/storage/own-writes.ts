@@ -21,7 +21,7 @@
  *   `OWN_WRITE_TTL_MS` on the clock of the tracker, and a tracker keeps at most `MAX_OWN_WRITES`
  *   entries of each kind: the oldest go first. An entry that goes too early makes a second hint at
  *   most, never a lost hint.
- * - The numbers of an adoption of a raw write (D39) are never noted: the watcher publishes the
+ * - The numbers of an adoption of a raw write are never noted: the watcher publishes the
  *   hint of the adoption.
  */
 import { BSON, type Db } from "mongodb";

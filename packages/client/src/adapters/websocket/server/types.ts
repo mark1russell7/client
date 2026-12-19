@@ -121,7 +121,7 @@ export interface WebSocketServerTransportOptions extends Omit<BrowserGuardOption
   logger?: Logger | undefined;
 
   /**
-   * The options of the handle scope of each connection (d40-handles): the count limit and the idle
+   * The options of the handle scope of each connection: the count limit and the idle
    * time limit of its objects with a state. The close of a connection closes its objects.
    */
   handles?: HandleScopeOptions | undefined;

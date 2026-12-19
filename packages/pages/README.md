@@ -1,8 +1,9 @@
 # @procedures/pages
 
-This package gives the catalog of view components and the page documents as procedures. A page, the CLI and an agent use them to find a component and to change a page. They also get draw plans.
+This package gives the catalog of view components, the chart documents and the page documents as procedures. A page, the CLI and an agent use them to find a component and to change a page. They also get draw plans.
 
 - The `components.*` procedures are thin wrappers of the entry `/catalog` of [`@mark1russell7/splay`](https://www.npmjs.com/package/@mark1russell7/splay).
+- The `charts.*` procedures are thin wrappers of the entry `/chart` of the same package.
 - The `pages.*` procedures use the page format of [`@mark1russell7/render-page`](https://www.npmjs.com/package/@mark1russell7/render-page).
 - The versions and the proposals of a page come from the entry `/versions` of [`@mark1russell7/coeval`](https://www.npmjs.com/package/@mark1russell7/coeval).
 
@@ -17,6 +18,8 @@ The catalog, the shapes, the bindings and the pages are data.
 | `components.rank` | rows or shape ids, and optional words | the ids with a score and the reasons, the best first |
 | `components.validate` | an id, props and rows | the problems, each with a JSON Pointer and words |
 | `components.draw` | a block: an id, props, and rows or a binding | a draw plan, or the problems |
+| `charts.check` | a chart document of the format `chart/1` | the chart, or the path of its first bad field |
+| `charts.propose` | a source and the fields of its rows | the charts that fit, the best first |
 | `pages.read` | the id of a page, and an optional version | the page, its head version, its open proposals and the withheld parts |
 | `pages.change` | an id, a base version, and changes or a decision | the new version and the words of each change |
 | `pages.draw` | an id, the state, and an optional action | the state after the action, the plan of each block and the failures |
@@ -35,6 +38,21 @@ const registry = createRegistry(createPagesModule({ catalog: records, adapters, 
 - `createPagesModule` checks the catalog with `checkCatalog` of splay. A bad catalog gives a `CatalogError` at the start.
 - The default module `pagesModule` has an empty catalog.
 - An import of the package root registers nothing. The entry `./register` registers the default module.
+
+## The charts
+
+`charts.check` gives the result of `checkChart` of splay, and `charts.propose` gives the result of `proposeCharts`:
+
+```ts
+await client.call({ service: "charts", operation: "check" }, { chart });
+// { tag: "ok", value: chart }, or { tag: "err", error: { path: ["view", "options", "unit"], expected, found } }
+await client.call({ service: "charts", operation: "propose" }, { source: { kind: "query", name: "costs" }, fields });
+```
+
+- The two procedures use the catalog and the shapes of the host.
+- With a catalog, `charts.check` refuses a viewer that the catalog does not have. With no catalog, it accepts each viewer id.
+- `charts.propose` gives one chart for each chart viewer that fits. An empty catalog gives no chart.
+- The procedures read no source and calculate no formula. A procedure ref in a chart stays data.
 
 ## The pages of a host
 

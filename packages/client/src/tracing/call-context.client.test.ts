@@ -62,6 +62,23 @@ const registry = createRegistry({
         return 7;
       })
       .build(),
+    createProcedure()
+      .path(["test", "items"])
+      .input(z.object({}))
+      .output(z.number())
+      .meta({ effects: { reads: [], writes: [] }, calls: ["test.inner"] })
+      .handler(async function* (_input, ctx) {
+        try {
+          look("test.items start");
+          logs.getLogger("test").emit({ body: "items runs" });
+          yield (await ctx.client.call(["test", "inner"], {})) as number;
+          look("test.items next");
+          yield 8;
+        } finally {
+          look("test.items end");
+        }
+      })
+      .build(),
   ],
 });
 
@@ -118,6 +135,34 @@ describe("the context of a served call, with the SDK of otel-ts", () => {
     expect(nested?.attributes[REQUEST]).toBe(id);
     const records = (await capture.logRecords()).filter((record) => record.body === "outer runs");
     expect(records.map((record) => record.attributes[REQUEST])).toEqual([id]);
+  });
+
+  // The reader takes the items of a stream after the call of the handler returned, so the context of that call was gone
+  it.each([
+    ["to its end", 2],
+    ["to an early stop of the reader", 1],
+  ])("gives the body of a streaming handler the keys and the span of its call, %s", async (_name, count) => {
+    const server = await serve({ principalOf });
+    try {
+      const response = await server.handle({ id: "caller-chosen", method: pathToMethod(["test", "items"]), payload: {}, metadata: {}, credentials: { bearer: "x" } });
+      const items: unknown[] = [];
+      for await (const item of response.stream!) {
+        items.push(item);
+        if (items.length === count && count === 1) break;
+      }
+      expect(items).toEqual([7, 8].slice(0, count));
+      const steps = seen.splice(0);
+      expect(steps.map((one) => one.path)).toEqual(["test.items start", "test.inner", ...(count === 2 ? ["test.items next"] : []), "test.items end"]);
+      const id = steps[0]!.request;
+      expect(id).toMatch(/^[0-9a-f-]{32,36}$/);
+      expect(steps.map((one) => [one.request, one.enduser])).toEqual(steps.map(() => [id, "alice"]));
+      const host = (await capture.spans()).find((span) => span.kind === SpanKind.SERVER && span.name === "test.items");
+      const record = (await capture.logRecords()).find((one) => one.body === "items runs");
+      expect(record?.attributes).toMatchObject({ [REQUEST]: id, [ENDUSER]: "alice" });
+      expect(record?.spanContext?.spanId).toBe(host?.spanContext().spanId);
+    } finally {
+      await server.stop();
+    }
   });
 
   it("gives each served call a request.id of its own", async () => {

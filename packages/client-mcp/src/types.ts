@@ -155,7 +155,7 @@ export interface McpServerTransportOptions {
   elicitation?: ElicitationPolicy | undefined;
 
   /**
-   * The options of the handle scope of each session (d40-handles): the count limit and the idle
+   * The options of the handle scope of each session: the count limit and the idle
    * time limit of its objects with a state. The end of a session closes its objects.
    */
   handles?: HandleScopeOptions | undefined;
@@ -179,7 +179,7 @@ export interface McpServerTransportOptions {
   toolFilter?: McpToolFilter;
 
   /**
-   * How the server lists its tools (direction 40, the tool surface). `"each"` (the default) lists
+   * How the server lists its tools (the tool surface). `"each"` (the default) lists
    * each tool. `"search"` lists three tools: `search_tools`, `describe_tool` and `call_tool`. Then
    * the model loads the schema of a tool only when it needs the tool. The expose rule and the call
    * policy do not change.

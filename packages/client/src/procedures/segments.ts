@@ -1,5 +1,5 @@
 /**
- * The one escape of a segment of a procedure path or of a topic (roadmap CLI-75, decision D36).
+ * The one escape of a segment of a procedure path or of a topic (roadmap CLI-75).
  *
  * A method name, a registry key and a topic join their segments with ".". Before, a segment with a
  * dot did not come back: `["collections", "e2e.tabs", "find"]` went over the wire as

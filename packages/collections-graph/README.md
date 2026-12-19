@@ -18,7 +18,7 @@ A host registers the procedures with `createRegistry(collectionsGraphModule)`, o
 
 The package has 12 procedures in the namespace `collections.graph`, one for each function of the entry but one. Each procedure has no effects: it reads nothing and writes nothing.
 
-`stopOrder` has no procedure. Its output can hold `Infinity` in the field `slack` of a visit, and JSON has no form for a number that is not finite. Item d40-number-codec gives such a number a JSON form.
+`stopOrder` has no procedure. Its output can hold `Infinity` in the field `slack` of a visit, and JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form.
 
 - The input is an object with one property for each parameter of the function, by its name. For example, `collections.graph.shortestPath` takes `{ "edges": [{ "from": "a", "to": "b", "weight": 2 }], "from": "a", "to": "b" }`.
 - A `Map` in an output is a list of `[key, value]` entries, and a `Set` is a list.

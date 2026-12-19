@@ -90,7 +90,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
   }),
   family("pages", "Pages and their components", {
     // A draw starts read procedures of other families. Each one needs its own right: see `exposeOfRights`
-    read: ["components.list", "components.describe", "components.rank", "components.validate", "components.draw", "pages.read", "pages.draw"],
+    read: ["components.list", "components.describe", "components.rank", "components.validate", "components.draw", "charts.check", "charts.propose", "pages.read", "pages.draw"],
     write: ["pages.change"],
   }),
   family("apps", "Apps and their manifests", {

@@ -1,10 +1,13 @@
 /**
- * The schemas of the input and the output of each procedure of the catalog and of the pages. The records, the props and the rows are
- * plain JSON data. The checks of their content are in the entry `/catalog` of `@mark1russell7/splay`.
+ * The schemas of the input and the output of each procedure of the catalog, the charts and the pages. The records, the props and the
+ * rows are plain JSON data. The checks of their content are in the entries `/catalog` and `/chart` of `@mark1russell7/splay`.
  */
 
 import { z } from "zod";
 import { VIEW_KINDS, type CatalogProblem, type ComponentDescription, type ComponentRecord, type Ranked, type ViewKind } from "@mark1russell7/splay/catalog";
+import type { Source, SourceField } from "@mark1russell7/splay/bind";
+import type { checkChart, ChartDoc } from "@mark1russell7/splay/chart";
+import type { FieldKind, FieldRole } from "@mark1russell7/splay/shapes";
 import type { DrawResult } from "./draw.js";
 import type { PagesChangeInput, PagesChangeOutput, PagesDrawInput, PagesDrawOutput, PagesReadInput, PagesReadOutput } from "./pages.js";
 
@@ -163,6 +166,86 @@ const DRAW_PLAN = z.object({
 export const ComponentsDrawOutputSchema: z.ZodType<DrawResult> = typed(
   z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), plan: DRAW_PLAN }), z.object({ ok: z.literal(false), problems: z.array(ProblemSchema) })]),
 );
+
+// charts.check
+
+/** The input of `charts.check`. */
+export interface ChartsCheckInput {
+  readonly chart?: unknown;
+}
+
+/** The output of `charts.check`: the result of `checkChart` of splay. It is the chart, or the error with the path of the first bad field. */
+export type ChartsCheckOutput = ReturnType<typeof checkChart>;
+
+/** A chart document. The entry `/chart` of splay has the full check (`checkChart`). */
+const CHART_DOC = z.looseObject({
+  format: z.string(),
+  title: z.string(),
+  bind: z.looseObject({ source: z.unknown(), shape: z.string(), map: FIELDS }),
+  view: z.looseObject({ viewer: z.string() }),
+});
+
+export const ChartsCheckInputSchema: z.ZodType<ChartsCheckInput> = z.object({ chart: z.unknown().describe("The chart document, in the format chart/1") }).strict();
+
+export const ChartsCheckOutputSchema: z.ZodType<ChartsCheckOutput> = typed(
+  z.discriminatedUnion("tag", [
+    z.object({ tag: z.literal("ok"), value: CHART_DOC }),
+    z.object({
+      tag: z.literal("err"),
+      error: z.object({
+        path: z.array(z.union([z.string(), z.number()])).describe("The path of the first bad field"),
+        expected: z.string().describe("The expected value"),
+        found: z.string().describe("The kind of the found value"),
+      }),
+    }),
+  ]),
+);
+
+// charts.propose
+
+/** The kinds of a field. The type makes the compiler refuse a list that misses a kind of splay. */
+const FIELD_KINDS: Readonly<Record<FieldKind, FieldKind>> = { number: "number", text: "text", key: "key", time: "time", point: "point" };
+
+/** The roles of a field. The type makes the compiler refuse a list that misses a role of splay. */
+const FIELD_ROLES: Readonly<Record<FieldRole, FieldRole>> = { measure: "measure", dimension: "dimension", time: "time", id: "id", ref: "ref", position: "position", label: "label" };
+
+/** A name: a text with a character that is not a space. */
+const NAME = z.string().regex(/\S/);
+
+/** The input of `charts.propose`. */
+export interface ChartsProposeInput {
+  readonly source: Source;
+  readonly fields: readonly SourceField[];
+}
+
+export const ChartsProposeInputSchema: z.ZodType<ChartsProposeInput> = typed(
+  z
+    .object({
+      source: z
+        .object({
+          kind: NAME.describe("The kind of the source, for example query"),
+          name: NAME.describe("The name of the source"),
+          args: FIELDS.optional().describe("The arguments: JSON values, or references to the page state"),
+        })
+        .strict()
+        .describe("The source of the rows. Each chart has it in its binding"),
+      fields: z
+        .array(
+          z
+            .object({
+              name: NAME.describe("The name of the field in each row"),
+              kind: z.enum(FIELD_KINDS).describe("The kind of the values"),
+              role: z.enum(FIELD_ROLES).optional().describe("The role of the field, for example measure"),
+              optional: z.boolean().optional().describe("True when a row can have no value"),
+            })
+            .strict(),
+        )
+        .describe("The fields of the rows of the source"),
+    })
+    .strict(),
+);
+
+export const ChartsProposeOutputSchema: z.ZodType<ChartDoc[]> = typed(z.array(CHART_DOC));
 
 // pages.read, pages.change and pages.draw
 

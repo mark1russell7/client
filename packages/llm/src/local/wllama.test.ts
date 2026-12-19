@@ -71,7 +71,7 @@ const host = (Wllama: WllamaClass): WllamaHost => ({ Wllama, wasm: "https://site
 describe("workerWasm", () => {
   it("gives the full URL of a file of the site", () => {
     expect(workerWasm("/assets/wllama.wasm", "https://site.example/a/inbox/")).toBe("https://site.example/assets/wllama.wasm");
-    expect(workerWasm("wllama.wasm", "http://127.0.0.1:4731/a/inbox/")).toBe("http://127.0.0.1:4731/a/inbox/wllama.wasm");
+    expect(workerWasm("wllama.wasm", "http://127.0.0.1:8080/pages/chat/")).toBe("http://127.0.0.1:8080/pages/chat/wllama.wasm");
   });
 
   it("refuses a blob URL, a data URL and a file of another origin", () => {

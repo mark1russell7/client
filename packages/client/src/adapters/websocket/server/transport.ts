@@ -164,7 +164,7 @@ export class WebSocketServerTransport implements ServerTransport {
   /** The browser checks of each connection (see `server/browser-guard.ts`) */
   private readonly guard: BrowserGuardOptions;
 
-  /** The options of the handle scope of each connection (d40-handles) */
+  /** The options of the handle scope of each connection */
   private readonly handleOptions: HandleScopeOptions | undefined;
   /** The handle scope of each connection: its objects with a state. The close of the connection ends it. */
   private readonly handleScopes = new Map<string, HandleScope>();
@@ -316,7 +316,7 @@ export class WebSocketServerTransport implements ServerTransport {
       }
       this.channels.clear();
       this.callSettled();
-      // Each object of each connection closes before the stop ends (d40-handles)
+      // Each object of each connection closes before the stop ends
       await Promise.all([...this.handleScopes.keys()].map((connectionId) => this.endHandles(connectionId)));
 
       // Close all connections
@@ -424,7 +424,7 @@ export class WebSocketServerTransport implements ServerTransport {
   }
 
   /**
-   * The handle scope of an open connection (d40-handles). The first call of the connection makes
+   * The handle scope of an open connection. The first call of the connection makes
    * it. A closed connection has no scope, so a late call opens no object that nothing closes.
    */
   private handleScopeFor(connectionId: string): HandleScope | undefined {
@@ -547,7 +547,7 @@ export class WebSocketServerTransport implements ServerTransport {
       channel?.outgoing.failAll("WebSocket connection closed");
       this.channels.delete(connectionId);
       this.callSettled();
-      // The objects of the connection close with it (d40-handles)
+      // The objects of the connection close with it
       void this.endHandles(connectionId);
       this.eventTransports.delete(connectionId);
       const conn = this.trackedConnections.get(connectionId);
@@ -601,7 +601,7 @@ export class WebSocketServerTransport implements ServerTransport {
       signal,
       // The face of the request, for the error policy of the server (CLI-80)
       transport: "websocket",
-      // The objects with a state of the connection (d40-handles)
+      // The objects with a state of the connection
       handles: this.handleScopeFor(connectionId),
       // The credentials of the connection: the bearer token of its upgrade (R18), its cookies,
       // its headers and its query (CLI-2a)

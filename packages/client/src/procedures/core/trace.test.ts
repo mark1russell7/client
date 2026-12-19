@@ -1,5 +1,5 @@
 /**
- * client.trace (AG1-B): a step-by-step run of a chain program that never writes.
+ * client.trace: a step-by-step run of a chain program that never writes.
  *
  * Each row of a read-only program equals the result of the same step in client.chain. A step
  * that can write does not start: its handler log stays empty. A nested write is refused by the

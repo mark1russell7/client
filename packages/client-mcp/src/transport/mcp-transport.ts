@@ -251,7 +251,7 @@ export class McpServerTransport implements ServerTransport {
   private http: McpHttpTransport | undefined;
   /** The MCP servers of the sessions of the Streamable HTTP transport */
   private readonly sessionServers = new Set<McpServer>();
-  /** The handle scope of each SDK server: the local face, and each session of Streamable HTTP (d40-handles). */
+  /** The handle scope of each SDK server: the local face, and each session of Streamable HTTP. */
   private readonly handleScopes = new Map<McpServer, HandleScope>();
   private httpUrl: string | undefined;
   /** A pending list_changed notification: a burst of registrations sends one */
@@ -504,7 +504,7 @@ export class McpServerTransport implements ServerTransport {
     const progress = this.callProgress(extra);
     const callRequest = {
       ...serverRequest,
-      // The objects with a state of this session: its end closes them (d40-handles)
+      // The objects with a state of this session: its end closes them
       handles: this.handleScopeFor(server),
       ...(elicit ? { elicit } : {}),
       ...(progress ? { progress: progress.report } : {}),
@@ -900,7 +900,7 @@ export class McpServerTransport implements ServerTransport {
             this.sessionServers.add(sessionServer);
             sessionServer.onclose = () => {
               this.sessionServers.delete(sessionServer);
-              // The end of a session closes its objects with a state (d40-handles)
+              // The end of a session closes its objects with a state
               void this.endHandles(sessionServer);
               // The close of a session cancels its tasks: their work stops (CLI-35)
               if (taskStore && sessionTransport.sessionId) void taskStore.cancelSession(sessionTransport.sessionId);
@@ -965,7 +965,7 @@ export class McpServerTransport implements ServerTransport {
     await this.http?.close();
     for (const sessionServer of this.sessionServers) await sessionServer.close().catch(() => undefined);
     this.sessionServers.clear();
-    // The objects with a state of each session and of the local face close (d40-handles)
+    // The objects with a state of each session and of the local face close
     for (const server of [...this.handleScopes.keys()]) await this.endHandles(server);
     // A store of this transport stops with it: its tasks are cancelled (CLI-35)
     if (this.ownsTaskStore) await this.taskStore?.close();
