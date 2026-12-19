@@ -84,6 +84,7 @@ import {
   startApiSpan,
   type CallerTrace,
 } from "../tracing/otel.js";
+import { recordClientCall } from "../tracing/call-metrics.js";
 import type { Capability, ClearanceOrder, NestedCallOptions } from "../procedures/types.js";
 import { PROCEDURE_REGISTRY } from "../procedures/registry.js";
 import { validateSchema } from "../procedures/schema.js";
@@ -951,24 +952,27 @@ export class Client<TContext = {}> {
       const attributes = rpcAttributes(name, self.transport.serverAddress);
       if (resends > 0) attributes[SPAN_ATTRIBUTES.resendCount] = resends;
       const span = startApiSpan(name, SpanKind.CLIENT, active, attributes);
-      if (span === undefined) {
-        yield* self.transport.send<TReq, TRes>(context.message);
-        return;
+      // The context of the try: with a span, the span is active in it
+      let tried = active;
+      if (span !== undefined) {
+        const own = span.spanContext();
+        const parent = trace.getSpanContext(active);
+        tried = trace.setSpan(active, span);
+        metadata.tracing = { traceId: own.traceId, spanId: own.spanId, ...(parent ? { parentSpanId: parent.spanId } : {}) };
+        injectContext(asInternalCall(tried), metadata as Record<string, unknown>);
       }
-      const own = span.spanContext();
-      const parent = trace.getSpanContext(active);
-      const tried = trace.setSpan(active, span);
-      metadata.tracing = { traceId: own.traceId, spanId: own.spanId, ...(parent ? { parentSpanId: parent.spanId } : {}) };
-      injectContext(asInternalCall(tried), metadata as Record<string, unknown>);
       let failure: unknown;
-      let failed = false;
+      /** The status of the first error item of the try */
+      let refused: unknown;
+      const start = performance.now();
       try {
+        const sent = self.transport.send<TReq, TRes>(context.message);
         // The span of the try is active while the transport sends: a handler in the process and
         // the instrumentation of the network get it as their parent
-        for await (const item of bindIterable(tried, self.transport.send<TReq, TRes>(context.message))) {
-          if (item.status.type === "error" && !failed) {
-            failed = true;
-            failApiSpan(span, item.status.code, item.status.message, item.status.code);
+        for await (const item of span === undefined ? sent : bindIterable(tried, sent)) {
+          if (item.status.type === "error" && refused === undefined) {
+            refused = item.status;
+            if (span !== undefined) failApiSpan(span, item.status.code, item.status.message, item.status.code);
           }
           yield item;
         }
@@ -976,7 +980,9 @@ export class Client<TContext = {}> {
         failure = error;
         throw error;
       } finally {
-        endApiSpan(span, failure);
+        if (span !== undefined) endApiSpan(span, failure);
+        // One point of rpc.client.call.duration for each try, also with no SDK of the traces
+        recordClientCall(name, self.transport.serverAddress, performance.now() - start, failure ?? refused, tried);
       }
     };
 

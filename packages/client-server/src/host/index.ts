@@ -171,8 +171,9 @@ export interface ProcedureHostOptions {
    *   The parent of a `SERVER` span is the `traceparent` of the call, or the active span in the process.
    *   This is also true with an SDK and no registered propagator: a W3C fallback reads the `traceparent`.
    * - With no SDK, the host makes no span of OpenTelemetry.
+   * - With a meter provider, each call of the host is also a point of `rpc.server.call.duration`.
    * - When the policy already has a tracing interceptor that makes spans, the host adds no second one.
-   * - `false` turns the default off, for example for an app that makes its own spans.
+   * - `false` turns the default off, for example for an app that makes its own spans. The points stop too.
    */
   readonly tracing?: boolean | undefined;
   /** The faces. The default is `{ http: true }`. */
