@@ -10,7 +10,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { fakeClock } from "@mark1russell7/algebra/clock";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import type { WorkspaceModel } from "@procedures/access/workspaces";
-import { MODEL, testHost } from "../test/pages.js";
+import { GARDEN, memoryStore, MODEL, pageOf, testHost } from "../test/pages.js";
 import { PageStoreCallError } from "./page-store.js";
 import { PAGES_ATTRIBUTES, PAGES_FAILURE_EVENT, PAGES_SCOPE, PAGES_STORE_SPAN } from "./telemetry.js";
 
@@ -100,5 +100,17 @@ describe("the time budget of the function workspaces of a host", () => {
       ["STORE_TIMEOUT", failed.spanContext().spanId],
       ["STORE_TIMEOUT", read?.spanContext().spanId],
     ]);
+  });
+});
+
+describe("the telemetry of the hidden texts", () => {
+  it("counts the hidden texts in the span of pages.read, and the span holds no hidden name", async () => {
+    const value = { ...GARDEN, title: "Orchard beds", blocks: { ...GARDEN.blocks, own: { ...GARDEN.blocks["own"]!, note: "Rows of the orchard" } } };
+    const host = testHost({ store: memoryStore(pageOf("garden", "garden", value)) });
+    const read = await host.call("pages.read", { id: "garden" }, "ben");
+    expect(read.withheld.filter((part: { pointer?: string }) => part.pointer !== undefined)).toHaveLength(2);
+    const span = (await capture.spans()).find((item) => item.instrumentationScope.name === PAGES_SCOPE && item.name === "pages.read");
+    expect(span?.attributes["procedures.pages.hidden_texts"]).toBe(2);
+    expect(JSON.stringify([span?.attributes, span?.events])).not.toMatch(/orchard/i);
   });
 });
