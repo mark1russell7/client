@@ -11,7 +11,8 @@ import { pathToKey, type ProcedurePath } from "./types.js";
 import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
 import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "../tracing/traceparent.js";
-import { context as otelContext, isSpanContextValid, SpanKind, trace, type Span } from "@opentelemetry/api";
+import { context as otelContext, isSpanContextValid, SpanKind, trace, type Context, type Span } from "@opentelemetry/api";
+import { recordServedCall } from "../tracing/call-metrics.js";
 import { endApiSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
 
 // =============================================================================
@@ -172,7 +173,8 @@ export interface TracingInterceptorOptions {
   /**
    * With an SDK of OpenTelemetry, each invocation is also a span of the API, and the span ids come
    * from it: a host span (`SERVER`) for a call of a host, an `INTERNAL` span for a nested call.
-   * The handler runs in the context of its span. Default: true. With no SDK, this option does nothing.
+   * The handler runs in the context of its span. Each call of a host is also one point of the metric
+   * `rpc.server.call.duration`. Default: true. With no SDK, this option does nothing.
    */
   apiSpans?: boolean | undefined;
 }
@@ -210,6 +212,8 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
   const open = new Map<number, InvocationSpan>();
   /** The open spans of the API, by the id of their invocation */
   const apiOpen = new Map<number, Span>();
+  /** The contexts of the open calls of the host, by the id of their invocation: each one gives a point of the metric */
+  const served = new Map<number, Context>();
 
   const finish = (span: InvocationSpan, invocationId: number, error?: unknown): void => {
     span.end = now();
@@ -227,6 +231,11 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     if (apiSpan !== undefined) {
       apiOpen.delete(invocationId);
       endApiSpan(apiSpan, error);
+    }
+    const from = served.get(invocationId);
+    if (from !== undefined) {
+      served.delete(invocationId);
+      recordServedCall(span.key, span.durationMs, error, from);
     }
     options.onSpan(span);
   };
@@ -262,6 +271,7 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     };
     open.set(invocation.id, span);
     if (apiSpan !== undefined) apiOpen.set(invocation.id, apiSpan);
+    if (options.apiSpans !== false && !invocation.parent) served.set(invocation.id, otelContext.active());
     options.onStart?.(span);
 
     let output: ProcedureOutput<unknown>;
