@@ -785,6 +785,9 @@ importers:
 
   packages/client-cli:
     dependencies:
+      '@procedures/cli-kit':
+        specifier: workspace:*
+        version: link:../cli-kit
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -798,9 +801,15 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
