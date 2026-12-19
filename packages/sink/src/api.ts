@@ -253,8 +253,8 @@ export class SinkInputError extends Error {
 }
 
 /**
- * The extractor throws this error when the sink refuses a query with 400 and its problems. For a LogQL, PromQL or TraceQL query
- * with an error, `position` is the index of the first character of the error in the query, from 0.
+ * The extractor throws this error when the sink refuses a query with 400 and its problems. For a query with an error
+ * (LogQL, PromQL or TraceQL), `position` is the index of the first character of the error, from 0.
  */
 export class SinkQueryError extends Error {
   override readonly name = "SinkQueryError";
@@ -393,8 +393,8 @@ function promqlProblems(query: string, step: number | undefined, time: number | 
 }
 
 /**
- * This function gives the problems of the query, the size of the span sets and the hidden services of a TraceQL query,
- * with the rules of the sink. A hidden service with a comma is a problem, because the sink splits the list at each comma.
+ * This function examines a TraceQL query, the size of its span sets and its hidden services with the rules of the sink.
+ * A hidden service with a comma is a problem, because the sink splits the list at each comma.
  */
 function traceqlProblems(query: string, spans: number | undefined, hidden: readonly string[] | undefined): string[] {
   const problems: string[] = [];
@@ -445,7 +445,8 @@ function baseOf(baseUrl: string): string {
 /**
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
  * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
- * time, a TraceQL query, its span count and its hidden services, and the type and the unit of a flame graph. The default base URL is `DEFAULT_SINK_URL`.
+ * time, and the type and the unit of a flame graph. It examines a TraceQL query, its span count and its hidden services.
+ * The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
