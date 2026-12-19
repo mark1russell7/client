@@ -43,6 +43,11 @@
       "import": "./dist/contract/index.js",
       "default": "./dist/contract/index.js"
     },
+    "./file-cell": {
+      "types": "./dist/file-cell/index.d.ts",
+      "import": "./dist/file-cell/index.js",
+      "default": "./dist/file-cell/index.js"
+    },
     "./memory": {
       "types": "./dist/memory/index.d.ts",
       "import": "./dist/memory/index.js",
@@ -102,6 +107,7 @@
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "@procedures/collections": "workspace:*",
+    "@procedures/media": "workspace:*",
     "zod": "^4.6.5"
   },
   "peerDependencies": {
@@ -113,6 +119,7 @@
     }
   },
   "devDependencies": {
+    "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/otel-ts": "^0.16.6",
     "@mark1russell7/rigor-bench": "^0.2.60",
@@ -124,9 +131,11 @@
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
+    "@procedures/browser": "workspace:*",
     "@procedures/mcp-server": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
     "express": "^5.2.1",
     "fast-check": "^4.10.2",
     "typescript": "^7.0.2",
@@ -138,6 +147,7 @@
       ".",
       "./catalog",
       "./contract",
+      "./file-cell",
       "./memory",
       "./module",
       "./move",

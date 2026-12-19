@@ -35,6 +35,17 @@ DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
 DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
+type FileCellHost: dist/file-cell/read.d.ts#FileCellHost
+FileListInput: dist/types.d.ts#FileListInput
+FileListInputSchema: dist/types.d.ts#FileListInputSchema
+FileListOutput: dist/types.d.ts#FileListOutput
+FileListOutputSchema: dist/types.d.ts#FileListOutputSchema
+FileOfCell: dist/types.d.ts#FileOfCell
+FileReadInput: dist/types.d.ts#FileReadInput
+FileReadInputSchema: dist/types.d.ts#FileReadInputSchema
+FileReadOutput: dist/types.d.ts#FileReadOutput
+FileReadOutputSchema: dist/types.d.ts#FileReadOutputSchema
+type HostRow: dist/file-cell/read.d.ts#HostRow
 HostStore: dist/module.d.ts#HostStore
 SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
@@ -62,6 +73,7 @@ type ChangeProblemCode: dist/catalog/changes.d.ts#ChangeProblemCode
 ColumnRecord: dist/catalog/records.d.ts#ColumnRecord
 DELETE_RULES: dist/catalog/records.d.ts#DELETE_RULES
 DeleteRule: dist/catalog/records.d.ts#DeleteRule
+FILE_TYPE: dist/catalog/records.d.ts#FILE_TYPE
 FORMULA_TYPE: dist/catalog/records.d.ts#FORMULA_TYPE
 Formula: dist/catalog/change.d.ts#Formula
 ID_PATTERNS: dist/catalog/records.d.ts#ID_PATTERNS
@@ -130,6 +142,25 @@ StoreWrite: dist/contract/adapter.d.ts#StoreWrite
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 openDatastore: dist/contract/datastore.d.ts#openDatastore
+
+## ./file-cell (dist/file-cell/index.d.ts): names
+
+CellFileError: dist/file-cell/index.d.ts#CellFileError
+CellFileProgress: dist/file-cell/index.d.ts#CellFileProgress
+CellFileRecord: dist/file-cell/cell.d.ts#CellFileRecord
+FileCell: dist/file-cell/cell.d.ts#FileCell
+FileView: dist/file-cell/index.d.ts#FileView
+MAX_CELL_FILES: dist/file-cell/cell.d.ts#MAX_CELL_FILES
+SourceFile: dist/file-cell/index.d.ts#SourceFile
+UploadCellFilesOptions: dist/file-cell/index.d.ts#UploadCellFilesOptions
+cellDocument: dist/file-cell/index.d.ts#cellDocument
+isFileCellValue: dist/file-cell/cell.d.ts#isFileCellValue
+readCellFile: dist/file-cell/index.d.ts#readCellFile
+recordForCell: dist/file-cell/cell.d.ts#recordForCell
+uploadCellFiles: dist/file-cell/index.d.ts#uploadCellFiles
+viewOfType: dist/file-cell/index.d.ts#viewOfType
+withCellFiles: dist/file-cell/index.d.ts#withCellFiles
+withoutCellFile: dist/file-cell/index.d.ts#withoutCellFile
 
 ## ./memory (dist/memory/index.d.ts): names
 
@@ -429,6 +460,9 @@ export declare const DELETE_RULES: readonly ["refuse", "cascade", "clear"];
 
 ### dist/catalog/records.d.ts#DeleteRule
 export type DeleteRule = (typeof DELETE_RULES)[number];
+
+### dist/catalog/records.d.ts#FILE_TYPE
+export declare const FILE_TYPE = "file";
 
 ### dist/catalog/records.d.ts#FORMULA_TYPE
 export declare const FORMULA_TYPE = "formula";
@@ -797,6 +831,101 @@ export interface RowProblem {
 ### dist/contract/refusal.d.ts#isDatastoreRefusal
 export declare function isDatastoreRefusal(error: unknown): boolean;
 
+### dist/file-cell/cell.d.ts#CellFileRecord
+export interface CellFileRecord {
+    readonly cell: FileCell;
+    readonly name: string;
+    readonly file: string;
+}
+
+### dist/file-cell/cell.d.ts#FileCell
+export interface FileCell {
+    readonly store: string;
+    readonly table: string;
+    readonly row: string;
+    readonly column: string;
+}
+
+### dist/file-cell/cell.d.ts#MAX_CELL_FILES
+export declare const MAX_CELL_FILES = 100;
+
+### dist/file-cell/cell.d.ts#isFileCellValue
+export declare function isFileCellValue(value: unknown): value is readonly string[];
+
+### dist/file-cell/cell.d.ts#recordForCell
+export declare function recordForCell({ $data }: MediaDocument, cell: FileCell): CellFileRecord | undefined;
+
+### dist/file-cell/index.d.ts#CellFileError
+export declare class CellFileError extends Error {
+    readonly code: string;
+    readonly name: string;
+    constructor(code: string);
+}
+
+### dist/file-cell/index.d.ts#CellFileProgress
+export interface CellFileProgress {
+    readonly index: number;
+    readonly received: number;
+    readonly size: number;
+}
+
+### dist/file-cell/index.d.ts#FileView
+export interface FileView {
+    readonly picture: boolean;
+    readonly openAs: string;
+}
+
+### dist/file-cell/index.d.ts#SourceFile
+export interface SourceFile {
+    readonly name: string;
+    readonly type: string;
+    readonly size: number;
+    slice(start: number, end: number): {
+        arrayBuffer(): Promise<ArrayBuffer>;
+    };
+}
+
+### dist/file-cell/index.d.ts#UploadCellFilesOptions
+export interface UploadCellFilesOptions {
+    readonly cell: FileCell;
+    readonly files: readonly SourceFile[];
+    readonly signal?: MediaUploadSignal | undefined;
+    readonly onProgress?: ((progress: CellFileProgress) => void) | undefined;
+}
+
+### dist/file-cell/index.d.ts#cellDocument
+export declare function cellDocument(cell: FileCell, file: SourceFile): Promise<MediaDocument>;
+
+### dist/file-cell/index.d.ts#readCellFile
+export declare function readCellFile(call: MediaCall, cell: FileCell, document: string): Promise<{
+    readonly type: string;
+    readonly bytes: Uint8Array;
+}>;
+
+### dist/file-cell/index.d.ts#uploadCellFiles
+export declare function uploadCellFiles(call: MediaCall, { cell, files, signal, onProgress }: UploadCellFilesOptions): Promise<string[]>;
+
+### dist/file-cell/index.d.ts#viewOfType
+export declare function viewOfType(type: string): FileView;
+
+### dist/file-cell/index.d.ts#withCellFiles
+export declare function withCellFiles(value: unknown, names: readonly string[]): readonly string[] | null;
+
+### dist/file-cell/index.d.ts#withoutCellFile
+export declare function withoutCellFile(value: unknown, name: string): readonly string[] | null;
+
+### dist/file-cell/read.d.ts#FileCellHost
+export interface FileCellHost {
+    readonly rowOf: (place: Omit<FileCell, "column">, context: ProcedureContext) => HostRow | undefined | Promise<HostRow | undefined>;
+    readonly media: Pick<HostMediaStore, "open" | "read">;
+}
+
+### dist/file-cell/read.d.ts#HostRow
+export interface HostRow {
+    readonly catalog: Catalog;
+    readonly row: DatastoreRow;
+}
+
 ### dist/memory/index.d.ts#MEMORY_CAPABILITIES
 export declare const MEMORY_CAPABILITIES: CapabilityList;
 
@@ -814,6 +943,7 @@ export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
 ### dist/module.d.ts#DatastoreHostOptions
 export interface DatastoreHostOptions {
     readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
+    readonly files?: FileCellHost;
 }
 
 ### dist/module.d.ts#HostStore
@@ -931,6 +1061,8 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly links: "procedures.datastore.move.links";
     readonly refusals: "procedures.datastore.move.refusals";
     readonly codes: "procedures.datastore.move.codes";
+    readonly files: "procedures.datastore.files";
+    readonly fileBytes: "procedures.datastore.file.bytes";
     readonly rows: "procedures.datastore.rows";
 };
 
@@ -1051,3 +1183,57 @@ export declare const CatalogFromSchemasOutputSchema: z.ZodType<CatalogOfSchemas>
 
 ### dist/types.d.ts#CatalogToSchemasOutputSchema
 export declare const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog>;
+
+### dist/types.d.ts#FileListInput
+export type FileListInput = FileCell;
+
+### dist/types.d.ts#FileListInputSchema
+export declare const FileListInputSchema: z.ZodType<FileListInput>;
+
+### dist/types.d.ts#FileListOutput
+export type FileListOutput = {
+    readonly ok: true;
+    readonly files: readonly FileOfCell[];
+    readonly missing: readonly string[];
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+};
+
+### dist/types.d.ts#FileListOutputSchema
+export declare const FileListOutputSchema: z.ZodType<FileListOutput>;
+
+### dist/types.d.ts#FileOfCell
+export interface FileOfCell {
+    readonly document: string;
+    readonly name: string;
+    readonly type: string;
+    readonly size: number;
+    readonly state: MediaState;
+    readonly received: number;
+}
+
+### dist/types.d.ts#FileReadInput
+export interface FileReadInput extends FileCell {
+    readonly document: string;
+    readonly offset?: number | undefined;
+    readonly length?: number | undefined;
+}
+
+### dist/types.d.ts#FileReadInputSchema
+export declare const FileReadInputSchema: z.ZodType<FileReadInput>;
+
+### dist/types.d.ts#FileReadOutput
+export type FileReadOutput = {
+    readonly ok: true;
+    readonly type: string;
+    readonly size: number;
+    readonly offset: number;
+    readonly base64: string;
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE";
+};
+
+### dist/types.d.ts#FileReadOutputSchema
+export declare const FileReadOutputSchema: z.ZodType<FileReadOutput>;

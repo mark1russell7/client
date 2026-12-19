@@ -1,6 +1,7 @@
 /** The live tables of a catalog, found by id, by name and by stored name. */
 
-import { FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+import { isFileCellValue } from "../file-cell/cell.js";
 
 /** A `ref` column with its link and the id of the table that it points to. */
 export interface RefColumn {
@@ -72,7 +73,7 @@ function isDay(text: string): boolean {
 
 const isText = (value: unknown): boolean => typeof value === "string";
 
-/** The test of a cell of each type that a query reads. A cell of a different type can have each JSON value. */
+/** The test of a cell of each type that a query reads, and of a file cell. A cell of a different type can have each JSON value. */
 const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
   ["text", isText],
   ["link", isText],
@@ -80,6 +81,7 @@ const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
   ["number", (value: unknown) => Number.isFinite(value)],
   ["yes-no", (value: unknown) => typeof value === "boolean"],
   ["date", (value: unknown) => typeof value === "string" && isDay(value)],
+  [FILE_TYPE, isFileCellValue],
 ]);
 
 /** The types whose cells are texts. A day is a text too, but not each text is a day. */
