@@ -365,7 +365,7 @@ export function parseCommandLine<T extends CommandLike>(
   const positionals: string[] = [];
 
   /** The text of a value: the text of a file for `@<file>`, when the options can read files. */
-  const textOf = (text: string, label: string, field: string | undefined): string | undefined => {
+  const expandAtFile = (text: string, label: string, field: string | undefined): string | undefined => {
     if (!readFile || !text.startsWith("@") || text.length < 2) {
       return text;
     }
@@ -381,14 +381,14 @@ export function parseCommandLine<T extends CommandLike>(
     }
   };
 
-  /** The conversion of a value, after `textOf()`. A problem goes to `problems`. */
+  /** The conversion of a value, after `expandAtFile()`. A problem goes to `problems`. */
   const convert = (
     raw: string,
     type: FieldType,
     label: string,
     field: string | undefined
   ): { ok: true; value: unknown } | { ok: false } => {
-    const text = type.kind === "boolean" ? raw : textOf(raw, label, field);
+    const text = type.kind === "boolean" ? raw : expandAtFile(raw, label, field);
     if (text === undefined) {
       return { ok: false };
     }
