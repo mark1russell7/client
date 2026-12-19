@@ -107,7 +107,7 @@ describe("charts.propose gives the answer of proposeCharts", () => {
     ["an unknown kind of a field", { source: SOURCE, fields: [{ name: "cost", kind: "money" }] }],
     ["an unknown input field", { source: SOURCE, fields: FIELDS, colour: "red" }],
   ])("refuses %s", async (_name, input) => {
-    await expect(call("propose", input)).rejects.toThrow();
+    await expect(call("propose", input)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 });
 
