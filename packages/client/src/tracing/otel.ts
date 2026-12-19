@@ -14,8 +14,7 @@
 import { context, createContextKey, isSpanContextValid, propagation, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Attributes, Context, Span, TextMapSetter } from "@opentelemetry/api";
 import type { ServerAddress } from "../client/types.js";
-import type { ErrorCode } from "../client/errors/codes.js";
-import { errorCodeToHTTPStatus } from "../client/errors/http-errors.js";
+import { isCallerErrorCode } from "../client/errors/known-codes.js";
 import { newIdempotencyKey } from "../procedures/idempotency.js";
 import { decodeW3cBaggage, extractW3cTraceContext, injectW3cBaggage, injectW3cTraceContext, registeredFields, W3C_FIELDS } from "./w3c-fallback.js";
 
@@ -110,15 +109,6 @@ function setErrorAttributes(span: Span, type: string, code?: string): void {
     span.setAttribute(SPAN_ATTRIBUTES.rpcStatusCode, code);
     span.setAttribute(SPAN_ATTRIBUTES.errorCode, code);
   }
-}
-
-/**
- * This function tells if `code` is the code of a caller error: `errorCodeToHTTPStatus` gives it a
- * status of the HTTP class 4xx. An unknown code gets 500, so it is not a caller error.
- */
-export function isCallerErrorCode(code: string): boolean {
-  const status: number = errorCodeToHTTPStatus(code as ErrorCode);
-  return status >= 400 && status < 500;
 }
 
 /**

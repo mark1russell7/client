@@ -19,7 +19,9 @@ import { createRegistry } from "../procedures/module.js";
 import { tracingInterceptor } from "../procedures/interceptors.js";
 import { ProcedureServer } from "../server/procedure-server.js";
 import { pathToMethod } from "../server/method.js";
-import { isCallerErrorCode } from "./otel.js";
+import { isCallerErrorCode, KNOWN_ERROR_CODES } from "../client/errors/known-codes.js";
+import type { ErrorCode } from "../client/errors/codes.js";
+import { errorCodeToHTTPStatus } from "../client/errors/http-errors.js";
 
 const READS = { effects: { reads: [], writes: [] } };
 
@@ -128,5 +130,14 @@ describe("isCallerErrorCode", () => {
   it("is true for a code of the HTTP class 4xx, and false for a 5xx code or an unknown code", () => {
     for (const code of ["VALIDATION_ERROR", "FORBIDDEN", "NOT_FOUND", "UNAUTHORIZED", "CONFLICT", "BAD_REQUEST", "ABORTED"]) expect(isCallerErrorCode(code), code).toBe(true);
     for (const code of ["INTERNAL_ERROR", "HANDLER_ERROR", "UNAVAILABLE", "TIMEOUT", "OUTPUT_VALIDATION_ERROR", "invalid_argument", ""]) expect(isCallerErrorCode(code), code).toBe(false);
+  });
+
+  // The server engine cannot import `http-errors.ts`, so the two functions are apart
+  it("agrees with errorCodeToHTTPStatus for each known code", () => {
+    const is4xx = (code: string): boolean => {
+      const status: number = errorCodeToHTTPStatus(code as ErrorCode);
+      return status >= 400 && status < 500;
+    };
+    expect([...KNOWN_ERROR_CODES].filter(isCallerErrorCode)).toEqual([...KNOWN_ERROR_CODES].filter(is4xx));
   });
 });
