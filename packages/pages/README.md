@@ -103,6 +103,24 @@ Thus a draw does not read what a direct call of the same caller cannot read. A s
 
 The hidden arguments are the marker `HIDDEN_ARGUMENTS`: the literal `{ "$hidden": true }` in the place of the input of the call. The function `hasHiddenArguments` finds it, so a viewer can show the action as not available. The entry in `withheld` has the reason. When the host cannot tell the workspaces of an action, the arguments are hidden too.
 
+#### The hidden texts
+
+Each other text of a page that names a workspace that the reader or the page cannot read gets a marker in its place. The part keeps its place in the page.
+
+| Place | Marker |
+| --- | --- |
+| The title, a tab label, the title and note of a block, the label and icon of an action | `HIDDEN_TEXT`, the text `[hidden]` |
+| The props and rows of a block, the initial value and schema of a state field | `HIDDEN_VALUE`, the value `{ "$hidden": true }` |
+| The value of a `set` action | `HIDDEN_ARGUMENTS` |
+| A binding | The binding is withheld. |
+| The note and the words of an open proposal | `HIDDEN_TEXT` |
+
+- A text names a workspace when the id of the workspace is a word of the text. The case of the letters does not count.
+- A word ends at each character that is not a letter or a digit. Thus `orchard-notes` names the workspace `orchard`.
+- Each marker has an entry in `withheld`, with its JSON Pointer in `pointer`. A text of a proposal also has the number in `proposal`.
+- The words of the entry name no workspace.
+- The keys of the blocks, bindings and state fields, the ids of the actions, the views and the procedure names stay as they are.
+
 A source with `cached: true` uses the cache of the host. The key holds the class of rights: the workspaces that the caller and the page read. Such a source gets only that class, and not the caller. The rule also runs before a hit of the cache.
 
 ### The changes
@@ -112,7 +130,7 @@ A source with `cached: true` uses the cache of the host. The key holds the class
 - `changes` saves a new version. With `propose`, the changes become a proposal and the page stays the same.
 - `decide` keeps the named changes of a proposal and drops the others.
 - No procedure makes or removes a page, and no change sets its workspace.
-- A change that writes the marker of the hidden arguments gives `INVALID`. Thus a reader with hidden arguments cannot save them over the real ones.
+- A change that writes a marker gives `INVALID`, with the JSON Pointer of each marker. Thus a reader cannot save a hidden part over the real one.
 
 ### The files of a page
 
@@ -142,6 +160,8 @@ Each call of the store has a time budget: the field `storeBudgetMs` of `pages`, 
 - The message names the function of the store, and the field `retryable` tells if the same call is safe to do again.
 - A failed `commit` is not retryable, because the store can have the new version. Read the page again before the next change.
 - The caller does not get the words of the store error. They are in the field `cause`, on the host only.
+- The function `workspaces` of `pages` has the same time budget. Its error has the operation `workspaces`.
+- The field `storeClock` sets the timer of the budget. A test gives a fake clock of `@mark1russell7/algebra/clock`.
 
 ### The output of an action
 
@@ -172,6 +192,7 @@ The server half of a draw reads data as the caller. Each read has a bound:
 - Each read of a source of a page gives a child span `pages.source`, with the kind of the source and the state of the cache.
 - Each call of the store gives a child span `pages.store` and a point of the histogram `procedures.pages.store.duration`. The attribute `procedures.pages.store.operation` names the call.
 - The span of `pages.read` has the count of the actions with hidden arguments in `procedures.pages.hidden_arguments`.
+- The span of `pages.read` has the count of the hidden texts in `procedures.pages.hidden_texts`.
 - The span of `pages.draw` has the count of the refused reads in `procedures.pages.refused`. A refusal gives no log record.
 - A failure gives a log record with the trace context. A failed source and a `BAD_OUTPUT` give one too.
 - A host that cannot tell the workspaces of a source gives a log record too, and the source stays refused.

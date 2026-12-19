@@ -100,9 +100,10 @@ function hideAction(action: PageAction, ids: readonly string[], at: string, hidd
 }
 
 /**
- * This function hides each text of a page that names one of the workspaces: the title, the tab labels, the props, rows,
- * title and note of each block, the label, icon and arguments of each action, and the initial value and schema of each
- * state field. The bindings stay: the read rule of the sources gives them. With no workspace, the value stays the same.
+ * This function hides each text of a page that names one of the workspaces. It examines the title and the tab labels.
+ * It examines the props, rows, title and note of each block. It examines the label, icon and arguments of each action.
+ * It examines the initial value and schema of each state field. The bindings stay, because the read rule of the sources
+ * gives them. With no workspace, the value stays the same.
  */
 export function hideTexts(value: PageValue, ids: readonly string[]): HiddenTexts {
   if (ids.length === 0) return { value, hidden: [] };
