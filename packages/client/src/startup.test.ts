@@ -5,6 +5,9 @@
  * esbuild bundles each entry from its source file and writes a metafile. The test follows the
  * static imports of the entry and collects the packages that they name. A dynamic `import()` does
  * not count, because it loads a package only at its first use.
+ *
+ * The same walk examines the server engine. The engine does not reach the texts of the error codes,
+ * so a bundle of the engine does not get them (roadmap O95).
  */
 
 import { readFileSync } from "node:fs";
@@ -27,8 +30,8 @@ function packageOf(specifier: string): string {
   return specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
 }
 
-/** This function gives the packages that the static imports of a source file reach, and the number of files that it follows. */
-async function staticImports(entry: string): Promise<{ packages: Set<string>; files: number }> {
+/** This function gives the packages that the static imports of a source file reach, and the files that it follows. */
+async function staticImports(entry: string): Promise<{ packages: Set<string>; files: number; sources: Set<string> }> {
   const { metafile } = await build({ absWorkingDir: PACKAGE, entryPoints: [entry], bundle: true, write: false, metafile: true, platform: "node", format: "esm", packages: "external", logLevel: "silent" });
   expect(metafile.inputs[entry], `the metafile has the entry ${entry}`).toBeDefined();
   const packages = new Set<string>();
@@ -44,7 +47,7 @@ async function staticImports(entry: string): Promise<{ packages: Set<string>; fi
       }
     }
   }
-  return { packages, files: seen.size };
+  return { packages, files: seen.size, sources: seen };
 }
 
 const ENTRIES = Object.keys(EXPORTS).filter((subpath) => subpath !== "./node");
@@ -65,5 +68,13 @@ describe("the start of @procedures/client (O50)", () => {
   // ./node loads ws at its first use since roadmap O93, so the control is a package that ./node imports at its start
   it("the check finds @mark1russell7/service in ./node", async () => {
     expect((await staticImports(sourceOf("./node"))).packages.has("@mark1russell7/service")).toBe(true);
+  });
+});
+
+describe("the server engine (O95)", () => {
+  it.each(["src/server/procedure-server.ts", "src/procedures/interceptors.ts"])("%s does not reach the texts of the error codes", async (entry) => {
+    const { sources } = await staticImports(entry);
+    expect([...sources], "the check follows the imports to the known codes").toContain("src/client/errors/known-codes.ts");
+    expect([...sources].filter((file) => /client\/errors\/(http-errors|registry)\.ts$/.test(file))).toEqual([]);
   });
 });
