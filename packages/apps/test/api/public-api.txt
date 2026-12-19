@@ -7,6 +7,7 @@
 ## . (dist/index.d.ts): names
 
 APPS_DURATION_METRIC: dist/telemetry.d.ts#APPS_DURATION_METRIC
+APPS_EXTRA_NEEDS_METRIC: dist/telemetry.d.ts#APPS_EXTRA_NEEDS_METRIC
 APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
 APPS_GAPS_METRIC: dist/telemetry.d.ts#APPS_GAPS_METRIC
 APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
@@ -41,6 +42,7 @@ AppRole: dist/types.d.ts#AppRole
 AppShape: dist/types.d.ts#AppShape
 AppUpgrade: dist/types.d.ts#AppUpgrade
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsError: dist/errors.d.ts#AppsError
 AppsErrorCode: dist/errors.d.ts#AppsErrorCode
@@ -52,9 +54,12 @@ ArtifactApp: dist/artifact.d.ts#ArtifactApp
 ArtifactGap: dist/artifact.d.ts#ArtifactGap
 ArtifactGapCode: dist/artifact.d.ts#ArtifactGapCode
 CheckAppOptions: dist/check.d.ts#CheckAppOptions
+ExtraNeeds: dist/needs.d.ts#ExtraNeeds
 FIELD_TYPES: dist/schema.d.ts#FIELD_TYPES
 FieldType: dist/types.d.ts#FieldType
 NAME_PATTERN: dist/schema.d.ts#NAME_PATTERN
+NO_NEEDS: dist/needs.d.ts#NO_NEEDS
+NeedsCheck: dist/needs.d.ts#NeedsCheck
 OPERATION_PATTERN: dist/schema.d.ts#OPERATION_PATTERN
 POWERS: dist/powers.d.ts#POWERS
 POWER_NAMES: dist/powers.d.ts#POWER_NAMES
@@ -71,6 +76,7 @@ WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
 appOfArtifact: dist/artifact.d.ts#appOfArtifact
 appOfContext: dist/app-context.d.ts#appOfContext
 appsCheck: dist/module.d.ts#appsCheck
+appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
 appsDescribe: dist/module.d.ts#appsDescribe
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
@@ -78,8 +84,15 @@ appsOfArtifact: dist/module.d.ts#appsOfArtifact
 appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 asApp: dist/app-context.d.ts#asApp
 checkApp: dist/check.d.ts#checkApp
+checkNeeds: dist/needs.d.ts#checkNeeds
 describeApp: dist/check.d.ts#describeApp
 exposeOfRights: dist/rights.d.ts#exposeOfRights
+extraCount: dist/needs.d.ts#extraCount
+extraNeeds: dist/needs.d.ts#extraNeeds
+extraNeedsText: dist/needs.d.ts#extraNeedsText
+hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
+leastNeeds: dist/needs.d.ts#leastNeeds
+narrowed: dist/needs.d.ts#narrowed
 permitsProcedure: dist/rights.d.ts#permitsProcedure
 powerOf: dist/powers.d.ts#powerOf
 powersOfShape: dist/powers.d.ts#powersOfShape
@@ -92,12 +105,14 @@ servedFamilies: dist/families.d.ts#servedFamilies
 ## ./module (dist/module.d.ts): names
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 appsCheck: dist/module.d.ts#appsCheck
+appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
 appsDescribe: dist/module.d.ts#appsDescribe
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
@@ -106,15 +121,30 @@ appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 default: dist/module.d.ts#appsModule
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
+## ./needs (dist/needs.d.ts): names
+
+ExtraNeeds: dist/needs.d.ts#ExtraNeeds
+NO_NEEDS: dist/needs.d.ts#NO_NEEDS
+NeedsCheck: dist/needs.d.ts#NeedsCheck
+checkNeeds: dist/needs.d.ts#checkNeeds
+extraCount: dist/needs.d.ts#extraCount
+extraNeeds: dist/needs.d.ts#extraNeeds
+extraNeedsText: dist/needs.d.ts#extraNeedsText
+hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
+leastNeeds: dist/needs.d.ts#leastNeeds
+narrowed: dist/needs.d.ts#narrowed
+
 ## ./register (dist/register.d.ts): names
 
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 appsCheck: dist/module.d.ts#appsCheck
+appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
 appsDescribe: dist/module.d.ts#appsDescribe
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
@@ -235,6 +265,12 @@ export interface AppsCheckInput {
     readonly apps?: readonly AppNode[] | undefined;
 }
 
+### dist/module.d.ts#AppsCheckNeedsInput
+export interface AppsCheckNeedsInput {
+    readonly needs: AppNeeds;
+    readonly saved?: AppNeeds | undefined;
+}
+
 ### dist/module.d.ts#AppsDescribeInput
 export interface AppsDescribeInput {
     readonly manifest: unknown;
@@ -268,6 +304,9 @@ export interface AppsRightsOfCallOutput {
 ### dist/module.d.ts#appsCheck
 export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
 
+### dist/module.d.ts#appsCheckNeeds
+export declare function appsCheckNeeds(input: AppsCheckNeedsInput): Promise<NeedsCheck>;
+
 ### dist/module.d.ts#appsDescribe
 export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescription>;
 
@@ -285,6 +324,41 @@ export declare function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<
 
 ### dist/module.d.ts#registerAppsProcedures
 export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
+
+### dist/needs.d.ts#ExtraNeeds
+export type ExtraNeeds = Required<AppNeeds>;
+
+### dist/needs.d.ts#NO_NEEDS
+export declare const NO_NEEDS: AppNeeds;
+
+### dist/needs.d.ts#NeedsCheck
+export interface NeedsCheck {
+    readonly ok: boolean;
+    readonly least: AppNeeds;
+    readonly extra: ExtraNeeds;
+    readonly message?: string;
+}
+
+### dist/needs.d.ts#checkNeeds
+export declare function checkNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): NeedsCheck;
+
+### dist/needs.d.ts#extraCount
+export declare function extraCount(extra: ExtraNeeds): number;
+
+### dist/needs.d.ts#extraNeeds
+export declare function extraNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): ExtraNeeds;
+
+### dist/needs.d.ts#extraNeedsText
+export declare function extraNeedsText(extra: ExtraNeeds): string;
+
+### dist/needs.d.ts#hasExtraNeeds
+export declare function hasExtraNeeds(extra: ExtraNeeds): boolean;
+
+### dist/needs.d.ts#leastNeeds
+export declare function leastNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): AppNeeds;
+
+### dist/needs.d.ts#narrowed
+export declare function narrowed(manifest: AppManifest, saved?: AppNeeds): AppManifest;
 
 ### dist/powers.d.ts#POWERS
 export declare const POWERS: readonly Power[];
@@ -348,6 +422,9 @@ export declare const VERSION_PATTERN = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9
 
 ### dist/telemetry.d.ts#APPS_DURATION_METRIC
 export declare const APPS_DURATION_METRIC = "apps.call.duration";
+
+### dist/telemetry.d.ts#APPS_EXTRA_NEEDS_METRIC
+export declare const APPS_EXTRA_NEEDS_METRIC = "apps.needs.extra";
 
 ### dist/telemetry.d.ts#APPS_FAILURE_EVENT
 export declare const APPS_FAILURE_EVENT = "apps.call.failure";
