@@ -274,7 +274,7 @@ export const PagesReadOutputSchema: z.ZodType<PagesReadOutput> = typed(
       ok: z.literal(true),
       page: STORED_PAGE,
       head: z.number(),
-      withheld: z.array(z.object({ binding: z.string().optional(), action: z.string().optional(), words: z.string() })),
+      withheld: z.array(z.object({ binding: z.string().optional(), action: z.string().optional(), proposal: z.number().optional(), pointer: z.string().optional(), words: z.string() })),
       proposals: z.array(z.object({ number: z.number(), base: z.number(), at: z.string(), by: z.string(), note: z.string(), words: z.array(z.string()) })),
     }),
     PAGE_REFUSAL,

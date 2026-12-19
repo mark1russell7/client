@@ -362,6 +362,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
         (answer) => pageReport(answer, (page) => ({
             "procedures.pages.withheld": page.withheld.length,
             "procedures.pages.hidden_arguments": page.page.value.actions.filter(hasHiddenArguments).length,
+            "procedures.pages.hidden_texts": page.withheld.filter((part) => part.pointer !== undefined).length,
             "procedures.pages.proposals": page.proposals.length,
           })),
       ),
