@@ -16,7 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runCommand, spawnProgram, type CommandOptions, type CommandResult } from "@procedures/shell/command";
 import { normalizeLine, type ClaudeEvent } from "./events.js";
-import { CLAUDE_ENV, findClaude } from "./executable.js";
+import { CLAUDE_ENV, findClaude, isBatchFile } from "./executable.js";
 
 /** The flags that make the CLI run one turn and write stream-json. */
 export const CLAUDE_FLAGS: readonly string[] = ["-p", "--output-format", "stream-json", "--verbose"];
@@ -72,11 +72,6 @@ export interface StartedTurn {
   readonly args: readonly string[];
   /** The start time, as an ISO 8601 text. */
   readonly startedAt: string;
-}
-
-/** True when the program is a batch file of Windows, which does not start without a shell. */
-function isBatchFile(program: string): boolean {
-  return /\.(cmd|bat)$/i.test(program);
 }
 
 function sizeOf(path: string): number {

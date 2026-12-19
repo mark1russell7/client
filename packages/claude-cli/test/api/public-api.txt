@@ -6,14 +6,21 @@
 
 ## . (dist/index.d.ts): names
 
+CLAUDE_EFFORTS: dist/argv.d.ts#CLAUDE_EFFORTS
 CLAUDE_ENV: dist/executable.d.ts#CLAUDE_ENV
 CLAUDE_FLAGS: dist/turn.d.ts#CLAUDE_FLAGS
+CLAUDE_MAX_LINE_LENGTH: dist/stream.d.ts#CLAUDE_MAX_LINE_LENGTH
+CLAUDE_OUTPUT_FORMATS: dist/argv.d.ts#CLAUDE_OUTPUT_FORMATS
+CLAUDE_PERMISSION_MODES: dist/argv.d.ts#CLAUDE_PERMISSION_MODES
 CancelTurnOptions: dist/turn.d.ts#CancelTurnOptions
 CancelTurnResult: dist/turn.d.ts#CancelTurnResult
+ClaudeArgsOptions: dist/argv.d.ts#ClaudeArgsOptions
 ClaudeCancelInput: dist/types.d.ts#ClaudeCancelInput
 ClaudeCancelInputSchema: dist/types.d.ts#ClaudeCancelInputSchema
 ClaudeCancelOutput: dist/types.d.ts#ClaudeCancelOutput
 ClaudeCancelOutputSchema: dist/types.d.ts#ClaudeCancelOutputSchema
+ClaudeCommand: dist/argv.d.ts#ClaudeCommand
+ClaudeEffort: dist/argv.d.ts#ClaudeEffort
 ClaudeErrorEvent: dist/events.d.ts#ClaudeErrorEvent
 ClaudeEvent: dist/events.d.ts#ClaudeEvent
 ClaudeEventType: dist/events.d.ts#ClaudeEventType
@@ -23,31 +30,55 @@ ClaudeFollowOutput: dist/types.d.ts#ClaudeFollowOutput
 ClaudeFollowOutputSchema: dist/types.d.ts#ClaudeFollowOutputSchema
 ClaudeLogEvent: dist/events.d.ts#ClaudeLogEvent
 ClaudeMetaEvent: dist/events.d.ts#ClaudeMetaEvent
+ClaudeOutputFormat: dist/argv.d.ts#ClaudeOutputFormat
+ClaudePermissionMode: dist/argv.d.ts#ClaudePermissionMode
 ClaudeReadInput: dist/types.d.ts#ClaudeReadInput
 ClaudeReadInputSchema: dist/types.d.ts#ClaudeReadInputSchema
 ClaudeReadOutput: dist/types.d.ts#ClaudeReadOutput
 ClaudeReadOutputSchema: dist/types.d.ts#ClaudeReadOutputSchema
+ClaudeRefusal: dist/record.d.ts#ClaudeRefusal
+ClaudeRefusedCall: dist/events.d.ts#ClaudeRefusedCall
 ClaudeResultEvent: dist/events.d.ts#ClaudeResultEvent
+type ClaudeRunContext: dist/procedures/claude/run.d.ts#ClaudeRunContext
+ClaudeRunEnd: dist/record.d.ts#ClaudeRunEnd
+ClaudeRunInput: dist/types.d.ts#ClaudeRunInput
+ClaudeRunInputSchema: dist/types.d.ts#ClaudeRunInputSchema
+ClaudeRunItem: dist/run.d.ts#ClaudeRunItem
+ClaudeRunOutput: dist/types.d.ts#ClaudeRunOutput
+ClaudeRunOutputSchema: dist/types.d.ts#ClaudeRunOutputSchema
+ClaudeRunRecord: dist/record.d.ts#ClaudeRunRecord
+ClaudeRunRecorder: dist/record.d.ts#ClaudeRunRecorder
+ClaudeRunResult: dist/run.d.ts#ClaudeRunResult
 ClaudeStartInput: dist/types.d.ts#ClaudeStartInput
 ClaudeStartInputSchema: dist/types.d.ts#ClaudeStartInputSchema
 ClaudeStartOutput: dist/types.d.ts#ClaudeStartOutput
 ClaudeStartOutputSchema: dist/types.d.ts#ClaudeStartOutputSchema
+ClaudeStreamOutput: dist/types.d.ts#ClaudeStreamOutput
+ClaudeStreamOutputSchema: dist/types.d.ts#ClaudeStreamOutputSchema
+ClaudeStreamParser: dist/stream.d.ts#ClaudeStreamParser
+ClaudeStreamParserOptions: dist/stream.d.ts#ClaudeStreamParserOptions
 ClaudeTextDeltaEvent: dist/events.d.ts#ClaudeTextDeltaEvent
 ClaudeTextEvent: dist/events.d.ts#ClaudeTextEvent
 ClaudeThinkingEvent: dist/events.d.ts#ClaudeThinkingEvent
+ClaudeTokens: dist/record.d.ts#ClaudeTokens
 ClaudeToolResultEvent: dist/events.d.ts#ClaudeToolResultEvent
 ClaudeToolUseEvent: dist/events.d.ts#ClaudeToolUseEvent
 CommandRunner: dist/turn.d.ts#CommandRunner
+CommandStreamer: dist/run.d.ts#CommandStreamer
 FindClaudeOptions: dist/executable.d.ts#FindClaudeOptions
 FollowTurnOptions: dist/turn.d.ts#FollowTurnOptions
+RUN_RECORD_LOG_LINES: dist/record.d.ts#RUN_RECORD_LOG_LINES
 ReadTurnOptions: dist/turn.d.ts#ReadTurnOptions
 ReadTurnResult: dist/turn.d.ts#ReadTurnResult
+RunClaudeOptions: dist/run.d.ts#RunClaudeOptions
 SpawnedProcess: dist/turn.d.ts#SpawnedProcess
 Spawner: dist/turn.d.ts#Spawner
 StartTurnOptions: dist/turn.d.ts#StartTurnOptions
 StartedTurn: dist/turn.d.ts#StartedTurn
 TurnEvent: dist/turn.d.ts#TurnEvent
 TurnEventSchema: dist/types.d.ts#TurnEventSchema
+buildClaudeArgs: dist/argv.d.ts#buildClaudeArgs
+buildClaudeCommand: dist/argv.d.ts#buildClaudeCommand
 cancelTurn: dist/turn.d.ts#cancelTurn
 claudeCancel: dist/procedures/claude/cancel.d.ts#claudeCancel
 claudeCancelProcedure: dist/module.d.ts#claudeCancelProcedure
@@ -58,17 +89,30 @@ claudeFollow: dist/procedures/claude/follow.d.ts#claudeFollow
 claudeFollowProcedure: dist/module.d.ts#claudeFollowProcedure
 claudeRead: dist/procedures/claude/read.d.ts#claudeRead
 claudeReadProcedure: dist/module.d.ts#claudeReadProcedure
+claudeRun: dist/procedures/claude/run.d.ts#claudeRun
+claudeRunCommand: dist/run.d.ts#claudeRunCommand
+claudeRunProcedure: dist/module.d.ts#claudeRunProcedure
 claudeStart: dist/procedures/claude/start.d.ts#claudeStart
 claudeStartProcedure: dist/module.d.ts#claudeStartProcedure
+claudeStream: dist/procedures/claude/run.d.ts#claudeStream
+claudeStreamProcedure: dist/module.d.ts#claudeStreamProcedure
+createClaudeStreamParser: dist/stream.d.ts#createClaudeStreamParser
+createRunRecorder: dist/record.d.ts#createRunRecorder
 findClaude: dist/executable.d.ts#findClaude
 followTurn: dist/turn.d.ts#followTurn
+isBatchFile: dist/executable.d.ts#isBatchFile
 isProcessAlive: dist/turn.d.ts#isProcessAlive
 normalizeLine: dist/events.d.ts#normalizeLine
 normalizeText: dist/events.d.ts#normalizeText
+parseClaudeStream: dist/stream.d.ts#parseClaudeStream
 preview: dist/events.d.ts#preview
 readTurn: dist/turn.d.ts#readTurn
 registerClaudeCliProcedures: dist/module.d.ts#registerClaudeCliProcedures
+runClaude: dist/run.d.ts#runClaude
+runClaudeToEnd: dist/run.d.ts#runClaudeToEnd
+runRecord: dist/record.d.ts#runRecord
 startTurn: dist/turn.d.ts#startTurn
+tokensOf: dist/record.d.ts#tokensOf
 toolResultText: dist/events.d.ts#toolResultText
 
 ## ./module (dist/module.d.ts): names
@@ -78,7 +122,9 @@ claudeCliModule: dist/module.d.ts#claudeCliModule
 claudeCliProcedures: dist/module.d.ts#claudeCliProcedures
 claudeFollowProcedure: dist/module.d.ts#claudeFollowProcedure
 claudeReadProcedure: dist/module.d.ts#claudeReadProcedure
+claudeRunProcedure: dist/module.d.ts#claudeRunProcedure
 claudeStartProcedure: dist/module.d.ts#claudeStartProcedure
+claudeStreamProcedure: dist/module.d.ts#claudeStreamProcedure
 default: dist/module.d.ts#claudeCliModule
 registerClaudeCliProcedures: dist/module.d.ts#registerClaudeCliProcedures
 
@@ -89,10 +135,69 @@ claudeCliModule: dist/module.d.ts#claudeCliModule
 claudeCliProcedures: dist/module.d.ts#claudeCliProcedures
 claudeFollowProcedure: dist/module.d.ts#claudeFollowProcedure
 claudeReadProcedure: dist/module.d.ts#claudeReadProcedure
+claudeRunProcedure: dist/module.d.ts#claudeRunProcedure
 claudeStartProcedure: dist/module.d.ts#claudeStartProcedure
+claudeStreamProcedure: dist/module.d.ts#claudeStreamProcedure
 registerClaudeCliProcedures: dist/module.d.ts#registerClaudeCliProcedures
 
 ## Declarations
+
+### dist/argv.d.ts#CLAUDE_EFFORTS
+export declare const CLAUDE_EFFORTS: readonly ["low", "medium", "high", "xhigh", "max"];
+
+### dist/argv.d.ts#CLAUDE_OUTPUT_FORMATS
+export declare const CLAUDE_OUTPUT_FORMATS: readonly ["text", "json", "stream-json"];
+
+### dist/argv.d.ts#CLAUDE_PERMISSION_MODES
+export declare const CLAUDE_PERMISSION_MODES: readonly ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"];
+
+### dist/argv.d.ts#ClaudeArgsOptions
+export interface ClaudeArgsOptions {
+    readonly print?: boolean | undefined;
+    readonly outputFormat?: ClaudeOutputFormat | undefined;
+    readonly verbose?: boolean | undefined;
+    readonly includePartialMessages?: boolean | undefined;
+    readonly includeHookEvents?: boolean | undefined;
+    readonly sessionId?: string | undefined;
+    readonly resume?: string | undefined;
+    readonly forkSession?: boolean | undefined;
+    readonly model?: string | undefined;
+    readonly effort?: ClaudeEffort | undefined;
+    readonly name?: string | undefined;
+    readonly maxTurns?: number | undefined;
+    readonly maxBudgetUsd?: number | undefined;
+    readonly mcpConfig?: readonly string[] | undefined;
+    readonly strictMcpConfig?: boolean | undefined;
+    readonly settings?: string | undefined;
+    readonly permissionMode?: ClaudePermissionMode | undefined;
+    readonly allowedTools?: readonly string[] | undefined;
+    readonly disallowedTools?: readonly string[] | undefined;
+    readonly addDirs?: readonly string[] | undefined;
+    readonly appendSystemPrompt?: string | undefined;
+    readonly noSessionPersistence?: boolean | undefined;
+    readonly env?: Readonly<Record<string, string>> | undefined;
+}
+
+### dist/argv.d.ts#ClaudeCommand
+export interface ClaudeCommand {
+    readonly args: string[];
+    readonly env: Record<string, string>;
+}
+
+### dist/argv.d.ts#ClaudeEffort
+export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
+
+### dist/argv.d.ts#ClaudeOutputFormat
+export type ClaudeOutputFormat = (typeof CLAUDE_OUTPUT_FORMATS)[number];
+
+### dist/argv.d.ts#ClaudePermissionMode
+export type ClaudePermissionMode = (typeof CLAUDE_PERMISSION_MODES)[number];
+
+### dist/argv.d.ts#buildClaudeArgs
+export declare function buildClaudeArgs(options?: ClaudeArgsOptions): string[];
+
+### dist/argv.d.ts#buildClaudeCommand
+export declare function buildClaudeCommand(options?: ClaudeArgsOptions): ClaudeCommand;
 
 ### dist/events.d.ts#ClaudeErrorEvent
 export interface ClaudeErrorEvent {
@@ -121,6 +226,17 @@ export interface ClaudeMetaEvent {
     readonly cwd?: string;
     readonly tools?: readonly string[];
     readonly permissionMode?: string;
+    readonly toolName?: string;
+    readonly toolUseId?: string;
+    readonly reason?: string;
+    readonly reasonType?: string;
+}
+
+### dist/events.d.ts#ClaudeRefusedCall
+export interface ClaudeRefusedCall {
+    readonly toolName: string;
+    readonly toolUseId?: string;
+    readonly input?: unknown;
 }
 
 ### dist/events.d.ts#ClaudeResultEvent
@@ -135,6 +251,8 @@ export interface ClaudeResultEvent {
     readonly turns?: number;
     readonly usage?: Readonly<Record<string, unknown>>;
     readonly errors?: readonly string[];
+    readonly stopReason?: string;
+    readonly refusals?: readonly ClaudeRefusedCall[];
 }
 
 ### dist/events.d.ts#ClaudeTextDeltaEvent
@@ -200,6 +318,9 @@ export declare function claudeCandidates(platform: NodeJS.Platform, env: Readonl
 ### dist/executable.d.ts#findClaude
 export declare function findClaude(options?: FindClaudeOptions): string | undefined;
 
+### dist/executable.d.ts#isBatchFile
+export declare function isBatchFile(program: string): boolean;
+
 ### dist/module.d.ts#claudeCancelProcedure
 export declare const claudeCancelProcedure: AnyProcedure;
 
@@ -215,8 +336,14 @@ export declare const claudeFollowProcedure: AnyProcedure;
 ### dist/module.d.ts#claudeReadProcedure
 export declare const claudeReadProcedure: AnyProcedure;
 
+### dist/module.d.ts#claudeRunProcedure
+export declare const claudeRunProcedure: AnyProcedure;
+
 ### dist/module.d.ts#claudeStartProcedure
 export declare const claudeStartProcedure: AnyProcedure;
+
+### dist/module.d.ts#claudeStreamProcedure
+export declare const claudeStreamProcedure: AnyProcedure;
 
 ### dist/module.d.ts#registerClaudeCliProcedures
 export declare const registerClaudeCliProcedures: PackageDefinition["register"];
@@ -232,8 +359,149 @@ export declare function claudeFollow(input: ClaudeFollowInput, ctx?: {
 ### dist/procedures/claude/read.d.ts#claudeRead
 export declare function claudeRead(input: ClaudeReadInput): Promise<ClaudeReadOutput>;
 
+### dist/procedures/claude/run.d.ts#ClaudeRunContext
+export interface ClaudeRunContext {
+    signal?: AbortSignal | undefined;
+}
+
+### dist/procedures/claude/run.d.ts#claudeRun
+export declare function claudeRun(input: ClaudeRunInput, ctx?: ClaudeRunContext): Promise<ClaudeRunOutput>;
+
+### dist/procedures/claude/run.d.ts#claudeStream
+export declare function claudeStream(input: ClaudeRunInput, ctx?: ClaudeRunContext): AsyncGenerator<ClaudeStreamOutput, void, undefined>;
+
 ### dist/procedures/claude/start.d.ts#claudeStart
 export declare function claudeStart(input: ClaudeStartInput, spawner?: Spawner): Promise<ClaudeStartOutput>;
+
+### dist/record.d.ts#ClaudeRefusal
+export interface ClaudeRefusal {
+    readonly toolName: string;
+    readonly toolUseId?: string;
+    readonly reason?: string;
+    readonly reasonType?: string;
+    readonly input?: unknown;
+}
+
+### dist/record.d.ts#ClaudeRunEnd
+export interface ClaudeRunEnd {
+    readonly exitCode: number;
+    readonly signal?: string | undefined;
+    readonly timedOut?: boolean | undefined;
+    readonly aborted?: boolean | undefined;
+    readonly durationMs?: number | undefined;
+}
+
+### dist/record.d.ts#ClaudeRunRecord
+export interface ClaudeRunRecord {
+    readonly exitCode: number;
+    readonly signal?: string;
+    readonly timedOut: boolean;
+    readonly aborted: boolean;
+    readonly finished: boolean;
+    readonly isError: boolean;
+    readonly subtype?: string;
+    readonly sessionId?: string;
+    readonly model?: string;
+    readonly turns?: number;
+    readonly durationMs?: number;
+    readonly costUsd?: number;
+    readonly stopReason?: string;
+    readonly tokens: ClaudeTokens;
+    readonly toolCalls: number;
+    readonly refusals: readonly ClaudeRefusal[];
+    readonly text?: string;
+    readonly errors: readonly string[];
+    readonly logs: readonly string[];
+}
+
+### dist/record.d.ts#ClaudeRunRecorder
+export interface ClaudeRunRecorder {
+    add(event: ClaudeEvent): void;
+    finish(end: ClaudeRunEnd): ClaudeRunRecord;
+}
+
+### dist/record.d.ts#ClaudeTokens
+export interface ClaudeTokens {
+    readonly input: number;
+    readonly output: number;
+    readonly cacheRead: number;
+    readonly cacheCreation: number;
+}
+
+### dist/record.d.ts#RUN_RECORD_LOG_LINES
+export declare const RUN_RECORD_LOG_LINES = 20;
+
+### dist/record.d.ts#createRunRecorder
+export declare function createRunRecorder(): ClaudeRunRecorder;
+
+### dist/record.d.ts#runRecord
+export declare function runRecord(events: Iterable<ClaudeEvent>, end: ClaudeRunEnd): ClaudeRunRecord;
+
+### dist/record.d.ts#tokensOf
+export declare function tokensOf(usage: Readonly<Record<string, unknown>> | undefined): ClaudeTokens;
+
+### dist/run.d.ts#ClaudeRunItem
+export type ClaudeRunItem = {
+    readonly type: "event";
+    readonly event: ClaudeEvent;
+} | {
+    readonly type: "record";
+    readonly record: ClaudeRunRecord;
+};
+
+### dist/run.d.ts#ClaudeRunResult
+export interface ClaudeRunResult {
+    readonly record: ClaudeRunRecord;
+    readonly events: readonly ClaudeEvent[];
+}
+
+### dist/run.d.ts#CommandStreamer
+export type CommandStreamer = (command: string, options: StreamCommandOptions) => AsyncIterable<CommandStreamItem>;
+
+### dist/run.d.ts#RunClaudeOptions
+export interface RunClaudeOptions extends ClaudeArgsOptions {
+    readonly prompt: string;
+    readonly cwd?: string | undefined;
+    readonly executable?: string | undefined;
+    readonly executableArgs?: readonly string[] | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly maxLineLength?: number | undefined;
+    readonly streamer?: CommandStreamer | undefined;
+}
+
+### dist/run.d.ts#claudeRunCommand
+export declare function claudeRunCommand(options: Omit<RunClaudeOptions, "prompt" | "streamer" | "signal">): {
+    command: string;
+    args: string[];
+    env: Record<string, string>;
+};
+
+### dist/run.d.ts#runClaude
+export declare function runClaude(options: RunClaudeOptions): AsyncGenerator<ClaudeRunItem, void, undefined>;
+
+### dist/run.d.ts#runClaudeToEnd
+export declare function runClaudeToEnd(options: RunClaudeOptions): Promise<ClaudeRunResult>;
+
+### dist/stream.d.ts#CLAUDE_MAX_LINE_LENGTH
+export declare const CLAUDE_MAX_LINE_LENGTH: number;
+
+### dist/stream.d.ts#ClaudeStreamParser
+export interface ClaudeStreamParser {
+    push(chunk: string | Uint8Array): ClaudeEvent[];
+    end(): ClaudeEvent[];
+}
+
+### dist/stream.d.ts#ClaudeStreamParserOptions
+export interface ClaudeStreamParserOptions {
+    readonly maxLineLength?: number | undefined;
+}
+
+### dist/stream.d.ts#createClaudeStreamParser
+export declare function createClaudeStreamParser(options?: ClaudeStreamParserOptions): ClaudeStreamParser;
+
+### dist/stream.d.ts#parseClaudeStream
+export declare function parseClaudeStream(chunks: AsyncIterable<string | Uint8Array> | Iterable<string | Uint8Array>, options?: ClaudeStreamParserOptions): AsyncGenerator<ClaudeEvent, void, undefined>;
 
 ### dist/turn.d.ts#CLAUDE_FLAGS
 export declare const CLAUDE_FLAGS: readonly string[];
@@ -391,6 +659,44 @@ export interface ClaudeReadOutput {
 ### dist/types.d.ts#ClaudeReadOutputSchema
 export declare const ClaudeReadOutputSchema: z.ZodType<ClaudeReadOutput>;
 
+### dist/types.d.ts#ClaudeRunInput
+export interface ClaudeRunInput {
+    prompt: string;
+    cwd?: string | undefined;
+    sessionId?: string | undefined;
+    resume?: string | undefined;
+    forkSession?: boolean | undefined;
+    model?: string | undefined;
+    effort?: ClaudeEffort | undefined;
+    name?: string | undefined;
+    maxTurns?: number | undefined;
+    maxBudgetUsd?: number | undefined;
+    mcpConfig?: string[] | undefined;
+    strictMcpConfig?: boolean | undefined;
+    settings?: string | undefined;
+    permissionMode?: ClaudePermissionMode | undefined;
+    allowedTools?: string[] | undefined;
+    disallowedTools?: string[] | undefined;
+    addDirs?: string[] | undefined;
+    appendSystemPrompt?: string | undefined;
+    includePartialMessages?: boolean | undefined;
+    includeHookEvents?: boolean | undefined;
+    noSessionPersistence?: boolean | undefined;
+    env?: Record<string, string> | undefined;
+    executable?: string | undefined;
+    executableArgs?: string[] | undefined;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#ClaudeRunInputSchema
+export declare const ClaudeRunInputSchema: z.ZodType<ClaudeRunInput>;
+
+### dist/types.d.ts#ClaudeRunOutput
+export type ClaudeRunOutput = ClaudeRunRecord;
+
+### dist/types.d.ts#ClaudeRunOutputSchema
+export declare const ClaudeRunOutputSchema: z.ZodType<ClaudeRunOutput>;
+
 ### dist/types.d.ts#ClaudeStartInput
 export interface ClaudeStartInput {
     prompt: string;
@@ -419,6 +725,12 @@ export interface ClaudeStartOutput {
 
 ### dist/types.d.ts#ClaudeStartOutputSchema
 export declare const ClaudeStartOutputSchema: z.ZodType<ClaudeStartOutput>;
+
+### dist/types.d.ts#ClaudeStreamOutput
+export type ClaudeStreamOutput = ClaudeRunItem;
+
+### dist/types.d.ts#ClaudeStreamOutputSchema
+export declare const ClaudeStreamOutputSchema: z.ZodType<ClaudeStreamOutput>;
 
 ### dist/types.d.ts#TurnEventSchema
 export declare const TurnEventSchema: z.ZodType<TurnEvent>;

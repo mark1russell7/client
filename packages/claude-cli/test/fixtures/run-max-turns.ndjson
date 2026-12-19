@@ -1,0 +1,4 @@
+{"session_id":"5362494e-a534-412f-b12d-b6a15d5f39b1","uuid":"u","type":"system","subtype":"init","cwd":"/work/example","tools":["Bash"],"model":"claude-sonnet-5-5","permissionMode":"dontAsk","apiKeySource":"none","claude_code_version":"2.1.337"}
+{"session_id":"5362494e-a534-412f-b12d-b6a15d5f39b1","uuid":"u","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_9","name":"Bash","input":{"command":"ls"}}]}}
+{"session_id":"5362494e-a534-412f-b12d-b6a15d5f39b1","uuid":"u","type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_9","content":"README.md"}]}}
+{"session_id":"5362494e-a534-412f-b12d-b6a15d5f39b1","uuid":"u","type":"result","subtype":"error_max_turns","is_error":true,"duration_ms":4100,"num_turns":2,"total_cost_usd":0.02,"usage":{"input_tokens":900,"output_tokens":40},"permission_denials":[],"errors":["Reached the maximum number of turns (1)"]}

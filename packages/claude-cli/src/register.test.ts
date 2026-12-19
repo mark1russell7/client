@@ -7,6 +7,8 @@ const PATHS = [
   ["claude", "read"],
   ["claude", "follow"],
   ["claude", "cancel"],
+  ["claude", "run"],
+  ["claude", "stream"],
 ];
 
 describe("registration", () => {
