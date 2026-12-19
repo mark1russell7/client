@@ -3,10 +3,12 @@
  * gets the answer of a row that is not there, and the host reads no media document for that caller.
  */
 
-import { encodeBase64 } from "@procedures/media";
+import type { ProcedureContext } from "@procedures/client";
+import { encodeBase64, MediaStoreError } from "@procedures/media";
 import { describe, expect, it } from "vitest";
 import { cellOf, garden, LABEL, PHOTOS, PLANTS, sourceFile, type Garden } from "../../test/file-cells.js";
 import { cellDocument, uploadCellFiles, withCellFiles, type FileCell } from "./index.js";
+import { readFile, type FileCellHost } from "./read.js";
 
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" };
 const LIST = ["datastore", "file", "list"];
@@ -121,5 +123,44 @@ describe("the files of a cell", () => {
     expect(await read("in", { offset: 5 })).toEqual({ ok: false, code: "BAD_RANGE" });
     expect(await read("in", { offset: 1, length: 4 })).toEqual({ ok: false, code: "BAD_RANGE" });
     expect(await read("at")).toEqual(NOT_FOUND);
+  });
+
+  describe("when the media store fails in the read of the bytes", () => {
+    /** This function makes a host whose read of bytes fails with the given error. The rights are those of Ada. */
+    async function failing(error: unknown): Promise<{ readonly files: FileCellHost; readonly name: string }> {
+      const host = garden();
+      const [name] = await drop(host, "r1", ["a.txt", "leaf"]);
+      const files: FileCellHost = {
+        rowOf: async (place) => {
+          const row = await host.store.collection(PLANTS).get(place.row);
+          return row && { catalog: host.store.catalog, row };
+        },
+        media: {
+          open: (document) => host.media.open(document),
+          read: async () => {
+            throw error;
+          },
+        },
+      };
+      return { files, name: name! };
+    }
+    const context = { metadata: {} } as unknown as ProcedureContext;
+
+    it("gives the one answer of a missing file when the store has no bytes of it", async () => {
+      const { files, name } = await failing(new MediaStoreError("NO_FILE", "The store has no bytes of the file."));
+      expect(await readFile(files, { ...cellOf("r1"), document: name }, context)).toEqual(NOT_FOUND);
+    });
+
+    it("does not hide a fault that is not of the media store", async () => {
+      const fault = new Error("The disk is not there.");
+      const { files, name } = await failing(fault);
+      await expect(readFile(files, { ...cellOf("r1"), document: name }, context)).rejects.toBe(fault);
+    });
+
+    it("does not hide a fault of the media store that has a code with no answer of its own", async () => {
+      const fault = new MediaStoreError("BAD_HASH", "The bytes have the wrong hash.");
+      const { files, name } = await failing(fault);
+      await expect(readFile(files, { ...cellOf("r1"), document: name }, context)).rejects.toBe(fault);
+    });
   });
 });
