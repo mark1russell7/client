@@ -8,7 +8,7 @@
  * The address of a reference is its id and the JSON Pointer (RFC 6901) of the value in its document: a `MediaRef`.
  * Each document type examines its references with the same function, `findMediaRefs`.
  *
- * This file has no import of a platform, so it runs in a browser too.
+ * This file has no import of a platform, so it operates in a browser too.
  */
 
 import { ok, err, type Result } from "@mark1russell7/optional";
@@ -25,15 +25,15 @@ export const MAX_REF_NAME = 255;
 /** The most depth of a document that `findMediaRefs` examines. A deeper value is a problem `TOO_DEEP`. */
 export const MAX_REF_DEPTH = 64;
 
-/** A reference value: the form of a stored file inside a document. */
-export interface MediaRefValue {
+/** A reference value: the form of a stored file inside a document. It is a type, not an interface, so it is also a JSON value. */
+export type MediaRefValue = {
   /** The id of the file: the SHA-256 of its bytes, in 64 lowercase hex characters. */
   readonly $file: string;
   /** The media type of the file, in lowercase, for example `image/png`. */
   readonly type?: string;
   /** The name of the file, for a person. It has 1 to 255 characters. */
   readonly name?: string;
-}
+};
 
 /** A reference in a document: the id of the file, and the JSON Pointer of the reference value in the document. */
 export interface MediaRef {

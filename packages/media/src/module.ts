@@ -17,8 +17,8 @@
  * name. `media.read` needs no token: the host guards it, for example with the access rules of its documents.
  *
  * The option `holders` gives the read rule of referenced files. With it, the module has `media.ref.read` and no
- * `media.read`: a reader gets the bytes of a file only through a document that references the file, with the rights of
- * that document. `media.ref.read` is a read procedure, so a page can call it.
+ * `media.read`. Thus a reader gets the bytes of a file only through a document that references the file. The rights of
+ * that document apply. `media.ref.read` is a read procedure, so a page can start it.
  *
  * The option `before` gives a host its own rules. It runs before each call, with the context of the call: the caller,
  * a quota or a size limit. A throw refuses the call.

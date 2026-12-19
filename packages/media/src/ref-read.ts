@@ -4,8 +4,9 @@
  * - The host gives one holder function for each kind of document, for example `page` or `board`. A holder gives the
  *   document for the caller of the context, with the rights of that document type, or `undefined`.
  * - The read finds the reference value at the path of the document, and reads the bytes of its id from the store.
- * - Each reason with no bytes has the one answer `NOT_FOUND`: an unknown kind, no document, no right, no reference at
- *   the path, another file at the path, and no complete file in the store. Thus an answer does not tell if a file exists.
+ * - Each reason with no bytes has the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right,
+ *   no reference at the path, another file there, or no complete file.
+ * - Thus an answer does not tell if a file exists.
  *
  * The store keeps each file one time by its id. Thus a file in many documents of many apps has one copy, and each
  * document gives its own readers the file.
