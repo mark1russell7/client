@@ -12,6 +12,7 @@ import {
   parseLeadingGlobals as kitParseLeadingGlobals,
   type CommandLike,
   type ParsedCommandLine as KitParsedCommandLine,
+  type ParseProblem,
 } from "@procedures/cli-kit";
 
 export { findChildren, findProcedure, procedureFlags } from "@procedures/cli-kit";
@@ -51,8 +52,13 @@ const MARK = { name: "mark", globals: CLI_GLOBAL_FLAGS } as const;
  * Read the global flags before the command path. This needs no procedures: `mark` reads them
  * before it loads the procedures (`--version`, `--server`, `-i`).
  */
-export function parseLeadingGlobals(argv: readonly string[]): { globals: Globals; rest: string[]; errors: string[] } {
-  return kitParseLeadingGlobals(argv, MARK) as { globals: Globals; rest: string[]; errors: string[] };
+export function parseLeadingGlobals(argv: readonly string[]): {
+  globals: Globals;
+  rest: string[];
+  errors: string[];
+  problems: ParseProblem[];
+} {
+  return kitParseLeadingGlobals(argv, MARK) as { globals: Globals; rest: string[]; errors: string[]; problems: ParseProblem[] };
 }
 
 /**

@@ -54,6 +54,7 @@ describe("global flags and procedure flags (CLI-7)", () => {
       globals: { server: true, port: "4000", host: "::1" },
       rest: [],
       errors: [],
+      problems: [],
     });
     expect(parseLeadingGlobals(["docker", "exec", "-i"]).globals).toEqual({});
     expect(parseLeadingGlobals(["--cwd", "x", "git", "status"]).errors).toEqual([
@@ -71,6 +72,7 @@ describe("global flags and procedure flags (CLI-7)", () => {
       globals: { "fs-root": "./data" },
       rest: ["fs", "read", "a.txt"],
       errors: [],
+      problems: [],
     });
     expect(parseLeadingGlobals(["--fs-root"]).errors).toEqual(["--fs-root needs a value"]);
   });

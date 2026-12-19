@@ -26,11 +26,14 @@ export {
   findProcedure,
   parseCommandLine,
   parseLeadingGlobals,
+  PARSE_PROBLEM_CODES,
   procedureFlags,
   type GlobalFlag,
   type Globals,
   type ParsedCommandLine,
   type ParseOptions,
+  type ParseProblem,
+  type ParseProblemCode,
 } from "./args.js";
 export {
   convertValue,
@@ -72,6 +75,7 @@ export {
 export { formatOutput, plainPrint, type OutputFormat, type Print, type Spinner } from "./format.js";
 export { failureOf } from "./failure.js";
 export { CommandLineError, commandLineOf, type CommandLineErrorCode, type CommandLineOptions } from "./argv.js";
+export { CliParseProblemSchema } from "./types.js";
 export type {
   CliArgvInput,
   CliArgvOutput,
@@ -79,6 +83,7 @@ export type {
   CliHelpOutput,
   CliParseInput,
   CliParseOutput,
+  CliParseProblem,
   CommandDescription,
   CommandMetaInput,
   GlobalFlagInput,

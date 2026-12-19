@@ -44,6 +44,13 @@ export function cliParse(input: CliParseInput): CliParseOutput {
     globals,
     extraArguments: parsed.extraArguments,
     errors: parsed.errors,
+    // JSON drops an undefined key: a problem without a flag or a field has no such key
+    problems: parsed.problems.map(({ code, flag, field, message }) => ({
+      code,
+      ...(flag !== undefined ? { flag } : {}),
+      ...(field !== undefined ? { field } : {}),
+      message,
+    })),
   };
 }
 
