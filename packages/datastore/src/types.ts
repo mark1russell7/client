@@ -159,6 +159,50 @@ export const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog> = z.objec
   documents: SchemaDocumentsSchema.optional().describe("The schema documents, only when the move has no refusal"),
 }) as unknown as z.ZodType<SchemasOfCatalog>;
 
+/**
+ * The input of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`: a query, and the catalog of a
+ * store of the host or a catalog. Give one of `store` and `catalog`.
+ */
+export interface QueryNamesInput {
+  /** The id of a store of the host. The procedure reads the current catalog of the store. */
+  readonly store?: string | undefined;
+  /** A catalog. With it, the procedure reads no store. */
+  readonly catalog?: Catalog | undefined;
+  /** The query: a `query/1` document with names or with ids. coeval checks its form. */
+  readonly query?: unknown;
+}
+
+/** The input schema of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`. */
+export const QueryNamesInputSchema: z.ZodType<QueryNamesInput> = z
+  .strictObject({
+    store: name("The id of a store of the host. The procedure reads the current catalog of the store").optional(),
+    catalog: CatalogSchema.optional().describe("A catalog. With it, the procedure reads no store"),
+    query: z.unknown().describe("A query/1 document. coeval checks its form, and each problem has its JSON Pointer"),
+  })
+  .refine(({ store, catalog }) => (store === undefined) !== (catalog === undefined), "Give one of store and catalog") as unknown as z.ZodType<QueryNamesInput>;
+
+/** One problem of a query: the JSON Pointer of its part in the document of the caller, and the words. */
+export interface QueryNamesProblem {
+  readonly path: string;
+  readonly problem: string;
+}
+
+/** The output of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`. */
+export type QueryNamesOutput =
+  | { readonly ok: true; readonly query: Readonly<Record<string, unknown>> }
+  | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
+  | { readonly ok: false; readonly code: "NOT_FOUND" };
+
+/** The output schema of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`. */
+export const QueryNamesOutputSchema: z.ZodType<QueryNamesOutput> = z.union([
+  z.object({ ok: z.literal(true), query: z.record(z.string(), z.unknown()).describe("The query in its new form") }),
+  z.object({
+    ok: z.literal(false),
+    problems: z.array(z.object({ path: z.string().describe("The JSON Pointer of the part in the query of the caller"), problem: z.string() })).describe("Each problem of the query"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the store has no catalog") }),
+]) as unknown as z.ZodType<QueryNamesOutput>;
+
 /** The input of `datastore.file.list`: the place of a cell, with the ids of its store, its table, its row and its column. */
 export type FileListInput = FileCell;
 

@@ -47,6 +47,11 @@ FileReadOutput: dist/types.d.ts#FileReadOutput
 FileReadOutputSchema: dist/types.d.ts#FileReadOutputSchema
 type HostRow: dist/file-cell/read.d.ts#HostRow
 HostStore: dist/module.d.ts#HostStore
+QueryNamesInput: dist/types.d.ts#QueryNamesInput
+QueryNamesInputSchema: dist/types.d.ts#QueryNamesInputSchema
+QueryNamesOutput: dist/types.d.ts#QueryNamesOutput
+QueryNamesOutputSchema: dist/types.d.ts#QueryNamesOutputSchema
+QueryNamesProblem: dist/types.d.ts#QueryNamesProblem
 SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
@@ -1291,7 +1296,9 @@ export interface DatastoreHostOptions {
 }
 
 ### dist/module.d.ts#HostStore
-export type HostStore = Pick<Datastore, "system" | "capabilities">;
+export type HostStore = Pick<Datastore, "system" | "capabilities"> & {
+    readonly catalog?: Catalog | undefined;
+};
 
 ### dist/module.d.ts#createDatastoreModule
 export declare function createDatastoreModule(options?: DatastoreHostOptions): ProcedureModule;
@@ -1581,3 +1588,34 @@ export type FileReadOutput = {
 
 ### dist/types.d.ts#FileReadOutputSchema
 export declare const FileReadOutputSchema: z.ZodType<FileReadOutput>;
+
+### dist/types.d.ts#QueryNamesInput
+export interface QueryNamesInput {
+    readonly store?: string | undefined;
+    readonly catalog?: Catalog | undefined;
+    readonly query?: unknown;
+}
+
+### dist/types.d.ts#QueryNamesInputSchema
+export declare const QueryNamesInputSchema: z.ZodType<QueryNamesInput>;
+
+### dist/types.d.ts#QueryNamesOutput
+export type QueryNamesOutput = {
+    readonly ok: true;
+    readonly query: Readonly<Record<string, unknown>>;
+} | {
+    readonly ok: false;
+    readonly problems: readonly QueryNamesProblem[];
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+};
+
+### dist/types.d.ts#QueryNamesOutputSchema
+export declare const QueryNamesOutputSchema: z.ZodType<QueryNamesOutput>;
+
+### dist/types.d.ts#QueryNamesProblem
+export interface QueryNamesProblem {
+    readonly path: string;
+    readonly problem: string;
+}

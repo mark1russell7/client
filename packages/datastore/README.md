@@ -329,8 +329,21 @@ The suite has one case for each line of the list, one for a change of the catalo
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
+| `datastore.query.bind` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the stored form of a `query/1` document, with ids in the place of names. |
+| `datastore.query.name` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: a stored query with the current names of the catalog. |
+| `datastore.query.expand` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the query with plain joins in the place of each step along a link. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
+
+### Saved queries
+
+A saved query with names breaks after a rename. Thus a store keeps the stored form of a query, for example in a view.
+
+- The three procedures `datastore.query.*` use the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
+- With `store`, a procedure reads the current catalog of a store of the host. With `catalog`, it reads no store.
+- A bad query gives `{ ok: false, problems }`. Each problem has the JSON Pointer of its part in the query.
+- A store that the host does not give gives the code `NOT_FOUND`.
+- The check C9 and `readersOf` read the ids of a stored query. A contract test keeps the two forms the same.
 
 ## Telemetry
 
@@ -349,6 +362,8 @@ The name of a span of a call to the store is the operation and the id of the tab
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
+
+The span of `datastore.query.*` has the count of the problems of the query. The span of coeval is inside it.
 
 A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
 

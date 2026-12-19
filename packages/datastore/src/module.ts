@@ -9,14 +9,18 @@
  *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
+ * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
+ *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
 
+import { bindQuery, expandQuery, nameQuery, type QueryCatalog } from "@mark1russell7/coeval/query";
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { base64Size } from "@procedures/media";
 import { changeText, readCatalog } from "./catalog/algebra.js";
 import type { SchemaChange } from "./catalog/change.js";
+import type { Catalog } from "./catalog/records.js";
 import { applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
@@ -37,6 +41,8 @@ import {
   FileListOutputSchema,
   FileReadInputSchema,
   FileReadOutputSchema,
+  QueryNamesInputSchema,
+  QueryNamesOutputSchema,
   type CapabilitiesInput,
   type CapabilitiesOutput,
   type CatalogChangeInput,
@@ -45,6 +51,8 @@ import {
   type CatalogFromSchemasInput,
   type FileListInput,
   type FileReadInput,
+  type QueryNamesInput,
+  type QueryNamesOutput,
 } from "./types.js";
 
 /** The name of the module. */
@@ -184,8 +192,11 @@ const CAPABILITIES_PATH = ["datastore", "capabilities"];
 /** The effects of a procedure that reads only the settings of the host. */
 const HOST_READ: Effects = { reads: [], writes: [], idempotent: true, destructive: false };
 
-/** An open store, as the procedures use it. */
-export type HostStore = Pick<Datastore, "system" | "capabilities">;
+/**
+ * An open store, as the procedures use it. The procedures `datastore.query.*` read its `catalog`. A store with no catalog
+ * gives them the code `NOT_FOUND`.
+ */
+export type HostStore = Pick<Datastore, "system" | "capabilities"> & { readonly catalog?: Catalog | undefined };
 
 /** The settings of a host. */
 export interface DatastoreHostOptions {
@@ -284,9 +295,69 @@ const fileProcedures = ({ files }: DatastoreHostOptions): AnyProcedure[] => [
     .build(),
 ];
 
+/** The effects of a procedure that reads the catalog of a store, and no row. */
+const CATALOG_READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
+
+/** The catalog of the stores is a good catalog of coeval. The type checker stops the build when the two forms differ. */
+const asQueryCatalog = (catalog: Catalog): QueryCatalog => catalog;
+
+/** The three changes of the spelling of a query: the function of coeval, and the words of the procedure. */
+const QUERY_SPELLINGS = [
+  {
+    path: ["datastore", "query", "bind"],
+    run: bindQuery,
+    description:
+      "Give the stored form of a query/1 document: each name of a table, a column and a link becomes the id of its record. A rename does not change the result, so keep it in a store. A bad query gives each problem with its JSON Pointer",
+    tags: ["bind", "ids"],
+  },
+  {
+    path: ["datastore", "query", "name"],
+    run: nameQuery,
+    description: "Give a stored query with the current names of the catalog. It is the inverse of datastore.query.bind. A record that the catalog does not have is a problem",
+    tags: ["name", "rename"],
+  },
+  {
+    path: ["datastore", "query", "expand"],
+    run: expandQuery,
+    description: "Change each step along a link of a query to the plain joins of query/1. It takes a query with names or with ids, and it keeps the spelling",
+    tags: ["expand", "joins", "links"],
+  },
+] as const;
+
+/** This function gives the report of a change of spelling: the count of the problems, and no name, id or value. */
+function spellingReport(answer: QueryNamesOutput): CallReport {
+  if (answer.ok) return { outcome: "ok" };
+  return "code" in answer
+    ? { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] } }
+    : { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problems]: answer.problems.length } };
+}
+
+/** This function makes the procedures `datastore.query.*`. Each one reads the catalog of its input, or the current catalog of a store of the host. */
+const queryProcedures = ({ storeOf }: DatastoreHostOptions): AnyProcedure[] =>
+  QUERY_SPELLINGS.map(({ path, run, description, tags }) =>
+    createProcedure()
+      .path([...path])
+      .input(QueryNamesInputSchema)
+      .output(QueryNamesOutputSchema)
+      .meta({ description, tags: ["datastore", "query", ...tags], args: ["query"], shorts: {}, output: "json", effects: CATALOG_READ })
+      .handler(async (input: QueryNamesInput, context: ProcedureContext) =>
+        observed(
+          pathToKey([...path]),
+          async (): Promise<QueryNamesOutput> => {
+            const catalog = input.catalog ?? (input.store === undefined ? undefined : (await storeOf?.(input.store, context))?.catalog);
+            if (catalog === undefined) return { ok: false, code: "NOT_FOUND" };
+            const answer = run(input.query, asQueryCatalog(catalog));
+            return answer.ok ? { ok: true, query: answer.query as unknown as Readonly<Record<string, unknown>> } : { ok: false, problems: answer.problems };
+          },
+          spellingReport,
+        ),
+      )
+      .build(),
+  );
+
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, capabilitiesProcedure(options), ...fileProcedures(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

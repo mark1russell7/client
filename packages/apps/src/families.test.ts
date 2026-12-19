@@ -45,6 +45,9 @@ describe("APP_FAMILIES", () => {
     ["datastore.catalog.toSchemas", "tables.read"],
     ["datastore.file.list", "tables.read"],
     ["datastore.file.read", "tables.read"],
+    ["datastore.query.bind", "tables.read"],
+    ["datastore.query.name", "tables.read"],
+    ["datastore.query.expand", "tables.read"],
   ])("gives %s the right %s", (procedure, right) => {
     expect(rightOfProcedure(procedure)).toBe(right);
   });
