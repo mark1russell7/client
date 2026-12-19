@@ -22,7 +22,7 @@ export const HOST_LOG_PREFIX = "procedure.log.";
 const attributeName = (field: string): string => HOST_LOG_PREFIX + field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
 /** This function gives an object as text. An object that JSON cannot write gives its text of `String()`. */
-function textOf(value: unknown): string {
+function attributeText(value: unknown): string {
   if (value instanceof Error) return `${value.name}: ${value.message}`;
   try {
     return JSON.stringify(value) ?? String(value);
@@ -41,7 +41,7 @@ function attributesOf(fields: LogFields): DiagnosticAttributes {
   for (const [field, value] of Object.entries(fields)) {
     if (value === undefined || value === null) continue;
     const name = field === "procedure" ? "rpc.method" : attributeName(field);
-    attributes[name] = typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : textOf(value);
+    attributes[name] = typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : attributeText(value);
   }
   return attributes;
 }
