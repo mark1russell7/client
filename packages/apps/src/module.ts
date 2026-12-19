@@ -6,8 +6,9 @@
  * - `apps.ofArtifact` reads the `artifact.json` of a folder as a manifest, and names each field that it did not map.
  * - `apps.families` gives the procedure families of the SDK, with the schemas of the procedures that the host has.
  * - `apps.rightsOfCall` gives the rights of a call of an app, and the procedures that they permit.
+ * - `apps.checkNeeds` gives the needs of a proposal of an agent that the saved app does not have, and the least needs.
  *
- * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems or gaps.
+ * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems, gaps or extra needs.
  */
 
 import * as z from "zod";
@@ -29,8 +30,9 @@ import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
 import { servedFamilies, type ServedFamily } from "./families.js";
 import { proceduresOfRights, rightsOfCall } from "./rights.js";
-import { countGaps, countProblems, observed } from "./telemetry.js";
-import type { AppCheck, AppDescription, AppManifest } from "./types.js";
+import { checkNeeds, extraCount, type NeedsCheck } from "./needs.js";
+import { countExtraNeeds, countGaps, countProblems, observed } from "./telemetry.js";
+import type { AppCheck, AppDescription, AppManifest, AppNeeds } from "./types.js";
 
 // =============================================================================
 // Schemas
@@ -139,6 +141,25 @@ const AppsRightsOfCallOutputSchema = z.object({
   procedures: z.array(z.string()).describe("The procedures of the families that the rights permit"),
 });
 
+// The objects are strict: the check refuses a kind of need that it does not know, so no need passes with no rule
+const needs = z.strictObject({
+  powers: z.record(z.string(), z.array(z.string())).describe("The line of each power, with the names of its shapes or operations"),
+  apps: z.array(z.strictObject({ name: z.string(), version: z.string().describe("The range of versions") })),
+  rights: z.array(z.string()).optional(),
+});
+
+const AppsCheckNeedsInputSchema = z.object({
+  needs: needs.describe("The needs part of the manifest of the proposal"),
+  saved: needs.optional().describe("The needs of the saved app. Give none for a new app or a removed app"),
+});
+
+const AppsCheckNeedsOutputSchema = z.object({
+  ok: z.boolean().describe("True when the proposal has no extra need"),
+  least: needs.describe("Each need of the proposal that the saved app has too"),
+  extra: needs.required().describe("Each need of the proposal that the saved app does not have"),
+  message: z.string().optional().describe("The words of the refusal"),
+});
+
 /** The input of `apps.check`. */
 export interface AppsCheckInput {
   /** The manifest of `app/1`, as JSON. */
@@ -181,6 +202,14 @@ export interface AppsRightsOfCallOutput {
   readonly rights: readonly string[];
   /** The names of the procedures of the families that the rights permit. */
   readonly procedures: readonly string[];
+}
+
+/** The input of `apps.checkNeeds`. */
+export interface AppsCheckNeedsInput {
+  /** The needs part of the manifest of the proposal. */
+  readonly needs: AppNeeds;
+  /** The needs of the saved app. A new app and a removed app give none. */
+  readonly saved?: AppNeeds | undefined;
 }
 
 // =============================================================================
@@ -245,6 +274,21 @@ export function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRigh
     const procedures = proceduresOfRights(rights);
     note({ "apps.need.count": input.needs.rights?.length ?? 0, "apps.right.count": rights.length, "apps.procedure.count": procedures.length });
     return { rights, procedures };
+  });
+}
+
+/** The handler of `apps.checkNeeds`. */
+export function appsCheckNeeds(input: AppsCheckNeedsInput): Promise<NeedsCheck> {
+  return observed("apps.checkNeeds", (note) => {
+    const result = checkNeeds({ needs: input.needs }, input.saved);
+    const { extra } = result;
+    note({ "apps.ok": result.ok, "apps.need.extra.count": extraCount(extra) });
+    countExtraNeeds("apps.checkNeeds", {
+      power: extraCount({ powers: extra.powers, apps: [], rights: [] }),
+      app: extra.apps.length,
+      right: extra.rights.length,
+    });
+    return result;
   });
 }
 
@@ -327,12 +371,28 @@ const appsRightsOfCallProcedure = createProcedure()
   .handler(async (input: AppsRightsOfCallInput) => (await appsRightsOfCall(input)) as z.infer<typeof AppsRightsOfCallOutputSchema>)
   .build();
 
+const appsCheckNeedsProcedure = createProcedure()
+  .path(["apps", "checkNeeds"])
+  .input(AppsCheckNeedsInputSchema)
+  .output(AppsCheckNeedsOutputSchema)
+  .meta({
+    description: "Check the needs of a proposal of an agent: it can add no power, app or right beyond the saved app",
+    tags: ["apps", "rights", "check"],
+    args: ["needs"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: z.infer<typeof AppsCheckNeedsInputSchema>) => (await appsCheckNeeds(input as AppsCheckNeedsInput)) as unknown as z.infer<typeof AppsCheckNeedsOutputSchema>)
+  .build();
+
 export const appsModule: ProcedureModule = defineModule("@procedures/apps", [
   appsCheckProcedure,
   appsDescribeProcedure,
   appsOfArtifactProcedure,
   appsFamiliesProcedure,
   appsRightsOfCallProcedure,
+  appsCheckNeedsProcedure,
 ]);
 
 export default appsModule;

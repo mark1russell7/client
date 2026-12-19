@@ -96,7 +96,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
     write: ["pages.change"],
   }),
   family("apps", "Apps and their manifests", {
-    read: ["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall"],
+    read: ["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall", "apps.checkNeeds"],
   }),
 ]);
 
