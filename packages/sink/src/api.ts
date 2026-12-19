@@ -3,7 +3,7 @@
  * sends a request. The caller gives the fetch, so a test needs no network.
  *
  * The sink answers a good query with 200 and the JSON of the answer. It answers bad parameters with 400 and the
- * body `{ "problems": [...] }`. A LogQL or PromQL query with an error also gets 400, with the `position` of the error
+ * body `{ "problems": [...] }`. A LogQL, PromQL or TraceQL query with an error also gets 400, with the `position` of the error
  * in the query.
  */
 
@@ -30,6 +30,12 @@ import {
   MAX_PROMQL_QUERY,
   SinkPromqlOutputSchema,
   type SinkPromqlOutput,
+  HIDDEN_SERVICE,
+  MAX_TRACEQL_HIDDEN,
+  MAX_TRACEQL_QUERY,
+  MAX_TRACEQL_SPANS,
+  SinkTraceqlOutputSchema,
+  type SinkTraceqlOutput,
   MAX_FLAME_TYPE,
   ProfileViewSchema,
   SinkFlameOutputSchema,
@@ -76,6 +82,7 @@ export const SINK_ROUTES = {
   names: "/api/names",
   logql: "/api/logql",
   promql: "/api/promql",
+  traceql: "/api/traceql",
   traceShapeRatchet: "/api/trace-shape/ratchet",
   profiles: "/api/profiles",
   flame: "/api/flame",
@@ -85,7 +92,7 @@ export const SINK_ROUTES = {
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "traceShapeRatchet", "profiles", "flame"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "traceql", "traceShapeRatchet", "profiles", "flame"];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
 export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape";
@@ -120,6 +127,7 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/flame": "0.4.12",
   "/api/trace-shape": "0.4.14",
   "/api/trace-shape/ratchet": "0.4.16",
+  "/api/traceql": "0.4.17",
 };
 
 /** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
@@ -150,6 +158,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   names: [...WINDOW_PARAMS, "of"],
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
+  traceql: [...WINDOW_PARAMS, "query", "spans", "hidden"],
   traceShapeRatchet: [],
   profiles: WINDOW_PARAMS,
   flame: [...WINDOW_PARAMS, "type", "unit"],
@@ -193,6 +202,13 @@ export type SinkQuery =
       readonly step?: number | undefined;
       readonly time?: number | undefined;
     }
+  | {
+      readonly route: "traceql";
+      readonly window?: SinkWindow | undefined;
+      readonly query: string;
+      readonly spans?: number | undefined;
+      readonly hidden?: readonly string[] | undefined;
+    }
   | { readonly route: "flame"; readonly window?: SinkWindow | undefined; readonly type?: string | undefined; readonly unit?: string | undefined }
   | { readonly route: SinkPlainRoute };
 
@@ -219,6 +235,7 @@ export interface SinkAnswers {
   readonly names: SinkNamesOutput;
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
+  readonly traceql: SinkTraceqlOutput;
   readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
   readonly profiles: SinkProfilesOutput;
   readonly flame: SinkFlameOutput;
@@ -236,7 +253,7 @@ export class SinkInputError extends Error {
 }
 
 /**
- * The extractor throws this error when the sink refuses a query with 400 and its problems. For a LogQL or PromQL query
+ * The extractor throws this error when the sink refuses a query with 400 and its problems. For a LogQL, PromQL or TraceQL query
  * with an error, `position` is the index of the first character of the error in the query, from 0.
  */
 export class SinkQueryError extends Error {
@@ -345,6 +362,7 @@ function paramProblems(query: SinkQuery): string[] {
   if (query.route === "names" && !(NAME_SIGNALS as readonly string[]).includes(query.of)) problems.push(`of must be one of ${NAME_SIGNALS.join(", ")}`);
   if (query.route === "logql") problems.push(...logqlProblems(query.query, query.step, query.window ?? {}));
   if (query.route === "promql") problems.push(...promqlProblems(query.query, query.step, query.time, query.window ?? {}));
+  if (query.route === "traceql") problems.push(...traceqlProblems(query.query, query.spans, query.hidden));
   if (query.route === "flame") {
     for (const [field, text] of [["type", query.type], ["unit", query.unit]] as const) {
       if (text !== undefined && (text === "" || text.length > MAX_FLAME_TYPE)) problems.push(`${field} must have 1 to ${MAX_FLAME_TYPE} characters`);
@@ -372,6 +390,20 @@ function promqlProblems(query: string, step: number | undefined, time: number | 
   if (query.trim() === "" || query.length > MAX_PROMQL_QUERY) problems.push(`query must be a PromQL query of 1 to ${MAX_PROMQL_QUERY} characters`);
   if (time !== undefined && !(Number.isFinite(time) && time >= 0)) problems.push("time must be a time in milliseconds from 0");
   return time === undefined ? [...problems, ...stepProblems(step, window, MAX_PROMQL_POINTS)] : problems;
+}
+
+/**
+ * This function gives the problems of the query, the size of the span sets and the hidden services of a TraceQL query,
+ * with the rules of the sink. A hidden service with a comma is a problem, because the sink splits the list at each comma.
+ */
+function traceqlProblems(query: string, spans: number | undefined, hidden: readonly string[] | undefined): string[] {
+  const problems: string[] = [];
+  if (query.trim() === "" || query.length > MAX_TRACEQL_QUERY) problems.push(`query must be a TraceQL query of 1 to ${MAX_TRACEQL_QUERY} characters`);
+  if (spans !== undefined && !(Number.isSafeInteger(spans) && spans >= 1 && spans <= MAX_TRACEQL_SPANS)) problems.push(`spans must be a whole number from 1 to ${MAX_TRACEQL_SPANS}`);
+  if (hidden !== undefined && (hidden.length > MAX_TRACEQL_HIDDEN || hidden.some((service) => !HIDDEN_SERVICE.test(service)))) {
+    problems.push(`hidden must be at most ${MAX_TRACEQL_HIDDEN} service names, each not empty and with no comma`);
+  }
+  return problems;
 }
 
 /**
@@ -413,7 +445,7 @@ function baseOf(baseUrl: string): string {
 /**
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
  * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
- * time, and the type and the unit of a flame graph. The default base URL is `DEFAULT_SINK_URL`.
+ * time, a TraceQL query, its span count and its hidden services, and the type and the unit of a flame graph. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -441,6 +473,9 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "promql") params.set("query", query.query);
     if (query.route === "promql" && query.step !== undefined) params.set("step", String(query.step));
     if (query.route === "promql" && query.time !== undefined) params.set("time", String(query.time));
+    if (query.route === "traceql") params.set("query", query.query);
+    if (query.route === "traceql" && query.spans !== undefined) params.set("spans", String(query.spans));
+    if (query.route === "traceql" && query.hidden !== undefined && query.hidden.length > 0) params.set("hidden", query.hidden.join(","));
     if (query.route === "flame" && query.type !== undefined) params.set("type", query.type);
     if (query.route === "flame" && query.unit !== undefined) params.set("unit", query.unit);
   }
@@ -470,6 +505,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
+  traceql: (body) => SinkTraceqlOutputSchema.parse(body),
   traceShapeRatchet: (body) => SinkTraceShapeRatchetOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
@@ -494,7 +530,7 @@ function parseJson(text: string): unknown {
  * This function reads the answer of the sink to a query of one route: its HTTP status and its body text.
  *
  * - A 200 with a body of the known shape gives the output of the procedure.
- * - A 400 with problems throws a `SinkQueryError` with the problems of the sink, and the position of a LogQL or PromQL problem.
+ * - A 400 with problems throws a `SinkQueryError` with the problems of the sink, and the position of a LogQL, PromQL or TraceQL problem.
  * - A 404 for a route that came after the first sink version throws a `SinkTooOldError` with the version that the route needs.
  * - A 404 for a route of the first sink version throws a `SinkAnswerError`: each sink has the route, so the server is not a sink.
  * - Another status, or a body of an unknown shape, throws a `SinkAnswerError`.

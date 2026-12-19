@@ -43,6 +43,7 @@ const RELEASED = {
   "/api/flame": "0.4.12",
   "/api/trace-shape": "0.4.14",
   "/api/trace-shape/ratchet": "0.4.16",
+  "/api/traceql": "0.4.17",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */

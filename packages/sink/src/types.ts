@@ -1,5 +1,5 @@
 /**
- * The types and the Zod schemas of the procedures of this package: the inputs of the seventeen queries, and the answers
+ * The types and the Zod schemas of the procedures of this package: the inputs of the queries, and the answers
  * of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
  */
 
@@ -40,6 +40,18 @@ export const MAX_PROMQL_QUERY = 4096;
 
 /** The most points of one series of a PromQL query */
 export const MAX_PROMQL_POINTS = 1000;
+
+/** The most characters of a TraceQL query */
+export const MAX_TRACEQL_QUERY = 4096;
+
+/** The most spans of the span set of one trace in the answer of a TraceQL query */
+export const MAX_TRACEQL_SPANS = 100;
+
+/** The most services of `hidden` of a TraceQL query */
+export const MAX_TRACEQL_HIDDEN = 100;
+
+/** The pattern of a service of `hidden`: one character or more, and no comma. The sink splits the list at each comma. */
+export const HIDDEN_SERVICE: RegExp = /^[^,]+$/;
 
 /** The most characters of the type and of the unit of the values of a flame graph */
 export const MAX_FLAME_TYPE = 100;
@@ -290,6 +302,44 @@ export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
  */
 export type SinkPromqlOutput = LogqlSeries;
 
+/** A span of the span set of a trace in the answer of a TraceQL query */
+export interface TraceqlSpanView {
+  readonly spanId: string;
+  readonly parentId: string | null;
+  readonly service: string;
+  readonly name: string;
+  readonly startMs: number;
+  readonly durationMs: number;
+  /** The status code of OTLP: 0 unset, 1 ok, 2 error */
+  readonly status: number;
+  /** The kind of OTLP: 0 unspecified, 1 internal, 2 server, 3 client, 4 producer, 5 consumer */
+  readonly kind: number;
+  /** The value of each field of `select`, by the text of the field. A missing value is null. */
+  readonly selected: Attributes;
+}
+
+/** A trace in the answer of a TraceQL query: the view of a trace search, and its span set */
+export interface TraceqlTraceView extends TraceView {
+  /** The count of the spans of the span set */
+  readonly matched: number;
+  /** The first spans of the span set, in the order of their start */
+  readonly spanSet: readonly TraceqlSpanView[];
+  /** True when the trace has too many spans. The query read only the first spans of the trace. */
+  readonly partial: boolean;
+}
+
+/** The output of `sink.traceql`: the answer of a TraceQL query */
+export interface SinkTraceqlOutput {
+  /** The traces with a span set that is not empty and that has a span in the window, the newest first */
+  readonly traces: readonly TraceqlTraceView[];
+  /** The span rows that the walk of the window read */
+  readonly scannedSpans: number;
+  /** The traces that the query examined */
+  readonly scannedTraces: number;
+  /** False when a limit of the scan stopped the walk before the end of the window and before `limit` traces */
+  readonly complete: boolean;
+}
+
 /** A profile of the sink: one capture of one service, with the type of its values and the sum of its samples */
 export interface ProfileView {
   /** The id of the profile in the export, as 32 hex digits, or null when the export gave none */
@@ -507,6 +557,19 @@ export interface SinkPromqlInput extends SinkWindowInput {
   readonly time?: number | undefined;
 }
 
+/** The input of `sink.traceql`: a window, a TraceQL query, the size of each span set and the hidden services */
+export interface SinkTraceqlInput extends SinkWindowInput {
+  /** The TraceQL query, from 1 to `MAX_TRACEQL_QUERY` characters */
+  readonly query: string;
+  /** The most spans of the span set of each trace in the answer, from 1 to `MAX_TRACEQL_SPANS`. The default of the sink is 3. */
+  readonly spans?: number | undefined;
+  /**
+   * The services that the caller must not see, from the access rule of the caller. The query does not see their spans.
+   * Each service has no comma.
+   */
+  readonly hidden?: readonly string[] | undefined;
+}
+
 /** The input of `sink.flame`: a window, and the type and the unit of the values */
 export interface SinkFlameInput extends SinkWindowInput {
   /** The type of the values, from 1 to `MAX_FLAME_TYPE` characters. The default of the sink is `cpu`. */
@@ -647,6 +710,28 @@ export const SinkPromqlInputSchema: z.ZodType<SinkPromqlInput, Given<SinkPromqlI
     .min(0)
     .optional()
     .describe("The time of an instant query, in milliseconds since the epoch: each series has one point (default: a range query over the window)"),
+});
+
+export const SinkTraceqlInputSchema: z.ZodType<SinkTraceqlInput, Given<SinkTraceqlInput>> = z.object({
+  ...windowShape,
+  query: z
+    .string()
+    .min(1)
+    .max(MAX_TRACEQL_QUERY)
+    .refine((text) => text.trim() !== "", "The query must not be only spaces")
+    .describe(`The TraceQL query, from 1 to ${MAX_TRACEQL_QUERY} characters, for example { resource.service.name = "shop" && status = error } | select(span.http.route)`),
+  spans: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_TRACEQL_SPANS)
+    .optional()
+    .describe(`The most spans of the span set of each trace in the answer, from 1 to ${MAX_TRACEQL_SPANS} (default: 3)`),
+  hidden: z
+    .array(z.string().regex(HIDDEN_SERVICE, "Each hidden service must have one character or more, and no comma"))
+    .max(MAX_TRACEQL_HIDDEN)
+    .optional()
+    .describe(`The services that the caller must not see, from its access rule: the query does not see their spans, at most ${MAX_TRACEQL_HIDDEN} (default: none)`),
 });
 
 export const SinkProfilesInputSchema: z.ZodType<SinkProfilesInput, Given<SinkProfilesInput>> = z.object(windowShape);
@@ -840,6 +925,41 @@ export const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput> = z.object({
   stepMs: z.number().describe("The time between two points of a series, in milliseconds, or 0 for an instant query"),
   series: z.array(seriesView).describe("The series of the query, in the order of the text of their labels, each with a point at each step"),
   truncated: z.boolean().describe("True when the query gave more series than limit: the answer has the first limit series"),
+});
+const traceqlSpanView: z.ZodType<TraceqlSpanView> = z.object({
+  spanId: z.string(),
+  parentId: z.string().nullable(),
+  service: z.string(),
+  name: z.string(),
+  startMs: z.number(),
+  durationMs: z.number(),
+  status: z.number(),
+  kind: z.number(),
+  selected: attributes,
+});
+const traceqlTraceView: z.ZodType<TraceqlTraceView> = z.object({
+  traceId: z.string(),
+  service: z.string(),
+  name: z.string(),
+  startMs: z.number(),
+  durationMs: z.number(),
+  spans: z.number(),
+  failed: z.number(),
+  services: z.array(z.string()),
+  matched: z.number(),
+  spanSet: z.array(traceqlSpanView),
+  partial: z.boolean(),
+});
+
+export const TraceqlSpanViewSchema: z.ZodType<TraceqlSpanView> = traceqlSpanView;
+export const TraceqlTraceViewSchema: z.ZodType<TraceqlTraceView> = traceqlTraceView;
+export const SinkTraceqlOutputSchema: z.ZodType<SinkTraceqlOutput> = z.object({
+  traces: z
+    .array(traceqlTraceView)
+    .describe("The traces with a span set that is not empty and that has a span in the window, the newest first, each with its root span, its counts and the first spans of its span set"),
+  scannedSpans: z.number().describe("The span rows that the walk of the window read"),
+  scannedTraces: z.number().describe("The traces that the query examined"),
+  complete: z.boolean().describe("False when a limit of the scan stopped the walk before the end of the window and before limit traces"),
 });
 const profileView: z.ZodType<ProfileView> = z.object({
   profileId: z.string().nullable(),

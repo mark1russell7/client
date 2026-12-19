@@ -33,6 +33,7 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.names` | `GET /api/names` | The names of the metrics, the spans or the events of a window, with the count, the newest time and the services of each name. |
 | `sink.logql` | `GET /api/logql` | The answer of a LogQL query on the log records of a window: the records of a log query, or the series of a metric query. |
 | `sink.promql` | `GET /api/promql` | The series of a PromQL query on the metric points of a window, or one point for each series at a time. |
+| `sink.traceql` | `GET /api/traceql` | The traces of a TraceQL query on the spans of a window, the newest first. Each trace has the first spans of its span set. |
 | `sink.traceShapeRatchet` | `GET /api/trace-shape/ratchet` | The ratchet of each measure of the shape of the traces of each service, over the daily checks of the sink. It also gives the losses. |
 | `sink.profiles` | `GET /api/profiles` | The profiles that start in a window, the newest first. Each profile has its service, its type of values, its counts and the sum of its samples. |
 | `sink.flame` | `GET /api/flame` | The flame graph of the profiles of a window: their samples, merged by the path of functions from the root. |
@@ -65,6 +66,19 @@ The answer has the shape of a LogQL metric query: `kind` is `series`, with `step
 The sink supports a subset of PromQL. It has selectors, `rate`, `irate`, `increase` and `histogram_quantile`. It also has the aggregations `sum`, `avg`, `min`, `max` and `count`, `offset`, and operators between a series and a number. A query with a different part gets a `400` with its position.
 
 `sink.promql` is not an MCP tool of `@procedures/bundle-mcp`.
+
+The procedure `sink.traceql` also takes `query`: a TraceQL query of 1 to 4096 characters. It also takes two optional fields:
+
+- `spans`: the most spans of the span set of each trace in the answer, from 1 to 100. The default of the sink is 3.
+- `hidden`: the services that the caller must not see, at most 100. The query does not see their spans. Each service has no comma.
+
+The caller sets `hidden` from its access rule. The sink does not know the caller, so the procedure takes the rule as an input.
+
+The answer has `traces`, the newest first. Each trace has the fields of a trace of `sink.traces`. It also has `matched` (the count of the span set), `spanSet` (its first spans) and `partial`. Each span of `spanSet` has `selected`: the value of each field of `select`. The answer also has `scannedSpans`, `scannedTraces` and `complete`. `complete` is false when a limit of the scan stopped the walk.
+
+The sink supports a subset of TraceQL. A span set has conditions on `resource.service.name`, `name`, `status`, `statusMessage`, `kind`, `duration` and attributes. It has `&&`, `||` and `!` in a set, `&&`, `||` and the child operator `>` between sets, and `select`. A query with a different part gets a `400` with its position. A sink older than otel-sink 0.4.17 has no TraceQL, and its answer is a `404`.
+
+`sink.traceql` is not an MCP tool of `@procedures/bundle-mcp`.
 
 The procedure `sink.flame` also takes `type` and `unit`: the type and the unit of the values, each of 1 to 100 characters. The defaults of the sink are `cpu` and `nanoseconds`, the values of the CPU profiles of otel-ts. The answer has `sampleType`, `sampleUnit`, the count of the `profiles` of the window, and the `root` node `(all)`. Each node has its function `name`, its `file`, its `self` and `total` values, and its `children`, the largest total first. A sink older than otel-sink 0.4.12 has no profiles, and its answer is a `404`.
 
@@ -126,7 +140,7 @@ const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allo
 ## Errors
 
 - A sink that does not answer gives an error that names the base URL and the time limit.
-- The sink refuses a bad query with `400` and its problems. The procedure gives a `SinkQueryError` with `problems`. For a LogQL or PromQL query with an error, `position` is the index of the problem in the query, from 0.
+- The sink refuses a bad query with `400` and its problems. The procedure gives a `SinkQueryError` with `problems`. For a LogQL, PromQL or TraceQL query with an error, `position` is the index of the problem in the query, from 0.
 - Each error of the reader has its `route`.
 
 ### A sink that is too old

@@ -36,6 +36,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/names",
   "GET /api/logql",
   "GET /api/promql",
+  "GET /api/traceql",
   "GET /api/trace-shape/ratchet",
   "GET /api/profiles",
   "GET /api/flame",
@@ -142,6 +143,33 @@ const promqlRange = {
 };
 const promqlInstant = { kind: "series", stepMs: 0, series: [{ labels: { service: "shop" }, points: [{ timeMs: 1_764_000_000_000, value: 0.25 }] }], truncated: false };
 const PROMQL = "sum by (service) (rate(http_server_duration_count[5m]))";
+const TRACEQL = '{ resource.service.name = "shop" && status = error } | select(span.http.route)';
+// The answer of a TraceQL query, as a sink of 0.4.17 gives it: one trace with its span set and the selected field
+const traceqlAnswer = {
+  traces: [
+    {
+      ...traceRow,
+      matched: 1,
+      spanSet: [
+        {
+          spanId: "b7ad6b7169203331",
+          parentId: null,
+          service: "shop",
+          name: "POST /checkout",
+          startMs: 1_764_000_000_000,
+          durationMs: 900,
+          status: 2,
+          kind: 2,
+          selected: { "span.http.route": "/checkout" },
+        },
+      ],
+      partial: false,
+    },
+  ],
+  scannedSpans: 2,
+  scannedTraces: 1,
+  complete: true,
+};
 const profileRow = {
   profileId: "4bf92f3577b34da6a3ce929d0e0e4736",
   service: "shop",
@@ -218,6 +246,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   names: [nameRow],
   logql: logqlLogs,
   promql: promqlRange,
+  traceql: traceqlAnswer,
   traceShapeRatchet: shapeRecord,
   profiles: [profileRow],
   flame: flameGraph,
@@ -235,6 +264,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "names") return { route, window, of: "spans" };
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
+  if (route === "traceql") return { route, window, query: TRACEQL, spans: 5, hidden: ["payments", "billing"] };
   if (route === "flame") return { route, window, type: "cpu", unit: "nanoseconds" };
   return { route, window };
 }
@@ -267,6 +297,11 @@ describe("sinkRequest", () => {
       "http://127.0.0.1:4328/api/promql?since=0&until=999000&service=shop&query=sum+by+%28service%29+%28rate%28http_server_duration_count%5B5m%5D%29%29&step=1000",
     );
     expect(sinkRequest({ route: "promql", query: "up", time: 1_764_000_000_000 }).url).toBe("http://127.0.0.1:4328/api/promql?query=up&time=1764000000000");
+    expect(sinkRequest({ route: "traceql", query: "{}" }).url).toBe("http://127.0.0.1:4328/api/traceql?query=%7B%7D");
+    expect(sinkRequest({ route: "traceql", query: "{}", hidden: [] }).url).toBe("http://127.0.0.1:4328/api/traceql?query=%7B%7D");
+    expect(sinkRequest({ route: "traceql", window: { since: 0, limit: 20, service: "shop" }, query: "{ status = error }", spans: 10, hidden: ["payments", "billing"] }).url).toBe(
+      "http://127.0.0.1:4328/api/traceql?since=0&limit=20&service=shop&query=%7B+status+%3D+error+%7D&spans=10&hidden=payments%2Cbilling",
+    );
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(sinkRequest({ route: "traceShapeRatchet" }).url).toBe("http://127.0.0.1:4328/api/trace-shape/ratchet");
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
@@ -322,6 +357,15 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "promql", window: { since: 0, until: 999_999 }, query: PROMQL, step: 1000 })).not.toThrow();
     expect(() => sinkRequest({ route: "promql", query: PROMQL, time: -1 })).toThrow(/time must be a time in milliseconds from 0/);
     expect(() => sinkRequest({ route: "promql", query: PROMQL, time: Number.NaN })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "traceql", query: "" })).toThrow(/query must be a TraceQL query of 1 to 4096 characters/);
+    expect(() => sinkRequest({ route: "traceql", query: "  " })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "traceql", query: "x".repeat(4097) })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "traceql", query: "x".repeat(4096) })).not.toThrow();
+    for (const spans of [0, 101, 2.5, Number.NaN]) expect(() => sinkRequest({ route: "traceql", query: TRACEQL, spans })).toThrow(/spans must be a whole number from 1 to 100/);
+    expect(() => sinkRequest({ route: "traceql", query: TRACEQL, spans: 100 })).not.toThrow();
+    for (const hidden of [[""], ["shop,payments"], Array.from({ length: 101 }, (_, index) => `service-${index}`)]) {
+      expect(() => sinkRequest({ route: "traceql", query: TRACEQL, hidden })).toThrow(/hidden must be at most 100 service names, each not empty and with no comma/);
+    }
     // As in the sink, an instant query has one point, so its step is not examined
     expect(() => sinkRequest({ route: "promql", query: PROMQL, time: 0, step: 0 })).not.toThrow();
     expect(() => sinkRequest({ route: "flame", type: "" })).toThrow(/type must have 1 to 100 characters/);
@@ -364,6 +408,7 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("names", 200, JSON.stringify(BODIES.names))).toEqual({ names: [nameRow] });
     expect(readSinkAnswer("logql", 200, JSON.stringify(BODIES.logql))).toEqual(logqlLogs);
     expect(readSinkAnswer("promql", 200, JSON.stringify(BODIES.promql))).toEqual(promqlRange);
+    expect(readSinkAnswer("traceql", 200, JSON.stringify(BODIES.traceql))).toEqual(traceqlAnswer);
     expect(readSinkAnswer("profiles", 200, JSON.stringify(BODIES.profiles))).toEqual({ profiles: [profileRow] });
     expect(readSinkAnswer("flame", 200, JSON.stringify(BODIES.flame))).toEqual(flameGraph);
     expect(readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(BODIES.traceShapeRatchet))).toEqual(shapeRecord);
@@ -411,6 +456,32 @@ describe("readSinkAnswer", () => {
     expect(caught).toBeInstanceOf(SinkQueryError);
     expect((caught as SinkQueryError).position).toBe(0);
     expect((caught as SinkQueryError).message).toMatch(/GET \/api\/promql: the sink does not support "topk"/);
+  });
+
+  it("reads a TraceQL answer with an empty span set field, and refuses an answer with no counts of the scan or a bad span", () => {
+    const [trace] = traceqlAnswer.traces;
+    const empty = { traces: [], scannedSpans: 0, scannedTraces: 0, complete: false };
+    expect(readSinkAnswer("traceql", 200, JSON.stringify(empty))).toEqual(empty);
+    const missing = { ...trace, spanSet: [{ ...trace!.spanSet[0], selected: { "span.http.route": null } }] };
+    expect(readSinkAnswer("traceql", 200, JSON.stringify({ ...traceqlAnswer, traces: [missing] })).traces[0]?.spanSet[0]?.selected).toEqual({ "span.http.route": null });
+    expect(() => readSinkAnswer("traceql", 200, JSON.stringify({ traces: [trace] }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceql", 200, JSON.stringify({ ...traceqlAnswer, traces: [{ ...trace, partial: undefined }] }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceql", 200, JSON.stringify({ ...traceqlAnswer, traces: [{ ...trace, spanSet: [{ ...trace!.spanSet[0], kind: null }] }] }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceql", 200, JSON.stringify([traceRow]))).toThrow(SinkAnswerError);
+  });
+
+  it("throws the problems and the position of a TraceQL query that the sink refuses, and the upgrade of an older sink", () => {
+    const body = JSON.stringify({ problems: ["the sink does not support the operator >> (at position 9)"], position: 9 });
+    let caught: unknown;
+    try {
+      readSinkAnswer("traceql", 400, body);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SinkQueryError);
+    expect(caught).toMatchObject({ position: 9, route: "traceql", problems: ["the sink does not support the operator >> (at position 9)"] });
+    expect((caught as SinkQueryError).message).toMatch(/GET \/api\/traceql: the sink does not support the operator >>/);
+    expect(() => readSinkAnswer("traceql", 404, "Not Found")).toThrow(/older than version 0\.4\.17, the first version with the route GET \/api\/traceql/);
   });
 
   it("reads the two kinds of answer of a LogQL query, and refuses an unknown kind", () => {
@@ -525,6 +596,7 @@ describe("the procedures", () => {
     expect(await call(["sink", "logql"], { query: LOGQL, since: 0, until: 600_000, step: 60_000 })).toEqual(logqlLogs);
     expect(await call(["sink", "promql"], { query: PROMQL, since: 0, until: 600_000, step: 60_000 })).toEqual(promqlRange);
     expect(await call(["sink", "promql"], { query: "up", time: 600_000, service: "shop" })).toEqual(promqlRange);
+    expect(await call(["sink", "traceql"], { query: TRACEQL, since: 0, spans: 10, hidden: ["payments"] })).toEqual(traceqlAnswer);
     expect(await call(["sink", "profiles"], { service: "shop", limit: 5 })).toEqual({ profiles: [profileRow] });
     expect(await call(["sink", "flame"], { since: 0, until: 600_000, type: "cpu" })).toEqual(flameGraph);
     expect(await call(["sink", "traceShapeRatchet"], {})).toEqual(shapeRecord);
@@ -546,6 +618,7 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/logql?since=0&until=600000&query=%7Bservice%3D%22shop%22%7D+%7C%3D+%22declined%22&step=60000",
       "http://127.0.0.1:4328/api/promql?since=0&until=600000&query=sum+by+%28service%29+%28rate%28http_server_duration_count%5B5m%5D%29%29&step=60000",
       "http://127.0.0.1:4328/api/promql?service=shop&query=up&time=600000",
+      "http://127.0.0.1:4328/api/traceql?since=0&query=%7B+resource.service.name+%3D+%22shop%22+%26%26+status+%3D+error+%7D+%7C+select%28span.http.route%29&spans=10&hidden=payments",
       "http://127.0.0.1:4328/api/profiles?limit=5&service=shop",
       "http://127.0.0.1:4328/api/flame?since=0&until=600000&type=cpu",
       "http://127.0.0.1:4328/api/trace-shape/ratchet",
@@ -564,6 +637,12 @@ describe("the procedures", () => {
     await expect(call(["sink", "promql"], { query: " " })).rejects.toThrow();
     await expect(call(["sink", "promql"], { query: PROMQL, step: 0 })).rejects.toThrow();
     await expect(call(["sink", "promql"], { query: PROMQL, time: -1 })).rejects.toThrow();
+    await expect(call(["sink", "traceql"], { query: "" })).rejects.toThrow();
+    await expect(call(["sink", "traceql"], { query: " " })).rejects.toThrow();
+    await expect(call(["sink", "traceql"], { query: TRACEQL, spans: 0 })).rejects.toThrow();
+    await expect(call(["sink", "traceql"], { query: TRACEQL, spans: 101 })).rejects.toThrow();
+    await expect(call(["sink", "traceql"], { query: TRACEQL, hidden: ["shop,payments"] })).rejects.toThrow();
+    await expect(call(["sink", "traceql"], { query: TRACEQL, hidden: [""] })).rejects.toThrow();
     await expect(call(["sink", "flame"], { type: "" })).rejects.toThrow();
     await expect(call(["sink", "flame"], { unit: "x".repeat(101) })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
