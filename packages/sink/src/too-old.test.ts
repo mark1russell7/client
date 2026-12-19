@@ -81,10 +81,11 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(13);
+    expect(newer).toHaveLength(14);
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
     expect(newer).toContain("traceShapeRatchet");
+    expect(newer).toContain("traceql");
   });
 
   it("gives SINK_TOO_OLD with the route, the version that it needs and the upgrade steps, for each newer route", () => {
@@ -181,6 +182,7 @@ describe("the procedures on a sink that is too old", () => {
     names: { of: "events" },
     logql: { query: '{service="shop"}' },
     promql: { query: "up" },
+    traceql: { query: "{ status = error }", hidden: ["payments"] },
     traceShapeRatchet: {},
     profiles: {},
     flame: {},
