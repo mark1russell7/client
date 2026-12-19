@@ -73,11 +73,12 @@ describe("the module of a host", () => {
     }
   });
 
-  it("has an empty catalog in the default module, and registers the five procedures", async () => {
+  it("has an empty catalog in the default module, and registers the procedures of the components and the charts", async () => {
     expect(await callIn(createRegistry(pagesModule), "list", {})).toEqual([]);
     const own = createRegistry();
     registerPagesProcedures(own);
     for (const name of ["list", "describe", "rank", "validate", "draw"]) expect(own.has(["components", name])).toBe(true);
+    for (const name of ["check", "propose"]) expect(own.has(["charts", name])).toBe(true);
   });
 });
 

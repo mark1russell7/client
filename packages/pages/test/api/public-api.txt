@@ -8,6 +8,13 @@
 
 type CallerReader: dist/page-sources.d.ts#CallerReader
 CatalogError: dist/module.d.ts#CatalogError
+ChartsCheckInput: dist/types.d.ts#ChartsCheckInput
+ChartsCheckInputSchema: dist/types.d.ts#ChartsCheckInputSchema
+ChartsCheckOutput: dist/types.d.ts#ChartsCheckOutput
+ChartsCheckOutputSchema: dist/types.d.ts#ChartsCheckOutputSchema
+ChartsProposeInput: dist/types.d.ts#ChartsProposeInput
+ChartsProposeInputSchema: dist/types.d.ts#ChartsProposeInputSchema
+ChartsProposeOutputSchema: dist/types.d.ts#ChartsProposeOutputSchema
 type ClassReader: dist/page-sources.d.ts#ClassReader
 ComponentRecordSchema: dist/types.d.ts#ComponentRecordSchema
 ComponentsDescribeInput: dist/types.d.ts#ComponentsDescribeInput
@@ -511,6 +518,32 @@ export declare const PAGES_STORE_SPAN = "pages.store";
 
 ### dist/telemetry.d.ts#PagesOutcome
 export type PagesOutcome = "ok" | "problems" | "error";
+
+### dist/types.d.ts#ChartsCheckInput
+export interface ChartsCheckInput {
+    readonly chart?: unknown;
+}
+
+### dist/types.d.ts#ChartsCheckInputSchema
+export declare const ChartsCheckInputSchema: z.ZodType<ChartsCheckInput>;
+
+### dist/types.d.ts#ChartsCheckOutput
+export type ChartsCheckOutput = ReturnType<typeof checkChart>;
+
+### dist/types.d.ts#ChartsCheckOutputSchema
+export declare const ChartsCheckOutputSchema: z.ZodType<ChartsCheckOutput>;
+
+### dist/types.d.ts#ChartsProposeInput
+export interface ChartsProposeInput {
+    readonly source: Source;
+    readonly fields: readonly SourceField[];
+}
+
+### dist/types.d.ts#ChartsProposeInputSchema
+export declare const ChartsProposeInputSchema: z.ZodType<ChartsProposeInput>;
+
+### dist/types.d.ts#ChartsProposeOutputSchema
+export declare const ChartsProposeOutputSchema: z.ZodType<ChartDoc[]>;
 
 ### dist/types.d.ts#ComponentRecordSchema
 export declare const ComponentRecordSchema: z.ZodType<ComponentRecord>;

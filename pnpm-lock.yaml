@@ -2967,7 +2967,7 @@ importers:
         specifier: ^0.2.0
         version: 0.2.10
       '@mark1russell7/splay':
-        specifier: ^0.2.8
+        specifier: ^0.2.9
         version: 0.2.9
       '@opentelemetry/api':
         specifier: ^1.10.0
