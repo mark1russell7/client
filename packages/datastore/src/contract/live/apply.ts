@@ -96,11 +96,6 @@ function advance(state: LiveState, from: number, to: number): void {
   for (let index = state.early.length - 1; index >= 0; index--) if (state.early[index]![1] <= state.position) state.early.splice(index, 1);
 }
 
-/** This function drops the marks of the rows that left at or before the floor. The floor covers them. */
-function dropOldMarks(state: LiveState): void {
-  for (const [id, { version, values }] of state.entries) if (values === undefined && version <= state.floor) state.entries.delete(id);
-}
-
 /** This function applies one message to the state of a reader, by the rule of this file. */
 export function applyLiveMessage(state: LiveState, message: LiveMessage): LiveApplied {
   switch (message.type) {
@@ -116,6 +111,7 @@ export function applyLiveMessage(state: LiveState, message: LiveMessage): LiveAp
     case "snapshot": {
       if (message.position <= state.floor) return { changed: false, stale: message.rows.length, behind: false };
       let changed = false;
+      // The snapshot covers each entry at or before its position, also the marks of the rows that left.
       for (const [id, { version, values }] of state.entries) {
         if (version > message.position) continue;
         state.entries.delete(id);
@@ -132,7 +128,6 @@ export function applyLiveMessage(state: LiveState, message: LiveMessage): LiveAp
       state.floor = message.position;
       if (state.position === NO_POSITION) state.position = message.position;
       advance(state, state.position, message.position);
-      dropOldMarks(state);
       return { changed, stale, behind: false };
     }
     case "changes": {

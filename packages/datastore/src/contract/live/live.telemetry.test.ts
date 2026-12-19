@@ -6,13 +6,14 @@
  */
 
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { context, SeverityNumber, SpanKind } from "@opentelemetry/api";
+import { context, SeverityNumber, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, LocalTransport } from "@procedures/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   DATASTORE_ATTRIBUTES as A,
   DATASTORE_DURATION,
+  DATASTORE_FAILURE_EVENT,
   DATASTORE_LIVE_ATTRIBUTES as L,
   DATASTORE_LIVE_MESSAGES,
   DATASTORE_LIVE_REOPEN_EVENT,
@@ -23,7 +24,7 @@ import {
 import type { LiveMessage } from "./format.js";
 import { liveQueryProcedures } from "./procedures.js";
 import { readLiveQuery, type LiveStrategy } from "./reader.js";
-import { memoryLiveSource } from "./source.js";
+import { memoryLiveSource, type LiveSource } from "./source.js";
 
 /** A value that must not go into the telemetry: the id and a cell of a row. */
 const SECRET = "secret7f3a";
@@ -58,11 +59,11 @@ async function readPoints() {
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** This function gives a client in process with the procedures of one live query over a source. */
-function setup() {
+function setup(of: (source: LiveSource) => LiveSource = (source) => source) {
   const source = memoryLiveSource();
   source.write({ type: "set", id: SECRET, values: { note: SECRET } });
   const registry = createRegistry();
-  for (const procedure of liveQueryProcedures({ path: ["test", "live"], sourceOf: () => source, beatMs: 50 })) registry.register(procedure);
+  for (const procedure of liveQueryProcedures({ path: ["test", "live"], sourceOf: () => of(source), beatMs: 50 })) registry.register(procedure);
   return { source, client: new Client(new LocalTransport({ registry })) };
 }
 
@@ -93,6 +94,42 @@ describe("the telemetry of the live queries", () => {
       ["changes", "server", 1],
     ]);
     expect(JSON.stringify(spans.map(({ attributes }) => attributes))).not.toContain(SECRET);
+  });
+
+  it("gives a session that fails a span and a log record with the class of the error, not its text", async () => {
+    const { client } = setup((source) => ({ ...source, wait: () => Promise.reject(new RangeError(SECRET)) }));
+    const types: string[] = [];
+    await expect(
+      (async () => {
+        for await (const message of client.stream<object, LiveMessage>({ service: "test.live", operation: "watch" }, {})) types.push(message.type);
+      })(),
+    ).rejects.toThrow();
+    expect(types).toEqual(["snapshot", "caught-up"]);
+    const session = (await ownSpans()).find(({ name }) => name === "datastore.live.session")!;
+    expect(session.status).toEqual({ code: SpanStatusCode.ERROR, message: "RangeError" });
+    expect(session.attributes).toEqual({ [A.method]: "test.live.watch", [A.errorType]: "RangeError", [L.messages]: 2 });
+    expect(session.events.map(({ name, attributes }) => [name, attributes])).toEqual([["exception", { "exception.type": "RangeError" }]]);
+    const records = (await capture.logRecords()).filter(({ eventName }) => eventName === DATASTORE_FAILURE_EVENT);
+    expect(records.map(({ severityNumber, attributes, spanContext }) => [severityNumber, attributes, spanContext?.spanId])).toEqual([
+      [SeverityNumber.ERROR, { [A.method]: "test.live.watch", [A.errorType]: "RangeError" }, session.spanContext().spanId],
+    ]);
+    expect(JSON.stringify([session.status, session.attributes, session.events, records.map(({ body, attributes }) => [body, attributes])])).not.toContain(SECRET);
+  });
+
+  it("names an idle session in the log record of the new session", async () => {
+    let opened = 0;
+    const strategy: LiveStrategy = {
+      name: "test",
+      async *open() {
+        if (++opened > 1) yield { type: "snapshot", position: 0, rows: [] };
+        await new Promise(() => undefined);
+      },
+    };
+    const reader = readLiveQuery(strategy, { idleMs: 5, retryMs: 1 });
+    await reader.ready;
+    reader.close();
+    const records = (await capture.logRecords()).filter(({ eventName }) => eventName === DATASTORE_LIVE_REOPEN_EVENT);
+    expect(records.map(({ attributes }) => attributes)).toEqual([{ [L.strategy]: "test", [L.reason]: "error", [A.errorType]: "LiveIdleError" }]);
   });
 
   it("gives a read a span and a duration point", async () => {

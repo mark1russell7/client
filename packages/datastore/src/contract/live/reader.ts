@@ -162,7 +162,7 @@ class IdleError extends Error {
  */
 async function* untilAbort(messages: AsyncIterable<LiveMessage>, signal: LiveSignal): AsyncGenerator<LiveMessage> {
   const iterator = messages[Symbol.asyncIterator]();
-  let stop: () => void = () => undefined;
+  let stop!: () => void;
   const aborted = new Promise<undefined>((resolve) => (stop = () => resolve(undefined)));
   signal.addEventListener("abort", stop, { once: true });
   if (signal.aborted) stop();
@@ -188,7 +188,7 @@ export function readLiveQuery(strategy: LiveStrategy, options: LiveReaderOptions
   const state = emptyLiveState();
   const stop = liveAbort();
   let sessions = 0;
-  let resolveReady: () => void = () => undefined;
+  let resolveReady!: () => void;
   const ready = new Promise<void>((resolve) => (resolveReady = resolve));
 
   const run = async (): Promise<void> => {

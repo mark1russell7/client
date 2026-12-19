@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { applyLiveMessage, emptyLiveState, liveRows, liveSince, NO_POSITION } from "./apply.js";
 import { readLiveMessage, type LiveMessage } from "./format.js";
-import { liveOpening, memoryLiveSource, type LiveSourceWrite } from "./source.js";
+import { liveAnswer, liveOpening, liveSession, memoryLiveSource, type LiveSource, type LiveSourceWrite } from "./source.js";
 
 const IDS = ["a", "b", "c", "d", "e"];
 
@@ -110,6 +110,25 @@ describe("the apply rule of a live query", () => {
     expect(liveOpening(source, 2)).toEqual([{ type: "caught-up", position: 2 }]);
   });
 
+  it("drops the mark of a row that left, at a snapshot after it", () => {
+    const state = emptyLiveState();
+    applyLiveMessage(state, { type: "snapshot", position: 1, rows: [{ id: "a", version: 1, values: {} }] });
+    applyLiveMessage(state, { type: "changes", from: 1, position: 2, rows: [], out: [{ id: "a", version: 2 }] });
+    expect(state.entries.size).toBe(1);
+    applyLiveMessage(state, { type: "snapshot", position: 2, rows: [] });
+    expect(state.entries.size).toBe(0);
+  });
+
+  it("drops an early range that ends before the position, also when it starts after it", () => {
+    const state = emptyLiveState();
+    applyLiveMessage(state, { type: "snapshot", position: 1, rows: [] });
+    // The format permits a range that ends before it starts. No server of this package sends one.
+    applyLiveMessage(state, { type: "changes", from: 10, position: 3, rows: [], out: [] });
+    expect(state.early).toEqual([[10, 3]]);
+    applyLiveMessage(state, { type: "changes", from: 1, position: 5, rows: [], out: [] });
+    expect([state.position, state.early]).toEqual([5, []]);
+  });
+
   it("reads each message of the format, and refuses other data", () => {
     const source = memoryLiveSource();
     source.write({ type: "set", id: "a", values: { n: 1 } });
@@ -118,5 +137,76 @@ describe("the apply rule of a live query", () => {
     }
     expect(readLiveMessage({ type: "changes", from: 0, position: 1, rows: [{ id: "a", version: -1, values: {} }], out: [] })).toBeUndefined();
     expect(readLiveMessage({ type: "ping" })).toBeUndefined();
+  });
+});
+
+describe("the source and the session of a live query", () => {
+  it("sends a beat with the last position while no write comes, and ends at the abort", async () => {
+    const source = memoryLiveSource();
+    source.write({ type: "set", id: "a", values: {} });
+    const end = new AbortController();
+    const messages: LiveMessage[] = [];
+    for await (const message of liveSession(source, { beatMs: 5, signal: end.signal })) {
+      messages.push(message);
+      if (messages.length === 4) end.abort();
+    }
+    expect(messages.map(({ type }) => type)).toEqual(["snapshot", "caught-up", "beat", "beat"]);
+    expect(messages.at(-1)).toEqual({ type: "beat", position: 1 });
+  });
+
+  it("starts the changes of each write at the position of the message before", async () => {
+    const source = memoryLiveSource();
+    const ranges: Array<[number, number]> = [];
+    for await (const message of liveSession(source, {})) {
+      if (message.type === "changes") ranges.push([message.from, message.position]);
+      if (ranges.length === 2) break;
+      if (message.type !== "snapshot") source.write({ type: "set", id: "a", values: {} });
+    }
+    expect(ranges).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+  });
+
+  it("ends a session that waits for a write at the abort, with no beat", async () => {
+    const end = new AbortController();
+    // The beat time is longer than the time limit of the test.
+    const source = memoryLiveSource();
+    let waits: () => void = () => {};
+    const waiting = new Promise<void>((resolve) => (waits = resolve));
+    const watched: LiveSource = { ...source, wait: (...args) => (waits(), source.wait(...args)) };
+    const session = liveSession(watched, { beatMs: 3_600_000, signal: end.signal });
+    await session.next();
+    await session.next();
+    const next = session.next();
+    await waiting;
+    end.abort();
+    expect(await next).toEqual({ done: true, value: undefined });
+  });
+
+  it("waits in a long poll for a write after the position of the reader", async () => {
+    const source = memoryLiveSource();
+    const answer = liveAnswer(source, 0, 3_600_000);
+    source.write({ type: "set", id: "a", values: {} });
+    expect((await answer).map((message) => message.type)).toEqual(["changes", "caught-up"]);
+  });
+
+  it("does not wait after an abort", async () => {
+    const end = new AbortController();
+    end.abort();
+    // The wait is longer than the time limit of the test.
+    expect(await memoryLiveSource().wait(0, 3_600_000, end.signal)).toBe(false);
+  });
+
+  it("does not end a wait for a later position at an earlier write", async () => {
+    const source = memoryLiveSource();
+    const results: boolean[] = [];
+    const wait = source.wait(1, 3_600_000).then((moved) => results.push(moved));
+    source.write({ type: "set", id: "a", values: {} });
+    await Promise.resolve();
+    expect(results).toEqual([]);
+    source.write({ type: "set", id: "a", values: {} });
+    await wait;
+    expect(results).toEqual([true]);
   });
 });
