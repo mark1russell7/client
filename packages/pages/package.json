@@ -90,6 +90,7 @@
     "@opentelemetry/api": "^1.10.0",
     "@procedures/access": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/media": "workspace:*",
     "zod": "^4.6.5"
   },
   "homepage": "https://mark1russell7.github.io/client/",
