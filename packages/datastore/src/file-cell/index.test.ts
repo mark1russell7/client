@@ -1,6 +1,7 @@
 /** The tests of the client part of a file cell: the upload after a drop, the read of all the bytes, and the safe types of a view. */
 
 import { seedOf } from "@mark1russell7/rigor-generators";
+import { MAX_READ_BYTES } from "@procedures/media";
 import type { MediaCall } from "@procedures/media/upload";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -24,6 +25,15 @@ describe("uploadCellFiles and readCellFile", () => {
       }),
       { seed: seedOf("datastore: the bytes of a cell file"), numRuns: 15 },
     );
+  });
+
+  it("read a file that is larger than the limit of one read", async () => {
+    const host = garden();
+    const bytes = new Uint8Array(MAX_READ_BYTES + 3).fill(7);
+    bytes[MAX_READ_BYTES + 2] = 9;
+    const [name] = await uploadCellFiles(host.as("ada"), { cell: cellOf("r1"), files: [sourceFile("a.bin", "", bytes)] });
+    await host.save("r1", [name]);
+    expect(Buffer.compare((await readCellFile(host.as("ada"), cellOf("r1"), name!)).bytes, bytes)).toBe(0);
   });
 
   it("gives a new name to each file, also for two equal files, and reports the progress of each one", async () => {
