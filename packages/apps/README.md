@@ -90,7 +90,7 @@ An app calls typed procedures of the platform. `APP_FAMILIES` is the one list of
 | --- | --- | --- |
 | `tables` | `tables.read`, `tables.write`, `tables.manage` | the procedures `datastore.*` for tables and rows |
 | `workflows` | `workflows.read`, `workflows.write` | the procedures `workflow.*` of `@procedures/workflow` |
-| `pages` | `pages.read`, `pages.write` | the procedures `components.*` and `pages.*` of `@procedures/pages` |
+| `pages` | `pages.read`, `pages.write` | the procedures `components.*`, `charts.*` and `pages.*` of `@procedures/pages` |
 | `apps` | `apps.read` | the procedures `apps.*` of this package |
 
 The families `access` and `events` have no procedure yet. `WAITING_FAMILIES` names them.

@@ -37,6 +37,8 @@ describe("APP_FAMILIES", () => {
     ["pages.read", "pages.read"],
     ["pages.draw", "pages.read"],
     ["pages.change", "pages.write"],
+    ["charts.check", "pages.read"],
+    ["charts.propose", "pages.read"],
     ["datastore.capabilities", "tables.read"],
     ["datastore.catalog.change", "tables.read"],
     ["datastore.catalog.fromSchemas", "tables.read"],

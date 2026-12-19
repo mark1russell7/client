@@ -9,6 +9,11 @@
  * - `components.validate` gives the problems of props and rows for one component.
  * - `components.draw` gives the draw plan of a block, with a row limit and a time budget for each read (`DrawLimits`).
  *
+ * The two procedures of the charts are thin wrappers of the entry `/chart` of `@mark1russell7/splay`:
+ *
+ * - `charts.check` gives a chart document that is good, or the path of its first bad field.
+ * - `charts.propose` gives the charts that fit the fields of a source, the best first.
+ *
  * The three procedures of the pages read and change the page documents of `@mark1russell7/render-page`:
  *
  * - `pages.read` gives a page with only the sources that the caller can read through it.
@@ -38,6 +43,7 @@ import {
 } from "@procedures/client";
 import type { SourceAdapters, StepRunner } from "@mark1russell7/splay/bind";
 import { checkCatalog, describe, list, rank, validate, type Catalog, type CatalogProblem } from "@mark1russell7/splay/catalog";
+import { checkChart, proposeCharts } from "@mark1russell7/splay/chart";
 import type { Shape } from "@mark1russell7/splay/shapes";
 import { drawBlock, rowCount, type DrawHost, type DrawResult } from "./draw.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
@@ -46,6 +52,10 @@ import { storeBudget } from "./page-store.js";
 import { changePageAs, drawPageAs, readPageAs, type PageRefusal, type PagesChangeInput, type PagesDrawInput, type PagesHost, type PagesReadInput, type PagesStoreOptions } from "./pages.js";
 import { observed, type CallReport } from "./telemetry.js";
 import {
+  ChartsCheckInputSchema,
+  ChartsCheckOutputSchema,
+  ChartsProposeInputSchema,
+  ChartsProposeOutputSchema,
   ComponentsDescribeInputSchema,
   ComponentsDescribeOutputSchema,
   ComponentsDrawInputSchema,
@@ -62,6 +72,8 @@ import {
   PagesDrawOutputSchema,
   PagesReadInputSchema,
   PagesReadOutputSchema,
+  type ChartsCheckInput,
+  type ChartsProposeInput,
   type ComponentsDescribeInput,
   type ComponentsDrawInput,
   type ComponentsListInput,
@@ -154,7 +166,7 @@ function catalogOf(value: unknown, shapes: readonly Shape[] | undefined): Catalo
 }
 
 /**
- * This function gives the five procedures of the catalog and the three of the pages with the settings of the host. It
+ * This function gives the procedures of the catalog, the charts and the pages with the settings of the host. It
  * checks the catalog, the limits and the time budget of the store first. Thus a bad one fails at the start of the host,
  * not at a call.
  */
@@ -287,6 +299,50 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
     )
     .build();
 
+  // With no catalog of the host, a check accepts each viewer id. A given catalog, also an empty one, limits the viewers.
+  const chartOptions = { ...(options.catalog === undefined ? {} : { catalog }), ...(shapes === undefined ? {} : { shapes }) };
+
+  const checkChartProcedure: AnyProcedure = createProcedure()
+    .path(["charts", "check"])
+    .input(ChartsCheckInputSchema)
+    .output(ChartsCheckOutputSchema)
+    .meta({
+      description: "Check a chart document of the format chart/1 with the viewers of the catalog: the chart, or the path of its first bad field",
+      args: ["chart"],
+      output: "json",
+      // The program of a formula column is data: a ref in it does not run
+      tags: [RAW_INPUT_TAG],
+      effects: CATALOG_READ,
+    })
+    .handler(async (input: ChartsCheckInput) =>
+      observed(
+        "charts.check",
+        () => checkChart(input.chart, chartOptions),
+        (result) => ({ outcome: result.tag === "ok" ? "ok" : "problems" }),
+      ),
+    )
+    .build();
+
+  const proposeChartsProcedure: AnyProcedure = createProcedure()
+    .path(["charts", "propose"])
+    .input(ChartsProposeInputSchema)
+    .output(ChartsProposeOutputSchema)
+    .meta({
+      description: "Propose the charts that fit the fields of a source, the best first, one for each chart viewer of the catalog",
+      output: "json",
+      // The arguments of a source are data: a ref in them does not run
+      tags: [RAW_INPUT_TAG],
+      effects: CATALOG_READ,
+    })
+    .handler(async (input: ChartsProposeInput) =>
+      observed(
+        "charts.propose",
+        () => proposeCharts(input.source, input.fields, catalog, shapes),
+        (charts) => ({ outcome: "ok", spanAttributes: { "procedures.pages.charts": charts.length } }),
+      ),
+    )
+    .build();
+
   const pagesHost: PagesHost = { draw: host, pages: options.pages };
 
   const readPageProcedure: AnyProcedure = createProcedure()
@@ -358,7 +414,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
     )
     .build();
 
-  return [listProcedure, describeProcedure, rankProcedure, validateProcedure, drawProcedure, readPageProcedure, changePageProcedure, drawPageProcedure];
+  return [listProcedure, describeProcedure, rankProcedure, validateProcedure, drawProcedure, checkChartProcedure, proposeChartsProcedure, readPageProcedure, changePageProcedure, drawPageProcedure];
 }
 
 /** The module with an empty catalog and no page. A host gives its catalog and its store to `createPagesModule`. */

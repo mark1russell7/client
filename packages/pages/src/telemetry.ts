@@ -1,11 +1,11 @@
 /**
- * The telemetry of the procedures of the catalog and of the pages, with the API of OpenTelemetry.
+ * The telemetry of the procedures of the catalog, the charts and the pages, with the API of OpenTelemetry.
  *
  * - Each call is one span of kind INTERNAL, with the name of the procedure, for example `components.draw`. Its parent
  *   is the active span, for example the server span of the host.
  * - Each call is one point of the histogram `procedures.pages.duration`, in seconds. The count of the points gives the
  *   rate. The points with `error.type` give the errors. The values give the durations.
- * - A draw or a validate with problems is an answer, not an error. Its point has `procedures.pages.outcome` with the
+ * - A draw, a validate or a check of a chart with problems is an answer, not an error. Its point has `procedures.pages.outcome` with the
  *   value `problems`.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - Each read of a source of a page is a child span `pages.source`. A failed read gives a log record too.
