@@ -140,7 +140,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
     bound ??= bind(await (source as () => Promise<ExportsFunctions>)());
     return callWith(bound, record);
   };
-  // The kind of each handle input, and the kind of a handle output (d40-handles)
+  // The kind of each handle input, and the kind of a handle output
   const properties = (procedure.input["properties"] ?? {}) as Record<string, ExportsJsonSchema>;
   const handleInputs = Object.entries(properties).flatMap(([name, schema]) => {
     const kinds = handleKindsOf(schema);

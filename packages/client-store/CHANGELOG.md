@@ -849,7 +849,7 @@
 
 ### Patch Changes
 
-- d68723a: `@procedures/store` gets the procedures of the saved programs of a tenant, and versions for each program store (AG1-B). This change is additive. Thus it is a PATCH of the client group (decision D13).
+- d68723a: `@procedures/store` gets the procedures of the saved programs of a tenant, and versions for each program store. This change is additive. Thus it is a PATCH of the client group (decision D13).
   
   - `StoredProgram` gets the optional fields `name`, `description` and `version`. `checkStoredProgram` accepts them. The store sets `version` on each `put`.
   - `put(program, { expectedVersion })` and `delete(key, { expectedVersion })` are optimistic writes (decision D11). A conflict rejects with `VersionConflictError` and changes nothing. `null` expects no record.
@@ -998,7 +998,7 @@
 
 ### Minor Changes
 
-- d4376c2: A path segment with a dot or a `%` comes back the same after a trip over the wire (roadmap CLI-75, decision D36).
+- d4376c2: A path segment with a dot or a `%` comes back the same after a trip over the wire (roadmap CLI-75).
   
   Before, the method name of `["collections", "e2e.tabs", "find"]` was `collections.e2e.tabs.find`. The server read it back as four segments, so the call got `NOT_FOUND`. In this release, each segment encodes `%` as `%25` and then `.` as `%2E` before the join:
   

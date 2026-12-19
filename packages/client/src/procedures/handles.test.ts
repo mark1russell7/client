@@ -1,5 +1,5 @@
 /**
- * The handle scope of a caller (d40-handles): the objects with a state, with an owner and an end.
+ * The handle scope of a caller: the objects with a state, with an owner and an end.
  */
 
 import { describe, expect, it } from "vitest";

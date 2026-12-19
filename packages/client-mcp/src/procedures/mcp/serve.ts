@@ -60,8 +60,8 @@ const McpServeInputSchema = z.object({
   readOnly: z.boolean().default(false).describe("True: the tools are only the procedures that change nothing, and each call has that capability."),
   /** The instructions of the server: the MCP client gives them to the model. */
   instructions: z.string().optional().describe("The instructions of the server: the MCP client gives them to the model."),
-  /** How the server lists its tools: each tool (the default), or three search tools (direction 40). */
-  listing: z.enum(["each", "search"]).optional().describe("How the server lists its tools: each tool (the default), or three search tools (direction 40)."),
+  /** How the server lists its tools: each tool (the default), or three search tools. */
+  listing: z.enum(["each", "search"]).optional().describe("How the server lists its tools: each tool (the default), or three search tools."),
 });
 
 type McpServeInput = z.infer<typeof McpServeInputSchema>;

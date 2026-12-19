@@ -1,5 +1,5 @@
 /**
- * The module files of `MCP_BUNDLES` (d40-tool-surface, step 1): a file outside this package gives
+ * The module files of `MCP_BUNDLES`: a file outside this package gives
  * its module and its tools to the host. The probe file imports nothing. A procedure is data, so
  * the probe stands for the module of another copy of `@procedures/client`, for example the tools
  * of another repository.

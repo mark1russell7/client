@@ -104,7 +104,7 @@ describe("MCP_PROGRAM_CHECK (roadmap R22)", () => {
   });
 });
 
-describe("MCP_LISTING (direction 40)", () => {
+describe("MCP_LISTING", () => {
   it("is each tool by default, and search gives the three search tools", () => {
     expect(parseListing(undefined)).toBeUndefined();
     expect(parseListing(" ")).toBeUndefined();

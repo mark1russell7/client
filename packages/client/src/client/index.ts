@@ -8,7 +8,7 @@
 // Core Client
 export { Client } from "./client.js";
 
-// The module of a running peer over HTTP (d40-tool-surface)
+// The module of a running peer over HTTP
 export { peerModule } from "./peer-module.js";
 export type { PeerAddress, PeerModuleOptions } from "./peer-module.js";
 

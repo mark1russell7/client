@@ -38,12 +38,12 @@ export interface McpServerConfig {
    */
   fsRoot?: string | undefined;
   /**
-   * How the server lists its tools (direction 40). `"each"` (the default) lists each tool.
+   * How the server lists its tools. `"each"` (the default) lists each tool.
    * `"search"` lists three tools: `search_tools`, `describe_tool` and `call_tool`.
    */
   listing?: "each" | "search" | undefined;
   /**
-   * The running peers (d40-tool-surface, step 2). The host reads the manifest of each peer, and each
+   * The running peers. The host reads the manifest of each peer, and each
    * tool of a peer sends its call to the peer. A peer that does not answer at the start gives no tools.
    */
   peers?: readonly PeerConfig[] | undefined;

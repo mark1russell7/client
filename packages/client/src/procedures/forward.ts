@@ -1,5 +1,5 @@
 /**
- * The procedures of a running peer, forwarded (d40-tool-surface, step 2).
+ * The procedures of a running peer, forwarded.
  *
  * A peer with a state, for example a daemon, keeps its procedures in its own process. A host does
  * not load a second copy of them. It reads the manifest of the peer, and it makes a stub for each
@@ -14,7 +14,7 @@ import type { ProcedureEntry, ProcedureManifest } from "./manifest.js";
 
 /**
  * The namespaces of each host: a forwarded module leaves them out, unless `namespaces` names them.
- * The handles of a host are its own (`handle`, d40-handles), so a peer does not forward them.
+ * The handles of a host are its own (`handle`), so a peer does not forward them.
  */
 export const HOST_NAMESPACES: readonly string[] = Object.freeze(["client", "procedure", "handle"]);
 

@@ -1,5 +1,5 @@
 /**
- * The search listing of an MCP server (direction 40, the tool surface). A server with thousands
+ * The search listing of an MCP server (the tool surface). A server with thousands
  * of tools cannot give each tool to the context of the model. With `listing: "search"`, the list
  * of tools has three tools: `search_tools`, `describe_tool` and `call_tool`. The model finds a
  * tool with a search, reads its input schema, and calls it. The expose rule and the call policy

@@ -140,7 +140,7 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["Set", "set"],
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
-  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open (item d40-bytes-codec)
+  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
 
@@ -233,7 +233,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       exempt.push(result);
       continue;
     }
-    // A procedure with a handle reads or writes the handle scope of its caller (d40-handles)
+    // A procedure with a handle reads or writes the handle scope of its caller
     const properties = (result.input["properties"] ?? {}) as Record<string, ExportsJsonSchema>;
     const takes = Object.values(properties).some((schema) => handleKindsOf(schema) !== undefined);
     const effects = withHandleEffects(functionOverlay?.effects ?? overlay.effects, takes, handleKindsOf(result.output) !== undefined);
@@ -272,7 +272,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       isAsync = true;
     }
     // A function that gives a function: the procedure takes the inputs of the two calls, and it gives
-    // the result of the second call (d40-unwrapped-kind-function-output)
+    // the result of the second call
     const given = givenSignature(returnType);
     if (given !== undefined) {
       const secondProblem = addParameters(given, secondCall, true);
@@ -293,7 +293,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
       } catch (error) {
         if (!(error instanceof NotJson)) throw error;
-        // An instance of a class is a handle in the scope of the caller (d40-handles)
+        // An instance of a class is a handle in the scope of the caller
         const handle = handleSchemaOf(returnType, true);
         if (handle === undefined) return { name, reason: "output-not-json", detail: secondDetail(given, error.detail()) };
         output = handle;
@@ -366,7 +366,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         narrowed = record?.["description"] !== undefined;
       } catch (error) {
         if (!(error instanceof NotJson)) throw error;
-        // An instance of a class has a state: it is a handle in the scope of the caller (d40-handles)
+        // An instance of a class has a state: it is a handle in the scope of the caller
         const handle = error.isFunction ? undefined : handleSchemaOf(parameterType, false);
         // Another value that is not JSON can come from a pure function of the package: a constructed input.
         // A class gets one only when overlay.constructors names its factory
@@ -481,7 +481,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   }
 
   /**
-   * The schema of a handle (d40-handles): the type is one instance of a class that is not a global
+   * The schema of a handle: the type is one instance of a class that is not a global
    * type. The result is undefined for another type. An optional parameter has `T | undefined`.
    * A member `null`, or `undefined` in an output, gives `anyOf` with `{ "type": "null" }`.
    */
@@ -491,7 +491,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   }
 
   /**
-   * The schema of the handle of an input of an interface (d40-handles). The interface accepts each
+   * The schema of the handle of an input of an interface. The interface accepts each
    * class of `handleClasses` that is assignable to it, for example `DatabaseSync` for a
    * `SqlConnection`. The result is undefined when it accepts no class.
    */
@@ -829,7 +829,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     }
     // A type that a type parameter decides, for example D[K][number] or a conditional type, reads its
     // constraint, as a type parameter does: its value is a value of the constraint. With no
-    // constraint, it fails closed (d40-unwrapped-kind-generic-output)
+    // constraint, it fails closed
     if (flags & (ts.TypeFlags.IndexedAccess | ts.TypeFlags.Conditional | ts.TypeFlags.Substitution)) {
       const constraint = checker.getBaseConstraintOfType(type);
       if (constraint === undefined || constraint === type) throw new NotJson(checker.typeToString(type), false);
@@ -1040,9 +1040,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   }
 
   /**
-   * The schema of a function in an input: a sub-program, one call of a pure procedure as data
-   * (d40-language-ops). The function has one signature with no type parameter and no rest
-   * parameter. Its parameters and its result are JSON, and its result is not a promise.
+   * The schema of a function in an input: a sub-program, one call of a pure procedure as data.
+   * The function has one signature with no type parameter and no rest parameter. Its parameters and
+   * its result are JSON, and its result is not a promise.
    */
   function programSchema(type: TS.Type): ExportsJsonSchema {
     const what = checker.typeToString(type);

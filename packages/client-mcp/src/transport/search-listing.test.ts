@@ -1,5 +1,5 @@
 /**
- * The search listing of the MCP transport (direction 40, the tool surface): the list gives three
+ * The search listing of the MCP transport (the tool surface): the list gives three
  * tools, and the model finds, reads and calls each other tool through them.
  */
 

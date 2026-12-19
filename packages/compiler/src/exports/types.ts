@@ -4,7 +4,7 @@
  * The generator (`@procedures/compiler/generate`) reads the declaration files of a package and
  * writes this manifest. The loader (`exportsModule()`) gives a procedure module from the manifest
  * and the functions of the package. Nobody writes a wrapper by hand, so a wrapper cannot drift
- * from its package (direction 40).
+ * from its package.
  */
 
 import type { Effects, FsRootRules } from "@procedures/client/browser";
@@ -17,7 +17,7 @@ export type ExportsJsonSchema = Record<string, unknown>;
 
 /**
  * The keyword of the JSON Schema of a sub-program: a function parameter that one call of a pure
- * procedure gives (d40-language-ops). Its value is an `ExportsProgram`.
+ * procedure gives. Its value is an `ExportsProgram`.
  */
 export const PROGRAM_KEYWORD = "x-procedures-program" as const;
 
@@ -62,7 +62,7 @@ export interface ExportsConstruct {
 export const CODEC_KEYWORD = "x-procedures-codec" as const;
 
 /**
- * The JSON form of a value that JSON cannot hold (d40-generator-codecs):
+ * The JSON form of a value that JSON cannot hold:
  *
  * - `bigint`: a decimal string, for example `"-42"`.
  * - `map`: a `Map` or a `ReadonlyMap` is a list of entries, each one `[key, value]`.
@@ -70,7 +70,7 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `iterable`: an `Iterable` input is a list. An output stays exempt, because an iterable can have no end.
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
- *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt (item d40-bytes-codec).
+ *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.
  */
 export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
 
@@ -150,7 +150,7 @@ export type ExportExemptionReason =
   | "function-parameter"
   /** An input is not JSON and has no codec, for example a `Date`, a `WeakMap` or a class instance. */
   | "input-not-json"
-  /** The output is not JSON, for example a class instance (a handle, d40-handles) or an `Iterable`. */
+  /** The output is not JSON, for example a class instance (a handle) or an `Iterable`. */
   | "output-not-json"
   /** The function has more than one signature. */
   | "overload"
@@ -169,7 +169,7 @@ export interface ExportExemption {
 
 /** The counts of the public names that are not functions. */
 export interface ExportOthers {
-  /** The classes: each one is a candidate for a handle (d40-handles). */
+  /** The classes: each one is a candidate for a handle. */
   readonly classes: readonly string[];
   /** The constants. */
   readonly values: number;

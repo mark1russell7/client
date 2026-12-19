@@ -1,5 +1,5 @@
 /**
- * The procedures of the handle scope of a caller (d40-handles): `handle.list` and `handle.close`.
+ * The procedures of the handle scope of a caller: `handle.list` and `handle.close`.
  * A host whose procedures open objects registers `handleModule`. The face of the host gives each
  * owner its scope (`ServerRequest.handles`).
  */

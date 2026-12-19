@@ -99,7 +99,7 @@ export interface HostFace {
 export type HostFaceFactory = (context: HostFaceContext) => HostFace;
 
 /**
- * The rules of the calls of one face (AG1-B) make a narrower face. An example is a read-only face of
+ * The rules of the calls of one face make a narrower face. An example is a read-only face of
  * a browser next to the full face of the same host. Without them, the face serves what the host serves.
  */
 export interface FaceCallRules {
@@ -162,7 +162,7 @@ function browserOptions(browser: BrowserGuardOptions, http: boolean): BrowserGua
 /**
  * This function gives the HTTP face: `procedureHandler` of `@procedures/client/node`, under
  * `options.basePath` (default `/api`). The browser checks of the policy apply, and the options win over them.
- * The options `narrowing` and `expose` set the rules of the calls of the face (AG1-B).
+ * The options `narrowing` and `expose` set the rules of the calls of the face.
  * The option `match` limits the requests that the face takes.
  *
  * @example
@@ -199,7 +199,7 @@ export function httpFace(options: HttpFaceOptions = {}): HostFaceFactory {
  *   closes when its calls end, so the drain of the listener does not wait for an idle connection.
  * - After the cooperative abort, the connections stay open until each cut call ends in-band with
  *   `UNAVAILABLE` (CLI-48). Before, the connections closed at the abort, and a cut stream lost its end.
- * - The options `narrowing` and `expose` set the rules of the calls of the face (AG1-B). The
+ * - The options `narrowing` and `expose` set the rules of the calls of the face. The
  *   upgrade does not change: the rules apply to each call over the connection.
  */
 export function wsFace(options: WsFaceOptions = {}): HostFaceFactory {

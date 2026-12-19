@@ -1,5 +1,5 @@
 /**
- * This file has the handles: the objects with a state of a caller (d40-handles, kind 5 of direction 40).
+ * This file has the handles: the objects with a state of a caller.
  *
  * A SQLite database, a service, a stream or a page of a browser is not JSON. A procedure that opens
  * such an object keeps it in the handle scope of its caller, and gives a handle: `{ "handle": "<id>" }`.

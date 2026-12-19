@@ -16,7 +16,7 @@
   - The generator of `@procedures/compiler` writes each procedure from the types of the entry. Each procedure is pure: it reads nothing and writes nothing.
   - The procedures give shortest paths, alternative paths, critical paths and schedules of tasks. They also give strongly connected components, the minimum hitting set and the reliability of a network.
   - A function in an input is a sub-program. For example, the operations of the ring of `collections.graph.twoTerminalReliability` can call `rational.add` and `rational.mul`, so the reliability is an exact fraction.
-  - `stopOrder` has no procedure. Its output can hold `Infinity`, and JSON has no form for a number that is not finite (item d40-number-codec).
+  - `stopOrder` has no procedure. Its output can hold `Infinity`, and JSON has no form for a number that is not finite.
   
   The generator of `@procedures/compiler` has a new codec, `typed-array`. A typed array of numbers, for example an `Int32Array`, is a list of numbers in an input and in an output. The items of an integer type have the range of the type. The new keyword `x-procedures-typed-array` (the export `TYPED_ARRAY_KEYWORD`) names the type, so the loader makes the same type from an input. A `Uint8Array` holds bytes, so it stays unwrapped.
   
@@ -475,7 +475,7 @@
 
 ### Patch Changes
 
-- b3e65e7: A function parameter of a wrapped package is a sub-program (d40-language-ops). A sub-program is one call of a pure procedure, as data. It reads the parameters of the function as `{ "$ref": "<name>" }`. In a program, `"$when": "$never"` keeps it as data.
+- b3e65e7: A function parameter of a wrapped package is a sub-program. A sub-program is one call of a pure procedure, as data. It reads the parameters of the function as `{ "$ref": "<name>" }`. In a program, `"$when": "$never"` keeps it as data.
   
   - The generator gives the position a schema with the keyword `x-procedures-program` (`PROGRAM_KEYWORD`). The keyword gives the names and the schemas of the parameters, and the schema of the result (`ExportsProgram`).
   - The loader compiles the call into a function that gives its value at once. The function uses only operators: the pure procedures of exports manifests that give no promise.
@@ -483,7 +483,7 @@
   - A function that a sub-program cannot give stays exempt with the reason `function-parameter`. A function in an output gives the reason `output-not-json`.
   - A trailing absent argument before a rest parameter stays in its position. Before, the rest moved into the absent parameters.
   - `@procedures/statistics` has 81 procedures, not 74. The statistic of `bootstrap`, `bootstrapClusters`, `bootstrapStrata`, `bootstrapTwo`, `pairedPermutation` and `twoSamplePermutation` is a sub-program. So are the cluster of `bootstrapClusters` and the option `information` of `choosePair`.
-- 9efdd12: The new package `@procedures/generators` gives the functions of `@mark1russell7/rigor-generators` as procedures: seeds, hashes, canonical JSON, draws and designs. It is the second wrap package of direction 40.
+- 9efdd12: The new package `@procedures/generators` gives the functions of `@mark1russell7/rigor-generators` as procedures: seeds, hashes, canonical JSON, draws and designs. It is the second wrap package.
   
   - The package has 17 procedures in the namespace `generators`, for 17 of the 31 functions of `@mark1russell7/rigor-generators` 0.2.0. Each procedure has no effects. The README gives the reason for each of the other 14 functions.
   - The generator of `@procedures/compiler` puts a named union into `$defs` one time. Before, a recursive union, for example `DistributionSpec` of `rigor-generators`, overflowed the stack. For an output with an `undefined` member, the schema is the definition or `null`.
@@ -521,7 +521,7 @@
 
 ### Patch Changes
 
-- 618f48a: The new package `@procedures/statistics` gives the functions of `@mark1russell7/rigor-statistics` as procedures. It is the first wrap package of direction 40. Its procedures come from the types of the library, not from code written by hand.
+- 618f48a: The new package `@procedures/statistics` gives the functions of `@mark1russell7/rigor-statistics` as procedures. It is the first wrap package. Its procedures come from the types of the library, not from code written by hand.
   
   - The package has 74 procedures in the namespace `statistics`, for 74 of the 82 functions of `@mark1russell7/rigor-statistics` 0.1.29. Each procedure has no effects.
   - The manifest gives each of the other 8 functions with its reason: 7 have a function parameter, and 1 takes an `Iterable`.

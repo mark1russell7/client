@@ -1,5 +1,5 @@
 /**
- * The cost gate of the search listing (direction 40). The test starts the built server two times
+ * The cost gate of the search listing. The test starts the built server two times
  * over stdio: with the listing of each tool, and with `MCP_LISTING=search`. It measures the UTF-8
  * bytes of the JSON that the model reads:
  * - each: the list of each tool, which a session reads before its first call;

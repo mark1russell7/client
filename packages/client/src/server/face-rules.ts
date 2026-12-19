@@ -1,5 +1,5 @@
 /**
- * The rules of one face of a host (CLI-43, AG1-B): a narrowing and an expose rule for each call of
+ * The rules of one face of a host (CLI-43): a narrowing and an expose rule for each call of
  * the face.
  *
  * A host can serve one server through more than one face, for example a full face and a read-only

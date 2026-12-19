@@ -24,7 +24,7 @@ The package has 36 procedures in the namespace `generators`, one for each functi
 - A function that gives a function is one procedure with the inputs of the two calls. For example, `generators.mulberry32` takes `{ "seed": 7 }`, makes the generator and calls it one time. `generators.sampler` takes `spec` and `u`.
 - The type of the result of `coveringRows` is a generic mapped type. Its schema comes from the constraint of the type: an array of objects.
 - A parameter `r` of the type `Random` is a constructed input. Its value is the input of `random`, for example `{ "seed": 7 }`.
-- The parameter `value` of `sha256Hex` has the type `string | Uint8Array`. The procedure takes the text only, because a `Uint8Array` has no JSON form (item d40-bytes-codec). The input is `{ "value": "abc" }`.
+- The parameter `value` of `sha256Hex` has the type `string | Uint8Array`. The procedure takes the text only, because a `Uint8Array` has no JSON form. The input is `{ "value": "abc" }`.
 
 ## Constructed inputs
 

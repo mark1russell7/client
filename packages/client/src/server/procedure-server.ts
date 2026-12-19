@@ -920,7 +920,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * The handlers that `register()` added come first (exact or pattern matches). Then the server
    * looks up the procedure of the method.
    *
-   * The expose rule of the face of the request (`request.expose`, AG1-B) comes before both. A path
+   * The expose rule of the face of the request (`request.expose`) comes before both. A path
    * outside it has no handler, also a handler of `register()` and an `alwaysOn` pin. A rule that is
    * not a function admits no path, so a face that sets a wrong value does not open the server.
    *
@@ -1377,11 +1377,11 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         signal,
         // What the face of the call offers: it asks the person, and it shows the progress (CLI-12)
         ...(request.elicit ? { elicit: request.elicit } : {}),
-        // The objects with a state of the owner of the request (d40-handles)
+        // The objects with a state of the owner of the request
         ...(request.handles ? { handles: request.handles } : {}),
         ...(request.progress ? { progress: request.progress } : {}),
         repository,
-        // The rule of the face of the request meets the rule of the server, also for each nested call (AG1-B)
+        // The rule of the face of the request meets the rule of the server, also for each nested call
         // The rule of the principal meets the two rules too
         expose: meetExpose(request.expose !== undefined ? meetExpose(this.expose, request.expose) : this.expose, this.ruleOf(request)),
         strictCalls: this.strictCalls,

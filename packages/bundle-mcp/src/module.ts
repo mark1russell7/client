@@ -79,7 +79,7 @@ export default bundleMcpModule;
  * the list keeps out (deep dive CLI-5, TRN-2). `db` is not one: version 0.4.0 renamed the
  * procedures of `@procedures/sqlite` to `sqlite.*`, and 0.6.0 removed the old names. `dag` is not one: `dag.traverse` runs refs, and a tool list does not need it.
  * `handle` is one: `sqlite.openDatabase` gives a handle, `handle.list` gives the open handles of the
- * session, and `handle.close` closes one. The end of a session closes its handles (d40-handles).
+ * session, and `handle.close` closes one. The end of a session closes its handles.
  * `sink` is one: its five procedures read the OTLP sink on the loopback address, and they change nothing.
  * `pnpm` is one: `pnpm.install`, `pnpm.add` and `pnpm.remove` change the dependencies of a project, and
  * `pnpm.list`, `pnpm.why` and `pnpm.outdated` read them. A host with a lease runs each change under the lease.
@@ -112,7 +112,7 @@ export const mcpNamespaces: readonly string[] = [
  *   change data in bulk, and `sqlite.migrate` and `sqlite.backup` change or copy the database
  *   file (roadmap R44);
  * - `sqlite.clearDatabase` drops each table of a database, and `sqlite.snapshot` replaces the file
- *   at its path. The other generated procedures of `@mark1russell7/sqlite` are tools (d40-handles);
+ *   at its path. The other generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
  *   (roadmap 3.2). The bundle does not import that package, so the MCP server does not have them.
  *   The names stay here: if a host adds the package, they stay out of the tools. They work only on
