@@ -17,7 +17,7 @@ import {
   type AnyProcedure,
   type Method,
 } from "@procedures/client";
-import { findChildren, parseCommandLine, type GlobalFlag, type Globals } from "./args.js";
+import { findChildren, parseCommandLine, type GlobalFlag, type Globals, type ParseProblem } from "./args.js";
 import { askMissing, canAsk, missingFields, processTerminal, terminalAsker, type Asker, type Terminal } from "./ask.js";
 import { failureOf } from "./failure.js";
 import { fieldsOf, resultFieldsOf, type CLIMeta, type CommandLike } from "./fields.js";
@@ -110,6 +110,11 @@ export interface ProcedureCliOptions {
    * `false` turns `@<file>` off: a value that starts with `@` stays text.
    */
   readFile?: ((path: string) => string) | false | undefined;
+  /**
+   * The function that gets the problems of the parse as records, before the program prints their
+   * texts. A program can log them or write them as JSON. The run then ends with exit code 1.
+   */
+  onProblems?: ((problems: readonly ParseProblem[], path: readonly string[]) => void) | undefined;
 }
 
 /** The options of one run. */
@@ -217,6 +222,7 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         }
       }
       if (parsed.errors.length > 0) {
+        options.onProblems?.(parsed.problems, path);
         for (const error of parsed.errors) print.error(error);
         print.info(`Run '${path.length > 0 ? `${command} --help` : `${name} --help`}' for the options.`);
         return 1;

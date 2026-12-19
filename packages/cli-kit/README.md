@@ -89,9 +89,11 @@ The entry `@procedures/cli-kit/module` gives three procedures as data. `import "
 
 | Procedure | Input | Output |
 | --- | --- | --- |
-| `cli.parse` | `argv`, the `commands`, the program `name` and more `globals` | the command `path`, `found`, the `input`, the `globals`, the `extraArguments` and the `errors` |
+| `cli.parse` | `argv`, the `commands`, the program `name` and more `globals` | the command `path`, `found`, the `input`, the `globals`, the `extraArguments`, the `errors` and the `problems` |
 | `cli.help` | the program `name`, the `commands`, a `path` and the program `version`, `description` and `footer` | the `kind` (`program`, `group` or `command`) and the `text` |
 | `cli.argv` | a `command`, an `input`, `readsFiles`, `positional` and `extraArguments` | the `argv` |
+
+Each problem of a parse is also a record: a `code`, the `flag`, the `field` and the `message`. `PARSE_PROBLEM_CODES` gives the codes. The `errors` list holds the messages of the same records, in the same order. A program of `createProcedureCli()` gets the records through its `onProblems` option.
 
 ```ts
 import "@procedures/cli-kit/register";
