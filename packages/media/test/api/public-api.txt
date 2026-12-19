@@ -9,6 +9,7 @@
 type ByteRange: dist/ranges.d.ts#ByteRange
 DEFAULT_MAX_EMBEDDED_BYTES: dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
 type EmbedOptions: dist/transfer.d.ts#EmbedOptions
+type HostMediaStore: dist/media-store.d.ts#HostMediaStore
 MAX_CHUNK_BYTES: dist/types.d.ts#MAX_CHUNK_BYTES
 MAX_READ_BYTES: dist/media-store.d.ts#MAX_READ_BYTES
 MEDIA_STATES: dist/document.d.ts#MEDIA_STATES
@@ -202,6 +203,11 @@ export declare function isMediaType(text: unknown): text is string;
 ### dist/document.d.ts#isMediaUrl
 export declare function isMediaUrl(text: unknown): text is string;
 
+### dist/media-store.d.ts#HostMediaStore
+export interface HostMediaStore extends ManagedMediaStore {
+    open(name: string): Promise<MediaStatusResult | undefined>;
+}
+
 ### dist/media-store.d.ts#MAX_READ_BYTES
 export declare const MAX_READ_BYTES: number;
 
@@ -382,7 +388,7 @@ export interface MediaStoreOptions {
 }
 
 ### dist/store.d.ts#mediaStore
-export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): ManagedMediaStore;
+export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): HostMediaStore;
 
 ### dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
 export declare const DEFAULT_MAX_EMBEDDED_BYTES = 65536;

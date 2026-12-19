@@ -8,6 +8,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | --- | --- |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, and `openDatastore`. |
+| `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./move` | The move from schema documents to a catalog, and back. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
@@ -196,6 +197,54 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
 
+## A column of files
+
+A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
+
+A host gives two things: the row of a cell for a caller, and the store of the media documents. The rights of a file are the rights of its row.
+
+```ts
+import { createRegistry } from "@procedures/client";
+import { createDatastoreModule } from "@procedures/datastore";
+import { createMediaModule } from "@procedures/media";
+
+const registry = createRegistry(
+  createMediaModule({ store: media }),
+  createDatastoreModule({
+    files: {
+      media,
+      // `undefined` for a row that the caller cannot read
+      rowOf: async ({ table, row }, context) => {
+        const found = (await canRead(context, table, row)) ? await store.collection(table).get(row) : undefined;
+        return found && { catalog: store.catalog, row: found };
+      },
+    },
+  }),
+);
+```
+
+An editor uses the entry `./file-cell`. It has no element of a page, so each kit can use it.
+
+```ts
+import { readCellFile, uploadCellFiles, viewOfType, withCellFiles } from "@procedures/datastore/file-cell";
+
+const cell = { store: "garden", table: "tbl-plants0000", row: "p1", column: "col-photos0000" };
+const names = await uploadCellFiles(call, { cell, files: [...event.dataTransfer.files] });
+await saveCell(cell, withCellFiles(value, names)); // the row write of the host
+
+const { type, bytes } = await readCellFile(call, cell, names[0]);
+const { picture, openAs } = viewOfType(type);
+const url = URL.createObjectURL(new Blob([bytes], { type: openAs }));
+```
+
+- The address of a cell has only ids. A rename of a table or a column changes no file.
+- The cell names the document, and the document names its cell. The read checks the two names. Thus the name of a document in a different cell gives no bytes.
+- A copy of a cell to a different row does not copy its files. The field `missing` of the list names them.
+- A refused read has one code, `NOT_FOUND`, for each reason. A caller does not learn that a row or a file is there.
+- `viewOfType` gives `application/octet-stream` for a type that can hold a program, for example HTML or SVG. Use its `openAs`, because a `Blob` has the origin of the page.
+- The removal of a name from a cell keeps the media document in its store.
+- The media store keeps equal files one time, by their SHA-256. A person with the SHA-256 of a stored file can put a document with it, and the store sends no bytes. The list gives no SHA-256, so do not show one.
+
 ## Test an adapter
 
 ```ts
@@ -216,6 +265,8 @@ The suite has one case for each line of the list, one for a change of the catalo
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
+| `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
+| `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
 
@@ -234,6 +285,8 @@ The name of a span of a call to the store is the operation and the id of the tab
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
+
+The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 
 A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
 

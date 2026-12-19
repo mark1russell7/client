@@ -46,6 +46,9 @@ export const REF_TYPE = "ref";
 /** The type of a column that a program calculates. */
 export const FORMULA_TYPE = "formula";
 
+/** The type of a column whose cells hold files. A cell is a list of the names of media documents, and each document has one file. */
+export const FILE_TYPE = "file";
+
 /** The start of the names of the tables of the catalog. These names are reserved. */
 export const CATALOG_PREFIX = "catalog-";
 
@@ -99,7 +102,7 @@ export interface ColumnRecord extends CatalogRecord {
   readonly name: string;
   /** The key of the cells in the store. It does not change. */
   readonly stored: string;
-  /** The type of the cells. Only `REF_TYPE` and `FORMULA_TYPE` have a meaning for the checks. */
+  /** The type of the cells. Only `REF_TYPE` and `FORMULA_TYPE` have a meaning for the checks of a catalog. */
   readonly type: string;
   /** The place of the column in its table. */
   readonly order: number;

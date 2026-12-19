@@ -20,7 +20,9 @@ type BrowserLauncher: dist/cdp.d.ts#BrowserLauncher
 type BrowserSession: dist/session.d.ts#BrowserSession
 type BrowserSessionOptions: dist/session.d.ts#BrowserSessionOptions
 CHROME_PATH_ENV: dist/browser.d.ts#CHROME_PATH_ENV
+CdpConnection: dist/cdp.d.ts#CdpConnection
 CdpError: dist/cdp.d.ts#CdpError
+type CdpListener: dist/cdp.d.ts#CdpListener
 type CdpTransport: dist/cdp.d.ts#CdpTransport
 ChromeBookmarks: dist/bookmarks.d.ts#ChromeBookmarks
 type CommandRunner: dist/run.d.ts#CommandRunner
@@ -184,12 +186,26 @@ export declare function findBrowser(options?: FindBrowserOptions): string | unde
 ### dist/cdp.d.ts#BrowserLauncher
 export type BrowserLauncher = (program: string, args: readonly string[]) => CdpTransport;
 
+### dist/cdp.d.ts#CdpConnection
+export declare class CdpConnection {
+    readonly transport: CdpTransport;
+    constructor(transport: CdpTransport);
+    get closed(): Error | undefined;
+    send(method: string, params?: Record<string, unknown>, sessionId?: string): Promise<Record<string, unknown>>;
+    on(method: string, listener: CdpListener): () => void;
+    onClosed(listener: (reason: Error) => void): () => void;
+    fail(reason: Error): void;
+}
+
 ### dist/cdp.d.ts#CdpError
 export declare class CdpError extends Error {
     readonly method: string;
     readonly code: number;
     constructor(method: string, code: number, message: string);
 }
+
+### dist/cdp.d.ts#CdpListener
+export type CdpListener = (params: Record<string, unknown>, sessionId: string | undefined) => void;
 
 ### dist/cdp.d.ts#CdpTransport
 export interface CdpTransport {

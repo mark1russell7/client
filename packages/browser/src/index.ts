@@ -14,7 +14,7 @@ export {
   type SessionPageOptions,
   type SessionScreenshotOptions,
 } from "./session.js";
-export { CdpError, pipeLauncher, type BrowserLauncher, type CdpTransport } from "./cdp.js";
+export { CdpConnection, CdpError, pipeLauncher, type BrowserLauncher, type CdpListener, type CdpTransport } from "./cdp.js";
 // The bookmarks files of Chrome, Edge and Chromium: the parse (also on the browser entry ./bookmarks) and the search on the disk
 export * from "./bookmarks.js";
 export * from "./profiles.js";
