@@ -166,9 +166,45 @@ const page = log.read({ topic: { types: ["document.*"] }, readable: "all" });
 - **Cursors.** A cursor is an opaque text. A cursor of another log gives `CURSOR_UNKNOWN`.
 - **Consumers.** `ack` keeps the highest cursor of a consumer. `positions` gives the position of each consumer and the count of events after it. With `nested: "savepoint"`, an ack in the transaction of the consumer rolls back with it. Thus delivery is at least once.
 
+## The follow of a live query
+
+The cursor of a live query is a position of the log. The log is in a file, so a cursor stays good after a restart of the host. `followStep` gives one step of a follow.
+
+```ts
+import { changedRows, followStep } from "@procedures/eventlog";
+
+const step = followStep(log, { topic: { types: ["db.document.changed"] }, cursor, readable: ["alpha"] });
+if (step.kind === "reset") {
+  // The log does not know the cursor. Take a new snapshot.
+} else {
+  for (const row of changedRows(step.events, "asks")) {
+    // Read the row again, or remove it when `row.removed` is true.
+  }
+  cursor = step.cursor;
+}
+```
+
+- **Events.** A step gives the events after the cursor and the cursor of the next step. A resume after a restart thus gives only the changes, not a snapshot.
+- **Caught up.** When `caughtUp` is false, read the next step at once. When it is true, wait for the doorbell of the host or for a timer.
+- **Reset.** A cursor of another log, a cursor after the head and a bad text give a reset with the head. The reader then takes a new snapshot.
+- **Scope.** Each step applies the access rule of the reader (`readable`). A reader gets no event of a workspace that it cannot read, also when its topic names that workspace.
+- **Telemetry.** Each step is a span `eventlog.follow` and a point of the histogram `procedures.eventlog.follow.duration`, with the outcome `events`, `reset` or `error`. A failed step also gives a log record of severity ERROR. No signal holds a workspace, a cursor, a subject or data.
+
+## The event type `db.document.changed`
+
+One event tells that a write changed one document of a table. The event has the names of the changed fields. It has no field value.
+
+- `documentChangedEntry` gives the catalog entry for the producers of a host. Its retention is 90 days, because git also holds each change.
+- `documentChangedFact` gives the fact of a write from the document before and after it. A field is changed when its canonical JSON is different. A new or a removed document changes each of its fields.
+- The data has the table, the id, the changed field names, the flag `removed` and the canonical hash of the document after the write. The subject is `<table>/<id>`.
+- The JSON Schema of the data refuses each other field. Thus an append refuses an event that holds a value.
+- The key is the table, the id, the hash and the time. Two writes that give the same document at two times get two events.
+- `changedRows` folds events into one change for each row: the union of the changed fields, the last flag `removed` and the last `sequence`.
+
 ## The limits of this version
 
 - A check gives the first bad field only.
 - `checkEventOfType` does not examine `data` against the JSON Schema of its version. The append of the log does.
-- The log has no follow, no prune and no outbox in this version. A reader reads again after a time.
+- The log has no prune and no outbox in this version. Thus only a cursor of another log or after the head gives a reset.
+- `followStep` reads one page. The doorbell, the stream and the procedures of the follow are in the host.
 - The number `-0` in `data` becomes `0` in the JSON text. The hash of the two values is equal.
