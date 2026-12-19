@@ -60,6 +60,15 @@ describe("documentChangedData", () => {
   });
 });
 
+describe("documentChangedFact", () => {
+  it("puts the trace context of the write in the event, and no empty field without it", () => {
+    const write = { table: "asks", id: "a1", after: { status: "open" } };
+    const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+    expect(valueOf(buildEvent(ENTRY, documentChangedFact(write, { ...OPTIONS, traceparent }))).traceparent).toBe(traceparent);
+    expect(Object.keys(documentChangedFact(write, OPTIONS))).not.toContain("traceparent");
+  });
+});
+
 describe("documentChangedEntry", () => {
   it("is a valid catalog entry with no values", () => {
     expect(valueOf(decodeCatalogEntry(ENTRY))).toEqual(ENTRY);
@@ -108,6 +117,27 @@ describe("changedRows", () => {
       { table: "asks", id: "a2", fields: ["status"], removed: true, workspace: "alpha", sequence: "0000000000000005" },
     ]);
     expect(changedRows(events, "notes").map((row) => row.id)).toEqual(["a1"]);
+  });
+
+  it.each<[string, unknown]>([
+    ["no record", "asks/a1"],
+    ["a table that is not a text", { table: 1 }],
+    ["an id that is not a text", { id: 1 }],
+    ["a removed flag that is not a boolean", { removed: "no" }],
+    ["a hash that is not a text", { hash: null }],
+    ["fields that are not a list", { fields: "status" }],
+    ["a field name that is not a text", { fields: ["status", 1] }],
+  ])("ignores an event whose data has %s", (_name, bad) => {
+    const good = event({ table: "asks", id: "a1", after: { status: "open" } }, 1);
+    const data = typeof bad === "string" ? bad : { ...(good.data as object), ...(bad as object) };
+    expect(changedRows([{ ...good, data } as EventEnvelope])).toEqual([]);
+  });
+
+  it("keeps the last known sequence of a row when a later event has none", () => {
+    const first = event({ table: "asks", id: "a1", after: { status: "open" } }, 1);
+    const { sequence: _sequence, ...later } = event({ table: "asks", id: "a1", before: { status: "open" }, after: { status: "done" } }, 2);
+    expect(changedRows([first, later]).map((row) => row.sequence)).toEqual(["0000000000000001"]);
+    expect(changedRows([later]).map((row) => row.sequence)).toEqual([""]);
   });
 
   it("ignores an event of another type", () => {

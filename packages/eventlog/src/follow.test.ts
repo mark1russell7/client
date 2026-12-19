@@ -210,4 +210,23 @@ describe("the telemetry of followStep", () => {
     expect(records).toHaveLength(1);
     expect(records[0]?.spanContext?.traceId).toBe(span?.spanContext().traceId);
   });
+
+  it("gives the type of a thrown value that is not an error, and no text of it", async () => {
+    const capture = startSdk();
+    const { log, db } = start(":memory:");
+    stops.push(() => db.close());
+    const broken: Log = {
+      ...log,
+      read: () => {
+        throw "a private text";
+      },
+    };
+    expect(() => followStep(broken, { topic: TYPES, cursor: log.head(), readable: "all" })).toThrow("a private text");
+
+    const [span] = (await capture.spans()).filter((one) => one.name === FOLLOW_SPAN);
+    expect(span?.attributes).toEqual({ [EVENTLOG_ATTRIBUTES.outcome]: "error", [EVENTLOG_ATTRIBUTES.errorType]: "string" });
+    const records = (await capture.logRecords()).filter((record) => record.eventName === FOLLOW_FAILURE_EVENT);
+    expect(records.map((record) => record.attributes)).toEqual([{ [EVENTLOG_ATTRIBUTES.errorType]: "string" }]);
+    expect(JSON.stringify([span?.attributes, span?.status, records[0]?.body, records[0]?.attributes])).not.toContain("private");
+  });
 });
