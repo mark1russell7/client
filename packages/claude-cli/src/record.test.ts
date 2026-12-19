@@ -58,6 +58,19 @@ describe("runRecord", () => {
     });
   });
 
+  it("keeps a refusal with no tool name and no id, from the line and from the result", () => {
+    const lines = [
+      { type: "system", subtype: "permission_denied", message: "A deny rule matched" },
+      { type: "result", subtype: "success", permission_denials: [{ tool_input: { command: "ls" } }] },
+    ];
+    const record = runRecord(normalizeText(lines.map((line) => JSON.stringify(line)).join("\n")), { exitCode: 0 });
+    // With no id, the two sides do not join: each one stays
+    expect(record.refusals).toEqual([
+      { toolName: "tool", reason: "A deny rule matched" },
+      { toolName: "tool", input: { command: "ls" } },
+    ]);
+  });
+
   it("keeps the last log lines and the errors of the stream", () => {
     const recorder = createRunRecorder();
     for (let index = 0; index < RUN_RECORD_LOG_LINES + 5; index += 1) recorder.add({ type: "log", text: `line ${index}` });

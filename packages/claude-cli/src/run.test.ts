@@ -4,7 +4,7 @@
  */
 
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -90,6 +90,35 @@ describe("runClaude with a fake streamer", () => {
     const fake = fakeStreamer();
     await expect(collect(runClaude({ prompt: PROMPT, executable: "/opt/claude", streamer: fake.streamer, ...options }))).rejects.toThrow(error);
     expect(fake.calls).toHaveLength(0);
+  });
+
+  it("drops a blank line of stderr, and gives a record when the lines end with no exit item", async () => {
+    const streamer: CommandStreamer = async function* () {
+      yield { type: "stderr", line: "   " };
+    };
+    const { record, events } = await runClaudeToEnd({ prompt: PROMPT, executable: "/opt/claude", streamer });
+    expect(events).toEqual([]);
+    expect(record).toMatchObject({ exitCode: 1, finished: false, isError: true, logs: [] });
+  });
+
+  it("refuses a host with no claude program", () => {
+    for (const [name, text] of Object.entries({ CLAUDE_BIN: "", PATH: "", Path: "", HOME: "/no-such-home", USERPROFILE: "/no-such-home" })) vi.stubEnv(name, text);
+    try {
+      expect(() => claudeRunCommand({})).toThrow(/was not found.*CLAUDE_BIN/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("refuses a batch file on Windows, because it does not start without a shell", () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    try {
+      expect(() => claudeRunCommand({ executable: "D:\\tools\\claude.CMD" })).toThrow(/batch file/);
+      expect(claudeRunCommand({ executable: "D:\\tools\\claude.exe" }).command).toBe("D:\\tools\\claude.exe");
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+    }
   });
 
   it("puts the arguments of the program before the flags", () => {

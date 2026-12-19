@@ -76,6 +76,7 @@ describe("buildClaudeArgs", () => {
     ["an output format out of print mode", { print: false, outputFormat: "json" }, /only in print mode/],
     ["an empty model", { model: "" }, /not empty/],
     ["a list value that starts with -", { allowedTools: ["--dangerously-skip-permissions"] }, /starts with "-"/],
+    ["an empty list value", { addDirs: [""] }, /not empty/],
     ["a bad name of an environment variable", { env: { "A=B": "x" } }, /environment variable/],
   ])("refuses %s", (_name, options, error) => {
     expect(() => buildClaudeArgs(options)).toThrow(error);
