@@ -64,3 +64,21 @@ export {
   type RefusedCode,
   type Topic,
 } from "./log.js";
+export {
+  DOCUMENT_CHANGED,
+  DOCUMENT_CHANGED_KEY,
+  DOCUMENT_CHANGED_RETENTION,
+  DOCUMENT_CHANGED_SCHEMA,
+  DOCUMENT_CHANGED_VERSION,
+  changedRows,
+  documentChangedData,
+  documentChangedEntry,
+  documentChangedFact,
+  type ChangedRow,
+  type DocumentChangedData,
+  type DocumentChangedEntryOptions,
+  type DocumentFactOptions,
+  type DocumentWrite,
+} from "./documents.js";
+export { followStep, type FollowRequest, type FollowStep } from "./follow.js";
+export { EVENTLOG_ATTRIBUTES, EVENTLOG_SCOPE, FOLLOW_DURATION, FOLLOW_FAILURE_EVENT, FOLLOW_SPAN } from "./telemetry.js";
