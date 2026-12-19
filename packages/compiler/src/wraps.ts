@@ -17,6 +17,7 @@ export {
   typesOf,
   unwrappedProblems,
   UNWRAPPED_FILE,
+  wrapEntriesOf,
   WRAPS_GENERATE_COMMAND,
 } from "./exports/wraps.js";
 export type {
@@ -26,6 +27,7 @@ export type {
   KindDecision,
   UnwrappedEntry,
   UnwrappedList,
+  WrapEntry,
   WrapFile,
   WrapsMessageOptions,
 } from "./exports/wraps.js";

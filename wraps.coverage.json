@@ -66,5 +66,89 @@
   "@mark1russell7/text": {
     "procedures": 10,
     "functions": 10
+  },
+  "@mark1russell7/text/bm25": {
+    "procedures": 2,
+    "functions": 2
+  },
+  "@mark1russell7/text/chain": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/class-names": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/english": {
+    "procedures": 3,
+    "functions": 4
+  },
+  "@mark1russell7/text/english-search": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/html": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/length": {
+    "procedures": 3,
+    "functions": 3
+  },
+  "@mark1russell7/text/lines": {
+    "procedures": 0,
+    "functions": 1
+  },
+  "@mark1russell7/text/links": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/order": {
+    "procedures": 2,
+    "functions": 2
+  },
+  "@mark1russell7/text/parts": {
+    "procedures": 2,
+    "functions": 2
+  },
+  "@mark1russell7/text/passage": {
+    "procedures": 3,
+    "functions": 3
+  },
+  "@mark1russell7/text/plain-text": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/print": {
+    "procedures": 0,
+    "functions": 1
+  },
+  "@mark1russell7/text/redact": {
+    "procedures": 2,
+    "functions": 5
+  },
+  "@mark1russell7/text/references": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/search": {
+    "procedures": 7,
+    "functions": 9
+  },
+  "@mark1russell7/text/shell": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/space": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/text/typo": {
+    "procedures": 3,
+    "functions": 3
+  },
+  "@mark1russell7/text/vector": {
+    "procedures": 0,
+    "functions": 6
   }
 }

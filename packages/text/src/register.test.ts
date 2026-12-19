@@ -7,6 +7,8 @@ const PATHS = [
   ["text", "load"],
   ["text", "escapeHtml"],
   ["text", "wordSearch"],
+  ["text", "bm25", "bm25Rank"],
+  ["text", "classNames", "classNames"],
 ];
 
 describe("registration", () => {

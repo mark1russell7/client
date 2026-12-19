@@ -378,6 +378,19 @@ The wraps gate fails when a public function of a package has no procedure and no
 { "home": "@scope/stats", "namespace": ["stats"], "manifest": "src/manifest.ts" }
 ```
 
+One package can wrap many entries of its home. The list `entries` gives the namespace and the manifest file of each one more entry:
+
+```json
+{
+  "home": "@scope/stats",
+  "namespace": ["stats"],
+  "manifest": "src/manifest.ts",
+  "entries": [{ "entry": "./fits", "namespace": ["stats", "fits"], "manifest": "src/manifests/fits.ts" }]
+}
+```
+
+An entry can have its own `overlay`. Its `effects` and `fsRoot` have the values of the file as their defaults. In `wraps.unwrapped.json`, the key of an entry is the home and the entry, for example `@scope/stats/fits`.
+
 The home is the package itself, or a package in `node_modules`. The bin `procedures-wraps` writes the manifest and checks it:
 
 ```sh
