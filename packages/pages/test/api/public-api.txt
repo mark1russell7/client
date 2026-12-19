@@ -93,6 +93,7 @@ cutRows: dist/draw.d.ts#cutRows
 drawBlock: dist/draw.d.ts#drawBlock
 drawLimits: dist/limits.d.ts#drawLimits
 hasHiddenArguments: dist/page-actions.d.ts#hasHiddenArguments
+pageMediaHolder: dist/pages.d.ts#pageMediaHolder
 pageRights: dist/page-rights.d.ts#pageRights
 pagesModule: dist/module.d.ts#pagesModule
 procedureSource: dist/page-sources.d.ts#procedureSource
@@ -484,6 +485,9 @@ export interface WithheldPart {
     readonly action?: string;
     readonly words: string;
 }
+
+### dist/pages.d.ts#pageMediaHolder
+export declare function pageMediaHolder(pages: PagesStoreOptions, shapes?: HostFacts["shapes"]): MediaHolder;
 
 ### dist/telemetry.d.ts#PAGES_ATTRIBUTES
 export declare const PAGES_ATTRIBUTES: {

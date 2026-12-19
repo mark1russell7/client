@@ -41,6 +41,7 @@ import { SHAPES } from "@mark1russell7/splay/shapes";
 import { keyToPath, resolveIn, type ProcedureContext } from "@procedures/client";
 import { subjectOf as accessSubjectOf, type AccessSubject } from "@procedures/access";
 import type { WorkspaceModel } from "@procedures/access/workspaces";
+import { findMediaRefs, type MediaHolder } from "@procedures/media";
 import { cutRows, drawBlock, readBinding, rowCount, type DrawHost } from "./draw.js";
 import { PROCEDURE_SOURCE } from "./expose.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
@@ -217,9 +218,13 @@ interface OpenPage {
 
 /** This function gives the page with the rights of the caller, or `undefined` when the caller gets no page. */
 async function openPage(host: PagesHost, id: string, ctx: ProcedureContext): Promise<OpenPage | undefined> {
-  if (host.pages === undefined) return undefined;
-  const options = { ...host.pages, store: guardedStore(host.pages.store, storeBudget(host.pages.storeBudgetMs)) };
-  const shapes = shapesOf(host);
+  return openStored(host.pages, shapesOf(host), id, ctx);
+}
+
+/** This function gives the page of the store with the rights of the caller, or `undefined` when the caller gets no page. */
+async function openStored(pages: PagesStoreOptions | undefined, shapes: Pick<HostFacts, "shapes">, id: string, ctx: ProcedureContext): Promise<OpenPage | undefined> {
+  if (pages === undefined) return undefined;
+  const options = { ...pages, store: guardedStore(pages.store, storeBudget(pages.storeBudgetMs)) };
   const page = await storedPage(options.store, id, shapes);
   if (page === undefined) return undefined;
   const model = typeof options.workspaces === "function" ? await options.workspaces() : options.workspaces;
@@ -338,7 +343,32 @@ async function nextPage(host: PagesHost, open: OpenPage, changes: readonly PageC
   if (next.tag === "err") return err(refused("INVALID", next.error));
   const procedures = await procedureFacts(open.options, next.value.value, ctx);
   const checked = checkWrite(next.value, { catalog: host.draw.catalog, procedures, ...shapesOf(host) });
-  return checked.tag === "err" ? err(refused("INVALID", checked.error)) : checked;
+  if (checked.tag === "err") return err(refused("INVALID", checked.error));
+  const files = fileProblems(checked.value.value);
+  return files.length > 0 ? err(refused("INVALID", files)) : checked;
+}
+
+/** This function gives the problems of the file references in the blocks of a page, with the check of the media core. */
+function fileProblems(value: PageValue): PageProblem[] {
+  const found = findMediaRefs(filePart(value));
+  return found.tag === "ok" ? [] : found.error.map(({ at, message }) => ({ pointer: at, words: message }));
+}
+
+/** The part of a page that holds its file references: the blocks. A reader of the page reads each block. */
+const filePart = (value: PageValue): { readonly blocks: PageValue["blocks"] } => ({ blocks: value.blocks });
+
+/**
+ * This function gives the holder of the pages for `media.ref.read`. A reader of a page reads the files that its blocks
+ * reference, at the head version. The path of a file starts with `/blocks`, for example `/blocks/hero/props/image`. A
+ * caller that cannot read the workspace of the page gets no file. Give it the same settings as `createPagesModule`.
+ */
+export function pageMediaHolder(pages: PagesStoreOptions, shapes?: HostFacts["shapes"]): MediaHolder {
+  storeBudget(pages.storeBudgetMs);
+  const facts: Pick<HostFacts, "shapes"> = shapes === undefined ? {} : { shapes };
+  return async (id, ctx) => {
+    const open = await openStored(pages, facts, id, ctx);
+    return open === undefined ? undefined : filePart(open.page.value);
+  };
 }
 
 /**

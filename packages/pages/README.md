@@ -114,6 +114,22 @@ A source with `cached: true` uses the cache of the host. The key holds the class
 - No procedure makes or removes a page, and no change sets its workspace.
 - A change that writes the marker of the hidden arguments gives `INVALID`. Thus a reader with hidden arguments cannot save them over the real ones.
 
+### The files of a page
+
+A block holds a stored file as a reference value of `@procedures/media` in its props or its rows: `{ "$file": "<SHA-256>" }`.
+
+- `pages.change` examines each reference of the blocks with `findMediaRefs`. A bad reference gives `INVALID`, with the JSON Pointer of the bad field.
+- `pageMediaHolder(pages)` gives the holder of the pages for the option `holders` of `createMediaModule`. Give it the same field `pages` as `createPagesModule`.
+- A reader of a page reads the files that its blocks reference, at the head version. The path of a file starts with `/blocks`.
+- A caller that cannot read the workspace of the page gets `NOT_FOUND`, the same answer as for an absent page.
+
+```ts
+createRegistry(
+  createPagesModule({ catalog: records, pages }),
+  createMediaModule({ store: media, holders: { page: pageMediaHolder(pages) } }),
+);
+```
+
 ### The errors of the store
 
 Each call of the store has a time budget: the field `storeBudgetMs` of `pages`, with a default of 5000 milliseconds. A failed call gives the caller one of two errors:
