@@ -43,7 +43,7 @@ import {
   isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
-  type ManagedMediaStore,
+  type HostMediaStore,
   type MediaChunkResult,
   type MediaDropResult,
   type MediaFileStatus,
@@ -155,7 +155,7 @@ function byStart(a: ByteRange, b: ByteRange): number {
  * This function makes the media store over a blob store. A test gives a blob store over a temporary folder
  * (`blobStore(folderBytes(folder))`) or over the memory (`blobStore(memoryBytes())`).
  */
-export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): ManagedMediaStore {
+export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): HostMediaStore {
   const chunkBytes = options.chunkBytes ?? DEFAULT_CHUNK_BYTES;
   if (!Number.isSafeInteger(chunkBytes) || chunkBytes < 1) throw new RangeError(`mediaStore: chunkBytes is a safe integer of 1 or more, not ${String(chunkBytes)}`);
   const clock = options.clock ?? wallClock();
@@ -329,6 +329,36 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): M
     if (!isMediaName(name)) throw new RangeError(`The name ${JSON.stringify(name)} is not a name of a document: 1 to 200 characters of A-Z a-z 0-9 . _ + -`);
   };
 
+  /** This function gives a document with the state of each file in the store. The caller did the check of the access. */
+  const statusOf = async (name: string, stored: StoredDocument): Promise<MediaStatusResult> => {
+    let document = checkedDocument(stored.value);
+    const files: MediaFileStatus[] = [];
+    const missing: string[] = [];
+    for (const id of mediaIds(document)) {
+      const entry: MediaEntry = document.$media[id]!;
+      let ranges: ByteRange[] = [];
+      if (isStored(entry)) {
+        const file = await readFile(id);
+        if (file !== undefined) {
+          ranges = file.size === 0 ? [] : [{ start: 0, end: file.size }];
+          // A record of the file makes it complete, also with 0 bytes: withReceived gives pending for a count of 0.
+          const { path, type, size, sha256 } = entry;
+          document = { $media: { ...document.$media, [id]: { path, type, size, sha256, state: "complete" } }, $data: document.$data };
+        } else {
+          const upload = await readUpload(poolOf(id, stored.owner));
+          ranges = upload === undefined ? [] : normalizeRanges(upload.parts);
+          // All bytes with no record of the file: the check of the hash did not end. The next chunk starts it again.
+          if (rangeBytes(ranges) >= entry.size) ranges = [];
+          missing.push(id);
+          document = withReceived(document, id, rangeBytes(ranges));
+        }
+      }
+      const now = document.$media[id]!;
+      files.push({ id, path: now.path, type: now.type, size: now.size, state: now.state, received: isStored(now) ? rangeBytes(ranges) : 0, ranges });
+    }
+    return { name, document, files, missing };
+  };
+
   return {
     async putDocument(name, value, token) {
       requireName(name);
@@ -477,32 +507,13 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): M
       const stored = await readDocument(name);
       // A missing document and a wrong token give the same error, so the answer does not tell if the name exists.
       if (!ownedBy(stored, token)) throw notOwner(name);
-      let document = checkedDocument(stored.value);
-      const files: MediaFileStatus[] = [];
-      const missing: string[] = [];
-      for (const id of mediaIds(document)) {
-        const entry: MediaEntry = document.$media[id]!;
-        let ranges: ByteRange[] = [];
-        if (isStored(entry)) {
-          const file = await readFile(id);
-          if (file !== undefined) {
-            ranges = file.size === 0 ? [] : [{ start: 0, end: file.size }];
-            // A record of the file makes it complete, also with 0 bytes: withReceived gives pending for a count of 0.
-            const { path, type, size, sha256 } = entry;
-            document = { $media: { ...document.$media, [id]: { path, type, size, sha256, state: "complete" } }, $data: document.$data };
-          } else {
-            const upload = await readUpload(poolOf(id, stored.owner));
-            ranges = upload === undefined ? [] : normalizeRanges(upload.parts);
-            // All bytes with no record of the file: the check of the hash did not end. The next chunk starts it again.
-            if (rangeBytes(ranges) >= entry.size) ranges = [];
-            missing.push(id);
-            document = withReceived(document, id, rangeBytes(ranges));
-          }
-        }
-        const now = document.$media[id]!;
-        files.push({ id, path: now.path, type: now.type, size: now.size, state: now.state, received: isStored(now) ? rangeBytes(ranges) : 0, ranges });
-      }
-      return { name, document, files, missing } satisfies MediaStatusResult;
+      return statusOf(name, stored);
+    },
+
+    async open(name) {
+      requireName(name);
+      const stored = await readDocument(name);
+      return stored === undefined ? undefined : statusOf(name, stored);
     },
 
     async read(id, offset = 0, length) {

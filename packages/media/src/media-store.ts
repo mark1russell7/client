@@ -172,6 +172,16 @@ export interface ManagedMediaStore extends ReadableMediaStore {
   sweep(olderThanMs: number): Promise<MediaSweepResult>;
 }
 
+/**
+ * A media store that gives a document to its host with no owner token. The store of the entry `./store` is one.
+ *
+ * A host uses `open` only after its own access check. No procedure of this package uses it.
+ */
+export interface HostMediaStore extends ManagedMediaStore {
+  /** This method gives the answer of `status` with no owner token, or `undefined` when the store has no document of the name. */
+  open(name: string): Promise<MediaStatusResult | undefined>;
+}
+
 /** The kinds of the faults of a media store. */
 export type MediaStoreErrorCode =
   /**

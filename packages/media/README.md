@@ -68,6 +68,7 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - A chunk has 1 byte to 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so send chunks of 512 KiB or fewer.
 - `media.read` gives the bytes of a complete file. Without `length`, it gives the bytes to the end, at most 4 MiB.
 - The method `read` of a `MediaStore` is optional. A store without it gets no `media.read`. The store of `./store` has it.
+- The store of `./store` is a `HostMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
 - Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
 
