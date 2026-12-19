@@ -301,3 +301,126 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
       }),
   };
 }
+
+/** The name of the counter of the messages of the live queries, by kind and side. */
+export const DATASTORE_LIVE_MESSAGES = "procedures.datastore.live.messages";
+
+/** The name of the counter of the stale rows and outs of a live query. A reader did not apply them, because it knew a later version. */
+export const DATASTORE_LIVE_STALE = "procedures.datastore.live.stale";
+
+/** The name of the counter of the new sessions that a reader of a live query opens, by reason. */
+export const DATASTORE_LIVE_REOPENS = "procedures.datastore.live.reopens";
+
+/** The event name of the log record of a new session of a reader. */
+export const DATASTORE_LIVE_REOPEN_EVENT = "procedures.datastore.live.reopen";
+
+/** The names of the attributes of the live queries. */
+export const DATASTORE_LIVE_ATTRIBUTES = {
+  /** The kind of a message, for example `changes`. */
+  type: "procedures.datastore.live.type",
+  /** The side of a count: `server` or `client`. */
+  side: "procedures.datastore.live.side",
+  /** The strategy of a reader, for example `long-poll`. */
+  strategy: "procedures.datastore.live.strategy",
+  /** The reason of a new session: `error`, `end` or `behind`. */
+  reason: "procedures.datastore.live.reason",
+  /** The position of a message. Only the span has it. */
+  position: "procedures.datastore.live.position",
+  /** The count of the messages of a session. Only the span has it. */
+  messages: "procedures.datastore.live.message.count",
+} as const;
+
+/** The side of a count of the live queries. */
+export type LiveSide = "server" | "client";
+
+/** The reason that a reader opens a new session: an error of the transport, the end of a stream, or a gap of changes. */
+export type LiveReopenReason = "error" | "end" | "behind";
+
+/** One message for the telemetry: its kind, its position and the count of its rows and outs. */
+interface LiveMessageFacts {
+  readonly type: string;
+  readonly position?: number | undefined;
+  readonly rows?: readonly unknown[] | undefined;
+  readonly out?: readonly unknown[] | undefined;
+}
+
+/** This function counts one message of a live query. */
+export function countLiveMessage(side: LiveSide, type: string): void {
+  instrument(DATASTORE_LIVE_MESSAGES, (meter) => meter.createCounter(DATASTORE_LIVE_MESSAGES, { unit: "{message}", description: "The messages of the live queries, by kind and side." })).add(1, {
+    [DATASTORE_LIVE_ATTRIBUTES.type]: type,
+    [DATASTORE_LIVE_ATTRIBUTES.side]: side,
+  });
+}
+
+/** This function counts the rows and outs of a live query that a reader did not apply. */
+export function countLiveStale(count: number, strategy: string): void {
+  if (count === 0) return;
+  instrument(DATASTORE_LIVE_STALE, (meter) => meter.createCounter(DATASTORE_LIVE_STALE, { unit: "{row}", description: "The rows and outs of a live query that a reader did not apply, because it knew a later version." })).add(count, {
+    [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy,
+  });
+}
+
+/** This function counts a new session of a reader, and gives its log record. The record has the class of the error, not its text. */
+export function liveReopened(strategy: string, reason: LiveReopenReason, error?: unknown): void {
+  const attributes: Attributes = { [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy, [DATASTORE_LIVE_ATTRIBUTES.reason]: reason };
+  instrument(DATASTORE_LIVE_REOPENS, (meter) => meter.createCounter(DATASTORE_LIVE_REOPENS, { unit: "{session}", description: "The new sessions that a reader of a live query opens, by reason." })).add(1, attributes);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_LIVE_REOPEN_EVENT,
+    severityNumber: reason === "error" ? SeverityNumber.WARN : SeverityNumber.INFO,
+    severityText: reason === "error" ? "WARN" : "INFO",
+    body: `A reader of a live query opens a new session: ${reason}`,
+    attributes: error === undefined ? attributes : { ...attributes, [DATASTORE_ATTRIBUTES.errorType]: errorTypeOf(error) },
+    context: context.active(),
+  });
+}
+
+/**
+ * This function observes one stream session of a live query. The session is one span `datastore.live.session` of kind
+ * INTERNAL, with the name of the procedure. Each message with rows is a child span `datastore.live.send`, and each message
+ * is one point of `procedures.datastore.live.messages`. An error of the session goes to the caller.
+ */
+export async function* observedLiveSession<M extends LiveMessageFacts>(method: string, messages: AsyncIterable<M>): AsyncGenerator<M> {
+  const tracer = trace.getTracer(DATASTORE_SCOPE);
+  const session = tracer.startSpan("datastore.live.session", { kind: SpanKind.INTERNAL, attributes: { [DATASTORE_ATTRIBUTES.method]: method } });
+  const parent = trace.setSpan(context.active(), session);
+  let count = 0;
+  try {
+    for await (const message of messages) {
+      count++;
+      countLiveMessage("server", message.type);
+      if (message.rows !== undefined) {
+        const rows = message.rows.length + (message.out?.length ?? 0);
+        tracer
+          .startSpan(
+            "datastore.live.send",
+            {
+              kind: SpanKind.INTERNAL,
+              attributes: { [DATASTORE_LIVE_ATTRIBUTES.type]: message.type, [DATASTORE_ATTRIBUTES.rows]: rows, ...(message.position === undefined ? {} : { [DATASTORE_LIVE_ATTRIBUTES.position]: message.position }) },
+            },
+            parent,
+          )
+          .end();
+      }
+      yield message;
+    }
+  } catch (error) {
+    const type = errorTypeOf(error);
+    session.setAttributes({ [DATASTORE_ATTRIBUTES.errorType]: type });
+    session.addEvent("exception", { "exception.type": type });
+    session.setStatus({ code: SpanStatusCode.ERROR, message: type });
+    context.with(parent, () =>
+      logs.getLogger(DATASTORE_SCOPE).emit({
+        eventName: DATASTORE_FAILURE_EVENT,
+        severityNumber: SeverityNumber.ERROR,
+        severityText: "ERROR",
+        body: `The live session ${method} failed: ${type}`,
+        attributes: { [DATASTORE_ATTRIBUTES.method]: method, [DATASTORE_ATTRIBUTES.errorType]: type },
+        context: context.active(),
+      }),
+    );
+    throw error;
+  } finally {
+    session.setAttribute(DATASTORE_LIVE_ATTRIBUTES.messages, count);
+    session.end();
+  }
+}
