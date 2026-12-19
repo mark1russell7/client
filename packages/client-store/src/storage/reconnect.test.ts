@@ -134,7 +134,13 @@ describe("HybridStorage sends its queue when the remote comes back", () => {
     await vi.waitFor(() => expect(count(remote.calls, "set")).toBe(3));
     await vi.waitFor(() => expect(hybrid.getStatus()).toMatchObject({ connected: false, pendingChanges: 1, syncing: false }));
     expect(clock.pending).toBe(1);
-    // The backoff grows from the two failures before: 40 × 4, not the interval 40
+    // A second read that succeeds does not send again: one early send for each backoff period
+    await hybrid.syncFromRemote();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(count(remote.calls, "set")).toBe(3);
+    expect(clock.pending).toBe(1);
+    // The backoff grows from the two failures before: 40 × 4, not the interval 40.
+    // The second read did not cancel it.
     await clock.advance(159);
     expect(count(remote.calls, "set")).toBe(3);
     await clock.advance(1);

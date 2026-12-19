@@ -543,6 +543,8 @@ class SyncTimer {
   /** True when `start()` came during a run: the timer waits again after the run */
   private again = false;
   private failures = 0;
+  /** True after an early run of `runNow()`, until the timer fires or a run succeeds */
+  private early = false;
 
   constructor(options: TimerOptions) {
     this.options = options;
@@ -569,12 +571,14 @@ class SyncTimer {
   /**
    * This method starts the work of a waiting timer at once, before the end of its delay. A timer
    * that does not wait, or whose work is on its way, does nothing. A failed run keeps the backoff:
-   * the next delay grows from the failures before it.
+   * the next delay grows from the failures before it. The timer makes one early run for each
+   * backoff period. A second call before the timer fires does nothing.
    */
   runNow(): void {
-    if (!this.active || this.running) return;
+    if (!this.active || this.running || this.early) return;
     this.cancel?.();
     this.cancel = undefined;
+    this.early = true;
     void this.run();
   }
 
@@ -582,6 +586,7 @@ class SyncTimer {
   stop(): void {
     this.active = false;
     this.again = false;
+    this.early = false;
     this.cancel?.();
     this.cancel = undefined;
   }
@@ -605,6 +610,7 @@ class SyncTimer {
   private arm(): void {
     const cancel = this.options.clock.after(this.delay(), () => {
       this.cancel = undefined;
+      this.early = false;
       void this.run();
     });
     // The timer must not keep the process alive (deep dive DATA-9)
@@ -619,6 +625,7 @@ class SyncTimer {
     try {
       await this.options.work();
       this.failures = 0;
+      this.early = false;
     } catch {
       // The work reports its error in the status of the storage
       failed = true;
