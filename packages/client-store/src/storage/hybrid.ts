@@ -27,6 +27,8 @@
  *   knows the version of each local item that it wrote or read.
  * - The timers run on the clock of the options. After a failed push, pull or send of the queue,
  *   the next delay grows with `backoffDelay` of `@mark1russell7/service/backoff` (roadmap CLI-13).
+ * - In `write-through` mode, a remote read that succeeds after a failure sends the queue at once.
+ *   The read is a get, a pull or a delta of the feed. The queue does not wait for the drain timer.
  * - `getStatus()` and `onStatus()` give the state of the sync and its errors. Before, the errors
  *   went to the console.
  * - `query()` runs a selector on the local copy, or on the remote in `remote-only` mode.
@@ -562,6 +564,18 @@ class SyncTimer {
     this.active = true;
     this.failures = 0;
     this.arm();
+  }
+
+  /**
+   * This method starts the work of a waiting timer at once, before the end of its delay. A timer
+   * that does not wait, or whose work is on its way, does nothing. A failed run keeps the backoff:
+   * the next delay grows from the failures before it.
+   */
+  runNow(): void {
+    if (!this.active || this.running) return;
+    this.cancel?.();
+    this.cancel = undefined;
+    void this.run();
   }
 
   /** This method stops the timer. A run that is on its way ends, and no next run starts. */
@@ -2010,7 +2024,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       const version = this.writeKey(id);
       try {
         const remote = await this.remote.get(id);
-        this.isOnline = true;
+        this.remoteReached();
         if (this.writeKey(id) === version && !this.hasPendingOp(id) && !this.waitsForRemote(id)) {
           if (remote !== undefined) await this.localSet(id, remote, this.syncOrigin);
           this.noteBase(id, remote);
@@ -2380,7 +2394,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       if (pullsRemote(this.mode)) {
         try {
           item = await this.remote.get(id);
-          this.isOnline = true;
+          this.remoteReached();
         } catch {
           // The deferred value is the newest value that the storage knows
           this.isOnline = false;
@@ -2885,7 +2899,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       await this.persistAll().catch(() => undefined);
     }
     this.stats.syncCount++;
-    this.isOnline = true;
+    this.remoteReached();
     if (conflicts.length > 0) throw new ConflictError(conflicts);
     if (changes.version !== undefined) this.cursor = changes.version;
     this.lastSync = Date.now();
@@ -3817,6 +3831,17 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private scheduleDrain(): void {
     if (this.closed || this.mode !== "write-through") return;
     this.drainTimer.start();
+  }
+
+  /**
+   * This method records a read of the remote that succeeded: a get, a pull or a delta of the
+   * feed. When the remote was down before it, a queue that waits for the drain timer goes at once.
+   * Before, the queue waited for the timer, up to the longest backoff.
+   */
+  private remoteReached(): void {
+    if (this.isOnline) return;
+    this.isOnline = true;
+    if (!this.closed && this.offlineOps.length > 0) this.drainTimer.runNow();
   }
 
   /**
