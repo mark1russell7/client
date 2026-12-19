@@ -227,12 +227,13 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
       span.status = "ok";
     }
     open.delete(invocationId);
+    // A call of the host has a context in `served`: its span of the API has the kind SERVER
+    const from = served.get(invocationId);
     const apiSpan = apiOpen.get(invocationId);
     if (apiSpan !== undefined) {
       apiOpen.delete(invocationId);
-      endApiSpan(apiSpan, error);
+      endApiSpan(apiSpan, error, from === undefined ? SpanKind.INTERNAL : SpanKind.SERVER);
     }
-    const from = served.get(invocationId);
     if (from !== undefined) {
       served.delete(invocationId);
       recordServedCall(span.key, span.durationMs, error, from);
