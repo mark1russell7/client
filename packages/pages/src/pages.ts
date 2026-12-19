@@ -97,10 +97,9 @@ export interface PageRefusal {
 }
 
 /**
- * A part of a page that the caller does not get, with the reason: a binding by its key, an action by its id, a text by
- * its pointer, or a text of a proposal by its number. A withheld action that is in the page has hidden arguments
- * (`HIDDEN_ARGUMENTS`). A hidden text has a marker in its place (`HIDDEN_TEXT` or `HIDDEN_VALUE`). The words name no
- * workspace.
+ * A part of a page that the caller does not get, with the reason. The part is a binding, an action, a text of the page
+ * or a text of a proposal. A withheld action that is in the page has hidden arguments (`HIDDEN_ARGUMENTS`). A hidden
+ * text has a marker in its place (`HIDDEN_TEXT` or `HIDDEN_VALUE`). The words name no workspace.
  */
 export interface WithheldPart {
   readonly binding?: string;
