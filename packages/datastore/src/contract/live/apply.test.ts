@@ -13,14 +13,14 @@ const writeArb: fc.Arbitrary<LiveSourceWrite> = fc.oneof(
   fc.record({ type: fc.constant("delete" as const), id: fc.constantFrom(...IDS) }),
 );
 
-/** One step of a run: a write, or a new session of the reader from the position that the reader has now. */
+/** One step of a run: a write, or a new session of the reader from the current position of the reader. */
 const stepArb = fc.oneof({ weight: 3, arbitrary: writeArb.map((write) => ({ kind: "write" as const, write })) }, { weight: 1, arbitrary: fc.constant({ kind: "session" as const }) });
 
 /** The faults of a delivery: each message can come two times, and the messages come in a new order, and some get lost. */
 const deliveryArb = fc.record({ order: fc.array(fc.nat(), { maxLength: 200 }), repeat: fc.array(fc.boolean(), { maxLength: 200 }), lose: fc.array(fc.nat(7), { maxLength: 200 }) });
 
 /** This function gives the messages of a delivery with faults. */
-function deliver(messages: readonly LiveMessage[], { order, repeat, lose }: fc.RecordValue<{ order: number[]; repeat: boolean[]; lose: number[] }>): LiveMessage[] {
+function deliver(messages: readonly LiveMessage[], { order, repeat, lose }: { readonly order: readonly number[]; readonly repeat: readonly boolean[]; readonly lose: readonly number[] }): LiveMessage[] {
   const out = messages.flatMap((message, index) => (lose[index] === 0 ? [] : repeat[index] === true ? [message, message] : [message]));
   // A seeded swap of pairs: each number of `order` moves one message to a new place.
   for (const [index, to] of order.entries()) {

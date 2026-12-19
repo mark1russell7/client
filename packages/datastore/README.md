@@ -7,7 +7,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | Entry | What it has |
 | --- | --- |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
-| `./contract` | The capability list, the interface of an adapter, and `openDatastore`. |
+| `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./move` | The move from schema documents to a catalog, and back. |
@@ -196,6 +196,68 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
+
+## A live query
+
+A live query keeps the rows of a query current for a reader. The messages have the format `live-query/1`, and each transport sends the same messages.
+
+| Message | What it tells the reader |
+| --- | --- |
+| `snapshot` | Each row of the query at a position. |
+| `changes` | The rows that came in or changed, and the ids that left, after `from` up to `position`. |
+| `caught-up` | The session sent each change up to its position. |
+| `beat` | The session is alive. It has the position of the last change that the session sent. |
+| `reset` | The reader drops its rows. A snapshot follows. |
+
+A position is the number of a change of the store. The version of a row is the position of the change that wrote it. The reader applies each message with `applyLiveMessage`:
+
+- A row or an out applies only when its version is larger than the known version of its id. So a message that comes two times, or in a new order, changes nothing.
+- A snapshot replaces each row at or before its position, and keeps each later row.
+- The position goes forward only when a message starts at or before it. A gap thus stays visible, and the next session starts before it.
+
+A host gives a source and a path. `liveQueryProcedures` makes two procedures:
+
+- `<path>.watch` is a stream of messages, with a beat when no change comes.
+- `<path>.read` gives the messages after a position in one answer. With `waitMs`, the read waits for a change.
+
+```ts
+import { createRegistry } from "@procedures/client";
+import { liveQueryProcedures, memoryLiveSource } from "@procedures/datastore/contract";
+
+const source = memoryLiveSource({ admits: (values) => values.status === "open" });
+const registry = createRegistry();
+for (const procedure of liveQueryProcedures({ path: ["asks", "live"], sourceOf: () => source })) registry.register(procedure);
+source.write({ type: "set", id: "a1", values: { status: "open" } });
+```
+
+A reader uses one of five strategies. The three stream strategies differ only in the transport of the client.
+
+| Strategy | The function | The procedure |
+| --- | --- | --- |
+| `websocket`, `http-stream`, `local` | `streamStrategy(client, path, name)` | `<path>.watch` |
+| `long-poll` | `longPollStrategy(client, path, waitMs)` | `<path>.read` with `waitMs` |
+| `poll` | `pollStrategy(client, path, everyMs)` | `<path>.read` |
+
+```ts
+import { readLiveQuery, streamStrategy } from "@procedures/datastore/contract";
+
+const reader = readLiveQuery(streamStrategy(client, ["asks", "live"], "websocket"), { onChange: render });
+await reader.ready;
+reader.close();
+```
+
+The reader opens a new session from its position at these events:
+
+- an error, or the end of a stream
+- a time with no message (`idleMs`)
+- a gap that a `caught-up` or a `beat` shows
+
+The telemetry:
+
+- A stream session is a span `datastore.live.session`. Each message with rows is a child span `datastore.live.send`. A read is a span with the name of its procedure.
+- Each message is a point of `procedures.datastore.live.messages`, with its kind and its side.
+- A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
+- No signal holds the id or a value of a row.
 
 ## A column of files
 

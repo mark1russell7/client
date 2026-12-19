@@ -113,7 +113,7 @@ export interface MemoryLiveSourceOptions {
 export interface MemoryLiveSource extends LiveSource {
   /** This method does one write and gives its position. A write that does not change the query is a position too. */
   write(write: LiveSourceWrite): number;
-  /** This method gives the rows of the query now, in the order of their ids. */
+  /** This method gives the current rows of the query, in the order of their ids. */
   rows(): LiveRow[];
 }
 

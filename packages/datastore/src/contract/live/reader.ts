@@ -9,8 +9,8 @@
  * - `long-poll`: the procedure `<path>.read` with `waitMs`, one call after the other.
  * - `poll`: the procedure `<path>.read` with no wait, one call each `everyMs`.
  *
- * The reader opens a new session from its position after an error, after the end of a stream, and when a `caught-up` or a
- * `beat` shows a gap.
+ * The reader opens a new session from its position after an error or the end of a stream. A gap that a `caught-up` or a
+ * `beat` shows also opens a new session.
  */
 
 import { pathToMethod, realClock, type Clock, type Method } from "@procedures/client";
@@ -181,7 +181,7 @@ async function* untilAbort(messages: AsyncIterable<LiveMessage>, signal: LiveSig
 
 /**
  * This function starts a reader of a live query over a strategy. The reader applies each message by the rule of
- * `applyLiveMessage`, and opens a new session from its position after a cut, an end or a gap.
+ * `applyLiveMessage`. After a cut, an end or a gap, it opens a new session from its position.
  */
 export function readLiveQuery(strategy: LiveStrategy, options: LiveReaderOptions = {}): LiveReader {
   const { onChange, retryMs = 250, clock = realClock, idleMs = 45_000 } = options;

@@ -121,6 +121,7 @@ CatalogChange: dist/contract/datastore.d.ts#CatalogChange
 CatalogChanges: dist/contract/datastore.d.ts#CatalogChanges
 ClosedContext: dist/contract/closed.d.ts#ClosedContext
 ClosedPart: dist/contract/closed.d.ts#ClosedPart
+DEFAULT_LIVE_BEAT_MS: dist/contract/live/source.d.ts#DEFAULT_LIVE_BEAT_MS
 Datastore: dist/contract/datastore.d.ts#Datastore
 DatastoreClosedError: dist/contract/closed.d.ts#DatastoreClosedError
 DatastoreOptions: dist/contract/datastore.d.ts#DatastoreOptions
@@ -130,6 +131,48 @@ DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
 DatastoreWrite: dist/contract/datastore.d.ts#DatastoreWrite
 EVIDENCE: dist/contract/capabilities.d.ts#EVIDENCE
 LEVELS: dist/contract/capabilities.d.ts#LEVELS
+LIVE_MESSAGE_TYPES: dist/contract/live/format.d.ts#LIVE_MESSAGE_TYPES
+LIVE_QUERY_FORMAT: dist/contract/live/format.d.ts#LIVE_QUERY_FORMAT
+LIVE_RESET_REASONS: dist/contract/live/format.d.ts#LIVE_RESET_REASONS
+LIVE_STRATEGIES: dist/contract/live/reader.d.ts#LIVE_STRATEGIES
+LiveAbort: dist/contract/live/format.d.ts#LiveAbort
+LiveApplied: dist/contract/live/apply.d.ts#LiveApplied
+LiveBeat: dist/contract/live/format.d.ts#LiveBeat
+LiveCaller: dist/contract/live/reader.d.ts#LiveCaller
+LiveCaughtUp: dist/contract/live/format.d.ts#LiveCaughtUp
+LiveChanges: dist/contract/live/format.d.ts#LiveChanges
+LiveChangesSince: dist/contract/live/source.d.ts#LiveChangesSince
+LiveEntry: dist/contract/live/apply.d.ts#LiveEntry
+LiveMessage: dist/contract/live/format.d.ts#LiveMessage
+LiveMessageSchema: dist/contract/live/format.d.ts#LiveMessageSchema
+LiveMessageType: dist/contract/live/format.d.ts#LiveMessageType
+LiveOut: dist/contract/live/format.d.ts#LiveOut
+LiveOutSchema: dist/contract/live/format.d.ts#LiveOutSchema
+LivePollOptions: dist/contract/live/reader.d.ts#LivePollOptions
+LiveQueryProceduresOptions: dist/contract/live/procedures.d.ts#LiveQueryProceduresOptions
+LiveReadInput: dist/contract/live/format.d.ts#LiveReadInput
+LiveReadInputSchema: dist/contract/live/format.d.ts#LiveReadInputSchema
+LiveReadOutput: dist/contract/live/format.d.ts#LiveReadOutput
+LiveReadOutputSchema: dist/contract/live/format.d.ts#LiveReadOutputSchema
+LiveReader: dist/contract/live/reader.d.ts#LiveReader
+LiveReaderOptions: dist/contract/live/reader.d.ts#LiveReaderOptions
+LiveReset: dist/contract/live/format.d.ts#LiveReset
+LiveResetReason: dist/contract/live/format.d.ts#LiveResetReason
+LiveRow: dist/contract/live/format.d.ts#LiveRow
+LiveRowSchema: dist/contract/live/format.d.ts#LiveRowSchema
+LiveSessionOptions: dist/contract/live/source.d.ts#LiveSessionOptions
+LiveSignal: dist/contract/live/format.d.ts#LiveSignal
+LiveSnapshot: dist/contract/live/format.d.ts#LiveSnapshot
+LiveSource: dist/contract/live/source.d.ts#LiveSource
+LiveSourceWrite: dist/contract/live/source.d.ts#LiveSourceWrite
+LiveState: dist/contract/live/apply.d.ts#LiveState
+LiveStrategy: dist/contract/live/reader.d.ts#LiveStrategy
+LiveStrategyName: dist/contract/live/reader.d.ts#LiveStrategyName
+LiveWatchInput: dist/contract/live/format.d.ts#LiveWatchInput
+LiveWatchInputSchema: dist/contract/live/format.d.ts#LiveWatchInputSchema
+MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
+MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
+NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
 RowProblem: dist/contract/refusal.d.ts#RowProblem
 StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
 StoreChange: dist/contract/adapter.d.ts#StoreChange
@@ -140,8 +183,23 @@ StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
 StoreReshape: dist/contract/adapter.d.ts#StoreReshape
 StoreWrite: dist/contract/adapter.d.ts#StoreWrite
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
+applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
+emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
+liveAbort: dist/contract/live/format.d.ts#liveAbort
+liveAnswer: dist/contract/live/source.d.ts#liveAnswer
+liveOpening: dist/contract/live/source.d.ts#liveOpening
+liveQueryProcedures: dist/contract/live/procedures.d.ts#liveQueryProcedures
+liveRows: dist/contract/live/apply.d.ts#liveRows
+liveSession: dist/contract/live/source.d.ts#liveSession
+liveSince: dist/contract/live/apply.d.ts#liveSince
+longPollStrategy: dist/contract/live/reader.d.ts#longPollStrategy
+memoryLiveSource: dist/contract/live/source.d.ts#memoryLiveSource
 openDatastore: dist/contract/datastore.d.ts#openDatastore
+pollStrategy: dist/contract/live/reader.d.ts#pollStrategy
+readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
+readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
+streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
 
 ## ./file-cell (dist/file-cell/index.d.ts): names
 
@@ -802,6 +860,292 @@ export type DatastoreWrite = {
 
 ### dist/contract/datastore.d.ts#openDatastore
 export declare function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C>;
+
+### dist/contract/live/apply.d.ts#LiveApplied
+export interface LiveApplied {
+    readonly changed: boolean;
+    readonly stale: number;
+    readonly behind: boolean;
+}
+
+### dist/contract/live/apply.d.ts#LiveEntry
+export interface LiveEntry {
+    readonly version: number;
+    readonly values: Readonly<Record<string, unknown>> | undefined;
+}
+
+### dist/contract/live/apply.d.ts#LiveState
+export interface LiveState {
+    readonly entries: Map<string, LiveEntry>;
+    floor: number;
+    position: number;
+    head: number;
+    readonly early: Array<readonly [from: number, position: number]>;
+}
+
+### dist/contract/live/apply.d.ts#NO_POSITION
+export declare const NO_POSITION = -1;
+
+### dist/contract/live/apply.d.ts#applyLiveMessage
+export declare function applyLiveMessage(state: LiveState, message: LiveMessage): LiveApplied;
+
+### dist/contract/live/apply.d.ts#emptyLiveState
+export declare function emptyLiveState(): LiveState;
+
+### dist/contract/live/apply.d.ts#liveRows
+export declare function liveRows(state: LiveState): LiveRow[];
+
+### dist/contract/live/apply.d.ts#liveSince
+export declare function liveSince(state: LiveState): number | undefined;
+
+### dist/contract/live/format.d.ts#LIVE_MESSAGE_TYPES
+export declare const LIVE_MESSAGE_TYPES: readonly ["snapshot", "changes", "caught-up", "beat", "reset"];
+
+### dist/contract/live/format.d.ts#LIVE_QUERY_FORMAT
+export declare const LIVE_QUERY_FORMAT = "live-query/1";
+
+### dist/contract/live/format.d.ts#LIVE_RESET_REASONS
+export declare const LIVE_RESET_REASONS: readonly ["too-old", "ahead", "query-changed"];
+
+### dist/contract/live/format.d.ts#LiveAbort
+export interface LiveAbort {
+    readonly signal: LiveSignal;
+    abort(): void;
+}
+
+### dist/contract/live/format.d.ts#LiveBeat
+export interface LiveBeat {
+    readonly type: "beat";
+    readonly position: number;
+}
+
+### dist/contract/live/format.d.ts#LiveCaughtUp
+export interface LiveCaughtUp {
+    readonly type: "caught-up";
+    readonly position: number;
+}
+
+### dist/contract/live/format.d.ts#LiveChanges
+export interface LiveChanges {
+    readonly type: "changes";
+    readonly from: number;
+    readonly position: number;
+    readonly rows: readonly LiveRow[];
+    readonly out: readonly LiveOut[];
+}
+
+### dist/contract/live/format.d.ts#LiveMessage
+export type LiveMessage = LiveSnapshot | LiveChanges | LiveCaughtUp | LiveBeat | LiveReset;
+
+### dist/contract/live/format.d.ts#LiveMessageSchema
+export declare const LiveMessageSchema: z.ZodType<LiveMessage>;
+
+### dist/contract/live/format.d.ts#LiveMessageType
+export type LiveMessageType = (typeof LIVE_MESSAGE_TYPES)[number];
+
+### dist/contract/live/format.d.ts#LiveOut
+export interface LiveOut {
+    readonly id: string;
+    readonly version: number;
+}
+
+### dist/contract/live/format.d.ts#LiveOutSchema
+export declare const LiveOutSchema: z.ZodType<LiveOut>;
+
+### dist/contract/live/format.d.ts#LiveReadInput
+export interface LiveReadInput {
+    readonly since?: number | undefined;
+    readonly waitMs?: number | undefined;
+}
+
+### dist/contract/live/format.d.ts#LiveReadInputSchema
+export declare const LiveReadInputSchema: z.ZodType<LiveReadInput>;
+
+### dist/contract/live/format.d.ts#LiveReadOutput
+export interface LiveReadOutput {
+    readonly messages: readonly LiveMessage[];
+}
+
+### dist/contract/live/format.d.ts#LiveReadOutputSchema
+export declare const LiveReadOutputSchema: z.ZodType<LiveReadOutput>;
+
+### dist/contract/live/format.d.ts#LiveReset
+export interface LiveReset {
+    readonly type: "reset";
+    readonly reason: LiveResetReason;
+}
+
+### dist/contract/live/format.d.ts#LiveResetReason
+export type LiveResetReason = (typeof LIVE_RESET_REASONS)[number];
+
+### dist/contract/live/format.d.ts#LiveRow
+export interface LiveRow {
+    readonly id: string;
+    readonly version: number;
+    readonly values: Readonly<Record<string, unknown>>;
+}
+
+### dist/contract/live/format.d.ts#LiveRowSchema
+export declare const LiveRowSchema: z.ZodType<LiveRow>;
+
+### dist/contract/live/format.d.ts#LiveSignal
+export interface LiveSignal {
+    readonly aborted: boolean;
+    addEventListener(type: "abort", listener: () => void, options?: {
+        readonly once?: boolean;
+    }): void;
+    removeEventListener(type: "abort", listener: () => void): void;
+}
+
+### dist/contract/live/format.d.ts#LiveSnapshot
+export interface LiveSnapshot {
+    readonly type: "snapshot";
+    readonly position: number;
+    readonly rows: readonly LiveRow[];
+}
+
+### dist/contract/live/format.d.ts#LiveWatchInput
+export interface LiveWatchInput {
+    readonly since?: number | undefined;
+}
+
+### dist/contract/live/format.d.ts#LiveWatchInputSchema
+export declare const LiveWatchInputSchema: z.ZodType<LiveWatchInput>;
+
+### dist/contract/live/format.d.ts#liveAbort
+export declare function liveAbort(): LiveAbort;
+
+### dist/contract/live/format.d.ts#readLiveMessage
+export declare function readLiveMessage(data: unknown): LiveMessage | undefined;
+
+### dist/contract/live/procedures.d.ts#LiveQueryProceduresOptions
+export interface LiveQueryProceduresOptions {
+    readonly path: readonly string[];
+    readonly sourceOf: (context: ProcedureContext) => LiveSource | Promise<LiveSource>;
+    readonly beatMs?: number | undefined;
+    readonly words?: string | undefined;
+}
+
+### dist/contract/live/procedures.d.ts#liveQueryProcedures
+export declare function liveQueryProcedures(options: LiveQueryProceduresOptions): AnyProcedure[];
+
+### dist/contract/live/reader.d.ts#LIVE_STRATEGIES
+export declare const LIVE_STRATEGIES: readonly ["local", "websocket", "http-stream", "long-poll", "poll"];
+
+### dist/contract/live/reader.d.ts#LiveCaller
+export interface LiveCaller {
+    call<TReq, TRes>(method: Method, payload: TReq, options?: {
+        readonly signal?: LiveSignal;
+    }): Promise<TRes>;
+    stream<TReq, TRes>(method: Method, payload: TReq, options?: {
+        readonly signal?: LiveSignal;
+    }): AsyncIterable<TRes>;
+}
+
+### dist/contract/live/reader.d.ts#LivePollOptions
+export interface LivePollOptions {
+    readonly clock?: Clock | undefined;
+}
+
+### dist/contract/live/reader.d.ts#LiveReader
+export interface LiveReader {
+    readonly state: LiveState;
+    rows(): LiveRow[];
+    readonly ready: Promise<void>;
+    readonly sessions: number;
+    close(): void;
+}
+
+### dist/contract/live/reader.d.ts#LiveReaderOptions
+export interface LiveReaderOptions {
+    readonly onChange?: ((rows: readonly LiveRow[]) => void) | undefined;
+    readonly retryMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+    readonly idleMs?: number | undefined;
+}
+
+### dist/contract/live/reader.d.ts#LiveStrategy
+export interface LiveStrategy {
+    readonly name: string;
+    open(since: number | undefined, signal: LiveSignal): AsyncIterable<LiveMessage>;
+}
+
+### dist/contract/live/reader.d.ts#LiveStrategyName
+export type LiveStrategyName = (typeof LIVE_STRATEGIES)[number];
+
+### dist/contract/live/reader.d.ts#longPollStrategy
+export declare function longPollStrategy(caller: LiveCaller, path: readonly string[], waitMs?: number, options?: LivePollOptions): LiveStrategy;
+
+### dist/contract/live/reader.d.ts#pollStrategy
+export declare function pollStrategy(caller: LiveCaller, path: readonly string[], everyMs?: number, options?: LivePollOptions): LiveStrategy;
+
+### dist/contract/live/reader.d.ts#readLiveQuery
+export declare function readLiveQuery(strategy: LiveStrategy, options?: LiveReaderOptions): LiveReader;
+
+### dist/contract/live/reader.d.ts#streamStrategy
+export declare function streamStrategy(caller: LiveCaller, path: readonly string[], name?: "local" | "websocket" | "http-stream"): LiveStrategy;
+
+### dist/contract/live/source.d.ts#DEFAULT_LIVE_BEAT_MS
+export declare const DEFAULT_LIVE_BEAT_MS = 15000;
+
+### dist/contract/live/source.d.ts#LiveChangesSince
+export type LiveChangesSince = {
+    readonly ok: true;
+    readonly changes: LiveChanges;
+} | {
+    readonly ok: false;
+    readonly reason: LiveResetReason;
+};
+
+### dist/contract/live/source.d.ts#LiveSessionOptions
+export interface LiveSessionOptions {
+    readonly since?: number | undefined;
+    readonly beatMs?: number | undefined;
+    readonly signal?: LiveSignal | undefined;
+}
+
+### dist/contract/live/source.d.ts#LiveSource
+export interface LiveSource {
+    head(): number;
+    snapshot(): LiveSnapshot;
+    changesSince(since: number): LiveChangesSince;
+    wait(position: number, ms: number, signal?: LiveSignal): Promise<boolean>;
+}
+
+### dist/contract/live/source.d.ts#LiveSourceWrite
+export type LiveSourceWrite = {
+    readonly type: "set";
+    readonly id: string;
+    readonly values: Readonly<Record<string, unknown>>;
+} | {
+    readonly type: "delete";
+    readonly id: string;
+};
+
+### dist/contract/live/source.d.ts#MemoryLiveSource
+export interface MemoryLiveSource extends LiveSource {
+    write(write: LiveSourceWrite): number;
+    rows(): LiveRow[];
+}
+
+### dist/contract/live/source.d.ts#MemoryLiveSourceOptions
+export interface MemoryLiveSourceOptions {
+    readonly admits?: ((values: Readonly<Record<string, unknown>>) => boolean) | undefined;
+    readonly keep?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/contract/live/source.d.ts#liveAnswer
+export declare function liveAnswer(source: LiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal): Promise<LiveMessage[]>;
+
+### dist/contract/live/source.d.ts#liveOpening
+export declare function liveOpening(source: LiveSource, since: number | undefined): LiveMessage[];
+
+### dist/contract/live/source.d.ts#liveSession
+export declare function liveSession(source: LiveSource, options?: LiveSessionOptions): AsyncGenerator<LiveMessage>;
+
+### dist/contract/live/source.d.ts#memoryLiveSource
+export declare function memoryLiveSource(options?: MemoryLiveSourceOptions): MemoryLiveSource;
 
 ### dist/contract/refusal.d.ts#DatastoreRefusal
 export declare class DatastoreRefusal extends Error {

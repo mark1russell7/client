@@ -305,7 +305,7 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
 /** The name of the counter of the messages of the live queries, by kind and side. */
 export const DATASTORE_LIVE_MESSAGES = "procedures.datastore.live.messages";
 
-/** The name of the counter of the rows and outs of a live query that a reader did not apply, because it knew a later version. */
+/** The name of the counter of the stale rows and outs of a live query. A reader did not apply them, because it knew a later version. */
 export const DATASTORE_LIVE_STALE = "procedures.datastore.live.stale";
 
 /** The name of the counter of the new sessions that a reader of a live query opens, by reason. */
