@@ -170,6 +170,24 @@ export async function* bindIterable<T>(active: Context, source: AsyncIterable<T>
   }
 }
 
+/**
+ * This function gives `source` with `active` as the active context of each step of its iterator: the
+ * start, each `next()` and the `return()`. It adds no generator, so a `return()` goes to the iterator
+ * at once, also while a `next()` waits. In the root context, for example with no SDK, it gives `source`.
+ */
+export function stepsIn<T>(active: Context, source: AsyncIterable<T>): AsyncIterable<T> {
+  if (active === ROOT_CONTEXT) return source;
+  return {
+    [Symbol.asyncIterator]: (): AsyncIterator<T> => {
+      const iterator = context.with(active, () => source[Symbol.asyncIterator]());
+      return {
+        next: () => context.with(active, () => iterator.next()),
+        ...(iterator.return === undefined ? {} : { return: (value?: unknown) => context.with(active, () => iterator.return!(value)) }),
+      };
+    },
+  };
+}
+
 const metadataSetter: TextMapSetter<Record<string, unknown>> = {
   set: (carrier, key, value) => {
     carrier[key] = value;

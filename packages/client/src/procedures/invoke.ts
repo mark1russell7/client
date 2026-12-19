@@ -32,7 +32,9 @@ import type {
   RepositoryProvider,
   ResourcesOf,
 } from "./types.js";
+import { context as otelContext } from "@opentelemetry/api";
 import { pathToKey } from "./types.js";
+import { stepsIn } from "../tracing/otel.js";
 import { validateSchema } from "./schema.js";
 import type { ProcedureRegistry } from "./registry.js";
 import { PROCEDURE_REGISTRY } from "./registry.js";
@@ -597,8 +599,11 @@ async function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptio
   // The output filter examines only what leaves the host
   const admit = invocation.depth === 0 ? options.admitItem : undefined;
   if (isAsyncIterable(result)) {
+    // The reader takes the items after this call returned, in its own context. Thus each step of the
+    // handler runs in the context of its call, as the handler of a single value does.
+    const steps = stepsIn(otelContext.active(), result);
     // A reader that closes the stream before its first item closes the result of the handler too
-    const items = closableUnread(validatedItems(procedure, result, options.signal), result);
+    const items = closableUnread(validatedItems(procedure, steps, options.signal), steps);
     return {
       kind: "stream",
       items: (admit ? closableUnread(admittedItems(items, admit, invocation), items) : items) as AsyncGenerator<TOutput, void, undefined>,
