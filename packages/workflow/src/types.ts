@@ -56,6 +56,37 @@ const DOC = { type: "object", description: "The workflow document: { type: \"wor
 /** The input fields that the package owns. An operation of a table cannot have a field with one of these names. */
 export const RESERVED_FIELDS: readonly string[] = ["doc", "op"];
 
+const JOB = "The id of the job";
+const AT = "The JSON path from the root of the document, as a list of keys and indexes";
+const INDEX = "The index of the step in its job, from 0";
+
+/**
+ * The text of each field of an operation of the core, by operation and field. An MCP host shows it to a model. The table
+ * of `@mark1russell7/workflow` has no text for a field yet. A text of the table replaces the text of this record.
+ */
+const FIELD_TEXTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  set: { at: AT, value: "The new value. With no value, the operation removes the key or the item" },
+  setName: { name: "The name of the workflow. With no name, the operation removes it" },
+  setWorkspace: { workspace: "The workspace that gets the workflow" },
+  addTrigger: { trigger: "The trigger document: { type: [\"trigger\", kind], value }" },
+  addJob: { base: "The start of the id of the new job", job: "The job document that replaces the empty job" },
+  removeJob: { job: JOB },
+  renameJob: { from: "The id of the job now", to: "The new id of the job" },
+  setNeed: { job: "The id of the job that waits", need: "The id of the job that it waits for", on: "True adds the need, and false removes it" },
+  addStep: { job: JOB, step: "The step document: { type: \"step\", value }", index: `${INDEX}. With no index, the step goes to the end` },
+  addProcedureStep: { job: JOB, procedure: "The key of a procedure of the catalog, for example git.clone" },
+  moveStep: { job: JOB, from: "The index of the step now, from 0", to: "The new index of the step, from 0" },
+  removeStep: { job: JOB, index: INDEX },
+  takeOutput: { at: `${AT}. It is the place that takes the value`, label: "The label of a choice of workflow.outputChoices, for example needs.build.outputs.folder" },
+};
+
+/** This function gives the schema of a field with its text, when the schema of the table has none. */
+function withText(id: string, name: string, schema: unknown): Readonly<Record<string, unknown>> {
+  const field = schema as { readonly description?: string };
+  const text = Object.hasOwn(FIELD_TEXTS, id) ? FIELD_TEXTS[id]?.[name] : undefined;
+  return field.description !== undefined || text === undefined ? { ...field } : { ...field, description: text };
+}
+
 /**
  * This function gives the JSON Schema of the input of a procedure: the JSON Schema of the operation in the table, with
  * the field `doc` in front.
@@ -68,7 +99,8 @@ export function operationInputSchema(id: string, spec: OperationSpec): Record<st
   const { properties = {}, required = [] } = spec.input as { readonly properties?: Readonly<Record<string, unknown>>; readonly required?: readonly string[] };
   const taken = RESERVED_FIELDS.find((name) => Object.hasOwn(properties, name));
   if (taken !== undefined) throw new TypeError(`The operation ${id} has the input field ${taken}, and the procedure owns this name.`);
-  return { ...spec.input, properties: { doc: DOC, ...properties }, required: ["doc", ...required] };
+  const described = Object.fromEntries(Object.entries(properties).map(([name, schema]) => [name, withText(id, name, schema)]));
+  return { ...spec.input, properties: { doc: DOC, ...described }, required: ["doc", ...required] };
 }
 
 /** The output of a procedure of an operation: the `OperationResult` of `@mark1russell7/workflow`. */
@@ -109,7 +141,7 @@ const atSchema = (): unknown => (OPERATIONS.takeOutput.input as { readonly prope
 /** The input schema of `workflow.outputChoices`. Its field `at` is the field of `takeOutput`, from the table. */
 export const WorkflowChoicesInputSchema: z.ZodType<WorkflowChoicesInput> = z.fromJSONSchema({
   type: "object",
-  properties: { doc: DOC, at: atSchema() },
+  properties: { doc: DOC, at: withText("takeOutput", "at", atSchema()) },
   required: ["doc", "at"],
   additionalProperties: false,
 } as never) as unknown as z.ZodType<WorkflowChoicesInput>;

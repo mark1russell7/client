@@ -580,6 +580,9 @@ importers:
       '@procedures/vitest':
         specifier: workspace:*
         version: link:../client-vitest
+      '@procedures/workflow':
+        specifier: workspace:*
+        version: link:../workflow
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.1.1

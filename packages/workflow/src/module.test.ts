@@ -36,6 +36,13 @@ describe("the schemas of the procedures", () => {
     }
   });
 
+  it("gives each input field of each procedure a text, because an MCP host shows it to a model", () => {
+    for (const entry of describeRegistry(registry).procedures) {
+      const properties = (entry.input?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
+      for (const [name, field] of Object.entries(properties)) expect(field.description, `${entry.key}.${name}`).toBeTruthy();
+    }
+  });
+
   it("refuses an input that does not fit the schema of the table", async () => {
     await expect(call("addJob", { doc: DOC, color: "red" })).rejects.toThrow();
     await expect(call("setNeed", { doc: DOC, job: "test", need: "main", on: "yes" })).rejects.toThrow();

@@ -34,6 +34,7 @@ import pnpmModule from "@procedures/pnpm/module";
 import sinkModule from "@procedures/sink/module";
 import sqliteModule from "@procedures/sqlite/module";
 import vitestModule from "@procedures/vitest/module";
+import workflowModule from "@procedures/workflow/module";
 
 /**
  * The modules of the bundle, for `createRegistry()`. The modules that they require (the file,
@@ -64,6 +65,8 @@ export const bundleMcpModules: readonly ProcedureModule[] = [
   sinkModule,
   // Testing
   vitestModule,
+  // workflow.*: the builder operations of a workflow document. Each one is pure and stores nothing
+  workflowModule,
 ];
 
 const bundleMcpPackage: PackageDefinition = definePackage("@procedures/bundle-mcp", [], bundleMcpModules);
@@ -81,6 +84,7 @@ export default bundleMcpModule;
  * `handle` is one: `sqlite.openDatabase` gives a handle, `handle.list` gives the open handles of the
  * session, and `handle.close` closes one. The end of a session closes its handles.
  * `sink` is one: its five procedures read the OTLP sink on the loopback address, and they change nothing.
+ * `workflow` is one: its procedures make, change and check a workflow document. They store nothing.
  * `pnpm` is one: `pnpm.install`, `pnpm.add` and `pnpm.remove` change the dependencies of a project, and
  * `pnpm.list`, `pnpm.why` and `pnpm.outdated` read them. A host with a lease runs each change under the lease.
  */
@@ -99,6 +103,7 @@ export const mcpNamespaces: readonly string[] = [
   "sink",
   "sqlite",
   "vitest",
+  "workflow",
   "yaml",
 ];
 

@@ -37,6 +37,17 @@ describe("bundle-mcp", () => {
     }
   });
 
+  it("exposes the workflow namespace: the 15 builder procedures and workflow.outputChoices", () => {
+    expect(mcpNamespaces).toContain("workflow");
+    const tools = PROCEDURE_REGISTRY.getAll()
+      .map((procedure) => procedure.path.join("."))
+      .filter((key) => key.startsWith("workflow.") && !mcpExclude.includes(key))
+      .sort();
+    const builder = ["create", "set", "setName", "setWorkspace", "addTrigger", "addJob", "removeJob", "renameJob", "setNeed", "addStep", "addProcedureStep", "moveStep", "removeStep", "takeOutput", "check"];
+    expect(tools).toEqual([...builder, "outputChoices"].map((name) => `workflow.${name}`).sort());
+    for (const key of tools) expect(PROCEDURE_REGISTRY.get(key.split("."))?.metadata.effects?.writes, key).toEqual([]);
+  });
+
   it("exposes six pnpm procedures: the commands that a lease can run, and three reads", () => {
     expect(mcpNamespaces).toContain("pnpm");
     for (const key of ["pnpm.install", "pnpm.add", "pnpm.remove", "pnpm.list", "pnpm.why", "pnpm.outdated"]) {

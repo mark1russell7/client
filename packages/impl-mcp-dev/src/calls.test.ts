@@ -50,6 +50,9 @@ let workspace: string;
 function samples(): Record<string, unknown> {
   const db = join(tmp, "calls.db");
   const cwd = { cwd: tmp };
+  // The workflow tools are pure. A small document with one job is enough: only the calls of a tool count
+  const flow = { doc: { type: "workflow", value: { jobs: { main: { type: "job", value: { steps: [] } } } } } };
+  const at = ["value", "jobs", "main", "value", "steps"];
   return {
     // The core procedures that are not control flow: they make no nested call
     "client.all": { values: [true, true] },
@@ -174,6 +177,22 @@ function samples(): Record<string, unknown> {
     "sink.traces": { baseUrl: "http://127.0.0.1:9" },
     "vitest.coverage": cwd,
     "vitest.run": cwd,
+    "workflow.addJob": flow,
+    "workflow.addProcedureStep": { ...flow, job: "main", procedure: "client.identity" },
+    "workflow.addStep": { ...flow, job: "main", step: { type: "step", value: { id: "one" } } },
+    "workflow.addTrigger": { ...flow, trigger: { type: ["trigger", "manual"], value: {} } },
+    "workflow.check": flow,
+    "workflow.create": {},
+    "workflow.moveStep": { ...flow, job: "main", from: 0, to: 0 },
+    "workflow.outputChoices": { ...flow, at },
+    "workflow.removeJob": { ...flow, job: "main" },
+    "workflow.removeStep": { ...flow, job: "main", index: 0 },
+    "workflow.renameJob": { ...flow, from: "main", to: "other" },
+    "workflow.set": { ...flow, at: ["value", "name"], value: "one" },
+    "workflow.setName": { ...flow, name: "one" },
+    "workflow.setNeed": { ...flow, job: "main", need: "main", on: false },
+    "workflow.setWorkspace": { ...flow, workspace: "one" },
+    "workflow.takeOutput": { ...flow, at, label: "needs.none.outputs.folder" },
   };
 }
 

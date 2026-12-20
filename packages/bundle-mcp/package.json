@@ -86,7 +86,8 @@
     "@procedures/procedure": "workspace:*",
     "@procedures/sink": "workspace:*",
     "@procedures/sqlite": "workspace:*",
-    "@procedures/vitest": "workspace:*"
+    "@procedures/vitest": "workspace:*",
+    "@procedures/workflow": "workspace:*"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
