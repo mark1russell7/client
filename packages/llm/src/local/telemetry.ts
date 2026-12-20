@@ -7,7 +7,7 @@
  *   `gen_ai.client.operation.duration` in seconds.
  * - No attribute holds a text of the input or the output. An error gives `error.type`: the code of the error, or the name of the error.
  */
-import { metrics, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { metrics, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span, type SpanKind } from "@opentelemetry/api";
 import { LlmError } from "../errors.js";
 import { LocalModelError } from "./errors.js";
 
@@ -64,6 +64,8 @@ function histogramOf(name: string): Histogram {
 export interface Observation {
   /** The name of the span. */
   readonly span: string;
+  /** The kind of the span. The default is `INTERNAL`. A call of a server is `CLIENT`. */
+  readonly kind?: SpanKind;
   /** The attributes of the span and of the point of the histogram. */
   readonly attributes: Attributes;
   /** The name of the histogram of the duration. */
@@ -83,7 +85,7 @@ export type Note = (attributes: Attributes) => void;
  */
 export async function observed<T>(observation: Observation, run: (note: Note, span: Span) => Promise<T>): Promise<T> {
   const started = performance.now();
-  return trace.getTracer(LOCAL_SCOPE).startActiveSpan(observation.span, { attributes: observation.attributes }, async (span) => {
+  return trace.getTracer(LOCAL_SCOPE).startActiveSpan(observation.span, { attributes: observation.attributes, ...(observation.kind === undefined ? {} : { kind: observation.kind }) }, async (span) => {
     let point: Attributes = { ...observation.attributes };
     const note: Note = (attributes) => {
       span.setAttributes(attributes);

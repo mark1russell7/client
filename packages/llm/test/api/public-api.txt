@@ -13,12 +13,16 @@ type ConnectionFacts: dist/local/fetch-step.d.ts#ConnectionFacts
 DEFAULT_API_KEY_ENV: dist/anthropic.d.ts#DEFAULT_API_KEY_ENV
 DEFAULT_BACKOFF: dist/retry.d.ts#DEFAULT_BACKOFF
 DEFAULT_BASE_URL: dist/anthropic.d.ts#DEFAULT_BASE_URL
+DEFAULT_EMBEDDINGS_BASE_URL: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_BASE_URL
+DEFAULT_EMBEDDINGS_KEY_ENV: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_KEY_ENV
+DEFAULT_EMBEDDINGS_MODEL: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_MODEL
 DEFAULT_LLM_SETTINGS: dist/anthropic.d.ts#DEFAULT_LLM_SETTINGS
 DEFAULT_MAX_ROUNDS: dist/tools.d.ts#DEFAULT_MAX_ROUNDS
 DEFAULT_MAX_TOKENS: dist/anthropic.d.ts#DEFAULT_MAX_TOKENS
 DEFAULT_MODEL: dist/anthropic.d.ts#DEFAULT_MODEL
 DEFAULT_REQUEST_RETRIES: dist/retry.d.ts#DEFAULT_REQUEST_RETRIES
 DEFAULT_TIMEOUT_MS: dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
+type EmbeddingOptions: dist/embeddings.d.ts#EmbeddingOptions
 type EnvSource: dist/anthropic.d.ts#EnvSource
 FALLBACK_BETA: dist/anthropic.d.ts#FALLBACK_BETA
 type FetchFunction: dist/anthropic.d.ts#FetchFunction
@@ -32,6 +36,8 @@ type LlamaBenchTest: dist/llama-bench.d.ts#LlamaBenchTest
 LlmCompleteInput: dist/types.d.ts#LlmCompleteInput
 LlmCompleteOutput: dist/types.d.ts#LlmCompleteOutput
 LlmEffort: dist/types.d.ts#LlmEffort
+type LlmEmbedInput: dist/embeddings.d.ts#LlmEmbedInput
+type LlmEmbedOutput: dist/embeddings.d.ts#LlmEmbedOutput
 LlmError: dist/errors.d.ts#LlmError
 type LlmErrorCode: dist/errors.d.ts#LlmErrorCode
 type LlmErrorOptions: dist/errors.d.ts#LlmErrorOptions
@@ -214,6 +220,44 @@ export interface LlmSettings {
     readonly backoff: Backoff;
 }
 
+### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_BASE_URL
+export declare const DEFAULT_EMBEDDINGS_BASE_URL = "https://api.openai.com";
+
+### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_KEY_ENV
+export declare const DEFAULT_EMBEDDINGS_KEY_ENV = "OPENAI_API_KEY";
+
+### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_MODEL
+export declare const DEFAULT_EMBEDDINGS_MODEL = "text-embedding-3-small";
+
+### dist/embeddings.d.ts#EmbeddingOptions
+export interface EmbeddingOptions {
+    readonly baseUrl?: string | undefined;
+    readonly apiKeyEnv?: string | undefined;
+    readonly model?: string | undefined;
+}
+
+### dist/embeddings.d.ts#LlmEmbedInput
+export interface LlmEmbedInput {
+    readonly texts: readonly string[];
+    readonly role: "query" | "document";
+    readonly prefix?: string | undefined;
+    readonly model?: string | undefined;
+    readonly dimensions?: number | undefined;
+    readonly batchSize?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly retries?: number | undefined;
+}
+
+### dist/embeddings.d.ts#LlmEmbedOutput
+export interface LlmEmbedOutput {
+    readonly model: string;
+    readonly role: "query" | "document";
+    readonly dimensions: number;
+    readonly vectors: number[][];
+    readonly inputTokens: number;
+    readonly requests: number;
+}
+
 ### dist/errors.d.ts#LlmError
 export declare class LlmError extends Error {
     readonly name = "LlmError";
@@ -227,6 +271,7 @@ export declare class LlmError extends Error {
 ### dist/errors.d.ts#LlmErrorCode
 export type LlmErrorCode =
 "NO_API_KEY"
+ | "NO_MODEL"
  | "API_ERROR"
  | "CONNECTION"
  | "BAD_RESPONSE"
@@ -618,6 +663,7 @@ export interface LlmModuleOptions {
     readonly env?: EnvSource | (() => EnvSource) | undefined;
     readonly retries?: number | undefined;
     readonly backoff?: Backoff | undefined;
+    readonly embeddings?: EmbeddingOptions | undefined;
 }
 
 ### dist/module.d.ts#createLlmModule
