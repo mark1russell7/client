@@ -12,6 +12,7 @@
  * static graph.
  */
 import { isAnyProcedureRef, normalizeRef, type AnyProcedureRef } from "../procedures/ref.js";
+import { pathToKey } from "../procedures/types.js";
 import { STEP_ATTRIBUTES, STEP_SPAN_NAMES } from "./step-spans.js";
 
 /** One step of the static graph. */
@@ -58,7 +59,7 @@ function stepShape(value: unknown, index: number | undefined, branch?: string): 
   return {
     id: branch ?? nameOf(call.$name) ?? String(index),
     ...(index === undefined ? {} : { index }),
-    method: call.path.join("."),
+    method: pathToKey(call.path),
     ...(inner === undefined ? {} : { inner }),
   };
 }

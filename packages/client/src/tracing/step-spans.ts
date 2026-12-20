@@ -7,6 +7,7 @@
  * With no SDK, no span starts and the context of the run does not change.
  */
 import { context, SpanKind, trace, type Attributes, type Context } from "@opentelemetry/api";
+import { pathToKey } from "../procedures/types.js";
 import { endApiSpan, startApiSpan } from "./otel.js";
 
 /** The names of the step spans: one for each kind of composed procedure. */
@@ -64,7 +65,7 @@ export function stepAttributes(index: number | undefined, id: string | undefined
   return {
     ...(index === undefined ? {} : { [STEP_ATTRIBUTES.index]: index }),
     [STEP_ATTRIBUTES.id]: id ?? String(index),
-    ...(method === undefined ? {} : { [STEP_ATTRIBUTES.method]: method.join(".") }),
+    ...(method === undefined ? {} : { [STEP_ATTRIBUTES.method]: pathToKey(method) }),
   };
 }
 
