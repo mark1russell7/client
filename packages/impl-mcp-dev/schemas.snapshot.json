@@ -4061,6 +4061,38 @@
     ],
     "additionalProperties": false
   },
+  "workflow.outputChoices": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "at": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          ]
+        },
+        "description": "The JSON path of a value in the document: a list of keys and indexes from the root"
+      }
+    },
+    "required": [
+      "doc",
+      "at"
+    ],
+    "additionalProperties": false
+  },
   "workflow.removeJob": {
     "type": "object",
     "properties": {
@@ -4272,7 +4304,7 @@
       "label": {
         "type": "string",
         "minLength": 1,
-        "description": "The label of an output to take, for example needs.main.outputs.folder"
+        "description": "The label of a choice of workflow.outputChoices, for example needs.main.outputs.folder"
       }
     },
     "required": [
