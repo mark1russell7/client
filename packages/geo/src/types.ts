@@ -3,6 +3,7 @@
  */
 
 import type { SoilComponent } from "./soil.js";
+import type { Earthquake, WeatherAlert } from "./hazards.js";
 import type { CensusMatch } from "./census.js";
 import { PVGIS_DATABASES, PVGIS_VERSIONS, pvgisHasDatabase, type PvgisDatabase, type PvgisVersion, type SolarRadiation } from "./solar.js";
 import * as z from "zod";
@@ -685,4 +686,118 @@ export const GeoSolarAtPointOutputSchema: z.ZodType<GeoSolarAtPointOutput> = z.o
     .describe("The mean of each month over the years, from January to December, rounded to 0.01"),
   yearly: z.object({ horizontal: kwh, optimal: kwh, plane: planeKwh }).describe("The sum of the 12 monthly means, rounded to 0.01"),
   attribution: z.string().describe("The citation of the PVGIS data (CC BY 4.0) and the changes of this package"),
+});
+
+// =============================================================================
+// geo.weatherAlerts and geo.earthquakes Types - Give the hazards at a point
+// =============================================================================
+
+/** The input of `geo.weatherAlerts`: a point. */
+export interface GeoWeatherAlertsInput {
+  lat: number;
+  lon: number;
+  userAgent: string;
+  timeoutMs?: number | undefined;
+}
+
+/** The output of `geo.weatherAlerts`: the active alerts at the point. */
+export interface GeoWeatherAlertsOutput {
+  alerts: WeatherAlert[];
+  updated?: string | undefined;
+  attribution: string;
+}
+
+const latitude = z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)");
+const longitude = z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)");
+const feedTimeout = z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 20000)");
+
+export const GeoWeatherAlertsInputSchema: z.ZodType<GeoWeatherAlertsInput> = z.object({
+  lat: latitude,
+  lon: longitude,
+  userAgent,
+  timeoutMs: feedTimeout,
+});
+
+const optionalText = z.string().optional();
+
+export const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput> = z.object({
+  alerts: z
+    .array(
+      z.object({
+        id: z.string(),
+        event: z.string().describe("The kind of event, for example Tornado Warning"),
+        severity: z.string().describe("Extreme, Severe, Moderate, Minor or Unknown"),
+        urgency: z.string(),
+        certainty: z.string(),
+        area: z.string(),
+        status: optionalText.describe("Actual, or a kind of test or exercise"),
+        messageType: optionalText,
+        headline: optionalText,
+        description: optionalText,
+        instruction: optionalText,
+        sent: optionalText,
+        effective: optionalText,
+        onset: optionalText,
+        expires: optionalText,
+        ends: optionalText,
+        sender: optionalText,
+      }),
+    )
+    .describe("The active alerts, in the sequence of the service"),
+  updated: optionalText.describe("The time of the last change of the list"),
+  attribution: z.string(),
+});
+
+/** The input of `geo.earthquakes`: a point, a radius and the filters. */
+export interface GeoEarthquakesInput {
+  lat: number;
+  lon: number;
+  radiusKm?: number | undefined;
+  minMagnitude?: number | undefined;
+  since?: string | undefined;
+  limit?: number | undefined;
+  userAgent: string;
+  timeoutMs?: number | undefined;
+}
+
+/** The output of `geo.earthquakes`: the earthquakes, newest first. */
+export interface GeoEarthquakesOutput {
+  earthquakes: Earthquake[];
+  /** True when the answer has as many events as the limit. The catalog can have more. */
+  limitReached: boolean;
+  attribution: string;
+}
+
+export const GeoEarthquakesInputSchema: z.ZodType<GeoEarthquakesInput> = z.object({
+  lat: latitude,
+  lon: longitude,
+  radiusKm: z.number().positive().max(20001.6).optional().describe("The radius around the point, in kilometres (default: 500)"),
+  minMagnitude: z.number().min(-1).max(10).optional().describe("The least magnitude (default: 2.5)"),
+  since: z.iso.datetime({ offset: true }).optional().describe("The start of the time window, ISO 8601 (default: 30 days ago)"),
+  limit: z.number().int().min(1).max(1000).optional().describe("The most events (default: 50)"),
+  userAgent,
+  timeoutMs: feedTimeout,
+});
+
+export const GeoEarthquakesOutputSchema: z.ZodType<GeoEarthquakesOutput> = z.object({
+  earthquakes: z
+    .array(
+      z.object({
+        id: z.string(),
+        magnitude: z.number().nullable(),
+        time: z.number().describe("Milliseconds since the epoch"),
+        lat: z.number(),
+        lon: z.number(),
+        depthKm: z.number().nullable(),
+        tsunami: z.boolean().describe("True when the USGS marks the event for a tsunami message"),
+        place: optionalText,
+        type: optionalText,
+        status: optionalText,
+        alert: optionalText,
+        url: optionalText,
+      }),
+    )
+    .describe("The earthquakes, newest first"),
+  limitReached: z.boolean().describe("True when the answer has as many events as the limit"),
+  attribution: z.string(),
 });
