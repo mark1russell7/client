@@ -21,7 +21,7 @@ import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../tel
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StorePlan, type StoreWrite } from "./adapter.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
-import { planQuery, prepareQuery, STORE_ROWS_TABLE, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
+import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
 import { schemaOf, type TableView } from "./schema.js";
@@ -341,12 +341,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   /** This function does the later steps of a query in the core, over the rows that the store gives. */
   const runAfterStore = async (prepared: PreparedQuery, first: StorePlan["query"], later: CoreWork): Promise<QueryResult> => {
     const rows = await runInStore(prepared, { query: first, maxRows: CORE_ROWS });
-    if (rows.length > CORE_ROWS) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the store gives more rows for the steps of the core` }], stopped: "rows" };
-    telemetry.coreRows(rows.length);
-    const table: QueryTableData = { fields: later.fields, rows: rows.map((values, index) => ({ id: String(index), values })) };
-    const done = evaluateQuery(later.query, new Map([[STORE_ROWS_TABLE, table]]), filters, { rows: CORE_ROWS });
-    if (!done.ok) return done;
-    return { ok: true, columns: prepared.columns, rows: done.rows.map((row) => Object.fromEntries(later.result.map(([name, source]) => [name, row[source] ?? null]))) };
+    if (rows.length <= CORE_ROWS) telemetry.coreRows(rows.length);
+    return finishInCore(prepared.columns, later, rows);
   };
 
   const query = (value: unknown): Promise<QueryResult> => {

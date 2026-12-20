@@ -15,8 +15,9 @@ import { CONTRACT_CATALOG, row } from "../testing/fixtures.js";
 import type { DatastoreRow, StoreAdapter, StorePlan } from "./adapter.js";
 import { CAPABILITY_IDS, CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
 import { openDatastore } from "./datastore.js";
-import type { PlanStep } from "./planner.js";
+import { finishInCore, planQuery, prepareQuery, type PlanStep } from "./planner.js";
 import { DatastoreRefusal } from "./refusal.js";
+import { schemaOf } from "./schema.js";
 
 /** The levels that a property gives to some capabilities. */
 type Levels = Partial<Record<CapabilityId, CapabilityLevel>>;
@@ -194,6 +195,15 @@ describe("the planner", () => {
     );
     // The runs reach each kind of plan.
     for (const count of Object.values(outcomes)) expect(count).toBeGreaterThan(20);
+  });
+
+  it("fails with words when its query for the store breaks a rule, and gives the problems of a bad query of the core", () => {
+    const prepared = prepareQuery({ format: "query/1", from: { table: "people" }, where: { "people.age": 1 }, group: { totals: [{ as: "n", fn: "count" }] } }, schemaOf(CONTRACT_CATALOG));
+    if (!prepared.ok) throw new Error("the query has problems");
+    const capabilities = testStore({ filter: "store", totals: "core" }).adapter.capabilities;
+    expect(() => planQuery({ ...prepared, fields: new Map() }, capabilities)).toThrow("The planner made a bad query for the store: there is no table");
+    const work = { query: { format: "query/1", from: { table: "none" } }, fields: [], result: [] } as const;
+    expect(finishInCore([], work, [])).toMatchObject({ ok: false, problems: expect.any(Array) });
   });
 
   const many = Array.from({ length: CORE_ROWS + 1 }, (_, index) => row(`p${index}`, { name: "Ada", age: index % 100 }));

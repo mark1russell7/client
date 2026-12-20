@@ -12,6 +12,7 @@
 
 import {
   checkQuery,
+  evaluateQuery,
   parseQuery,
   QUERY_SCHEMA,
   tablesOfQuery,
@@ -21,10 +22,12 @@ import {
   type QueryField,
   type QueryFilter,
   type QueryProblem,
+  type QueryResult,
+  type QueryRow,
 } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
 import type { Catalog } from "../catalog/records.js";
-import type { CapabilityId, CapabilityList } from "./capabilities.js";
+import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreRefusal } from "./refusal.js";
 import { schemaOf, type Schema, type TableView } from "./schema.js";
 
@@ -177,6 +180,18 @@ function divide(prepared: PreparedQuery, ofStore: ReadonlySet<PlanStepName>): Re
       result: columns.map(({ name }, index) => [name, rename(sources[index]!)] as const),
     },
   };
+}
+
+/**
+ * This function does the work of the core over the rows that the store gives. It gives the columns of the query of the
+ * person. More than `CORE_ROWS` rows stop the query.
+ */
+export function finishInCore(columns: readonly QueryColumn[], { query, fields, result }: CoreWork, rows: readonly QueryRow["values"][]): QueryResult {
+  if (rows.length > CORE_ROWS) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the store gives more rows for the steps of the core` }], stopped: "rows" };
+  const table = { fields, rows: rows.map((values, index) => ({ id: String(index), values })) };
+  const done = evaluateQuery(query, new Map([[STORE_ROWS_TABLE, table]]), filters, { rows: CORE_ROWS });
+  if (!done.ok) return done;
+  return { ok: true, columns, rows: done.rows.map((row) => Object.fromEntries(result.map(([name, source]) => [name, row[source] ?? null]))) };
 }
 
 /**

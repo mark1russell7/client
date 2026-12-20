@@ -30,7 +30,9 @@ const lacking = openDatastore({
   catalog: CATALOG,
   adapter: { ...memoryAdapter(), capabilities: { ...memoryAdapter().capabilities, filter: { level: "none", how: "The store has no filter.", evidence: "product" } } },
 });
-const registry = createRegistry(createDatastoreModule({ storeOf: (id) => ({ memory, lacking })[id as "memory" | "lacking"] }));
+/** A store with a broken capability list. It is a fault of the host, not an answer. */
+const broken = { system: "memory", capabilities: {} as never, catalog: CATALOG };
+const registry = createRegistry(createDatastoreModule({ storeOf: (id) => ({ memory, lacking, broken })[id as "memory"] }));
 const explain = async (input: object): Promise<unknown> => outputValue(await invokePath(["datastore", "explain"], input, { registry }));
 
 const capture = captureTelemetry();
@@ -74,6 +76,13 @@ describe("datastore.explain", () => {
   it("gives NOT_FOUND for a store that the host does not give, and the problems of a bad query", async () => {
     expect(await explain({ store: "shed", query: QUERY })).toEqual({ ok: false, code: "NOT_FOUND" });
     expect(await explain({ store: "memory", query: { ...QUERY, from: { table: "none" } } })).toMatchObject({ ok: false, problems: expect.any(Array) });
+  });
+
+  it("fails for a fault of the host, and gives an open store the problems of a bad query", async () => {
+    await expect(explain({ store: "broken", query: QUERY })).rejects.toBeDefined();
+    const [span] = await ownSpans();
+    expect(span?.status.code).toBe(SpanStatusCode.ERROR);
+    expect(await memory.explain({ ...QUERY, from: { table: "none" } })).toMatchObject({ ok: false });
   });
 
   it("puts the steps of each plan on its span, and no name of the query", async () => {
