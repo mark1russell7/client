@@ -6,7 +6,7 @@
  * a capability with the level `none` is refused before a read.
  */
 
-import { checkQuery, evaluateQuery, parseQuery, tablesOfQuery, type QueryDocument, type QueryField, type QueryResult, type QueryTableData } from "@mark1russell7/coeval/query";
+import { evaluateQuery, type QueryResult, type QueryTableData } from "@mark1russell7/coeval/query";
 import type { ChangeAlgebra } from "@mark1russell7/coeval/versions";
 import { isErr } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
@@ -18,9 +18,10 @@ import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
-import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreWrite } from "./adapter.js";
+import { adapterProblems, type DatastoreRow, type StoreAdapter, type StorePlan, type StoreWrite } from "./adapter.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
+import { planQuery, prepareQuery, STORE_ROWS_TABLE, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
 import { schemaOf, type TableView } from "./schema.js";
@@ -70,10 +71,17 @@ export interface Datastore<C = never> {
   /**
    * This method gives the result of a `query/1` document with the names of a person. A bad document gives its problems.
    * A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+   * The store does the first steps of the query, and the core does each later step on `CORE_ROWS` rows at most.
    *
    * @throws DatastoreRefusal when no program does a part of the query
    */
   query(query: unknown): Promise<QueryResult>;
+  /**
+   * This method gives the plan of a `query/1` document: the program that does each step. It reads no row.
+   *
+   * @throws DatastoreRefusal when no program does a part of the query
+   */
+  explain(query: unknown): Promise<QueryExplanation>;
   /**
    * This method changes the catalog with typed changes. It writes the changed records of the catalog in one commit, and no
    * row. A change that makes a rule stricter gives problems when a row in the store breaks the new rule.
@@ -85,14 +93,11 @@ export interface Datastore<C = never> {
   close(): Promise<void>;
 }
 
-/** This function gives the capabilities that a query needs. */
-function needsOf({ joins, where, order, limit, group }: QueryDocument): CapabilityId[] {
-  return [
-    ...(joins?.length ? ["link" as const] : []),
-    ...(where !== undefined || order?.length || limit !== undefined ? ["filter" as const] : []),
-    ...(group !== undefined ? ["totals" as const] : []),
-  ];
-}
+/** This function gives the span attributes of a plan: the steps of the store and the steps of the core. */
+const planAttributes = (steps: readonly PlanStep[]): Record<string, string[]> => ({
+  [DATASTORE_ATTRIBUTES.planStore]: steps.filter(({ by }) => by === "store").map(({ step }) => step),
+  [DATASTORE_ATTRIBUTES.planCore]: steps.filter(({ by }) => by === "core").map(({ step }) => step),
+});
 
 /** The fields of a record that do not change. A link has no stored name. */
 interface KeptFields {
@@ -169,12 +174,6 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     const table = schema.byId.get(name) ?? schema.byName.get(name);
     if (table === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live table ${name}`);
     return table;
-  };
-
-  /** This function gives the fields of a table for a query. A `ref` column has the name of the table that it points to. */
-  const fieldsOf = ({ columns, refs }: TableView): QueryField[] => {
-    const targets = new Map(refs.map(({ column, target }) => [column.id, schema.byId.get(target)!.record.name]));
-    return columns.map(({ id, name, type }) => ({ name, type, ...(targets.has(id) ? { table: targets.get(id)! } : {}) }));
   };
 
   /** This function reads the rows of collections for the core, and refuses more than `CORE_ROWS` rows. */
@@ -318,46 +317,71 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     };
   };
 
-  const query = (value: unknown): Promise<QueryResult> =>
-    telemetry.operation(
+  /** This function gives a query to the store, with the stored names of its tables. */
+  const runInStore = ({ tables, fields }: PreparedQuery, plan: Pick<StorePlan, "query" | "maxRows">) => {
+    const names = Object.fromEntries(
+      tables.map(([name, { record, columns }]) => [
+        name,
+        { collection: record.stored, columns: Object.fromEntries(fields.get(name)!.map(({ name: field, ...type }, index) => [field, { stored: columns[index]!.stored, ...type }])) },
+      ]),
+    );
+    const only = tables.length === 1 ? tables[0]![1].record.id : undefined;
+    return telemetry.store("query", () => adapter.run!({ ...plan, tables: names }), { table: only });
+  };
+
+  /** This function reads the rows of the tables of a query, and does each step in the core. */
+  const runInCore = async ({ query: document, tables, fields }: PreparedQuery): Promise<QueryResult> => {
+    const load = (): ReturnType<typeof readForCore> => readForCore(tables.map(([, { record }]) => record.stored));
+    // Two reads can have a commit between them, so a query over many tables waits for its place in the queue.
+    const stored = await (tables.length > 1 ? inOrder(load) : load());
+    if (stored === undefined) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the tables of the query have more` }], stopped: "rows" };
+    const data = new Map(
+      tables.map(([name, { record, columns }]): [string, QueryTableData] => [
+        name,
+        { fields: fields.get(name)!, rows: stored.get(record.stored)!.map(({ id, values }) => ({ id, values: Object.fromEntries(columns.map((column) => [column.name, values[column.stored]])) })) },
+      ]),
+    );
+    return evaluateQuery(document, data, filters, { rows: CORE_ROWS });
+  };
+
+  /** This function does the later steps of a query in the core, over the rows that the store gives. */
+  const runAfterStore = async (prepared: PreparedQuery, first: StorePlan["query"], later: CoreWork): Promise<QueryResult> => {
+    const rows = await runInStore(prepared, { query: first, maxRows: CORE_ROWS });
+    if (rows.length > CORE_ROWS) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the store gives more rows for the steps of the core` }], stopped: "rows" };
+    telemetry.coreRows(rows.length);
+    const table: QueryTableData = { fields: later.fields, rows: rows.map((values, index) => ({ id: String(index), values })) };
+    const done = evaluateQuery(later.query, new Map([[STORE_ROWS_TABLE, table]]), filters, { rows: CORE_ROWS });
+    if (!done.ok) return done;
+    return { ok: true, columns: prepared.columns, rows: done.rows.map((row) => Object.fromEntries(later.result.map(([name, source]) => [name, row[source] ?? null]))) };
+  };
+
+  const query = (value: unknown): Promise<QueryResult> => {
+    let steps: readonly PlanStep[] = [];
+    return telemetry.operation(
       "query",
       async (): Promise<QueryResult> => {
         checkOpen();
-        const parsed = parseQuery(value);
-        if (!parsed.ok) return parsed;
-        const tables = tablesOfQuery(parsed.query).flatMap((name) => {
-          const table = schema.byName.get(name);
-          return table === undefined ? [] : [[name, table] as const];
-        });
-        const fields = new Map(tables.map(([name, table]) => [name, fieldsOf(table)]));
-        const checked = checkQuery(parsed.query, fields, filters);
-        if (!checked.ok) return checked;
-        const needs = needsOf(checked.query);
-        needs.forEach(need);
-        if (adapter.run !== undefined && ["filter" as const, ...needs].every((id) => level(id) === "store")) {
-          const names = Object.fromEntries(
-            tables.map(([name, { record, columns }]) => [
-              name,
-              { collection: record.stored, columns: Object.fromEntries(fields.get(name)!.map(({ name: field, ...type }, index) => [field, { stored: columns[index]!.stored, ...type }])) },
-            ]),
-          );
-          const only = tables.length === 1 ? tables[0]![1].record.id : undefined;
-          const rows = await telemetry.store("query", () => adapter.run!({ query: checked.query, tables: names }), { table: only });
-          return { ok: true, columns: checked.columns, rows };
-        }
-        const load = (): ReturnType<typeof readForCore> => readForCore(tables.map(([, { record }]) => record.stored));
-        // Two reads can have a commit between them, so a query over many tables waits for its place in the queue.
-        const stored = await (tables.length > 1 ? inOrder(load) : load());
-        if (stored === undefined) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the tables of the query have more` }], stopped: "rows" };
-        const data = new Map(
-          tables.map(([name, { record, columns }]): [string, QueryTableData] => [
-            name,
-            { fields: fields.get(name)!, rows: stored.get(record.stored)!.map(({ id, values }) => ({ id, values: Object.fromEntries(columns.map((column) => [column.name, values[column.stored]])) })) },
-          ]),
-        );
-        return evaluateQuery(checked.query, data, filters, { rows: CORE_ROWS });
+        const prepared = prepareQuery(value, schema);
+        if (!prepared.ok) return prepared;
+        const plan = planQuery(prepared, capabilities);
+        steps = plan.steps;
+        if (plan.store === undefined) return runInCore(prepared);
+        if (plan.core !== undefined) return runAfterStore(prepared, plan.store, plan.core);
+        return { ok: true, columns: prepared.columns, rows: await runInStore(prepared, { query: plan.store }) };
       },
-      (result) => ({ outcome: result.ok ? "ok" : "problems", ...(result.ok ? { spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: result.rows.length } } : {}) }),
+      (result) => ({ outcome: result.ok ? "ok" : "problems", spanAttributes: { ...planAttributes(steps), ...(result.ok ? { [DATASTORE_ATTRIBUTES.rows]: result.rows.length } : {}) } }),
+    );
+  };
+
+  const explain = (value: unknown): Promise<QueryExplanation> =>
+    telemetry.operation(
+      "explain",
+      async (): Promise<QueryExplanation> => {
+        checkOpen();
+        const prepared = prepareQuery(value, schema);
+        return prepared.ok ? { ok: true, columns: prepared.columns, steps: planQuery(prepared, capabilities).steps } : prepared;
+      },
+      (answer) => (answer.ok ? { outcome: "ok", spanAttributes: planAttributes(answer.steps) } : { outcome: "problems" }),
     );
 
   /** This function gives the writes of the records that the store does not have. It finds a catalog that another program changed. */
@@ -418,6 +442,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     collection,
     write,
     query,
+    explain,
     change,
     close: async () => {
       if (isClosed) return;
