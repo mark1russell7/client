@@ -12,7 +12,7 @@ npm install @procedures/bundle-mcp
 
 `src/register.ts` exports these lists:
 
-- `mcpNamespaces`: the namespaces whose procedures are tools. At this time: `client`, `cue`, `docker`, `handle`, `json`, `lib`, `logs`, `mongo`, `pnpm`, `procedure`, `program`, `sink`, `sqlite`, `vitest` and `yaml`.
+- `mcpNamespaces`: the namespaces whose procedures are tools. At this time: `client`, `cue`, `docker`, `handle`, `json`, `lib`, `logs`, `mongo`, `pnpm`, `procedure`, `program`, `sink`, `sqlite`, `vitest`, `workflow` and `yaml`.
 - `mcpExclude`: procedures of those namespaces that are not tools.
   - `vitest.watch`, `vitest.stop` and `vitest.list` manage processes that live longer than a tool call.
   - `docker.prune` deletes in bulk, and `docker.volume.remove` deletes the data of a volume. `docker.push` can carry an image out to any registry.
@@ -23,7 +23,7 @@ npm install @procedures/bundle-mcp
   - `pnpm.pack` writes a tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the lockfile in one call.
   - `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
 
-The result is 124 tools (December 2026):
+The result is 140 tools (December 2026):
 
 | Namespace | Tools |
 |---|---|
@@ -41,6 +41,7 @@ The result is 124 tools (December 2026):
 | `sink` | 15: `errors`, `events`, `links`, `logql`, `logs`, `metrics`, `names`, `points`, `promql`, `services`, `slo`, `slowest`, `stats`, `trace`, `traces`. They read the OTLP sink on the loopback address (`@procedures/sink`), and they change nothing. |
 | `sqlite` | 11: `execute`, `query`, `schema`, `tables`, and the generated `openDatabase`, `userVersion`, `schemaVersion`, `tableColumns`, `addMissingColumns`, `checkIntegrity`, `checkpoint`. `openDatabase` gives a handle, and the others take it. |
 | `vitest` | 2: `coverage`, `run` |
+| `workflow` | 16: `create`, `check`, `outputChoices`, and one tool for each operation of the table `OPERATIONS` of `@mark1russell7/workflow` (`addJob`, `setNeed`, `addStep` and the others). `outputChoices` gives the values that `takeOutput` can write at a path. No tool stores anything. |
 | `yaml` | 2: `parse`, `stringify`. They are pure. |
 
 `packages/impl-mcp-dev/tools.snapshot.txt` has the exact list. A test of `impl-mcp-dev` starts the real server and compares its tools with the list. The site shows the list too: <https://mark1russell7.github.io/client/claude/>.
@@ -68,7 +69,7 @@ An install uses much memory. On a computer that many sessions share, each instal
 
 ## The packages of the bundle
 
-`register.ts` imports `client-lib`, `client-dag`, `client-procedure`, `compiler`, `client-cue`, `client-docker`, `client-pnpm`, `client-mongo`, `sink`, `client-sqlite` and `client-vitest`. Their dependencies register `shell.*`, `fs.*` and `git.*`. `client-lib` also registers `ecosystem.procedures`, and `client-dag` registers `dag.traverse`. These procedures are registered but are not tools.
+`register.ts` imports `client-lib`, `client-dag`, `client-procedure`, `compiler`, `client-cue`, `client-docker`, `client-pnpm`, `client-mongo`, `sink`, `client-sqlite`, `client-vitest` and `workflow`. Their dependencies register `shell.*`, `fs.*` and `git.*`. `client-lib` also registers `ecosystem.procedures`, and `client-dag` registers `dag.traverse`. These procedures are registered but are not tools.
 
 ## Use
 

@@ -26,13 +26,14 @@ interface Property {
 }
 
 describe("the input schemas of the MCP tools", () => {
-  it("has the 124 tools of the snapshot", () => {
+  it("has the 140 tools of the snapshot", () => {
     // procedure.manifest is the 63rd (roadmap R17), program.check and program.compile came with R22,
     // program.diagram and program.explain with R23, then client.trace and procedure.search,
     // handle.list, handle.close and seven generated sqlite procedures, and the fifteen
     // reads of the OTLP sink (sink.*), one for each query route of the sink, and six pnpm procedures
-    // (pnpm.install, pnpm.add, pnpm.remove, pnpm.list, pnpm.why, pnpm.outdated) with the lease of a host
-    expect(tools.length).toBe(124);
+    // (pnpm.install, pnpm.add, pnpm.remove, pnpm.list, pnpm.why, pnpm.outdated) with the lease of a host, then the
+    // 16 procedures of @procedures/workflow (workflow.*)
+    expect(tools.length).toBe(140);
   });
 
   for (const procedure of tools) {

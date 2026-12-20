@@ -120,5 +120,21 @@ sqlite.tables: read only
 sqlite.userVersion: read only
 vitest.coverage: destructive, open world
 vitest.run: destructive, open world
+workflow.addJob: read only
+workflow.addProcedureStep: read only
+workflow.addStep: read only
+workflow.addTrigger: read only
+workflow.check: read only
+workflow.create: read only
+workflow.moveStep: read only
+workflow.outputChoices: read only
+workflow.removeJob: read only
+workflow.removeStep: read only
+workflow.renameJob: read only
+workflow.set: read only
+workflow.setName: read only
+workflow.setNeed: read only
+workflow.setWorkspace: read only
+workflow.takeOutput: read only
 yaml.parse: read only
 yaml.stringify: read only

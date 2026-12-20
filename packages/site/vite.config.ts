@@ -14,7 +14,9 @@ const config: UserConfig = {
   // Each browser of the default build target of Vite has public class fields. The value "es2020" of
   // that target makes esbuild replace each field with a helper call. The calls cost bytes, and the
   // workers have a small budget (e2e/seo.spec.ts).
-  esbuild: { supported: { "class-field": true } },
+  // Each of these browsers also has optional chaining. Without "optional-chain", esbuild writes a longer
+  // test for each `?.`, because Chrome and Edge before version 91 have a rare fault with it.
+  esbuild: { supported: { "class-field": true, "optional-chain": true } },
   // After the build: an HTML file for each page (prerendered in Chromium), 404.html, the
   // Open Graph images, sitemap.xml and llms.txt (src/build-time/static-routes.ts). SITE_PRERENDER=0
   // turns off the Chromium steps. The build stops when a chunk that each page loads holds the catalog

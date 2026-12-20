@@ -54,6 +54,11 @@
       "dir": "packages/pages",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
       "gate": 70
+    },
+    "workflow": {
+      "dir": "packages/workflow",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 68
     }
   }
 }

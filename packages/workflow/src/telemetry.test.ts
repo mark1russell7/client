@@ -10,7 +10,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { applyOperation } from "@mark1russell7/workflow";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToKey, pathToMethod } from "@procedures/client";
-import { ACCEPTED, CATALOG, DOC } from "../test/fixtures.js";
+import { ACCEPTED, CATALOG, CHOICES_AT, DOC } from "../test/fixtures.js";
 import { createWorkflowModule, createWorkflowProcedures } from "./module.js";
 import { WORKFLOW_ATTRIBUTES, WORKFLOW_DURATION, WORKFLOW_FAILURE_EVENT, WORKFLOW_SCOPE } from "./telemetry.js";
 
@@ -27,6 +27,7 @@ const call = async (key: string, input: unknown, host = registry): Promise<unkno
 const SAMPLES: Readonly<Record<string, unknown>> = {
   "workflow.create": {},
   "workflow.check": { doc: named.doc },
+  "workflow.outputChoices": { doc: named.doc, at: CHOICES_AT },
   ...Object.fromEntries(Object.values(ACCEPTED).map(({ op, ...fields }) => [`workflow.${op}`, { doc: named.doc, ...fields }])),
 };
 

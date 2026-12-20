@@ -36,6 +36,30 @@ describe("the schemas of the procedures", () => {
     }
   });
 
+  it("gives each input field a description: the text of the table, the text of FIELD_DESCRIPTIONS, or a text from its name", () => {
+    const entries = new Map(describeRegistry(registry).procedures.map((entry) => [entry.key, entry]));
+    for (const id of OPERATION_IDS) {
+      const properties = (entries.get(`workflow.${id}`)?.input?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
+      for (const [name, field] of Object.entries(properties)) expect(field.description, `${id}.${name}`).toMatch(/\S/);
+    }
+    const host = new Map(
+      describeRegistry(createRegistry(createWorkflowModule({ catalog: CATALOG, operations: { keep: { summary: "This operation is a test.", input: { type: "object", properties: { job: { type: "string" }, color: { type: "string" }, size: { type: "integer", description: "The size" } } }, apply: (doc) => ({ ok: true, doc }) } } }))).procedures.map((entry) => [entry.key, entry]),
+    );
+    const fields = host.get("workflow.keep")?.input?.["properties"] as Record<string, { readonly description?: string }>;
+    expect(fields["job"]?.description).toBe(root.FIELD_DESCRIPTIONS["job"]);
+    expect(fields["color"]?.description).toBe("The input field color of the operation");
+    expect(fields["size"]?.description).toBe("The size");
+  });
+
+  it("gives each field of an input and of an object output a text, because an MCP host shows it to a model", () => {
+    for (const entry of describeRegistry(registry).procedures) {
+      for (const schema of [entry.input, entry.output]) {
+        const properties = (schema?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
+        for (const [name, field] of Object.entries(properties)) expect(field.description, `${entry.key}.${name}`).toBeTruthy();
+      }
+    }
+  });
+
   it("refuses an input that does not fit the schema of the table", async () => {
     await expect(call("addJob", { doc: DOC, color: "red" })).rejects.toThrow();
     await expect(call("setNeed", { doc: DOC, job: "test", need: "main", on: "yes" })).rejects.toThrow();
@@ -146,8 +170,21 @@ describe("the table of a host", () => {
     expect(await call("keep", { doc: DOC }, host)).toEqual({ ok: true, doc: DOC });
   });
 
+  it("keeps the text of a field from the table, and gives a field with no known text a text from its name", () => {
+    const changed = { ...OPERATIONS, removeJob: { ...OPERATIONS.removeJob, input: { ...OPERATIONS.removeJob.input, properties: { job: { type: "string", description: "The text of the table" }, force: { type: "boolean" } } } }, keep: spec({ note: { type: "string" } }) };
+    const entries = new Map(describeRegistry(createRegistry(createWorkflowModule({ operations: changed }))).procedures.map((entry) => [entry.key, entry.input?.["properties"] as Record<string, object>]));
+    expect(entries.get("workflow.removeJob")?.["job"]).toMatchObject({ description: "The text of the table" });
+    expect(entries.get("workflow.removeJob")?.["force"]).toMatchObject({ description: "The input field force of the operation" });
+    expect(entries.get("workflow.keep")?.["note"]).toMatchObject({ description: "The input field note of the operation" });
+  });
+
+  it("keeps the schema of a field that is not an object, because JSON Schema permits a boolean schema", () => {
+    const schema = root.operationInputSchema("keep", spec({ any: true }));
+    expect((schema["properties"] as Record<string, unknown>)["any"]).toBe(true);
+  });
+
   it("refuses an id or a field that the package owns", () => {
-    for (const id of ["create", "check"]) expect(() => createWorkflowProcedures({ operations: { [id]: spec({}) } })).toThrow(`the operation ${id}`);
+    for (const id of ["create", "outputChoices", "check"]) expect(() => createWorkflowProcedures({ operations: { [id]: spec({}) } })).toThrow(`the operation ${id}`);
     for (const field of root.RESERVED_FIELDS) expect(() => createWorkflowProcedures({ operations: { keep: spec({ [field]: {} }) } })).toThrow(`the input field ${field}`);
   });
 });

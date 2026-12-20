@@ -33,6 +33,8 @@ export const WORKFLOW_ATTRIBUTES = {
   outcome: "procedures.workflow.outcome",
   /** The count of the issues that `workflow.check` gives. Only the span has it. */
   issues: "procedures.workflow.issues",
+  /** The count of the choices that `workflow.outputChoices` gives. Only the span has it. */
+  choices: "procedures.workflow.choices",
 } as const;
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
