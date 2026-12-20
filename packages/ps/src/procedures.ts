@@ -7,7 +7,7 @@
  *
  * Each run is a nested `shell.run` call with a fixed argument list, the runner of
  * `defineCliTool()`. So each run has a span of kind CLIENT, for example `ps list`, a point of the
- * histogram `procedure.cli.duration`, and a failure has a log record in the trace. No span, point
+ * histogram `procedure.cli.duration`. A failure has a log record in the trace. No span, point
  * or record has a name, a command line or another part of the output.
  *
  * `ps` cannot put a command name with spaces before another column. Thus the command lines come

@@ -137,6 +137,12 @@
     "functions": 100,
     "branches": 96.1
   },
+  "@procedures/etcdctl": {
+    "lines": 94.1,
+    "statements": 91.6,
+    "functions": 100,
+    "branches": 89
+  },
   "@procedures/eventlog": {
     "lines": 100,
     "statements": 100,
@@ -148,6 +154,12 @@
     "statements": 90.9,
     "functions": 100,
     "branches": 75.2
+  },
+  "@procedures/ffmpeg": {
+    "lines": 91.7,
+    "statements": 89.7,
+    "functions": 100,
+    "branches": 90.7
   },
   "@procedures/fs": {
     "lines": 97.9,
@@ -347,6 +359,12 @@
     "functions": 94.2,
     "branches": 67.7
   },
+  "@procedures/ps": {
+    "lines": 90,
+    "statements": 90.1,
+    "functions": 100,
+    "branches": 96
+  },
   "@procedures/quantity": {
     "lines": 100,
     "statements": 100,
@@ -454,6 +472,12 @@
     "statements": 91.2,
     "functions": 92.9,
     "branches": 86.4
+  },
+  "@procedures/systemctl": {
+    "lines": 91.8,
+    "statements": 90.8,
+    "functions": 96.2,
+    "branches": 82.9
   },
   "@procedures/systems": {
     "lines": 92.1,

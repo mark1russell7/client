@@ -99,7 +99,15 @@
     "packages/schtasks/README.md",
     "packages/schtasks/src/**/*.ts",
     "packages/powershell/README.md",
-    "packages/powershell/src/**/*.ts"
+    "packages/powershell/src/**/*.ts",
+    "packages/etcdctl/README.md",
+    "packages/etcdctl/src/**/*.ts",
+    "packages/ffmpeg/README.md",
+    "packages/ffmpeg/src/**/*.ts",
+    "packages/ps/README.md",
+    "packages/ps/src/**/*.ts",
+    "packages/systemctl/README.md",
+    "packages/systemctl/src/**/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",

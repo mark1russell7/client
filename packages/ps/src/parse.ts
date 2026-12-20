@@ -78,9 +78,8 @@ export function parsePsColumns(stdout: string): PsColumns[] {
 const COMMAND_ROW = /^\s*(\d+)(?:\s(.*))?$/;
 
 /**
- * This function reads the output of the command run: the command line of each process id. A line
- * that does not start with an id continues nothing: it comes from a command line with a line
- * break, and the function skips it.
+ * This function reads the output of the command run: the command line of each process id. It
+ * skips a line that does not start with an id. Such a line comes after a line break in a command.
  */
 export function parsePsCommands(stdout: string): Map<number, string> {
   const commands = new Map<number, string>();
