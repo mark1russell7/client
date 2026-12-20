@@ -1,0 +1,70 @@
+name: Event log gates
+
+# The speed gate and the lag gate of @procedures/eventlog (packages/eventlog/bench/gates.ts). Each
+# reads a clock, thus only CI starts them. The second run breaks each gate on purpose and passes only
+# when both gates fail.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eventlog-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          paths: |
+            packages/eventlog/**
+            .github/workflows/eventlog-gates.yml
+
+  gates:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: Speed and lag
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pnpm version comes from "packageManager" in package.json
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - run: pnpm --filter "@procedures/eventlog..." run build
+      - name: The gates
+        run: node bench/gates.ts
+        working-directory: packages/eventlog
+      - name: The gates fail on a broken arm
+        run: node bench/gates.ts --flip
+        working-directory: packages/eventlog
+
+  eventlog-gates-ok:
+    name: Event log gates OK
+    if: ${{ !cancelled() }}
+    needs: [changes, gates]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: speed

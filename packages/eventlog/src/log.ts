@@ -6,20 +6,25 @@
  * - The append examines the envelope of each event, the catalog entry of its type, its producer and the schema of its data.
  *   Then it examines the access rule of the caller and the daily byte budget of the producer.
  * - The log sets `recordedtime`, `authtype` and `authid`. A read sets `sequence` from the position.
+ * - A sweep removes old events by the retention rule of their types, and a redaction removes the body of one event. Both use
+ *   the functions of `@mark1russell7/sqlite`, so the head does not go down and no position comes two times.
+ * - A refused event and a conflict leave a dead letter of the producer, with no body.
  * - The caller gives the clock, the catalog and the access rule. The log reads no clock and evaluates no scope rule.
  *
- * This module uses only the portable entry of `@mark1russell7/sqlite`, so it runs on each SQLite connection.
+ * This module uses only the portable entry of `@mark1russell7/sqlite`, so it operates on each SQLite connection.
  */
 
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord, type DecodeError } from "@mark1russell7/optional/read";
 import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
-import { eventLog, migrate, readTransaction, transaction, type EventLog, type LogRecord, type Nested, type SqlConnection, type SqlStatement } from "@mark1russell7/sqlite/portable";
+import { eventLog, migrate, readTransaction, transaction, type EventLog, type LogRecord, type Nested, type PruneRecord, type Redaction, type SqlConnection, type SqlStatement } from "@mark1russell7/sqlite/portable";
 import { type EventTypeEntry } from "./catalog.js";
 import { CURSOR_UNKNOWN, cursorPosition, encodeCursor } from "./cursor.js";
-import { decodeEvent, eventDecoder, type EventEnvelope } from "./envelope.js";
+import { openDeadLetters, DEAD_LETTER_STEP, type DeadLetters } from "./dead-letters.js";
+import { decodeEvent, eventDecoder, MAX_TIME_AHEAD_MS, type EventEnvelope } from "./envelope.js";
 import { checkEventOfType, encodeEvent, eventHash } from "./identity.js";
 import { problem } from "./read.js";
+import { observeOperation } from "./telemetry.js";
 
 /** The highest count of events of one append. */
 export const MAX_APPEND_EVENTS: number = 500;
@@ -60,7 +65,9 @@ export type RefusedCode =
   /** The access rule of the caller refuses the workspace of the event. */
   | "WORKSPACE_DENIED"
   /** The producer has no bytes left in its budget of the day. */
-  | "BUDGET";
+  | "BUDGET"
+  /** The time of the event is in a range that a prune removed. The log does not add such an event again. */
+  | "PRUNED_RANGE";
 
 /**
  * The result of one event of an append.
@@ -68,10 +75,11 @@ export type RefusedCode =
  * - `added`: the log wrote the event at `sequence`.
  * - `duplicate`: the log has an event with the same id and the same hash at `sequence`. Nothing changed.
  * - `conflict`: the log has a different event with the same id at `sequence`. Nothing changed.
- * - `refused`: the log refused the event for `code`. `problem` gives the path of the bad field. Nothing changed.
+ * - `redacted`: the log has a redacted event with the same id at `sequence`. Nothing changed.
+ * - `refused`: the log refused the event for `code`. `problem` gives the path of the bad field. The log changes no event.
  */
 export type AppendResult =
-  | { readonly kind: "added" | "duplicate" | "conflict"; readonly id: string; readonly partition: string; readonly sequence: string }
+  | { readonly kind: "added" | "duplicate" | "conflict" | "redacted"; readonly id: string; readonly partition: string; readonly sequence: string }
   | { readonly kind: "refused"; readonly id?: string; readonly code: RefusedCode; readonly problem: DecodeError };
 
 /** The actor that appends: the producer of the catalog, and the kind and the id of the actor that the host proved. */
@@ -114,6 +122,21 @@ export interface ReadPage {
   readonly next: string;
   /** The cursor of the last event of the log at the time of the read. */
   readonly head: string;
+  /** The prunes that removed events of the topic after the cursor of the read. It is absent when there is none. */
+  readonly pruned?: readonly PrunedRange[] | undefined;
+}
+
+/** A range that a prune removed: the events of a type with a time of the record at or before `through`. */
+export interface PrunedRange {
+  /** The type, or `*` for each type. */
+  readonly type: string;
+  readonly through: string;
+}
+
+/** The answer of one sweep: the record of each prune, and `more` when a limit stopped a prune. */
+export interface SweepReport {
+  readonly records: readonly PruneRecord[];
+  readonly more: boolean;
 }
 
 /** The position of one consumer: its cursor, its position, the count of events after it and the time of its last ack. */
@@ -141,6 +164,8 @@ export interface LogOptions {
   readonly newLogId?: (() => string) | undefined;
   /** What a call in a transaction of the caller does: `refuse` (the default) or `savepoint`. Refer to `transaction` of `@mark1russell7/sqlite`. */
   readonly nested?: Nested | undefined;
+  /** This function is the ring of a doorbell. The log starts it after an append that added an event. */
+  readonly onAppend?: (() => void) | undefined;
 }
 
 /** An open log. */
@@ -157,6 +182,24 @@ export interface Log {
   ack(consumer: string, cursor: string): Result<ConsumerPosition, typeof CURSOR_UNKNOWN>;
   /** This function gives the positions of the consumers, by id. */
   positions(): readonly ConsumerPosition[];
+  /** This function gives the position of one consumer, or `undefined` for a consumer with no ack. */
+  position(consumer: string): ConsumerPosition | undefined;
+  /** This function gives the event with an id. It gives `undefined` for an unknown, pruned or redacted event. */
+  get(id: string): EventEnvelope | undefined;
+  /** The dead letters of the producers and the consumers. */
+  readonly deadLetters: DeadLetters;
+  /**
+   * This function removes the events that are older than the retention rule of their type. A type with `keep` stays.
+   * `limit` is the highest count of events of one type in one call, so a call holds the write lock for a short time.
+   */
+  sweep(options?: { readonly limit?: number | undefined }): SweepReport;
+  /** This function gives the record of each prune, in order. */
+  prunes(): readonly PruneRecord[];
+  /**
+   * This function replaces the body of one event with a stub. The event keeps its id and its position, and no read gives
+   * it. It gives `undefined` when the log does not have the id.
+   */
+  redact(id: string, reason: string): Redaction | undefined;
 }
 
 /** One stored row: the event, its hash, the producer and the count of its bytes. */
@@ -214,7 +257,18 @@ function logSteps(table: string, newLogId: () => string): readonly ((db: SqlConn
       db.exec(`CREATE TABLE ${table}_usage (producer TEXT NOT NULL, day TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (producer, day)) STRICT`);
       db.exec(`CREATE INDEX ${table}_workspace ON ${table} (json_extract(body, '$.event.workspace'), seq)`);
     },
+    (db) => db.exec(DEAD_LETTER_STEP(table)),
   ];
+}
+
+/** This function tells if a topic has a type: its name, a prefix, for example `document.*`, or `*`. */
+function hasType(types: readonly string[], type: string): boolean {
+  return types.some((one) => one === "*" || one === type || (one.endsWith(".*") && type.startsWith(one.slice(0, -1))));
+}
+
+/** This function gives the refused result of an event in a range that a prune removed. */
+function prunedRange(event: EventEnvelope, lowWater: string): AppendResult {
+  return refused("PRUNED_RANGE", problem(["time"], `a time after the pruned range, which ends at ${lowWater}`, event.time), event.id);
 }
 
 /** This function gives a refused result. */
@@ -252,11 +306,12 @@ export function openLog(options: LogOptions): Log {
   migrate(db, logSteps(table, options.newLogId ?? (() => crypto.randomUUID())), { part: `eventlog:${table}`, name: `event log ${table}` });
   const id = (db.prepare(`SELECT value FROM ${table}_meta WHERE key = 'log'`).get() as { value: string }).value;
 
+  const deadLetters = openDeadLetters(db, { table, now, nested });
   const usageOf = preparedAtUse(db, `SELECT bytes FROM ${table}_usage WHERE producer = ? AND day = ?`);
   const addUsage = preparedAtUse(db, `INSERT INTO ${table}_usage (producer, day, bytes) VALUES (?, ?, ?) ON CONFLICT (producer, day) DO UPDATE SET bytes = bytes + excluded.bytes`);
   const readRows = preparedAtUse(
     db,
-    `SELECT seq, body FROM ${table} WHERE seq > ? ` +
+    `SELECT seq, body FROM ${table} WHERE seq > ? AND redacted IS NULL ` +
       `AND (? IS NULL OR json_extract(body, '$.event.workspace') IN (SELECT value FROM json_each(?))) ` +
       `AND (? = 1 OR EXISTS (SELECT 1 FROM json_each(?) AS t WHERE ${table}.type = t.value ` +
       `OR (substr(t.value, -2) = '.*' AND substr(${table}.type, 1, length(t.value) - 1) = substr(t.value, 1, length(t.value) - 1)))) ` +
@@ -270,7 +325,9 @@ export function openLog(options: LogOptions): Log {
   );
   const consumerRow = preparedAtUse(db, `SELECT consumer, position, at FROM ${table}_consumers WHERE consumer = ?`);
   const consumerRows = preparedAtUse(db, `SELECT consumer, position, at FROM ${table}_consumers ORDER BY consumer`);
-  const lagOf = preparedAtUse(db, `SELECT count(*) AS n FROM ${table} WHERE seq > ?`);
+  const lagOf = preparedAtUse(db, `SELECT count(*) AS n FROM ${table} WHERE seq > ? AND redacted IS NULL`);
+  const prunesAfter = preparedAtUse(db, `SELECT types, through FROM ${table}_prunes WHERE count > 0 AND last > ? ORDER BY n`);
+  const removable = preparedAtUse(db, `SELECT 1 AS one FROM ${table} WHERE type = ? AND at <= ? AND seq < ? LIMIT 1`);
 
   /** This function examines one event before the write. It gives the stored row, or a refused result. */
   const prepare = (input: unknown, appender: Appender, appendTime: number, recordedtime: string): StoredEvent | AppendResult => {
@@ -310,19 +367,40 @@ export function openLog(options: LogOptions): Log {
     const prepared = events.map((input) => prepare(input, appender, appendTime, recordedtime));
     const rows = prepared.filter((one): one is StoredEvent => "event" in one);
     const written = store.appendAll<AppendResult>(rows, (row) => {
+      // The sqlite home compares the time of the record. A late copy of a removed event has a new time of the record, so
+      // the log compares the time of the fact too. A removed event had a time at most `MAX_TIME_AHEAD_MS` after its record.
+      const lowWater = store.lowWater(row.type);
+      if (lowWater !== undefined && Date.parse(row.event.time) <= Date.parse(lowWater) + MAX_TIME_AHEAD_MS) return prunedRange(row.event, lowWater);
       const used = (usageOf().get(row.producer, day) as { bytes: number } | undefined)?.bytes ?? 0;
       if (used + row.bytes > budget) return refused("BUDGET", problem([], `at most ${String(budget)} bytes of the producer in the day ${day}`, used + row.bytes), row.id);
       addUsage().run(row.producer, day, row.bytes);
       return undefined;
     });
     let next = 0;
-    return prepared.map((one) => {
+    const results = prepared.map((one): AppendResult => {
       if (!("event" in one)) return one;
       // `appendAll` gives one result for each row, in order.
       const result = written[next++]!;
       if (result.kind === "refused") return result.problem;
+      if (result.kind === "pruned") return prunedRange(one.event, result.lowWater);
       return { kind: result.kind, id: one.id, partition: one.event.partitionkey, sequence: sequenceText(result.seq) };
     });
+    keepDeadLetters(appender.producer, results);
+    if (results.some((result) => result.kind === "added")) options.onAppend?.();
+    return results;
+  };
+
+  /**
+   * This function keeps a dead letter for each conflict and each refused event. A refusal of the budget leaves none,
+   * because the budget stops a producer that floods the file. The dead letter has no body.
+   */
+  const keepDeadLetters = (producer: string, results: readonly AppendResult[]): void => {
+    for (const result of results) {
+      if (result.kind === "conflict") deadLetters.add("producer", producer, { id: result.id, sequence: result.sequence, error: "CONFLICT: a different event has this id" });
+      else if (result.kind === "refused" && result.code !== "BUDGET") {
+        deadLetters.add("producer", producer, { id: result.id ?? "", error: `${result.code}: ${result.problem.path.join(".")}: ${result.problem.expected}` });
+      }
+    }
   };
 
   const read = (request: ReadRequest): Result<ReadPage, typeof CURSOR_UNKNOWN> =>
@@ -339,11 +417,57 @@ export function openLog(options: LogOptions): Log {
       const subject = topic.subjectPrefix ?? null;
       const rows = readRows().all(from.value, spaces, spaces, anyType, JSON.stringify(topic.types), subject, subject, subject, limit) as { seq: number; body: string }[];
       const events = rows.map((row) => ({ ...parseStored(JSON.parse(row.body)).event, sequence: sequenceText(row.seq) }));
+      const pruned = prunedAfter(from.value, topic.types);
       const last = rows.at(-1)?.seq;
       // A short page read each row up to the head, so the next read starts at the head.
       const next = rows.length < limit || last === undefined ? head : last;
-      return ok({ events, next: encodeCursor({ log: id, position: next }), head: encodeCursor({ log: id, position: head }) });
+      return ok({ events, next: encodeCursor({ log: id, position: next }), head: encodeCursor({ log: id, position: head }), ...(pruned.length === 0 ? {} : { pruned }) });
     }, { nested });
+
+  /** This function gives the latest end of the prunes of each type of a topic that removed events after a position. */
+  const prunedAfter = (position: number, topicTypes: readonly string[]): PrunedRange[] => {
+    const latest = new Map<string, string>();
+    for (const row of prunesAfter().all(position) as { types: string | null; through: string }[]) {
+      for (const type of row.types === null ? ["*"] : (JSON.parse(row.types) as string[])) {
+        if (type !== "*" && !hasType(topicTypes, type)) continue;
+        const before = latest.get(type);
+        if (before === undefined || before < row.through) latest.set(type, row.through);
+      }
+    }
+    return [...latest].map(([type, through]) => ({ type, through }));
+  };
+
+  const sweep = (request: { readonly limit?: number | undefined } = {}): SweepReport =>
+    observeOperation("sweep", () => {
+      const time = now();
+      const records: PruneRecord[] = [];
+      let more = false;
+      for (const entry of entries.values()) {
+        if (entry.retention === "keep") continue;
+        const through = new Date(time - entry.retention.maxAgeDays * 86_400_000).toISOString();
+        // A prune keeps a record also when it removes nothing, so the sweep asks first.
+        if (removable().get(entry.type, through, store.head()) === undefined) continue;
+        const record = store.prune({ through, types: [entry.type], limit: request.limit, at: new Date(time).toISOString() });
+        more ||= request.limit !== undefined && record.count === request.limit;
+        records.push(record);
+      }
+      return { records, more };
+    });
+
+  const redact = (eventId: string, reason: string): Redaction | undefined =>
+    observeOperation("redact", () => {
+      const redaction = store.redact(eventId, { reason, at: new Date(now()).toISOString() });
+      if (redaction === undefined) return undefined;
+      // The error text of a dead letter can quote the body.
+      deadLetters.clearError(eventId);
+      try {
+        // The WAL file can keep a copy of the old body until a checkpoint.
+        db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+      } catch {
+        // A checkpoint in a transaction of the caller fails. The next checkpoint of the file removes the copy.
+      }
+      return redaction;
+    });
 
   const positionOf = (row: { consumer: string; position: number; at: string }): ConsumerPosition => ({
     consumer: row.consumer,
@@ -369,10 +493,22 @@ export function openLog(options: LogOptions): Log {
 
   return {
     id,
-    append,
+    append: (events, appender) => observeOperation("append", () => append(events, appender)),
     read,
     head: () => encodeCursor({ log: id, position: store.head() }),
     ack,
     positions: () => (consumerRows().all() as { consumer: string; position: number; at: string }[]).map(positionOf),
+    position: (consumer) => {
+      const row = consumerRow().get(consumer) as { consumer: string; position: number; at: string } | undefined;
+      return row === undefined ? undefined : positionOf(row);
+    },
+    get: (eventId) => {
+      const found = store.get(eventId);
+      return found === undefined ? undefined : { ...found.event.event, sequence: sequenceText(found.seq) };
+    },
+    deadLetters,
+    sweep,
+    prunes: () => store.prunes(),
+    redact,
   };
 }

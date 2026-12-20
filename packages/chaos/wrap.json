@@ -1,0 +1,15 @@
+{
+  "home": "@mark1russell7/rigor-chaos",
+  "entry": ".",
+  "namespace": [
+    "chaos"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  },
+  "pure": true
+}

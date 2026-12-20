@@ -1,0 +1,6 @@
+{
+  "streams": [
+    { "index": 0, "codec_name": "gif", "codec_type": "video", "width": 640, "height": 360, "r_frame_rate": "25/1", "avg_frame_rate": "25/1", "duration": "4.800000", "nb_frames": "N/A", "nb_read_frames": "120" }
+  ],
+  "format": { "filename": "hero.gif", "nb_streams": 1, "format_name": "gif", "duration": "4.800000", "size": "183245", "bit_rate": "305408" }
+}

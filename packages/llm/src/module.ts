@@ -29,6 +29,7 @@ import { llmComplete } from "./procedures/llm/complete.js";
 import { llmStructured, MAX_RETRIES } from "./procedures/llm/structured.js";
 import { llmStream } from "./procedures/llm/stream.js";
 import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmSettings } from "./anthropic.js";
+import { embeddingSettings, llmEmbed, MAX_BATCH, MAX_TEXTS, type EmbeddingOptions, type EmbeddingSettings, type LlmEmbedInput, type LlmEmbedOutput } from "./embeddings.js";
 import { MAX_REQUEST_RETRIES } from "./retry.js";
 import { fetchStep, type FetchStepKind } from "./local/fetch-step.js";
 import { LOCAL_MODELS, localModel, type LocalModel } from "./local/models.js";
@@ -157,6 +158,26 @@ const index = z.number().int().describe("The index of the content block");
 
 const round = z.number().int().describe("The number of the request whose answer asked for the tool");
 
+const LlmEmbedInputSchema = z.object({
+  texts: z.array(z.string().min(1).max(4_000_000)).min(1).max(MAX_TEXTS).describe("The texts. Each text gets one vector"),
+  role: z.enum(["query", "document"]).describe("query: the text of a search. document: a text that a search reads"),
+  prefix: z.string().max(1_000).optional().describe("The text before each text. Many models want a different prefix for each role"),
+  model: requestFields.model.describe("The embeddings model (default: the model of the module)"),
+  dimensions: z.number().int().positive().max(65_536).optional().describe("The count of numbers of each vector, for a model that can give fewer"),
+  batchSize: z.number().int().min(1).max(MAX_BATCH).optional().describe("The most texts in one request (default 64)"),
+  timeoutMs: requestFields.timeoutMs,
+  retries: toolFields.retries,
+});
+
+const LlmEmbedOutputSchema = z.object({
+  model: z.string().describe("The model that gave the vectors"),
+  role: z.enum(["query", "document"]).describe("The role of the texts"),
+  dimensions: z.number().int().describe("The count of numbers of each vector"),
+  vectors: z.array(z.array(z.number())).describe("One vector for each text, in the sequence of the texts"),
+  inputTokens: z.number().int().describe("The tokens of the input, added over the requests. A server that gives no usage adds 0"),
+  requests: z.number().int().describe("The number of requests"),
+});
+
 const LlmStreamOutputSchema = z
   .discriminatedUnion("type", [
     z.object({ type: z.literal("start"), id: z.string().describe("The ID of the message"), model: z.string().describe("The model that answers"), usage }),
@@ -245,8 +266,21 @@ type LlmFetchStepOutput = z.infer<typeof LlmFetchStepOutputSchema>;
  */
 const SENDS_TO_MODEL: Effects = Object.freeze({ reads: Object.freeze(["network"]), writes: Object.freeze(["network"]), destructive: false, idempotent: false });
 
-/** The three procedures, with handlers that use the settings. */
-function llmProcedures(settings: LlmSettings): AnyProcedure[] {
+/** The procedures of the package, with handlers that use the settings. */
+function llmProcedures(settings: LlmSettings, embeddings: EmbeddingSettings): AnyProcedure[] {
+  const llmEmbedProcedure = createProcedure()
+    .path(["llm", "embed"])
+    .input(LlmEmbedInputSchema)
+    .output(LlmEmbedOutputSchema)
+    .meta({
+      description: "Give one vector for each text, from an embeddings model of an OpenAI-shape API, sent in batches",
+      tags: ["llm", "embeddings"],
+      output: "json",
+      effects: SENDS_TO_MODEL,
+    })
+    .handler(async (input: LlmEmbedInput, ctx: ProcedureContext): Promise<LlmEmbedOutput> => llmEmbed(input, ctx, settings, embeddings))
+    .build();
+
   const llmCompleteProcedure = createProcedure()
     .path(["llm", "complete"])
     .input(LlmCompleteInputSchema)
@@ -301,7 +335,7 @@ function llmProcedures(settings: LlmSettings): AnyProcedure[] {
   // The same rule as for llm.complete: the input names the procedures that the model can call
   markDataDriven(llmStreamProcedure);
 
-  return [llmCompleteProcedure, llmStructuredProcedure, llmStreamProcedure, llmLocalModelsProcedure, llmFetchStepProcedure];
+  return [llmCompleteProcedure, llmStructuredProcedure, llmStreamProcedure, llmEmbedProcedure, llmLocalModelsProcedure, llmFetchStepProcedure];
 }
 
 /** `llm.localModels`: the records of the local models. It reads nothing and writes nothing. */
@@ -343,7 +377,7 @@ const llmFetchStepProcedure = createProcedure()
  * The module of this package, for `createRegistry()`: its procedures as data. Each call reads the
  * key from `ANTHROPIC_API_KEY`. Importing this file registers nothing.
  */
-export const llmModule: ProcedureModule = defineModule("@procedures/llm", llmProcedures(DEFAULT_LLM_SETTINGS));
+export const llmModule: ProcedureModule = defineModule("@procedures/llm", llmProcedures(DEFAULT_LLM_SETTINGS, embeddingSettings()));
 
 export default llmModule;
 
@@ -365,6 +399,8 @@ export interface LlmModuleOptions {
   readonly retries?: number | undefined;
   /** The backoff before a new try, in milliseconds. The default starts at 500 and stops at 8000. */
   readonly backoff?: Backoff | undefined;
+  /** The server of `llm.embed`. The default is the OpenAI API with the key of `OPENAI_API_KEY`. */
+  readonly embeddings?: EmbeddingOptions | undefined;
 }
 
 /**
@@ -400,7 +436,7 @@ export function createLlmModule(options: LlmModuleOptions = {}): ProcedureModule
     retries,
     backoff,
   };
-  return defineModule("@procedures/llm", llmProcedures(settings));
+  return defineModule("@procedures/llm", llmProcedures(settings, embeddingSettings(options.embeddings)));
 }
 
 /**

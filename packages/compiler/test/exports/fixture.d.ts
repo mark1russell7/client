@@ -237,6 +237,10 @@ export declare function known(value: NonNullable<string | number | null>): strin
 export declare function tally(words: readonly string[]): ReadonlyMap<string, number>;
 /** NonNullable of a constraint with null. */
 export declare function definite<T extends string | null>(value: NonNullable<T>): string;
+/** A key of a record: keyof O & string is a string, so its schema is a string. */
+export declare function valueAt<O extends object>(record: O, key: keyof O & string): string;
+/** A branded text: a value of string & X is a string. */
+export declare function brandLength(id: string & { readonly brand: "id" }): number;
 /** A lock. Its factory takes a date, so no factory makes it from JSON. */
 export interface Lock {
   open(): boolean;

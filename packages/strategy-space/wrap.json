@@ -1,0 +1,21 @@
+{
+  "home": "@mark1russell7/strategy-space",
+  "entry": ".",
+  "namespace": [
+    "strategy",
+    "space"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "listOptions": {
+        "exempt": "Its output holds ListItem<S> of the type parameter S. That type maps itself at each level of a list option, so the generator finds no end. A planned rule of the generator reads S as its default."
+      }
+    }
+  },
+  "pure": true
+}

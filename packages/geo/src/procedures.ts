@@ -1,8 +1,8 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`,
- * `geo.trip`, `geo.distance`, `geo.geohash`, `geo.parseLatLon`, `geo.parseGeometry`,
- * `geo.parseGeoJson` and `geo.lineReference`.
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`,
+ * `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
+ * `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
  * the global `fetch`, so the root stays safe for a browser. A Node host that takes calls from
@@ -26,6 +26,8 @@ import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
+import { geoWeatherAlerts } from "./procedures/geo/weatherAlerts.js";
+import { geoEarthquakes } from "./procedures/geo/earthquakes.js";
 import { geoPlaces } from "./procedures/geo/places.js";
 import { geoRoute } from "./procedures/geo/route.js";
 import { geoTable } from "./procedures/geo/table.js";
@@ -68,6 +70,14 @@ import {
   type GeoSoilAtPointInput,
   type GeoSoilAtPointOutput,
   GeoSolarAtPointInputSchema,
+  GeoWeatherAlertsInputSchema,
+  GeoWeatherAlertsOutputSchema,
+  type GeoWeatherAlertsInput,
+  type GeoWeatherAlertsOutput,
+  GeoEarthquakesInputSchema,
+  GeoEarthquakesOutputSchema,
+  type GeoEarthquakesInput,
+  type GeoEarthquakesOutput,
   GeoSolarAtPointOutputSchema,
   type GeoSolarAtPointInput,
   type GeoSolarAtPointOutput,
@@ -101,7 +111,7 @@ export interface GeoProceduresOptions {
   readonly fetch?: GeoFetch | undefined;
   /**
    * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
-   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -356,6 +366,44 @@ function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     .build();
 }
 
+function weatherAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "weatherAlerts"])
+    .input(GeoWeatherAlertsInputSchema)
+    .output(GeoWeatherAlertsOutputSchema)
+    .meta({
+      description: "Give the active weather alerts of the US National Weather Service at a point",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoWeatherAlertsInput, ctx?: ProcedureContext): Promise<GeoWeatherAlertsOutput> =>
+        geoWeatherAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+function earthquakesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "earthquakes"])
+    .input(GeoEarthquakesInputSchema)
+    .output(GeoEarthquakesOutputSchema)
+    .meta({
+      description: "Give the earthquakes around a point from the U.S. Geological Survey, newest first",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoEarthquakesInput, ctx?: ProcedureContext): Promise<GeoEarthquakesOutput> =>
+        geoEarthquakes(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+export const geoWeatherAlertsProcedure: AnyProcedure = weatherAlertsProcedure(undefined, undefined);
+
+export const geoEarthquakesProcedure: AnyProcedure = earthquakesProcedure(undefined, undefined);
+
 export const geoGeocodeProcedure: AnyProcedure = geocodeProcedure(undefined, undefined);
 
 export const geoRouteProcedure: AnyProcedure = routeProcedure(undefined, undefined);
@@ -485,6 +533,8 @@ export const geoProcedures: AnyProcedure[] = [
   geoSoilAtPointProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
+  geoWeatherAlertsProcedure,
+  geoEarthquakesProcedure,
   geoPlacesProcedure,
   geoTableProcedure,
   geoTripProcedure,
@@ -506,6 +556,8 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     soilAtPointProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),
+    weatherAlertsProcedure(options.fetch, options.pace),
+    earthquakesProcedure(options.fetch, options.pace),
     placesProcedure(options.fetch, options.pace),
     tableProcedure(options.fetch, options.pace),
     tripProcedure(options.fetch, options.pace),
