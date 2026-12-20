@@ -305,6 +305,7 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
 
   /** This function tells the change of a different program, from the hint of a change stream. */
   const tell = async (stored: string, hint: StorageChangeHint): Promise<void> => {
+    if (isClosed) return;
     if (hint.reset === true) {
       watchLogger().log("warn", "", { operationType: "reset" });
       return;
@@ -326,7 +327,10 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
     if (watches.length > 0) return;
     for (const { record } of schemaOf(catalog).byId.values()) {
       const stored = record.stored;
-      watches.push(watchStorageChanges(storageOf(stored), (_topic, hint) => tell(stored, hint), { ownWrites: "skip", rawWrites: "ignore", logger: watchLogger() }));
+      const one = watchStorageChanges(storageOf(stored), (_topic, hint) => tell(stored, hint), { ownWrites: "skip", rawWrites: "ignore", logger: watchLogger() });
+      // A first open that fails stops the watcher, and the logger has its record. The promise must not reject with no handler.
+      one.ready.catch(() => undefined);
+      watches.push(one);
     }
   };
 
