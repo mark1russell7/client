@@ -359,6 +359,24 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/vex-domains": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/vex-domains-quantity": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/strategy-search": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/restic": {
     "lines": 89.3,
     "statements": 90.1,

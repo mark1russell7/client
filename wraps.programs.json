@@ -720,6 +720,135 @@
         }
       },
       "result": true
+    },
+    {
+      "name": "schema-of-documents-with-a-field-of-two-kinds",
+      "description": "The field paths of three documents, with the kinds of each field and its count of documents. vex-domains evaluates its schema program, a Vex formula over the documents. The field id is a number in one document and a text in the other.",
+      "program": {
+        "$proc": [
+          "vex",
+          "domains",
+          "schemaOf"
+        ],
+        "input": {
+          "docs": [
+            {
+              "id": 1,
+              "name": "a"
+            },
+            {
+              "id": "2",
+              "size": {
+                "w": 3
+              }
+            },
+            7
+          ]
+        }
+      },
+      "result": [
+        {
+          "path": "id",
+          "kinds": [
+            "number",
+            "string"
+          ],
+          "count": 2
+        },
+        {
+          "path": "name",
+          "kinds": [
+            "string"
+          ],
+          "count": 1
+        },
+        {
+          "path": "size.w",
+          "kinds": [
+            "number"
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "sum-of-two-lengths-is-a-vex-quantity",
+      "description": "quantity adds 155 mm and 16 cm exactly, and the quantity domain of vex-domains accepts the sum as a value of a formula.",
+      "program": {
+        "$proc": [
+          "vex",
+          "domains",
+          "quantity",
+          "isQuantityValue"
+        ],
+        "input": {
+          "u": {
+            "$proc": [
+              "quantity",
+              "add"
+            ],
+            "input": {
+              "a": {
+                "value": 155,
+                "unit": "mm"
+              },
+              "b": {
+                "value": 16,
+                "unit": "cm"
+              }
+            }
+          }
+        }
+      },
+      "result": true
+    },
+    {
+      "name": "pareto-ranks-of-a-median-time-and-a-cost",
+      "description": "The Pareto ranks of three strategies by their median time and their cost, both to make small. statistics gives the median time of the first strategy, 3. strategy-search gives the ranks: the first strategy dominates the third.",
+      "program": {
+        "$proc": [
+          "strategy",
+          "search",
+          "paretoRanks"
+        ],
+        "input": {
+          "points": [
+            [
+              {
+                "$proc": [
+                  "statistics",
+                  "median"
+                ],
+                "input": {
+                  "values": [
+                    9,
+                    2,
+                    3
+                  ]
+                }
+              },
+              5
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              4,
+              6
+            ]
+          ],
+          "goals": [
+            "min",
+            "min"
+          ]
+        }
+      },
+      "result": [
+        1,
+        1,
+        2
+      ]
     }
   ]
 }

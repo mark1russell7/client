@@ -63,8 +63,20 @@
     "procedures": 9,
     "functions": 26
   },
+  "@mark1russell7/strategy-search": {
+    "procedures": 10,
+    "functions": 11
+  },
   "@mark1russell7/text": {
     "procedures": 10,
     "functions": 10
+  },
+  "@mark1russell7/vex-domains": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/vex-domains/quantity": {
+    "procedures": 1,
+    "functions": 1
   }
 }

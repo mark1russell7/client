@@ -1,0 +1,21 @@
+{
+  "home": "@mark1russell7/strategy-search",
+  "entry": ".",
+  "namespace": [
+    "strategy",
+    "search"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "crowdingDistances": {
+        "exempt": "Its output gives Infinity to each of the two ends of each objective, and JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form."
+      }
+    }
+  },
+  "pure": true
+}
