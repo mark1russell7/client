@@ -6,10 +6,12 @@
  * - A formula is a Vex program as JSON data. A node `{ tag: "ref", path: [id] }` reads a column.
  *
  * These functions do not check the form of a query or of a program. The owners of the two languages do that.
+ *
+ * The change of the names of a formula to ids, and back, is `bindProgram` and `nameProgram` of `@mark1russell7/coeval/query`.
+ * `programReads` stays here, because coeval does not export the reads of a program.
  */
 
 import { isRecord, type Path } from "@mark1russell7/optional/read";
-import { copyOf } from "../copy.js";
 
 /** The collection of the record that a read names. */
 export type ReadKind = "tables" | "columns" | "links";
@@ -106,14 +108,4 @@ export function* programReads(program: unknown, path: Path = []): Generator<Read
     if (program["tag"] === "ref" && Array.isArray(program["path"])) yield* idRead("columns", program["path"][0], [...path, "path", 0]);
     for (const [key, value] of Object.entries(program)) yield* programReads(value, [...path, key]);
   }
-}
-
-/** This function gives a copy of a program with a different id for each column that it reads. Each other part stays the same. */
-export function withReads(program: Readonly<Record<string, unknown>>, idOf: (id: string) => string): Readonly<Record<string, unknown>> {
-  const copy = copyOf(program) as Record<string, unknown>;
-  for (const { id, path } of programReads(program)) {
-    const parent = path.slice(0, -1).reduce<unknown>((node, key) => (node as Record<string | number, unknown>)[key], copy);
-    (parent as Record<string | number, unknown>)[path.at(-1) as string | number] = idOf(id);
-  }
-  return copy;
 }

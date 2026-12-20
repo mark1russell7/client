@@ -207,6 +207,20 @@ describe("the telemetry of the move of the schema documents", () => {
     expect(await capture.logRecords()).toEqual([]);
   });
 
+  it("changes the names of a formula with coeval: one span for each formula, inside the span of the move, with no name", async () => {
+    const fields = [{ name: SECRET, type: "number" }, { name: "twice", type: "formula", result: "number", program: { tag: "ref", path: [SECRET] } }];
+    const { catalog } = (await call(FROM, { workspace: SECRET, documents: [{ ...document, fields }] })) as { catalog: Catalog };
+    await call(TO, { catalog });
+    const all = await capture.spans();
+    const own = await ownSpans();
+    const spellings = all.filter(({ name }) => name.startsWith("coeval.query."));
+    expect(spellings.map(({ name, parentSpanContext }) => [name, own.find((span) => span.spanContext().spanId === parentSpanContext?.spanId)?.name])).toEqual([
+      ["coeval.query.bind_program", FROM],
+      ["coeval.query.name_program", TO],
+    ]);
+    expect(JSON.stringify(spellings.map(({ attributes }) => attributes))).not.toContain(SECRET);
+  });
+
   it("gives a refused move the outcome refused, no error, and one WARN record in the trace with the codes", async () => {
     await call(FROM, { workspace: SECRET, documents: [{ ...document, [SECRET]: 1, more: 2 }] });
     const [span] = await ownSpans();
