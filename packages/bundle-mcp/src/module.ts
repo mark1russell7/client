@@ -83,7 +83,7 @@ export default bundleMcpModule;
  * procedures of `@procedures/sqlite` to `sqlite.*`, and 0.6.0 removed the old names. `dag` is not one: `dag.traverse` runs refs, and a tool list does not need it.
  * `handle` is one: `sqlite.openDatabase` gives a handle, `handle.list` gives the open handles of the
  * session, and `handle.close` closes one. The end of a session closes its handles.
- * `sink` is one: its five procedures read the OTLP sink on the loopback address, and they change nothing.
+ * `sink` is one: its tools read the OTLP sink on the loopback address, and they change nothing.
  * `workflow` is one: its procedures make, change and check a workflow document. They store nothing.
  * `pnpm` is one: `pnpm.install`, `pnpm.add` and `pnpm.remove` change the dependencies of a project, and
  * `pnpm.list`, `pnpm.why` and `pnpm.outdated` read them. A host with a lease runs each change under the lease.
@@ -128,7 +128,7 @@ export const mcpNamespaces: readonly string[] = [
  *   tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the
  *   lockfile in one call, and with `latest` also the ranges of each `package.json`.
  *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
- * - `sink.promql`, `sink.profiles`, `sink.flame` and `sink.traceShapeRatchet` read the sink and change nothing. They stay out of the tools until
+ * - `sink.profiles`, `sink.flame` and `sink.traceShapeRatchet` read the sink and change nothing. They stay out of the tools until
  *   a separate change adds them to the pins of the tool list, the schemas and the listing cost.
  * - The generated procedures of `@mark1russell7/cue` come from `cueManifest`. The five hand-written
  *   procedures (`cue.init`, `add`, `remove`, `generate` and `validate`) are the cue tools. A new
@@ -159,7 +159,6 @@ export const mcpExclude: readonly string[] = [
   "pnpm.run",
   "pnpm.store.path",
   "pnpm.update",
-  "sink.promql",
   "sink.profiles",
   "sink.flame",
   "sink.traceShapeRatchet",

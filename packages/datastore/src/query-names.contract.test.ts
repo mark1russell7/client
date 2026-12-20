@@ -4,17 +4,23 @@
  * - The procedures `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` wrap the functions of coeval.
  * - `queryReads` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
  * - A saved query goes to ids and back with no change. After a rename of a table, a column and a link, it gives the same rows.
+ * - `programReads` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
  *
  * A change of the stored form in coeval, or of the reader here, makes one of these tests fail.
  */
 
+import { nameProgram } from "@mark1russell7/coeval/query";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, describeRegistry, invokePath, outputValue } from "@procedures/client";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { schemaDocuments, WORKSPACE } from "../test/schema-documents.js";
 import { checkCatalog, readersOf, schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
-import { queryReads, type ReadKind } from "./catalog/reads.js";
+import { programReads, queryReads, type ReadKind } from "./catalog/reads.js";
 import { openDatastore, type Datastore, type DatastoreRow } from "./contract/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule, datastoreModule } from "./module.js";
+import { catalogOfSchemas } from "./move/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "./testing/fixtures.js";
 import type { QueryNamesOutput } from "./types.js";
 
@@ -230,5 +236,32 @@ describe("the contract of the stored form of coeval and the reader of the datast
       { who: "Ada", team: "Roots", pair: "m1" },
       { who: "Ben", team: "Roots", pair: "m2" },
     ]);
+  });
+});
+
+/** This function gives the path of each value that is not the same in two documents of one form. */
+function changedPaths(before: unknown, after: unknown, path: readonly string[] = []): string[] {
+  if (typeof before !== "object" || before === null) return Object.is(before, after) ? [] : [path.join("/")];
+  return Object.entries(before).flatMap(([key, value]) => changedPaths(value, (after as Readonly<Record<string, unknown>>)[key], [...path, key]));
+}
+
+describe("the contract of the stored program of a formula of coeval and the reader of the datastore", () => {
+  it("reads exactly the places that coeval changes, so a literal with the form of a read is not one", () => {
+    let reads = 0;
+    fc.assert(
+      fc.property(schemaDocuments, (documents) => {
+        const catalog = catalogOfSchemas(WORKSPACE, documents).catalog!;
+        for (const { table, program } of catalog.columns) {
+          if (program === undefined) continue;
+          const named = nameProgram(program, table, catalog);
+          expect(named).toMatchObject({ ok: true });
+          const own = Array.from(programReads(program), ({ path }) => path.join("/"));
+          reads += own.length;
+          expect(changedPaths(program, (named as { program: unknown }).program).sort()).toEqual(own.sort());
+        }
+      }),
+      { seed: seedOf("datastore: the reads of a formula"), numRuns: 200 },
+    );
+    expect(reads).toBeGreaterThan(0);
   });
 });

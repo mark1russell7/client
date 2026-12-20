@@ -64,8 +64,6 @@ The answer has the shape of a LogQL metric query: `kind` is `series`, with `step
 
 The sink supports a subset of PromQL. It has selectors, `rate`, `irate`, `increase` and `histogram_quantile`. It also has the aggregations `sum`, `avg`, `min`, `max` and `count`, `offset`, and operators between a series and a number. A query with a different part gets a `400` with its position.
 
-`sink.promql` is not an MCP tool of `@procedures/bundle-mcp`.
-
 The procedure `sink.flame` also takes `type` and `unit`: the type and the unit of the values, each of 1 to 100 characters. The defaults of the sink are `cpu` and `nanoseconds`, the values of the CPU profiles of otel-ts. The answer has `sampleType`, `sampleUnit`, the count of the `profiles` of the window, and the `root` node `(all)`. Each node has its function `name`, its `file`, its `self` and `total` values, and its `children`, the largest total first. A sink older than otel-sink 0.4.12 has no profiles, and its answer is a `404`.
 
 `sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.

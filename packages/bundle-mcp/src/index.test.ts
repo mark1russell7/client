@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { PROCEDURE_REGISTRY } from "@procedures/client";
 import { mcpNamespaces, mcpExclude } from "./index.js";
 import "./register.js";
@@ -22,16 +23,16 @@ describe("bundle-mcp", () => {
     expect(mcpExclude).toContain("vitest.watch");
   });
 
-  it("exposes the sink namespace: five reads of the OTLP sink that change nothing", () => {
+  it("exposes the sink namespace: reads of the OTLP sink that change nothing", () => {
     expect(mcpNamespaces).toContain("sink");
-    for (const key of ["sink.slowest", "sink.errors", "sink.services", "sink.trace", "sink.stats"]) {
+    for (const key of ["sink.slowest", "sink.errors", "sink.services", "sink.trace", "sink.stats", "sink.logql", "sink.promql"]) {
       const procedure = PROCEDURE_REGISTRY.get(key.split("."));
       expect(procedure?.handler, key).toBeDefined();
       expect(procedure?.metadata.effects?.writes, key).toEqual([]);
       expect(mcpExclude, key).not.toContain(key);
     }
-    // sink.promql, sink.profiles, sink.flame and sink.traceShapeRatchet are in the registry, but they are not tools
-    for (const name of ["promql", "profiles", "flame", "traceShapeRatchet"]) {
+    // sink.profiles, sink.flame and sink.traceShapeRatchet are in the registry, but they are not tools
+    for (const name of ["profiles", "flame", "traceShapeRatchet"]) {
       expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
       expect(mcpExclude).toContain(`sink.${name}`);
     }
@@ -46,6 +47,18 @@ describe("bundle-mcp", () => {
     const builder = ["create", "set", "setName", "setWorkspace", "addTrigger", "addJob", "removeJob", "renameJob", "setNeed", "addStep", "addProcedureStep", "moveStep", "removeStep", "takeOutput", "check"];
     expect(tools).toEqual([...builder, "outputChoices"].map((name) => `workflow.${name}`).sort());
     for (const key of tools) expect(PROCEDURE_REGISTRY.get(key.split("."))?.metadata.effects?.writes, key).toEqual([]);
+  });
+
+  it("names each sink tool in the README, with their count", () => {
+    const tools = PROCEDURE_REGISTRY.getAll()
+      .map((procedure) => procedure.path.join("."))
+      .filter((key) => key.startsWith("sink.") && !mcpExclude.includes(key))
+      .map((key) => key.slice("sink.".length));
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const row = readme.split("\n").find((line) => line.startsWith("| `sink` |")) ?? "";
+    const [, count, list = ""] = /^\| `sink` \| (\d+): ([^.]*)\./.exec(row) ?? [];
+    expect([...list.matchAll(/`(\w+)`/g)].map((match) => match[1]).sort()).toEqual([...tools].sort());
+    expect(Number(count)).toBe(tools.length);
   });
 
   it("exposes six pnpm procedures: the commands that a lease can run, and three reads", () => {

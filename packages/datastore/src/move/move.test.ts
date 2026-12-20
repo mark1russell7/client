@@ -105,6 +105,18 @@ describe("the move of the schema documents", () => {
     expect(columns.find(({ name }) => name === "area")?.program).toEqual({ tag: "app", op: "multiply", args: [{ tag: "ref", path: [idOf("width")] }, { tag: "ref", path: [idOf("length")] }] });
   });
 
+  it("refuses a formula that coeval cannot change between names and ids, in the two directions", () => {
+    const nested = (levels: number, read: string): object => (levels === 0 ? { tag: "ref", path: [read] } : { tag: "app", op: "abs", args: [nested(levels - 1, read)] });
+    const documentOf = (program: object) => small({ fields: [{ name: "x", type: "number" }, { name: "deep", type: "formula", result: "number", program }] });
+    expect(codesOf(catalogOfSchemas(WORKSPACE, [documentOf(nested(300, "x"))]))).toEqual([["BAD_FORM", "/0/fields/1/program"]]);
+    const catalog = catalogFrom([documentOf(nested(1, "x"))]);
+    const [first, formula] = catalog.columns;
+    const deep = { ...catalog, columns: [first!, { ...formula!, program: nested(300, first!.id) as Readonly<Record<string, unknown>> }] };
+    expect(checkCatalog(deep).problems).toEqual([]);
+    const back = schemasOfCatalog(deep);
+    expect([back.ok, back.documents, codesOf(back)]).toEqual([false, undefined, [["BAD_FORM", "/columns/1/program"]]]);
+  });
+
   it("gives each side of the links of one table a free name", () => {
     const ref = (name: string): SchemaField => ({ name, type: "ref", table: "beds", onDelete: "refuse" });
     const namesOf = (...documents: readonly (readonly [table: string, ...fields: SchemaField[]])[]) => {

@@ -169,6 +169,7 @@ function samples(): Record<string, unknown> {
     "sink.metrics": { baseUrl: "http://127.0.0.1:9" },
     "sink.names": { baseUrl: "http://127.0.0.1:9", of: "spans" },
     "sink.points": { baseUrl: "http://127.0.0.1:9", name: "nodejs.*" },
+    "sink.promql": { baseUrl: "http://127.0.0.1:9", query: 'sum by (service) (rate(http_server_duration_count[5m]))' },
     "sink.services": { baseUrl: "http://127.0.0.1:9" },
     "sink.slo": { baseUrl: "http://127.0.0.1:9" },
     "sink.slowest": { baseUrl: "http://127.0.0.1:9" },
