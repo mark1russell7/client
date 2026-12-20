@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(workflowModule)`, or with `
 
 ## Procedures
 
-Each procedure is pure: it takes a document, and it gives a new document. It stores nothing.
+Each procedure is pure. It takes a document, and it stores nothing.
 
 | Procedure | Input | What it does |
 | --- | --- | --- |
@@ -34,6 +34,7 @@ Each procedure is pure: it takes a document, and it gives a new document. It sto
 | `workflow.moveStep` | `{ doc, job, from, to }` | It moves a step in its job. |
 | `workflow.removeStep` | `{ doc, job, index }` | It removes a step. |
 | `workflow.takeOutput` | `{ doc, at, label }` | It connects an input to the output of an earlier step or job. |
+| `workflow.outputChoices` | `{ doc, at }` | It gives `{ choices }`: the values of other jobs that `takeOutput` can write at the path. Each `label` fits `takeOutput`. |
 | `workflow.check` | `{ doc }` | It gives `{ ok, issues }`. Each issue has a level, a code, a JSON path and a message. |
 
 An operation gives `{ ok: true, doc }`. An operation that cannot apply gives `{ ok: false, why }`, with the reason in `why`. This is an answer, not an error. An input that does not fit the schema is an error.

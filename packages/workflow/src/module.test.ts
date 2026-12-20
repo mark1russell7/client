@@ -147,7 +147,7 @@ describe("the table of a host", () => {
   });
 
   it("refuses an id or a field that the package owns", () => {
-    for (const id of ["create", "check"]) expect(() => createWorkflowProcedures({ operations: { [id]: spec({}) } })).toThrow(`the operation ${id}`);
+    for (const id of ["create", "outputChoices", "check"]) expect(() => createWorkflowProcedures({ operations: { [id]: spec({}) } })).toThrow(`the operation ${id}`);
     for (const field of root.RESERVED_FIELDS) expect(() => createWorkflowProcedures({ operations: { keep: spec({ [field]: {} }) } })).toThrow(`the input field ${field}`);
   });
 });
