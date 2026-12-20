@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from "vitest";
 import { PROCEDURE_REGISTRY } from "@procedures/client";
+import { createWorkflowProcedures } from "@procedures/workflow";
 import { mcpNamespaces, mcpExclude } from "./index.js";
 import "./register.js";
 
@@ -35,6 +36,21 @@ describe("bundle-mcp", () => {
       expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
       expect(mcpExclude).toContain(`sink.${name}`);
     }
+  });
+
+  it("exposes each operation of the workflow builder as a tool: create, the table OPERATIONS and check", () => {
+    expect(mcpNamespaces).toContain("workflow");
+    const keys = createWorkflowProcedures().map((procedure) => procedure.path.join("."));
+    expect(keys).toEqual(expect.arrayContaining(["workflow.create", "workflow.addJob", "workflow.setNeed", "workflow.addStep", "workflow.check"]));
+    for (const key of keys) {
+      const procedure = PROCEDURE_REGISTRY.get(key.split("."));
+      expect(procedure?.handler, key).toBeDefined();
+      // Each operation gives a new document and stores nothing
+      expect(procedure?.metadata.effects?.destructive, key).toBe(false);
+      expect(mcpExclude, key).not.toContain(key);
+    }
+    const registered = PROCEDURE_REGISTRY.getAll().map((procedure) => procedure.path.join(".")).filter((key) => key.startsWith("workflow."));
+    expect(registered.sort()).toEqual([...keys].sort());
   });
 
   it("exposes six pnpm procedures: the commands that a lease can run, and three reads", () => {
