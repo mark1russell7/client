@@ -12,10 +12,6 @@ const call = async <T>(name: string, input: unknown): Promise<T> =>
  * the same result as JSON. An empty list tells that the home has no JSON form of the function.
  */
 const NOT_JSON: Readonly<Record<string, { readonly why: string; readonly jsonForms: readonly string[] }>> = {
-  lineReference: { why: "The output holds functions of a plane.", jsonForms: ["nearestOnLine", "pointAlongLine"] },
-  parseGeoJson: { why: "The error of the output is an instance of the class GeoError.", jsonForms: [] },
-  parseGeometry: { why: "The error of the output is an instance of the class GeoError.", jsonForms: [] },
-  parseLatLon: { why: "The error of the output is an instance of the class GeoError.", jsonForms: ["latLon"] },
   simplifyRegionsSteps: { why: "The output is a Generator, so a caller can give the event loop a turn between steps.", jsonForms: ["simplifyRegions"] },
 };
 

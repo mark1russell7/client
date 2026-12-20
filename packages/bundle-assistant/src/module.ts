@@ -20,6 +20,8 @@
  * - `mail.headers` reads a private mailbox.
  * - The other generated procedures of `geo` (`geoManifest`). Each one is pure, but each tool costs
  *   approximately 386 tokens in the tool list of each session. The tool search decides them.
+ * - `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference` are pure forms of
+ *   functions of the home. The same cost applies to them.
  * - `notify.send` (not in the bundle) posts to any topic of a public server.
  * - `restic.run` and `tailscale.run` (not in the bundle) run destructive commands.
  *
@@ -88,6 +90,10 @@ export const mcpExclude: readonly string[] = [
   "geo.ogcFeatures",
   "geo.osmFeatures",
   "geo.addressPoint",
+  "geo.parseLatLon",
+  "geo.parseGeometry",
+  "geo.parseGeoJson",
+  "geo.lineReference",
   ...geoManifest.procedures.map((procedure) => pathToKey(procedure.path)).filter((key) => !geoGeneratedTools.has(key)),
 ];
 

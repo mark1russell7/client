@@ -6,3 +6,5 @@ export { geoOgcFeatures } from "./ogcFeatures.js";
 export { geoSoilAtPoint } from "./soilAtPoint.js";
 export { geoAddressPoint } from "./addressPoint.js";
 export { geoSolarAtPoint } from "./solarAtPoint.js";
+export { geoParseGeoJson, geoParseGeometry, geoParseLatLon } from "./parse.js";
+export { geoLineReference } from "./lineReference.js";

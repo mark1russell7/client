@@ -13,6 +13,18 @@
     "functions": {
       "geohash": {
         "exempt": "The hand-written procedure geo.geohash of this package has this name. It also gives the cell of the hash and checks the longitude."
+      },
+      "parseGeoJson": {
+        "exempt": "The hand-written procedure geo.parseGeoJson of this package has this name. It gives the GeoError of a refusal as a record."
+      },
+      "parseGeometry": {
+        "exempt": "The hand-written procedure geo.parseGeometry of this package has this name. It gives the GeoError of a refusal as a record."
+      },
+      "parseLatLon": {
+        "exempt": "The hand-written procedure geo.parseLatLon of this package has this name. It gives the GeoError of a refusal as a record."
+      },
+      "lineReference": {
+        "exempt": "The hand-written procedure geo.lineReference of this package has this name. It takes the queries of one line, and gives their answers."
       }
     }
   },
