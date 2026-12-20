@@ -23,7 +23,7 @@ npm install @procedures/bundle-mcp
   - `pnpm.pack` writes a tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the lockfile in one call.
   - `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
 
-The result is 123 tools (December 2026):
+The result is 124 tools (December 2026):
 
 | Namespace | Tools |
 |---|---|
@@ -38,7 +38,7 @@ The result is 123 tools (December 2026):
 | `pnpm` | 6: `install`, `add` and `remove` change the dependencies of a project, and `list`, `why` and `outdated` read them. A host can put each change under a lease. |
 | `procedure` | 8: `define`, `delete`, `export`, `get`, `list`, `manifest`, `new`, `search` |
 | `program` | 4: `check`, `compile`, `diagram`, `explain`. They examine a program before it starts. The program stays data. |
-| `sink` | 14: `errors`, `events`, `links`, `logql`, `logs`, `metrics`, `names`, `points`, `services`, `slo`, `slowest`, `stats`, `trace`, `traces`. They read the OTLP sink on the loopback address (`@procedures/sink`), and they change nothing. |
+| `sink` | 15: `errors`, `events`, `links`, `logql`, `logs`, `metrics`, `names`, `points`, `promql`, `services`, `slo`, `slowest`, `stats`, `trace`, `traces`. They read the OTLP sink on the loopback address (`@procedures/sink`), and they change nothing. |
 | `sqlite` | 11: `execute`, `query`, `schema`, `tables`, and the generated `openDatabase`, `userVersion`, `schemaVersion`, `tableColumns`, `addMissingColumns`, `checkIntegrity`, `checkpoint`. `openDatabase` gives a handle, and the others take it. |
 | `vitest` | 2: `coverage`, `run` |
 | `yaml` | 2: `parse`, `stringify`. They are pure. |
