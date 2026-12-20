@@ -1,0 +1,164 @@
+# The public API of @procedures/ffmpeg
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+Conversion: dist/argv.d.ts#Conversion
+ConvertInput: dist/argv.d.ts#ConvertInput
+ConvertOutput: dist/procedures.d.ts#ConvertOutput
+FFMPEG: dist/programs.d.ts#FFMPEG
+FFPROBE: dist/programs.d.ts#FFPROBE
+FfmpegOutputError: dist/parse.d.ts#FfmpegOutputError
+FfmpegProceduresOptions: dist/procedures.d.ts#FfmpegProceduresOptions
+FileSchema: dist/argv.d.ts#FileSchema
+MediaFormat: dist/parse.d.ts#MediaFormat
+MediaInfo: dist/parse.d.ts#MediaInfo
+MediaStream: dist/parse.d.ts#MediaStream
+NameSchema: dist/argv.d.ts#NameSchema
+VersionOutput: dist/procedures.d.ts#VersionOutput
+convertArgs: dist/argv.d.ts#convertArgs
+createFfmpegModule: dist/module.d.ts#createFfmpegModule
+createFfmpegProcedures: dist/procedures.d.ts#createFfmpegProcedures
+ffmpegModule: dist/module.d.ts#ffmpegModule
+ffmpegProcedures: dist/procedures.d.ts#ffmpegProcedures
+parseProbe: dist/parse.d.ts#parseProbe
+parseVersionLine: dist/parse.d.ts#parseVersionLine
+probeArgs: dist/argv.d.ts#probeArgs
+rateOf: dist/parse.d.ts#rateOf
+registerFfmpegProcedures: dist/module.d.ts#registerFfmpegProcedures
+
+## ./module (dist/module.d.ts): names
+
+createFfmpegModule: dist/module.d.ts#createFfmpegModule
+default: dist/module.d.ts#ffmpegModule
+ffmpegModule: dist/module.d.ts#ffmpegModule
+registerFfmpegProcedures: dist/module.d.ts#registerFfmpegProcedures
+
+## ./register (dist/register.d.ts): names
+
+createFfmpegModule: dist/module.d.ts#createFfmpegModule
+ffmpegModule: dist/module.d.ts#ffmpegModule
+registerFfmpegProcedures: dist/module.d.ts#registerFfmpegProcedures
+
+## Declarations
+
+### dist/argv.d.ts#Conversion
+export interface Conversion {
+    inputs: readonly ConvertInput[];
+    output: string;
+    overwrite: boolean;
+    videoFilter?: string | undefined;
+    filterComplex?: string | undefined;
+    maps?: readonly string[] | undefined;
+    videoCodec?: string | undefined;
+    audioCodec?: string | undefined;
+    frames?: number | undefined;
+    loop?: number | undefined;
+}
+
+### dist/argv.d.ts#ConvertInput
+export interface ConvertInput {
+    file: string;
+    format?: string | undefined;
+    framerate?: number | undefined;
+    startSeconds?: number | undefined;
+    durationSeconds?: number | undefined;
+}
+
+### dist/argv.d.ts#FileSchema
+export declare const FileSchema: z.ZodString;
+
+### dist/argv.d.ts#NameSchema
+export declare const NameSchema: z.ZodString;
+
+### dist/argv.d.ts#convertArgs
+export declare function convertArgs(conversion: Conversion): string[];
+
+### dist/argv.d.ts#probeArgs
+export declare function probeArgs(file: string, countFrames: boolean): string[];
+
+### dist/module.d.ts#createFfmpegModule
+export declare function createFfmpegModule(options?: FfmpegProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#ffmpegModule
+export declare const ffmpegModule: ProcedureModule;
+
+### dist/module.d.ts#registerFfmpegProcedures
+export declare const registerFfmpegProcedures: PackageDefinition["register"];
+
+### dist/parse.d.ts#FfmpegOutputError
+export declare class FfmpegOutputError extends Error {
+    readonly code: "FFMPEG_OUTPUT";
+    readonly name: string;
+}
+
+### dist/parse.d.ts#MediaFormat
+export interface MediaFormat {
+    formatName: string;
+    durationSeconds?: number;
+    sizeBytes?: number;
+    bitRate?: number;
+}
+
+### dist/parse.d.ts#MediaInfo
+export interface MediaInfo {
+    format: MediaFormat;
+    streams: MediaStream[];
+}
+
+### dist/parse.d.ts#MediaStream
+export interface MediaStream {
+    index: number;
+    type: string;
+    codec?: string;
+    width?: number;
+    height?: number;
+    frameRate?: number;
+    frames?: number;
+    readFrames?: number;
+    durationSeconds?: number;
+    sampleRate?: number;
+    channels?: number;
+}
+
+### dist/parse.d.ts#parseProbe
+export declare function parseProbe(stdout: string): MediaInfo;
+
+### dist/parse.d.ts#parseVersionLine
+export declare function parseVersionLine(stdout: string): string | undefined;
+
+### dist/parse.d.ts#rateOf
+export declare function rateOf(text: string | undefined): number | undefined;
+
+### dist/procedures.d.ts#ConvertOutput
+export interface ConvertOutput {
+    output: string;
+    messages: string;
+}
+
+### dist/procedures.d.ts#FfmpegProceduresOptions
+export interface FfmpegProceduresOptions extends FindProgramOptions {
+    readonly ffmpeg?: string | undefined;
+    readonly ffprobe?: string | undefined;
+}
+
+### dist/procedures.d.ts#VersionOutput
+export interface VersionOutput {
+    found: boolean;
+    version?: string;
+}
+
+### dist/procedures.d.ts#createFfmpegProcedures
+export declare function createFfmpegProcedures(options?: FfmpegProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#ffmpegProcedures
+export declare const ffmpegProcedures: AnyProcedure[];
+
+### dist/programs.d.ts#FFMPEG
+export declare const FFMPEG: ProgramSpec;
+
+### dist/programs.d.ts#FFPROBE
+export declare const FFPROBE: ProgramSpec;
