@@ -170,12 +170,17 @@ describe("the table of a host", () => {
     expect(await call("keep", { doc: DOC }, host)).toEqual({ ok: true, doc: DOC });
   });
 
-  it("keeps the text of a field from the table, and gives no text to a field that it does not know", () => {
+  it("keeps the text of a field from the table, and gives a field with no known text a text from its name", () => {
     const changed = { ...OPERATIONS, removeJob: { ...OPERATIONS.removeJob, input: { ...OPERATIONS.removeJob.input, properties: { job: { type: "string", description: "The text of the table" }, force: { type: "boolean" } } } }, keep: spec({ note: { type: "string" } }) };
     const entries = new Map(describeRegistry(createRegistry(createWorkflowModule({ operations: changed }))).procedures.map((entry) => [entry.key, entry.input?.["properties"] as Record<string, object>]));
     expect(entries.get("workflow.removeJob")?.["job"]).toMatchObject({ description: "The text of the table" });
-    expect(entries.get("workflow.removeJob")?.["force"]).not.toHaveProperty("description");
-    expect(entries.get("workflow.keep")?.["note"]).not.toHaveProperty("description");
+    expect(entries.get("workflow.removeJob")?.["force"]).toMatchObject({ description: "The input field force of the operation" });
+    expect(entries.get("workflow.keep")?.["note"]).toMatchObject({ description: "The input field note of the operation" });
+  });
+
+  it("keeps the schema of a field that is not an object, because JSON Schema permits a boolean schema", () => {
+    const schema = root.operationInputSchema("keep", spec({ any: true }));
+    expect((schema["properties"] as Record<string, unknown>)["any"]).toBe(true);
   });
 
   it("refuses an id or a field that the package owns", () => {

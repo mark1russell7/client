@@ -64,7 +64,7 @@ Some operations read the catalog of the procedures that a step can call. The def
 | `operations` | `OPERATIONS` | The table of operations. Each entry is one procedure. |
 | `check` | none | The options of `checkWorkflow`, for example the starts and the grants. |
 
-A table cannot have an operation `create` or `check`, and an operation cannot have an input field `doc` or `op`.
+A table cannot have an operation `create`, `outputChoices` or `check`, and an operation cannot have an input field `doc` or `op`.
 
 ## Telemetry
 
