@@ -1,0 +1,14 @@
+{
+  "home": "@mark1russell7/rigor-proxy",
+  "entry": ".",
+  "namespace": [
+    "proxy"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  }
+}

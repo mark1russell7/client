@@ -15,6 +15,7 @@ A language model as procedures: a completion, a stream of the answer, and a stru
 | `llm.complete` | It sends a prompt and a system text, and gives the text, the model, the stop reason and the usage. The model can use tools and procedures. | reads and writes `network` |
 | `llm.stream` | It sends the same request with `"stream": true`, and gives the events of the answer as stream items. The model can use tools and procedures. | reads and writes `network` |
 | `llm.structured` | It sends a prompt and a JSON Schema, and gives a value that the schema accepts. | reads and writes `network` |
+| `llm.embed` | It gives one vector for each text, from an embeddings model of an OpenAI-shape API. | reads and writes `network` |
 | `llm.localModels` | It gives the records of the local models that a device keeps and runs. | none |
 | `llm.fetchStep` | It gives the next step of a local model file on a device, from the facts of its connection. | none |
 
@@ -213,6 +214,25 @@ With `fallback: true` (the default), the request has `fallbacks: "default"` and 
 - Some models do not accept the field. For such a model, give `fallback: false` in the input, or give `fallback: false` to the module.
 - The fallback is a feature of the Claude API. A proxy to another platform can refuse it.
 - A fallback in the middle of an answer puts a `fallback` block at the change of the model. With procedures as tools, the next request of the loop sends the answer back without the blocks of the model that declined. Those blocks are its thinking, its `connector_text`, its `tool_use` blocks and each server tool use without a result. The loop runs only the tool uses after the final `fallback` block. The rules are in the API docs, "Refusals and fallback".
+
+## Vectors of texts
+
+`llm.embed` sends the texts to the route `POST /v1/embeddings`. The OpenAI API and `llama-server` have this route.
+
+```ts
+const result = await client.exec(["llm", "embed"], { texts: ["A first text", "A second text"], role: "document" });
+// result.vectors[0], result.dimensions, result.model, result.inputTokens
+```
+
+- `role` is `query` or `document`. Many models want a different `prefix` for each role, so give the prefix of your model.
+- The texts go in batches of `batchSize` texts (default 64). Each request has its own time limit and its own new tries.
+- A long text is not split. Split it before the call.
+- The default server is the OpenAI API, with the model `text-embedding-3-small` and the key of `OPENAI_API_KEY`.
+- A module with another server sends no key, unless `apiKeyEnv` names a variable:
+
+```ts
+createRegistry(createLlmModule({ embeddings: { baseUrl: "http://127.0.0.1:8080", model: "my-local-model" } }));
+```
 
 ## The module
 

@@ -1,0 +1,104 @@
+# The public API of @procedures/systemctl
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ChangeOutput: dist/procedures.d.ts#ChangeOutput
+IsActiveOutput: dist/procedures.d.ts#IsActiveOutput
+IsEnabledOutput: dist/procedures.d.ts#IsEnabledOutput
+PROPERTY_NAME: dist/units.d.ts#PROPERTY_NAME
+PropertySchema: dist/units.d.ts#PropertySchema
+SYSTEMCTL: dist/procedures.d.ts#SYSTEMCTL
+ShowOutput: dist/procedures.d.ts#ShowOutput
+SystemctlProceduresOptions: dist/procedures.d.ts#SystemctlProceduresOptions
+UNIT_NAME: dist/units.d.ts#UNIT_NAME
+UnitSchema: dist/units.d.ts#UnitSchema
+createSystemctlModule: dist/module.d.ts#createSystemctlModule
+createSystemctlProcedures: dist/procedures.d.ts#createSystemctlProcedures
+parseShow: dist/parse.d.ts#parseShow
+parseStateWord: dist/parse.d.ts#parseStateWord
+registerSystemctlProcedures: dist/module.d.ts#registerSystemctlProcedures
+systemctlModule: dist/module.d.ts#systemctlModule
+systemctlProcedures: dist/procedures.d.ts#systemctlProcedures
+
+## ./module (dist/module.d.ts): names
+
+createSystemctlModule: dist/module.d.ts#createSystemctlModule
+default: dist/module.d.ts#systemctlModule
+registerSystemctlProcedures: dist/module.d.ts#registerSystemctlProcedures
+systemctlModule: dist/module.d.ts#systemctlModule
+
+## ./register (dist/register.d.ts): names
+
+createSystemctlModule: dist/module.d.ts#createSystemctlModule
+registerSystemctlProcedures: dist/module.d.ts#registerSystemctlProcedures
+systemctlModule: dist/module.d.ts#systemctlModule
+
+## Declarations
+
+### dist/module.d.ts#createSystemctlModule
+export declare function createSystemctlModule(options?: SystemctlProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#registerSystemctlProcedures
+export declare const registerSystemctlProcedures: PackageDefinition["register"];
+
+### dist/module.d.ts#systemctlModule
+export declare const systemctlModule: ProcedureModule;
+
+### dist/parse.d.ts#parseShow
+export declare function parseShow(stdout: string): Record<string, string>;
+
+### dist/parse.d.ts#parseStateWord
+export declare function parseStateWord(stdout: string): string | undefined;
+
+### dist/procedures.d.ts#ChangeOutput
+export interface ChangeOutput {
+    message: string;
+}
+
+### dist/procedures.d.ts#IsActiveOutput
+export interface IsActiveOutput {
+    active: boolean;
+    state: string;
+}
+
+### dist/procedures.d.ts#IsEnabledOutput
+export interface IsEnabledOutput {
+    enabled: boolean;
+    state: string;
+}
+
+### dist/procedures.d.ts#SYSTEMCTL
+export declare const SYSTEMCTL: ProgramSpec;
+
+### dist/procedures.d.ts#ShowOutput
+export interface ShowOutput {
+    found: boolean;
+    properties: Record<string, string>;
+}
+
+### dist/procedures.d.ts#SystemctlProceduresOptions
+export interface SystemctlProceduresOptions extends FindProgramOptions {
+    readonly executable?: string | undefined;
+}
+
+### dist/procedures.d.ts#createSystemctlProcedures
+export declare function createSystemctlProcedures(options?: SystemctlProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#systemctlProcedures
+export declare const systemctlProcedures: AnyProcedure[];
+
+### dist/units.d.ts#PROPERTY_NAME
+export declare const PROPERTY_NAME: RegExp;
+
+### dist/units.d.ts#PropertySchema
+export declare const PropertySchema: z.ZodString;
+
+### dist/units.d.ts#UNIT_NAME
+export declare const UNIT_NAME: RegExp;
+
+### dist/units.d.ts#UnitSchema
+export declare const UnitSchema: z.ZodString;

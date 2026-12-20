@@ -1,0 +1,92 @@
+{
+  "home": "@mark1russell7/files",
+  "entry": ".",
+  "namespace": [
+    "files"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "expandHome": {
+        "effects": {
+          "reads": [
+            "env"
+          ],
+          "writes": []
+        }
+      },
+      "resolvePath": {
+        "effects": {
+          "reads": [
+            "env"
+          ],
+          "writes": []
+        }
+      },
+      "findUp": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "it searches the parent folders, which can be outside the root"
+        }
+      },
+      "findFiles": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "findFilesAsync": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "findEntries": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "findEntriesAsync": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      }
+    }
+  }
+}

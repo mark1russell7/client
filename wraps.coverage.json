@@ -27,9 +27,17 @@
     "procedures": 13,
     "functions": 14
   },
+  "@mark1russell7/files": {
+    "procedures": 20,
+    "functions": 25
+  },
   "@mark1russell7/geo": {
     "procedures": 77,
     "functions": 83
+  },
+  "@mark1russell7/market": {
+    "procedures": 33,
+    "functions": 33
   },
   "@mark1russell7/optional": {
     "procedures": 20,
@@ -38,6 +46,10 @@
   "@mark1russell7/optional/read": {
     "procedures": 30,
     "functions": 30
+  },
+  "@mark1russell7/package-id": {
+    "procedures": 26,
+    "functions": 26
   },
   "@mark1russell7/predicates": {
     "procedures": 13,
@@ -51,20 +63,52 @@
     "procedures": 24,
     "functions": 24
   },
+  "@mark1russell7/rigor-chaos": {
+    "procedures": 34,
+    "functions": 34
+  },
   "@mark1russell7/rigor-generators": {
     "procedures": 36,
     "functions": 40
+  },
+  "@mark1russell7/rigor-proxy": {
+    "procedures": 2,
+    "functions": 14
   },
   "@mark1russell7/rigor-statistics": {
     "procedures": 82,
     "functions": 82
   },
+  "@mark1russell7/rigor-testkit": {
+    "procedures": 2,
+    "functions": 4
+  },
+  "@mark1russell7/service": {
+    "procedures": 51,
+    "functions": 69
+  },
   "@mark1russell7/sqlite": {
     "procedures": 9,
     "functions": 26
   },
+  "@mark1russell7/strategy-search": {
+    "procedures": 10,
+    "functions": 11
+  },
+  "@mark1russell7/strategy-space": {
+    "procedures": 37,
+    "functions": 38
+  },
   "@mark1russell7/text": {
     "procedures": 10,
     "functions": 10
+  },
+  "@mark1russell7/vex-domains": {
+    "procedures": 1,
+    "functions": 1
+  },
+  "@mark1russell7/vex-domains/quantity": {
+    "procedures": 1,
+    "functions": 1
   }
 }

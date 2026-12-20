@@ -1,0 +1,156 @@
+# The public API of @procedures/etcdctl
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ETCDCTL: dist/procedures.d.ts#ETCDCTL
+EndpointSchema: dist/argv.d.ts#EndpointSchema
+EtcdctlOutputError: dist/parse.d.ts#EtcdctlOutputError
+EtcdctlProceduresOptions: dist/procedures.d.ts#EtcdctlProceduresOptions
+GetOptions: dist/argv.d.ts#GetOptions
+GetOutput: dist/procedures.d.ts#GetOutput
+KeyValue: dist/parse.d.ts#KeyValue
+LeaseIdSchema: dist/argv.d.ts#LeaseIdSchema
+TextSchema: dist/argv.d.ts#TextSchema
+ValueEncoding: dist/parse.d.ts#ValueEncoding
+createEtcdctlModule: dist/module.d.ts#createEtcdctlModule
+createEtcdctlProcedures: dist/procedures.d.ts#createEtcdctlProcedures
+deleteArgs: dist/argv.d.ts#deleteArgs
+etcdctlModule: dist/module.d.ts#etcdctlModule
+etcdctlProcedures: dist/procedures.d.ts#etcdctlProcedures
+getArgs: dist/argv.d.ts#getArgs
+globalArgs: dist/argv.d.ts#globalArgs
+leaseId: dist/parse.d.ts#leaseId
+parseEtcdJson: dist/parse.d.ts#parseEtcdJson
+parseGet: dist/parse.d.ts#parseGet
+parseLeaseGrant: dist/parse.d.ts#parseLeaseGrant
+parseVersionText: dist/parse.d.ts#parseVersionText
+putArgs: dist/argv.d.ts#putArgs
+registerEtcdctlProcedures: dist/module.d.ts#registerEtcdctlProcedures
+revisionOf: dist/parse.d.ts#revisionOf
+
+## ./module (dist/module.d.ts): names
+
+createEtcdctlModule: dist/module.d.ts#createEtcdctlModule
+default: dist/module.d.ts#etcdctlModule
+etcdctlModule: dist/module.d.ts#etcdctlModule
+registerEtcdctlProcedures: dist/module.d.ts#registerEtcdctlProcedures
+
+## ./register (dist/register.d.ts): names
+
+createEtcdctlModule: dist/module.d.ts#createEtcdctlModule
+etcdctlModule: dist/module.d.ts#etcdctlModule
+registerEtcdctlProcedures: dist/module.d.ts#registerEtcdctlProcedures
+
+## Declarations
+
+### dist/argv.d.ts#EndpointSchema
+export declare const EndpointSchema: z.ZodString;
+
+### dist/argv.d.ts#GetOptions
+export interface GetOptions {
+    prefix?: boolean | undefined;
+    limit?: number | undefined;
+    revision?: number | undefined;
+}
+
+### dist/argv.d.ts#LeaseIdSchema
+export declare const LeaseIdSchema: z.ZodString;
+
+### dist/argv.d.ts#TextSchema
+export declare const TextSchema: z.ZodString;
+
+### dist/argv.d.ts#deleteArgs
+export declare function deleteArgs(key: string, prefix: boolean): string[];
+
+### dist/argv.d.ts#getArgs
+export declare function getArgs(key: string, options?: GetOptions): string[];
+
+### dist/argv.d.ts#globalArgs
+export declare function globalArgs(endpoints: readonly string[] | undefined): string[];
+
+### dist/argv.d.ts#putArgs
+export declare function putArgs(key: string, value: string, lease: string | undefined): string[];
+
+### dist/module.d.ts#createEtcdctlModule
+export declare function createEtcdctlModule(options?: EtcdctlProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#etcdctlModule
+export declare const etcdctlModule: ProcedureModule;
+
+### dist/module.d.ts#registerEtcdctlProcedures
+export declare const registerEtcdctlProcedures: PackageDefinition["register"];
+
+### dist/parse.d.ts#EtcdctlOutputError
+export declare class EtcdctlOutputError extends Error {
+    readonly code: "ETCDCTL_OUTPUT";
+    readonly name: string;
+}
+
+### dist/parse.d.ts#KeyValue
+export interface KeyValue {
+    key: string;
+    value: string;
+    createRevision: number;
+    modRevision: number;
+    version: number;
+    lease?: string;
+}
+
+### dist/parse.d.ts#ValueEncoding
+export type ValueEncoding = "utf8" | "base64";
+
+### dist/parse.d.ts#leaseId
+export declare function leaseId(decimal: unknown): string | undefined;
+
+### dist/parse.d.ts#parseEtcdJson
+export declare function parseEtcdJson(stdout: string): Record<string, unknown>;
+
+### dist/parse.d.ts#parseGet
+export declare function parseGet(stdout: string, encoding: ValueEncoding): {
+    revision: number;
+    count: number;
+    more: boolean;
+    kvs: KeyValue[];
+};
+
+### dist/parse.d.ts#parseLeaseGrant
+export declare function parseLeaseGrant(stdout: string): {
+    id: string;
+    ttlSeconds: number;
+};
+
+### dist/parse.d.ts#parseVersionText
+export declare function parseVersionText(stdout: string): {
+    version: string;
+    apiVersion?: string;
+} | undefined;
+
+### dist/parse.d.ts#revisionOf
+export declare function revisionOf(response: Record<string, unknown>): number;
+
+### dist/procedures.d.ts#ETCDCTL
+export declare const ETCDCTL: ProgramSpec;
+
+### dist/procedures.d.ts#EtcdctlProceduresOptions
+export interface EtcdctlProceduresOptions extends FindProgramOptions {
+    readonly executable?: string | undefined;
+    readonly endpoints?: readonly string[] | undefined;
+}
+
+### dist/procedures.d.ts#GetOutput
+export interface GetOutput {
+    revision: number;
+    count: number;
+    more: boolean;
+    kvs: KeyValue[];
+}
+
+### dist/procedures.d.ts#createEtcdctlProcedures
+export declare function createEtcdctlProcedures(options?: EtcdctlProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#etcdctlProcedures
+export declare const etcdctlProcedures: AnyProcedure[];

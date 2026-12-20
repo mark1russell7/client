@@ -8,7 +8,8 @@
  * - `ics.parse`, `ics.occurrences`, `ics.write`, `mail.parse`, `geo.distance`, `geo.distanceKm`,
  *   `geo.geohash`: pure. `geo.distance` is deprecated, and `geo.distanceKm` replaces it.
  * - `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`, `geo.trip`,
- *   `weather.forecast`: they read one public service each. `geo.places` gives at most 500 places, 50 by default.
+ *   `geo.weatherAlerts`, `geo.earthquakes`, `weather.forecast`: they read one public service each. `geo.places` gives at most 500 places, 50 by default.
+ *   `geo.earthquakes` gives at most 1000 events, 50 by default.
  * - `exif.read`: it reads a file of the host.
  *
  * These procedures are not tools:

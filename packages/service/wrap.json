@@ -1,0 +1,32 @@
+{
+  "home": "@mark1russell7/service",
+  "entry": ".",
+  "namespace": [
+    "service"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "backoffDelay": {
+        "effects": {
+          "reads": [
+            "random"
+          ],
+          "writes": []
+        }
+      },
+      "logEvents": {
+        "effects": {
+          "reads": [],
+          "writes": [
+            "log"
+          ]
+        }
+      }
+    }
+  }
+}

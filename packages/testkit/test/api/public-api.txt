@@ -1,0 +1,35 @@
+# The public API of @procedures/testkit
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+registerTestkitProcedures: dist/module.d.ts#registerTestkitProcedures
+testkitManifest: dist/manifest.d.ts#manifest
+testkitModule: dist/module.d.ts#testkitModule
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#testkitModule
+registerTestkitProcedures: dist/module.d.ts#registerTestkitProcedures
+testkitManifest: dist/manifest.d.ts#manifest
+testkitModule: dist/module.d.ts#testkitModule
+
+## ./register (dist/register.d.ts): names
+
+registerTestkitProcedures: dist/module.d.ts#registerTestkitProcedures
+testkitManifest: dist/manifest.d.ts#manifest
+testkitModule: dist/module.d.ts#testkitModule
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#registerTestkitProcedures
+export declare function registerTestkitProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#testkitModule
+export declare const testkitModule: ProcedureModule;

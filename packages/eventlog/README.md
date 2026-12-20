@@ -4,7 +4,7 @@
 
 Durable events as data: the envelope of an event, the catalog entry of an event type, their checks, and the log.
 
-The log is a table of a SQLite connection that you give. It has the append, the read and the positions of the consumers. The package reads no clock: you give the clock, the catalog and the access rule. It registers no procedure.
+The log is a table of a SQLite connection that you give. You give the clock, the catalog and the access rule. An import of the package registers nothing.
 
 ## Install
 
@@ -201,10 +201,77 @@ One event tells that a write changed one document of a table. The event has the 
 - The key is the table, the id, the hash and the time. Two writes that give the same document at two times get two events.
 - `changedRows` folds events into one change for each row: the union of the changed fields, the last flag `removed` and the last `sequence`.
 
+## Retention and redaction
+
+The log uses the prune and the redaction of `@mark1russell7/sqlite`. A prune keeps the event at the head. Thus the head does not go down, and no position comes two times.
+
+```ts
+import { sweepLoop } from "@procedures/eventlog";
+
+sweepLoop(log).start(); // Each day. A type with the retention `keep` stays.
+log.redact(event.id, "a record of a person"); // The id and the position stay. No read gives the event.
+```
+
+- **Sweep.** `log.sweep` removes the events that are older than the `maxAgeDays` of their type, in small steps.
+- **Pruned range.** An append of an event with a `time` in a removed range is refused with `PRUNED_RANGE`. A second scan of a source thus adds no old event.
+- **Read.** A read from before a prune gives `pruned`: each type and the end of its range.
+- **Redaction.** An append of a redacted id gives `redacted`.
+
+## The follow as a stream
+
+`followEvents` gives the stored events after a cursor, one item `caught-up`, then each new event. A doorbell in the process starts the next read.
+
+```ts
+import { createDoorbell, followEvents, openLog } from "@procedures/eventlog";
+
+const doorbell = createDoorbell();
+const log = openLog({ db, catalog, now: Date.now, onAppend: doorbell.ring });
+for await (const item of followEvents({ log, doorbell, topic: { types: ["document.*"] }, readable: () => "all", signal })) {
+  if (item.kind === "events") show(item.events);
+}
+```
+
+- The follow reads only when the reader takes an item. It keeps no queue and no cache.
+- The rings of 100 ms join. A read each 5 seconds is the backstop for a lost ring.
+- A reader that leaves an item for 10 minutes gets the retryable error `SLOW_CONSUMER` with its next item.
+
+## Consumers, the outbox and dead letters
+
+| Function | What it does |
+| --- | --- |
+| `consumeStep` | It does the events after the position of a consumer, and acks each one. After 5 failures, the event becomes a dead letter. |
+| `openProcessed` | `once` does the work of one event and keeps its id, in one transaction. |
+| `openOutbox` | A producer with no source record keeps its events here. `flush` sends them, and a second send is a duplicate. |
+| `outboxLoop` | It sends the outbox on a schedule of `@mark1russell7/service`. |
+| `log.deadLetters` | The events that a consumer did not do, and the events that the log refused. A dead letter has no body. |
+
+- A version that a consumer does not accept is a dead letter, or a stop before the event.
+- A consumer with an effect outside its database uses `from: "head"`.
+
+## The procedures
+
+The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`.
+
+```ts
+import { createRegistry, defineModule } from "@procedures/client";
+import { eventlogProcedures } from "@procedures/eventlog/procedures";
+
+const procedures = eventlogProcedures({ log, doorbell, callerOf: (context) => rightsOf(context) });
+const registry = createRegistry(defineModule("@procedures/eventlog", procedures));
+```
+
+- The host proves each caller. `callerOf` gives its workspaces, its producer, its consumers and the right of an administrator.
+- The answers of `read` and `follow` have cursors and positions of the log. Do not serve them to a guest.
+
+## Gates
+
+CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the plans of `@mark1russell7/rigor-chaos` through `@mark1russell7/rigor-proxy`. The workflow `eventlog-gates.yml` has the speed gate and the lag gate.
+
 ## The limits of this version
 
 - A check gives the first bad field only.
 - `checkEventOfType` does not examine `data` against the JSON Schema of its version. The append of the log does.
-- The log has no prune and no outbox in this version. Thus only a cursor of another log or after the head gives a reset.
-- `followStep` reads one page. The doorbell, the stream and the procedures of the follow are in the host.
+- The doorbell rings in one process. A follow in a different process reads each 5 seconds.
+- A follow with a slow reader ends when the reader takes its next item, not by a timer.
+- `followStep` gives a reset for a cursor before a prune of an event of its topic.
 - The number `-0` in `data` becomes `0` in the JSON text. The hash of the two values is equal.
