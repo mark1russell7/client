@@ -3,9 +3,9 @@
  * changes have a place in the documents, and some do not.
  */
 
+import { bindProgram, nameProgram, type RespelledProgram } from "@mark1russell7/coeval/query";
 import fc from "fast-check";
 import * as z from "zod";
-import { withReads } from "../src/catalog/reads.js";
 import type { Catalog, CatalogRecord } from "../src/catalog/records.js";
 import { catalogOfSchemas } from "../src/move/index.js";
 import { CatalogSchema } from "../src/types.js";
@@ -48,6 +48,21 @@ const newId = (collection: Collection, fresh: string, names: (catalog: Catalog, 
   },
 });
 
+/** This function gives the program of a good answer of coeval. */
+const programOf = (answer: RespelledProgram): Values => {
+  if (!answer.ok) throw new Error(JSON.stringify(answer.problems));
+  return answer.program as Values;
+};
+
+/** This function gives a new id to a column in each program that reads it: coeval gives the names, then the new ids. */
+const inPrograms = (catalog: Catalog, swap: (id: string) => string): Catalog => {
+  const swapped = { ...catalog, columns: catalog.columns.map((column) => ({ ...column, id: swap(column.id) })) };
+  return {
+    ...catalog,
+    columns: catalog.columns.map((column) => (column.program === undefined ? column : { ...column, program: programOf(bindProgram(programOf(nameProgram(column.program, column.table, catalog)), column.table, swapped)) })),
+  };
+};
+
 /** A loss that adds a dropped record. */
 const addsDropped = (collection: Collection, record: (catalog: Catalog) => Values): Loss => ({
   name: `${collection}: dropped`,
@@ -70,7 +85,7 @@ export const LOSSES: readonly Loss[] = [
     columns: catalog.columns.map((column) => ({ ...column, table: swap(column.table) })),
     links: catalog.links.map((link) => ({ ...link, left: { ...link.left, table: swap(link.left.table) }, right: { table: swap(link.right.table) } })),
   })),
-  newId("columns", "col-new0000000", (catalog, swap) => ({ ...catalog, columns: catalog.columns.map((column) => (column.program === undefined ? column : { ...column, program: withReads(column.program, swap) })) })),
+  newId("columns", "col-new0000000", inPrograms),
   newId("links", "lnk-new0000000", (catalog, swap) => ({ ...catalog, columns: catalog.columns.map((column) => (column.link === undefined ? column : { ...column, link: swap(column.link) })) })),
   addsDropped("tables", () => ({ id: "tbl-old0000000", name: "old", title: "Old", kind: "table", stored: "old (gone)", ...STAMP })),
   addsDropped("columns", ({ tables }) => ({ id: "col-old0000000", table: tables[0]?.id, name: "old", stored: "old (gone)", type: "text", order: 0 })),

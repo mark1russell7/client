@@ -8,11 +8,12 @@
  *   has its path.
  */
 
+import { bindProgram, nameProgram, type QueryCatalog } from "@mark1russell7/coeval/query";
 import { pointerText } from "@mark1russell7/optional/schema";
 import type { Path } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { checkCatalog, type CatalogRule } from "../catalog/check.js";
-import { programReads, withReads } from "../catalog/reads.js";
+import { programReads } from "../catalog/reads.js";
 import { CATALOG_PREFIX, FORMULA_TYPE, REF_TYPE, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type DeleteRule, type LinkRecord, type TableRecord } from "../catalog/records.js";
 import { SCHEMA_DOCUMENT_KIND, documentIssues, type SchemaDocument, type SchemaField } from "./documents.js";
 
@@ -81,6 +82,13 @@ function idOf(prefix: "tbl" | "col" | "lnk", ...names: readonly string[]): strin
 
 /** This function makes a refusal. */
 const refusalOf = (code: MoveCode, path: Path, message: string): MoveRefusal => ({ code, path, pointer: pointerText(path), message });
+
+/** This function gives the catalog of one table as coeval reads it: the columns that a formula of the table can read. */
+const tableCatalog = (table: string, name: string, columns: readonly Pick<ColumnRecord, "id" | "name" | "type">[]): QueryCatalog => ({
+  tables: [{ id: table, name }],
+  columns: columns.map((column) => ({ id: column.id, table, name: column.name, type: column.type })),
+  links: [],
+});
 
 /** The words for an empty id of a workspace. */
 const NO_WORKSPACE = "The id of the workspace is empty.";
@@ -169,6 +177,7 @@ export function catalogOfSchemas(workspace: string, documents: readonly unknown[
     const id = tableIdOf(workspace, table);
     const columnId = (name: string): string => columnIdOf(workspace, table, name);
     const names = new Set(fields.map(({ name }) => name));
+    const own = tableCatalog(id, table, fields.map(({ name, type }) => ({ id: columnId(name), name, type })));
     tables.push({ id, name: table, title, kind: "table", stored: table, by, at: time, ...(changed === undefined ? {} : { changed }) });
     places.tables.push([at]);
     for (const [order, field] of fields.entries()) {
@@ -186,10 +195,12 @@ export function catalogOfSchemas(workspace: string, documents: readonly unknown[
           refusals.push(refusalOf("MISSING_TABLE", [...path, "table"], `The field "${name}" points to the table "${target}", and no document has that table.`));
         }
       } else if (result !== undefined && program !== undefined) {
-        for (const read of programReads(program)) {
-          if (!names.has(read.id)) refusals.push(refusalOf("MISSING_COLUMN", [...path, "program", ...read.path], `The formula "${name}" reads the column "${read.id}", and its table has no such column.`));
-        }
-        columns.push({ ...plain, result, program: withReads(program, columnId) });
+        const missing = [...programReads(program)].filter((read) => !names.has(read.id));
+        for (const read of missing) refusals.push(refusalOf("MISSING_COLUMN", [...path, "program", ...read.path], `The formula "${name}" reads the column "${read.id}", and its table has no such column.`));
+        const bound = bindProgram(program, id, own);
+        // A missing column has its refusal. coeval also refuses a program with too many levels.
+        if (!bound.ok && missing.length === 0) refusals.push(...bound.problems.map(({ problem }) => refusalOf("BAD_FORM", [...path, "program"], `The formula "${name}": ${problem}`)));
+        columns.push({ ...plain, result, program: bound.ok ? (bound.program as Readonly<Record<string, unknown>>) : program });
       } else columns.push(plain);
     }
   }
@@ -340,24 +351,32 @@ export function schemasOfCatalog(catalog: Catalog): SchemasOfCatalog {
   const tables = catalog.tables.filter(isLive);
   const columns = catalog.columns.filter(isLive);
   const links = new Map(catalog.links.filter(isLive).map((link) => [link.id, link]));
+  // The names of a formula have a meaning only when each record has its place. The change of the names can add a refusal.
+  const made = refusals.length === 0 ? documentsOf(catalog, tables, columns, links, refusals) : undefined;
   const ok = refusals.length === 0;
-  const documents = ok ? documentsOf(catalog.workspace, tables, columns, links) : undefined;
+  const documents = ok ? made : undefined;
   const counts = { documents: documents?.length ?? 0, tables: tables.length, columns: columns.length, links: links.size, refusals: refusals.length };
   return { ok, counts, refusals, ...(documents === undefined ? {} : { documents }) };
 }
 
-/** This function makes the documents from live records with a place in them. */
-function documentsOf(workspace: string, tables: readonly TableRecord[], columns: readonly ColumnRecord[], links: ReadonlyMap<string, LinkRecord>): SchemaDocument[] {
+/** This function makes the documents from live records with a place in them. A formula that coeval cannot name adds a refusal. */
+function documentsOf({ workspace, columns: records }: Catalog, tables: readonly TableRecord[], columns: readonly ColumnRecord[], links: ReadonlyMap<string, LinkRecord>, refusals: MoveRefusal[]): SchemaDocument[] {
   const tableNames = new Map(tables.map(({ id, name }) => [id, name]));
-  const columnNames = new Map(columns.map(({ id, name }) => [id, name]));
-  const schemaFieldOf = ({ name, type, required, link, result, program }: ColumnRecord): SchemaField => {
+  const namedProgram = (column: ColumnRecord): Record<string, unknown> => {
+    const { table, name, program } = column;
+    const named = nameProgram(program, table, tableCatalog(table, tableNames.get(table) as string, columnsOf(table, columns)));
+    if (!named.ok) refusals.push(...named.problems.map(({ problem }) => refusalOf("BAD_FORM", ["columns", records.indexOf(column), "program"], `The formula "${name}": ${problem}`)));
+    return (named.ok ? named.program : program) as Record<string, unknown>;
+  };
+  const schemaFieldOf = (column: ColumnRecord): SchemaField => {
+    const { name, type, required, link, result } = column;
     const to = type === REF_TYPE ? links.get(link as string) : undefined;
     return {
       name,
       type,
       ...(required === undefined ? {} : { required }),
       ...(to === undefined ? {} : { table: tableNames.get(to.left.table) as string, onDelete: to.onDelete }),
-      ...(type === FORMULA_TYPE ? { result: result as string, program: withReads(program as Record<string, unknown>, (id) => columnNames.get(id) as string) } : {}),
+      ...(type === FORMULA_TYPE ? { result: result as string, program: namedProgram(column) } : {}),
     };
   };
   return tables.map(({ id, name, title, by, at, changed }) => ({
