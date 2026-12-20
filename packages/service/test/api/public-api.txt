@@ -1,0 +1,35 @@
+# The public API of @procedures/service
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+registerServiceProcedures: dist/module.d.ts#registerServiceProcedures
+serviceManifest: dist/manifest.d.ts#manifest
+serviceModule: dist/module.d.ts#serviceModule
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#serviceModule
+registerServiceProcedures: dist/module.d.ts#registerServiceProcedures
+serviceManifest: dist/manifest.d.ts#manifest
+serviceModule: dist/module.d.ts#serviceModule
+
+## ./register (dist/register.d.ts): names
+
+registerServiceProcedures: dist/module.d.ts#registerServiceProcedures
+serviceManifest: dist/manifest.d.ts#manifest
+serviceModule: dist/module.d.ts#serviceModule
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#registerServiceProcedures
+export declare function registerServiceProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#serviceModule
+export declare const serviceModule: ProcedureModule;

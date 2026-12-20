@@ -89,7 +89,14 @@
       "@procedures/pages",
       "@procedures/apps",
       "@procedures/workflow",
-      "@procedures/datastore"
+      "@procedures/datastore",
+      "@procedures/files",
+      "@procedures/chaos",
+      "@procedures/package-id",
+      "@procedures/market",
+      "@procedures/proxy",
+      "@procedures/testkit",
+      "@procedures/service"
     ]
   ],
   "linked": [],
