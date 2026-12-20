@@ -6,6 +6,7 @@ const PATHS = [
   ["strategy", "search", "paretoRanks"],
   ["strategy", "search", "sweep"],
   ["strategy", "search", "greedy"],
+  ["strategy", "search", "sweepStream"],
 ];
 
 describe("registration", () => {

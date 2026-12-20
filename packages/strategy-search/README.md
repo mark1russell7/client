@@ -4,7 +4,7 @@
 
 The functions of [`@mark1russell7/strategy-search`](https://www.npmjs.com/package/@mark1russell7/strategy-search) as procedures. They give Pareto dominance and ranks, the checks of objectives and options, and the runs of a search over a strategy space. Each procedure is a typed call, an MCP tool and a CLI command.
 
-No procedure is written by hand. The generator of `@procedures/compiler` reads the types of the library and writes `src/manifest.ts`. Thus a procedure cannot drift from its function.
+The generator of `@procedures/compiler` reads the types of the library and writes `src/manifest.ts`. Thus a generated procedure cannot drift from its function. Three streaming procedures are written by hand. They use the generated procedures.
 
 ## Install
 
@@ -16,14 +16,26 @@ A host registers the procedures with `createRegistry(strategySearchModule)`, or 
 
 ## Procedures
 
-The package has 10 procedures in the namespace `strategy.search`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 13 procedures in the namespace `strategy.search`. 10 are generated, one for each function of the library with JSON inputs and a JSON output. 3 are streams of a search. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A function parameter is a sub-program: one call of a pure procedure, with `"$when": "$never"`. For example, the `evaluate` option of `sweep` is `{ "$proc": ["my", "measure"], "input": { "config": { "$ref": "config" } }, "$when": "$never" }`.
 - `sweep`, `evolve` and `greedy` give the full record of the run in one result.
 
-`strategySearchManifest` gives the names, the schemas and the effects of each procedure.
+`strategySearchManifest` gives the names, the schemas and the effects of each generated procedure.
+
+## The streams of a search
+
+A run can have many rows. These procedures take the input of the run with one result, and they give its record in parts.
+
+| Procedure | First items | Last item |
+| --- | --- | --- |
+| `strategy.search.sweepStream` | `{ "kind": "row", "row": ..., "config": ... }`, one for each row | `{ "kind": "end", "run": ... }`, the record with no `rows` and no `configs` |
+| `strategy.search.evolveStream` | the same form, with the `generation` of each row | the same form |
+| `strategy.search.greedyStream` | `{ "kind": "pick", "pick": ... }`, one for each pick | `{ "kind": "end", "run": ... }`, the record with no `picks` |
+
+Each stream uses the procedure with one result through `ctx.client`, so the search stays in the library. The functions of the library give the record only at the end of a run. Thus the first item comes after the run ends, and the stream shows no progress during the run.
 
 ## Example
 
