@@ -5,9 +5,6 @@ name: Event log gates
 # when both gates fail.
 on:
   pull_request:
-    paths:
-      - "packages/eventlog/**"
-      - ".github/workflows/eventlog-gates.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +15,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          paths: |
+            packages/eventlog/**
+            .github/workflows/eventlog-gates.yml
+
   gates:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
     name: Speed and lag
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,3 +55,16 @@ jobs:
       - name: The gates fail on a broken arm
         run: node bench/gates.ts --flip
         working-directory: packages/eventlog
+
+  eventlog-gates-ok:
+    name: Event log gates OK
+    if: ${{ !cancelled() }}
+    needs: [changes, gates]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: speed
