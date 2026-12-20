@@ -87,7 +87,7 @@ export default bundleMcpModule;
  * `pnpm` is one: `pnpm.install`, `pnpm.add` and `pnpm.remove` change the dependencies of a project, and
  * `pnpm.list`, `pnpm.why` and `pnpm.outdated` read them. A host with a lease runs each change under the lease.
  * `workflow` is one: each operation of the workflow builder on a document is a tool (`workflow.create`, one tool for each
- * entry of `OPERATIONS` of `@mark1russell7/workflow`, and `workflow.check`). Each tool gives a new document and stores nothing.
+ * entry of `OPERATIONS` of `@mark1russell7/workflow`, `workflow.outputChoices` and `workflow.check`). No tool stores anything.
  * Its catalog is the list of the tools of the call. The parity test of impl-mcp-dev holds each operation as a tool.
  */
 export const mcpNamespaces: readonly string[] = [

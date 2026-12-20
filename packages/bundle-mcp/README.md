@@ -23,7 +23,7 @@ npm install @procedures/bundle-mcp
   - `pnpm.pack` writes a tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the lockfile in one call.
   - `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
 
-The result is 139 tools (December 2026):
+The result is 140 tools (December 2026):
 
 | Namespace | Tools |
 |---|---|
@@ -41,7 +41,7 @@ The result is 139 tools (December 2026):
 | `sink` | 15: `errors`, `events`, `links`, `logql`, `logs`, `metrics`, `names`, `points`, `promql`, `services`, `slo`, `slowest`, `stats`, `trace`, `traces`. They read the OTLP sink on the loopback address (`@procedures/sink`), and they change nothing. |
 | `sqlite` | 11: `execute`, `query`, `schema`, `tables`, and the generated `openDatabase`, `userVersion`, `schemaVersion`, `tableColumns`, `addMissingColumns`, `checkIntegrity`, `checkpoint`. `openDatabase` gives a handle, and the others take it. |
 | `vitest` | 2: `coverage`, `run` |
-| `workflow` | 15: `create`, `check`, and one tool for each operation of the table `OPERATIONS` of `@mark1russell7/workflow` (`addJob`, `setNeed`, `addStep` and the others). Each tool gives a new document and stores nothing. |
+| `workflow` | 16: `create`, `check`, `outputChoices`, and one tool for each operation of the table `OPERATIONS` of `@mark1russell7/workflow` (`addJob`, `setNeed`, `addStep` and the others). `outputChoices` gives the values that `takeOutput` can write at a path. No tool stores anything. |
 | `yaml` | 2: `parse`, `stringify`. They are pure. |
 
 `packages/impl-mcp-dev/tools.snapshot.txt` has the exact list. A test of `impl-mcp-dev` starts the real server and compares its tools with the list. The site shows the list too: <https://mark1russell7.github.io/client/claude/>.

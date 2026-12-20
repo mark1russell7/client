@@ -3,7 +3,7 @@
  * dev-tools MCP server.
  *
  * The list of the operations is data: `workflow.create`, one entry for each operation of the table `OPERATIONS` of
- * `@mark1russell7/workflow`, and `workflow.check`. `createWorkflowProcedures()` of `@procedures/workflow` gives one
+ * `@mark1russell7/workflow`, `workflow.outputChoices` and `workflow.check`. `createWorkflowProcedures()` of `@procedures/workflow` gives one
  * procedure for each entry, so this test reads the list from it and keeps no second copy.
  *
  * For each entry, the gate asks for:

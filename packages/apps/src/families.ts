@@ -76,7 +76,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
     manage: ["datastore.tableMake", "datastore.change"],
   }),
   family("workflows", "Workflow documents", {
-    read: ["workflow.check"],
+    read: ["workflow.check", "workflow.outputChoices"],
     write: [
       "workflow.create",
       "workflow.set",

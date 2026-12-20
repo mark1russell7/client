@@ -127,6 +127,7 @@ workflow.addTrigger: read only
 workflow.check: read only
 workflow.create: read only
 workflow.moveStep: read only
+workflow.outputChoices: read only
 workflow.removeJob: read only
 workflow.removeStep: read only
 workflow.renameJob: read only

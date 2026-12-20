@@ -6,7 +6,7 @@
  */
 
 import * as z from "zod";
-import type { OperationResult, OperationSpec, WorkflowIssue } from "@mark1russell7/workflow";
+import { OPERATIONS, type OperationResult, type OperationSpec, type OutputChoice, type WorkflowIssue } from "@mark1russell7/workflow";
 
 /** The input of a procedure of an operation: the document, and the fields of the operation. */
 export interface WorkflowOperationInput {
@@ -19,6 +19,20 @@ export interface WorkflowOperationInput {
 export interface WorkflowCheckInput {
   /** The workflow document: `{ type: "workflow", value }`. */
   readonly doc: unknown;
+}
+
+/** The input of `workflow.outputChoices`. */
+export interface WorkflowChoicesInput {
+  /** The workflow document: `{ type: "workflow", value }`. */
+  readonly doc: unknown;
+  /** The JSON path of the expression that takes the value, as the field `at` of `takeOutput`. */
+  readonly at: readonly (string | number)[];
+}
+
+/** The output of `workflow.outputChoices`. */
+export interface WorkflowChoicesOutput {
+  /** The choices of `outputChoices` of `@mark1russell7/workflow`, by job. */
+  readonly choices: readonly OutputChoice[];
 }
 
 /** The output of `workflow.create`: the new document, in the form of the result of an operation. */
@@ -50,7 +64,7 @@ export const FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   from: "The id of the job to rename, or the index of the step to move",
   index: "The index of a step in the steps of the job, from 0",
   job: "The id of a job of the document, or the job document to add",
-  label: "The label of an output to take, for example needs.main.outputs.folder",
+  label: "The label of a choice of workflow.outputChoices, for example needs.main.outputs.folder",
   name: "The name of the workflow. An empty name removes it",
   need: "The id of the job that the job needs",
   on: "True adds the need, and false removes it",
@@ -122,3 +136,37 @@ export const WorkflowCheckOutputSchema: z.ZodType<WorkflowCheckOutput> = z.objec
     }),
   ).describe("The problems of the document, each with its level, its code, its JSON path and its message"),
 }) as unknown as z.ZodType<WorkflowCheckOutput>;
+
+/** This function gives the JSON Schema of the field `at` of the operation `takeOutput` in the table of the core. */
+const atSchema = (): unknown => (OPERATIONS.takeOutput.input as { readonly properties: Readonly<Record<string, unknown>> }).properties["at"];
+
+/** The input schema of `workflow.outputChoices`. Its field `at` is the field of `takeOutput`, from the table. */
+export const WorkflowChoicesInputSchema: z.ZodType<WorkflowChoicesInput> = z.fromJSONSchema({
+  type: "object",
+  properties: { doc: DOC, at: described("at", atSchema()) },
+  required: ["doc", "at"],
+  additionalProperties: false,
+} as never) as unknown as z.ZodType<WorkflowChoicesInput>;
+
+/** The output schema of `workflow.outputChoices`. A field that a later home adds to a choice passes too. */
+export const WorkflowChoicesOutputSchema: z.ZodType<WorkflowChoicesOutput> = z.object({
+  choices: z.array(
+    z.looseObject({
+      group: z.string().describe("The group of the value: needs, or jobs in the outputs of the workflow"),
+      label: z.string().describe("The text of the value. Give it to takeOutput in the field label"),
+      doc: z.unknown().describe("The reference that takeOutput writes at the path"),
+      type: z.unknown().optional().describe("The type of the value, when the catalog tells it"),
+      job: z.string().describe("The job that gives the value"),
+      source: z.string().optional().describe("The step value of a new output of the job"),
+      edits: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("need"), job: z.string(), need: z.string() }),
+            z.object({ kind: z.literal("output"), job: z.string(), name: z.string(), value: z.unknown() }),
+          ]),
+        )
+        .describe("The changes of the document before the reference, in their order"),
+      lastRow: z.literal(true).optional().describe("The job has a matrix, so the value is from one row only"),
+    }),
+  ).describe("The values of other jobs, by job. An empty list tells that the path takes none"),
+}) as unknown as z.ZodType<WorkflowChoicesOutput>;

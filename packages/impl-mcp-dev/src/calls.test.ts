@@ -180,6 +180,7 @@ function samples(): Record<string, unknown> {
     // The operations of the workflow builder: pure functions of a document, with no nested call
     "workflow.create": {},
     "workflow.check": { doc: flow },
+    "workflow.outputChoices": { doc: flow, at: ["value", "jobs", "main", "value", "steps"] },
     "workflow.set": { doc: flow, at: ["value", "name"], value: "calls" },
     "workflow.setName": { doc: flow, name: "calls" },
     "workflow.setWorkspace": { doc: flow, workspace: "calls" },

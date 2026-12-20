@@ -54,12 +54,13 @@ describe("bundle-mcp", () => {
   it("exposes each operation of the workflow builder as a tool: create, the table OPERATIONS and check", () => {
     expect(mcpNamespaces).toContain("workflow");
     const keys = createWorkflowProcedures().map((procedure) => procedure.path.join("."));
-    expect(keys).toEqual(expect.arrayContaining(["workflow.create", "workflow.addJob", "workflow.setNeed", "workflow.addStep", "workflow.check"]));
+    expect(keys).toEqual(expect.arrayContaining(["workflow.create", "workflow.addJob", "workflow.setNeed", "workflow.addStep", "workflow.outputChoices", "workflow.check"]));
     for (const key of keys) {
       const procedure = PROCEDURE_REGISTRY.get(key.split("."));
       expect(procedure?.handler, key).toBeDefined();
       // Each operation gives a new document and stores nothing
       expect(procedure?.metadata.effects?.destructive, key).toBe(false);
+      expect(procedure?.metadata.effects?.writes, key).toEqual([]);
       expect(mcpExclude, key).not.toContain(key);
     }
     const registered = PROCEDURE_REGISTRY.getAll().map((procedure) => procedure.path.join(".")).filter((key) => key.startsWith("workflow."));

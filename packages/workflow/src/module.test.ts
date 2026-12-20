@@ -51,6 +51,15 @@ describe("the schemas of the procedures", () => {
     expect(fields["size"]?.description).toBe("The size");
   });
 
+  it("gives each field of an input and of an object output a text, because an MCP host shows it to a model", () => {
+    for (const entry of describeRegistry(registry).procedures) {
+      for (const schema of [entry.input, entry.output]) {
+        const properties = (schema?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
+        for (const [name, field] of Object.entries(properties)) expect(field.description, `${entry.key}.${name}`).toBeTruthy();
+      }
+    }
+  });
+
   it("refuses an input that does not fit the schema of the table", async () => {
     await expect(call("addJob", { doc: DOC, color: "red" })).rejects.toThrow();
     await expect(call("setNeed", { doc: DOC, job: "test", need: "main", on: "yes" })).rejects.toThrow();
@@ -161,8 +170,16 @@ describe("the table of a host", () => {
     expect(await call("keep", { doc: DOC }, host)).toEqual({ ok: true, doc: DOC });
   });
 
+  it("keeps the text of a field from the table, and gives no text to a field that it does not know", () => {
+    const changed = { ...OPERATIONS, removeJob: { ...OPERATIONS.removeJob, input: { ...OPERATIONS.removeJob.input, properties: { job: { type: "string", description: "The text of the table" }, force: { type: "boolean" } } } }, keep: spec({ note: { type: "string" } }) };
+    const entries = new Map(describeRegistry(createRegistry(createWorkflowModule({ operations: changed }))).procedures.map((entry) => [entry.key, entry.input?.["properties"] as Record<string, object>]));
+    expect(entries.get("workflow.removeJob")?.["job"]).toMatchObject({ description: "The text of the table" });
+    expect(entries.get("workflow.removeJob")?.["force"]).not.toHaveProperty("description");
+    expect(entries.get("workflow.keep")?.["note"]).not.toHaveProperty("description");
+  });
+
   it("refuses an id or a field that the package owns", () => {
-    for (const id of ["create", "check"]) expect(() => createWorkflowProcedures({ operations: { [id]: spec({}) } })).toThrow(`the operation ${id}`);
+    for (const id of ["create", "outputChoices", "check"]) expect(() => createWorkflowProcedures({ operations: { [id]: spec({}) } })).toThrow(`the operation ${id}`);
     for (const field of root.RESERVED_FIELDS) expect(() => createWorkflowProcedures({ operations: { keep: spec({ [field]: {} }) } })).toThrow(`the input field ${field}`);
   });
 });

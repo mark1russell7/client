@@ -127,6 +127,7 @@ workflow.addTrigger
 workflow.check
 workflow.create
 workflow.moveStep
+workflow.outputChoices
 workflow.removeJob
 workflow.removeStep
 workflow.renameJob

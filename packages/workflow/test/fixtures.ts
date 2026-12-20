@@ -52,5 +52,8 @@ export const ACCEPTED: Readonly<Record<OperationId, Operation>> = {
   takeOutput: { op: "takeOutput", at: [...stepsAt("test"), 0, "value", "do", "value", "command"], label: "needs.main.outputs.folder" },
 };
 
+/** One input of `workflow.outputChoices` on `DOC`: the path of the accepted call of `takeOutput`. */
+export const CHOICES_AT: readonly (string | number)[] = [...stepsAt("test"), 0, "value", "do", "value", "command"];
+
 /** The ids of the operations of the core, in the order of the calls of `ACCEPTED`. */
 export const OPERATION_IDS: readonly OperationId[] = Object.keys(ACCEPTED) as OperationId[];
