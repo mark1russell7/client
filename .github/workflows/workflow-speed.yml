@@ -1,0 +1,117 @@
+name: Workflow speed
+
+# The speed gate and the capacity laws of workflow.renameJob, workflow.takeOutput and workflow.check
+# (packages/workflow/bench/speed.ts). Each sample is a fresh process, and each job has an A/A pair. The gate needs 5 jobs.
+# A dispatch with eager: true is the flip test: each operation makes the catalog, and the gate must fail on renameJob.
+
+on:
+  pull_request:
+  schedule:
+    - cron: "28 4 * * *"
+  workflow_dispatch:
+    inputs:
+      eager:
+        description: The flip test. Each operation makes the catalog of the host.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          paths: |
+            packages/workflow/**
+            packages/client/src/procedures/**
+            .github/workflows/workflow-speed.yml
+
+  bench:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: workflow speed (job ${{ matrix.job }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        job: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - run: pnpm --filter "@procedures/workflow..." build
+      - name: Run the job
+        working-directory: packages/workflow
+        env:
+          JOB: ${{ matrix.job }}
+          EAGER: ${{ inputs.eager && '--eager' || '' }}
+        run: node --import tsx bench/speed-run.ts --job "$JOB" --rounds 6 $EAGER --out "bench-out/job-$JOB.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workflow-speed-job-${{ matrix.job }}
+          path: packages/workflow/bench-out/job-${{ matrix.job }}.json
+          if-no-files-found: error
+
+  gate:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - run: pnpm --filter "@procedures/workflow..." build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: workflow-speed-job-*
+          merge-multiple: true
+          path: packages/workflow/bench-out
+      - name: The growth gate, the budgets and the capacity laws
+        working-directory: packages/workflow
+        run: node --import tsx bench/speed-gate.ts --jobs bench-out --laws laws-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workflow-capacity-laws
+          path: packages/workflow/laws-out/
+          if-no-files-found: ignore
+
+  workflow-speed-ok:
+    name: Workflow speed OK
+    if: ${{ !cancelled() }}
+    needs: [changes, bench, gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: speed
