@@ -125,7 +125,7 @@ export async function callFeed(operation: ApiOperation, input: unknown, call: Fe
         timeoutMs: call.timeoutMs,
       });
       span.setAttribute("http.response.status_code", reply.status);
-      const read = extractApiResponse(operation, { status: reply.status, text: reply.body, headers: { get: (name) => reply.headers[name] ?? null } });
+      const read = extractApiResponse(operation, { status: reply.status, text: reply.body });
       if (!read.ok) throw new HazardFeedError(call.source, read.kind, read.status, read.errors.join(" "));
       return read;
     } catch (error) {
