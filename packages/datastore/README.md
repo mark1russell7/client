@@ -11,6 +11,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./move` | The move from schema documents to a catalog, and back. |
+| `./sqlite` | An adapter that keeps the tables of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 
 ## Install
@@ -196,6 +197,28 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
+
+## A SQLite file
+
+```ts
+import { openDatastore } from "@procedures/datastore/contract";
+import { sqliteAdapter } from "@procedures/datastore/sqlite";
+
+const store = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: "garden.db" }) });
+```
+
+`sqliteAdapter` opens the file through `openDatabase` of `@mark1russell7/sqlite`, and makes the tables of the catalog.
+
+- Each table and join table is a STRICT table. Its key is `_id`, and each column has its stored name and a type of SQLite.
+- A live `ref` column is a foreign key with the delete rule of its link. SQLite checks it at the commit, so a batch can write a row and a link to it in each order.
+- A link from one to one and a join table have a unique index. Each live `ref` column has an index.
+- `compileSqlite` of `@mark1russell7/coeval/query` writes the SQL text of a query, and SQLite does the query.
+- A rename writes only the records of the catalog. The tables have stored names only, so their SQL text does not change.
+- A new table or a new column changes the live file with `CREATE TABLE` or `ALTER TABLE ADD COLUMN`. A different foreign key or type copies the table to a new table in one transaction. A row that breaks a new foreign key or a new unique index refuses the change, and the file stays as it was.
+- The feed tells each changed row, also the rows that a delete rule changes.
+- A typed cell with the value `null` is an empty cell, so a read gives no key for it. A JSON cell keeps `null`.
+
+`SQLITE_CAPABILITIES` gives its list. The core checks the values. The store does the reads, the commit, the versions, the unique values, the links and the feed.
 
 ## A live query
 

@@ -1,6 +1,6 @@
 /**
- * The tests of the tables of the SQLite adapter in a file: the STRICT tables, the foreign keys and the indexes of a
- * catalog, a rename that writes only the catalog, and a live file that follows a change of the catalog.
+ * The tests of the tables of the SQLite adapter in a file. They examine the STRICT tables, the foreign keys and the indexes.
+ * They also examine a rename that writes only the catalog, and a live file after a change of the catalog.
  */
 
 import { openDatabase } from "@mark1russell7/sqlite";

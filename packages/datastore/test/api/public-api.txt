@@ -264,6 +264,21 @@ createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 
+## ./sqlite (dist/sqlite/index.d.ts): names
+
+ID_COLUMN: dist/sqlite/tables.d.ts#ID_COLUMN
+META_TABLE: dist/sqlite/tables.d.ts#META_TABLE
+REST_COLUMN: dist/sqlite/tables.d.ts#REST_COLUMN
+SQLITE_CAPABILITIES: dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
+type SqlColumn: dist/sqlite/tables.d.ts#SqlColumn
+type SqlIndex: dist/sqlite/tables.d.ts#SqlIndex
+type SqlTable: dist/sqlite/tables.d.ts#SqlTable
+SqliteAdapterOptions: dist/sqlite/index.d.ts#SqliteAdapterOptions
+decodeRow: dist/sqlite/tables.d.ts#decodeRow
+encodeRow: dist/sqlite/tables.d.ts#encodeRow
+sqlTables: dist/sqlite/tables.d.ts#sqlTables
+sqliteAdapter: dist/sqlite/index.d.ts#sqliteAdapter
+
 ## ./testing (dist/testing/index.d.ts): names
 
 AdapterContractCase: dist/testing/contract.d.ts#AdapterContractCase
@@ -1389,6 +1404,59 @@ export declare function catalogOfSchemas(workspace: string, documents: readonly 
 
 ### dist/move/move.d.ts#schemasOfCatalog
 export declare function schemasOfCatalog(catalog: Catalog): SchemasOfCatalog;
+
+### dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
+export declare const SQLITE_CAPABILITIES: CapabilityList;
+
+### dist/sqlite/index.d.ts#SqliteAdapterOptions
+export interface SqliteAdapterOptions {
+    readonly catalog: Catalog;
+    readonly path?: string;
+    readonly open?: OpenOptions;
+}
+
+### dist/sqlite/index.d.ts#sqliteAdapter
+export declare function sqliteAdapter({ catalog, path, open }: SqliteAdapterOptions): StoreAdapter;
+
+### dist/sqlite/tables.d.ts#ID_COLUMN
+export declare const ID_COLUMN = "_id";
+
+### dist/sqlite/tables.d.ts#META_TABLE
+export declare const META_TABLE = "_datastore_tables";
+
+### dist/sqlite/tables.d.ts#REST_COLUMN
+export declare const REST_COLUMN = "_rest";
+
+### dist/sqlite/tables.d.ts#SqlColumn
+export interface SqlColumn {
+    readonly stored: string;
+    readonly type: string;
+    readonly definition: string;
+}
+
+### dist/sqlite/tables.d.ts#SqlIndex
+export interface SqlIndex {
+    readonly name: string;
+    readonly sql: string;
+}
+
+### dist/sqlite/tables.d.ts#SqlTable
+export interface SqlTable {
+    readonly stored: string;
+    readonly columns: readonly SqlColumn[];
+    readonly indexes: readonly SqlIndex[];
+    readonly create: string;
+    readonly createAs: (name: string) => string;
+}
+
+### dist/sqlite/tables.d.ts#decodeRow
+export declare function decodeRow(table: SqlTable, stored: Readonly<Record<string, unknown>>): DatastoreRow;
+
+### dist/sqlite/tables.d.ts#encodeRow
+export declare function encodeRow(table: SqlTable, row: DatastoreRow): SqlCell[];
+
+### dist/sqlite/tables.d.ts#sqlTables
+export declare function sqlTables(catalog: Catalog): ReadonlyMap<string, SqlTable>;
 
 ### dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 export declare const DATASTORE_ATTRIBUTES: {

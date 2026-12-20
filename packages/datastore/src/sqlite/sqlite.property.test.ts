@@ -1,6 +1,6 @@
 /**
- * The property of the SQLite adapter: for the same catalog, the same writes and the same query, SQLite and the memory
- * adapter give the same rows. The catalogs are random good catalogs. The writes can break a rule, and then the two
+ * The property of the SQLite adapter: SQLite and the memory adapter give the same rows. The two stores have the same
+ * catalog, the same writes and the same queries. The catalogs are random good catalogs. The writes can break a rule, and then the two
  * stores must refuse them both. The seeds come from `rigor-generators`, so each run checks the same cases.
  */
 

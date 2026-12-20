@@ -3,7 +3,7 @@
  * `@mark1russell7/sqlite`. It operates in Node.js only.
  *
  * - Each table is a STRICT table with typed columns. A live `ref` column is a foreign key with the delete rule of its
- *   link, and a link from one to one and a join table have a unique index.
+ *   link. A link from one to one and a join table have a unique index.
  * - The store does the queries: `compileSqlite` of `@mark1russell7/coeval/query` writes the SQL text.
  * - A change of the catalog adds the new tables and columns. A change of a foreign key or of a type copies the table to a
  *   new table in one transaction. A rename writes no table, because the tables have stored names only.
@@ -13,7 +13,6 @@
 import { compileSqlite, readSqliteRows, type QueryField } from "@mark1russell7/coeval/query";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { openDatabase, transaction, type OpenOptions } from "@mark1russell7/sqlite";
-import { sqliteTrace } from "@mark1russell7/sqlite/otel";
 import * as filters from "@procedures/client/query";
 import { StorageListeners } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
@@ -31,7 +30,7 @@ const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({
 const NO_STEP = "The query document has no such step.";
 
 /** The words of a read that SQLite does. */
-const COMPILED = "compileSqlite of coeval writes the SQL text, and SQLite runs it.";
+const COMPILED = "compileSqlite of coeval writes the SQL text, and SQLite does the query.";
 
 /** The capability list of the SQLite adapter. */
 export const SQLITE_CAPABILITIES: CapabilityList = {
@@ -56,11 +55,14 @@ export const SQLITE_CAPABILITIES: CapabilityList = {
 
 /** The options of `sqliteAdapter`. */
 export interface SqliteAdapterOptions {
-  /** The catalog of the store. The adapter makes or changes the tables of the file for it before the first call. */
+  /** The catalog of the store. The adapter makes or changes the tables of the file for it when it opens. */
   readonly catalog: Catalog;
   /** The path of the file. The default is `:memory:`, a database with no file. */
   readonly path?: string;
-  /** The options of `openDatabase`. The default trace gives a CLIENT span to each statement. */
+  /**
+   * The options of `openDatabase`. The datastore gives a CLIENT span to each operation of the adapter. The option `trace` also gives
+   * a span to each statement, and such a span names the stored tables. Thus give it only where a signal can hold them.
+   */
   readonly open?: OpenOptions;
 }
 
@@ -237,7 +239,7 @@ function upsertOf(table: SqlTable): string {
 
 /** This function makes an adapter of a SQLite file with the tables of a catalog. */
 export function sqliteAdapter({ catalog, path = ":memory:", open = {} }: SqliteAdapterOptions): StoreAdapter {
-  const db = openDatabase(path, { trace: sqliteTrace(), ...open });
+  const db = openDatabase(path, open);
   const listeners = new StorageListeners<readonly StoreChange[]>();
   let tables: SqliteTables;
   try {

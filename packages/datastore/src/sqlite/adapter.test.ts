@@ -1,0 +1,82 @@
+/** The tests of the edges of the SQLite adapter: tables that it does not know, a file of a different program and a bad change. */
+
+import { openDatabase } from "@mark1russell7/sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Catalog } from "../catalog/index.js";
+import { CONTRACT_CATALOG, row } from "../testing/fixtures.js";
+import { sqliteAdapter } from "./index.js";
+
+let folder: string;
+let file: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), "datastore-sqlite-"));
+  file = join(folder, "store.db");
+});
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+/** The catalog with a different cardinality of the link of the badges. */
+const withBadgeLink = (cardinality: "one-to-one" | "one-to-many"): Catalog => ({
+  ...CONTRACT_CATALOG,
+  links: CONTRACT_CATALOG.links.map((link) => (link.id === "lnk-badge00000" ? { ...link, cardinality } : link)),
+});
+
+describe("the SQLite adapter", () => {
+  it("gives an empty collection for a table that the catalog does not have, and refuses a write to it", async () => {
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+    const missing = adapter.collection("s-nothing");
+    expect([await missing.get("a"), await missing.getAll(), await missing.getIds!(), await missing.size(), await missing.has("a")]).toEqual([undefined, [], [], 0, false]);
+    await expect(adapter.write([{ type: "set", collection: "s-nothing", id: "a", row: { id: "a", values: {} } }])).rejects.toMatchObject({ code: "NO_TABLE" });
+    await adapter.close();
+    await adapter.close();
+  });
+
+  it("keeps a cell with no column, and gives the entries, the ids and a batch of rows", async () => {
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+    const odd = { id: "p1", values: { s_name: "Ada", other: { deep: [1] } } };
+    await adapter.write([{ type: "set", collection: "s-people", id: "p1", row: odd }]);
+    const people = adapter.collection("s-people");
+    expect(await people.get("p1")).toEqual(odd);
+    expect(await people.getEntries!()).toEqual([["p1", odd]]);
+    expect(await people.getIds!()).toEqual(["p1"]);
+    expect([...(await people.getBatch(["p1", "p9"]))]).toEqual([["p1", odd]]);
+    expect(await people.find((one) => one.id === "p1")).toEqual([odd]);
+    await adapter.close();
+  });
+
+  it("copies the rows of a table of a different program into a STRICT table", async () => {
+    const db = openDatabase(file);
+    db.exec('CREATE TABLE "s-people" ("_id" TEXT PRIMARY KEY, "s_name" TEXT, "s_extra" TEXT)');
+    db.prepare('INSERT INTO "s-people" ("_id", "s_name", "s_extra") VALUES (?, ?, ?)').run("p1", "Ada", "x");
+    db.close();
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG, path: file });
+    expect(await adapter.collection("s-people").getAll()).toEqual([row("p1", { name: "Ada" })]);
+    await adapter.close();
+  });
+
+  it("drops the unique index of a link that is not one to one, and refuses a change to one to one over two equal values", async () => {
+    const adapter = sqliteAdapter({ catalog: withBadgeLink("one-to-one"), path: file });
+    await adapter.reshape!({ before: withBadgeLink("one-to-one"), after: withBadgeLink("one-to-many") });
+    await adapter.write([{ type: "set", collection: "s-people", id: "p1", row: row("p1", { name: "Ada" }) }]);
+    await adapter.write(["b1", "b2"].map((id) => ({ type: "set" as const, collection: "s-badges", id, row: row(id, { person: "p1" }) })));
+    await expect(adapter.reshape!({ before: withBadgeLink("one-to-many"), after: withBadgeLink("one-to-one") })).rejects.toMatchObject({ code: "BAD_ROWS" });
+    expect((await adapter.collection("s-badges").getAll()).map(({ id }) => id)).toEqual(["b1", "b2"]);
+    await adapter.close();
+  });
+
+  it("refuses to run a plan whose tables have no stored names", async () => {
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+    await expect(adapter.run!({ query: { format: "query/1", from: { table: "people" } }, tables: {} })).rejects.toThrow(/no SQL text/);
+    await adapter.close();
+  });
+
+  it("refuses a catalog with a reserved stored name before the first table", () => {
+    const catalog = { ...CONTRACT_CATALOG, columns: [...CONTRACT_CATALOG.columns, { id: "col-reserved00", table: "tbl-people0000", name: "rest", stored: "_rest", type: "text", order: 9 }] };
+    expect(() => sqliteAdapter({ catalog, path: file })).toThrow(/reserved/);
+    const db = openDatabase(file);
+    expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 's-people'").all()).toEqual([]);
+    db.close();
+  });
+});
