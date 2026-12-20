@@ -35,7 +35,7 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "feed": line("store", "The adapter tells each commit to its listeners."),
   "kept": line("none", "No program keeps the result of a view."),
   "index": line("none", "A read looks at each row."),
-  "explain": line("none", "The datastore does not give its plan."),
+  "explain": line("none", "The adapter does not explain its own work. The datastore gives the plan of a query."),
 };
 
 /** The options of `memoryAdapter`. */

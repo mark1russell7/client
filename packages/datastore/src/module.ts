@@ -11,6 +11,7 @@
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
+ * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
@@ -25,7 +26,9 @@ import { applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
 import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
-import { DATASTORE_ATTRIBUTES, observed, type CallReport } from "./telemetry.js";
+import { explainQuery } from "./contract/planner.js";
+import { DatastoreRefusal } from "./contract/refusal.js";
+import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
 import {
   CapabilitiesInputSchema,
@@ -37,6 +40,8 @@ import {
   CatalogFromSchemasInputSchema,
   CatalogFromSchemasOutputSchema,
   CatalogToSchemasOutputSchema,
+  ExplainInputSchema,
+  ExplainOutputSchema,
   FileListInputSchema,
   FileListOutputSchema,
   FileReadInputSchema,
@@ -49,6 +54,8 @@ import {
   type CatalogChangeOutput,
   type CatalogCheckInput,
   type CatalogFromSchemasInput,
+  type ExplainInput,
+  type ExplainOutput,
   type FileListInput,
   type FileReadInput,
   type QueryNamesInput,
@@ -355,9 +362,51 @@ const queryProcedures = ({ storeOf }: DatastoreHostOptions): AnyProcedure[] =>
       .build(),
   );
 
+/** The path of `datastore.explain`. */
+const EXPLAIN_PATH = ["datastore", "explain"];
+
+/** This function gives the plan of a query for a store of the host. A step that no program does is an answer. */
+async function explainStore({ storeOf }: DatastoreHostOptions, { store: id, query }: ExplainInput, context: ProcedureContext): Promise<ExplainOutput> {
+  const store = await storeOf?.(id, context);
+  if (store?.catalog === undefined) return { ok: false, code: "NOT_FOUND" };
+  try {
+    const answer = explainQuery(query, store.catalog, store.capabilities);
+    return answer.ok ? { ok: true, system: store.system, columns: answer.columns, steps: answer.steps } : answer;
+  } catch (error) {
+    if (!(error instanceof DatastoreRefusal) || error.capability === undefined) throw error;
+    return { ok: false, code: "NO_CAPABILITY", capability: error.capability, message: error.message };
+  }
+}
+
+/** This function gives the report of a plan: the steps of the store and of the core, and no name of the query. */
+function explainReport(answer: ExplainOutput): CallReport {
+  if (answer.ok) return { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.system]: answer.system, ...planAttributes(answer.steps) } };
+  if (!("code" in answer)) return { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problems]: answer.problems.length } };
+  return answer.code === "NO_CAPABILITY"
+    ? { outcome: "refused", spanAttributes: { [DATASTORE_ATTRIBUTES.capability]: answer.capability } }
+    : { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] } };
+}
+
+/** This function makes the procedure `datastore.explain` for the stores of a host. */
+const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
+  createProcedure()
+    .path(EXPLAIN_PATH)
+    .input(ExplainInputSchema)
+    .output(ExplainOutputSchema)
+    .meta({
+      description: "Give the plan of a query for a store: the steps that the store does and the steps that the core does. A step that no program does gives the capability and the reason. It reads no row",
+      tags: ["datastore", "query", "explain", "plan"],
+      args: ["store", "query"],
+      shorts: {},
+      output: "json",
+      effects: CATALOG_READ,
+    })
+    .handler(async (input: ExplainInput, context: ProcedureContext) => observed(pathToKey(EXPLAIN_PATH), () => explainStore(options, input, context), explainReport))
+    .build();
+
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

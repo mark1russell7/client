@@ -70,6 +70,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.query.bind",
       "datastore.query.name",
       "datastore.query.expand",
+      "datastore.explain",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete"],
     manage: ["datastore.tableMake", "datastore.change"],

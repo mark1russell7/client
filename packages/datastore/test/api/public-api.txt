@@ -35,6 +35,10 @@ DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
 DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
+ExplainInput: dist/types.d.ts#ExplainInput
+ExplainInputSchema: dist/types.d.ts#ExplainInputSchema
+ExplainOutput: dist/types.d.ts#ExplainOutput
+ExplainOutputSchema: dist/types.d.ts#ExplainOutputSchema
 type FileCellHost: dist/file-cell/read.d.ts#FileCellHost
 FileListInput: dist/types.d.ts#FileListInput
 FileListInputSchema: dist/types.d.ts#FileListInputSchema
@@ -178,6 +182,10 @@ LiveWatchInputSchema: dist/contract/live/format.d.ts#LiveWatchInputSchema
 MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
 MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
 NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
+PLAN_STEPS: dist/contract/planner.d.ts#PLAN_STEPS
+type PlanStep: dist/contract/planner.d.ts#PlanStep
+type PlanStepName: dist/contract/planner.d.ts#PlanStepName
+type QueryExplanation: dist/contract/planner.d.ts#QueryExplanation
 RowProblem: dist/contract/refusal.d.ts#RowProblem
 StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
 StoreChange: dist/contract/adapter.d.ts#StoreChange
@@ -190,6 +198,7 @@ StoreWrite: dist/contract/adapter.d.ts#StoreWrite
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
 applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
+explainQuery: dist/contract/planner.d.ts#explainQuery
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 liveAbort: dist/contract/live/format.d.ts#liveAbort
 liveAnswer: dist/contract/live/source.d.ts#liveAnswer
@@ -645,6 +654,7 @@ export type StoreCollection = Pick<CollectionStorage<DatastoreRow>, "get" | "get
 export interface StorePlan {
     readonly query: QueryDocument;
     readonly tables: Readonly<Record<string, StorePlanTable>>;
+    readonly maxRows?: number | undefined;
 }
 
 ### dist/contract/adapter.d.ts#StorePlanColumn
@@ -835,6 +845,7 @@ export interface Datastore<C = never> {
     collection(table: string): CollectionStorage<DatastoreRow>;
     write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     query(query: unknown): Promise<QueryResult>;
+    explain(query: unknown): Promise<QueryExplanation>;
     change(changes: readonly C[]): Promise<CatalogChange>;
     close(): Promise<void>;
 }
@@ -1152,6 +1163,32 @@ export declare function liveSession(source: LiveSource, options?: LiveSessionOpt
 ### dist/contract/live/source.d.ts#memoryLiveSource
 export declare function memoryLiveSource(options?: MemoryLiveSourceOptions): MemoryLiveSource;
 
+### dist/contract/planner.d.ts#PLAN_STEPS
+export declare const PLAN_STEPS: readonly ["from", "joins", "compute", "where", "group", "order", "limit", "select"];
+
+### dist/contract/planner.d.ts#PlanStep
+export interface PlanStep {
+    readonly step: PlanStepName;
+    readonly by: "store" | "core";
+    readonly capability?: CapabilityId;
+}
+
+### dist/contract/planner.d.ts#PlanStepName
+export type PlanStepName = (typeof PLAN_STEPS)[number];
+
+### dist/contract/planner.d.ts#QueryExplanation
+export type QueryExplanation = {
+    readonly ok: true;
+    readonly columns: readonly QueryColumn[];
+    readonly steps: readonly PlanStep[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly QueryProblem[];
+};
+
+### dist/contract/planner.d.ts#explainQuery
+export declare function explainQuery(value: unknown, catalog: Catalog, capabilities: CapabilityList): QueryExplanation;
+
 ### dist/contract/refusal.d.ts#DatastoreRefusal
 export declare class DatastoreRefusal extends Error {
     readonly name = "DatastoreRefusal";
@@ -1415,6 +1452,8 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly files: "procedures.datastore.files";
     readonly fileBytes: "procedures.datastore.file.bytes";
     readonly rows: "procedures.datastore.rows";
+    readonly planStore: "procedures.datastore.plan.store";
+    readonly planCore: "procedures.datastore.plan.core";
 };
 
 ### dist/telemetry.d.ts#DATASTORE_CHANGE_EVENT
@@ -1534,6 +1573,37 @@ export declare const CatalogFromSchemasOutputSchema: z.ZodType<CatalogOfSchemas>
 
 ### dist/types.d.ts#CatalogToSchemasOutputSchema
 export declare const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog>;
+
+### dist/types.d.ts#ExplainInput
+export interface ExplainInput {
+    readonly store: string;
+    readonly query?: unknown;
+}
+
+### dist/types.d.ts#ExplainInputSchema
+export declare const ExplainInputSchema: z.ZodType<ExplainInput>;
+
+### dist/types.d.ts#ExplainOutput
+export type ExplainOutput = {
+    readonly ok: true;
+    readonly system: string;
+    readonly columns: readonly QueryColumn[];
+    readonly steps: readonly PlanStep[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly QueryNamesProblem[];
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+} | {
+    readonly ok: false;
+    readonly code: "NO_CAPABILITY";
+    readonly capability: CapabilityId;
+    readonly message: string;
+};
+
+### dist/types.d.ts#ExplainOutputSchema
+export declare const ExplainOutputSchema: z.ZodType<ExplainOutput>;
 
 ### dist/types.d.ts#FileListInput
 export type FileListInput = FileCell;
