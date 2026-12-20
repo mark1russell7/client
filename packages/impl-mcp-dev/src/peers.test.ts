@@ -123,6 +123,25 @@ describe("MCP_PEERS", () => {
     expect(() => parsePeers("jobs=")).toThrow(/is not name=source/);
     expect(() => parsePeers("jobs=./a.json,jobs=./b.json")).toThrow(/two entries have the name jobs/);
   });
+
+  it("reads a JSON array, with the tools of each peer as patterns", () => {
+    expect(parsePeers(' [{"name":"site","source":"./site.json","tools":["site.*"," capability.check "]},{"name":"jobs","source":"http://127.0.0.1:4000/api"}] ')).toEqual([
+      { name: "site", source: "./site.json", tools: ["site.*", "capability.check"] },
+      { name: "jobs", source: "http://127.0.0.1:4000/api" },
+    ]);
+    expect(parsePeers("[]")).toEqual([]);
+  });
+
+  it("refuses a JSON value that is not an array of entries with a list of patterns", () => {
+    expect(() => parsePeers("[{")).toThrow(/starts with \[ but it is not JSON/);
+    expect(() => parsePeers('[{"name":"Site","source":"./a.json"}]')).toThrow(/is not name=source/);
+    expect(() => parsePeers('[{"name":"site"}]')).toThrow(/is not name=source/);
+    expect(() => parsePeers('["site=./a.json"]')).toThrow(/is not name=source/);
+    expect(() => parsePeers('[{"name":"site","source":"./a.json","tools":"site.*"}]')).toThrow(/are not an array of patterns/);
+    expect(() => parsePeers('[{"name":"site","source":"./a.json","tools":[]}]')).toThrow(/are not an array of patterns/);
+    expect(() => parsePeers('[{"name":"site","source":"./a.json","tools":["site.*",""]}]')).toThrow(/are not an array of patterns/);
+    expect(() => parsePeers('[{"name":"a","source":"./a.json"},{"name":"a","source":"./b.json"}]')).toThrow(/two entries have the name a/);
+  });
 });
 
 describe("a discovery file", () => {
@@ -195,6 +214,35 @@ describe("the host with a running peer", () => {
     const host = await createDevToolsHost({ ...config, peers: [{ name: "stopped", source: missing }, { name: "jobs", source: peer.file }] });
     expect(host.peers[0]).toMatchObject({ name: "stopped", source: missing, error: expect.stringMatching(/does not open \(is the peer running\?\)/) });
     expect(host.peers[1]).toEqual({ name: "jobs", source: peer.file, procedures: 2 });
+    expect(await call(host.server, "jobs", "list", {})).toEqual({ type: "success", value: [] });
+  });
+
+  it("keeps only the procedures of the tools patterns of a peer: the others are no tool and get no call", async () => {
+    // A peer of the form of a site: its own MCP face shows jobs.* only, and its store stays hidden
+    const site: ProcedureModule = { name: "site-module", procedures: [...jobsModule("site").procedures, ...jobsModule("site", "store").procedures] };
+    const peer = await startPeer("site", site);
+    const host = await createDevToolsHost({ ...config, bundles: ["@procedures/bundle-mcp"], peers: [{ name: "site", source: peer.file, tools: ["jobs.*"] }] });
+    expect(host.peers).toEqual([{ name: "site", source: peer.file, procedures: 2, hidden: 2 }]);
+    expect(host.registry.get(["store", "add"])).toBeUndefined();
+    expect(host.surface?.namespaces).toContain("jobs");
+    expect(host.surface?.namespaces).not.toContain("store");
+    expect(host.policy.expose!(["store", "list"])).toBe(false);
+    expect((await call(host.server, "store", "add", { name: "a" })).type).toBe("error");
+    expect(await call(host.server, "jobs", "add", { name: "a" })).toEqual({ type: "success", value: { count: 1, peer: "site" } });
+  });
+
+  it("keeps one exact key of a peer, and gives no tools for patterns that match no procedure", async () => {
+    const peer = await startPeer("jobs", jobsModule("first"));
+    const host = await createDevToolsHost({
+      ...config,
+      peers: [
+        { name: "jobs", source: peer.file, tools: ["jobs.list"] },
+        { name: "typo", source: peer.file, tools: ["job.*"] },
+      ],
+    });
+    expect(host.peers[0]).toEqual({ name: "jobs", source: peer.file, procedures: 1, hidden: 1 });
+    expect(host.peers[1]).toMatchObject({ name: "typo", error: expect.stringMatching(/the tools \["job\.\*"\] match no procedure of the peer \(2 in its manifest\)/) });
+    expect(host.registry.get(["jobs", "add"])).toBeUndefined();
     expect(await call(host.server, "jobs", "list", {})).toEqual({ type: "success", value: [] });
   });
 
