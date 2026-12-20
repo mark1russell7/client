@@ -44,6 +44,14 @@ Most procedures have no effects. These procedures have one:
 | `isIgnoredPath` | `input-not-json` | It needs the rules of compileIgnore, and each rule holds a RegExp. |
 | `walk` | `output-not-json` | It gives one entry at a time. |
 
+## The other entries of the library
+
+The root of the library also exports the functions of `/glob`, `/ignore`, `/mode` and `/url-path`. Thus the procedures of the root cover these entries.
+
+The entry `/archive` reads and writes ZIP archives in memory. It has no procedure, because each of its functions holds bytes and the generator has no codec for bytes. For ZIP files on disk, use `archive.list`, `archive.extract` and `archive.create` of `@procedures/archive`.
+
+The file `archive.unwrapped.json` has one decision for each function of `/archive`. A test fails when the library adds an entry or a function of `/archive` with no decision.
+
 ## Update the manifest
 
 After an update of `@mark1russell7/files`, start this command from the root of the repository:
