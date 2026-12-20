@@ -36,10 +36,12 @@ describe("the schemas of the procedures", () => {
     }
   });
 
-  it("gives each input field of each procedure a text, because an MCP host shows it to a model", () => {
+  it("gives each field of an input and of an object output a text, because an MCP host shows it to a model", () => {
     for (const entry of describeRegistry(registry).procedures) {
-      const properties = (entry.input?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
-      for (const [name, field] of Object.entries(properties)) expect(field.description, `${entry.key}.${name}`).toBeTruthy();
+      for (const schema of [entry.input, entry.output]) {
+        const properties = (schema?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
+        for (const [name, field] of Object.entries(properties)) expect(field.description, `${entry.key}.${name}`).toBeTruthy();
+      }
     }
   });
 

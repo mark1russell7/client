@@ -117,7 +117,7 @@ export const WorkflowOperationOutputSchema: z.ZodType<OperationResult> = z.discr
 export const WorkflowCreateInputSchema: z.ZodType<Readonly<Record<string, never>>> = z.strictObject({});
 
 /** The output schema of `workflow.create`. */
-export const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput> = z.object({ ok: z.literal(true), doc: z.unknown().describe("The new workflow document") }) as unknown as z.ZodType<WorkflowCreateOutput>;
+export const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput> = z.object({ ok: z.literal(true).describe("Always true"), doc: z.unknown().describe("The new workflow document") }) as unknown as z.ZodType<WorkflowCreateOutput>;
 
 /** The input schema of `workflow.check`. The check gives the issue `workflow-form` for a value that is not a workflow. */
 export const WorkflowCheckInputSchema: z.ZodType<WorkflowCheckInput> = z.strictObject({ doc: z.unknown().describe("The workflow document: { type: \"workflow\", value }") }) as unknown as z.ZodType<WorkflowCheckInput>;
@@ -132,7 +132,7 @@ export const WorkflowCheckOutputSchema: z.ZodType<WorkflowCheckOutput> = z.objec
       at: z.array(z.union([z.string(), z.number()])).describe("The JSON path from the root of the document to the value with the problem"),
       message: z.string(),
     }),
-  ),
+  ).describe("The problems of the document. An empty list tells that it has none"),
 }) as unknown as z.ZodType<WorkflowCheckOutput>;
 
 /** This function gives the JSON Schema of the field `at` of the operation `takeOutput` in the table of the core. */
@@ -166,5 +166,5 @@ export const WorkflowChoicesOutputSchema: z.ZodType<WorkflowChoicesOutput> = z.o
         .describe("The changes of the document before the reference, in their order"),
       lastRow: z.literal(true).optional().describe("The job has a matrix, so the value is from one row only"),
     }),
-  ),
+  ).describe("The values of other jobs, by job. An empty list tells that the path takes none"),
 }) as unknown as z.ZodType<WorkflowChoicesOutput>;
