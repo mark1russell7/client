@@ -190,8 +190,8 @@ function groupsOf(batch: readonly StoreWrite[]): Map<string, Group> {
     groups.set(write.collection, group);
     group.at.push(index);
     group.writes.push(write.type === "set" ? { type: "set", id: write.id, value: write.row } : write.type === "delete" ? { type: "delete", id: write.id } : { type: "clear" });
-    // An expected version is for the row before the batch, so the first one holds.
-    if (write.type !== "clear" && write.expectedVersion !== undefined && !group.expected.some(([id]) => id === write.id)) group.expected.push([write.id, write.expectedVersion]);
+    // Each expected version is for the row before the batch. Thus the storage checks each one, also two of one row.
+    if (write.type !== "clear" && write.expectedVersion !== undefined) group.expected.push([write.id, write.expectedVersion]);
   });
   return groups;
 }
@@ -224,9 +224,7 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
     const made = new MongoDocumentStorage<DatastoreRow>({
       collection: `${prefix}${stored}`,
       db: () => db,
-      client: () => client,
       versionOf,
-      transactions: replicaSet ? "auto" : "never",
       ...(counters === undefined ? {} : { counters }),
     });
     storages.set(stored, made);
@@ -305,7 +303,6 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
 
   /** This function tells the change of a different program, from the hint of a change stream. */
   const tell = async (stored: string, hint: StorageChangeHint): Promise<void> => {
-    if (isClosed) return;
     if (hint.reset === true) {
       watchLogger().log("warn", "", { operationType: "reset" });
       return;
@@ -324,12 +321,12 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
 
   /** This function starts one change watcher for each table, at the first listener. */
   const watch = (): void => {
-    if (watches.length > 0) return;
+    // A listener that comes after the close must not start a watcher, because nothing stops it.
+    if (isClosed || watches.length > 0) return;
     for (const { record } of schemaOf(catalog).byId.values()) {
       const stored = record.stored;
       const one = watchStorageChanges(storageOf(stored), (_topic, hint) => tell(stored, hint), { ownWrites: "skip", rawWrites: "ignore", logger: watchLogger() });
-      // A first open that fails stops the watcher, and the logger has its record. The promise must not reject with no handler.
-      one.ready.catch(() => undefined);
+      // A first open that fails stops the watcher, and the logger has its record.
       watches.push(one);
     }
   };
