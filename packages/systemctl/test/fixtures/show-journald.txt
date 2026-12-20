@@ -1,0 +1,7 @@
+MainPID=437
+Id=systemd-journald.service
+Description=Journal Service
+LoadState=loaded
+ActiveState=active
+SubState=running
+UnitFileState=static
