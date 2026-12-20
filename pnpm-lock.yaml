@@ -2173,6 +2173,9 @@ importers:
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
         version: 0.5.3(zod@4.6.7)
+      '@mark1russell7/rigor-statistics':
+        specifier: ^0.2.19
+        version: 0.2.19
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)

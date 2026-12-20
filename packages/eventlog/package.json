@@ -60,6 +60,7 @@
     "@mark1russell7/rigor-bench": "^0.3.36",
     "@mark1russell7/rigor-chaos": "^0.5.0",
     "@mark1russell7/rigor-proxy": "^0.5.3",
+    "@mark1russell7/rigor-statistics": "^0.2.19",
     "express": "^5.2.1",
     "@types/express": "^5.0.6"
   },

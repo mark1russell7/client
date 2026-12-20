@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { setImmediate as turn } from "node:timers/promises";
 import { watchEventLoop } from "@mark1russell7/lag/node";
 import { growthVerdict } from "@mark1russell7/rigor-bench";
+import { median } from "@mark1russell7/rigor-statistics";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { buildEvent, decodeCatalogEntry, followStep, openLog, type EventEnvelope, type Log } from "../dist/index.js";
 
@@ -50,13 +51,14 @@ function events(count: number): EventEnvelope[] {
   });
 }
 
-function median(run: () => void): number {
+/** The median time of one call of `run`, over `CALLS` calls. */
+function timeOf(run: () => void): number {
   const times = Array.from({ length: CALLS }, () => {
     const started = performance.now();
     run();
     return performance.now() - started;
-  }).sort((a, b) => a - b);
-  return times[CALLS >> 1]!;
+  });
+  return median(times);
 }
 
 /** One follow step near the head. The broken arm reads the full log. */
@@ -85,9 +87,9 @@ try {
       for (let written = 0; written < size - 100; written += 500) log.append(events(Math.min(500, size - 100 - written)), appender);
       const cursor = log.head();
       log.append(events(100), appender);
-      points.push({ job: String(job), size, value: median(() => step(log, cursor)) });
+      points.push({ job: String(job), size, value: timeOf(() => step(log, cursor)) });
       const batches = Array.from({ length: CALLS }, () => events(10));
-      appends.push({ job: String(job), size, value: median(() => void log.append(batches.pop()!, appender)) });
+      appends.push({ job: String(job), size, value: timeOf(() => void log.append(batches.pop()!, appender)) });
       db.close();
     }
   }
