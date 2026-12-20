@@ -50,7 +50,7 @@ When the client closes the input of stdio, the server stops: the calls in flight
 | `MCP_PROGRAM_CHECK` | `true` | With `false`, a program starts without the check before the run |
 | `MCP_FS_ROOT` | not set | The root of the files: each tool keeps its paths in this folder, or the host refuses it. Refer to "The root of the files". |
 | `MCP_LISTING` | `each` | With `search`, the list has three tools: `search_tools`, `describe_tool` and `call_tool`. Refer to "The cost of the search listing". |
-| `MCP_PEERS` | not set | The running peers, as `name=source` entries separated by commas. The server forwards the calls of their tools. Refer to "The procedures of running peers". |
+| `MCP_PEERS` | not set | The running peers, as `name=source` entries separated by commas, or a JSON array with the tools of each peer. The server forwards the calls of their tools. Refer to "The procedures of running peers". |
 | `MCP_PNPM_LEASE` | not set | The lease of the pnpm tools, as a JSON array of the program and its first arguments. Refer to "The lease of the pnpm tools". |
 
 `mark mcp` starts the same server. Its flags replace the variables: `--bundles`, `--peers`, `--tool-timeout`, `--read-only`, `--http`, `--host`, `--token`, `--max-sessions`, `--fs-root` and `--listing`. `MCP_PNPM_LEASE` has no flag: `mark mcp` reads the variable.
@@ -144,6 +144,20 @@ A process with a state, for example a daemon, keeps its procedures in its own pr
 - The peer examines each input with its own schemas, and applies its own policy. `MCP_READ_ONLY` keeps only the procedures that declare no writes.
 - A peer that does not answer at the start gives no tools until the next start. The server writes the reason to stderr, and `host.peers` gives the state of each peer.
 - When a path of a peer is also a path of the server or of another peer, the server does not start. The message names the path.
+
+### The tools of a peer
+
+A peer can serve more procedures than its own MCP face shows, for example the store of a site. To keep only some of them, give `MCP_PEERS` as a JSON array:
+
+```json
+"env": { "MCP_PEERS": "[{\"name\":\"site\",\"source\":\"/path/to/site.json\",\"tools\":[\"jobs.*\",\"capability.check\"]}]" }
+```
+
+- Each entry has `name` and `source`, with the rules of the text form. `tools` is optional.
+- `tools` is a list of the patterns of `exposePatterns()`: an exact key (`capability.check`), a prefix (`jobs.*`) or `*`.
+- Only the procedures that match a pattern go into the registry of the server. Thus no tool and no `call_tool` reaches the other procedures.
+- `host.peers` gives the count of the hidden procedures of each peer in `hidden`.
+- When the patterns match no procedure of the manifest, the peer gives no tools, and its state tells why. Thus a wrong pattern is not silent.
 
 `src/peers.test.ts` starts peers on free ports of `127.0.0.1`, with and without a token, and calls their tools through the server.
 

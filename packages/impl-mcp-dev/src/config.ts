@@ -61,6 +61,11 @@ export interface PeerConfig {
   readonly name: string;
   /** The base URL of the procedures of the peer, or the path or `file:` URL of its discovery file. */
   readonly source: string;
+  /**
+   * The procedures of the peer that are tools, with the patterns of `exposePatterns()`: an exact key
+   * (`capability.check`), a prefix (`fleet.*`) or `*`. No value: each procedure of the manifest is a tool.
+   */
+  readonly tools?: readonly string[] | undefined;
 }
 
 
@@ -79,7 +84,7 @@ export interface PeerConfig {
  * - MCP_PROGRAM_CHECK: "false" or "0" starts a program without the check before the run
  * - MCP_FS_ROOT: the root of the files: each tool keeps its paths in it, or it is refused (default: no root)
  * - MCP_LISTING: "search" lists the three search tools in place of each tool (default: "each")
- * - MCP_PEERS: the running peers, as `name=source` entries with commas (default: no peer)
+ * - MCP_PEERS: the running peers, as `name=source` entries with commas, or a JSON array with tool patterns (default: no peer)
  * - MCP_PNPM_LEASE: the lease of the pnpm tools, as a JSON array of the program and its first arguments (default: no lease)
  */
 /** The default time limit of a tool call: a build or a test run can take minutes. */
@@ -124,23 +129,55 @@ export function parseHttpToken(value: string | undefined): string | undefined {
 
 const PEER_NAME = /^[a-z][a-z0-9-]*$/;
 
+/** This function adds one peer to the list, or throws when its name is wrong or used two times. */
+function addPeer(peers: PeerConfig[], peer: PeerConfig, entry: string): void {
+  if (!PEER_NAME.test(peer.name) || peer.source === "") {
+    throw new Error(`MCP_PEERS: the entry "${entry}" is not name=source, with a lowercase name and a URL or a discovery file`);
+  }
+  if (peers.some((other) => other.name === peer.name)) throw new Error(`MCP_PEERS: two entries have the name ${peer.name}`);
+  peers.push(peer);
+}
+
+/** This function reads the JSON form of `MCP_PEERS`: an array of objects with `name`, `source` and optional `tools`. */
+function parsePeersJson(value: string): PeerConfig[] {
+  let entries: unknown;
+  try {
+    entries = JSON.parse(value);
+  } catch (error) {
+    throw new Error("MCP_PEERS: the value starts with [ but it is not JSON", { cause: error });
+  }
+  if (!Array.isArray(entries)) throw new Error("MCP_PEERS: the JSON value is not an array");
+  const peers: PeerConfig[] = [];
+  for (const entry of entries) {
+    const text = JSON.stringify(entry) ?? String(entry);
+    const record = (typeof entry === "object" && entry !== null && !Array.isArray(entry) ? entry : {}) as { name?: unknown; source?: unknown; tools?: unknown };
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    const source = typeof record.source === "string" ? record.source.trim() : "";
+    const tools = record.tools;
+    if (tools !== undefined && (!Array.isArray(tools) || tools.length === 0 || !tools.every((tool): tool is string => typeof tool === "string" && tool.trim() !== ""))) {
+      throw new Error(`MCP_PEERS: the tools of the entry ${text} are not an array of patterns, for example ["fleet.*","capability.check"]`);
+    }
+    addPeer(peers, { name, source, ...(tools !== undefined ? { tools: tools.map((tool) => tool.trim()) } : {}) }, text);
+  }
+  return peers;
+}
+
 /**
  * This function reads `MCP_PEERS`. The value has entries `name=source`, with commas between them. A
- * source is an `http://` or `https://` URL, or a discovery file. An entry that is not of this form is
- * an error. Without this check, a mistake removes the tools of a peer with no message.
+ * source is an `http://` or `https://` URL, or a discovery file. A value that starts with `[` is a
+ * JSON array of objects with `name`, `source` and an optional `tools` list of patterns. Only the
+ * procedures of the peer that match a pattern are tools. An entry that is not of this form is an
+ * error. Without this check, a mistake removes the tools of a peer with no message.
  */
 export function parsePeers(value: string | undefined): PeerConfig[] {
+  if (value === undefined) return [];
+  if (value.trim().startsWith("[")) return parsePeersJson(value.trim());
   const peers: PeerConfig[] = [];
-  if (value === undefined) return peers;
   for (const entry of value.split(",").map((part) => part.trim()).filter(Boolean)) {
     const eq = entry.indexOf("=");
     const name = eq === -1 ? "" : entry.slice(0, eq).trim();
     const source = eq === -1 ? "" : entry.slice(eq + 1).trim();
-    if (!PEER_NAME.test(name) || source === "") {
-      throw new Error(`MCP_PEERS: the entry "${entry}" is not name=source, with a lowercase name and a URL or a discovery file`);
-    }
-    if (peers.some((peer) => peer.name === name)) throw new Error(`MCP_PEERS: two entries have the name ${name}`);
-    peers.push({ name, source });
+    addPeer(peers, { name, source }, entry);
   }
   return peers;
 }
