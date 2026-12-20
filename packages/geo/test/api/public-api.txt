@@ -30,6 +30,7 @@ DEFAULT_GEOHASH_PRECISION: dist/geohash.d.ts#DEFAULT_GEOHASH_PRECISION
 EARTH_RADIUS_KM: dist/distance.d.ts#EARTH_RADIUS_KM
 ELEVATION_ATTRIBUTION: dist/image.d.ts#ELEVATION_ATTRIBUTION
 ELEVATION_URL: dist/image.d.ts#ELEVATION_URL
+type Earthquake: dist/hazards.d.ts#Earthquake
 FIRST_ZCTA_GAZETTEER_YEAR: dist/zcta.d.ts#FIRST_ZCTA_GAZETTEER_YEAR
 FetchJson: dist/geo.d.ts#FetchJson
 FitZoomOptions: dist/mercator.d.ts#FitZoomOptions
@@ -47,6 +48,10 @@ GeoDistanceInput: dist/types.d.ts#GeoDistanceInput
 GeoDistanceInputSchema: dist/types.d.ts#GeoDistanceInputSchema
 GeoDistanceOutput: dist/types.d.ts#GeoDistanceOutput
 GeoDistanceOutputSchema: dist/types.d.ts#GeoDistanceOutputSchema
+GeoEarthquakesInput: dist/types.d.ts#GeoEarthquakesInput
+GeoEarthquakesInputSchema: dist/types.d.ts#GeoEarthquakesInputSchema
+GeoEarthquakesOutput: dist/types.d.ts#GeoEarthquakesOutput
+GeoEarthquakesOutputSchema: dist/types.d.ts#GeoEarthquakesOutputSchema
 GeoFeatureCollectionOutput: dist/types.d.ts#GeoFeatureCollectionOutput
 GeoFeatureOutput: dist/types.d.ts#GeoFeatureOutput
 GeoFetch: dist/polite.d.ts#GeoFetch
@@ -89,8 +94,13 @@ GeoTripInput: dist/types.d.ts#GeoTripInput
 GeoTripInputSchema: dist/types.d.ts#GeoTripInputSchema
 GeoTripOutput: dist/types.d.ts#GeoTripOutput
 GeoTripOutputSchema: dist/types.d.ts#GeoTripOutputSchema
+GeoWeatherAlertsInput: dist/types.d.ts#GeoWeatherAlertsInput
+GeoWeatherAlertsInputSchema: dist/types.d.ts#GeoWeatherAlertsInputSchema
+GeoWeatherAlertsOutput: dist/types.d.ts#GeoWeatherAlertsOutput
+GeoWeatherAlertsOutputSchema: dist/types.d.ts#GeoWeatherAlertsOutputSchema
 GeocodeResult: dist/geo.d.ts#GeocodeResult
 GeohashCell: dist/geohash.d.ts#GeohashCell
+HazardFeedError: dist/hazards.d.ts#HazardFeedError
 ISLAND_AREAS: dist/population.d.ts#ISLAND_AREAS
 ISLAND_COUNT_YEAR: dist/population.d.ts#ISLAND_COUNT_YEAR
 ImageInterpolation: dist/image.d.ts#ImageInterpolation
@@ -105,6 +115,8 @@ MAX_URL_LENGTH: dist/features.d.ts#MAX_URL_LENGTH
 MapDataContext: dist/polite.d.ts#MapDataContext
 MapFeature: dist/address.d.ts#MapFeature
 NOMINATIM_URL: dist/geo.d.ts#NOMINATIM_URL
+NWS_ALERTS_OPERATION: dist/hazards.d.ts#NWS_ALERTS_OPERATION
+NWS_ATTRIBUTION: dist/hazards.d.ts#NWS_ATTRIBUTION
 NoUgcPeople: dist/population.d.ts#NoUgcPeople
 NoZonePeople: dist/population.d.ts#NoZonePeople
 NominatimSearchOptions: dist/geo.d.ts#NominatimSearchOptions
@@ -172,8 +184,11 @@ TILE_SIZE: dist/mercator.d.ts#TILE_SIZE
 TRANSIENT_STATUSES: dist/polite.d.ts#TRANSIENT_STATUSES
 TownPeople: dist/population.d.ts#TownPeople
 TownQuery: dist/address.d.ts#TownQuery
+USGS_ATTRIBUTION: dist/hazards.d.ts#USGS_ATTRIBUTION
+USGS_EARTHQUAKES_OPERATION: dist/hazards.d.ts#USGS_EARTHQUAKES_OPERATION
 UgcPeople: dist/population.d.ts#UgcPeople
 ViewTile: dist/mercator.d.ts#ViewTile
+type WeatherAlert: dist/hazards.d.ts#WeatherAlert
 ZCTA_GAZETTEER_ATTRIBUTION: dist/zcta.d.ts#ZCTA_GAZETTEER_ATTRIBUTION
 ZONE_COUNTY_FILE: dist/population.d.ts#ZONE_COUNTY_FILE
 ZctaCenter: dist/zcta.d.ts#ZctaCenter
@@ -198,6 +213,7 @@ fitZoom: dist/mercator.d.ts#fitZoom
 geoAddressPointProcedure: dist/procedures.d.ts#geoAddressPointProcedure
 geoArcgisFeaturesProcedure: dist/procedures.d.ts#geoArcgisFeaturesProcedure
 geoDistanceProcedure: dist/procedures.d.ts#geoDistanceProcedure
+geoEarthquakesProcedure: dist/procedures.d.ts#geoEarthquakesProcedure
 geoGeocodeProcedure: dist/procedures.d.ts#geoGeocodeProcedure
 geoGeohashProcedure: dist/procedures.d.ts#geoGeohashProcedure
 geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
@@ -215,6 +231,7 @@ geoSolarAtPointProcedure: dist/procedures.d.ts#geoSolarAtPointProcedure
 geoTableProcedure: dist/procedures.d.ts#geoTableProcedure
 geoTransport: dist/polite.d.ts#geoTransport
 geoTripProcedure: dist/procedures.d.ts#geoTripProcedure
+geoWeatherAlertsProcedure: dist/procedures.d.ts#geoWeatherAlertsProcedure
 geocode: dist/geo.d.ts#geocode
 geohash: dist/geohash.d.ts#geohash
 getJson: dist/geo.d.ts#getJson
@@ -708,6 +725,63 @@ export declare const decodeGeohash: (hash: string) => GeohashCell;
 ### dist/geohash.d.ts#geohash
 export declare const geohash: (point: Point, precision?: number) => string;
 
+### dist/hazards.d.ts#Earthquake
+export interface Earthquake {
+    id: string;
+    magnitude: number | null;
+    time: number;
+    lat: number;
+    lon: number;
+    depthKm: number | null;
+    tsunami: boolean;
+    place?: string | undefined;
+    type?: string | undefined;
+    status?: string | undefined;
+    alert?: string | undefined;
+    url?: string | undefined;
+}
+
+### dist/hazards.d.ts#HazardFeedError
+export declare class HazardFeedError extends Error {
+    readonly name = "HazardFeedError";
+    readonly kind: ApiFailureKind;
+    readonly status: number;
+    constructor(source: string, kind: ApiFailureKind, status: number, reason: string);
+}
+
+### dist/hazards.d.ts#NWS_ALERTS_OPERATION
+export declare const NWS_ALERTS_OPERATION: ApiOperation;
+
+### dist/hazards.d.ts#NWS_ATTRIBUTION
+export declare const NWS_ATTRIBUTION = "National Weather Service (weather.gov)";
+
+### dist/hazards.d.ts#USGS_ATTRIBUTION
+export declare const USGS_ATTRIBUTION = "U.S. Geological Survey (earthquake.usgs.gov)";
+
+### dist/hazards.d.ts#USGS_EARTHQUAKES_OPERATION
+export declare const USGS_EARTHQUAKES_OPERATION: ApiOperation;
+
+### dist/hazards.d.ts#WeatherAlert
+export interface WeatherAlert {
+    id: string;
+    event: string;
+    severity: string;
+    urgency: string;
+    certainty: string;
+    area: string;
+    status?: string | undefined;
+    messageType?: string | undefined;
+    headline?: string | undefined;
+    description?: string | undefined;
+    instruction?: string | undefined;
+    sent?: string | undefined;
+    effective?: string | undefined;
+    onset?: string | undefined;
+    expires?: string | undefined;
+    ends?: string | undefined;
+    sender?: string | undefined;
+}
+
 ### dist/image.d.ts#ELEVATION_ATTRIBUTION
 export declare const ELEVATION_ATTRIBUTION = "U.S. Geological Survey, 3D Elevation Program (3DEP).";
 
@@ -1166,6 +1240,9 @@ export declare const geoArcgisFeaturesProcedure: AnyProcedure;
 ### dist/procedures.d.ts#geoDistanceProcedure
 export declare const geoDistanceProcedure: AnyProcedure;
 
+### dist/procedures.d.ts#geoEarthquakesProcedure
+export declare const geoEarthquakesProcedure: AnyProcedure;
+
 ### dist/procedures.d.ts#geoGeocodeProcedure
 export declare const geoGeocodeProcedure: AnyProcedure;
 
@@ -1198,6 +1275,9 @@ export declare const geoTableProcedure: AnyProcedure;
 
 ### dist/procedures.d.ts#geoTripProcedure
 export declare const geoTripProcedure: AnyProcedure;
+
+### dist/procedures.d.ts#geoWeatherAlertsProcedure
+export declare const geoWeatherAlertsProcedure: AnyProcedure;
 
 ### dist/soil.d.ts#SEPTIC_RULE
 export declare const SEPTIC_RULE = "ENG - Septic Tank Absorption Fields";
@@ -1431,6 +1511,31 @@ export interface GeoDistanceOutput {
 
 ### dist/types.d.ts#GeoDistanceOutputSchema
 export declare const GeoDistanceOutputSchema: z.ZodType<GeoDistanceOutput>;
+
+### dist/types.d.ts#GeoEarthquakesInput
+export interface GeoEarthquakesInput {
+    lat: number;
+    lon: number;
+    radiusKm?: number | undefined;
+    minMagnitude?: number | undefined;
+    since?: string | undefined;
+    limit?: number | undefined;
+    userAgent: string;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#GeoEarthquakesInputSchema
+export declare const GeoEarthquakesInputSchema: z.ZodType<GeoEarthquakesInput>;
+
+### dist/types.d.ts#GeoEarthquakesOutput
+export interface GeoEarthquakesOutput {
+    earthquakes: Earthquake[];
+    limitReached: boolean;
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoEarthquakesOutputSchema
+export declare const GeoEarthquakesOutputSchema: z.ZodType<GeoEarthquakesOutput>;
 
 ### dist/types.d.ts#GeoFeatureCollectionOutput
 export interface GeoFeatureCollectionOutput {
@@ -1681,6 +1786,27 @@ export interface GeoTripOutput {
 
 ### dist/types.d.ts#GeoTripOutputSchema
 export declare const GeoTripOutputSchema: z.ZodType<GeoTripOutput>;
+
+### dist/types.d.ts#GeoWeatherAlertsInput
+export interface GeoWeatherAlertsInput {
+    lat: number;
+    lon: number;
+    userAgent: string;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#GeoWeatherAlertsInputSchema
+export declare const GeoWeatherAlertsInputSchema: z.ZodType<GeoWeatherAlertsInput>;
+
+### dist/types.d.ts#GeoWeatherAlertsOutput
+export interface GeoWeatherAlertsOutput {
+    alerts: WeatherAlert[];
+    updated?: string | undefined;
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoWeatherAlertsOutputSchema
+export declare const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput>;
 
 ### dist/zcta.d.ts#FIRST_ZCTA_GAZETTEER_YEAR
 export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;
