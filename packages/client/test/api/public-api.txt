@@ -5783,6 +5783,7 @@ export interface CallEffect {
     readonly input: unknown;
     readonly source: unknown;
     readonly consumer: AnyProcedureRef | undefined;
+    readonly trace?: TraceContext | undefined;
 }
 
 ### dist/procedures/program.d.ts#CallPosition

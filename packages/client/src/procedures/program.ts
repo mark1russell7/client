@@ -62,6 +62,8 @@ import {
   type RefScope,
 } from "./ref.js";
 import type { ProcedurePath } from "./types.js";
+import { context as otelContext, type Context as TraceContext } from "@opentelemetry/api";
+import { STEP_SPAN_NAMES, startStepSpan, stepAttributes, type StepSpan } from "../tracing/step-spans.js";
 
 // =============================================================================
 // Names
@@ -767,6 +769,31 @@ export interface CallEffect {
   readonly source: unknown;
   /** The nearest call whose input holds the call (for `HydrationEvent.consumer`). */
   readonly consumer: AnyProcedureRef | undefined;
+  /** The trace context of the call: the span of its step (`step-spans.ts`). Undefined: the active context. */
+  readonly trace?: TraceContext | undefined;
+}
+
+/**
+ * The kernel context of a run, with the trace context of the step that holds the run. The kernel
+ * copies a context with its fields, so the trace context goes down to each call of the step.
+ */
+type TracedContext = Context & { readonly trace?: TraceContext | undefined };
+
+/** This function gives the trace context of a kernel context: the span of the nearest step. */
+function traceOf(context: Context): TraceContext | undefined {
+  return (context as TracedContext).trace;
+}
+
+/** This function gives `context` with the trace context of `span`. */
+function withStep(context: Context, span: StepSpan): Context {
+  if (span.trace === undefined) return context;
+  const traced: TracedContext = { ...context, trace: span.trace };
+  return traced;
+}
+
+/** The value that a step span records for a failed result: the error of the host, else the reason. */
+function stepError(result: Result | undefined): unknown {
+  return result === undefined || result.ok ? undefined : thrownValue(result.error);
 }
 
 /** What a machine of programs needs from its host. */
@@ -949,7 +976,8 @@ export function programMachine(host: ProgramHost): Machine {
       value = { ...(typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}), ...frame.extra };
     }
     if (raw) value = withScope(value, scope);
-    const effect: CallEffect = { position, input: value, source, consumer: origin?.consumer };
+    const trace = traceOf(context);
+    const effect: CallEffect = { position, input: value, source, consumer: origin?.consumer, ...(trace === undefined ? {} : { trace }) };
     return yield* input.effect(ref.path as readonly Key[], effect);
   }
 
@@ -986,11 +1014,17 @@ export function programMachine(host: ProgramHost): Machine {
     for (const [index, step] of steps.entries()) {
       const stepSource = sourceSteps[index];
       const call = isAnyProcedureRef(stepSource) ? normalizeRef(stepSource) : undefined;
-      const result = yield* operands.run(step, operandContext(input.context, names, stepSource, extra, passThrough && call?.input === undefined ? { value: passed } : undefined));
+      const name = headerName(call?.$name);
+      const span = startStepSpan(STEP_SPAN_NAMES.chain, traceOf(input.context), stepAttributes(index, name, call?.path));
+      let result: Result | undefined;
+      try {
+        result = yield* operands.run(step, withStep(operandContext(input.context, names, stepSource, extra, passThrough && call?.input === undefined ? { value: passed } : undefined), span));
+      } finally {
+        span.end(stepError(result));
+      }
       if (!result.ok) return result;
       names = { ...names };
       // A step with a $name gives its result to the later steps. Each step gives it as last.
-      const name = headerName(call?.$name);
       if (name !== undefined) setOwn(names, name, result.value);
       setOwn(names, LAST, result.value);
       passed = result.value;
@@ -1016,7 +1050,15 @@ export function programMachine(host: ProgramHost): Machine {
         key: String(index),
         path: ["tasks", index],
         *evaluate(): Steps {
-          const result = yield* operands.run(task, operandContext(input.context, input.context.names, sourceTasks[index], extra));
+          const taskSource = sourceTasks[index];
+          const call = isAnyProcedureRef(taskSource) ? normalizeRef(taskSource) : undefined;
+          const span = startStepSpan(STEP_SPAN_NAMES.parallel, traceOf(input.context), stepAttributes(index, headerName(call?.$name), call?.path));
+          let result: Result | undefined;
+          try {
+            result = yield* operands.run(task, withStep(operandContext(input.context, input.context.names, taskSource, extra), span));
+          } finally {
+            span.end(stepError(result));
+          }
           if (!result.ok) first ??= result;
           return result;
         },
@@ -1038,7 +1080,15 @@ export function programMachine(host: ProgramHost): Machine {
     const branch = conditionTruth(condition.value) ? "then" : "else";
     // Only the selected branch runs
     if (source[branch] === undefined) return ok(undefined);
-    return yield* operands.run(operands.at(branch), operandContext(input.context, names, source[branch], extra));
+    const call = isAnyProcedureRef(source[branch]) ? normalizeRef(source[branch] as AnyProcedureRef) : undefined;
+    const span = startStepSpan(STEP_SPAN_NAMES.conditional, traceOf(input.context), stepAttributes(undefined, branch, call?.path));
+    let result: Result | undefined;
+    try {
+      result = yield* operands.run(operands.at(branch), withStep(operandContext(input.context, names, source[branch], extra), span));
+    } finally {
+      span.end(stepError(result));
+    }
+    return result;
   }
 
   function* tryCatch(input: RunInput): Steps {
@@ -1244,7 +1294,9 @@ export async function runDocument(doc: ProgramDocument, options: RunDocumentOpti
     const path = effect.path as ProcedurePath;
     if (payload.position === "nested") notify(options.onRef, { path, ref: payload.source as AnyProcedureRef, consumer: payload.consumer });
     const rootExecutor = payload.position === "root" ? options.rootExecutor : undefined;
-    return hostCall(() => (rootExecutor ? rootExecutor(path, payload.input) : options.executor(path, payload.input)));
+    const start = (): unknown => (rootExecutor ? rootExecutor(path, payload.input) : options.executor(path, payload.input));
+    // A call of a step starts in the trace context of the step span: it is a child of that span
+    return hostCall(payload.trace === undefined ? start : () => otelContext.with(payload.trace!, start));
   };
   const ctx = kernelContext({ names: namesOfScope(options.scope), self: options.self ?? null });
   const result = await prepare(machine, doc).run(ctx, { perform });
