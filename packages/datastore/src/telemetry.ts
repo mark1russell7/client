@@ -20,6 +20,7 @@
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type Meter, type MeterProvider } from "@opentelemetry/api";
+import type { PlanStep } from "./contract/planner.js";
 
 /** The name of the tracer, the meter and the logger of the procedures `datastore.*`. */
 export const DATASTORE_SCOPE = "@procedures/datastore";
@@ -27,7 +28,7 @@ export const DATASTORE_SCOPE = "@procedures/datastore";
 /** The name of the histogram of the durations of the procedures `datastore.*`. */
 export const DATASTORE_DURATION = "procedures.datastore.duration";
 
-/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query` and `change`. */
+/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query`, `explain` and `change`. */
 export const DATASTORE_OPERATION_DURATION = "procedures.datastore.operation.duration";
 
 /** The name of the histogram of the durations of the calls to a store. It is a name of the semantic conventions. */
@@ -63,7 +64,7 @@ export const DATASTORE_ATTRIBUTES = {
   changeKinds: "procedures.datastore.change.kinds",
   /** The codes of the problems of a change, for example `["HAS_READERS"]`. Only the span has them. */
   problemCodes: "procedures.datastore.problem.codes",
-  /** The operation of an open datastore: `write`, `query` or `change`. */
+  /** The operation of an open datastore: `write`, `query`, `explain` or `change`. */
   operation: "procedures.datastore.operation",
   /** The kind of the store, for example `sqlite`. */
   system: "db.system.name",
@@ -93,7 +94,17 @@ export const DATASTORE_ATTRIBUTES = {
   fileBytes: "procedures.datastore.file.bytes",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
+  /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */
+  planStore: "procedures.datastore.plan.store",
+  /** The steps of a query that the core does. Only the span has them. */
+  planCore: "procedures.datastore.plan.core",
 } as const;
+
+/** This function gives the span attributes of a plan: the steps of the store and the steps of the core. */
+export const planAttributes = (steps: readonly PlanStep[]): Attributes => ({
+  [DATASTORE_ATTRIBUTES.planStore]: steps.filter(({ by }) => by === "store").map(({ step }) => step),
+  [DATASTORE_ATTRIBUTES.planCore]: steps.filter(({ by }) => by === "core").map(({ step }) => step),
+});
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
 export const DATASTORE_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
@@ -246,7 +257,7 @@ export interface StoreCallOptions {
 /** The telemetry of one open datastore: its operations, its calls to the store, and the rows that the core reads. */
 export interface DatastoreTelemetry {
   /** This function observes one operation, for example `write`. `isRefusal` tells a refusal from a failure. */
-  readonly operation: <T>(name: "write" | "query" | "change", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
+  readonly operation: <T>(name: "write" | "query" | "explain" | "change", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
   /** This function observes one call to the store. */
   readonly store: <T>(name: string, run: () => Promise<T>, options?: StoreCallOptions) => Promise<T>;
   /** This function adds the rows that the core read. */

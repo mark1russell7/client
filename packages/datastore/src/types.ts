@@ -3,10 +3,12 @@
  * record, and the checks C1 to C9 then compare the records.
  */
 
+import { QUERY_COLUMN_TYPES, type QueryColumn } from "@mark1russell7/coeval/query";
 import { isMediaName, MAX_READ_BYTES, MEDIA_STATES, type MediaState } from "@procedures/media";
 import * as z from "zod";
 import { CATALOG_RULES, type CatalogCheck, type CatalogProblem, type CatalogRule } from "./catalog/check.js";
 import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityList } from "./contract/capabilities.js";
+import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
 import type { SchemaChange } from "./catalog/change.js";
 import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/changes.js";
 import type { Catalog } from "./catalog/records.js";
@@ -202,6 +204,53 @@ export const QueryNamesOutputSchema: z.ZodType<QueryNamesOutput> = z.union([
   }),
   z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the store has no catalog") }),
 ]) as unknown as z.ZodType<QueryNamesOutput>;
+
+/** The input of `datastore.explain`: a store of the host, and a query with the names of a person. */
+export interface ExplainInput {
+  /** The id of a store of the host. The procedure reads its catalog and its capability list. */
+  readonly store: string;
+  /** A `query/1` document. coeval checks its form. */
+  readonly query?: unknown;
+}
+
+/** The input schema of `datastore.explain`. */
+export const ExplainInputSchema: z.ZodType<ExplainInput> = z.strictObject({
+  store: name("The id of a store of the host"),
+  query: z.unknown().describe("A query/1 document with the names of a person. The procedure reads no row"),
+});
+
+/** The output of `datastore.explain`: the plan of the query, its problems, or the reason why there is no plan. */
+export type ExplainOutput =
+  | { readonly ok: true; readonly system: string; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[] }
+  | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
+  | { readonly ok: false; readonly code: "NOT_FOUND" }
+  | { readonly ok: false; readonly code: "NO_CAPABILITY"; readonly capability: CapabilityId; readonly message: string };
+
+/** The id of a capability, for a schema. */
+const CapabilityIdSchema = z.enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]]);
+
+/** The output schema of `datastore.explain`. */
+export const ExplainOutputSchema: z.ZodType<ExplainOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    system: z.string().describe("The kind of the store"),
+    columns: z.array(z.object({ name: z.string(), type: z.enum(QUERY_COLUMN_TYPES) })).describe("The columns of the result"),
+    steps: z
+      .array(z.object({ step: z.enum(PLAN_STEPS), by: z.enum(["store", "core"]), capability: CapabilityIdSchema.optional() }))
+      .describe("Each step of the query, in the order of the work, with the program that does it"),
+  }),
+  z.object({
+    ok: z.literal(false),
+    problems: z.array(z.object({ path: z.string().describe("The JSON Pointer of the part in the query of the caller"), problem: z.string() })).describe("Each problem of the query"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the store has no catalog") }),
+  z.object({
+    ok: z.literal(false),
+    code: z.literal("NO_CAPABILITY").describe("No program does a step of the query"),
+    capability: CapabilityIdSchema.describe("The capability of that step"),
+    message: z.string().describe("The reason, with the words of the capability list"),
+  }),
+]) as unknown as z.ZodType<ExplainOutput>;
 
 /** The input of `datastore.file.list`: the place of a cell, with the ids of its store, its table, its row and its column. */
 export type FileListInput = FileCell;

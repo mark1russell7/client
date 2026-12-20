@@ -9,4 +9,5 @@ export * from "./closed.js";
 export * from "./adapter.js";
 export * from "./refusal.js";
 export * from "./datastore.js";
+export { explainQuery, PLAN_STEPS, type PlanStep, type PlanStepName, type QueryExplanation } from "./planner.js";
 export * from "./live/index.js";

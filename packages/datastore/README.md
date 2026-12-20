@@ -190,12 +190,40 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 
 - `collection` gives a `CollectionStorage` of `@procedures/collections` for a table. A row has its cells by stored name, so a rename changes no row.
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
-- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+- `explain` gives the plan of a query: the program that does each step. It reads no row.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
+
+## The planner
+
+The planner reads the capability list of the store, and it splits a query. The steps have the order of the evaluator of coeval.
+
+| Step | Capability |
+| --- | --- |
+| `from` | None. The store reads the rows when it does a later step, or with no other step when it filters. |
+| `joins` | `link` |
+| `compute` | `filter`. The core computes a column also for a store with no filter. |
+| `where` | `filter` |
+| `group` | `totals` |
+| `order`, `limit` | `filter` |
+| `select` | None. The program that does the last step gives the columns. |
+
+- The store does the first steps, while the level of each one is `store`. It gets a `query/1` document with only those steps.
+- The core does each later step over the rows of the store, on 10,000 rows at most. More rows stop the query, and `stopped` is `rows`.
+- When the core does later steps, the plan has `maxRows`. A store can stop at one row more.
+- A step with the level `none` refuses the query before a read. The refusal has the capability and the words of its line.
+- A `select` has 100 columns at most. When the core reads more columns than that, the core does each step.
+
+```ts
+await store.explain({ format: "query/1", from: { table: "plants" }, order: [{ column: "plants.name" }] });
+// steps: from and order by the core, with the capability filter for order, then select by the core
+```
+
+The planner does not compare the cost of two good plans.
 
 ## A live query
 
@@ -327,6 +355,7 @@ The suite has one case for each line of the list, one for a change of the catalo
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
+| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
 | `datastore.query.bind` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the stored form of a `query/1` document, with ids in the place of names. |
@@ -351,11 +380,13 @@ Each call of a procedure has a span with the name of the procedure, in the scope
 
 Each operation of an open datastore has a span too, for example `datastore.write`. The spans of its calls to the store are inside it.
 
+The span of a query and of a plan has the steps of the store and of the core, in `procedures.datastore.plan.store` and `procedures.datastore.plan.core`.
+
 The name of a span of a call to the store is the operation and the id of the table, for example `getAll tbl-plants0000`. Its attributes are `db.system.name`, `db.operation.name` and `procedures.datastore.table`. A call for more than one table has only the operation in its name. The span does not set `db.collection.name`, because the stored name of a table is the first name that a person gave.
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query` and `change`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain` and `change`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
