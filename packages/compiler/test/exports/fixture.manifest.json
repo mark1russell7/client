@@ -493,6 +493,36 @@
       }
     },
     {
+      "name": "brandLength",
+      "path": [
+        "fixture",
+        "brandLength"
+      ],
+      "description": "A branded text: a value of string & X is a string.",
+      "params": [
+        "id"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "bump",
       "path": [
         "fixture",
@@ -2983,6 +3013,44 @@
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "valueAt",
+      "path": [
+        "fixture",
+        "valueAt"
+      ],
+      "description": "A key of a record: keyof O & string is a string, so its schema is a string.",
+      "params": [
+        "record",
+        "key"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "generics": [
+        "O"
+      ],
       "effects": {
         "reads": [],
         "writes": []

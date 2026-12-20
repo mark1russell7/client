@@ -89,7 +89,11 @@
       "@procedures/pages",
       "@procedures/apps",
       "@procedures/workflow",
-      "@procedures/datastore"
+      "@procedures/datastore",
+      "@procedures/vex-domains",
+      "@procedures/vex-domains-quantity",
+      "@procedures/strategy-search",
+      "@procedures/strategy-space"
     ]
   ],
   "linked": [],

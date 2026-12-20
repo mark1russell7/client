@@ -497,6 +497,18 @@
         "kind": "object-input",
         "reason": "It needs the sqlite3 WebAssembly module, an object with methods."
       }
+    },
+    "@mark1russell7/strategy-search": {
+      "crowdingDistances": {
+        "kind": "non-finite-number",
+        "reason": "Each of the two ends of each objective gets the distance Infinity."
+      }
+    },
+    "@mark1russell7/strategy-space": {
+      "listOptions": {
+        "item": "generic-recursive-types",
+        "reason": "The type ListItem<S> of its output maps itself at each level, with the type parameter S unbound. The generator stops at 64 levels."
+      }
     }
   }
 }

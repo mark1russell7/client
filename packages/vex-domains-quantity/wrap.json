@@ -1,0 +1,17 @@
+{
+  "home": "@mark1russell7/vex-domains",
+  "entry": "./quantity",
+  "namespace": [
+    "vex",
+    "domains",
+    "quantity"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  },
+  "pure": true
+}
