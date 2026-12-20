@@ -2,7 +2,7 @@
  * The claude procedures under the root of a host (roadmap R33, tracker item O36). A root refuses
  * `claude.start`: it starts the claude program, and the agent reaches each folder. `claude.read`
  * and `claude.follow` read an output file in the root. `claude.cancel` reaches no file. Without a
- * root, nothing changes.
+ * root, nothing changes. A root also refuses `claude.run` and `claude.stream`, for the reason of `claude.start`.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,7 +41,14 @@ afterEach(() => {
 describe("the claude procedures under the root of a host", () => {
   it("refuse claude.start, confine claude.read and claude.follow, and leave claude.cancel as it is", () => {
     const kinds = Object.fromEntries(claudeCliModule.procedures.map((procedure) => [procedure.path.join("."), rootDecisionOf(procedure).kind]));
-    expect(kinds).toEqual({ "claude.start": "refused", "claude.read": "confined", "claude.follow": "confined", "claude.cancel": "unchanged" });
+    expect(kinds).toEqual({
+      "claude.start": "refused",
+      "claude.read": "confined",
+      "claude.follow": "confined",
+      "claude.cancel": "unchanged",
+      "claude.run": "refused",
+      "claude.stream": "refused",
+    });
     expect(rootDecisionOf(claudeCliModule.procedures[0]!).reason).toContain("home folder");
   });
 
@@ -58,6 +65,15 @@ describe("the claude procedures under the root of a host", () => {
       code: "FORBIDDEN",
       reason: "outside-root",
     });
+  });
+
+  it("refuse claude.run and claude.stream before they start a program", async () => {
+    for (const operation of ["run", "stream"]) {
+      await expect(invokePath(["claude", operation], { prompt: "hello", cwd: root, executable: process.execPath }, { registry: rooted })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        reason: "outside-root",
+      });
+    }
   });
 
   it("read each output file without a root", async () => {

@@ -20,6 +20,11 @@ export interface FindClaudeOptions {
   readonly exists?: ((path: string) => boolean) | undefined;
 }
 
+/** This function tells if the program is a batch file of Windows, which does not start without a shell. */
+export function isBatchFile(program: string): boolean {
+  return /\.(cmd|bat)$/i.test(program);
+}
+
 /**
  * This function gives the paths that the search examines, in order: the folders of the `PATH`,
  * then the install folders of the native installer. On Windows, it looks only for `claude.exe`,

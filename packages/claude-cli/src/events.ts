@@ -15,6 +15,14 @@ export interface ClaudeMetaEvent {
   readonly cwd?: string;
   readonly tools?: readonly string[];
   readonly permissionMode?: string;
+  /** The tool of a refusal: the line `permission_denied`. */
+  readonly toolName?: string;
+  /** The id of the refused tool call: the line `permission_denied`. */
+  readonly toolUseId?: string;
+  /** The reason of a refusal, for example the rule that refused the call. */
+  readonly reason?: string;
+  /** The kind of the reason of a refusal, for example `rule`. */
+  readonly reasonType?: string;
 }
 
 /** A text block of the assistant. */
@@ -68,6 +76,18 @@ export interface ClaudeResultEvent {
   readonly turns?: number;
   readonly usage?: Readonly<Record<string, unknown>>;
   readonly errors?: readonly string[];
+  /** The reason why the model stopped, for example `end_turn`. */
+  readonly stopReason?: string;
+  /** The tool calls that the permission rules refused in the turn: the list `permission_denials`. */
+  readonly refusals?: readonly ClaudeRefusedCall[];
+}
+
+/** One refused tool call of the list `permission_denials` of the result line. */
+export interface ClaudeRefusedCall {
+  readonly toolName: string;
+  readonly toolUseId?: string;
+  /** The input of the refused call. */
+  readonly input?: unknown;
 }
 
 /** A line that is not JSON. The CLI writes its errors and warnings as text. */
@@ -156,7 +176,19 @@ function metaEvent(line: Json): ClaudeMetaEvent {
     cwd: str(line["cwd"]),
     tools,
     permissionMode: str(line["permissionMode"]),
+    toolName: str(line["tool_name"]),
+    toolUseId: str(line["tool_use_id"]),
+    reason: str(line["decision_reason"]) ?? (line["subtype"] === "permission_denied" ? str(line["message"]) : undefined),
+    reasonType: str(line["decision_reason_type"]),
   });
+}
+
+function refusedCalls(value: unknown): ClaudeRefusedCall[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const calls = value.filter(isObject).map((item) =>
+    defined({ toolName: str(item["tool_name"]) ?? "tool", toolUseId: str(item["tool_use_id"]), input: item["tool_input"] })
+  );
+  return calls.length > 0 ? calls : undefined;
 }
 
 function messageEvents(line: Json): ClaudeEvent[] {
@@ -203,6 +235,8 @@ function resultEvent(line: Json): ClaudeResultEvent {
     turns: num(line["num_turns"]),
     usage: isObject(line["usage"]) ? line["usage"] : undefined,
     errors: errors !== undefined && errors.length > 0 ? errors : undefined,
+    stopReason: str(line["stop_reason"]),
+    refusals: refusedCalls(line["permission_denials"]),
   });
 }
 
