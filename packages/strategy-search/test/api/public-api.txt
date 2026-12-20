@@ -6,12 +6,18 @@
 
 ## . (dist/index.d.ts): names
 
+type EvolveStreamItem: dist/stream.d.ts#EvolveStreamItem
+type GreedyStreamItem: dist/stream.d.ts#GreedyStreamItem
+type SweepStreamItem: dist/stream.d.ts#SweepStreamItem
 registerStrategySearchProcedures: dist/module.d.ts#registerStrategySearchProcedures
 strategySearchManifest: dist/manifest.d.ts#manifest
 strategySearchModule: dist/module.d.ts#strategySearchModule
 
 ## ./module (dist/module.d.ts): names
 
+type EvolveStreamItem: dist/stream.d.ts#EvolveStreamItem
+type GreedyStreamItem: dist/stream.d.ts#GreedyStreamItem
+type SweepStreamItem: dist/stream.d.ts#SweepStreamItem
 default: dist/module.d.ts#strategySearchModule
 registerStrategySearchProcedures: dist/module.d.ts#registerStrategySearchProcedures
 strategySearchManifest: dist/manifest.d.ts#manifest
@@ -19,6 +25,9 @@ strategySearchModule: dist/module.d.ts#strategySearchModule
 
 ## ./register (dist/register.d.ts): names
 
+type EvolveStreamItem: dist/stream.d.ts#EvolveStreamItem
+type GreedyStreamItem: dist/stream.d.ts#GreedyStreamItem
+type SweepStreamItem: dist/stream.d.ts#SweepStreamItem
 registerStrategySearchProcedures: dist/module.d.ts#registerStrategySearchProcedures
 strategySearchManifest: dist/manifest.d.ts#manifest
 strategySearchModule: dist/module.d.ts#strategySearchModule
@@ -33,3 +42,32 @@ export declare function registerStrategySearchProcedures(registry?: ProcedureReg
 
 ### dist/module.d.ts#strategySearchModule
 export declare const strategySearchModule: ProcedureModule;
+
+### dist/stream.d.ts#EvolveStreamItem
+export type EvolveStreamItem = {
+    readonly kind: "row";
+    readonly row: home.EvolveRow;
+    readonly config: home.FrontEntry["config"];
+} | {
+    readonly kind: "end";
+    readonly run: Omit<home.EvolveRun, "rows" | "configs">;
+};
+
+### dist/stream.d.ts#GreedyStreamItem
+export type GreedyStreamItem = {
+    readonly kind: "pick";
+    readonly pick: home.GreedyPick<home.GreedyCost>;
+} | {
+    readonly kind: "end";
+    readonly run: Omit<home.GreedyRun<home.GreedyCost>, "picks">;
+};
+
+### dist/stream.d.ts#SweepStreamItem
+export type SweepStreamItem = {
+    readonly kind: "row";
+    readonly row: home.EvaluationRow;
+    readonly config: home.FrontEntry["config"];
+} | {
+    readonly kind: "end";
+    readonly run: Omit<home.SweepRun, "rows" | "configs">;
+};

@@ -74,6 +74,7 @@
     "packages/vex-domains-quantity/src/module.ts",
     "packages/strategy-search/README.md",
     "packages/strategy-search/src/module.ts",
+    "packages/strategy-search/src/stream.ts",
     "packages/strategy-space/README.md",
     "packages/strategy-space/src/module.ts",
     "packages/quantity/README.md",
