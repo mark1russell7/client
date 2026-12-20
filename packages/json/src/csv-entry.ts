@@ -6,7 +6,7 @@
  * writes CSV text starts faster.
  */
 
-export { parseCsv, stringifyCsv, type CsvCell, type CsvParseOptions, type CsvRecord, type CsvStringifyOptions } from "./csv.js";
+export { formulaSafe, parseCsv, stringifyCsv, type CsvCell, type CsvParseOptions, type CsvRecord, type CsvStringifyOptions } from "./csv.js";
 export { csvParse, csvStringify } from "./procedures/csv/index.js";
 export type { CsvParseInput, CsvParseOutput, CsvStringifyInput, CsvStringifyOutput } from "./types.js";
 // The error of the CSV functions: the code `INVALID_CSV`

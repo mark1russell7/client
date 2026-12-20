@@ -144,6 +144,7 @@ describe("csv.parse and csv.stringify", () => {
     expect((await call<CsvStringifyOutput>("csv.stringify", { rows })).text).toBe(text);
     expect((await call<CsvParseOutput>("csv.parse", { text: "a; b\n", delimiter: ";", trim: true })).rows).toEqual([["a", "b"]]);
     expect((await call<CsvStringifyOutput>("csv.stringify", { rows: [[1, null]], columns: ["x", "y"], lineBreak: "\n" })).text).toBe("x,y\n1,\n");
+    expect((await call<CsvStringifyOutput>("csv.stringify", { rows: [["=1+2", -3]], formulas: "escape" })).text).toBe("'=1+2,-3\r\n");
   });
 
   it("keeps a column __proto__ of the text as data", async () => {
