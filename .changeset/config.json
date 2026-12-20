@@ -92,7 +92,8 @@
       "@procedures/datastore",
       "@procedures/vex-domains",
       "@procedures/vex-domains-quantity",
-      "@procedures/strategy-search"
+      "@procedures/strategy-search",
+      "@procedures/strategy-space"
     ]
   ],
   "linked": [],

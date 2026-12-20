@@ -849,6 +849,98 @@
         1,
         2
       ]
+    },
+    {
+      "name": "config-ids-of-a-sample-seeded-by-a-name",
+      "description": "Two configs of a strategy space, drawn with a seed from a name. rigor-generators gives the seed of the name, and strategy-space draws the sample. The constraint keeps out the option swap after the option height.",
+      "program": {
+        "$proc": [
+          "strategy",
+          "space",
+          "enumerateSpace"
+        ],
+        "input": {
+          "space": {
+            "schema": "strategy-space/1",
+            "engine": "pack",
+            "version": "1",
+            "stages": [
+              {
+                "name": "order",
+                "options": [
+                  {
+                    "id": "area",
+                    "params": []
+                  },
+                  {
+                    "id": "height",
+                    "params": []
+                  }
+                ]
+              },
+              {
+                "name": "polish",
+                "optional": true,
+                "options": [
+                  {
+                    "id": "swap",
+                    "params": []
+                  }
+                ]
+              }
+            ],
+            "constraints": [
+              {
+                "if": {
+                  "stage": "order",
+                  "option": "height"
+                },
+                "then": {
+                  "not": {
+                    "stage": "polish",
+                    "option": "swap"
+                  }
+                }
+              }
+            ]
+          },
+          "options": {
+            "mode": "sample",
+            "n": 2,
+            "seed": {
+              "$proc": [
+                "generators",
+                "seedOf"
+              ],
+              "input": {
+                "seed": "pack sample"
+              }
+            }
+          }
+        }
+      },
+      "result": [
+        {
+          "space": "pack",
+          "stages": {
+            "order": {
+              "option": "area",
+              "params": {}
+            },
+            "polish": null
+          }
+        },
+        {
+          "space": "pack",
+          "stages": {
+            "order": {
+              "option": "height",
+              "params": {}
+            },
+            "polish": null
+          }
+        }
+      ]
     }
   ]
 }

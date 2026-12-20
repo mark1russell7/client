@@ -837,6 +837,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     }
     if (type.isUnion()) return unionSchema(type, output);
     if (flags & ts.TypeFlags.NonPrimitive) return { type: "object" };
+    // A value of string & X is a string, for example keyof O & string or a branded text. The members
+    // other than string only narrow it, and the function reads it as a string
+    if (type.isIntersection() && type.types.some((member) => member.flags & (ts.TypeFlags.String | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping))) {
+      return { type: "string" };
+    }
     if (type.isIntersection()) {
       // A {} in an intersection only takes out null and undefined: NonNullable<T> is T & {}
       const members = type.types.filter((member) => !isEmptyObject(member));

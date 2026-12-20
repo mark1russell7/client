@@ -377,6 +377,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/strategy-space": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/restic": {
     "lines": 89.3,
     "statements": 90.1,
