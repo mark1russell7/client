@@ -238,4 +238,32 @@ describe("dev-tools MCP server", () => {
     expect(result?.isError).toBeFalsy();
     expect(result?.content?.[0]?.text).toContain("42");
   }, 60_000);
+
+  it("makes a workflow with tool calls only: create, addJob, setNeed, addProcedureStep and check", async () => {
+    const { created, checked, refused } = await withServer(async (request) => {
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const response = await request("tools/call", { name, arguments: args });
+        expect(response.result?.isError, name).toBeFalsy();
+        return JSON.parse(response.result?.content?.[0]?.text ?? "null") as Record<string, unknown>;
+      };
+      let doc = (await call("workflow.create", {}))["doc"];
+      const added = await call("workflow.addJob", { doc, base: "test" });
+      doc = added["doc"];
+      doc = (await call("workflow.setNeed", { doc, job: added["created"], need: "main", on: true }))["doc"];
+      // The catalog of a step is the tool list of the call: json.diff is a tool
+      doc = (await call("workflow.addProcedureStep", { doc, job: added["created"], procedure: "json.diff" }))["doc"];
+      // shell.exec is not a tool, so the catalog of the server does not have it
+      const refused = await call("workflow.addProcedureStep", { doc, job: "main", procedure: "shell.exec" });
+      const checked: Record<string, unknown> = { ...(await call("workflow.check", { doc })), doc };
+      return { created: added["created"], checked, refused };
+    });
+
+    expect(created).toBe("test");
+    expect(checked["ok"]).toBe(true);
+    const jobs = (checked["doc"] as { value: { jobs: Record<string, { value: { needs?: unknown; steps: unknown[] } }> } }).value.jobs;
+    expect(Object.keys(jobs).sort()).toEqual(["main", "test"]);
+    expect(JSON.stringify(jobs["test"]?.value.needs)).toContain("main");
+    expect(JSON.stringify(jobs["test"]?.value.steps)).toContain("diff");
+    expect(refused["ok"]).toBe(false);
+  }, 60_000);
 });

@@ -38,6 +38,10 @@ Each procedure is pure: it takes a document, and it gives a new document. It sto
 
 An operation gives `{ ok: true, doc }`. An operation that cannot apply gives `{ ok: false, why }`, with the reason in `why`. This is an answer, not an error. An input that does not fit the schema is an error.
 
+The input schema of an operation comes from the table. The table gives no description of a field, so the package adds one from `FIELD_DESCRIPTIONS`. A description of the table comes first. An MCP client shows each description to the model.
+
+The dev-tools MCP server of `@procedures/mcp-dev-tools` gives each procedure as a tool. Its parity test fails when an operation of the table has no tool.
+
 ```ts
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { workflowModule } from "@procedures/workflow";

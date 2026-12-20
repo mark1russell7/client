@@ -39,12 +39,42 @@ export interface WorkflowCheckOutput {
 /** The JSON Schema of the input field `doc`. */
 const DOC = { type: "object", description: "The workflow document: { type: \"workflow\", value }. The call does not change it" } as const;
 
+/**
+ * The descriptions of the input fields of the operations of the core. The table of `@mark1russell7/workflow` gives the
+ * type of each field, but no description. A tool shows the description of each field to the model. A description of the
+ * table comes first. A field of a host table with no description here gets a text from its name.
+ */
+export const FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  at: "The JSON path of a value in the document: a list of keys and indexes from the root",
+  base: "The first part of the id of the new job. The operation adds a number when the id is taken",
+  from: "The id of the job to rename, or the index of the step to move",
+  index: "The index of a step in the steps of the job, from 0",
+  job: "The id of a job of the document, or the job document to add",
+  label: "The label of an output to take, for example needs.main.outputs.folder",
+  name: "The name of the workflow. An empty name removes it",
+  need: "The id of the job that the job needs",
+  on: "True adds the need, and false removes it",
+  procedure: "The key of a procedure of the catalog, for example json.diff",
+  step: "The step document to add",
+  to: "The new id of the job, or the new index of the step",
+  trigger: "The trigger document to add, for example a manual start or a schedule",
+  value: "The new value at the JSON path",
+  workspace: "The id of the workspace of the workflow",
+};
+
+/** This function gives the schema of an input field with a description: the description of the table, or a default. */
+function described(name: string, schema: unknown): unknown {
+  if (typeof schema !== "object" || schema === null || Array.isArray(schema)) return schema;
+  if (typeof (schema as { readonly description?: unknown }).description === "string") return schema;
+  return { ...schema, description: FIELD_DESCRIPTIONS[name] ?? `The input field ${name} of the operation` };
+}
+
 /** The input fields that the package owns. An operation of a table cannot have a field with one of these names. */
 export const RESERVED_FIELDS: readonly string[] = ["doc", "op"];
 
 /**
  * This function gives the JSON Schema of the input of a procedure: the JSON Schema of the operation in the table, with
- * the field `doc` in front.
+ * the field `doc` in front. Each field gets a description (`FIELD_DESCRIPTIONS`) when the table gives none.
  *
  * @param id - The id of the operation, for the text of the error.
  * @param spec - The entry of the operation in the table.
@@ -54,7 +84,8 @@ export function operationInputSchema(id: string, spec: OperationSpec): Record<st
   const { properties = {}, required = [] } = spec.input as { readonly properties?: Readonly<Record<string, unknown>>; readonly required?: readonly string[] };
   const taken = RESERVED_FIELDS.find((name) => Object.hasOwn(properties, name));
   if (taken !== undefined) throw new TypeError(`The operation ${id} has the input field ${taken}, and the procedure owns this name.`);
-  return { ...spec.input, properties: { doc: DOC, ...properties }, required: ["doc", ...required] };
+  const fields = Object.fromEntries(Object.entries(properties).map(([name, schema]) => [name, described(name, schema)]));
+  return { ...spec.input, properties: { doc: DOC, ...fields }, required: ["doc", ...required] };
 }
 
 /** The output of a procedure of an operation: the `OperationResult` of `@mark1russell7/workflow`. */
@@ -71,7 +102,10 @@ export const WorkflowOperationOutputSchema: z.ZodType<OperationResult> = z.discr
 export const WorkflowCreateInputSchema: z.ZodType<Readonly<Record<string, never>>> = z.strictObject({});
 
 /** The output schema of `workflow.create`. */
-export const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput> = z.object({ ok: z.literal(true), doc: z.unknown().describe("The new workflow document") }) as unknown as z.ZodType<WorkflowCreateOutput>;
+export const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput> = z.object({
+  ok: z.literal(true).describe("Always true: the create has no refusal"),
+  doc: z.unknown().describe("The new workflow document"),
+}) as unknown as z.ZodType<WorkflowCreateOutput>;
 
 /** The input schema of `workflow.check`. The check gives the issue `workflow-form` for a value that is not a workflow. */
 export const WorkflowCheckInputSchema: z.ZodType<WorkflowCheckInput> = z.strictObject({ doc: z.unknown().describe("The workflow document: { type: \"workflow\", value }") }) as unknown as z.ZodType<WorkflowCheckInput>;
@@ -86,5 +120,5 @@ export const WorkflowCheckOutputSchema: z.ZodType<WorkflowCheckOutput> = z.objec
       at: z.array(z.union([z.string(), z.number()])).describe("The JSON path from the root of the document to the value with the problem"),
       message: z.string(),
     }),
-  ),
+  ).describe("The problems of the document, each with its level, its code, its JSON path and its message"),
 }) as unknown as z.ZodType<WorkflowCheckOutput>;

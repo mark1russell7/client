@@ -7,6 +7,7 @@
 ## . (dist/index.d.ts): names
 
 CatalogSource: dist/module.d.ts#CatalogSource
+FIELD_DESCRIPTIONS: dist/types.d.ts#FIELD_DESCRIPTIONS
 RESERVED_FIELDS: dist/types.d.ts#RESERVED_FIELDS
 WORKFLOW_ATTRIBUTES: dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
 WORKFLOW_DURATION: dist/telemetry.d.ts#WORKFLOW_DURATION
@@ -107,6 +108,9 @@ export declare const WORKFLOW_SCOPE = "@procedures/workflow";
 
 ### dist/telemetry.d.ts#WorkflowOutcome
 export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
+
+### dist/types.d.ts#FIELD_DESCRIPTIONS
+export declare const FIELD_DESCRIPTIONS: Readonly<Record<string, string>>;
 
 ### dist/types.d.ts#RESERVED_FIELDS
 export declare const RESERVED_FIELDS: readonly string[];

@@ -36,6 +36,21 @@ describe("the schemas of the procedures", () => {
     }
   });
 
+  it("gives each input field a description: the text of the table, the text of FIELD_DESCRIPTIONS, or a text from its name", () => {
+    const entries = new Map(describeRegistry(registry).procedures.map((entry) => [entry.key, entry]));
+    for (const id of OPERATION_IDS) {
+      const properties = (entries.get(`workflow.${id}`)?.input?.["properties"] ?? {}) as Record<string, { readonly description?: string }>;
+      for (const [name, field] of Object.entries(properties)) expect(field.description, `${id}.${name}`).toMatch(/\S/);
+    }
+    const host = new Map(
+      describeRegistry(createRegistry(createWorkflowModule({ catalog: CATALOG, operations: { keep: { summary: "This operation is a test.", input: { type: "object", properties: { job: { type: "string" }, color: { type: "string" }, size: { type: "integer", description: "The size" } } }, apply: (doc) => ({ ok: true, doc }) } } }))).procedures.map((entry) => [entry.key, entry]),
+    );
+    const fields = host.get("workflow.keep")?.input?.["properties"] as Record<string, { readonly description?: string }>;
+    expect(fields["job"]?.description).toBe(root.FIELD_DESCRIPTIONS["job"]);
+    expect(fields["color"]?.description).toBe("The input field color of the operation");
+    expect(fields["size"]?.description).toBe("The size");
+  });
+
   it("refuses an input that does not fit the schema of the table", async () => {
     await expect(call("addJob", { doc: DOC, color: "red" })).rejects.toThrow();
     await expect(call("setNeed", { doc: DOC, job: "test", need: "main", on: "yes" })).rejects.toThrow();

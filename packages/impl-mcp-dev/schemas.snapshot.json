@@ -3900,6 +3900,388 @@
       }
     }
   },
+  "workflow.addJob": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "base": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The first part of the id of the new job. The operation adds a number when the id is taken"
+      },
+      "job": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The id of a job of the document, or the job document to add"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.addProcedureStep": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "job": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of a job of the document, or the job document to add"
+      },
+      "procedure": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The key of a procedure of the catalog, for example json.diff"
+      }
+    },
+    "required": [
+      "doc",
+      "job",
+      "procedure"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.addStep": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "job": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of a job of the document, or the job document to add"
+      },
+      "step": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The step document to add"
+      },
+      "index": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The index of a step in the steps of the job, from 0"
+      }
+    },
+    "required": [
+      "doc",
+      "job",
+      "step"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.addTrigger": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "trigger": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The trigger document to add, for example a manual start or a schedule"
+      }
+    },
+    "required": [
+      "doc",
+      "trigger"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.check": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "description": "The workflow document: { type: \"workflow\", value }"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.create": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "workflow.moveStep": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "job": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of a job of the document, or the job document to add"
+      },
+      "from": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The id of the job to rename, or the index of the step to move"
+      },
+      "to": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The new id of the job, or the new index of the step"
+      }
+    },
+    "required": [
+      "doc",
+      "job",
+      "from",
+      "to"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.removeJob": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "job": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of a job of the document, or the job document to add"
+      }
+    },
+    "required": [
+      "doc",
+      "job"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.removeStep": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "job": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of a job of the document, or the job document to add"
+      },
+      "index": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The index of a step in the steps of the job, from 0"
+      }
+    },
+    "required": [
+      "doc",
+      "job",
+      "index"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.renameJob": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "from": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of the job to rename, or the index of the step to move"
+      },
+      "to": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The new id of the job, or the new index of the step"
+      }
+    },
+    "required": [
+      "doc",
+      "from",
+      "to"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.set": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "at": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          ]
+        },
+        "description": "The JSON path of a value in the document: a list of keys and indexes from the root"
+      },
+      "value": {
+        "description": "The new value at the JSON path"
+      }
+    },
+    "required": [
+      "doc",
+      "at"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.setName": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "name": {
+        "type": "string",
+        "description": "The name of the workflow. An empty name removes it"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.setNeed": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "job": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of a job of the document, or the job document to add"
+      },
+      "need": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of the job that the job needs"
+      },
+      "on": {
+        "type": "boolean",
+        "description": "True adds the need, and false removes it"
+      }
+    },
+    "required": [
+      "doc",
+      "job",
+      "need",
+      "on"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.setWorkspace": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "workspace": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The id of the workspace of the workflow"
+      }
+    },
+    "required": [
+      "doc",
+      "workspace"
+    ],
+    "additionalProperties": false
+  },
+  "workflow.takeOutput": {
+    "type": "object",
+    "properties": {
+      "doc": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {},
+        "description": "The workflow document: { type: \"workflow\", value }. The call does not change it"
+      },
+      "at": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          ]
+        },
+        "description": "The JSON path of a value in the document: a list of keys and indexes from the root"
+      },
+      "label": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The label of an output to take, for example needs.main.outputs.folder"
+      }
+    },
+    "required": [
+      "doc",
+      "at",
+      "label"
+    ],
+    "additionalProperties": false
+  },
   "yaml.parse": {
     "type": "object",
     "properties": {

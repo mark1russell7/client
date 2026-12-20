@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/mcp-dev-tools?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/mcp-dev-tools)
 
-`mcp-dev-tools` is the MCP server that gives procedures to Claude as tools. Its folder in the monorepo is `packages/impl-mcp-dev`. Claude Code (or Claude Desktop) starts it over stdio. By default it loads `bundle-mcp`, which selects 124 tools.
+`mcp-dev-tools` is the MCP server that gives procedures to Claude as tools. Its folder in the monorepo is `packages/impl-mcp-dev`. Claude Code (or Claude Desktop) starts it over stdio. By default it loads `bundle-mcp`, which selects 139 tools.
 
 ## Set up Claude Code
 
@@ -183,7 +183,15 @@ Put the lease in `MCP_PNPM_LEASE`, as a JSON array of the program and its first 
 
 ## The tool list
 
-`tools.snapshot.txt` has the names of the 124 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
+`tools.snapshot.txt` has the names of the 139 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
+
+## The parity of the workflow builder
+
+Each operation of the workflow builder on a document is a tool. The list of the operations is data: `workflow.create`, one entry for each operation of the table `OPERATIONS` of `@mark1russell7/workflow`, and `workflow.check`.
+
+- `src/workflow-parity.test.ts` is the gate. Each operation must have a procedure in the bundle, a tool of the surface, a line in `tools.snapshot.txt` and `effects.snapshot.txt`, and a schema in `schemas.snapshot.json`.
+- A new operation of the table gets its procedure from `@procedures/workflow` with no change. The gate fails until the snapshots list its tool.
+- `src/tools.test.ts` makes a workflow over MCP with the workflow tools only: `workflow.create`, `workflow.addJob`, `workflow.setNeed`, `workflow.addProcedureStep` and `workflow.check`.
 
 ## The cost of the search listing
 
