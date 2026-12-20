@@ -1,10 +1,10 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.file.list` and `datastore.file.read`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
+ * `datastore.catalog.toSchemas`, `datastore.explain`, `datastore.file.list` and `datastore.file.read`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
- * The call of `datastore.capabilities` reaches the gate in the host function that gives the store. The calls of
+ * The calls of `datastore.capabilities` and `datastore.explain` reach the gate in the host function that gives the store. The calls of
  * `datastore.file.*` reach it in the host function that gives the row. The procedures of the move are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
  * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id.
@@ -56,6 +56,7 @@ const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
   "datastore.catalog.fromSchemas": { input: { workspace: WORKSPACE, documents: FULL_DOCUMENTS }, answer: { ok: true, counts: MOVED.counts } },
   "datastore.catalog.toSchemas": { input: { catalog: MOVED.catalog }, answer: { ok: true, documents: FULL_DOCUMENTS } },
+  "datastore.explain": { input: { store: STORE, query: { format: "query/1", from: { table: "people" } } }, answer: { ok: true, system: "memory" } },
   "datastore.file.list": { input: { ...cellOf("r1") }, answer: { ok: true, files: [{ document: DOCUMENT, name: "a.txt", size: 4 }], missing: [] } },
   "datastore.file.read": { input: { ...cellOf("r1"), document: DOCUMENT! }, answer: { ok: true, size: 4, base64: "bGVhZg==" } },
 } as const;
@@ -216,7 +217,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(26);
+    expect(report.lines).toHaveLength(31);
     expect(report.ok).toBe(true);
   });
 });

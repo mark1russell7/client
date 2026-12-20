@@ -20,6 +20,7 @@
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type Meter, type MeterProvider } from "@opentelemetry/api";
+import type { PlanStep } from "./contract/planner.js";
 
 /** The name of the tracer, the meter and the logger of the procedures `datastore.*`. */
 export const DATASTORE_SCOPE = "@procedures/datastore";
@@ -98,6 +99,12 @@ export const DATASTORE_ATTRIBUTES = {
   /** The steps of a query that the core does. Only the span has them. */
   planCore: "procedures.datastore.plan.core",
 } as const;
+
+/** This function gives the span attributes of a plan: the steps of the store and the steps of the core. */
+export const planAttributes = (steps: readonly PlanStep[]): Attributes => ({
+  [DATASTORE_ATTRIBUTES.planStore]: steps.filter(({ by }) => by === "store").map(({ step }) => step),
+  [DATASTORE_ATTRIBUTES.planCore]: steps.filter(({ by }) => by === "core").map(({ step }) => step),
+});
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
 export const DATASTORE_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];

@@ -17,7 +17,7 @@ import { checkCatalog } from "../catalog/check.js";
 import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { serial } from "../serial.js";
-import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
+import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StorePlan, type StoreWrite } from "./adapter.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
@@ -92,12 +92,6 @@ export interface Datastore<C = never> {
   /** This method closes the datastore and its adapter. After it, each call fails with a `DatastoreClosedError`. */
   close(): Promise<void>;
 }
-
-/** This function gives the span attributes of a plan: the steps of the store and the steps of the core. */
-const planAttributes = (steps: readonly PlanStep[]): Record<string, string[]> => ({
-  [DATASTORE_ATTRIBUTES.planStore]: steps.filter(({ by }) => by === "store").map(({ step }) => step),
-  [DATASTORE_ATTRIBUTES.planCore]: steps.filter(({ by }) => by === "core").map(({ step }) => step),
-});
 
 /** The fields of a record that do not change. A link has no stored name. */
 interface KeptFields {
