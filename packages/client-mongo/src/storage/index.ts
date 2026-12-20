@@ -7,6 +7,7 @@ export type { MongoStorageOptions } from "./mongo-storage.js";
 // The stored form of a MongoDocumentStorage is an option (roadmap CLI-76)
 export {
   MongoDocumentStorage,
+  databaseHasTransactions,
   selectorPrefilter,
   DOCUMENT_STORAGE_FIELDS,
   TOMBSTONE_FIELD,
@@ -14,7 +15,7 @@ export {
   decodeStoredDocument,
   versionOfStored,
 } from "./document-storage.js";
-export type { MongoDocumentStorageOptions, SelectorPrefilterOptions, StoredForm, DecodeStoredDocumentOptions, StoredDocumentEntry } from "./document-storage.js";
+export type { MongoDocumentStorageOptions, StorageTransactionWrite, SelectorPrefilterOptions, StoredForm, DecodeStoredDocumentOptions, StoredDocumentEntry } from "./document-storage.js";
 // The change hints of a storage collection from its change stream (roadmap CLI-77)
 export { watchStorageChanges, storageChangeOf } from "./storage-hints.js";
 export type { StorageChange, StorageChangeHint, StorageChangesWatch, StorageHintPublisher, WatchStorageChangesOptions } from "./storage-hints.js";

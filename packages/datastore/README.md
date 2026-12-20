@@ -10,6 +10,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./memory` | An adapter that keeps its rows in memory. |
+| `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
 | `./sqlite` | An adapter that keeps the tables of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
@@ -247,6 +248,36 @@ const store = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: "
 - A typed cell with the value `null` is an empty cell, so a read gives no key for it. A JSON cell keeps `null`.
 
 `SQLITE_CAPABILITIES` gives its list. The core checks the values. The store does the reads, the commit, the versions, the unique values, the links and the feed.
+
+## A MongoDB database
+
+```ts
+import { openDatastore } from "@procedures/datastore/contract";
+import { mongoAdapter } from "@procedures/datastore/mongo";
+
+const adapter = await mongoAdapter({ client, database: "garden", catalog });
+const store = openDatastore({ catalog, adapter });
+```
+
+`mongoAdapter` keeps each table in one collection through `MongoDocumentStorage` of `@procedures/mongo`. The adapter does not close the client.
+
+- A row is one flat document with the fields `id` and `values`. The documents have the change log and the versions of the storage.
+- A join table holds a link from many to many. Its pair of `ref` columns has a unique index. The `ref` column of a link from one to one has a unique index too.
+- A partial filter keeps the tombstones and the empty cells out of each unique index.
+- At its start, the adapter sends `hello` to the server. The answer selects one of two capability lists.
+- The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
+
+The two lists are different in three lines. Each of the three needs a replica set.
+
+| Line | Replica set | Single server |
+| --- | --- | --- |
+| `commit` | `store`: one transaction writes the batch over many collections. | `none`: a batch has one write. |
+| `keys` | `core`: the core checks a link, and one transaction does the writes of the delete rules. | `none`: a delete rule writes many rows. |
+| `feed` | `store`: the adapter tells its own commits, and a change stream of each table tells the writes of other programs. | `none`: a single server has no change stream. |
+
+`MONGO_REPLICA_CAPABILITIES` and `MONGO_SINGLE_CAPABILITIES` give the two lists. The option `topology: "single-server"` selects the list of a single server on each server.
+
+The core checks a link before the transaction. Thus a write of a different program between the check and the commit can break a link.
 
 ## A live query
 

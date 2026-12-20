@@ -2008,6 +2008,9 @@ importers:
       '@procedures/mcp-server':
         specifier: workspace:*
         version: link:../client-mcp
+      '@procedures/mongo':
+        specifier: workspace:*
+        version: link:../client-mongo
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
@@ -2023,6 +2026,9 @@ importers:
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
+      mongodb:
+        specifier: ^7.0.0
+        version: 7.9.1(socks@2.8.11)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

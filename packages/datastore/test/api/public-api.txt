@@ -33,6 +33,7 @@ DATASTORE_OPERATION_DURATION: dist/telemetry.d.ts#DATASTORE_OPERATION_DURATION
 DATASTORE_REFUSAL_EVENT: dist/telemetry.d.ts#DATASTORE_REFUSAL_EVENT
 DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
 DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
+DATASTORE_WATCH_EVENT: dist/telemetry.d.ts#DATASTORE_WATCH_EVENT
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
 ExplainInput: dist/types.d.ts#ExplainInput
@@ -249,6 +250,19 @@ createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 default: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## ./mongo (dist/mongo/index.d.ts): names
+
+MONGO_REPLICA_CAPABILITIES: dist/mongo/index.d.ts#MONGO_REPLICA_CAPABILITIES
+MONGO_SINGLE_CAPABILITIES: dist/mongo/index.d.ts#MONGO_SINGLE_CAPABILITIES
+MONGO_SYSTEM: dist/mongo/index.d.ts#MONGO_SYSTEM
+MongoAdapterOptions: dist/mongo/index.d.ts#MongoAdapterOptions
+MongoUniqueIndex: dist/mongo/index.d.ts#MongoUniqueIndex
+REPLICA_SET: dist/mongo/index.d.ts#REPLICA_SET
+mongoAdapter: dist/mongo/index.d.ts#mongoAdapter
+mongoCapabilities: dist/mongo/index.d.ts#mongoCapabilities
+mongoIndexes: dist/mongo/index.d.ts#mongoIndexes
+watchLogger: dist/mongo/index.d.ts#watchLogger
 
 ## ./move (dist/move/index.d.ts): names
 
@@ -1361,6 +1375,50 @@ export declare const datastoreModule: ProcedureModule;
 ### dist/module.d.ts#registerDatastoreProcedures
 export declare function registerDatastoreProcedures(registry?: ProcedureRegistry): void;
 
+### dist/mongo/index.d.ts#MONGO_REPLICA_CAPABILITIES
+export declare const MONGO_REPLICA_CAPABILITIES: CapabilityList;
+
+### dist/mongo/index.d.ts#MONGO_SINGLE_CAPABILITIES
+export declare const MONGO_SINGLE_CAPABILITIES: CapabilityList;
+
+### dist/mongo/index.d.ts#MONGO_SYSTEM
+export declare const MONGO_SYSTEM = "mongodb";
+
+### dist/mongo/index.d.ts#MongoAdapterOptions
+export interface MongoAdapterOptions {
+    readonly client: MongoClient;
+    readonly database: string;
+    readonly catalog: Catalog;
+    readonly prefix?: string;
+    readonly counters?: string;
+    readonly topology?: "auto" | "single-server";
+}
+
+### dist/mongo/index.d.ts#MongoUniqueIndex
+export interface MongoUniqueIndex {
+    readonly collection: string;
+    readonly name: string;
+    readonly key: Readonly<Record<string, 1>>;
+    readonly partialFilterExpression: Readonly<Record<string, {
+        readonly $type: "string";
+    }>>;
+}
+
+### dist/mongo/index.d.ts#REPLICA_SET
+export declare const REPLICA_SET = "a replica set";
+
+### dist/mongo/index.d.ts#mongoAdapter
+export declare function mongoAdapter({ client, database, catalog: first, prefix, counters, topology }: MongoAdapterOptions): Promise<StoreAdapter>;
+
+### dist/mongo/index.d.ts#mongoCapabilities
+export declare function mongoCapabilities(replicaSet: boolean): CapabilityList;
+
+### dist/mongo/index.d.ts#mongoIndexes
+export declare function mongoIndexes(catalog: Catalog, prefix?: string): MongoUniqueIndex[];
+
+### dist/mongo/index.d.ts#watchLogger
+export declare function watchLogger(): Logger;
+
 ### dist/move/documents.d.ts#SCHEMA_DOCUMENT_KIND
 export declare const SCHEMA_DOCUMENT_KIND = "table-schema";
 
@@ -1550,6 +1608,9 @@ export declare const DATASTORE_SCOPE = "@procedures/datastore";
 
 ### dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 export declare const DATASTORE_STORE_DURATION = "db.client.operation.duration";
+
+### dist/telemetry.d.ts#DATASTORE_WATCH_EVENT
+export declare const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
 
 ### dist/telemetry.d.ts#DatastoreOutcome
 export type DatastoreOutcome = "ok" | "problems" | "refused" | "error";
