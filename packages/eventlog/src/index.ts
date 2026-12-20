@@ -1,8 +1,8 @@
 /**
  * Durable events as data: the envelope, the catalog entry of an event type, their checks, the id, the hash and the log.
  *
- * This entry reads no clock and registers nothing. The log works on a SQLite connection of the caller, and the caller gives
- * the clock, the catalog and the access rule.
+ * This entry registers nothing. The log works on a SQLite connection of the caller, and the caller gives the clock, the
+ * catalog and the access rule. The procedures are in the entry `@procedures/eventlog/procedures`.
  */
 
 export {
@@ -59,9 +59,11 @@ export {
   type ConsumerPosition,
   type Log,
   type LogOptions,
+  type PrunedRange,
   type ReadPage,
   type ReadRequest,
   type RefusedCode,
+  type SweepReport,
   type Topic,
 } from "./log.js";
 export {
@@ -80,5 +82,12 @@ export {
   type DocumentFactOptions,
   type DocumentWrite,
 } from "./documents.js";
-export { followStep, type FollowRequest, type FollowStep } from "./follow.js";
-export { EVENTLOG_ATTRIBUTES, EVENTLOG_SCOPE, FOLLOW_DURATION, FOLLOW_FAILURE_EVENT, FOLLOW_SPAN } from "./telemetry.js";
+export { CURSOR_PRUNED, followStep, type FollowRequest, type FollowStep } from "./follow.js";
+export { createDoorbell, type Doorbell, type WaitOptions } from "./doorbell.js";
+export { FOLLOW_BACKSTOP_MS, FOLLOW_JOIN_MS, FOLLOW_SLOW_MS, FollowError, followEvents, type FollowItem, type FollowOptions } from "./follow-stream.js";
+export { DEFAULT_TRIES, consumeStep, type ConsumeOptions, type ConsumeReport } from "./consume.js";
+export { MAX_DEAD_LETTERS, type DeadLetter, type DeadLetterInput, type DeadLetterKind, type DeadLetters } from "./dead-letters.js";
+export { openProcessed, type Processed, type ProcessedOptions } from "./processed.js";
+export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
+export { DEFAULT_SWEEP_LIMIT, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
+export { EVENTLOG_ATTRIBUTES, EVENTLOG_SCOPE, FOLLOW_DURATION, FOLLOW_FAILURE_EVENT, FOLLOW_SPAN, OPERATION_ATTRIBUTE, OPERATION_DURATION, OPERATION_FAILURE_EVENT } from "./telemetry.js";

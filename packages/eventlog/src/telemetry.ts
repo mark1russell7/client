@@ -10,8 +10,10 @@
  * - No span, point or record holds a subject, an actor, a workspace, a cursor or the data of an event.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Histogram, type MeterProvider } from "@opentelemetry/api";
-import type { FollowStep } from "./follow.js";
+import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Histogram, type Link, type MeterProvider, type Span } from "@opentelemetry/api";
+
+/** The parts of a step of a follow that the telemetry reads. */
+type ObservedStep = { readonly kind: "events"; readonly events: readonly unknown[]; readonly caughtUp: boolean } | { readonly kind: "reset" };
 
 /** The name of the tracer, the meter and the logger of the package. */
 export const EVENTLOG_SCOPE = "@procedures/eventlog";
@@ -57,15 +59,16 @@ function errorType(error: unknown): string {
 }
 
 /** This function starts one step of a follow in its span, and records its duration and its outcome. */
-export function observeFollow(step: () => FollowStep): FollowStep {
+export function observeFollow<T extends ObservedStep>(step: () => T): T {
   const started = performance.now();
   return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(FOLLOW_SPAN, { kind: SpanKind.INTERNAL }, (span) => {
     try {
-      const result = step();
+      const result: T = step();
       span.setAttribute(EVENTLOG_ATTRIBUTES.outcome, result.kind);
-      if (result.kind === "events") {
-        span.setAttribute(EVENTLOG_ATTRIBUTES.events, result.events.length);
-        span.setAttribute(EVENTLOG_ATTRIBUTES.caughtUp, result.caughtUp);
+      const observed: ObservedStep = result;
+      if (observed.kind === "events") {
+        span.setAttribute(EVENTLOG_ATTRIBUTES.events, observed.events.length);
+        span.setAttribute(EVENTLOG_ATTRIBUTES.caughtUp, observed.caughtUp);
       }
       durationHistogram().record((performance.now() - started) / 1000, { [EVENTLOG_ATTRIBUTES.outcome]: result.kind });
       return result;
@@ -85,6 +88,77 @@ export function observeFollow(step: () => FollowStep): FollowStep {
       throw error;
     } finally {
       span.end();
+    }
+  });
+}
+
+/** The name of the histogram of the durations of the other operations of the log. */
+export const OPERATION_DURATION = "procedures.eventlog.operation.duration";
+
+/** The event name of the log record of a failed operation. */
+export const OPERATION_FAILURE_EVENT = "procedures.eventlog.operation.failure";
+
+/** The name of the attribute of an operation. */
+export const OPERATION_ATTRIBUTE = "procedures.eventlog.operation";
+
+/** The histogram of the operations of each meter provider. */
+const operationHistograms = new WeakMap<MeterProvider, Histogram>();
+
+/** This function records the end of one operation: its duration, and on a failure its status and a log record. */
+function endOperation(span: Span, operation: string, started: number, failure?: { readonly error: unknown }): void {
+  const provider = metrics.getMeterProvider();
+  let histogram = operationHistograms.get(provider);
+  if (histogram === undefined) {
+    histogram = provider.getMeter(EVENTLOG_SCOPE).createHistogram(OPERATION_DURATION, { unit: "s", description: "The duration of one operation of the event log." });
+    operationHistograms.set(provider, histogram);
+  }
+  const type = failure === undefined ? undefined : errorType(failure.error);
+  histogram.record((performance.now() - started) / 1000, {
+    [OPERATION_ATTRIBUTE]: operation,
+    [EVENTLOG_ATTRIBUTES.outcome]: type === undefined ? "ok" : "error",
+    ...(type === undefined ? {} : { [EVENTLOG_ATTRIBUTES.errorType]: type }),
+  });
+  if (type !== undefined) {
+    span.setAttribute(EVENTLOG_ATTRIBUTES.errorType, type);
+    span.setStatus({ code: SpanStatusCode.ERROR });
+    logs.getLogger(EVENTLOG_SCOPE).emit({
+      eventName: OPERATION_FAILURE_EVENT,
+      severityNumber: SeverityNumber.ERROR,
+      severityText: "ERROR",
+      body: "An operation of the event log failed.",
+      attributes: { [OPERATION_ATTRIBUTE]: operation, [EVENTLOG_ATTRIBUTES.errorType]: type },
+      context: trace.setSpan(context.active(), span),
+    });
+  }
+  span.end();
+}
+
+/** This function does one operation in the span `eventlog.<operation>`. No signal holds a subject, an actor or data. */
+export function observeOperation<T>(operation: string, run: () => T): T {
+  const started = performance.now();
+  return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(`eventlog.${operation}`, { kind: SpanKind.INTERNAL }, (span) => {
+    try {
+      const result = run();
+      endOperation(span, operation, started);
+      return result;
+    } catch (error) {
+      endOperation(span, operation, started, { error });
+      throw error;
+    }
+  });
+}
+
+/** This function is `observeOperation` for work that awaits. */
+export function observeAsync<T>(operation: string, run: () => Promise<T>, links: Link[] = []): Promise<T> {
+  const started = performance.now();
+  return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(`eventlog.${operation}`, { kind: SpanKind.INTERNAL, links }, async (span) => {
+    try {
+      const result = await run();
+      endOperation(span, operation, started);
+      return result;
+    } catch (error) {
+      endOperation(span, operation, started, { error });
+      throw error;
     }
   });
 }

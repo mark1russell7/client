@@ -21,7 +21,12 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./envelope.schema.json": "./schema/envelope.schema.json"
+    "./envelope.schema.json": "./schema/envelope.schema.json",
+    "./procedures": {
+      "types": "./dist/procedures.d.ts",
+      "import": "./dist/procedures.js",
+      "default": "./dist/procedures.js"
+    }
   },
   "files": [
     "dist",
@@ -50,7 +55,13 @@
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
-    "@opentelemetry/sdk-trace": "^3.1.1"
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "@mark1russell7/lag": "^0.5.4",
+    "@mark1russell7/rigor-bench": "^0.3.36",
+    "@mark1russell7/rigor-chaos": "^0.5.0",
+    "@mark1russell7/rigor-proxy": "^0.5.3",
+    "express": "^5.2.1",
+    "@types/express": "^5.0.6"
   },
   "engines": {
     "node": ">=22"
@@ -58,8 +69,15 @@
   "dependencies": {
     "@mark1russell7/optional": "^1.7.0",
     "@mark1russell7/rigor-generators": "^0.2.9",
-    "@mark1russell7/sqlite": "^0.9.0",
-    "@opentelemetry/api": "^1.10.0"
+    "@mark1russell7/sqlite": "^0.10.1",
+    "@opentelemetry/api": "^1.10.0",
+    "@mark1russell7/algebra": "^0.9.16",
+    "@mark1russell7/collections": "^0.12.6",
+    "@mark1russell7/quantity": "^0.5.3",
+    "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/text": "^0.0.38",
+    "@procedures/client": "workspace:*",
+    "zod": "^4.6.5"
   },
   "homepage": "https://mark1russell7.github.io/client/",
   "bugs": {
