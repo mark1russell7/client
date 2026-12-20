@@ -146,7 +146,7 @@ describe("a call of a feed", () => {
   });
 
   it("uses the global fetch and the pace of the process when the module has none", async () => {
-    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.includes("weather.gov") ? nwsAnswer : earthquakeAnswer)));
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(new URL(url).hostname === "api.weather.gov" ? nwsAnswer : earthquakeAnswer)));
     await expect(call("weatherAlerts", topeka, {})).resolves.toMatchObject({ attribution: "National Weather Service (weather.gov)" });
     await expect(call("earthquakes", topeka, {})).resolves.toMatchObject({ limitReached: false });
   });
