@@ -2735,6 +2735,12 @@ importers:
       '@procedures/store':
         specifier: workspace:*
         version: link:../client-store
+      '@procedures/strategy-search':
+        specifier: workspace:*
+        version: link:../strategy-search
+      '@procedures/strategy-space':
+        specifier: workspace:*
+        version: link:../strategy-space
       '@procedures/systems':
         specifier: workspace:*
         version: link:../systems
@@ -2744,6 +2750,12 @@ importers:
       '@procedures/text':
         specifier: workspace:*
         version: link:../text
+      '@procedures/vex-domains':
+        specifier: workspace:*
+        version: link:../vex-domains
+      '@procedures/vex-domains-quantity':
+        specifier: workspace:*
+        version: link:../vex-domains-quantity
       '@procedures/vite':
         specifier: workspace:*
         version: link:../client-vite
