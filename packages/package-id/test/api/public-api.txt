@@ -1,0 +1,35 @@
+# The public API of @procedures/package-id
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+packageIdManifest: dist/manifest.d.ts#manifest
+packageIdModule: dist/module.d.ts#packageIdModule
+registerPackageIdProcedures: dist/module.d.ts#registerPackageIdProcedures
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#packageIdModule
+packageIdManifest: dist/manifest.d.ts#manifest
+packageIdModule: dist/module.d.ts#packageIdModule
+registerPackageIdProcedures: dist/module.d.ts#registerPackageIdProcedures
+
+## ./register (dist/register.d.ts): names
+
+packageIdManifest: dist/manifest.d.ts#manifest
+packageIdModule: dist/module.d.ts#packageIdModule
+registerPackageIdProcedures: dist/module.d.ts#registerPackageIdProcedures
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#packageIdModule
+export declare const packageIdModule: ProcedureModule;
+
+### dist/module.d.ts#registerPackageIdProcedures
+export declare function registerPackageIdProcedures(registry?: ProcedureRegistry): void;

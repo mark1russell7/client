@@ -1,0 +1,14 @@
+{
+  "home": "@mark1russell7/rigor-testkit",
+  "entry": ".",
+  "namespace": [
+    "testkit"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  }
+}

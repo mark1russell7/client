@@ -941,6 +941,62 @@
           }
         }
       ]
+    },
+    {
+      "name": "fault-plan-has-no-problem",
+      "description": "A seeded fault plan of a spec passes the check of the plan.",
+      "program": {
+        "$proc": [
+          "chaos",
+          "checkFaultPlan"
+        ],
+        "input": {
+          "plan": {
+            "$proc": [
+              "chaos",
+              "faultPlan"
+            ],
+            "input": {
+              "seed": 7,
+              "spec": {
+                "connections": 2,
+                "perConnection": 2,
+                "kinds": {
+                  "delay": 1,
+                  "cut": 1
+                },
+                "within": {
+                  "byte": 1000
+                }
+              }
+            }
+          }
+        }
+      },
+      "result": []
+    },
+    {
+      "name": "version-is-in-a-range",
+      "description": "A version range of the purl form holds a version.",
+      "program": {
+        "$proc": [
+          "packageId",
+          "versContains"
+        ],
+        "input": {
+          "vers": {
+            "$proc": [
+              "packageId",
+              "parseVers"
+            ],
+            "input": {
+              "text": "vers:npm/>=1.0.0|<2.0.0"
+            }
+          },
+          "version": "1.4.0"
+        }
+      },
+      "result": true
     }
   ]
 }

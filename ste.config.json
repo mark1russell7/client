@@ -115,7 +115,21 @@
     "packages/ps/README.md",
     "packages/ps/src/**/*.ts",
     "packages/systemctl/README.md",
-    "packages/systemctl/src/**/*.ts"
+    "packages/systemctl/src/**/*.ts",
+    "packages/files/README.md",
+    "packages/files/src/module.ts",
+    "packages/chaos/README.md",
+    "packages/chaos/src/module.ts",
+    "packages/package-id/README.md",
+    "packages/package-id/src/module.ts",
+    "packages/market/README.md",
+    "packages/market/src/module.ts",
+    "packages/proxy/README.md",
+    "packages/proxy/src/module.ts",
+    "packages/testkit/README.md",
+    "packages/testkit/src/module.ts",
+    "packages/service/README.md",
+    "packages/service/src/module.ts"
   ],
   "ignore": [
     "**/node_modules/**",

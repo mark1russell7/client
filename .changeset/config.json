@@ -97,7 +97,14 @@
       "@procedures/vex-domains",
       "@procedures/vex-domains-quantity",
       "@procedures/strategy-search",
-      "@procedures/strategy-space"
+      "@procedures/strategy-space",
+      "@procedures/files",
+      "@procedures/chaos",
+      "@procedures/package-id",
+      "@procedures/market",
+      "@procedures/proxy",
+      "@procedures/testkit",
+      "@procedures/service"
     ]
   ],
   "linked": [],
