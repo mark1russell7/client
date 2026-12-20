@@ -7,7 +7,7 @@ import type { CensusMatch } from "./census.js";
 import { PVGIS_DATABASES, PVGIS_VERSIONS, pvgisHasDatabase, type PvgisDatabase, type PvgisVersion, type SolarRadiation } from "./solar.js";
 import * as z from "zod";
 import type { Point } from "./geo.js";
-import type { GeohashCell } from "@mark1russell7/geo";
+import type { GeoError, GeohashCell, LatLon, NearestOnLine, Position } from "@mark1russell7/geo";
 
 const point = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 
@@ -69,6 +69,111 @@ export const GeoGeohashOutputSchema: z.ZodType<GeoGeohashOutput> = z.object({
     .describe("The cell of the geohash: its edges and its center (degrees)"),
 });
 
+
+// =============================================================================
+// geo.parseLatLon, geo.parseGeometry and geo.parseGeoJson Types - examine an unknown value
+// =============================================================================
+
+/** The input of the `geo.parse*` procedures: a value of any shape. */
+export interface GeoParseInput {
+  value?: unknown;
+}
+
+/** A `GeoError` of `@mark1russell7/geo` as a record. */
+export interface GeoErrorRecord {
+  name: string;
+  code: GeoError["code"];
+  path: string;
+  message: string;
+}
+
+/** The output of a `geo.parse*` procedure: the typed value, or the reason of the refusal. */
+export type GeoParseOutput<T> = { tag: "ok"; value: T } | { tag: "err"; error: GeoErrorRecord };
+
+export const GeoParseInputSchema: z.ZodType<GeoParseInput> = z.object({
+  value: z.unknown().describe("The value to examine, for example the result of JSON.parse"),
+});
+
+const geoErrorRecord = z
+  .object({
+    name: z.string().describe("The class of the error"),
+    code: z.string().describe("The reason of the refusal"),
+    path: z.string().describe("The location of the incorrect value in the input. The root is empty"),
+    message: z.string().describe("The text for a person"),
+  })
+  .describe("The GeoError of the refusal, as a record");
+
+/** The output schema of a parse with a value of the schema. */
+const geoParseResult = (value: z.ZodType) =>
+  z.discriminatedUnion("tag", [
+    z.object({ tag: z.literal("ok"), value }),
+    z.object({ tag: z.literal("err"), error: geoErrorRecord }),
+  ]);
+
+export const GeoParseLatLonOutputSchema: z.ZodType = geoParseResult(
+  z.object({ lat: z.number(), lon: z.number() }).describe("The point, with a normalized longitude"),
+);
+
+// A loose object: a GeoJSON object keeps its foreign members
+export const GeoParseGeoJsonOutputSchema: z.ZodType = geoParseResult(
+  z.looseObject({ type: z.string() }).describe("The input object, with each of its members"),
+);
+
+// =============================================================================
+// geo.lineReference Types - many queries of one line
+// =============================================================================
+
+/** The input of `geo.lineReference`: a line, and the queries of that line. */
+export interface GeoLineReferenceInput {
+  line: Position[];
+  nearestTo: LatLon[];
+  pointsAt: { alongMeters: number; offsetMeters?: number | undefined }[];
+}
+
+/** The output of `geo.lineReference`: the length of the line and one answer for each query. */
+export interface GeoLineReferenceOutput {
+  lengthMeters: number;
+  nearest: NearestOnLine[];
+  points: LatLon[];
+}
+
+// The home examines the ranges, as it does for geo.nearestOnLine
+const linePoint = z.object({ lat: z.number(), lon: z.number() });
+
+export const GeoLineReferenceInputSchema: z.ZodType<
+  GeoLineReferenceInput,
+  { line: number[][]; nearestTo?: LatLon[] | undefined; pointsAt?: GeoLineReferenceInput["pointsAt"] | undefined }
+> = z.object({
+  line: z
+    .array(z.array(z.number()).min(2))
+    .describe("The positions of the line, two or more: longitude, latitude")
+    .transform((line) => line as unknown as Position[]),
+  nearestTo: z.array(linePoint).default([]).describe("The points for which to give the nearest point of the line"),
+  pointsAt: z
+    .array(
+      z.object({
+        alongMeters: z.number().describe("The distance from the first position"),
+        offsetMeters: z.number().optional().describe("The offset to the left. A negative value goes to the right"),
+      }),
+    )
+    .default([])
+    .describe("The distances for which to give the point of the line"),
+});
+
+export const GeoLineReferenceOutputSchema: z.ZodType<GeoLineReferenceOutput> = z.object({
+  lengthMeters: z.number().describe("The length of the line on the plane"),
+  nearest: z
+    .array(
+      z.object({
+        point: linePoint,
+        meters: z.number(),
+        alongMeters: z.number(),
+        side: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
+      }),
+    )
+    .describe("The nearest point of the line for each point of nearestTo"),
+  points: z.array(linePoint).describe("The point of the line for each distance of pointsAt"),
+});
 
 // =============================================================================
 // geo.osmFeatures, geo.arcgisFeatures and geo.ogcFeatures Types - the map data of a box

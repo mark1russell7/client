@@ -29,7 +29,11 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.trip` | reads `network` | Gives the order of the points that makes the shortest drive from the first point, from the OSRM trip service: a round trip, or a trip to a fixed end. |
 | `geo.distance` | none | Gives the great-circle distance between two points, in kilometres. It is deprecated: use `geo.distanceKm`. |
 | `geo.geohash` | none | Gives the geohash of a point and the cell of that geohash. |
-| 45 generated procedures | none | Each one calls one function of `@mark1russell7/geo`, for example `geo.distanceKm`, `geo.destinationKm` and `geo.bboxOfPoints`. |
+| `geo.parseLatLon` | none | Reads a point `{ lat, lon }` from a value of any shape. |
+| `geo.parseGeometry` | none | Examines a value against the rules of a GeoJSON geometry. |
+| `geo.parseGeoJson` | none | Examines a value against RFC 7946 (GeoJSON). |
+| `geo.lineReference` | none | Puts a line on a plane one time, and answers many queries of that line. |
+| 77 generated procedures | none | Each one calls one function of `@mark1russell7/geo`, for example `geo.distanceKm`, `geo.destinationKm` and `geo.bboxOfPoints`. |
 
 ## Example
 
@@ -62,14 +66,20 @@ const point = await outputValue(output);
 
 ## The functions with no procedure
 
-6 functions of the library have no procedure. The manifest gives each with its reason:
+6 functions of the library have no generated procedure. The manifest gives each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
 | `geohash` | `overlay` | The hand-written procedure `geo.geohash` has this name. It also gives the cell of the hash. |
-| `parseGeoJson`, `parseGeometry`, `parseLatLon` | `output-not-json` | The result can hold an instance of the class `GeoError`. |
-| `lineReference` | `output-not-json` | The result is an object with functions. |
+| `parseGeoJson`, `parseGeometry`, `parseLatLon` | `overlay` | The hand-written procedure of the same name gives the `GeoError` as a record. |
+| `lineReference` | `overlay` | The hand-written procedure `geo.lineReference` takes the queries of one line. |
 | `simplifyRegionsSteps` | `output-not-json` | The result is a `Generator`. `geo.simplifyRegions` gives the same regions. |
+
+## Parse a value, and query a line
+
+A `geo.parse*` procedure takes `{ value }`. It gives `{ "tag": "ok", "value": ... }`, or `{ "tag": "err", "error": { name, code, path, message } }`.
+
+`geo.lineReference` takes `line`, `nearestTo` (points) and `pointsAt` (`{ alongMeters, offsetMeters }`). It gives `lengthMeters`, `nearest` and `points`. It uses the default plane of the library.
 
 ## Update the manifest
 

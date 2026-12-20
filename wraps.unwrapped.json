@@ -370,20 +370,20 @@
         "reason": "The hand-written procedure geo.geohash covers it. It also gives the cell of the hash."
       },
       "lineReference": {
-        "kind": "object-output",
-        "reason": "Its result holds a projection with the method toPlane."
+        "kind": "hand-written",
+        "reason": "The hand-written procedure geo.lineReference covers it. It takes the queries of one line."
       },
       "parseGeoJson": {
-        "kind": "error-value",
-        "reason": "Its result can hold a GeoError."
+        "kind": "hand-written",
+        "reason": "The hand-written procedure geo.parseGeoJson covers it. It gives a GeoError as a record."
       },
       "parseGeometry": {
-        "kind": "error-value",
-        "reason": "Its result can hold a GeoError."
+        "kind": "hand-written",
+        "reason": "The hand-written procedure geo.parseGeometry covers it. It gives a GeoError as a record."
       },
       "parseLatLon": {
-        "kind": "error-value",
-        "reason": "Its result can hold a GeoError."
+        "kind": "hand-written",
+        "reason": "The hand-written procedure geo.parseLatLon covers it. It gives a GeoError as a record."
       },
       "simplifyRegionsSteps": {
         "kind": "iterator-output",
