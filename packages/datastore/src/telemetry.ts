@@ -40,6 +40,9 @@ export const DATASTORE_CORE_ROWS = "procedures.datastore.core.rows";
 /** The event name of the log record of a failed call. */
 export const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
 
+/** The event name of the log record of a line of a change watcher of the MongoDB adapter. */
+export const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
+
 /** The event name of the log record of a refusal. */
 export const DATASTORE_REFUSAL_EVENT = "procedures.datastore.refusal";
 
@@ -140,7 +143,7 @@ const durationHistogram = (name: keyof typeof DURATIONS): Histogram =>
   instrument(name, (meter) => meter.createHistogram(name, { unit: "s", description: DURATIONS[name], advice: { explicitBucketBoundaries: [...DATASTORE_DURATION_BUCKETS] } }));
 
 /** This function gives the `error.type` of an error: its text code, else the name of its class, else `_OTHER`. */
-function errorTypeOf(error: unknown): string {
+export function errorTypeOf(error: unknown): string {
   const code = (error as { code?: unknown } | null | undefined)?.code;
   if (typeof code === "string" && code !== "") return code;
   return error instanceof Error && error.name !== "" ? error.name : "_OTHER";
