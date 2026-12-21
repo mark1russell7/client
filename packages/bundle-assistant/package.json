@@ -74,6 +74,7 @@
   },
   "dependencies": {
     "@procedures/client": "workspace:*",
+    "@procedures/compiler": "workspace:*",
     "@procedures/exif": "workspace:*",
     "@procedures/geo": "workspace:*",
     "@procedures/http": "workspace:*",

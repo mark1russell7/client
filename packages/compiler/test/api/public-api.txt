@@ -140,6 +140,7 @@ explainProgram: dist/explain.d.ts#explainProgram
 exportInputSchema: dist/exports/load.d.ts#exportInputSchema
 exportOutputSchema: dist/exports/load.d.ts#exportOutputSchema
 exportsModule: dist/exports/load.d.ts#exportsModule
+fieldsWithoutText: dist/exports/field-text.d.ts#fieldsWithoutText
 findDefinitions: dist/normalize.d.ts#findDefinitions
 foldProgram: dist/fold.d.ts#foldProgram
 hasErrors: dist/diagnostics.d.ts#hasErrors
@@ -151,6 +152,7 @@ mermaidText: dist/mermaid.d.ts#mermaidText
 nameDiagnostics: dist/names.d.ts#nameDiagnostics
 normalize: dist/normalize.d.ts#normalize
 printIR: dist/print.d.ts#printIR
+proceduresWithoutText: dist/exports/field-text.d.ts#proceduresWithoutText
 programCheckInterceptor: dist/interceptor.d.ts#programCheckInterceptor
 programModule: dist/module.d.ts#programModule
 registerCompilerProcedures: dist/module.d.ts#registerCompilerProcedures
@@ -593,6 +595,12 @@ export interface ProgramExplanation {
 
 ### dist/explain.d.ts#explainProgram
 export declare function explainProgram(program: unknown, options: CheckOptions): ProgramExplanation;
+
+### dist/exports/field-text.d.ts#fieldsWithoutText
+export declare function fieldsWithoutText(manifest: ExportsManifest, procedure: ExportProcedure): string[];
+
+### dist/exports/field-text.d.ts#proceduresWithoutText
+export declare function proceduresWithoutText(manifest: ExportsManifest): string[];
 
 ### dist/exports/generate.d.ts#ExportsFunctionOverlay
 export interface ExportsFunctionOverlay {

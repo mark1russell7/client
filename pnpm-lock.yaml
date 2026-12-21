@@ -491,6 +491,9 @@ importers:
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@procedures/exif':
         specifier: workspace:*
         version: link:../exif

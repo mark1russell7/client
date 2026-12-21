@@ -21,11 +21,12 @@
  * `bundleMcpModules`. `register.ts` registers the same modules in the global registry.
  */
 
-import { definePackage, clientModule, pathToKey, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { definePackage, clientModule, type ProcedureModule, type PackageDefinition } from "@procedures/client";
 import libModule from "@procedures/lib/module";
 import dagModule from "@procedures/dag/module";
 import procedureModule from "@procedures/procedure/module";
 import compilerModule from "@procedures/compiler/module";
+import { proceduresWithoutText } from "@procedures/compiler";
 import jsonModule from "@procedures/json/module";
 import cueModule, { cueManifest } from "@procedures/cue/module";
 import dockerModule from "@procedures/docker/module";
@@ -134,9 +135,12 @@ export const mcpNamespaces: readonly string[] = [
  *   the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
  *   the schemas and the listing cost.
  * - `sink.addNote`, `sink.changeNote` and `sink.deleteNote` write the notes of the sink. The `sink` tools only read.
- * - The generated procedures of `@mark1russell7/cue` come from `cueManifest`. The five hand-written
- *   procedures (`cue.init`, `add`, `remove`, `generate` and `validate`) are the cue tools. A new
- *   function of the home is not a tool.
+ * - The generated procedures of `@mark1russell7/cue` (`cueManifest`) with a field that has no
+ *   description (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of
+ *   each field to the model, and the home gives these descriptions in its doc comments. The home
+ *   does not give them yet, so the five hand-written procedures (`cue.init`, `add`, `remove`,
+ *   `generate` and `validate`) are the cue tools. When the home gives the text of each field of a
+ *   procedure, the procedure becomes a tool, and the pins of impl-mcp-dev take it.
  */
 export const mcpExclude: readonly string[] = [
   "docker.prune",
@@ -172,9 +176,7 @@ export const mcpExclude: readonly string[] = [
   "sink.addNote",
   "sink.changeNote",
   "sink.deleteNote",
-  // A shortcut until the tool descriptions and sample inputs are generated from the catalog.
-  // Then this line goes, and the snapshots of impl-mcp-dev pin the new tools.
-  ...cueManifest.procedures.map((procedure) => pathToKey(procedure.path)),
+  ...proceduresWithoutText(cueManifest),
 ];
 
 /**

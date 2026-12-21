@@ -6,10 +6,26 @@
 
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { PROCEDURE_REGISTRY } from "@procedures/client";
+import { PROCEDURE_REGISTRY, jsonSchemaOf, surfaceRule, type AnyProcedure } from "@procedures/client";
+import { proceduresWithoutText } from "@procedures/compiler";
+import { cueManifest } from "@procedures/cue/module";
+import { dagManifest } from "@procedures/dag/module";
+import { sqliteManifest } from "@procedures/sqlite/module";
 import { createWorkflowProcedures } from "@procedures/workflow";
 import { mcpNamespaces, mcpExclude } from "./index.js";
 import "./register.js";
+
+/** The fields of the input, and of an object output, of a registered procedure with no description, as the MCP server lists them. */
+function fieldsWithoutDescription(procedure: AnyProcedure): string[] {
+  const missing = (schema: Record<string, unknown> | undefined, side: string): string[] => {
+    if (schema === undefined || schema["type"] !== "object") return [];
+    const properties = (schema["properties"] ?? {}) as Record<string, { description?: string }>;
+    return Object.entries(properties)
+      .filter(([, property]) => !property.description)
+      .map(([name]) => `${side}.${name}`);
+  };
+  return [...missing(jsonSchemaOf(procedure.input), "input"), ...missing(jsonSchemaOf(procedure.output, { io: "output" }), "output")];
+}
 
 describe("bundle-mcp", () => {
   it("registers the procedures of the bundle from its register entry", () => {
@@ -92,17 +108,35 @@ describe("bundle-mcp", () => {
     expect(mcpExclude.filter((key) => key.startsWith("db."))).toEqual([]);
   });
 
-  it("exposes the five hand-written cue procedures, not the generated ones", () => {
+  it("exposes the five hand-written cue procedures, and a generated one only with text for each field", () => {
     expect(mcpNamespaces).toContain("cue");
     for (const key of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate"]) {
       expect(PROCEDURE_REGISTRY.get(key.split("."))?.handler, key).toBeDefined();
       expect(mcpExclude, key).not.toContain(key);
     }
-    const generated = PROCEDURE_REGISTRY.getAll()
-      .map((procedure) => procedure.path.join("."))
-      .filter((key) => key.startsWith("cue.") && !["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate"].includes(key));
+    const generated = cueManifest.procedures.map((procedure) => procedure.path.join("."));
     expect(generated).toEqual(expect.arrayContaining(["cue.cueFiles", "cue.gitignoreText", "cue.readFeatures"]));
-    for (const key of generated) expect(mcpExclude, key).toContain(key);
+    const withoutText = new Set(proceduresWithoutText(cueManifest));
+    for (const key of generated) {
+      expect(PROCEDURE_REGISTRY.get(key.split("."))?.handler, key).toBeDefined();
+      expect(mcpExclude.includes(key), key).toBe(withoutText.has(key));
+    }
+  });
+
+  // The gate: a generated procedure is a tool only when the model can read the text of each field.
+  // It reads the schemas of the registered procedures, so it does not trust the rule of the bundle.
+  it("refuses a generated procedure in the tools when a field of its input or of its object output has no description", () => {
+    const exposed = surfaceRule({ namespaces: mcpNamespaces, exclude: mcpExclude });
+    const undescribed: string[] = [];
+    for (const manifest of [cueManifest, sqliteManifest, dagManifest]) {
+      for (const { path } of manifest.procedures) {
+        if (!exposed([...path])) continue;
+        const procedure = PROCEDURE_REGISTRY.get([...path]);
+        expect(procedure?.handler, path.join(".")).toBeDefined();
+        undescribed.push(...fieldsWithoutDescription(procedure!).map((field) => `${path.join(".")} ${field}`));
+      }
+    }
+    expect(undescribed).toEqual([]);
   });
 
   it("exposes the handles and the generated sqlite procedures, not the two that destroy data", () => {
