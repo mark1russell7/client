@@ -1,8 +1,8 @@
 // The git tags and the GitHub Releases of the current versions of the public packages.
 //
-// The release workflow makes them in its job "github-release", from the plan that
-// scripts/publish-ci.ts writes. When a release made none, for example 0.3.0 on 2026-10-16, or
-// when GitHub refused a tag to the workflow token (HTTP 403), this script makes the missing ones.
+// The release workflow makes them in its job "github-release", from the plan that the template
+// build writes (scripts/release/tags.ts of mark1russell7/template). When a release made none,
+// for example 0.3.0 on 2026-10-16, or when GitHub refused a tag to the workflow token (HTTP 403), this script makes the missing ones.
 // Each tag is <name>@<version> at the commit of the versions, as the workflow makes it. Each
 // Release has the tag as its title and the section of the version in CHANGELOG.md as its text.
 // The script needs the gh CLI with a token that can write the contents of the repository.
