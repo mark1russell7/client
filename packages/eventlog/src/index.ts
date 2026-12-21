@@ -64,8 +64,20 @@ export {
   type RefusedCode,
   type SweepReport,
   type Topic,
-  sequenceText,
 } from "./log.js";
+export { sequenceText } from "./admission.js";
+export { SUPERSEDED, type ArchiveBatch } from "./log.js";
+export { archiveStep, type ArchiveSource, type ArchiveStore, type ArchivedBatch } from "./archive.js";
+export {
+  MEMORY_SUPPORT,
+  REPLICATED_SUPPORT,
+  SQLITE_SUPPORT,
+  backendProblems,
+  type Awaitable,
+  type BackendDeadLetters,
+  type BackendSupport,
+  type EventBackend,
+} from "./backend.js";
 export {
   DEFAULT_LANE,
   OPTIONS_SPACE,
@@ -121,7 +133,7 @@ export { DEFAULT_TRIES, consumeStep, type ConsumeOptions, type ConsumeReport } f
 export { MAX_DEAD_LETTERS, type DeadLetter, type DeadLetterInput, type DeadLetterKind, type DeadLetters } from "./dead-letters.js";
 export { openProcessed, type Processed, type ProcessedOptions } from "./processed.js";
 export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
-export { DEFAULT_SWEEP_LIMIT, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
+export { DEFAULT_SWEEP_LIMIT, archiveLoop, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
 export {
   DOORBELL_RINGS,
   EVENTLOG_ATTRIBUTES,

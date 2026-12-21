@@ -1,10 +1,12 @@
 /**
- * The two loops of the log, on the loop core of `@mark1russell7/service`: the retention sweep and the send of an outbox.
+ * The loops of the log, on the loop core of `@mark1russell7/service`. They are the retention sweep, the send of an outbox and
+ * the move to the backup store.
  * The caller starts and stops each loop. This module has no browser and no Node import.
  */
 
 import { quantity, type Quantity } from "@mark1russell7/quantity";
 import { loop, pollSchedule, type Loop, type LoopOptions } from "@mark1russell7/service/loop";
+import { type ArchiveSource, type ArchiveStore, archiveStep } from "./archive.js";
 import { type Log } from "./log.js";
 import { type Outbox, type SendEvents } from "./outbox.js";
 
@@ -28,4 +30,10 @@ export function sweepLoop(log: Log, options: LogLoopOptions & { readonly limit?:
 export function outboxLoop(outbox: Outbox, send: SendEvents, options: LogLoopOptions = {}): Loop {
   const { name = "eventlog.outbox", interval = quantity(5, "s"), timeout = quantity(30, "s"), ...rest } = options;
   return loop(pollSchedule({ interval, jitter: 0.1, timeout }), async () => ((await outbox.flush(send)).more ? "more" : undefined), { ...rest, name });
+}
+
+/** This function makes the loop that moves old events to a backup store. It starts each day, in batches while events are old. */
+export function archiveLoop(log: ArchiveSource, store: ArchiveStore, options: LogLoopOptions = {}): Loop {
+  const { name = "eventlog.archive", interval = quantity(24, "h"), timeout = quantity(5, "min"), ...rest } = options;
+  return loop(pollSchedule({ interval, jitter: 0.1, timeout }), async () => ((await archiveStep(log, store)).length > 0 ? "more" : undefined), { ...rest, name });
 }

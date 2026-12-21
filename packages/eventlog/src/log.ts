@@ -8,6 +8,8 @@
  * - The log sets `recordedtime`, `authtype` and `authid`. A read sets `sequence` from the position.
  * - A sweep removes old events by the retention rule of their types, and a redaction removes the body of one event. Both use
  *   the functions of `@mark1russell7/sqlite`, so the head does not go down and no position comes two times.
+ * - The switches of a type (refer to `options.ts`) set the durability of its append and its retention. The switches of the
+ *   delivery operate in the consumer (refer to `subscription.ts`).
  * - A refused event and a conflict leave a dead letter of the producer, with no body.
  * - The caller gives the clock, the catalog and the access rule. The log reads no clock and evaluates no scope rule.
  *
@@ -16,14 +18,13 @@
 
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord, type DecodeError } from "@mark1russell7/optional/read";
-import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
-import { eventLog, migrate, readTransaction, transaction, type EventLog, type LogRecord, type Nested, type PruneRecord, type Redaction, type SqlConnection, type SqlStatement } from "@mark1russell7/sqlite/portable";
+import { eventLog, migrate, readTransaction, transaction, type EventLog, type Nested, type PruneRecord, type Redaction, type SqlConnection, type SqlStatement } from "@mark1russell7/sqlite/portable";
+import { ACTOR_ID, admissionOf, deadLetterOf, hasType, overBudget, prunedRange, sequenceText, startAppend, type StoredEvent } from "./admission.js";
 import { type EventTypeEntry } from "./catalog.js";
 import { CURSOR_UNKNOWN, cursorPosition, encodeCursor } from "./cursor.js";
 import { openDeadLetters, DEAD_LETTER_STEP, type DeadLetters } from "./dead-letters.js";
-import { decodeEvent, eventDecoder, MAX_TIME_AHEAD_MS, type EventEnvelope } from "./envelope.js";
-import { checkEventOfType, encodeEvent, eventHash } from "./identity.js";
-import { problem } from "./read.js";
+import { decodeEvent, MAX_TIME_AHEAD_MS, type EventEnvelope } from "./envelope.js";
+import { settingsOf, type EventSettings } from "./options.js";
 import { observeOperation } from "./telemetry.js";
 
 /** The highest count of events of one append. */
@@ -43,12 +44,6 @@ export const LOG_FIELDS: readonly (keyof EventEnvelope)[] = ["sequence", "record
 
 /** The pattern of the name of a table of the log. */
 const TABLE_NAME: RegExp = /^[a-z][a-z0-9_]{0,39}$/u;
-
-/** The pattern of the id of a consumer and of a producer. */
-const ACTOR_ID: RegExp = /^[a-z0-9][a-z0-9._:/-]{0,127}$/u;
-
-/** The UTF-8 encoder of the platform. */
-const Utf8Encoder = (globalThis as unknown as { readonly TextEncoder: new () => { encode(text: string): Uint8Array } }).TextEncoder;
 
 /** The reason of a refused event. */
 export type RefusedCode =
@@ -137,6 +132,15 @@ export interface PrunedRange {
 export interface SweepReport {
   readonly records: readonly PruneRecord[];
   readonly more: boolean;
+  /** The count of events that a newer event replaced, by the retention `count` or `latest`. It is absent when there is none. */
+  readonly superseded?: number | undefined;
+}
+
+/** The old events of one type that can move to the backup store. No other event of the type has a time at or before `through`. */
+export interface ArchiveBatch {
+  readonly type: string;
+  readonly through: string;
+  readonly events: readonly EventEnvelope[];
 }
 
 /** The position of one consumer: its cursor, its position, the count of events after it and the time of its last ack. */
@@ -166,6 +170,11 @@ export interface LogOptions {
   readonly nested?: Nested | undefined;
   /** This function is the ring of a doorbell. The log starts it after an append that added an event. */
   readonly onAppend?: (() => void) | undefined;
+  /**
+   * True when a second host gets each event before the answer. Only `openReplicatedLog` sets it. A log with no replica
+   * refuses a catalog with the durability `replica`, because it cannot hold that promise.
+   */
+  readonly replicated?: boolean | undefined;
 }
 
 /** An open log. */
@@ -193,6 +202,13 @@ export interface Log {
    * `limit` is the highest count of events of one type in one call, so a call holds the write lock for a short time.
    */
   sweep(options?: { readonly limit?: number | undefined }): SweepReport;
+  /**
+   * This function gives the old events of each type with the retention `archive`. The sweep does not remove them. Put the
+   * events into the backup store, and then give each batch to `dropArchived`. `archiveStep` does both.
+   */
+  archivable(options?: { readonly limit?: number | undefined }): readonly ArchiveBatch[];
+  /** This function removes the events of a batch from the log, and gives the record of the prune. */
+  dropArchived(batch: ArchiveBatch): PruneRecord;
   /** This function gives the record of each prune, in order. */
   prunes(): readonly PruneRecord[];
   /**
@@ -202,16 +218,8 @@ export interface Log {
   redact(id: string, reason: string): Redaction | undefined;
 }
 
-/** One stored row: the event, its hash, the producer and the count of its bytes. */
-interface StoredEvent extends LogRecord {
-  readonly hash: string;
-  readonly producer: string;
-  readonly bytes: number;
-  readonly event: EventEnvelope;
-}
-
 /** This function reads a stored row. It throws on a row that is not a stored event, so the log reports the bad position. */
-function parseStored(value: unknown): StoredEvent {
+export function parseStored(value: unknown): StoredEvent {
   if (!isRecord(value)) throw new TypeError("a stored event is a record");
   const { id, at, type, hash, producer, bytes } = value;
   const event = decodeEvent(value["event"]);
@@ -221,30 +229,6 @@ function parseStored(value: unknown): StoredEvent {
   }
   if (id !== event.value.id || type !== event.value.type || at !== event.value.recordedtime) throw new TypeError("a stored event does not agree with its envelope");
   return { id, at, type, hash, producer, bytes, event: event.value };
-}
-
-/** This function gives the `sequence` text of a position: 16 decimal digits. */
-export function sequenceText(position: number): string {
-  return String(position).padStart(16, "0");
-}
-
-/** The checkers of the data of each type and version. */
-type Checkers = ReadonlyMap<string, ReadonlyMap<number, SchemaChecker>>;
-
-/** This function makes the checkers of the catalog. It throws on a schema that the checker does not support. */
-function catalogCheckers(catalog: readonly EventTypeEntry[]): Checkers {
-  const checkers = new Map<string, Map<number, SchemaChecker>>();
-  for (const entry of catalog) {
-    if (checkers.has(entry.type)) throw new Error(`The catalog has the type ${entry.type} two times.`);
-    const versions = new Map<number, SchemaChecker>();
-    for (const version of entry.versions) {
-      const checker = schemaChecker(version.schema);
-      if (checker.tag === "err") throw new Error(`The schema of version ${String(version.version)} of ${entry.type} is not valid: ${JSON.stringify(checker.error)}`);
-      versions.set(version.version, checker.value);
-    }
-    checkers.set(entry.type, versions);
-  }
-  return checkers;
 }
 
 /** The steps of the tables of the log, after the table of the events. The part of the schema versions is `eventlog:<table>`. */
@@ -261,20 +245,14 @@ function logSteps(table: string, newLogId: () => string): readonly ((db: SqlConn
   ];
 }
 
-/** This function tells if a topic has a type: its name, a prefix, for example `document.*`, or `*`. */
-function hasType(types: readonly string[], type: string): boolean {
-  return types.some((one) => one === "*" || one === type || (one.endsWith(".*") && type.startsWith(one.slice(0, -1))));
-}
+/** The reason of the stub of an event that a newer event replaced. */
+export const SUPERSEDED: string = "superseded";
 
-/** This function gives the refused result of an event in a range that a prune removed. */
-function prunedRange(event: EventEnvelope, lowWater: string): AppendResult {
-  return refused("PRUNED_RANGE", problem(["time"], `a time after the pruned range, which ends at ${lowWater}`, event.time), event.id);
-}
+/** The time that a stub of a replaced event stays, in ms. After it, a prune removes the stub. */
+const STUB_MS: number = 86_400_000;
 
-/** This function gives a refused result. */
-function refused(code: RefusedCode, bad: DecodeError, id?: string): AppendResult {
-  return id === undefined ? { kind: "refused", code, problem: bad } : { kind: "refused", id, code, problem: bad };
-}
+/** The count of the events of one batch of `archivable`. */
+const ARCHIVE_EVENTS: number = 500;
 
 /**
  * This function gives a statement that the connection prepares at its first use, not at the open. A connection with
@@ -298,13 +276,17 @@ export function openLog(options: LogOptions): Log {
   const { db, now } = options;
   const table = options.table ?? "events";
   if (!TABLE_NAME.test(table)) throw new Error(`The table name ${table} is not small letters, digits and "_", with a letter first.`);
-  const entries = new Map(options.catalog.map((entry) => [entry.type, entry] as const));
-  const checkers = catalogCheckers(options.catalog);
+  const admit = admissionOf(options.catalog);
+  const settings = new Map<string, EventSettings>(options.catalog.map((entry) => [entry.type, settingsOf(entry)] as const));
+  const replicatedType = [...settings].find(([, one]) => one.durability === "replica")?.[0];
+  if (replicatedType !== undefined && options.replicated !== true) throw new Error(`The type ${replicatedType} has the durability replica, and the log has no replica. Open it with openReplicatedLog.`);
   const dailyBytes = options.dailyBytes ?? (() => DEFAULT_DAILY_BYTES);
   const nested = options.nested ?? "refuse";
-  const store: EventLog<StoredEvent> = eventLog<StoredEvent>(db, { parse: parseStored, table, equal: (stored, event) => stored.hash === event.hash, nested });
+  const equal = (stored: StoredEvent, event: StoredEvent): boolean => stored.hash === event.hash;
+  const store: EventLog<StoredEvent> = eventLog<StoredEvent>(db, { parse: parseStored, table, equal, nested });
   migrate(db, logSteps(table, options.newLogId ?? (() => crypto.randomUUID())), { part: `eventlog:${table}`, name: `event log ${table}` });
   const id = (db.prepare(`SELECT value FROM ${table}_meta WHERE key = 'log'`).get() as { value: string }).value;
+  const syncLevel = (db.prepare("PRAGMA synchronous").get() as { synchronous: number }).synchronous;
 
   const deadLetters = openDeadLetters(db, { table, now, nested });
   const usageOf = preparedAtUse(db, `SELECT bytes FROM ${table}_usage WHERE producer = ? AND day = ?`);
@@ -329,53 +311,50 @@ export function openLog(options: LogOptions): Log {
   const prunesAfter = preparedAtUse(db, `SELECT types, through FROM ${table}_prunes WHERE count > 0 AND last > ? ORDER BY n`);
   const removable = preparedAtUse(db, `SELECT 1 AS one FROM ${table} WHERE type = ? AND at <= ? AND seq < ? LIMIT 1`);
 
-  /** This function examines one event before the write. It gives the stored row, or a refused result. */
-  const prepare = (input: unknown, appender: Appender, appendTime: number, recordedtime: string): StoredEvent | AppendResult => {
-    if (isRecord(input)) {
-      const field = LOG_FIELDS.find((name) => input[name] !== undefined);
-      if (field !== undefined) return refused("LOG_FIELD", problem([field], "no value: the log sets this field", input[field]), typeof input["id"] === "string" ? input["id"] : undefined);
+  // The rows of one type that a newer event replaced: the rows after the newest `keep` rows of each group.
+  const superseded = preparedAtUse(
+    db,
+    `SELECT id FROM (SELECT id, seq, row_number() OVER (PARTITION BY CASE WHEN ? = 1 THEN json_array(json_extract(body, '$.event.workspace'), coalesce(json_extract(body, '$.event.subject'), id)) ELSE '' END ORDER BY seq DESC) AS n ` +
+      `FROM ${table} WHERE type = ? AND redacted IS NULL) WHERE n > ? ORDER BY seq LIMIT ?`,
+  );
+  const oldestLive = preparedAtUse(db, `SELECT min(at) AS at FROM ${table} WHERE type = ? AND redacted IS NULL`);
+  const oldRows = preparedAtUse(db, `SELECT at FROM ${table} WHERE type = ? AND at <= ? AND seq < ? ORDER BY at LIMIT ?`);
+  const bodiesThrough = preparedAtUse(db, `SELECT seq, body FROM ${table} WHERE type = ? AND at <= ? AND seq < ? AND redacted IS NULL ORDER BY seq`);
+
+  /**
+   * This function does an append at the durability of its events. In WAL mode, `synchronous` FULL puts each commit on the
+   * disk, and NORMAL leaves the last commits to the system. A group with one synced event is synced. In a transaction of
+   * the caller, the commit of the caller sets the durability, and SQLite refuses a change of the level.
+   */
+  const atDurability = <T>(rows: readonly StoredEvent[], work: () => T): T => {
+    const synced = rows.some((row) => !["file", "memory"].includes(settings.get(row.type)!.durability));
+    const level = synced ? Math.max(syncLevel, 2) : Math.min(syncLevel, 1);
+    if (rows.length === 0 || level === syncLevel || db.isTransaction) return work();
+    db.exec(`PRAGMA synchronous = ${String(level)}`);
+    try {
+      return work();
+    } finally {
+      db.exec(`PRAGMA synchronous = ${String(syncLevel)}`);
     }
-    const decoded = eventDecoder({ appendTime })(input);
-    if (decoded.tag === "err") return refused("INVALID", decoded.error, isRecord(input) && typeof input["id"] === "string" ? input["id"] : undefined);
-    const event = decoded.value;
-    const entry = entries.get(event.type);
-    if (entry === undefined) return refused("TYPE_UNKNOWN", problem(["type"], "a type of the catalog", event.type), event.id);
-    const typed = checkEventOfType(event, entry, { producer: appender.producer });
-    if (typed.tag === "err") return refused("TYPE_MISMATCH", typed.error, event.id);
-    const checker = checkers.get(event.type)?.get(event.schemaversion);
-    if (checker !== undefined && event.data !== undefined) {
-      const data = checker(event.data);
-      if (data.tag === "err") {
-        // The checker gives one error or more. The last entry of the list is a general problem for a list with no error.
-        const first = [...data.error.map((one) => ({ ...one, path: ["data", ...one.path] })), problem(["data"], "data of the schema", event.data)][0]!;
-        return refused("DATA_SCHEMA", first, event.id);
-      }
-    }
-    if (appender.canWrite !== undefined && !appender.canWrite(event.workspace)) return refused("WORKSPACE_DENIED", problem(["workspace"], "a workspace that the appender can write", event.workspace), event.id);
-    const stored: EventEnvelope = { ...event, authtype: appender.authtype, authid: appender.authid, recordedtime };
-    const bytes = new Utf8Encoder().encode(encodeEvent(stored)).length;
-    return { id: event.id, at: recordedtime, type: event.type, hash: eventHash(stored), producer: appender.producer, bytes, event: stored };
   };
 
   const append = (events: readonly unknown[], appender: Appender): readonly AppendResult[] => {
-    if (events.length > MAX_APPEND_EVENTS) throw new RangeError(`An append has at most ${String(MAX_APPEND_EVENTS)} events, not ${String(events.length)}.`);
-    if (!ACTOR_ID.test(appender.producer)) throw new RangeError(`The producer id ${appender.producer} is not valid.`);
-    const appendTime = now();
-    const recordedtime = new Date(appendTime).toISOString();
-    const day = recordedtime.slice(0, 10);
+    const admission = startAppend(events.length, appender, now());
+    const day = admission.recordedtime.slice(0, 10);
     const budget = dailyBytes(appender.producer);
-    const prepared = events.map((input) => prepare(input, appender, appendTime, recordedtime));
+    const prepared = events.map((input) => admit(input, admission));
     const rows = prepared.filter((one): one is StoredEvent => "event" in one);
-    const written = store.appendAll<AppendResult>(rows, (row) => {
+    const accept = (row: StoredEvent): AppendResult | undefined => {
       // The sqlite home compares the time of the record. A late copy of a removed event has a new time of the record, so
       // the log compares the time of the fact too. A removed event had a time at most `MAX_TIME_AHEAD_MS` after its record.
       const lowWater = store.lowWater(row.type);
       if (lowWater !== undefined && Date.parse(row.event.time) <= Date.parse(lowWater) + MAX_TIME_AHEAD_MS) return prunedRange(row.event, lowWater);
       const used = (usageOf().get(row.producer, day) as { bytes: number } | undefined)?.bytes ?? 0;
-      if (used + row.bytes > budget) return refused("BUDGET", problem([], `at most ${String(budget)} bytes of the producer in the day ${day}`, used + row.bytes), row.id);
+      if (used + row.bytes > budget) return overBudget(row, budget, day, used + row.bytes);
       addUsage().run(row.producer, day, row.bytes);
       return undefined;
-    });
+    };
+    const written = atDurability(rows, () => store.appendAll<AppendResult>(rows, accept));
     let next = 0;
     const results = prepared.map((one): AppendResult => {
       if (!("event" in one)) return one;
@@ -396,10 +375,8 @@ export function openLog(options: LogOptions): Log {
    */
   const keepDeadLetters = (producer: string, results: readonly AppendResult[]): void => {
     for (const result of results) {
-      if (result.kind === "conflict") deadLetters.add("producer", producer, { id: result.id, sequence: result.sequence, error: "CONFLICT: a different event has this id" });
-      else if (result.kind === "refused" && result.code !== "BUDGET") {
-        deadLetters.add("producer", producer, { id: result.id ?? "", error: `${result.code}: ${result.problem.path.join(".")}: ${result.problem.expected}` });
-      }
+      const letter = deadLetterOf(result);
+      if (letter !== undefined) deadLetters.add("producer", producer, letter);
     }
   };
 
@@ -437,22 +414,66 @@ export function openLog(options: LogOptions): Log {
     return [...latest].map(([type, through]) => ({ type, through }));
   };
 
+  /** This function removes the events of a type up to a time. It gives `undefined` when there is none. */
+  const pruneType = (type: string, through: string, time: number, limit: number | undefined): PruneRecord | undefined =>
+    // A prune keeps a record also when it removes nothing, so the function asks first.
+    removable().get(type, through, store.head()) === undefined ? undefined : store.prune({ through, types: [type], limit, at: new Date(time).toISOString() });
+
+  /**
+   * This function replaces the older events of a type with stubs, in one transaction, and gives their count. A stub keeps
+   * the id and the position. A prune in place of a stub raises the low-water time of the type. The log then refuses the
+   * new events of the next 5 minutes.
+   */
+  const supersede = (type: string, rule: { readonly mode: "latest" } | { readonly mode: "count"; readonly events: number }, time: number, limit: number): number => {
+    const rows = superseded().all(rule.mode === "latest" ? 1 : 0, type, rule.mode === "latest" ? 1 : rule.events, limit) as { id: string }[];
+    if (rows.length > 0) {
+      const stubs = eventLog<StoredEvent>(db, { parse: parseStored, table, equal, nested: "savepoint" });
+      transaction(db, () => rows.forEach((row) => stubs.redact(row.id, { reason: SUPERSEDED, at: new Date(time).toISOString() })), { nested });
+    }
+    return rows.length;
+  };
+
   const sweep = (request: { readonly limit?: number | undefined } = {}): SweepReport =>
     observeOperation("sweep", () => {
       const time = now();
       const records: PruneRecord[] = [];
       let more = false;
-      for (const entry of entries.values()) {
-        if (entry.retention === "keep") continue;
-        const through = new Date(time - entry.retention.maxAgeDays * 86_400_000).toISOString();
-        // A prune keeps a record also when it removes nothing, so the sweep asks first.
-        if (removable().get(entry.type, through, store.head()) === undefined) continue;
-        const record = store.prune({ through, types: [entry.type], limit: request.limit, at: new Date(time).toISOString() });
-        more ||= request.limit !== undefined && record.count === request.limit;
+      let replaced = 0;
+      for (const [type, { retention }] of settings) {
+        let through: number | undefined;
+        if (retention.mode === "age") through = time - retention.days * 86_400_000;
+        else if (retention.mode === "count" || retention.mode === "latest") {
+          const count = supersede(type, retention, time, request.limit ?? -1);
+          replaced += count;
+          more ||= count === request.limit;
+          // Each row before the oldest event with a body is a stub.
+          const oldest = (oldestLive().get(type) as { at: string | null }).at;
+          if (oldest !== null) through = Math.min(Date.parse(oldest) - 1, time - STUB_MS);
+        }
+        const record = through === undefined ? undefined : pruneType(type, new Date(through).toISOString(), time, request.limit);
+        if (record === undefined) continue;
+        more ||= record.count === request.limit;
         records.push(record);
       }
-      return { records, more };
+      return { records, more, ...(replaced === 0 ? {} : { superseded: replaced }) };
     });
+
+  const archivable = (request: { readonly limit?: number | undefined } = {}): readonly ArchiveBatch[] =>
+    readTransaction(db, () => {
+      const head = store.head();
+      return [...settings].flatMap(([type, { retention }]): ArchiveBatch[] => {
+        if (retention.mode !== "archive") return [];
+        const cutoff = new Date(now() - retention.days * 86_400_000).toISOString();
+        // The batch ends at a time, not at a count, so a drop up to that time removes only the events of the batch.
+        const through = (oldRows().all(type, cutoff, head, request.limit ?? ARCHIVE_EVENTS) as { at: string }[]).at(-1)?.at;
+        if (through === undefined) return [];
+        const rows = bodiesThrough().all(type, through, head) as { seq: number; body: string }[];
+        return [{ type, through, events: rows.map((row) => ({ ...parseStored(JSON.parse(row.body)).event, sequence: sequenceText(row.seq) })) }];
+      });
+    }, { nested });
+
+  const dropArchived = (batch: ArchiveBatch): PruneRecord =>
+    observeOperation("dropArchived", () => store.prune({ through: batch.through, types: [batch.type], at: new Date(now()).toISOString() }));
 
   const redact = (eventId: string, reason: string): Redaction | undefined =>
     observeOperation("redact", () => {
@@ -508,6 +529,8 @@ export function openLog(options: LogOptions): Log {
     },
     deadLetters,
     sweep,
+    archivable,
+    dropArchived,
     prunes: () => store.prunes(),
     redact,
   };
