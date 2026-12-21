@@ -1,25 +1,9 @@
 {
   "homes": {
     "@mark1russell7/files/archive": {
-      "crc32": {
-        "kind": "bytes",
-        "reason": "The input is bytes."
-      },
-      "listZipEntries": {
-        "kind": "bytes",
-        "reason": "The input is the bytes of a ZIP archive. archive.list of @procedures/archive lists a ZIP file on disk."
-      },
-      "readZipEntries": {
-        "kind": "bytes",
-        "reason": "The input and each entry of the result hold bytes. archive.extract of @procedures/archive extracts a ZIP file on disk."
-      },
       "streamZipEntry": {
-        "kind": "bytes",
-        "reason": "The input is the bytes of a ZIP archive, and the result streams the bytes of one entry."
-      },
-      "writeZipEntries": {
-        "kind": "bytes",
-        "reason": "The input and the result hold bytes. archive.create of @procedures/archive makes a ZIP file from files on disk."
+        "kind": "iterator-output",
+        "reason": "The result streams the bytes of one entry as an AsyncIterable of chunks. A procedure gives one result."
       }
     }
   }
