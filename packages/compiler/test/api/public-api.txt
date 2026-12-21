@@ -689,7 +689,7 @@ export interface ExportProcedure {
 }
 
 ### dist/exports/types.d.ts#ExportsCodec
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "date";
 
 ### dist/exports/types.d.ts#ExportsConstruct
 export interface ExportsConstruct {

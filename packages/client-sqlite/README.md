@@ -542,10 +542,12 @@ await handles.end(); // This closes the database.
 16 functions have no procedure. The manifest gives the reason for each function:
 
 - A parameter is a function, for example the migrations of `migrate` and the callback of `transaction`. A JSON input cannot give a function.
-- An input is not JSON, for example a `Date` of `quarantine` or a connection of a different engine (`sqlJsConnection`, `wasmConnection`).
+- An input is not JSON, for example a connection of a different engine (`sqlJsConnection`, `wasmConnection`).
 - The output is not JSON, for example the `Error` of `sqliteFault`.
 
 The procedures `sqlite.transaction` and `sqlite.migrate` above do the work of two of these functions.
+
+A `Date` has a JSON form: a text in ISO 8601, for example `"2026-12-21T10:00:00Z"`. So `sqlite.quarantine` takes its option `now` as such a text. A host with a root refuses this procedure, because the option `folder` can name a folder outside the root.
 
 ### Update the manifest
 

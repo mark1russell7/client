@@ -71,8 +71,13 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
  *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.
+ * - `date`: a `Date` is a string of the format `date-time` (ISO 8601, RFC 3339), for example
+ *   `"2026-12-21T10:00:00.000Z"`. An input has the offset `Z` or a numeric offset, and the loader makes a
+ *   `Date` of the instant. An output is always in UTC with milliseconds, as `toISOString()` gives it.
+ *   A `Date` that is not valid, or that has a year outside 0000 to 9999, has no form: the check of an
+ *   output fails.
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "date";
 
 /**
  * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name

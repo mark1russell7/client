@@ -8,10 +8,6 @@
       "item": "callback-inputs",
       "reason": "The function needs a function as an input. A call of a procedure cannot give a function with arguments."
     },
-    "date": {
-      "item": "date-codec",
-      "reason": "The input holds a Date. The generator has no codec for a Date."
-    },
     "error-value": {
       "item": "error-value-codec",
       "reason": "The input or the result holds an Error or an instance of an error class. JSON loses its class."
@@ -108,10 +104,6 @@
       "concat": {
         "kind": "iterator-output",
         "reason": "It gives a Generator of the items of each iterable."
-      },
-      "dateCompare": {
-        "kind": "date",
-        "reason": "It compares two Date values."
       },
       "distinct": {
         "kind": "iterator-output",
@@ -614,8 +606,8 @@
         "reason": "It needs migrations, functions of the database."
       },
       "openCheckedEventLog": {
-        "kind": "date",
-        "reason": "Its option quarantine.now is a Date."
+        "kind": "object-output",
+        "reason": "It gives a log with the method close. It also needs parse, a function."
       },
       "openEventLog": {
         "kind": "object-output",
@@ -623,11 +615,7 @@
       },
       "openOrQuarantine": {
         "kind": "callback",
-        "reason": "It needs open, a function of the path. Its option now is also a Date."
-      },
-      "quarantine": {
-        "kind": "date",
-        "reason": "Its option now is a Date."
+        "reason": "It needs open, a function of the path. Its result holds the Error of each fault."
       },
       "readTransaction": {
         "item": "optional-function-options",
