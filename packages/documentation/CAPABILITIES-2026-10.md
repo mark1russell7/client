@@ -266,7 +266,7 @@ Refusal is the safe default. A procedure of another package that reaches files w
 | `docker.exec` | refused | | The container starts the program of the caller, and it can have host folders |
 | `docker.build` | refused | | The Dockerfile runs programs, and docker resolves the context and the Dockerfile itself |
 | `docker.compose.*` | refused | | A compose file can name host paths: bind mounts, `env_file`, `include` and `extends` |
-| `git.*` | confined | `cwd` (the default is the root). From `cwd`: the pathspecs `paths` of `git.status`, `git.add`, `git.commit`, `git.checkout`, `git.diff`, `git.stash.push`, `git.reset` and `git.restore`, the `path` of `git.blame`, `git.worktree.add` and `git.worktree.remove`, and the `dest` of `git.clone` | Git stays in the root. The section [Git under a root](#git-under-a-root) gives the rules. |
+| `git.*` | confined | `cwd` (the default is the root). From `cwd`: the pathspecs `paths` of `git.status`, `git.add`, `git.commit`, `git.checkout`, `git.diff`, `git.nameStatus`, `git.stash.push`, `git.reset` and `git.restore`, the `path` of `git.blame`, `git.worktree.add` and `git.worktree.remove`, and the `dest` of `git.clone` | Git stays in the root. The section [Git under a root](#git-under-a-root) gives the rules. |
 | `pnpm.*` | refused | | pnpm reads the workspace, the store and `.npmrc` outside the working folder. The scripts and `.pnpmfile.cjs` of a project start programs. |
 | `shell.run`, `shell.stream` | program | `cwd` (the default is the root) | Only the nested call of a confined procedure that names them, for example `docker.ps` |
 | `shell.exec`, `shell.which` | refused | | A command line in a shell, and the folders of `PATH` |
