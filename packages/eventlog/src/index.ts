@@ -90,4 +90,20 @@ export { MAX_DEAD_LETTERS, type DeadLetter, type DeadLetterInput, type DeadLette
 export { openProcessed, type Processed, type ProcessedOptions } from "./processed.js";
 export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
 export { DEFAULT_SWEEP_LIMIT, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
-export { EVENTLOG_ATTRIBUTES, EVENTLOG_SCOPE, FOLLOW_DURATION, FOLLOW_FAILURE_EVENT, FOLLOW_SPAN, OPERATION_ATTRIBUTE, OPERATION_DURATION, OPERATION_FAILURE_EVENT } from "./telemetry.js";
+export {
+  DOORBELL_RINGS,
+  EVENTLOG_ATTRIBUTES,
+  EVENTLOG_SCOPE,
+  FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE,
+  FOLLOW_CLIENT_CALLS,
+  FOLLOW_CLIENT_FAILURE_EVENT,
+  FOLLOW_CLIENT_RETRY_EVENT,
+  FOLLOW_CLIENT_SPAN,
+  FOLLOW_DURATION,
+  FOLLOW_FAILURE_EVENT,
+  FOLLOW_SPAN,
+  OPERATION_ATTRIBUTE,
+  OPERATION_DURATION,
+  OPERATION_FAILURE_EVENT,
+  type FollowClientOutcome,
+} from "./telemetry.js";
