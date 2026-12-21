@@ -32,8 +32,8 @@ describe("bundle-mcp", () => {
       expect(procedure?.metadata.effects?.writes, key).toEqual([]);
       expect(mcpExclude, key).not.toContain(key);
     }
-    // sink.profiles, sink.flame and sink.traceShapeRatchet are in the registry, but they are not tools
-    for (const name of ["profiles", "flame", "traceShapeRatchet"]) {
+    // These sink procedures are in the registry, but they are not tools. The note writes change the sink.
+    for (const name of ["profiles", "flame", "traceShapeRatchet", "chartEvents", "addNote", "changeNote", "deleteNote"]) {
       expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
       expect(mcpExclude).toContain(`sink.${name}`);
     }

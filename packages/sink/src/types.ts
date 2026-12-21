@@ -1,6 +1,6 @@
 /**
- * The types and the Zod schemas of the procedures of this package: the inputs of the seventeen queries, and the answers
- * of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
+ * The types and the Zod schemas of the procedures of this package. They give the inputs of the queries and of the note
+ * writes, and the answers of the sink. Each time in an answer is in milliseconds since the epoch, and each duration is in milliseconds.
  */
 
 import * as z from "zod";
@@ -911,3 +911,190 @@ export const SinkTraceShapeRatchetOutputSchema: z.ZodType<SinkTraceShapeRatchetO
     .describe("The ratchet of each measure of each service: the newest value, the level, the band, the limit and the state gain, hold, loss or too-few"),
   losses: z.array(shapeVerdict).describe("The verdicts that fail the gate: each measure with the state loss, and each service that stopped its traces (quiet)"),
 });
+
+/** The most patterns of event names in one read of `sink.chartEvents` */
+export const MAX_CHART_EVENT_NAMES = 32;
+
+/** The most tags of a note, and of the tag filter of `sink.chartEvents` */
+export const MAX_NOTE_TAGS = 16;
+
+/** The most characters of one tag */
+export const MAX_NOTE_TAG = 100;
+
+/** The most characters of the text of a note */
+export const MAX_NOTE_TEXT = 4000;
+
+/** The kind of a note of a person. The kind of an event record is its event name. */
+export const NOTE_KIND = "note";
+
+/** One event of a chart: an event record of the logs, or a note of a person */
+export interface ChartEventView {
+  /** The id of a note, or null for an event record. Only a note takes a change. */
+  readonly id: number | null;
+  /** The event name of an event record, or `note` */
+  readonly kind: string;
+  /** The time of the mark or the start of the region, in milliseconds since the epoch */
+  readonly timeMs: number;
+  /** The end of the region, or null for a mark */
+  readonly timeEndMs: number | null;
+  /** The body of the event record, or its event name. The text of a note. */
+  readonly text: string;
+  /** The kind first, then the other tags */
+  readonly tags: readonly string[];
+  /** The service of the event record, or null for a note */
+  readonly service: string | null;
+  /** The link of the event: an `http` or `https` URL, or null */
+  readonly url: string | null;
+  readonly traceId: string | null;
+  readonly spanId: string | null;
+  /** The person who wrote the note, or null */
+  readonly login: string | null;
+  /** The attributes of the event record. A note has none. */
+  readonly attributes: Attributes;
+  /** The time when the note was written. For an event record, it is its time. */
+  readonly createdMs: number;
+  /** The last change of a note. For an event record, it is its time. */
+  readonly updatedMs: number;
+}
+
+/** The count of the events of one kind in the window */
+export interface ChartEventKind {
+  readonly kind: string;
+  readonly count: number;
+}
+
+/** The output of `sink.chartEvents` */
+export interface SinkChartEventsOutput {
+  /** The events of the window, the newest first */
+  readonly annotations: readonly ChartEventView[];
+  /** The count of each kind in the window, also of the kinds past the limit, the largest count first */
+  readonly kinds: readonly ChartEventKind[];
+  /** True when the window has more events than `limit` */
+  readonly truncated: boolean;
+}
+
+/** The input of `sink.chartEvents`: a window, the event names, the notes and the tags */
+export interface SinkChartEventsInput extends SinkWindowInput {
+  /** The patterns of the event names: one name, or a prefix with a last `*`. The sink reads each name without it. */
+  readonly names?: readonly string[] | undefined;
+  /** False for no notes. The sink gives the notes without it. */
+  readonly notes?: boolean | undefined;
+  /** Only the events with each of these tags */
+  readonly tags?: readonly string[] | undefined;
+  /** True for the events with one of the tags or more */
+  readonly matchAny?: boolean | undefined;
+}
+
+/** The input of `sink.addNote`: a new note of a person */
+export interface SinkAddNoteInput {
+  readonly baseUrl?: string | undefined;
+  /** The time of the mark or the start of the region, in milliseconds since the epoch */
+  readonly timeMs: number;
+  /** The end of the region, in milliseconds since the epoch. With no end, the note is a mark. */
+  readonly timeEndMs?: number | null | undefined;
+  readonly text: string;
+  readonly tags?: readonly string[] | undefined;
+  readonly timeoutMs: number;
+}
+
+/** The input of `sink.changeNote`: the id of a note and the fields that change. A field that is not given stays. */
+export interface SinkChangeNoteInput {
+  readonly baseUrl?: string | undefined;
+  readonly id: number;
+  readonly timeMs?: number | undefined;
+  /** The new end of the region, or null for a mark */
+  readonly timeEndMs?: number | null | undefined;
+  readonly text?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly timeoutMs: number;
+}
+
+/** The input of `sink.deleteNote` */
+export interface SinkDeleteNoteInput {
+  readonly baseUrl?: string | undefined;
+  readonly id: number;
+  readonly timeoutMs: number;
+}
+
+/** The output of each note write: the id of the note */
+export interface SinkNoteOutput {
+  readonly id: number;
+}
+
+const chartTag = z
+  .string()
+  .min(1)
+  .max(MAX_NOTE_TAG)
+  .regex(/^[^,]*\S[^,]*$/, "A tag must have a character that is not a space, and no comma")
+  .describe(`A tag of 1 to ${MAX_NOTE_TAG} characters, with no comma`);
+
+const noteTags = z.array(chartTag).max(MAX_NOTE_TAGS).optional().describe(`The tags of the note, at most ${MAX_NOTE_TAGS}`);
+
+const noteTime = z.number().int().min(0);
+
+const noteText = z
+  .string()
+  .min(1)
+  .max(MAX_NOTE_TEXT)
+  .refine((text) => text.trim() !== "", "The text must not be only spaces")
+  .describe(`The text of the note, from 1 to ${MAX_NOTE_TEXT} characters`);
+
+const noteId = z.number().int().positive().describe("The id of the note: a whole number from 1. An event record has no id.");
+
+export const SinkChartEventsInputSchema: z.ZodType<SinkChartEventsInput, Given<SinkChartEventsInput>> = z.object({
+  ...windowShape,
+  names: z
+    .array(z.string().regex(NAME_PATTERN, "The name must be an event name, or a prefix with a last *").regex(/^[^,]+$/, "The name must have no comma"))
+    .max(MAX_CHART_EVENT_NAMES)
+    .optional()
+    .describe(`The patterns of the event names, at most ${MAX_CHART_EVENT_NAMES}: one name, or a prefix with a last *, for example deploy.* (default: each event name)`),
+  notes: z.boolean().optional().describe("False for no notes of persons (default: true)"),
+  tags: z.array(chartTag).max(MAX_NOTE_TAGS).optional().describe(`Only the events with each of these tags, at most ${MAX_NOTE_TAGS} (default: each event)`),
+  matchAny: z.boolean().optional().describe("True for the events with one of the tags or more (default: false, each tag)"),
+});
+
+export const SinkAddNoteInputSchema: z.ZodType<SinkAddNoteInput, Given<SinkAddNoteInput>> = z.object({
+  baseUrl,
+  timeMs: noteTime.describe("The time of the mark or the start of the region, in milliseconds since the epoch"),
+  timeEndMs: noteTime.nullable().optional().describe("The end of the region, in milliseconds since the epoch (default: no end, a mark)"),
+  text: noteText,
+  tags: noteTags,
+  timeoutMs,
+});
+
+export const SinkChangeNoteInputSchema: z.ZodType<SinkChangeNoteInput, Given<SinkChangeNoteInput>> = z.object({
+  baseUrl,
+  id: noteId,
+  timeMs: noteTime.optional().describe("The new time of the mark or the start of the region (default: no change)"),
+  timeEndMs: noteTime.nullable().optional().describe("The new end of the region, or null for a mark (default: no change)"),
+  text: noteText.optional(),
+  tags: noteTags,
+  timeoutMs,
+});
+
+export const SinkDeleteNoteInputSchema: z.ZodType<SinkDeleteNoteInput, Given<SinkDeleteNoteInput>> = z.object({ baseUrl, id: noteId, timeoutMs });
+
+export const ChartEventViewSchema: z.ZodType<ChartEventView> = z.object({
+  id: z.number().int().nullable(),
+  kind: z.string(),
+  timeMs: z.number(),
+  timeEndMs: z.number().nullable(),
+  text: z.string(),
+  tags: z.array(z.string()),
+  service: z.string().nullable(),
+  url: z.string().nullable(),
+  traceId: z.string().nullable(),
+  spanId: z.string().nullable(),
+  login: z.string().nullable(),
+  attributes,
+  createdMs: z.number(),
+  updatedMs: z.number(),
+});
+
+export const SinkChartEventsOutputSchema: z.ZodType<SinkChartEventsOutput> = z.object({
+  annotations: z.array(ChartEventViewSchema),
+  kinds: z.array(z.object({ kind: z.string(), count: z.number().int().min(0) })),
+  truncated: z.boolean(),
+});
+
+export const SinkNoteOutputSchema: z.ZodType<SinkNoteOutput> = z.object({ id: z.number().int().positive() });

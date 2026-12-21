@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/sink?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/sink)
 
-The HTTP queries of the OTLP sink `@mark1russell7/otel-sink` as procedures. The sink keeps spans, logs and metric points on one computer. It listens on `http://127.0.0.1:4328`. These procedures read it, and they change nothing.
+The HTTP queries of the OTLP sink `@mark1russell7/otel-sink` as procedures. The sink keeps spans, logs and metric points on one computer. It listens on `http://127.0.0.1:4328`. The query procedures read it, and they change nothing. Three note procedures write the notes of persons on the time charts.
 
 ## Install
 
@@ -14,7 +14,7 @@ A host registers the procedures with `createRegistry(sinkModule)`, or with `impo
 
 ## Procedures
 
-Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idempotent: true`.
+Each query procedure declares the effects `reads: ["network"]`, `writes: []` and `idempotent: true`.
 
 | Procedure | Route | What it gives |
 | --- | --- | --- |
@@ -36,6 +36,7 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.traceShapeRatchet` | `GET /api/trace-shape/ratchet` | The ratchet of each measure of the shape of the traces of each service, over the daily checks of the sink. It also gives the losses. |
 | `sink.profiles` | `GET /api/profiles` | The profiles that start in a window, the newest first. Each profile has its service, its type of values, its counts and the sum of its samples. |
 | `sink.flame` | `GET /api/flame` | The flame graph of the profiles of a window: their samples, merged by the path of functions from the root. |
+| `sink.chartEvents` | `GET /api/chart-events` | The events of the time charts of a window, the newest first: the event records of the logs and the notes of persons, with the count of each kind. |
 
 The window has four optional fields:
 
@@ -75,6 +76,51 @@ The sink checks the shape of the traces each day, and keeps the readings of each
 A newer sink also gives `silentRuns`, `longestGap` and `quiet`. A quiet verdict is a service that stopped its traces. The losses are the verdicts with the state `loss`, and each quiet verdict. A sink older than otel-sink 0.4.16 has no checks, and its answer is a `404`.
 
 `sink.traceShapeRatchet` is not an MCP tool of `@procedures/bundle-mcp`.
+
+## The events of the charts and the notes
+
+A chart shows each event as a mark at its time, or as a region from its time to its end. An event is an event record of the logs (a deploy, a restart, a CI run or an alert) or a note of a person. The sink has these routes from otel-sink `0.4.21`.
+
+`sink.chartEvents` takes the window and these optional fields:
+
+- `names`: the patterns of the event names, at most 32. Each pattern is one name, or a prefix with a last `*`. The default is each event name.
+- `notes`: `false` for no notes. The default is `true`.
+- `tags`: only the events with each of these tags, at most 16.
+- `matchAny`: `true` for the events with one of the tags or more.
+
+The sink splits each list at a comma. Thus the procedure refuses a name or a tag with a comma. The answer has `annotations` (the events, the newest first), `kinds` (the count of each kind, also past the limit) and `truncated`. Each event has its `kind`, `timeMs`, `timeEndMs`, `text`, `tags`, `service`, `url`, trace, and the `login` of the author of a note.
+
+The note procedures write the notes:
+
+| Procedure | Route | What it does | Effects |
+| --- | --- | --- | --- |
+| `sink.addNote` | `POST /api/annotations` | It adds a note with `timeMs`, an optional `timeEndMs`, a `text` and `tags`, and gives its `id`. | `writes: ["network"]`, `idempotent: false`, `destructive: false` |
+| `sink.changeNote` | `PATCH /api/annotations/{id}` | It changes the fields of the note that the input gives. The other fields and the author stay. | `writes: ["network"]`, `idempotent: true`, `destructive: true` |
+| `sink.deleteNote` | `DELETE /api/annotations/{id}` | It deletes the note. An event record has no id, so it cannot delete an event record. | `writes: ["network"]`, `idempotent: true`, `destructive: true` |
+
+The sink takes a note write only through its request hook for notes. The hook reads the headers of the request to find the person. The host gives these headers with the option `noteHeaders`. The procedure input cannot give a header. A sink with no hook refuses each write.
+
+The note writes use `writeFetch`. The default is `defaultSinkWriteFetch()`: `httpRequest` of `@procedures/http`, with the same hosts as the default `fetch`. The read `fetch` of `createHostFetch()` sends no `PATCH` and no `DELETE`.
+
+```ts
+import { createSinkModule } from "@procedures/sink/module";
+
+const registry = createRegistry(createSinkModule({ noteHeaders: () => ({ authorization: `Bearer ${token}` }) }));
+const { id } = await client.exec(["sink", "addNote"], { timeMs: Date.now(), text: "The cache was cold", tags: ["cache"] });
+```
+
+A refusal of a note write gives a `SinkNoteError` with one of these codes:
+
+- `SINK_NOTE_INVALID`: `400`. The sink found problems in the note, and `problems` has them.
+- `SINK_NOTE_REFUSED`: `403`. The request hook refused the write, or the sink has no hook.
+- `SINK_NOTE_NOT_FOUND`: `404` with a JSON message. The sink has no note with the id.
+- `SINK_NOTES_FULL`: `409`. The sink has its most notes.
+- `SINK_NOTE_FAILED`: another status. A status from `500` is `retryable`.
+- `SINK_TOO_OLD`: a `404` with no JSON message, or a `404` to an add. The error is a `SinkNoteTooOldError` with `needs` and `steps`.
+
+`sink.chartEvents` and the note procedures are not MCP tools of `@procedures/bundle-mcp`.
+
+## Common fields
 
 Each procedure also takes `baseUrl` (the default is `http://127.0.0.1:4328`) and `timeoutMs` (the default is 10000).
 
@@ -121,6 +167,14 @@ import { createSinkModule } from "@procedures/sink/module";
 const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allow: ["10.0.0.5:4328"], publicHosts: false }) }));
 ```
 
+## Telemetry
+
+Each request to the sink is one client span `{method} {url.template}`, for example `POST /api/annotations`. The span is a child of the span of the procedure. It has the attributes `http.request.method`, `url.template`, `server.address`, `server.port` and `http.response.status_code`. A status from `400` or a failed request sets `error.type` and the status `ERROR`.
+
+Each request also gives one value of the histogram `http.client.request.duration`, in seconds, with the same attributes. The span and the metric hold no value of the input and no query string.
+
+The request carries the trace context of the span. It also carries the context keys that `@mark1russell7/otel-ts` sends only to an internal service. Thus the spans of the sink join the trace of the caller.
+
 ## Errors
 
 - A sink that does not answer gives an error that names the base URL and the time limit.
@@ -146,8 +200,9 @@ The sink is older than version 0.4.12, the first version with the route GET /api
 `sinkErrorRecord(error)` gives the error record of `@mark1russell7/otel-ts/error`. A view, a copy, a report and a log line use this one record.
 
 - The record has the trace and the context keys of the active context, or of the option `from`.
-- Its procedure is `sink.<route>` when the error has a route.
+- Its procedure is `sink.<route>` when the error has a route, and `sink.<write>` for a `SinkNoteError`.
 - Its attributes are the facts of `sinkErrorAttributes(error)`: `sink.route`, `url.path`, `http.response.status_code`, and `sink.version.needed` for `SINK_TOO_OLD`.
+- A `SinkNoteError` gives `sink.write`, `http.request.method`, `url.template`, `http.response.status_code` and `sink.error.code`.
 - Another face of a procedure sends only the code and the message of an error. Thus make the record in the process of the procedure, or give the facts in `attributes`.
 
 ```ts

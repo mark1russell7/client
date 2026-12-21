@@ -18,6 +18,7 @@ import {
 import type { SinkFetch } from "./call.js";
 import { createSinkModule, sinkModule, SINK_EFFECTS } from "./module.js";
 import { DEFAULT_SINK_URL } from "./types.js";
+import { CHART_ANSWER } from "../test/chart-events.js";
 
 /** The query routes of the sink, as `QUERY_ROUTES` of `@mark1russell7/otel-sink` names them */
 const SINK_QUERY_ROUTES = [
@@ -39,6 +40,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/trace-shape/ratchet",
   "GET /api/profiles",
   "GET /api/flame",
+  "GET /api/chart-events",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -221,6 +223,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   traceShapeRatchet: shapeRecord,
   profiles: [profileRow],
   flame: flameGraph,
+  chartEvents: CHART_ANSWER,
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
@@ -236,6 +239,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
   if (route === "flame") return { route, window, type: "cpu", unit: "nanoseconds" };
+  if (route === "chartEvents") return { route, window, names: ["deploy.*", "ci.run"], notes: false, tags: ["prod", "shop"], matchAny: true };
   return { route, window };
 }
 
@@ -367,6 +371,7 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("profiles", 200, JSON.stringify(BODIES.profiles))).toEqual({ profiles: [profileRow] });
     expect(readSinkAnswer("flame", 200, JSON.stringify(BODIES.flame))).toEqual(flameGraph);
     expect(readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(BODIES.traceShapeRatchet))).toEqual(shapeRecord);
+    expect(readSinkAnswer("chartEvents", 200, JSON.stringify(BODIES.chartEvents))).toEqual(CHART_ANSWER);
   });
 
   it("reads the record of the shape checks of an older sink and of a sink with no check, and refuses a bad verdict", () => {
@@ -499,10 +504,17 @@ describe("the procedures", () => {
     vi.unstubAllGlobals();
   });
 
-  it("declares the same read-only network effects for each procedure", () => {
-    expect(sinkModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(SINK_ROUTE_NAMES.map((route) => `sink.${route}`));
-    for (const procedure of sinkModule.procedures) expect(procedure.metadata.effects).toEqual(SINK_EFFECTS);
+  it("declares the same read-only network effects for each query procedure, and a network write for each note procedure", () => {
+    const names = sinkModule.procedures.map((procedure) => procedure.path.join("."));
+    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote"]);
+    for (const procedure of sinkModule.procedures.slice(0, SINK_ROUTE_NAMES.length)) expect(procedure.metadata.effects).toEqual(SINK_EFFECTS);
     expect(SINK_EFFECTS).toEqual({ reads: ["network"], writes: [], idempotent: true });
+    const effects = Object.fromEntries(sinkModule.procedures.slice(SINK_ROUTE_NAMES.length).map((procedure) => [procedure.path.join("."), procedure.metadata.effects]));
+    expect(effects).toEqual({
+      "sink.addNote": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
+      "sink.changeNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
+      "sink.deleteNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
+    });
   });
 
   it("sends the input of each procedure to the fetch of the host, and gives the answer", async () => {
@@ -528,6 +540,7 @@ describe("the procedures", () => {
     expect(await call(["sink", "profiles"], { service: "shop", limit: 5 })).toEqual({ profiles: [profileRow] });
     expect(await call(["sink", "flame"], { since: 0, until: 600_000, type: "cpu" })).toEqual(flameGraph);
     expect(await call(["sink", "traceShapeRatchet"], {})).toEqual(shapeRecord);
+    expect(await call(["sink", "chartEvents"], { since: 5, names: ["deploy.*", "ci.run"], tags: ["prod"], notes: false })).toEqual(CHART_ANSWER);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -549,6 +562,7 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/profiles?limit=5&service=shop",
       "http://127.0.0.1:4328/api/flame?since=0&until=600000&type=cpu",
       "http://127.0.0.1:4328/api/trace-shape/ratchet",
+      "http://127.0.0.1:4328/api/chart-events?since=5&name=deploy.*%2Cci.run&notes=false&tags=prod",
     ]);
   });
 
