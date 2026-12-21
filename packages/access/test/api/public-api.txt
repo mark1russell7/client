@@ -25,6 +25,7 @@ CHANGE_SPAN: dist/people-telemetry.d.ts#CHANGE_SPAN
 ChangeErrorCode: dist/people-telemetry.d.ts#ChangeErrorCode
 ChangeOutcome: dist/people-telemetry.d.ts#ChangeOutcome
 DEFAULT_RIGHTS: dist/access.d.ts#DEFAULT_RIGHTS
+PEOPLE_MODULE_NAME: dist/module.d.ts#PEOPLE_MODULE_NAME
 PeopleCaller: dist/people.d.ts#PeopleCaller
 PeopleChangeError: dist/people-telemetry.d.ts#PeopleChangeError
 PeopleChangeOutput: dist/people.d.ts#PeopleChangeOutput
@@ -40,6 +41,7 @@ SubjectOfOptions: dist/admit.d.ts#SubjectOfOptions
 accessAdmitItem: dist/admit.d.ts#accessAdmitItem
 accessWriteGuard: dist/admit.d.ts#accessWriteGuard
 asAccessList: dist/access.d.ts#asAccessList
+createPeopleModule: dist/module.d.ts#createPeopleModule
 observeChange: dist/people-telemetry.d.ts#observeChange
 peopleProcedures: dist/people.d.ts#peopleProcedures
 subjectOf: dist/admit.d.ts#subjectOf
@@ -251,6 +253,12 @@ export declare function accessWriteGuard(options: AccessWriteGuardOptions): Coll
 
 ### dist/admit.d.ts#subjectOf
 export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
+
+### dist/module.d.ts#PEOPLE_MODULE_NAME
+export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";
+
+### dist/module.d.ts#createPeopleModule
+export declare function createPeopleModule(options: PeopleProceduresOptions): ProcedureModule;
 
 ### dist/people-telemetry.d.ts#ACCESS_ATTRIBUTES
 export declare const ACCESS_ATTRIBUTES: {

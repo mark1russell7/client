@@ -2,14 +2,15 @@
 import { captureTelemetry, type OwnSdkTelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { createRegistry, defineModule, invokePath, outputValue } from "@procedures/client";
+import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ACCESS_ATTRIBUTES,
   CHANGE_COUNT,
   CHANGE_REFUSED_EVENT,
   CHANGE_SPAN,
-  peopleProcedures,
+  createPeopleModule,
+  PEOPLE_MODULE_NAME,
   PeopleChangeError,
   type PeopleCaller,
   type PeopleChangeOutput,
@@ -57,7 +58,7 @@ function caller(person: string | undefined, stepUp = true): PeopleCaller {
 
 function setup(who: PeopleCaller) {
   const { state, store } = memoryStore(MODEL);
-  const registry = createRegistry(defineModule("@procedures/access", peopleProcedures({ store, callerOf: () => who, now: () => NOW })));
+  const registry = createRegistry(createPeopleModule({ store, callerOf: () => who, now: () => NOW }));
   const call = async <T>(path: string, input: unknown): Promise<T> => outputValue((await invokePath(["access", "people", ...path.split(".")], input, { registry })) as never) as Promise<T>;
   return { state, call };
 }
@@ -79,6 +80,16 @@ function startSdk(): OwnSdkTelemetryCapture {
   });
   return capture;
 }
+
+describe("the module of the procedures", () => {
+  it("has the name of the module and each procedure access.people.*", () => {
+    const module = createPeopleModule({ store: memoryStore(MODEL).store, callerOf: () => caller("ada") });
+    expect(module.name).toBe(PEOPLE_MODULE_NAME);
+    expect(module.procedures.map((item) => item.path.join(".")).sort()).toEqual(
+      ["check", "explain", "grant.revoke", "grant.set", "list", "member.remove", "member.set"].map((name) => `access.people.${name}`),
+    );
+  });
+});
 
 describe("the procedures access.people.*", () => {
   it("sets a member, writes the model and the event in one commit, and gives the event", async () => {
@@ -185,7 +196,7 @@ describe("the telemetry of a change", () => {
   it("gives a failure of the store an error log record", async () => {
     const capture = startSdk();
     const store: PeopleStore = { read: () => ({ model: MODEL, version: "1" }), commit: () => Promise.reject(new RangeError("disk full")) };
-    const registry = createRegistry(defineModule("@procedures/access", peopleProcedures({ store, callerOf: () => caller("ada"), now: () => NOW })));
+    const registry = createRegistry(createPeopleModule({ store, callerOf: () => caller("ada"), now: () => NOW }));
     await expect(invokePath(["access", "people", "member", "set"], { workspace: "lab", person: "dot", role: "reader" }, { registry })).rejects.toThrow();
     const span = (await capture.spans()).find((item) => item.name === CHANGE_SPAN);
     expect(span?.attributes).toMatchObject({ [ACCESS_ATTRIBUTES.outcome]: "error", [ACCESS_ATTRIBUTES.errorType]: "RangeError" });

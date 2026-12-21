@@ -165,18 +165,21 @@ A change of a member or a grant is a typed record. `checkChange` decides it agai
 - The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
 
-`peopleProcedures` gives the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call.
+`createPeopleModule` gives the module of the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call. `peopleProcedures` gives the same procedures as a list.
 
 ```ts
-import { peopleProcedures } from "@procedures/access";
+import { createPeopleModule } from "@procedures/access";
+import { createRegistry } from "@procedures/client";
 
-const procedures = peopleProcedures({
-  store, // read() gives { model, version }. commit() writes the model and appends the event in one step.
-  callerOf: (context) => ({ person: personOfCall(context), stepUp: stepUpOfCall(context) }),
-});
+const registry = createRegistry(
+  createPeopleModule({
+    store, // read() gives { model, version }. commit() writes the model and appends the event in one step.
+    callerOf: (context) => ({ person: personOfCall(context), stepUp: stepUpOfCall(context) }),
+  }),
+);
 ```
 
-- `list`, `explain` and `check` read the model. `check` decides a change with no write, so a page can ask for the passkey first.
+- `list`, `explain` and `check` read the model. `explain` refuses a workspace that the caller does not read. `check` decides a change with no write, so a page can ask for the passkey first.
 - `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
 - Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span.
 - Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN.
