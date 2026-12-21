@@ -24,6 +24,12 @@
  * - The field `client.browser` of its package lists `.`, `./module` and `./register`.
  * - At least one program of `wraps.programs.json` calls one of its procedures.
  *
+ * The check also lists each runtime entry of each wrapped home (`homeEntries`). An entry of the
+ * `exports` map of a home that has a JavaScript file is a runtime entry. A runtime entry needs a wrap
+ * package, or a decision in `wraps.entries.json` with an item (or a kind of that file) and a reason.
+ * The check fails for an entry with neither, and for a stale decision: an entry that has a wrap
+ * package now or that the home does not export.
+ *
  * The programs of `wraps.programs.json` call only the procedures of the pure wraps, also across
  * libraries. The script starts each program two times, on the manifests of now. The two results
  * must be equal. `generate` records the result, and `check` fails when it changes.
@@ -50,6 +56,7 @@ import {
   countFell,
   entryFileOf,
   homeDirOf as homeDirOfWrap,
+  ITEM_ID,
   manifestSource as wrapsManifestSource,
   parseUnwrapped,
   prunedUnwrapped,
@@ -98,6 +105,7 @@ interface Manifest {
 const RATCHET = join(root, "wraps.coverage.json");
 const PROGRAMS = join(root, "wraps.programs.json");
 const UNWRAPPED = join(root, "wraps.unwrapped.json");
+const ENTRIES = join(root, "wraps.entries.json");
 /** The entries of a package that runs in a browser. */
 const BROWSER_ENTRIES = [".", "./module", "./register"];
 
@@ -210,6 +218,137 @@ export function manifestSource(manifest: Manifest): string {
   return wrapsManifestSource(manifest, GENERATE_COMMAND);
 }
 
+/** The decisions of `wraps.entries.json`: the same shape as `wraps.unwrapped.json`, with an entry of a home in place of a function. */
+export type EntryDecisions = UnwrappedList;
+
+/** The entries of one wrapped home: all its runtime entries, and the entries that have a wrap package. */
+export interface HomeEntries {
+  /** The npm name of the home. */
+  readonly home: string;
+  /** Each runtime entry of the `exports` map of the home. */
+  readonly runtime: readonly string[];
+  /** The entries that a wrap package covers. */
+  readonly wrapped: readonly string[];
+}
+
+const ENTRIES_FILE = "wraps.entries.json";
+
+/**
+ * This function gives the runtime entries of a package, from its manifest. A runtime entry has a
+ * JavaScript file. A pattern entry (`./dependencies/*`), a `.json` file and `./package.json` are not
+ * runtime entries. A package with no `exports` map has the entry `.` when it has a `main`.
+ */
+export function runtimeEntriesOf(manifest: Record<string, unknown>): string[] {
+  const exportsMap = manifest["exports"];
+  const keys =
+    exportsMap !== null && typeof exportsMap === "object" && Object.keys(exportsMap).some((key) => key.startsWith("."))
+      ? Object.keys(exportsMap as Record<string, unknown>).filter((key) => key.startsWith("."))
+      : ["."];
+  return keys
+    .filter((key) => !key.includes("*") && key !== "./package.json")
+    .filter((key) => {
+      const file = entryFileOf(manifest, key);
+      return file !== undefined && !file.endsWith(".json");
+    })
+    .sort();
+}
+
+/** The problems of the entry decisions against the entries of the wrapped homes. */
+export function entryProblems(list: EntryDecisions, homes: readonly HomeEntries[]): string[] {
+  const problems: string[] = [];
+  const usedKinds = new Set<string>();
+  for (const { home, runtime, wrapped } of homes) {
+    const decided = list.homes[home] ?? {};
+    for (const entry of runtime) {
+      if (wrapped.includes(entry) || decided[entry] !== undefined) continue;
+      problems.push(
+        `${ENTRIES_FILE}: ${home} exports the entry ${entry} with no wrap package and no decision. Add a wrap package for it, or add a decision with the item that wraps it or keeps it unwrapped`,
+      );
+    }
+    for (const [entry, decision] of Object.entries(decided)) {
+      const at = `${ENTRIES_FILE}: the decision ${home} ${entry}`;
+      if (wrapped.includes(entry)) {
+        problems.push(`${at} is stale: a wrap package covers the entry now. Remove the decision`);
+        continue;
+      }
+      if (!runtime.includes(entry)) {
+        problems.push(`${at} is stale: ${home} has no runtime entry ${entry}. Remove the decision`);
+        continue;
+      }
+      if (typeof decision.reason !== "string" || decision.reason.trim() === "") problems.push(`${at} has no reason`);
+      if (decision.item !== undefined && decision.kind !== undefined) problems.push(`${at} has an item and a kind. Give one of the two`);
+      else if (decision.kind !== undefined) {
+        usedKinds.add(decision.kind);
+        if (list.kinds[decision.kind] === undefined) problems.push(`${at} has the kind ${decision.kind}, which is not in kinds`);
+      } else if (decision.item === undefined) problems.push(`${at} has no item and no kind`);
+      else if (!ITEM_ID.test(decision.item)) problems.push(`${at} has the item ${JSON.stringify(decision.item)}, which is not an item id`);
+    }
+  }
+  const known = new Set(homes.map(({ home }) => home));
+  for (const home of Object.keys(list.homes)) {
+    if (!known.has(home)) problems.push(`${ENTRIES_FILE}: the home ${home} has no wrap package. Remove its decisions`);
+  }
+  for (const [kind, decision] of Object.entries(list.kinds)) {
+    if (!usedKinds.has(kind)) problems.push(`${ENTRIES_FILE}: no decision has the kind ${kind}. Remove the kind`);
+    if (typeof decision.reason !== "string" || decision.reason.trim() === "") problems.push(`${ENTRIES_FILE}: the kind ${kind} has no reason`);
+    if (typeof decision.item !== "string" || !ITEM_ID.test(decision.item)) {
+      problems.push(`${ENTRIES_FILE}: the kind ${kind} has the item ${JSON.stringify(decision.item)}, which is not an item id`);
+    }
+  }
+  return problems;
+}
+
+/** The decisions after `generate`: with no stale decision, no unknown home and no kind that nothing uses. */
+export function prunedEntries(list: EntryDecisions, homes: readonly HomeEntries[]): { list: EntryDecisions; removed: string[] } {
+  const removed: string[] = [];
+  const byHome = new Map(homes.map((home) => [home.home, home]));
+  const kept: Record<string, Record<string, UnwrappedList["homes"][string][string]>> = {};
+  for (const home of Object.keys(list.homes).sort()) {
+    const found = byHome.get(home);
+    if (found === undefined) {
+      removed.push(`${home} (the home has no wrap package)`);
+      continue;
+    }
+    const decisions: Record<string, UnwrappedList["homes"][string][string]> = {};
+    for (const entry of Object.keys(list.homes[home]!).sort()) {
+      if (found.runtime.includes(entry) && !found.wrapped.includes(entry)) decisions[entry] = list.homes[home]![entry]!;
+      else removed.push(`${home} ${entry}`);
+    }
+    if (Object.keys(decisions).length > 0) kept[home] = decisions;
+  }
+  const used = new Set(Object.values(kept).flatMap((decisions) => Object.values(decisions).map(({ kind }) => kind)));
+  const kinds: Record<string, UnwrappedList["kinds"][string]> = {};
+  for (const kind of Object.keys(list.kinds).sort()) {
+    if (used.has(kind)) kinds[kind] = list.kinds[kind]!;
+    else removed.push(`the kind ${kind}`);
+  }
+  return { list: { kinds, homes: kept }, removed };
+}
+
+/** One line for each wrapped home: the count of its runtime entries, and the entry of each state. */
+export function entriesReport(list: EntryDecisions, homes: readonly HomeEntries[]): string[] {
+  return homes.map(({ home, runtime, wrapped }) => {
+    const decided = runtime.filter((entry) => !wrapped.includes(entry) && list.homes[home]?.[entry] !== undefined);
+    const open = runtime.filter((entry) => !wrapped.includes(entry) && !decided.includes(entry));
+    const part = (label: string, entries: readonly string[]): string => (entries.length === 0 ? "" : `; ${label} ${entries.join(" ")}`);
+    return `${home}: ${runtime.length} runtime entries${part("wrapped", runtime.filter((entry) => wrapped.includes(entry)))}${part("decided", decided)}${part("OPEN", open)}`;
+  });
+}
+
+/** The entries of each wrapped home, from the `exports` map of the home and the wrap packages. */
+export function homeEntriesOf(wraps: readonly { readonly home: string; readonly entry: string; readonly homeManifest: Record<string, unknown> }[]): HomeEntries[] {
+  const byHome = new Map<string, { runtime: Set<string>; wrapped: Set<string> }>();
+  for (const { home, entry, homeManifest } of wraps) {
+    const found = byHome.get(home) ?? { runtime: new Set<string>(), wrapped: new Set<string>() };
+    for (const key of runtimeEntriesOf(homeManifest)) found.runtime.add(key);
+    found.wrapped.add(entry);
+    byHome.set(home, found);
+  }
+  return [...byHome.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([home, { runtime, wrapped }]) => ({ home, runtime: [...runtime].sort(), wrapped: [...wrapped].sort() }));
+}
+
 interface WrapPackage {
   readonly dir: string;
   readonly path: string;
@@ -250,6 +389,10 @@ function readRatchet(): Record<string, Coverage> {
 
 function readUnwrapped(): UnwrappedList {
   return parseUnwrapped(existsSync(UNWRAPPED) ? readFileSync(UNWRAPPED, "utf8") : undefined);
+}
+
+function readEntries(): EntryDecisions {
+  return parseUnwrapped(existsSync(ENTRIES) ? readFileSync(ENTRIES, "utf8") : undefined);
 }
 
 function readPrograms(): WrapProgram[] {
@@ -318,6 +461,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const packages = wrapPackages(only);
   const ratchet = readRatchet();
   const unwrapped = readUnwrapped();
+  const entries = readEntries();
   const problems: string[] = [];
   const pure: PureWrap[] = [];
   const homes: HomeExempt[] = [];
@@ -366,6 +510,23 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     console.log(`${programs.length} programs on ${pure.length} pure wraps`);
   }
+  const homeEntries =
+    only === undefined
+      ? homeEntriesOf(
+          packages.map((pkg) => ({
+            home: pkg.wrap.home,
+            entry: pkg.wrap.entry ?? ".",
+            homeManifest: JSON.parse(readFileSync(join(homeDirOf(pkg), "package.json"), "utf8")) as Record<string, unknown>,
+          })),
+        )
+      : [];
+  if (only === undefined && command === "generate") {
+    const prunedEntriesResult = prunedEntries(entries, homeEntries);
+    for (const entry of prunedEntriesResult.removed) console.log(`${ENTRIES_FILE}: removed the stale decision ${entry}`);
+    if (prunedEntriesResult.removed.length > 0) writeFileSync(ENTRIES, `${JSON.stringify(prunedEntriesResult.list, null, 2)}\n`);
+    problems.push(...entryProblems(prunedEntriesResult.list, homeEntries));
+  } else if (only === undefined) problems.push(...entryProblems(entries, homeEntries));
+  if (only === undefined) for (const line of entriesReport(entries, homeEntries)) console.log(line);
   if (command === "generate") {
     const pruned = prunedUnwrapped(unwrapped, homes, only === undefined);
     for (const entry of pruned.removed) console.log(`wraps.unwrapped.json: removed the stale entry ${entry}`);
@@ -378,7 +539,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   problems.push(...unwrappedProblems(unwrapped, homes, only === undefined, { command: GENERATE_COMMAND }));
   for (const problem of problems) console.error(problem);
-  if (problems.length === 0) console.log(`The ${packages.length} wraps are current, no count of procedures fell, and each function with no procedure names an item.`);
+  if (problems.length === 0) console.log(`The ${packages.length} wraps are current, no count of procedures fell, and each function with no procedure names an item. Each runtime entry of the wrapped homes has a wrap package or a decision.`);
   return problems.length === 0 ? 0 : 1;
 }
 
