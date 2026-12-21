@@ -7,6 +7,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import fc from "fast-check";
 import {
   Client,
   HANDLE_KEYWORD,
@@ -113,10 +114,11 @@ describe("generateExportsManifest", () => {
 
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
-      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
-      "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lengthOf",
-      "listOf", "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale",
-      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
+      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter",
+      "dateOf", "deal", "definite", "depth", "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "instantOf",
+      "keptLater", "keys", "kindOf", "known", "latestOf", "lengthOf", "listOf", "lookup", "maybeCounter", "maybeRoll", "millisecondsOf", "minus", "norm", "nothing",
+      "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale", "sideOf", "sizeOf", "sizes", "sortBy", "squares",
+      "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
     ]);
   });
 
@@ -454,8 +456,10 @@ describe("exportsModule", () => {
     expect(jsonValue([1, undefined, [undefined]])).toEqual([1, null, [null]]);
     expect(jsonValue({ a: 1, b: undefined, c: { d: undefined, e: [undefined] } })).toEqual({ a: 1, c: { e: [null] } });
     expect(jsonValue(undefined)).toBeNull();
-    const date = new Date(0);
-    expect(jsonValue(date)).toBe(date);
+    // A Date is its text in UTC, and a Date that is not valid is null, as in JSON.stringify
+    expect(jsonValue(new Date(0))).toBe("1970-01-01T00:00:00.000Z");
+    expect(jsonValue(new Date(Number.NaN))).toBeNull();
+    expect(jsonValue({ at: [new Date(1_000)] })).toEqual({ at: ["1970-01-01T00:00:01.000Z"] });
   });
 
   it("throws on a manifest of another format", () => {
@@ -674,6 +678,53 @@ describe("codecs", () => {
     for (const value of [7, "1.5", "007", "+7", ""]) await expect(client.exec(["fixture", "big"], { value }), String(value)).rejects.toThrow();
   });
 
+  it("gives a Date its ISO 8601 text, in an input and in an output", async () => {
+    const date = { type: "string", format: "date-time", [CODEC_KEYWORD]: "date" };
+    expect(inputOf("millisecondsOf")).toMatchObject({ properties: { at: date }, required: ["at"] });
+    expect(manifest.procedures.find((procedure) => procedure.name === "dateOf")!.output).toEqual(date);
+    // An input with the offset Z or a numeric offset gives the same instant
+    expect(await client.exec(["fixture", "millisecondsOf"], { at: "1970-01-01T00:00:01Z" })).toBe(1_000);
+    expect(await client.exec(["fixture", "millisecondsOf"], { at: "1970-01-01T01:00:01.500+01:00" })).toBe(1_500);
+    // An output is in UTC with milliseconds
+    expect(await client.exec(["fixture", "dateOf"], { milliseconds: 1_500 })).toBe("1970-01-01T00:00:01.500Z");
+    expect(await client.exec(["fixture", "dateOf"], { milliseconds: -1 })).toBe("1969-12-31T23:59:59.999Z");
+  });
+
+  it("refuses a text that is not a date and time, and a Date that has no text", async () => {
+    for (const at of ["", "yesterday", "1970-01-01", "1970-01-01T00:00:00", "1970-02-31T00:00:00Z", "1970-01-01T24:00:00Z", 0, null]) {
+      await expect(client.exec(["fixture", "millisecondsOf"], { at }), String(at)).rejects.toThrow();
+    }
+    // A Date past the year 9999 has no text: the check of the output fails
+    await expect(client.exec(["fixture", "dateOf"], { milliseconds: 253_402_300_800_000 })).rejects.toThrow();
+  });
+
+  it("decodes a Date in a list, in a union, and at an optional place", async () => {
+    expect(await client.exec(["fixture", "latestOf"], { dates: ["1970-01-01T00:00:02Z", "1970-01-01T00:00:05Z"], floor: "1970-01-01T00:00:09Z" })).toEqual({
+      latest: "1970-01-01T00:00:09.000Z",
+      count: 3,
+    });
+    expect(await client.exec(["fixture", "latestOf"], { dates: [], floor: null })).toEqual({ latest: null, count: 0 });
+    expect(await client.exec(["fixture", "latestOf"], { dates: ["1970-01-01T00:00:02+00:00"] })).toEqual({ latest: "1970-01-01T00:00:02.000Z", count: 1 });
+    // In a union, a number stays a number and a text becomes a Date
+    expect(await client.exec(["fixture", "instantOf"], { at: 7 })).toBe(7);
+    expect(await client.exec(["fixture", "instantOf"], { at: "1970-01-01T00:00:00.007Z" })).toBe(7);
+    await expect(client.exec(["fixture", "instantOf"], { at: "7" })).rejects.toThrow();
+  });
+
+  it("keeps the instant of each Date that has a text, through a call and back", async () => {
+    // The range of a Date with a text in UTC: the year 0000 to the year 9999
+    const range = { min: -62_167_219_200_000, max: 253_402_300_799_999 };
+    await fc.assert(
+      fc.asyncProperty(fc.integer(range), async (milliseconds) => {
+        const text = (await client.exec(["fixture", "dateOf"], { milliseconds })) as string;
+        expect(text).toBe(new Date(milliseconds).toISOString());
+        expect(await client.exec(["fixture", "millisecondsOf"], { at: text })).toBe(milliseconds);
+        expect(jsonValue(codecDecoder({ type: "string", format: "date-time", [CODEC_KEYWORD]: "date" }, {})!(text))).toBe(text);
+      }),
+      { numRuns: 200, seed: 20261221 },
+    );
+  });
+
   it("gives a bigint literal its decimal string", async () => {
     expect(await client.exec(["fixture", "exactly"], { value: "-7" })).toBe("-14");
     await expect(client.exec(["fixture", "exactly"], { value: "8" })).rejects.toThrow();
@@ -722,7 +773,7 @@ describe("codecs", () => {
     const dropped = (names: string) => `The procedure does not take the members of the type that are not JSON: ${names}.`;
     expect(await client.exec(["fixture", "timeOf"], { at: [1, 2] }).catch(() => "refused")).toBe("refused");
     // An optional union keeps its optional parameter: the input can have no value
-    expect(inputOf("timeOf")).toMatchObject({ properties: { at: { type: "number", description: dropped("Date") } } });
+    expect(inputOf("timeOf")).toMatchObject({ properties: { at: { type: "number", description: dropped("RegExp") } } });
     expect(inputOf("timeOf")["required"] ?? []).toEqual([]);
     expect(await client.exec(["fixture", "timeOf"], { at: 5 })).toBe(5);
     expect(await client.exec(["fixture", "timeOf"], {})).toBe(0);

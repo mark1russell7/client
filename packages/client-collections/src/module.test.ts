@@ -91,6 +91,22 @@ describe("@procedures/collections", () => {
     );
   });
 
+  it("compares two dates that come as ISO 8601 texts, as the home compares the Date values", async () => {
+    expect(await call("dateCompare", { a: "2026-12-21T10:00:00Z", b: "2026-12-21T11:00:00.000+01:00" })).toBe(0);
+    expect(await call("dateCompare", { a: "2026-12-21T10:00:00Z", b: "2026-12-21T10:00:00.001Z" })).toBe(home.dateCompare(new Date(1_797_847_200_000), new Date(1_797_847_200_001)));
+    await expect(call("dateCompare", { a: "2026-12-21", b: "2026-12-21T10:00:00Z" })).rejects.toThrow();
+    // The same instants, as the epoch milliseconds that Date takes
+    const instant = fc.integer({ min: -62_167_219_200_000, max: 253_402_300_799_999 });
+    await fc.assert(
+      fc.asyncProperty(instant, instant, async (x, y) => {
+        const forward = await call<number>("dateCompare", { a: new Date(x).toISOString(), b: new Date(y).toISOString() });
+        expect(forward).toBe(home.dateCompare(new Date(x), new Date(y)));
+        expect(Math.sign(forward)).toBe(-Math.sign(await call<number>("dateCompare", { a: new Date(y).toISOString(), b: new Date(x).toISOString() })));
+      }),
+      { seed: seedOf("collections: dates"), numRuns: RUNS },
+    );
+  });
+
   it("keeps a list and a collector as handles in the scope of the caller, and collect takes the collector handle", async () => {
     const handles = new HandleScope();
     const list = await call<unknown>("range", { start: 2, end: 9, step: 3 }, handles);
@@ -168,9 +184,10 @@ describe("the telemetry of a call", () => {
     // A call that takes a handle of a list for an iterable input has its span too
     const list = await traced("range", { start: 0, end: 3 });
     expect(await traced("toArray", { iterable: list })).toEqual([0, 1, 2]);
+    expect(await traced("dateCompare", { a: "2079-01-01T00:00:00Z", b: "2079-01-02T00:00:00Z" })).toBe(-1);
 
     const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/client" && span.kind === SpanKind.SERVER);
-    for (const name of ["hashString", "normalizeRanges", "range", "toArray"]) {
+    for (const name of ["hashString", "normalizeRanges", "range", "toArray", "dateCompare"]) {
       const named = spans.filter((span) => span.name === `collections.${name}`);
       expect(named).toHaveLength(1);
       expect(named[0]?.attributes["rpc.method"]).toBe(`collections.${name}`);
@@ -180,6 +197,8 @@ describe("the telemetry of a call", () => {
       const text = JSON.stringify({ name: span.name, attributes: span.attributes, events: span.events, status: span.status });
       expect(text).not.toContain(SECRET);
       expect(text).not.toContain("7919123");
+      // A date of the input is not in a span either
+      expect(text).not.toContain("2079-01-0");
     }
   });
 });

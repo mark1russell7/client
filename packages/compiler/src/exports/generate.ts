@@ -146,6 +146,7 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["Set", "set"],
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
+  ["Date", "date"],
   // Bytes (a Uint8Array) are a typed array too: a list of integers from 0 to 255
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
@@ -1046,11 +1047,14 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * In an output it is not JSON, because an iterable can have no end. A typed array of numbers is a
    * list of numbers. Its schema names its type, so the loader makes the same type from an input. So
    * a typed array has one schema in an input and in an output, also in a property of a definition.
+   * A `Date` is a string of the format `date-time`.
    */
   function codecSchema(name: string, type: TS.Type, output: boolean): ExportsJsonSchema | undefined {
     const codec = CODEC_TYPES.get(name);
     if (codec === undefined) return undefined;
     if (codec === "iterable" && output) throw new NotJson(name, false);
+    // A Date is its text: ISO 8601 with a time and an offset. The type has no type arguments.
+    if (codec === "date") return { type: "string", format: "date-time", [CODEC_KEYWORD]: codec };
     const typedArray = TYPED_ARRAYS.get(name);
     if (codec === "typed-array" && typedArray !== undefined) {
       // A copy of the items, so that no two nodes of a manifest are one object

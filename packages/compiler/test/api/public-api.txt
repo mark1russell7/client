@@ -700,7 +700,7 @@ export interface ExportProcedure {
 }
 
 ### dist/exports/types.d.ts#ExportsCodec
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date";
 
 ### dist/exports/types.d.ts#ExportsConstruct
 export interface ExportsConstruct {

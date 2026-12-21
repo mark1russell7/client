@@ -230,7 +230,7 @@ interface Coin {
   flip(): boolean;
 }
 
-export function die(seed: number, faces?: Map<number, number>, _clock?: Date): Die {
+export function die(seed: number, faces?: Map<number, number>, _clock?: RegExp): Die {
   let state = seed;
   return {
     seed,
@@ -331,8 +331,8 @@ export function definite(value: string): string {
   return value;
 }
 
-export function lock(at: Date): { open(): boolean } {
-  return { open: () => at.getTime() > 0 };
+export function lock(at: RegExp): { open(): boolean } {
+  return { open: () => at.test("open") };
 }
 
 export function opens(made: { open(): boolean }): boolean {
@@ -410,8 +410,27 @@ export function byteSum(record: { readonly parts: readonly Uint8Array[] }): numb
   return record.parts.reduce((sum, part) => part.reduce((total, value) => total + value, sum), 0);
 }
 
-export function timeOf(at?: number | Date): number {
-  return at instanceof Date ? at.getTime() : (at ?? 0);
+export function timeOf(at?: number | RegExp): number {
+  return at instanceof RegExp ? at.source.length : (at ?? 0);
+}
+
+export function millisecondsOf(at: Date): number {
+  if (!(at instanceof Date)) throw new TypeError("The loader gives a Date");
+  return at.getTime();
+}
+
+export function dateOf(milliseconds: number): Date {
+  return new Date(milliseconds);
+}
+
+export function latestOf(dates: readonly Date[], floor?: Date | null): { readonly latest: Date | null; readonly count: number } {
+  const all = floor ? [...dates, floor] : [...dates];
+  const latest = all.reduce<Date | null>((best, date) => (best === null || date.getTime() > best.getTime() ? date : best), null);
+  return { latest, count: all.length };
+}
+
+export function instantOf(at: Date | number): number {
+  return at instanceof Date ? at.getTime() : at;
 }
 
 export function packedSum(values: Int32Array): number {

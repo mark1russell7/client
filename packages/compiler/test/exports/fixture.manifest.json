@@ -881,6 +881,38 @@
       }
     },
     {
+      "name": "dateOf",
+      "path": [
+        "fixture",
+        "dateOf"
+      ],
+      "description": "The date of a count of milliseconds: a Date in the output is its text in UTC.",
+      "params": [
+        "milliseconds"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "milliseconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "milliseconds"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string",
+        "format": "date-time",
+        "x-procedures-codec": "date"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "deal",
       "path": [
         "fixture",
@@ -1443,6 +1475,45 @@
       }
     },
     {
+      "name": "instantOf",
+      "path": [
+        "fixture",
+        "instantOf"
+      ],
+      "description": "The time of a date or of milliseconds: a union of a Date and a number.",
+      "params": [
+        "at"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-procedures-codec": "date"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "keptLater",
       "path": [
         "fixture",
@@ -1633,6 +1704,75 @@
       },
       "output": {
         "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "latestOf",
+      "path": [
+        "fixture",
+        "latestOf"
+      ],
+      "description": "The latest of the dates, or null: a Date in a list, in a record and in a union.",
+      "params": [
+        "dates",
+        "floor"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time",
+              "x-procedures-codec": "date"
+            }
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-procedures-codec": "date"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dates"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-procedures-codec": "date"
+              }
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "latest",
+          "count"
+        ]
       },
       "effects": {
         "reads": [],
@@ -1884,6 +2024,38 @@
             }
           }
         },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "millisecondsOf",
+      "path": [
+        "fixture",
+        "millisecondsOf"
+      ],
+      "description": "The milliseconds of a date: a Date is its text in JSON.",
+      "params": [
+        "at"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "x-procedures-codec": "date"
+          }
+        },
+        "required": [
+          "at"
+        ],
         "additionalProperties": false
       },
       "output": {
@@ -3172,7 +3344,7 @@
         "fixture",
         "timeOf"
       ],
-      "description": "The time of a number of milliseconds or of a date: an optional union takes its JSON members.",
+      "description": "The time of a number of milliseconds or of a pattern: an optional union takes its JSON members.",
       "params": [
         "at"
       ],
@@ -3181,7 +3353,7 @@
         "properties": {
           "at": {
             "type": "number",
-            "description": "The procedure does not take the members of the type that are not JSON: Date."
+            "description": "The procedure does not take the members of the type that are not JSON: RegExp."
           }
         },
         "additionalProperties": false
@@ -3396,7 +3568,7 @@
     {
       "name": "die",
       "reason": "input-not-json",
-      "detail": "clock: Date"
+      "detail": "clock: RegExp"
     },
     {
       "name": "each",
@@ -3446,7 +3618,7 @@
     {
       "name": "lock",
       "reason": "input-not-json",
-      "detail": "at: Date"
+      "detail": "at: RegExp"
     },
     {
       "name": "measure",

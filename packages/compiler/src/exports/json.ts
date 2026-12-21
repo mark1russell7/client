@@ -6,15 +6,17 @@
  * is absent. This function copies only the arrays and objects that change.
  *
  * The values of the codecs (`./codecs.ts`) get their JSON form. A bigint becomes its decimal
- * string. A `Map` becomes a list of entries, a `Set` becomes a list of values, and a typed array
- * becomes a list of its numbers. A number that is not finite becomes the string `"Infinity"`,
- * `"-Infinity"` or `"NaN"`.
+ * string. A `Date` becomes its UTC text with milliseconds. A `Date` that is not valid becomes null,
+ * as `JSON.stringify` makes it, so the check of the output fails. A `Map` becomes a list of
+ * entries, a `Set` becomes a list of values, and a typed array becomes a list of its numbers. A
+ * number that is not finite becomes the string `"Infinity"`, `"-Infinity"` or `"NaN"`.
  */
 export function jsonValue(value: unknown): unknown {
   if (value === undefined) return null;
   // The codec `non-finite`: "Infinity", "-Infinity" or "NaN". JSON.stringify() gives null for each one
   if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
   if (typeof value === "bigint") return String(value);
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
   if (value instanceof Map) return [...value].map(([key, item]) => [jsonValue(key), jsonValue(item)]);
   if (value instanceof Set) return [...value].map(jsonValue);
   if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return Array.from(value as unknown as ArrayLike<unknown>, jsonValue);

@@ -4,7 +4,7 @@
     "functions": 46
   },
   "@mark1russell7/collections": {
-    "procedures": 101,
+    "procedures": 102,
     "functions": 167
   },
   "@mark1russell7/collections/dag": {
@@ -88,7 +88,7 @@
     "functions": 69
   },
   "@mark1russell7/sqlite": {
-    "procedures": 9,
+    "procedures": 10,
     "functions": 26
   },
   "@mark1russell7/strategy-search": {

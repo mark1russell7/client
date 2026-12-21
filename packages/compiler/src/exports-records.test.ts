@@ -86,7 +86,7 @@ describe("record handles", () => {
     expect(other.anyOf).toHaveLength(3);
     const value = (procedureOf("weightOf").input["properties"] as Record<string, { anyOf: unknown[]; description: string }>)["value"]!;
     expect(value.anyOf).toEqual([handleSchema(TALLY), { $ref: expect.stringContaining("#/$defs/Tally_T") }, { type: "number" }]);
-    expect(value.description).toBe("The tally, the number or the date. The procedure does not take the members of the type that are not JSON: Date.");
+    expect(value.description).toBe("The tally, the number or the pattern. The procedure does not take the members of the type that are not JSON: RegExp.");
   });
 
   it("keeps an exemption for a record inside an object, a record that no function takes, and a record that is JSON", () => {

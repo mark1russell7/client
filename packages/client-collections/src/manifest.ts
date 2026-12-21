@@ -2837,6 +2837,45 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "dateCompare",
+      "path": [
+        "collections",
+        "dateCompare"
+      ],
+      "description": "This comparator gives the order of dates by time, with `numberCompare`. An invalid date has the time `NaN`, so it comes first, and two invalid dates give 0.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "format": "date-time",
+            "x-procedures-codec": "date"
+          },
+          "b": {
+            "type": "string",
+            "format": "date-time",
+            "x-procedures-codec": "date"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "deepEq",
       "path": [
         "collections",
@@ -7924,11 +7963,6 @@ export const manifest: ExportsManifest = {
       "name": "concat",
       "reason": "output-not-json",
       "detail": "Generator"
-    },
-    {
-      "name": "dateCompare",
-      "reason": "input-not-json",
-      "detail": "a: Date"
     },
     {
       "name": "distinct",

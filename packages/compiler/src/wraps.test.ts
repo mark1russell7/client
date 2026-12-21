@@ -377,12 +377,12 @@ describe("the gate of one package", () => {
   }, GENERATE_TIMEOUT);
 
   it("fails a new export that has no procedure and no list entry, and passes with an entry that names an item", () => {
-    write("src/index.ts", `${SOURCE}\n/** The day of a date. */\nexport function day(when: Date): number {\n  return when.getDay();\n}\n`);
+    write("src/index.ts", `${SOURCE}\n/** The length of a pattern. */\nexport function day(when: RegExp): number {\n  return when.source.length;\n}\n`);
     expect(writeWrap(dir, { label }).problems).toEqual([
-      `${label}: @demo/lib exports day with no procedure (input-not-json: when: Date), and wraps.unwrapped.json has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
+      `${label}: @demo/lib exports day with no procedure (input-not-json: when: RegExp), and wraps.unwrapped.json has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
     ]);
     expect(checkWrap(dir, { label })).toHaveLength(1);
-    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { day: { item: "demo-day-codec", reason: "A Date has no codec yet." } } } }));
+    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { day: { item: "demo-day-pattern", reason: "A RegExp has no codec." } } } }));
     expect(checkWrap(dir, { label })).toEqual([]);
   }, GENERATE_TIMEOUT);
 
@@ -416,7 +416,7 @@ describe("the gate of one package", () => {
 
   it("holds many entries of one home: a manifest, a key and list entries for each", () => {
     write("package.json", JSON.stringify({ name: "@demo/lib", exports: { ".": "./src/index.ts", "./days": "./src/days.ts" } }));
-    write("src/days.ts", "/** The day of a date. */\nexport function day(when: Date): number {\n  return when.getDay();\n}\n/** The next day. */\nexport function next(day: number): number {\n  return (day + 1) % 7;\n}\n");
+    write("src/days.ts", "/** The day of a pattern. */\nexport function day(when: RegExp): number {\n  return when.source.length % 7;\n}\n/** The next day. */\nexport function next(day: number): number {\n  return (day + 1) % 7;\n}\n");
     write(
       "wrap.json",
       JSON.stringify({ home: "@demo/lib", namespace: ["lib"], manifest: "src/manifest.ts", entries: [{ entry: "./days", namespace: ["lib", "days"], manifest: "src/days.manifest.ts" }] }),
@@ -431,7 +431,7 @@ describe("the gate of one package", () => {
     expect(written.coverage).toEqual({ procedures: 2, functions: 3 });
     expect(written.problems).toEqual([expect.stringContaining(noEntry)]);
     expect(readFileSync(join(dir, "src/days.manifest.ts"), "utf8")).toContain(`"path": [\n        "lib",\n        "days",\n        "next"\n      ]`);
-    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib/days": { day: { item: "demo-day-codec", reason: "A Date has no codec yet." } } } }));
+    write("wraps.unwrapped.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib/days": { day: { item: "demo-day-codec", reason: "A RegExp has no codec." } } } }));
     expect(checkWrap(dir, { label })).toEqual([]);
     // A new function of the second entry fails the check too
     write("src/days.ts", "/** The next day. */\nexport function next(day: number, step: number): number {\n  return (day + step) % 7;\n}\n");
@@ -443,7 +443,7 @@ describe("the gate of one package", () => {
 
   it("is the bin procedures-wraps: the exit code is 1 for problems, 0 after generate, and 2 for an error", async () => {
     const { io, lines } = cliIo(dir);
-    write("src/index.ts", `${SOURCE}\n/** The day of a date. */\nexport function day(when: Date): number {\n  return when.getDay();\n}\n`);
+    write("src/index.ts", `${SOURCE}\n/** The length of a pattern. */\nexport function day(when: RegExp): number {\n  return when.source.length;\n}\n`);
     expect(await runWrapsCli(["check"], io)).toBe(1);
     expect(await runWrapsCli(["generate"], io)).toBe(1);
     write("src/index.ts", SOURCE);

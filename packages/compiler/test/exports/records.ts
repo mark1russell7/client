@@ -59,9 +59,9 @@ export function pair<T>(made: Tally<T>): [Tally<T>, Tally<T>] {
   return [made, made];
 }
 
-export function weightOf<T>(value: Tally<T> | number | Date): number {
+export function weightOf<T>(value: Tally<T> | number | RegExp): number {
   if (typeof value === "number") return value;
-  return value instanceof Date ? value.getTime() : value.total;
+  return value instanceof RegExp ? value.source.length : value.total;
 }
 
 export function ticker(step: number): Ticker {

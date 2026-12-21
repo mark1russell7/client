@@ -110,6 +110,8 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
     const codec = node[CODEC_KEYWORD] as ExportsCodec | undefined;
     if (codec === "bigint") return typeof value === "string" ? BigInt(value) : value;
     if (codec === "non-finite") return typeof value === "string" ? Number(value) : value;
+    // The check of the schema made the text a valid `date-time`, so the Date is valid
+    if (codec === "date") return typeof value === "string" ? new Date(value) : value;
     // A number is its own JSON form for each codec, so no member of a union changes it
     if (typeof value === "number") return value;
     const anyOf = node["anyOf"];

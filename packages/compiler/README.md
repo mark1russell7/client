@@ -257,7 +257,7 @@ Each other function gets an exemption with its reason and the part of the signat
 | Reason | The cause | The plan |
 |---|---|---|
 | `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, only a promise, no value or a type that is not JSON. | No change. |
-| `input-not-json` | An input is not JSON and has no codec: a `Date`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | No change. |
+| `input-not-json` | An input is not JSON and has no codec: a `RegExp`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | A form for bytes. |
 | `output-not-json` | The output is not JSON, for example an `Iterable`, an object with methods or a class instance inside an object. A function that gives a function that the procedure cannot call also gets this reason. | The handle of an instance inside an object. |
 | `overload` | The function has more than one signature. | One procedure for each signature. |
 | `overlay` | The overlay exempts the function. | No change. |
@@ -306,6 +306,7 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 | `iterable` | `Iterable`, only in an input | A list of the values, or a handle of an iterable class of the package. |
 | `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, also bytes (`Uint8Array`) | A list of the numbers. The items of an integer type have the range of the type, so bytes are integers from 0 to 255. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
 | `non-finite` | `number`, only when the overlay sets `"nonFinite": true` | A finite number stays a number. `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"`, as in the JSON mapping of protobuf. |
+| `date` | `Date` | A text in the format `date-time` (ISO 8601 and RFC 3339), for example `"2026-12-21T10:00:00.000Z"`. An input has the offset `Z` or a numeric offset, and the loader makes a `Date` of the instant. An output is in UTC with milliseconds. A `Date` that is not valid or past the year 9999 has no text, so the check of the output fails. |
 
 ```json
 { "$proc": ["quantity", "convertExact"], "input": { "value": { "n": "3", "d": "2" }, "from": "h", "to": "s" } }

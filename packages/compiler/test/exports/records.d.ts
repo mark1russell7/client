@@ -44,9 +44,9 @@ export declare function atLeast<T>(tally: Tally<T>, limit: number): Tally<T> | u
 export declare function pair<T>(tally: Tally<T>): [Tally<T>, Tally<T>];
 /**
  * The weight of a value: the procedure does not take the member of the union that is not JSON.
- * @param value The tally, the number or the date.
+ * @param value The tally, the number or the pattern.
  */
-export declare function weightOf<T>(value: Tally<T> | number | Date): number;
+export declare function weightOf<T>(value: Tally<T> | number | RegExp): number;
 /** A ticker with a step. */
 export declare function ticker(step: number): Ticker;
 /** A value with points. */
