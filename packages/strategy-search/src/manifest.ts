@@ -19,7 +19,19 @@ export const manifest: ExportsManifest = {
           "description": "The id of the run."
         },
         "index": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The place of the config in the order of the evaluations, from 0. A repeat of a config gets no row."
         },
         "config": {
@@ -32,7 +44,19 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ],
           "description": "The seed of the run, or `null` for a grid."
@@ -64,7 +88,19 @@ export const manifest: ExportsManifest = {
                 "type": "null"
               },
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             ]
           },
@@ -76,7 +112,19 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ],
           "description": "The Pareto rank among the feasible rows, from 1. A row that is not feasible has no rank."
@@ -148,25 +196,85 @@ export const manifest: ExportsManifest = {
               "type": "string"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ],
           "description": "The seed of the run: a whole number, or a name for `seedOf`."
         },
         "evaluations": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The most evaluations of the run, a whole number of 1 or more. A repeat of a config costs no evaluation."
         },
         "population": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the configs of a generation, a whole number of 2 or more. The default is 40."
         },
         "mutation": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The chance that a child takes a new choice at a stage, from 0 to 1. The default is 1 over the count of the stages."
         },
         "crossover": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The chance that two parents mix their stages, from 0 to 1. The default is 0.9."
         },
         "sample": {
@@ -189,14 +297,38 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "generation": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "run": {
           "type": "string",
           "description": "The id of the run."
         },
         "index": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The place of the config in the order of the evaluations, from 0. A repeat of a config gets no row."
         },
         "config": {
@@ -209,7 +341,19 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ],
           "description": "The seed of the run, or `null` for a grid."
@@ -241,7 +385,19 @@ export const manifest: ExportsManifest = {
                 "type": "null"
               },
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             ]
           },
@@ -253,7 +409,19 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ],
           "description": "The Pareto rank among the feasible rows, from 1. A row that is not feasible has no rank."
@@ -299,7 +467,19 @@ export const manifest: ExportsManifest = {
           "const": "evolve"
         },
         "seed": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "objectives": {
           "type": "array",
@@ -318,27 +498,99 @@ export const manifest: ExportsManifest = {
           ]
         },
         "population": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "mutation": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "crossover": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "generations": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the generations after the first population."
         },
         "stop": {
           "$ref": "#/$defs/EvolveStop"
         },
         "draws": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the configs that the run proposed, with the repeats."
         },
         "repeats": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the proposed configs that the run evaluated before. A repeat gets no second evaluation."
         },
         "counts": {
@@ -391,7 +643,19 @@ export const manifest: ExportsManifest = {
           "description": "With `skip` (the default), the sample has no meta option. With `sample`, a meta option draws its members from base samples, or one entry of its `pool`."
         },
         "maxTries": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of option draws. The default is the larger value of 1000 and `100 * n`."
         },
         "draw": {
@@ -447,13 +711,37 @@ export const manifest: ExportsManifest = {
     "GreedyCost": {
       "anyOf": [
         {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         {
           "type": "object",
           "properties": {},
           "additionalProperties": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         }
       ]
@@ -469,7 +757,19 @@ export const manifest: ExportsManifest = {
           "description": "The cost of one unit. A number is a finite number more than 0. A record names only budgets of the choice. Each amount is a finite number of 0 or more, and one amount at least is more than 0."
         },
         "max": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of units that the choice adds to `start`. The default is 1."
         }
       },
@@ -489,7 +789,19 @@ export const manifest: ExportsManifest = {
           "description": "The cost of one unit. A number is a finite number more than 0. A record names only budgets of the choice. Each amount is a finite number of 0 or more, and one amount at least is more than 0."
         },
         "max": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of units that the choice adds to `start`. The default is 1."
         }
       },
@@ -539,14 +851,38 @@ export const manifest: ExportsManifest = {
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               }
             ],
             "output": {
               "type": "array",
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -562,7 +898,19 @@ export const manifest: ExportsManifest = {
           "type": "object",
           "properties": {},
           "additionalProperties": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The units that the choice has before the first step. Their cost is not in the budget."
         },
@@ -575,7 +923,19 @@ export const manifest: ExportsManifest = {
           "description": "With `true`, the result is the best single unit when that unit has a better value than the greedy choice. The default is `true`."
         },
         "tolerance": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "A part of a gain at or below `tolerance * max(1, |value|)` is 0. The default is `1e-9`."
         }
       },
@@ -626,14 +986,38 @@ export const manifest: ExportsManifest = {
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               }
             ],
             "output": {
               "type": "array",
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -649,7 +1033,19 @@ export const manifest: ExportsManifest = {
           "type": "object",
           "properties": {},
           "additionalProperties": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The units that the choice has before the first step. Their cost is not in the budget."
         },
@@ -662,7 +1058,19 @@ export const manifest: ExportsManifest = {
           "description": "With `true`, the result is the best single unit when that unit has a better value than the greedy choice. The default is `true`."
         },
         "tolerance": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "A part of a gain at or below `tolerance * max(1, |value|)` is 0. The default is `1e-9`."
         }
       },
@@ -684,14 +1092,38 @@ export const manifest: ExportsManifest = {
         "gain": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The gain of the unit, in the direction of the goal. A positive part is better."
         },
         "value": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The value of the choice after the step."
         }
@@ -724,7 +1156,19 @@ export const manifest: ExportsManifest = {
           "type": "object",
           "properties": {},
           "additionalProperties": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The units of the result, with the units of `start`."
         },
@@ -735,14 +1179,38 @@ export const manifest: ExportsManifest = {
         "before": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The value of `start`."
         },
         "after": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The value of the result."
         },
@@ -751,7 +1219,19 @@ export const manifest: ExportsManifest = {
           "description": "The reason that the steps stop."
         },
         "evaluations": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the calls of `value`."
         }
       },
@@ -780,10 +1260,34 @@ export const manifest: ExportsManifest = {
           "const": "grid"
         },
         "levels": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "limit": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of configs. A larger grid causes a `RangeError`. The default is 100000."
         },
         "shapes": {
@@ -819,7 +1323,19 @@ export const manifest: ExportsManifest = {
           "type": "object",
           "properties": {},
           "additionalProperties": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         }
       },
@@ -832,10 +1348,34 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "min": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "max": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "ordered": {
           "type": "boolean"
@@ -935,7 +1475,19 @@ export const manifest: ExportsManifest = {
           "type": "string"
         },
         {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       ]
     },
@@ -1028,15 +1580,51 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/ParamKind"
         },
         "min": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The smallest value of an `int` or `real` param."
         },
         "max": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest value of an `int` or `real` param."
         },
         "step": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The step of the values from `min`. An `int` param has the step 1 by default."
         },
         "scale": {
@@ -1054,7 +1642,19 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               },
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             ]
           },
@@ -1235,16 +1835,64 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "feasible": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "breaks": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "unread": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "front": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -1349,7 +1997,19 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ],
           "description": "The seed of the run, or `null` for a grid."
@@ -1371,11 +2031,35 @@ export const manifest: ExportsManifest = {
           ]
         },
         "draws": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the configs of the enumeration, with the repeats."
         },
         "repeats": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the configs that the enumeration gave again. A repeat gets no second evaluation."
         },
         "counts": {
@@ -1419,7 +2103,19 @@ export const manifest: ExportsManifest = {
           "const": "sample"
         },
         "n": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of the configs, a whole number of 0 or more."
         },
         "fixed": {
@@ -1438,7 +2134,19 @@ export const manifest: ExportsManifest = {
           "description": "With `skip` (the default), the sample has no meta option. With `sample`, a meta option draws its members from base samples, or one entry of its `pool`."
         },
         "maxTries": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of option draws. The default is the larger value of 1000 and `100 * n`."
         },
         "draw": {
@@ -1468,7 +2176,19 @@ export const manifest: ExportsManifest = {
               "type": "string"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ]
         }
@@ -1481,6 +2201,71 @@ export const manifest: ExportsManifest = {
     }
   },
   "procedures": [
+    {
+      "name": "crowdingDistances",
+      "path": [
+        "strategy",
+        "search",
+        "crowdingDistances"
+      ],
+      "description": "This function gives the crowding distance of each point of one rank (Deb and others, 2002). For each objective, the points go in the order of their values. Each of the two ends gets `Infinity`. Each other point gets the gap between its two neighbours, over the range of the objective. The distance of a point is the sum over the objectives.",
+      "params": [
+        "points"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
+              }
+            },
+            "description": "The values of each point. Each value is a finite number (rule 3)."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "dominates",
       "path": [
@@ -1500,14 +2285,38 @@ export const manifest: ExportsManifest = {
           "a": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             "description": "The values of the first point, in the order of the goals"
           },
           "b": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             "description": "The values of the second point, in the order of the goals"
           },
@@ -1732,7 +2541,19 @@ export const manifest: ExportsManifest = {
           "point": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -1807,7 +2628,19 @@ export const manifest: ExportsManifest = {
             "items": {
               "type": "array",
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             },
             "description": "The values of each point, in the order of the goals"
@@ -1834,7 +2667,19 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           ]
         }
@@ -1883,13 +2728,7 @@ export const manifest: ExportsManifest = {
       }
     }
   ],
-  "exempt": [
-    {
-      "name": "crowdingDistances",
-      "reason": "overlay",
-      "detail": "Its output gives Infinity to each of the two ends of each objective, and JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form."
-    }
-  ],
+  "exempt": [],
   "others": {
     "classes": [],
     "values": 3,
