@@ -108,6 +108,18 @@ rowCount: dist/draw.d.ts#rowCount
 sourceCacheKey: dist/page-sources.d.ts#sourceCacheKey
 sourceRefusal: dist/page-rights.d.ts#sourceRefusal
 
+## ./datastore (dist/datastore/index.d.ts): names
+
+DatastorePageStoreOptions: dist/datastore/index.d.ts#DatastorePageStoreOptions
+PAGE_COLUMNS: dist/datastore/index.d.ts#PAGE_COLUMNS
+PAGE_DOCUMENT_KINDS: dist/datastore/index.d.ts#PAGE_DOCUMENT_KINDS
+PAGE_TABLE: dist/datastore/index.d.ts#PAGE_TABLE
+PageDocumentKind: dist/datastore/index.d.ts#PageDocumentKind
+addPage: dist/datastore/index.d.ts#addPage
+datastorePageStore: dist/datastore/index.d.ts#datastorePageStore
+pageRowId: dist/datastore/index.d.ts#pageRowId
+withPageTable: dist/datastore/index.d.ts#withPageTable
+
 ## ./module (dist/module.d.ts): names
 
 CatalogError: dist/module.d.ts#CatalogError
@@ -132,6 +144,35 @@ pagesModule: dist/module.d.ts#pagesModule
 registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
 
 ## Declarations
+
+### dist/datastore/index.d.ts#DatastorePageStoreOptions
+export interface DatastorePageStoreOptions {
+    readonly versionOf?: (row: DatastoreRow) => string | undefined;
+}
+
+### dist/datastore/index.d.ts#PAGE_COLUMNS
+export declare const PAGE_COLUMNS: readonly ColumnRecord[];
+
+### dist/datastore/index.d.ts#PAGE_DOCUMENT_KINDS
+export declare const PAGE_DOCUMENT_KINDS: readonly ["page", "version", "proposal"];
+
+### dist/datastore/index.d.ts#PAGE_TABLE
+export declare const PAGE_TABLE: TableRecord;
+
+### dist/datastore/index.d.ts#PageDocumentKind
+export type PageDocumentKind = (typeof PAGE_DOCUMENT_KINDS)[number];
+
+### dist/datastore/index.d.ts#addPage
+export declare function addPage(datastore: Datastore<unknown>, page: StoredPage, version: PageVersion): Promise<boolean>;
+
+### dist/datastore/index.d.ts#datastorePageStore
+export declare function datastorePageStore(datastore: Datastore<unknown>, options?: DatastorePageStoreOptions): PageStore;
+
+### dist/datastore/index.d.ts#pageRowId
+export declare const pageRowId: (kind: PageDocumentKind, id: string) => string;
+
+### dist/datastore/index.d.ts#withPageTable
+export declare function withPageTable(catalog: Catalog): Catalog;
 
 ### dist/draw.d.ts#BudgetClock
 export interface BudgetClock {

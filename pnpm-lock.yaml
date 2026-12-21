@@ -3506,6 +3506,9 @@ importers:
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/datastore':
+        specifier: workspace:*
+        version: link:../datastore
       '@procedures/media':
         specifier: workspace:*
         version: link:../media

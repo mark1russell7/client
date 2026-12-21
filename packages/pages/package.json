@@ -19,6 +19,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./datastore": {
+      "types": "./dist/datastore/index.d.ts",
+      "import": "./dist/datastore/index.js",
+      "default": "./dist/datastore/index.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
@@ -92,6 +97,7 @@
     "@opentelemetry/api": "^1.10.0",
     "@procedures/access": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/datastore": "workspace:*",
     "@procedures/media": "workspace:*",
     "zod": "^4.6.5"
   },
