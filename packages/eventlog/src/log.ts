@@ -27,8 +27,7 @@ import { decodeEvent, MAX_TIME_AHEAD_MS, type EventEnvelope } from "./envelope.j
 import { settingsOf, type EventSettings } from "./options.js";
 import { observeOperation } from "./telemetry.js";
 
-/** The highest count of events of one append. */
-export const MAX_APPEND_EVENTS: number = 500;
+export { LOG_FIELDS, MAX_APPEND_EVENTS } from "./admission.js";
 
 /** The highest count of events of one read. */
 export const MAX_READ_EVENTS: number = 1000;
@@ -38,9 +37,6 @@ export const DEFAULT_READ_EVENTS: number = 100;
 
 /** The bytes that one producer can append in one UTC day when the options give no budget: 64 MiB. */
 export const DEFAULT_DAILY_BYTES: number = 64 * 1024 * 1024;
-
-/** The fields that only the log sets. An append refuses an event that has one of them. */
-export const LOG_FIELDS: readonly (keyof EventEnvelope)[] = ["sequence", "recordedtime", "authtype", "authid"];
 
 /** The pattern of the name of a table of the log. */
 const TABLE_NAME: RegExp = /^[a-z][a-z0-9_]{0,39}$/u;

@@ -11,8 +11,14 @@ import { type LogRecord } from "@mark1russell7/sqlite/portable";
 import { type EventTypeEntry } from "./catalog.js";
 import { eventDecoder, type EventEnvelope } from "./envelope.js";
 import { checkEventOfType, encodeEvent, eventHash } from "./identity.js";
-import { LOG_FIELDS, MAX_APPEND_EVENTS, type AppendResult, type Appender, type RefusedCode } from "./log.js";
+import { type AppendResult, type Appender, type RefusedCode } from "./log.js";
 import { problem } from "./read.js";
+
+/** The fields that only the log sets. An append refuses an event that has one of them. */
+export const LOG_FIELDS: readonly (keyof EventEnvelope)[] = ["sequence", "recordedtime", "authtype", "authid"];
+
+/** The highest count of events of one append. */
+export const MAX_APPEND_EVENTS: number = 500;
 
 /** The pattern of the id of a consumer and of a producer. */
 export const ACTOR_ID: RegExp = /^[a-z0-9][a-z0-9._:/-]{0,127}$/u;
