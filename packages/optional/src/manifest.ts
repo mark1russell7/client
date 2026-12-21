@@ -22,102 +22,6 @@ export const manifest: ExportsManifest = {
         "tag"
       ]
     },
-    "Err_E_2": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_3": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_4": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_5": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_6": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_7": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_8": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_E_9": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
     "Err_E_F": {
       "type": "object",
       "properties": {
@@ -129,30 +33,6 @@ export const manifest: ExportsManifest = {
       "required": [
         "tag",
         "error"
-      ]
-    },
-    "Err_F": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Err_F_2": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "err"
-        },
-        "error": {}
-      },
-      "required": [
-        "tag"
       ]
     },
     "None": {
@@ -167,126 +47,6 @@ export const manifest: ExportsManifest = {
       ]
     },
     "Ok_T": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_2": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_3": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_4": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_5": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_6": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_7": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_8": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_9": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_U": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_U_2": {
       "type": "object",
       "properties": {
         "tag": {
@@ -318,213 +78,13 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
-    "Optional_T_10": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_11"
-        }
-      ]
-    },
-    "Optional_T_2": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_2"
-        }
-      ]
-    },
-    "Optional_T_3": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_3"
-        }
-      ]
-    },
-    "Optional_T_4": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_4"
-        }
-      ]
-    },
-    "Optional_T_5": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_5"
-        }
-      ]
-    },
-    "Optional_T_6": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_6"
-        }
-      ]
-    },
-    "Optional_T_7": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_7"
-        }
-      ]
-    },
-    "Optional_T_8": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_9"
-        }
-      ]
-    },
-    "Optional_T_9": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_T_10"
-        }
-      ]
-    },
-    "Optional_U": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_U"
-        }
-      ]
-    },
-    "Optional_U_2": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/None"
-        },
-        {
-          "$ref": "#/$defs/Some_U_2"
-        }
-      ]
-    },
     "Result_T_E": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Err_E_2"
+          "$ref": "#/$defs/Err_E"
         },
         {
           "$ref": "#/$defs/Ok_T"
-        }
-      ]
-    },
-    "Result_T_E_2": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_3"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_2"
-        }
-      ]
-    },
-    "Result_T_E_3": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_4"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_3"
-        }
-      ]
-    },
-    "Result_T_E_4": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_5"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_4"
-        }
-      ]
-    },
-    "Result_T_E_5": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_6"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_5"
-        }
-      ]
-    },
-    "Result_T_E_6": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_7"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_6"
-        }
-      ]
-    },
-    "Result_T_E_7": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_8"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_7"
-        }
-      ]
-    },
-    "Result_T_E_8": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_9"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_9"
-        }
-      ]
-    },
-    "Result_T_F": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_F_2"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_6"
-        }
-      ]
-    },
-    "Result_U_E": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_E_8"
-        },
-        {
-          "$ref": "#/$defs/Ok_U_2"
         }
       ]
     },
@@ -534,17 +94,7 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/Err_E_F"
         },
         {
-          "$ref": "#/$defs/Ok_U"
-        }
-      ]
-    },
-    "Result_U_F": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_F"
-        },
-        {
-          "$ref": "#/$defs/Ok_U"
+          "$ref": "#/$defs/Ok_T"
         }
       ]
     },
@@ -570,150 +120,6 @@ export const manifest: ExportsManifest = {
       ]
     },
     "Some_T": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_10": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_11": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_2": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_3": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_4": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_5": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_6": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_7": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_8": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_T_9": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_U": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "some"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Some_U_2": {
       "type": "object",
       "properties": {
         "tag": {
@@ -802,7 +208,7 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "$ref": "#/$defs/Optional_U"
+                "$ref": "#/$defs/Optional_T"
               }
             }
           }
@@ -814,7 +220,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Optional_U"
+        "$ref": "#/$defs/Optional_T"
       },
       "generics": [
         "T",
@@ -869,7 +275,7 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "$ref": "#/$defs/Result_U_F"
+                "$ref": "#/$defs/Result_T_E"
               }
             }
           }
@@ -940,7 +346,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_2"
+            "$ref": "#/$defs/Optional_T"
           },
           "error": {}
         },
@@ -951,7 +357,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_E_2"
+        "$ref": "#/$defs/Result_T_E"
       },
       "generics": [
         "T",
@@ -986,7 +392,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Optional_T_3"
+        "$ref": "#/$defs/Optional_T"
       },
       "generics": [
         "T",
@@ -1012,7 +418,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "r": {
-            "$ref": "#/$defs/Result_T_E_3"
+            "$ref": "#/$defs/Result_T_E"
           },
           "fallback": {}
         },
@@ -1048,7 +454,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_4"
+            "$ref": "#/$defs/Optional_T"
           },
           "fallback": {}
         },
@@ -1082,7 +488,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "r": {
-            "$ref": "#/$defs/Result_T_E_4"
+            "$ref": "#/$defs/Result_T_E"
           }
         },
         "required": [
@@ -1116,7 +522,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_5"
+            "$ref": "#/$defs/Optional_T"
           }
         },
         "required": [
@@ -1149,7 +555,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "r": {
-            "$ref": "#/$defs/Result_T_E_5"
+            "$ref": "#/$defs/Result_T_E"
           }
         },
         "required": [
@@ -1183,7 +589,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_6"
+            "$ref": "#/$defs/Optional_T"
           }
         },
         "required": [
@@ -1217,7 +623,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_7"
+            "$ref": "#/$defs/Optional_T"
           },
           "f": {
             "type": "object",
@@ -1256,7 +662,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Optional_U_2"
+        "$ref": "#/$defs/Optional_T"
       },
       "generics": [
         "T",
@@ -1282,7 +688,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "r": {
-            "$ref": "#/$defs/Result_T_E_6"
+            "$ref": "#/$defs/Result_T_E"
           },
           "f": {
             "type": "object",
@@ -1321,7 +727,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_F"
+        "$ref": "#/$defs/Result_T_E"
       },
       "generics": [
         "T",
@@ -1348,7 +754,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "r": {
-            "$ref": "#/$defs/Result_T_E_7"
+            "$ref": "#/$defs/Result_T_E"
           },
           "f": {
             "type": "object",
@@ -1387,7 +793,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_U_E"
+        "$ref": "#/$defs/Result_T_E"
       },
       "generics": [
         "T",
@@ -1420,7 +826,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Ok_T_8"
+        "$ref": "#/$defs/Ok_T"
       },
       "generics": [
         "T"
@@ -1451,7 +857,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Some_T_8"
+        "$ref": "#/$defs/Some_T"
       },
       "generics": [
         "T"
@@ -1475,7 +881,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "r": {
-            "$ref": "#/$defs/Result_T_E_8"
+            "$ref": "#/$defs/Result_T_E"
           }
         },
         "required": [
@@ -1484,7 +890,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Optional_T_8"
+        "$ref": "#/$defs/Optional_T"
       },
       "generics": [
         "T",
@@ -1510,7 +916,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_9"
+            "$ref": "#/$defs/Optional_T"
           },
           "sentinel": {}
         },
@@ -1544,7 +950,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "o": {
-            "$ref": "#/$defs/Optional_T_10"
+            "$ref": "#/$defs/Optional_T"
           }
         },
         "required": [
