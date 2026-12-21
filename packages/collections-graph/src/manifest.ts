@@ -698,159 +698,7 @@ export const manifest: ExportsManifest = {
         "compare"
       ]
     },
-    "OrderedRing_N_2": {
-      "type": "object",
-      "properties": {
-        "zero": {},
-        "one": {},
-        "add": {
-          "type": "object",
-          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {}
-          }
-        },
-        "sub": {
-          "type": "object",
-          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {}
-          }
-        },
-        "mul": {
-          "type": "object",
-          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {}
-          }
-        },
-        "compare": {
-          "type": "object",
-          "description": "This function gives the order of `a` and `b`. The number is below 0 when `a` is less, and above 0 when `a` is more. It is 0 when they are equal, and `NaN` when they have no order.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {
-              "type": "number"
-            }
-          }
-        }
-      },
-      "required": [
-        "add",
-        "sub",
-        "mul",
-        "compare"
-      ]
-    },
     "PathEdge_Node": {
-      "type": "object",
-      "properties": {
-        "from": {},
-        "to": {},
-        "weight": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "weight"
-      ]
-    },
-    "PathEdge_Node_2": {
       "type": "object",
       "properties": {
         "from": {},
@@ -1233,48 +1081,6 @@ export const manifest: ExportsManifest = {
       ]
     },
     "ScheduleTask_K": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "The id of the task. The functions compare the ids as a `Map` compares its keys."
-        },
-        "duration": {
-          "type": "number",
-          "description": "The length of the task, a finite number from 0. In `periodSchedule` it is the work of the task, in units of the capacity of its resource."
-        },
-        "after": {
-          "type": "array",
-          "items": {},
-          "x-procedures-codec": "iterable",
-          "description": "The ids of the tasks that end before this task starts. An id that comes two times counts one time."
-        }
-      },
-      "required": [
-        "duration"
-      ]
-    },
-    "ScheduleTask_K_2": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "The id of the task. The functions compare the ids as a `Map` compares its keys."
-        },
-        "duration": {
-          "type": "number",
-          "description": "The length of the task, a finite number from 0. In `periodSchedule` it is the work of the task, in units of the capacity of its resource."
-        },
-        "after": {
-          "type": "array",
-          "items": {},
-          "x-procedures-codec": "iterable",
-          "description": "The ids of the tasks that end before this task starts. An id that comes two times counts one time."
-        }
-      },
-      "required": [
-        "duration"
-      ]
-    },
-    "ScheduleTask_K_3": {
       "type": "object",
       "properties": {
         "id": {
@@ -1761,7 +1567,7 @@ export const manifest: ExportsManifest = {
           "tasks": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/ScheduleTask_K_2"
+              "$ref": "#/$defs/ScheduleTask_K"
             },
             "x-procedures-codec": "iterable"
           },
@@ -2007,7 +1813,7 @@ export const manifest: ExportsManifest = {
           "tasks": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/ScheduleTask_K_3"
+              "$ref": "#/$defs/ScheduleTask_K"
             },
             "x-procedures-codec": "iterable"
           },
@@ -2052,7 +1858,7 @@ export const manifest: ExportsManifest = {
           "edges": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/PathEdge_Node_2"
+              "$ref": "#/$defs/PathEdge_Node"
             }
           },
           "from": {},
@@ -2229,7 +2035,7 @@ export const manifest: ExportsManifest = {
           "source": {},
           "target": {},
           "ring": {
-            "$ref": "#/$defs/OrderedRing_N_2"
+            "$ref": "#/$defs/OrderedRing_N"
           },
           "options": {
             "$ref": "#/$defs/ReliabilityOptions"

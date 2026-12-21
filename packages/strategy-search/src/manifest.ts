@@ -478,26 +478,6 @@ export const manifest: ExportsManifest = {
         "cost"
       ]
     },
-    "GreedyItem_C_2": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "cost": {
-          "$ref": "#/$defs/GreedyCost",
-          "description": "The cost of one unit. A number is a finite number more than 0. A record names only budgets of the choice. Each amount is a finite number of 0 or more, and one amount at least is more than 0."
-        },
-        "max": {
-          "type": "number",
-          "description": "The largest count of units that the choice adds to `start`. The default is 1."
-        }
-      },
-      "required": [
-        "id",
-        "cost"
-      ]
-    },
     "GreedyOptions_C": {
       "type": "object",
       "properties": {
@@ -505,93 +485,6 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/GreedyItem_C"
-          }
-        },
-        "budget": {
-          "$ref": "#/$defs/GreedyCost",
-          "description": "The money for the units: a finite number of 0 or more, or a record of such amounts by the id of each budget."
-        },
-        "value": {
-          "type": "object",
-          "description": "The value of a choice, the most important number first. It is a pure function. Each list has the same length.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "selection"
-            ],
-            "inputs": [
-              {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": {
-                  "type": "number"
-                }
-              }
-            ],
-            "output": {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          }
-        },
-        "goal": {
-          "enum": [
-            "max",
-            "min"
-          ],
-          "description": "The goal of each number of the value. The default is `max`."
-        },
-        "start": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": {
-            "type": "number"
-          },
-          "description": "The units that the choice has before the first step. Their cost is not in the budget."
-        },
-        "lazy": {
-          "type": "boolean",
-          "description": "With `false`, each step evaluates each item again. The default is `true`."
-        },
-        "single": {
-          "type": "boolean",
-          "description": "With `true`, the result is the best single unit when that unit has a better value than the greedy choice. The default is `true`."
-        },
-        "tolerance": {
-          "type": "number",
-          "description": "A part of a gain at or below `tolerance * max(1, |value|)` is 0. The default is `1e-9`."
-        }
-      },
-      "required": [
-        "items",
-        "budget",
-        "value"
-      ]
-    },
-    "GreedyOptions_C_2": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/GreedyItem_C_2"
           }
         },
         "budget": {
@@ -1692,7 +1585,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "options": {
-            "$ref": "#/$defs/GreedyOptions_C_2",
+            "$ref": "#/$defs/GreedyOptions_C",
             "description": "The options"
           }
         },

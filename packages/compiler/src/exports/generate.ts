@@ -17,6 +17,7 @@ import type * as TS from "typescript-api";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
 import { BIGINT_PATTERN, TYPED_ARRAYS } from "./codecs.js";
+import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import {
   CODEC_KEYWORD,
@@ -242,14 +243,17 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     procedures.push({ ...result, ...(effects ? { effects } : {}), ...(fsRoot !== undefined ? { fsRoot } : {}) });
   }
 
+  // Equal definitions merge into one, and the references of the procedures follow
+  const merged = mergeEqualDefinitions(new Map(reachedDefinitions(defs, procedures)));
+  const resolve = (name: string): string => merged.merged.get(name) ?? name;
   return {
     format: EXPORTS_MANIFEST_FORMAT,
     package: options.package,
     ...(options.version !== undefined ? { version: options.version } : {}),
     entry: options.entry ?? ".",
     namespace: [...options.namespace],
-    $defs: Object.fromEntries(reachedDefinitions(defs, procedures).sort(([a], [b]) => compare(a, b))),
-    procedures,
+    $defs: Object.fromEntries([...merged.defs].sort(([a], [b]) => compare(a, b))),
+    procedures: merged.merged.size === 0 ? procedures : (rewritten(procedures, resolve) as ExportProcedure[]),
     exempt,
     others: { classes, values, types },
   };
