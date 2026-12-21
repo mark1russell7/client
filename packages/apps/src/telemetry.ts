@@ -1,6 +1,6 @@
 /**
- * The telemetry of the procedures `apps.*`: a span and a duration histogram for each call, a counter of
- * the problems and of the gaps, and a log record for each failure.
+ * The telemetry of the procedures `apps.*`: a span and a duration histogram for each call. A failure has a log record.
+ * Three counters count the problems, the gaps and the extra needs.
  *
  * - The spans, the metrics and the logs go through `@opentelemetry/api`. The host registers the providers, for example
  *   with `@mark1russell7/otel-ts`. With no provider, each call is a no-op.
@@ -25,6 +25,9 @@ export const APPS_PROBLEMS_METRIC = "apps.check.problems";
 /** The counter of the gaps that the reader of `artifact.json` names, with the code of each gap as an attribute. */
 export const APPS_GAPS_METRIC = "apps.artifact.gaps";
 
+/** The counter of the extra needs that `apps.checkNeeds` finds, with the kind of each need as an attribute. */
+export const APPS_EXTRA_NEEDS_METRIC = "apps.needs.extra";
+
 /** The name of the event of the log record of a failure. */
 export const APPS_FAILURE_EVENT = "apps.call.failure";
 
@@ -32,9 +35,9 @@ export const APPS_FAILURE_EVENT = "apps.call.failure";
 const now = (): number => (globalThis as { performance?: { now(): number } }).performance?.now() ?? Date.now();
 
 /** The instruments of one meter provider. A new global provider gets new instruments. */
-let instruments: { provider: MeterProvider; duration: Histogram; problems: Counter; gaps: Counter } | undefined;
+let instruments: { provider: MeterProvider; duration: Histogram; problems: Counter; gaps: Counter; extraNeeds: Counter } | undefined;
 
-function instrumentsOf(): { duration: Histogram; problems: Counter; gaps: Counter } {
+function instrumentsOf(): { duration: Histogram; problems: Counter; gaps: Counter; extraNeeds: Counter } {
   const provider = metrics.getMeterProvider();
   if (instruments?.provider !== provider) {
     const meter = provider.getMeter(APPS_SCOPE);
@@ -43,6 +46,7 @@ function instrumentsOf(): { duration: Histogram; problems: Counter; gaps: Counte
       duration: meter.createHistogram(APPS_DURATION_METRIC, { unit: "s", description: "The duration of a call of a procedure apps.*" }),
       problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems that the checks of app/1 find" }),
       gaps: meter.createCounter(APPS_GAPS_METRIC, { unit: "{gap}", description: "The fields of artifact.json that the reader did not map" }),
+      extraNeeds: meter.createCounter(APPS_EXTRA_NEEDS_METRIC, { unit: "{need}", description: "The needs of proposals that the saved app does not have" }),
     };
   }
   return instruments;
@@ -69,6 +73,13 @@ export function countProblems(method: string, codes: readonly string[]): void {
 /** This function counts the gaps of a reader, one point for each code. */
 export function countGaps(method: string, codes: readonly string[]): void {
   countCodes(instrumentsOf().gaps, "apps.gap.code", method, codes);
+}
+
+/** This function counts the extra needs of a proposal, one point for each kind with an extra need. */
+export function countExtraNeeds(method: string, counts: Readonly<Record<"power" | "app" | "right", number>>): void {
+  for (const [kind, count] of Object.entries(counts)) {
+    if (count > 0) instrumentsOf().extraNeeds.add(count, { "rpc.method": method, "apps.need.kind": kind });
+  }
 }
 
 /**

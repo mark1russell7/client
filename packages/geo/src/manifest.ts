@@ -5823,23 +5823,23 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "lineReference",
-      "reason": "output-not-json",
-      "detail": "projection.toPlane: a function"
+      "reason": "overlay",
+      "detail": "The hand-written procedure geo.lineReference of this package has this name. It takes the queries of one line, and gives their answers."
     },
     {
       "name": "parseGeoJson",
-      "reason": "output-not-json",
-      "detail": "error: an instance of the class GeoError"
+      "reason": "overlay",
+      "detail": "The hand-written procedure geo.parseGeoJson of this package has this name. It gives the GeoError of a refusal as a record."
     },
     {
       "name": "parseGeometry",
-      "reason": "output-not-json",
-      "detail": "error: an instance of the class GeoError"
+      "reason": "overlay",
+      "detail": "The hand-written procedure geo.parseGeometry of this package has this name. It gives the GeoError of a refusal as a record."
     },
     {
       "name": "parseLatLon",
-      "reason": "output-not-json",
-      "detail": "error: an instance of the class GeoError"
+      "reason": "overlay",
+      "detail": "The hand-written procedure geo.parseLatLon of this package has this name. It gives the GeoError of a refusal as a record."
     },
     {
       "name": "simplifyRegionsSteps",

@@ -141,6 +141,7 @@ export type {
 export {
   MongoStorage,
   MongoDocumentStorage,
+  databaseHasTransactions,
   selectorPrefilter,
   DOCUMENT_STORAGE_FIELDS,
   TOMBSTONE_FIELD,
@@ -148,7 +149,7 @@ export {
   decodeStoredDocument,
   versionOfStored,
 } from "./storage/index.js";
-export type { MongoStorageOptions, MongoDocumentStorageOptions, SelectorPrefilterOptions, StoredForm, DecodeStoredDocumentOptions, StoredDocumentEntry } from "./storage/index.js";
+export type { MongoStorageOptions, MongoDocumentStorageOptions, StorageTransactionWrite, SelectorPrefilterOptions, StoredForm, DecodeStoredDocumentOptions, StoredDocumentEntry } from "./storage/index.js";
 // The change hints of a storage collection from its change stream (roadmap CLI-77)
 export { watchStorageChanges, storageChangeOf } from "./storage/index.js";
 export type { StorageChange, StorageChangeHint, StorageChangesWatch, StorageHintPublisher, WatchStorageChangesOptions } from "./storage/index.js";

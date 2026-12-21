@@ -8,7 +8,8 @@
  * - `ics.parse`, `ics.occurrences`, `ics.write`, `mail.parse`, `geo.distance`, `geo.distanceKm`,
  *   `geo.geohash`: pure. `geo.distance` is deprecated, and `geo.distanceKm` replaces it.
  * - `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`, `geo.trip`,
- *   `weather.forecast`: they read one public service each. `geo.places` gives at most 500 places, 50 by default.
+ *   `geo.weatherAlerts`, `geo.earthquakes`, `weather.forecast`: they read one public service each. `geo.places` gives at most 500 places, 50 by default.
+ *   `geo.earthquakes` gives at most 1000 events, 50 by default.
  * - `exif.read`: it reads a file of the host.
  *
  * These procedures are not tools:
@@ -20,6 +21,8 @@
  * - `mail.headers` reads a private mailbox.
  * - The other generated procedures of `geo` (`geoManifest`). Each one is pure, but each tool costs
  *   approximately 386 tokens in the tool list of each session. The tool search decides them.
+ * - `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference` are pure forms of
+ *   functions of the home. The same cost applies to them.
  * - `notify.send` (not in the bundle) posts to any topic of a public server.
  * - `restic.run` and `tailscale.run` (not in the bundle) run destructive commands.
  *
@@ -88,6 +91,10 @@ export const mcpExclude: readonly string[] = [
   "geo.ogcFeatures",
   "geo.osmFeatures",
   "geo.addressPoint",
+  "geo.parseLatLon",
+  "geo.parseGeometry",
+  "geo.parseGeoJson",
+  "geo.lineReference",
   ...geoManifest.procedures.map((procedure) => pathToKey(procedure.path)).filter((key) => !geoGeneratedTools.has(key)),
 ];
 

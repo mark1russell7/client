@@ -10,16 +10,19 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { peerModule, type PeerAddress, type ProcedureModule } from "@procedures/client";
+import { exposePatterns, peerModule, type PeerAddress, type ProcedureModule } from "@procedures/client";
 import { errorMessage } from "@mark1russell7/text";
 import type { PeerConfig } from "./config.js";
 
 /** The time limit of the read of the manifest of a peer at the start of the host. */
 export const DEFAULT_PEER_TIMEOUT_MS = 5_000;
 
-/** The result of one peer at the start: its count of forwarded procedures, or the reason that it gives none. */
+/**
+ * The result of one peer at the start: its count of forwarded procedures, or the reason that it gives
+ * none. With a `tools` list, `hidden` counts the procedures of the manifest that the list leaves out.
+ */
 export type PeerState =
-  | { readonly name: string; readonly source: string; readonly procedures: number }
+  | { readonly name: string; readonly source: string; readonly procedures: number; readonly hidden?: number | undefined }
   | { readonly name: string; readonly source: string; readonly error: string };
 
 /** The modules and the states of the peers. */
@@ -79,6 +82,22 @@ export function peerAddress(source: string, cwd: string = process.cwd()): PeerAd
 }
 
 /**
+ * This function keeps only the procedures of a peer module that match the `tools` patterns of the
+ * peer. A hidden procedure is not in the registry of the host, so no tool and no call reaches it. A
+ * list that keeps no procedure is an error: without this check, a wrong pattern removes each tool
+ * of the peer with no message.
+ */
+export function filterPeerModule(module: ProcedureModule, tools: readonly string[] | undefined): { module: ProcedureModule; hidden: number } {
+  if (tools === undefined) return { module, hidden: 0 };
+  const isTool = exposePatterns(tools);
+  const procedures = module.procedures.filter((procedure) => isTool(procedure.path));
+  if (procedures.length === 0 && module.procedures.length > 0) {
+    throw new Error(`the tools ${JSON.stringify(tools)} match no procedure of the peer (${module.procedures.length} in its manifest)`);
+  }
+  return { module: { ...module, procedures }, hidden: module.procedures.length - procedures.length };
+}
+
+/**
  * This function reads the manifest of each peer, all at one time. A peer that does not answer in
  * the time limit gives no module, and its state tells why. Thus the other tools of the host stay available.
  */
@@ -93,9 +112,10 @@ export async function loadPeers(peers: readonly PeerConfig[], options: LoadPeers
           signal: AbortSignal.timeout(timeoutMs),
           ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
         });
-        return { peer, module };
+        const kept = filterPeerModule(module, peer.tools);
+        return { peer, module: kept.module, hidden: kept.hidden };
       } catch (error) {
-        return { peer, error: errorMessage(error) };
+        return { peer, module: undefined, hidden: 0, error: errorMessage(error) };
       }
     }),
   );
@@ -106,7 +126,12 @@ export async function loadPeers(peers: readonly PeerConfig[], options: LoadPeers
       continue;
     }
     loaded.modules.push(result.module);
-    loaded.states.push({ name: result.peer.name, source: result.peer.source, procedures: result.module.procedures.length });
+    loaded.states.push({
+      name: result.peer.name,
+      source: result.peer.source,
+      procedures: result.module.procedures.length,
+      ...(result.peer.tools !== undefined ? { hidden: result.hidden } : {}),
+    });
   }
   return loaded;
 }

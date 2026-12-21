@@ -16,6 +16,10 @@
  * `media.want` need it for a document with an owner. A wrong or missing token gives `NOT_OWNER`, also for an unknown
  * name. `media.read` needs no token: the host guards it, for example with the access rules of its documents.
  *
+ * The option `holders` gives the read rule of referenced files. With it, the module has `media.ref.read` and no
+ * `media.read`. Thus a reader gets the bytes of a file only through a document that references the file. The rights of
+ * that document apply. `media.ref.read` is a read procedure, so a page can start it.
+ *
  * The option `before` gives a host its own rules. It runs before each call, with the context of the call: the caller,
  * a quota or a size limit. A throw refuses the call.
  *
@@ -33,7 +37,10 @@ import {
   type ProcedureRegistry,
   createProcedure,
 } from "@procedures/client";
+import { base64Size } from "./base64.js";
 import type { MediaStore } from "./media-store.js";
+import { holderOf, readMediaRef, type MediaHolders } from "./ref-read.js";
+import { MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
 import { mediaPut } from "./procedures/media/put.js";
 import { mediaWant } from "./procedures/media/want.js";
 import { mediaChunk } from "./procedures/media/chunk.js";
@@ -48,6 +55,8 @@ import {
   MediaReadOutputSchema,
   MediaStatusInputSchema,
   MediaStatusOutputSchema,
+  MediaRefReadInputSchema,
+  MediaRefReadOutputSchema,
   MediaWantInputSchema,
   MediaWantOutputSchema,
   type MediaChunkInput,
@@ -56,6 +65,8 @@ import {
   type MediaPutOutput,
   type MediaReadInput,
   type MediaReadOutput,
+  type MediaRefReadInput,
+  type MediaRefReadOutput,
   type MediaStatusInput,
   type MediaStatusOutput,
   type MediaWantInput,
@@ -71,7 +82,8 @@ export type MediaCall =
   | { readonly procedure: "want"; readonly input: MediaWantInput }
   | { readonly procedure: "chunk"; readonly input: MediaChunkInput }
   | { readonly procedure: "status"; readonly input: MediaStatusInput }
-  | { readonly procedure: "read"; readonly input: MediaReadInput };
+  | { readonly procedure: "read"; readonly input: MediaReadInput }
+  | { readonly procedure: "ref.read"; readonly input: MediaRefReadInput };
 
 /** The options of `mediaProcedures()`. */
 export interface MediaProceduresOptions {
@@ -80,6 +92,11 @@ export interface MediaProceduresOptions {
    * store changes nothing. A host checks its own rules here, for example the caller of `media.put`.
    */
   readonly before?: ((ctx: ProcedureContext, call: MediaCall) => void | Promise<void>) | undefined;
+  /**
+   * The holder of each kind of document that can reference a file, for example `page`. With holders and a store with
+   * `read`, the module has `media.ref.read` in place of `media.read`. Thus each read goes through a holding document.
+   */
+  readonly holders?: MediaHolders | undefined;
 }
 
 /** This function gives the procedures of this package over the store. */
@@ -177,7 +194,41 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .build();
 
-  return [...procedures, mediaReadProcedure];
+  const holders = options.holders;
+  if (holders === undefined) return [...procedures, mediaReadProcedure];
+
+  const method = "media.ref.read";
+  const mediaRefReadProcedure = createProcedure()
+    .path(["media", "ref", "read"])
+    .input(MediaRefReadInputSchema)
+    .output(MediaRefReadOutputSchema)
+    .meta({
+      description: "Give a range of the bytes of a file that a document references, with the rights of that document",
+      args: [],
+      shorts: {},
+      output: "json",
+      effects: READS_STORE,
+      page: true,
+    })
+    .handler(async (input: MediaRefReadInput, ctx: ProcedureContext): Promise<MediaRefReadOutput> => {
+      // The kind comes from the caller, so a kind that the host does not have is one value of the attribute
+      const kind = holderOf(holders, input.kind) === undefined ? "_OTHER" : input.kind;
+      return observedMediaCall(
+        method,
+        { [MEDIA_ATTRIBUTES.holder]: kind },
+        async () => {
+          await before?.(ctx, { procedure: "ref.read", input });
+          return readMediaRef({ holders, media: { read } }, input, ctx);
+        },
+        (answer) =>
+          answer.ok
+            ? { outcome: "ok", spanAttributes: { [MEDIA_ATTRIBUTES.bytes]: base64Size(answer.base64) } }
+            : { outcome: "refused", attributes: { [MEDIA_ATTRIBUTES.code]: answer.code } },
+      );
+    })
+    .build();
+
+  return [...procedures, mediaRefReadProcedure];
 }
 
 /** The module of this package with no store: it has no procedures. A host gives a store to `createMediaModule()`. */

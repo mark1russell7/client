@@ -3,13 +3,17 @@
  * record, and the checks C1 to C9 then compare the records.
  */
 
+import { QUERY_COLUMN_TYPES, type QueryColumn } from "@mark1russell7/coeval/query";
+import { isMediaName, MAX_READ_BYTES, MEDIA_STATES, type MediaState } from "@procedures/media";
 import * as z from "zod";
 import { CATALOG_RULES, type CatalogCheck, type CatalogProblem, type CatalogRule } from "./catalog/check.js";
 import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityList } from "./contract/capabilities.js";
+import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
 import type { SchemaChange } from "./catalog/change.js";
 import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/changes.js";
 import type { Catalog } from "./catalog/records.js";
 import { CatalogSchema, document, name, SchemaChangeSchema } from "./catalog/schema.js";
+import type { FileCell } from "./file-cell/cell.js";
 import { SchemaDocumentsSchema } from "./move/documents.js";
 import { MOVE_CODES, type CatalogOfSchemas, type MoveCode, type SchemasOfCatalog } from "./move/move.js";
 
@@ -156,3 +160,181 @@ export const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog> = z.objec
   ...MOVE_ANSWER,
   documents: SchemaDocumentsSchema.optional().describe("The schema documents, only when the move has no refusal"),
 }) as unknown as z.ZodType<SchemasOfCatalog>;
+
+/**
+ * The input of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`: a query, and the catalog of a
+ * store of the host or a catalog. Give one of `store` and `catalog`.
+ */
+export interface QueryNamesInput {
+  /** The id of a store of the host. The procedure reads the current catalog of the store. */
+  readonly store?: string | undefined;
+  /** A catalog. With it, the procedure reads no store. */
+  readonly catalog?: Catalog | undefined;
+  /** The query: a `query/1` document with names or with ids. coeval checks its form. */
+  readonly query?: unknown;
+}
+
+/** The input schema of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`. */
+export const QueryNamesInputSchema: z.ZodType<QueryNamesInput> = z
+  .strictObject({
+    store: name("The id of a store of the host. The procedure reads the current catalog of the store").optional(),
+    catalog: CatalogSchema.optional().describe("A catalog. With it, the procedure reads no store"),
+    query: z.unknown().describe("A query/1 document. coeval checks its form, and each problem has its JSON Pointer"),
+  })
+  .refine(({ store, catalog }) => (store === undefined) !== (catalog === undefined), "Give one of store and catalog") as unknown as z.ZodType<QueryNamesInput>;
+
+/** One problem of a query: the JSON Pointer of its part in the document of the caller, and the words. */
+export interface QueryNamesProblem {
+  readonly path: string;
+  readonly problem: string;
+}
+
+/** The output of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`. */
+export type QueryNamesOutput =
+  | { readonly ok: true; readonly query: Readonly<Record<string, unknown>> }
+  | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
+  | { readonly ok: false; readonly code: "NOT_FOUND" };
+
+/** The output schema of `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand`. */
+export const QueryNamesOutputSchema: z.ZodType<QueryNamesOutput> = z.union([
+  z.object({ ok: z.literal(true), query: z.record(z.string(), z.unknown()).describe("The query in its new form") }),
+  z.object({
+    ok: z.literal(false),
+    problems: z.array(z.object({ path: z.string().describe("The JSON Pointer of the part in the query of the caller"), problem: z.string() })).describe("Each problem of the query"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the store has no catalog") }),
+]) as unknown as z.ZodType<QueryNamesOutput>;
+
+/** The input of `datastore.explain`: a store of the host, and a query with the names of a person. */
+export interface ExplainInput {
+  /** The id of a store of the host. The procedure reads its catalog and its capability list. */
+  readonly store: string;
+  /** A `query/1` document. coeval checks its form. */
+  readonly query?: unknown;
+}
+
+/** The input schema of `datastore.explain`. */
+export const ExplainInputSchema: z.ZodType<ExplainInput> = z.strictObject({
+  store: name("The id of a store of the host"),
+  query: z.unknown().describe("A query/1 document with the names of a person. The procedure reads no row"),
+});
+
+/** The output of `datastore.explain`: the plan of the query, its problems, or the reason why there is no plan. */
+export type ExplainOutput =
+  | { readonly ok: true; readonly system: string; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[] }
+  | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
+  | { readonly ok: false; readonly code: "NOT_FOUND" }
+  | { readonly ok: false; readonly code: "NO_CAPABILITY"; readonly capability: CapabilityId; readonly message: string };
+
+/** The id of a capability, for a schema. */
+const CapabilityIdSchema = z.enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]]);
+
+/** The output schema of `datastore.explain`. */
+export const ExplainOutputSchema: z.ZodType<ExplainOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    system: z.string().describe("The kind of the store"),
+    columns: z.array(z.object({ name: z.string(), type: z.enum(QUERY_COLUMN_TYPES) })).describe("The columns of the result"),
+    steps: z
+      .array(z.object({ step: z.enum(PLAN_STEPS), by: z.enum(["store", "core"]), capability: CapabilityIdSchema.optional() }))
+      .describe("Each step of the query, in the order of the work, with the program that does it"),
+  }),
+  z.object({
+    ok: z.literal(false),
+    problems: z.array(z.object({ path: z.string().describe("The JSON Pointer of the part in the query of the caller"), problem: z.string() })).describe("Each problem of the query"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the store has no catalog") }),
+  z.object({
+    ok: z.literal(false),
+    code: z.literal("NO_CAPABILITY").describe("No program does a step of the query"),
+    capability: CapabilityIdSchema.describe("The capability of that step"),
+    message: z.string().describe("The reason, with the words of the capability list"),
+  }),
+]) as unknown as z.ZodType<ExplainOutput>;
+
+/** The input of `datastore.file.list`: the place of a cell, with the ids of its store, its table, its row and its column. */
+export type FileListInput = FileCell;
+
+/** The fields of the place of a cell. */
+const CELL = {
+  store: name("The id of the store"),
+  table: name("The id of the table"),
+  row: name("The id of the row"),
+  column: name("The id of the column"),
+};
+
+/** The input schema of `datastore.file.list`. */
+export const FileListInputSchema: z.ZodType<FileListInput> = z.strictObject(CELL);
+
+/** One file of a cell, for a view of the cell. */
+export interface FileOfCell {
+  /** The name of the media document. The cell holds it, and a read of the file needs it. */
+  readonly document: string;
+  /** The name of the file, for a person. */
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+  readonly state: MediaState;
+  /** The count of the bytes that the store has. */
+  readonly received: number;
+}
+
+/** The output of `datastore.file.list`. */
+export type FileListOutput = { readonly ok: true; readonly files: readonly FileOfCell[]; readonly missing: readonly string[] } | { readonly ok: false; readonly code: "NOT_FOUND" };
+
+/** The answer for a cell that the caller cannot read. */
+const NO_CELL = "The host gives no such cell or file to this caller";
+
+/** The output schema of `datastore.file.list`. */
+export const FileListOutputSchema: z.ZodType<FileListOutput> = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    files: z
+      .array(
+        z.object({
+          document: z.string().describe("The name of the media document of the file. A read of the file needs it"),
+          name: z.string().describe("The name of the file, for a person"),
+          type: z.string().describe("The media type that the person who uploaded the file gave"),
+          size: z.number().int().describe("The number of bytes of the file"),
+          state: z.enum(MEDIA_STATES).describe("The state of the bytes in the store"),
+          received: z.number().int().describe("The number of bytes that the store has"),
+        }),
+      )
+      .describe("The files, in the order of the cell"),
+    missing: z.array(z.string()).describe("The names in the cell with no document for this cell"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe(NO_CELL) }),
+]);
+
+/** The input of `datastore.file.read`. */
+export interface FileReadInput extends FileCell {
+  /** The name of the media document, from the cell. */
+  readonly document: string;
+  readonly offset?: number | undefined;
+  readonly length?: number | undefined;
+}
+
+/** The input schema of `datastore.file.read`. */
+export const FileReadInputSchema: z.ZodType<FileReadInput> = z.strictObject({
+  ...CELL,
+  document: z.string().refine(isMediaName, "The name of a media document has 1 to 200 characters of A-Z a-z 0-9 . _ + -").describe("The name of the media document of the file"),
+  offset: z.number().int().min(0).optional().describe("The position of the first byte to read. The default is 0"),
+  length: z.number().int().min(0).max(MAX_READ_BYTES).optional().describe("The number of bytes to read. The default is the bytes to the end, at most 4 MiB"),
+});
+
+/** The output of `datastore.file.read`. */
+export type FileReadOutput =
+  | { readonly ok: true; readonly type: string; readonly size: number; readonly offset: number; readonly base64: string }
+  | { readonly ok: false; readonly code: "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE" };
+
+/** The output schema of `datastore.file.read`. */
+export const FileReadOutputSchema: z.ZodType<FileReadOutput> = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    type: z.string().describe("The media type of the file"),
+    size: z.number().int().describe("The number of bytes of all the file"),
+    offset: z.number().int().describe("The position of the first byte of the range in the file"),
+    base64: z.string().describe("The bytes of the range as canonical base64 text"),
+  }),
+  z.object({ ok: z.literal(false), code: z.enum(["NOT_FOUND", "NOT_COMPLETE", "BAD_RANGE"]).describe(`${NO_CELL}, the upload is not complete, or the range is not in the file`) }),
+]);

@@ -1,7 +1,8 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`,
- * `geo.trip`, `geo.distance` and `geo.geohash`.
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`,
+ * `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
+ * `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
  * the global `fetch`, so the root stays safe for a browser. A Node host that takes calls from
@@ -19,10 +20,14 @@ import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
 import { geoGeocode } from "./procedures/geo/geocode.js";
 import { geoGeohash } from "./procedures/geo/geohash.js";
+import { geoLineReference } from "./procedures/geo/lineReference.js";
+import { geoParseGeoJson, geoParseGeometry, geoParseLatLon } from "./procedures/geo/parse.js";
 import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
+import { geoWeatherAlerts } from "./procedures/geo/weatherAlerts.js";
+import { geoEarthquakes } from "./procedures/geo/earthquakes.js";
 import { geoPlaces } from "./procedures/geo/places.js";
 import { geoRoute } from "./procedures/geo/route.js";
 import { geoTable } from "./procedures/geo/table.js";
@@ -65,6 +70,14 @@ import {
   type GeoSoilAtPointInput,
   type GeoSoilAtPointOutput,
   GeoSolarAtPointInputSchema,
+  GeoWeatherAlertsInputSchema,
+  GeoWeatherAlertsOutputSchema,
+  type GeoWeatherAlertsInput,
+  type GeoWeatherAlertsOutput,
+  GeoEarthquakesInputSchema,
+  GeoEarthquakesOutputSchema,
+  type GeoEarthquakesInput,
+  type GeoEarthquakesOutput,
   GeoSolarAtPointOutputSchema,
   type GeoSolarAtPointInput,
   type GeoSolarAtPointOutput,
@@ -72,6 +85,14 @@ import {
   type GeoDistanceOutput,
   type GeoGeohashInput,
   type GeoGeohashOutput,
+  GeoLineReferenceInputSchema,
+  GeoLineReferenceOutputSchema,
+  GeoParseGeoJsonOutputSchema,
+  GeoParseInputSchema,
+  GeoParseLatLonOutputSchema,
+  type GeoLineReferenceInput,
+  type GeoLineReferenceOutput,
+  type GeoParseInput,
 } from "./types.js";
 
 const NETWORK_READ = { reads: ["network"], writes: [] };
@@ -90,7 +111,7 @@ export interface GeoProceduresOptions {
   readonly fetch?: GeoFetch | undefined;
   /**
    * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
-   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -345,6 +366,44 @@ function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     .build();
 }
 
+function weatherAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "weatherAlerts"])
+    .input(GeoWeatherAlertsInputSchema)
+    .output(GeoWeatherAlertsOutputSchema)
+    .meta({
+      description: "Give the active weather alerts of the US National Weather Service at a point",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoWeatherAlertsInput, ctx?: ProcedureContext): Promise<GeoWeatherAlertsOutput> =>
+        geoWeatherAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+function earthquakesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "earthquakes"])
+    .input(GeoEarthquakesInputSchema)
+    .output(GeoEarthquakesOutputSchema)
+    .meta({
+      description: "Give the earthquakes around a point from the U.S. Geological Survey, newest first",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoEarthquakesInput, ctx?: ProcedureContext): Promise<GeoEarthquakesOutput> =>
+        geoEarthquakes(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+export const geoWeatherAlertsProcedure: AnyProcedure = weatherAlertsProcedure(undefined, undefined);
+
+export const geoEarthquakesProcedure: AnyProcedure = earthquakesProcedure(undefined, undefined);
+
 export const geoGeocodeProcedure: AnyProcedure = geocodeProcedure(undefined, undefined);
 
 export const geoRouteProcedure: AnyProcedure = routeProcedure(undefined, undefined);
@@ -407,6 +466,64 @@ export const geoGeohashProcedure: AnyProcedure = createProcedure()
   .handler(async (input: GeoGeohashInput): Promise<GeoGeohashOutput> => geoGeohash(input))
   .build();
 
+// =============================================================================
+// geo.parseLatLon, geo.parseGeometry, geo.parseGeoJson and geo.lineReference
+// =============================================================================
+
+/** This function builds a pure procedure that examines a value with a parse of the home. */
+const parseProcedure = (name: string, description: string, output: z.ZodType, parse: (input: GeoParseInput) => Promise<unknown>): AnyProcedure =>
+  createProcedure()
+    .path(["geo", name])
+    .input(GeoParseInputSchema)
+    .output(output)
+    .meta({ description, output: "json", effects: PURE })
+    .handler(async (input: GeoParseInput): Promise<unknown> => parse(input))
+    .build();
+
+export const geoParseLatLonProcedure: AnyProcedure = parseProcedure(
+  "parseLatLon",
+  "Read a point { lat, lon } from a value of any shape. It gives the point, or the GeoError as a record",
+  GeoParseLatLonOutputSchema,
+  geoParseLatLon,
+);
+
+export const geoParseGeometryProcedure: AnyProcedure = parseProcedure(
+  "parseGeometry",
+  "Examine a value against the rules of a GeoJSON geometry. It gives the geometry, or the GeoError as a record",
+  GeoParseGeoJsonOutputSchema,
+  geoParseGeometry,
+);
+
+export const geoParseGeoJsonProcedure: AnyProcedure = parseProcedure(
+  "parseGeoJson",
+  "Examine a value against RFC 7946 (GeoJSON). It gives the object, or the GeoError as a record",
+  GeoParseGeoJsonOutputSchema,
+  geoParseGeoJson,
+);
+
+export const geoLineReferenceProcedure: AnyProcedure = createProcedure()
+  .path(["geo", "lineReference"])
+  .input(GeoLineReferenceInputSchema)
+  .output(GeoLineReferenceOutputSchema)
+  .meta({
+    description:
+      "Put a line on a plane one time, and give its length, the nearest point of the line to each point and the point at each distance. For one query, use geo.nearestOnLine or geo.pointAlongLine",
+    output: "json",
+    effects: PURE,
+  })
+  .handler(async (input: GeoLineReferenceInput): Promise<GeoLineReferenceOutput> => geoLineReference(input))
+  .build();
+
+/** The hand-written procedures with no effect. They do not use the settings of the host. */
+const pureProcedures: readonly AnyProcedure[] = [
+  geoDistanceProcedure,
+  geoGeohashProcedure,
+  geoParseLatLonProcedure,
+  geoParseGeometryProcedure,
+  geoParseGeoJsonProcedure,
+  geoLineReferenceProcedure,
+];
+
 export const geoProcedures: AnyProcedure[] = [
   geoGeocodeProcedure,
   geoRouteProcedure,
@@ -416,11 +533,12 @@ export const geoProcedures: AnyProcedure[] = [
   geoSoilAtPointProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
+  geoWeatherAlertsProcedure,
+  geoEarthquakesProcedure,
   geoPlacesProcedure,
   geoTableProcedure,
   geoTripProcedure,
-  geoDistanceProcedure,
-  geoGeohashProcedure,
+  ...pureProcedures,
 ];
 
 /**
@@ -438,10 +556,11 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     soilAtPointProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),
+    weatherAlertsProcedure(options.fetch, options.pace),
+    earthquakesProcedure(options.fetch, options.pace),
     placesProcedure(options.fetch, options.pace),
     tableProcedure(options.fetch, options.pace),
     tripProcedure(options.fetch, options.pace),
-    geoDistanceProcedure,
-    geoGeohashProcedure,
+    ...pureProcedures,
   ];
 }

@@ -7,9 +7,12 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | Entry | What it has |
 | --- | --- |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
-| `./contract` | The capability list, the interface of an adapter, and `openDatastore`. |
+| `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
+| `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./memory` | An adapter that keeps its rows in memory. |
+| `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
+| `./sqlite` | An adapter that keeps the tables of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 
 ## Install
@@ -189,12 +192,202 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 
 - `collection` gives a `CollectionStorage` of `@procedures/collections` for a table. A row has its cells by stored name, so a rename changes no row.
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
-- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The store does it when the store has each part. If not, the core does it. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+- `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
+- `explain` gives the plan of a query: the program that does each step. It reads no row.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
+
+## The planner
+
+The planner reads the capability list of the store, and it splits a query. The steps have the order of the evaluator of coeval.
+
+| Step | Capability |
+| --- | --- |
+| `from` | None. The store reads the rows when it does a later step, or with no other step when it filters. |
+| `joins` | `link` |
+| `compute` | `filter`. The core computes a column also for a store with no filter. |
+| `where` | `filter` |
+| `group` | `totals` |
+| `order`, `limit` | `filter` |
+| `select` | None. The program that does the last step gives the columns. |
+
+- The store does the first steps, while the level of each one is `store`. It gets a `query/1` document with only those steps.
+- The core does each later step over the rows of the store, on 10,000 rows at most. More rows stop the query, and `stopped` is `rows`.
+- When the core does later steps, the plan has `maxRows`. A store can stop at one row more.
+- A step with the level `none` refuses the query before a read. The refusal has the capability and the words of its line.
+- A `select` has 100 columns at most. When the core reads more columns than that, the core does each step.
+
+```ts
+await store.explain({ format: "query/1", from: { table: "plants" }, order: [{ column: "plants.name" }] });
+// steps: from and order by the core, with the capability filter for order, then select by the core
+```
+
+The planner does not compare the cost of two good plans.
+
+## A SQLite file
+
+```ts
+import { openDatastore } from "@procedures/datastore/contract";
+import { sqliteAdapter } from "@procedures/datastore/sqlite";
+
+const store = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: "garden.db" }) });
+```
+
+`sqliteAdapter` opens the file through `openDatabase` of `@mark1russell7/sqlite`, and makes the tables of the catalog.
+
+- Each table and join table is a STRICT table. Its key is `_id`, and each column has its stored name and a type of SQLite.
+- A live `ref` column is a foreign key with the delete rule of its link. SQLite checks it at the commit, so a batch can write a row and a link to it in each order.
+- A link from one to one and a join table have a unique index. Each live `ref` column has an index.
+- `compileSqlite` of `@mark1russell7/coeval/query` writes the SQL text of a query, and SQLite does the query.
+- A rename writes only the records of the catalog. The tables have stored names only, so their SQL text does not change.
+- A new table or a new column changes the live file with `CREATE TABLE` or `ALTER TABLE ADD COLUMN`. A different foreign key or type copies the table to a new table in one transaction. A row that breaks a new foreign key or a new unique index refuses the change, and the file stays as it was.
+- The feed tells each changed row, also the rows that a delete rule changes.
+- A typed cell with the value `null` is an empty cell, so a read gives no key for it. A JSON cell keeps `null`.
+
+`SQLITE_CAPABILITIES` gives its list. The core checks the values. The store does the reads, the commit, the versions, the unique values, the links and the feed.
+
+## A MongoDB database
+
+```ts
+import { openDatastore } from "@procedures/datastore/contract";
+import { mongoAdapter } from "@procedures/datastore/mongo";
+
+const adapter = await mongoAdapter({ client, database: "garden", catalog });
+const store = openDatastore({ catalog, adapter });
+```
+
+`mongoAdapter` keeps each table in one collection through `MongoDocumentStorage` of `@procedures/mongo`. The adapter does not close the client.
+
+- A row is one flat document with the fields `id` and `values`. The documents have the change log and the versions of the storage.
+- A join table holds a link from many to many. Its pair of `ref` columns has a unique index. The `ref` column of a link from one to one has a unique index too.
+- A partial filter keeps the tombstones and the empty cells out of each unique index.
+- At its start, the adapter sends `hello` to the server. The answer selects one of two capability lists.
+- The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
+
+The two lists are different in three lines. Each of the three needs a replica set.
+
+| Line | Replica set | Single server |
+| --- | --- | --- |
+| `commit` | `store`: one transaction writes the batch over many collections. | `none`: a batch has one write. |
+| `keys` | `core`: the core checks a link, and one transaction does the writes of the delete rules. | `none`: a delete rule writes many rows. |
+| `feed` | `store`: the adapter tells its own commits, and a change stream of each table tells the writes of other programs. | `none`: a single server has no change stream. |
+
+`MONGO_REPLICA_CAPABILITIES` and `MONGO_SINGLE_CAPABILITIES` give the two lists. The option `topology: "single-server"` selects the list of a single server on each server.
+
+The core checks a link before the transaction. Thus a write of a different program between the check and the commit can break a link.
+
+## A live query
+
+A live query keeps the rows of a query current for a reader. The messages have the format `live-query/1`, and each transport sends the same messages.
+
+| Message | What it tells the reader |
+| --- | --- |
+| `snapshot` | Each row of the query at a position. |
+| `changes` | The rows that came in or changed, and the ids that left, after `from` up to `position`. |
+| `caught-up` | The session sent each change up to its position. |
+| `beat` | The session is alive. It has the position of the last change that the session sent. |
+| `reset` | The reader drops its rows. A snapshot follows. |
+
+A position is the number of a change of the store. The version of a row is the position of the change that wrote it. The reader applies each message with `applyLiveMessage`:
+
+- A row or an out applies only when its version is larger than the known version of its id. So a message that comes two times, or in a new order, changes nothing.
+- A snapshot replaces each row at or before its position, and keeps each later row.
+- The position goes forward only when a message starts at or before it. A gap thus stays visible, and the next session starts before it.
+
+A host gives a source and a path. `liveQueryProcedures` makes two procedures:
+
+- `<path>.watch` is a stream of messages, with a beat when no change comes.
+- `<path>.read` gives the messages after a position in one answer. With `waitMs`, the read waits for a change.
+
+```ts
+import { createRegistry } from "@procedures/client";
+import { liveQueryProcedures, memoryLiveSource } from "@procedures/datastore/contract";
+
+const source = memoryLiveSource({ admits: (values) => values.status === "open" });
+const registry = createRegistry();
+for (const procedure of liveQueryProcedures({ path: ["asks", "live"], sourceOf: () => source })) registry.register(procedure);
+source.write({ type: "set", id: "a1", values: { status: "open" } });
+```
+
+A reader uses one of five strategies. The three stream strategies differ only in the transport of the client.
+
+| Strategy | The function | The procedure |
+| --- | --- | --- |
+| `websocket`, `http-stream`, `local` | `streamStrategy(client, path, name)` | `<path>.watch` |
+| `long-poll` | `longPollStrategy(client, path, waitMs)` | `<path>.read` with `waitMs` |
+| `poll` | `pollStrategy(client, path, everyMs)` | `<path>.read` |
+
+```ts
+import { readLiveQuery, streamStrategy } from "@procedures/datastore/contract";
+
+const reader = readLiveQuery(streamStrategy(client, ["asks", "live"], "websocket"), { onChange: render });
+await reader.ready;
+reader.close();
+```
+
+The reader opens a new session from its position at these events:
+
+- an error, or the end of a stream
+- a time with no message (`idleMs`)
+- a gap that a `caught-up` or a `beat` shows
+
+The telemetry:
+
+- A stream session is a span `datastore.live.session`. Each message with rows is a child span `datastore.live.send`. A read is a span with the name of its procedure.
+- Each message is a point of `procedures.datastore.live.messages`, with its kind and its side.
+- A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
+- No signal holds the id or a value of a row.
+
+## A column of files
+
+A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
+
+A host gives two things: the row of a cell for a caller, and the store of the media documents. The rights of a file are the rights of its row.
+
+```ts
+import { createRegistry } from "@procedures/client";
+import { createDatastoreModule } from "@procedures/datastore";
+import { createMediaModule } from "@procedures/media";
+
+const registry = createRegistry(
+  createMediaModule({ store: media }),
+  createDatastoreModule({
+    files: {
+      media,
+      // `undefined` for a row that the caller cannot read
+      rowOf: async ({ table, row }, context) => {
+        const found = (await canRead(context, table, row)) ? await store.collection(table).get(row) : undefined;
+        return found && { catalog: store.catalog, row: found };
+      },
+    },
+  }),
+);
+```
+
+An editor uses the entry `./file-cell`. It has no element of a page, so each kit can use it.
+
+```ts
+import { readCellFile, uploadCellFiles, viewOfType, withCellFiles } from "@procedures/datastore/file-cell";
+
+const cell = { store: "garden", table: "tbl-plants0000", row: "p1", column: "col-photos0000" };
+const names = await uploadCellFiles(call, { cell, files: [...event.dataTransfer.files] });
+await saveCell(cell, withCellFiles(value, names)); // the row write of the host
+
+const { type, bytes } = await readCellFile(call, cell, names[0]);
+const { picture, openAs } = viewOfType(type);
+const url = URL.createObjectURL(new Blob([bytes], { type: openAs }));
+```
+
+- The address of a cell has only ids. A rename of a table or a column changes no file.
+- The cell names the document, and the document names its cell. The read checks the two names. Thus the name of a document in a different cell gives no bytes.
+- A copy of a cell to a different row does not copy its files. The field `missing` of the list names them.
+- A refused read has one code, `NOT_FOUND`, for each reason. A caller does not learn that a row or a file is there.
+- `viewOfType` gives `application/octet-stream` for a type that can hold a program, for example HTML or SVG. Use its `openAs`, because a `Blob` has the origin of the page.
+- The removal of a name from a cell keeps the media document in its store.
+- The media store keeps equal files one time, by their SHA-256. A person with the SHA-256 of a stored file can put a document with it, and the store sends no bytes. The list gives no SHA-256, so do not show one.
 
 ## Test an adapter
 
@@ -216,8 +409,24 @@ The suite has one case for each line of the list, one for a change of the catalo
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
+| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
+| `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
+| `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
+| `datastore.query.bind` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the stored form of a `query/1` document, with ids in the place of names. |
+| `datastore.query.name` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: a stored query with the current names of the catalog. |
+| `datastore.query.expand` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the query with plain joins in the place of each step along a link. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
+
+### Saved queries
+
+A saved query with names breaks after a rename. Thus a store keeps the stored form of a query, for example in a view.
+
+- The three procedures `datastore.query.*` use the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
+- With `store`, a procedure reads the current catalog of a store of the host. With `catalog`, it reads no store.
+- A bad query gives `{ ok: false, problems }`. Each problem has the JSON Pointer of its part in the query.
+- A store that the host does not give gives the code `NOT_FOUND`.
+- The check C9 and `readersOf` read the ids of a stored query. A contract test keeps the two forms the same.
 
 ## Telemetry
 
@@ -225,15 +434,21 @@ Each call of a procedure has a span with the name of the procedure, in the scope
 
 Each operation of an open datastore has a span too, for example `datastore.write`. The spans of its calls to the store are inside it.
 
+The span of a query and of a plan has the steps of the store and of the core, in `procedures.datastore.plan.store` and `procedures.datastore.plan.core`.
+
 The name of a span of a call to the store is the operation and the id of the table, for example `getAll tbl-plants0000`. Its attributes are `db.system.name`, `db.operation.name` and `procedures.datastore.table`. A call for more than one table has only the operation in its name. The span does not set `db.collection.name`, because the stored name of a table is the first name that a person gave.
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query` and `change`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain` and `change`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
+
+The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
+
+The span of `datastore.query.*` has the count of the problems of the query. The span of coeval is inside it.
 
 A refusal gives a log record of the severity WARN, and a change of the catalog gives one of the severity INFO.
 

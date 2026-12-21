@@ -16,6 +16,7 @@ import { claudeStart } from "./procedures/claude/start.js";
 import { claudeRead } from "./procedures/claude/read.js";
 import { claudeFollow } from "./procedures/claude/follow.js";
 import { claudeCancel } from "./procedures/claude/cancel.js";
+import { claudeRun, claudeStream } from "./procedures/claude/run.js";
 import {
   ClaudeStartInputSchema,
   ClaudeStartOutputSchema,
@@ -25,6 +26,11 @@ import {
   ClaudeFollowOutputSchema,
   ClaudeCancelInputSchema,
   ClaudeCancelOutputSchema,
+  ClaudeRunInputSchema,
+  ClaudeRunOutputSchema,
+  ClaudeStreamOutputSchema,
+  type ClaudeRunInput,
+  type ClaudeRunOutput,
   type ClaudeStartInput,
   type ClaudeStartOutput,
   type ClaudeReadInput,
@@ -41,6 +47,15 @@ const START_UNDER_A_ROOT: FsRootRules = {
   refuse:
     "it starts the claude program of its input with free arguments, the agent of the turn reads and changes files in each folder, and claude reads its configuration in the home folder",
 };
+
+/** The rule of `claude.run` and `claude.stream` under a root of the files: a root refuses them, as `claude.start`. */
+const RUN_UNDER_A_ROOT: FsRootRules = {
+  refuse:
+    "it starts the claude program of its input, the agent of the run reads and changes files in each folder, and claude reads its configuration in the home folder",
+};
+
+/** The effects of a run: the agent can read and change files, start programs and use the network. */
+const RUN_EFFECTS = { reads: ["fs", "network", "process"], writes: ["fs", "network", "process"] } as const;
 
 /** The rule of `claude.read` and `claude.follow` under a root: the output file is in the root. */
 const READ_IN_A_ROOT: FsRootRules = { paths: ["outputFile"] };
@@ -109,7 +124,47 @@ export const claudeCancelProcedure: AnyProcedure = createProcedure()
   .handler(async (input: ClaudeCancelInput): Promise<ClaudeCancelOutput> => claudeCancel(input))
   .build();
 
-export const claudeCliProcedures: AnyProcedure[] = [claudeStartProcedure, claudeReadProcedure, claudeFollowProcedure, claudeCancelProcedure];
+export const claudeRunProcedure: AnyProcedure = createProcedure()
+  .path(["claude", "run"])
+  .input(ClaudeRunInputSchema)
+  .output(ClaudeRunOutputSchema)
+  .meta({
+    description: "Run the Claude Code CLI to its end and give the record: exit, turns, tokens, cost estimate and refusals",
+    args: ["prompt"],
+    shorts: { cwd: "C", model: "m" },
+    output: "json",
+    effects: RUN_EFFECTS,
+    fsRoot: RUN_UNDER_A_ROOT,
+  })
+  .handler(async (input: ClaudeRunInput, ctx): Promise<ClaudeRunOutput> => claudeRun(input, ctx))
+  .build();
+
+export const claudeStreamProcedure: AnyProcedure = createProcedure()
+  .path(["claude", "stream"])
+  .input(ClaudeRunInputSchema)
+  .output(ClaudeStreamOutputSchema)
+  .meta({
+    description: "Run the Claude Code CLI and stream each event, then the record of the run",
+    args: ["prompt"],
+    shorts: { cwd: "C", model: "m" },
+    output: "json",
+    streaming: true,
+    // A run has no time limit unless the input gives timeoutMs: the stream ends with the run
+    stream: { unbounded: true },
+    effects: RUN_EFFECTS,
+    fsRoot: RUN_UNDER_A_ROOT,
+  })
+  .handler(claudeStream)
+  .build();
+
+export const claudeCliProcedures: AnyProcedure[] = [
+  claudeStartProcedure,
+  claudeReadProcedure,
+  claudeFollowProcedure,
+  claudeCancelProcedure,
+  claudeRunProcedure,
+  claudeStreamProcedure,
+];
 
 const claudeCliPackage: PackageDefinition = definePackage("@procedures/claude-cli", claudeCliProcedures);
 

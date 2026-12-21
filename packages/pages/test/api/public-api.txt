@@ -6,6 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
+type BudgetClock: dist/draw.d.ts#BudgetClock
 type CallerReader: dist/page-sources.d.ts#CallerReader
 CatalogError: dist/module.d.ts#CatalogError
 ChartsCheckInput: dist/types.d.ts#ChartsCheckInput
@@ -45,6 +46,9 @@ type DrawPlan: dist/draw.d.ts#DrawPlan
 type DrawResult: dist/draw.d.ts#DrawResult
 type ExposeRule: dist/expose.d.ts#ExposeRule
 HIDDEN_ARGUMENTS: dist/page-actions.d.ts#HIDDEN_ARGUMENTS
+HIDDEN_TEXT: dist/page-texts.d.ts#HIDDEN_TEXT
+HIDDEN_TEXT_WORDS: dist/page-texts.d.ts#HIDDEN_TEXT_WORDS
+HIDDEN_VALUE: dist/page-texts.d.ts#HIDDEN_VALUE
 PAGES_ATTRIBUTES: dist/telemetry.d.ts#PAGES_ATTRIBUTES
 PAGES_DURATION: dist/telemetry.d.ts#PAGES_DURATION
 PAGES_DURATION_BUCKETS: dist/telemetry.d.ts#PAGES_DURATION_BUCKETS
@@ -93,6 +97,9 @@ cutRows: dist/draw.d.ts#cutRows
 drawBlock: dist/draw.d.ts#drawBlock
 drawLimits: dist/limits.d.ts#drawLimits
 hasHiddenArguments: dist/page-actions.d.ts#hasHiddenArguments
+holdsWorkspace: dist/page-texts.d.ts#holdsWorkspace
+namesWorkspace: dist/page-texts.d.ts#namesWorkspace
+pageMediaHolder: dist/pages.d.ts#pageMediaHolder
 pageRights: dist/page-rights.d.ts#pageRights
 pagesModule: dist/module.d.ts#pagesModule
 procedureSource: dist/page-sources.d.ts#procedureSource
@@ -125,6 +132,11 @@ pagesModule: dist/module.d.ts#pagesModule
 registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
 
 ## Declarations
+
+### dist/draw.d.ts#BudgetClock
+export interface BudgetClock {
+    after(ms: number, run: () => void): () => void;
+}
 
 ### dist/draw.d.ts#DrawBlock
 export interface DrawBlock {
@@ -357,7 +369,7 @@ export declare class PageStoreError extends Error {
 }
 
 ### dist/page-store.d.ts#PageStoreOperation
-export type PageStoreOperation = keyof PageStore;
+export type PageStoreOperation = keyof PageStore | "workspaces";
 
 ### dist/page-store.d.ts#PageVersion
 export type PageVersion = VersionDoc<PageChange, "page">;
@@ -373,6 +385,23 @@ export interface PageWrite {
         readonly doc: PageProposal;
     };
 }
+
+### dist/page-texts.d.ts#HIDDEN_TEXT
+export declare const HIDDEN_TEXT = "[hidden]";
+
+### dist/page-texts.d.ts#HIDDEN_TEXT_WORDS
+export declare const HIDDEN_TEXT_WORDS = "this text names a workspace that you or this page cannot read";
+
+### dist/page-texts.d.ts#HIDDEN_VALUE
+export declare const HIDDEN_VALUE: {
+    readonly $hidden: true;
+};
+
+### dist/page-texts.d.ts#holdsWorkspace
+export declare function holdsWorkspace(value: unknown, ids: readonly string[]): boolean;
+
+### dist/page-texts.d.ts#namesWorkspace
+export declare function namesWorkspace(text: string, ids: readonly string[]): boolean;
 
 ### dist/pages.d.ts#DrawFailure
 export interface DrawFailure {
@@ -461,6 +490,7 @@ export type PagesReadOutput = {
 export interface PagesStoreOptions {
     readonly store: PageStore;
     readonly storeBudgetMs?: number;
+    readonly storeClock?: BudgetClock;
     readonly workspaces: WorkspaceModel | (() => WorkspaceModel | Promise<WorkspaceModel>);
     readonly subjectOf?: (principal: ProcedureContext["principal"]) => AccessSubject;
     readonly sources?: Readonly<Record<string, PageSource>>;
@@ -482,8 +512,13 @@ export interface ProposalView {
 export interface WithheldPart {
     readonly binding?: string;
     readonly action?: string;
+    readonly proposal?: number;
+    readonly pointer?: string;
     readonly words: string;
 }
+
+### dist/pages.d.ts#pageMediaHolder
+export declare function pageMediaHolder(pages: PagesStoreOptions, shapes?: HostFacts["shapes"]): MediaHolder;
 
 ### dist/telemetry.d.ts#PAGES_ATTRIBUTES
 export declare const PAGES_ATTRIBUTES: {

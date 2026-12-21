@@ -63,6 +63,7 @@ describe("cli.parse", () => {
       globals: { format: "json" },
       extraArguments: [],
       errors: [],
+      problems: [],
     });
   });
 

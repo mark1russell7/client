@@ -446,6 +446,29 @@ describe("the owner token", () => {
   });
 });
 
+describe("the open of a host", () => {
+  it("gives the status of the owner with no token, and no procedure reaches it", async () => {
+    const store = mediaStore(await folderStore());
+    const bytes = bytesOf(10, 5);
+    const document = documentWith([{ path: "/photos/0", bytes }]);
+    const { token } = await store.putDocument("shelf-7", document, createOwnerToken());
+    expect(await store.open("shelf-7")).toEqual(await store.status("shelf-7", token));
+    const id = sha256Hex(bytes);
+    await store.putChunk(id, 0, bytes, token);
+    const opened = await store.open("shelf-7");
+    expect(opened).toEqual(await store.status("shelf-7", token));
+    expect(opened?.files).toMatchObject([{ id, state: "complete", received: 10 }]);
+    expect(JSON.stringify(opened)).not.toContain(token);
+    expect(createMediaModule({ store }).procedures.map(({ path }) => path.join("."))).not.toContain("media.open");
+  });
+
+  it("gives undefined for an unknown name, and refuses a name that is not a name of a document", async () => {
+    const store = mediaStore(await folderStore());
+    expect(await store.open("nothing")).toBeUndefined();
+    await expect(store.open("../shelf-7")).rejects.toThrow(RangeError);
+  });
+});
+
 describe("a document of an earlier version, with no owner", () => {
   /** This function keeps a document and an upload as an earlier version of the store did: with no owner. */
   async function legacy(blobs: BlobStore, name: string, bytes: Uint8Array): Promise<string> {

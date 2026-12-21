@@ -1,0 +1,35 @@
+# The public API of @procedures/market
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+marketManifest: dist/manifest.d.ts#manifest
+marketModule: dist/module.d.ts#marketModule
+registerMarketProcedures: dist/module.d.ts#registerMarketProcedures
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#marketModule
+marketManifest: dist/manifest.d.ts#manifest
+marketModule: dist/module.d.ts#marketModule
+registerMarketProcedures: dist/module.d.ts#registerMarketProcedures
+
+## ./register (dist/register.d.ts): names
+
+marketManifest: dist/manifest.d.ts#manifest
+marketModule: dist/module.d.ts#marketModule
+registerMarketProcedures: dist/module.d.ts#registerMarketProcedures
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#marketModule
+export declare const marketModule: ProcedureModule;
+
+### dist/module.d.ts#registerMarketProcedures
+export declare function registerMarketProcedures(registry?: ProcedureRegistry): void;

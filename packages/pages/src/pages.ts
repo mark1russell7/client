@@ -41,13 +41,15 @@ import { SHAPES } from "@mark1russell7/splay/shapes";
 import { keyToPath, resolveIn, type ProcedureContext } from "@procedures/client";
 import { subjectOf as accessSubjectOf, type AccessSubject } from "@procedures/access";
 import type { WorkspaceModel } from "@procedures/access/workspaces";
-import { cutRows, drawBlock, readBinding, rowCount, type DrawHost } from "./draw.js";
+import { findMediaRefs, type MediaHolder } from "@procedures/media";
+import { cutRows, drawBlock, readBinding, rowCount, type BudgetClock, type DrawHost } from "./draw.js";
 import { PROCEDURE_SOURCE } from "./expose.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
-import { actionView, hasHiddenArguments, type JsonValue } from "./page-actions.js";
+import { actionView, type JsonValue } from "./page-actions.js";
 import { pageRights, type PageRights } from "./page-rights.js";
 import { bindingRequest, readOpenSource, requestRefusal, type PageCache, type PageSource, type SourceHost } from "./page-sources.js";
-import { guardedStore, storeBudget, storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
+import { guardedStore, guardedWorkspaces, storeBudget, storedPage, storedProposals, storedVersions, valueAt, type PageProposal, type PageStore, type PageVersion, type PageWrite } from "./page-store.js";
+import { HIDDEN_TEXT, HIDDEN_TEXT_WORDS, hideTexts, holdsWorkspace, markerPointers, namesWorkspace } from "./page-texts.js";
 import { recordCallFailure } from "./telemetry.js";
 
 /** The settings of the pages of a host. */
@@ -56,7 +58,12 @@ export interface PagesStoreOptions {
   readonly store: PageStore;
   /** The time budget of each call of the store, in milliseconds. The default is 5000. */
   readonly storeBudgetMs?: number;
-  /** The model of the workspaces, or a function that gives it for each call. It decides each right. */
+  /** The timer of the store budget. The default is the timer of the platform. A test gives a fake clock of `@mark1russell7/algebra/clock`. */
+  readonly storeClock?: BudgetClock;
+  /**
+   * The model of the workspaces, or a function that gives it for each call. It decides each right. The function has the
+   * time budget of the store. A function that fails or passes the budget gives a `PageStoreCallError`.
+   */
   readonly workspaces: WorkspaceModel | (() => WorkspaceModel | Promise<WorkspaceModel>);
   /** The subject of the principal of a call. The default is `subjectOf` of `@procedures/access`. */
   readonly subjectOf?: (principal: ProcedureContext["principal"]) => AccessSubject;
@@ -90,12 +97,16 @@ export interface PageRefusal {
 }
 
 /**
- * A part of a page that the caller does not get, with the reason: a binding by its key, or an action by its id. A
- * withheld action that is in the page has hidden arguments (`HIDDEN_ARGUMENTS`).
+ * A part of a page that the caller does not get, with the reason. The part is a binding, an action, a text of the page
+ * or a text of a proposal. A withheld action that is in the page has hidden arguments (`HIDDEN_ARGUMENTS`). A hidden
+ * text has a marker in its place (`HIDDEN_TEXT` or `HIDDEN_VALUE`). The words name no workspace.
  */
 export interface WithheldPart {
   readonly binding?: string;
   readonly action?: string;
+  readonly proposal?: number;
+  /** The JSON Pointer of a hidden text: in the value of the page, or in the proposal. */
+  readonly pointer?: string;
   readonly words: string;
 }
 
@@ -217,12 +228,17 @@ interface OpenPage {
 
 /** This function gives the page with the rights of the caller, or `undefined` when the caller gets no page. */
 async function openPage(host: PagesHost, id: string, ctx: ProcedureContext): Promise<OpenPage | undefined> {
-  if (host.pages === undefined) return undefined;
-  const options = { ...host.pages, store: guardedStore(host.pages.store, storeBudget(host.pages.storeBudgetMs)) };
-  const shapes = shapesOf(host);
+  return openStored(host.pages, shapesOf(host), id, ctx);
+}
+
+/** This function gives the page of the store with the rights of the caller, or `undefined` when the caller gets no page. */
+async function openStored(pages: PagesStoreOptions | undefined, shapes: Pick<HostFacts, "shapes">, id: string, ctx: ProcedureContext): Promise<OpenPage | undefined> {
+  if (pages === undefined) return undefined;
+  const budgetMs = storeBudget(pages.storeBudgetMs);
+  const options = { ...pages, store: guardedStore(pages.store, budgetMs, pages.storeClock) };
   const page = await storedPage(options.store, id, shapes);
   if (page === undefined) return undefined;
-  const model = typeof options.workspaces === "function" ? await options.workspaces() : options.workspaces;
+  const model = typeof options.workspaces === "function" ? await guardedWorkspaces(options.workspaces, budgetMs, pages.storeClock) : options.workspaces;
   const rights = pageRights(model, (options.subjectOf ?? accessSubjectOf)(ctx.principal), page.workspace);
   return rights.read ? { options, shapes, page, rights } : undefined;
 }
@@ -296,8 +312,9 @@ const noVersion = (page: StoredPage): PageRefusal => refused("INVALID", [{ point
 
 /**
  * This function reads a page as the caller. The answer has no binding whose source the rule refuses. An action that names
- * a workspace that the caller cannot read keeps its place with hidden arguments (`page-actions.ts`). The list
- * `withheld` has the key and the reason of each one. The arguments get the initial state.
+ * a workspace that the caller cannot read keeps its place with hidden arguments (`page-actions.ts`). Each other text that
+ * names such a workspace has a marker in its place (`page-texts.ts`). The list `withheld` has the place and the reason
+ * of each one. The arguments get the initial state.
  */
 export async function readPageAs(host: PagesHost, input: PagesReadInput, ctx: ProcedureContext): Promise<PagesReadOutput> {
   const open = await openPage(host, input.id, ctx);
@@ -309,9 +326,12 @@ export async function readPageAs(host: PagesHost, input: PagesReadInput, ctx: Pr
   const state = initialState(page.value);
   const bindings: Record<string, Binding> = {};
   const withheld: WithheldPart[] = [];
+  const { hidden } = open.rights;
   for (const [key, binding] of Object.entries(page.value.bindings)) {
     const request = await bindingRequest(binding, state, sources);
-    if (request.tag === "ok") bindings[key] = binding;
+    // A binding is one part: a text in its steps or its map that names a hidden workspace withholds all of it
+    if (request.tag === "ok" && holdsWorkspace(binding, hidden)) withheld.push({ binding: key, words: HIDDEN_TEXT_WORDS });
+    else if (request.tag === "ok") bindings[key] = binding;
     else withheld.push({ binding: key, words: request.error });
   }
   const actions: PageAction[] = [];
@@ -320,16 +340,36 @@ export async function readPageAs(host: PagesHost, input: PagesReadInput, ctx: Pr
     if (action !== undefined) actions.push(action);
     if (words !== undefined) withheld.push({ action: stored.id, words });
   }
-  return { ok: true, page: { ...page, value: { ...page.value, bindings, actions } }, head: open.page.version, withheld, proposals: await openProposals(open) };
+  const texts = hideTexts({ ...page.value, bindings, actions }, hidden);
+  withheld.push(...texts.hidden.map((part) => ({ ...part, words: HIDDEN_TEXT_WORDS })));
+  const proposals = await openProposals(open, withheld);
+  return { ok: true, page: { ...page, value: texts.value }, head: open.page.version, withheld, proposals };
 }
 
-/** This function gives the open proposals of a page, with the words of each change. */
-async function openProposals(open: OpenPage): Promise<ProposalView[]> {
+/** This function gives a text, or the hidden text with its place in `withheld` when it names a hidden workspace. */
+function proposalText(text: string, open: OpenPage, part: Omit<WithheldPart, "words">, withheld: WithheldPart[]): string {
+  if (!namesWorkspace(text, open.rights.hidden)) return text;
+  withheld.push({ ...part, words: HIDDEN_TEXT_WORDS });
+  return HIDDEN_TEXT;
+}
+
+/**
+ * This function gives the open proposals of a page, with the words of each change. A note or words that name a hidden
+ * workspace have the hidden text in their place, and their place goes into `withheld`.
+ */
+async function openProposals(open: OpenPage, withheld: WithheldPart[]): Promise<ProposalView[]> {
   const { store } = open.options;
   const proposals = (await storedProposals(store, open.page.id)).filter((proposal) => proposal.decided === undefined);
   if (proposals.length === 0) return [];
   const versions = await storedVersions(store, open.page.id);
-  return proposals.map(({ number, base, at, by, note, changes }) => ({ number, base, at, by, note, words: changeWords(pageAlgebra, valueAt(versions, base), changes) }));
+  return proposals.map(({ number, base, at, by, note, changes }) => ({
+    number,
+    base,
+    at,
+    by,
+    note: proposalText(note, open, { proposal: number, pointer: "/note" }, withheld),
+    words: changeWords(pageAlgebra, valueAt(versions, base), changes).map((words, index) => proposalText(words, open, { proposal: number, pointer: `/words/${index}` }, withheld)),
+  }));
 }
 
 /** This function gives the page after the changes, or the refusal. The check includes the facts of the host. */
@@ -338,7 +378,32 @@ async function nextPage(host: PagesHost, open: OpenPage, changes: readonly PageC
   if (next.tag === "err") return err(refused("INVALID", next.error));
   const procedures = await procedureFacts(open.options, next.value.value, ctx);
   const checked = checkWrite(next.value, { catalog: host.draw.catalog, procedures, ...shapesOf(host) });
-  return checked.tag === "err" ? err(refused("INVALID", checked.error)) : checked;
+  if (checked.tag === "err") return err(refused("INVALID", checked.error));
+  const files = fileProblems(checked.value.value);
+  return files.length > 0 ? err(refused("INVALID", files)) : checked;
+}
+
+/** This function gives the problems of the file references in the blocks of a page, with the check of the media core. */
+function fileProblems(value: PageValue): PageProblem[] {
+  const found = findMediaRefs(filePart(value));
+  return found.tag === "ok" ? [] : found.error.map(({ at, message }) => ({ pointer: at, words: message }));
+}
+
+/** The part of a page that holds its file references: the blocks. A reader of the page reads each block. */
+const filePart = (value: PageValue): { readonly blocks: PageValue["blocks"] } => ({ blocks: value.blocks });
+
+/**
+ * This function gives the holder of the pages for `media.ref.read`. A reader of a page reads the files that its blocks
+ * reference, at the head version. The path of a file starts with `/blocks`, for example `/blocks/hero/props/image`. A
+ * caller that cannot read the workspace of the page gets no file. Give it the same settings as `createPagesModule`.
+ */
+export function pageMediaHolder(pages: PagesStoreOptions, shapes?: HostFacts["shapes"]): MediaHolder {
+  storeBudget(pages.storeBudgetMs);
+  const facts: Pick<HostFacts, "shapes"> = shapes === undefined ? {} : { shapes };
+  return async (id, ctx) => {
+    const open = await openStored(pages, facts, id, ctx);
+    return open === undefined ? undefined : filePart(open.page.value);
+  };
 }
 
 /**
@@ -359,8 +424,9 @@ export async function changePageAs(host: PagesHost, input: PagesChangeInput, ctx
   const problems = (input.changes ?? []).flatMap((change, index) => changeProblems(change, index));
   if (problems.length > 0) return refused("INVALID", problems);
   const changes = (input.changes ?? []) as readonly PageChange[];
-  const marked = changes.flatMap((change, index) => ("action" in change && hasHiddenArguments(change.action) ? [{ pointer: `/changes/${index}/action/command/call/value`, words: "these arguments are hidden from you, so you cannot save them" }] : []));
+  const marked = changes.flatMap((change, index) => markerPointers(change, `/changes/${index}`)).map((pointer) => ({ pointer, words: "this part is hidden from you, so you cannot save it" }));
   if (marked.length > 0) return refused("INVALID", marked);
+  if (input.propose !== undefined && markerPointers(input.propose.note, "/propose/note").length > 0) return refused("INVALID", [{ pointer: "/propose/note", words: "this part is hidden from you, so you cannot save it" }]);
   const next = await nextPage(host, open, changes, at, ctx);
   if (next.tag === "err") return next.error;
   const same = next.value.version === page.version;

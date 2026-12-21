@@ -101,6 +101,7 @@ type StorageChange: dist/storage/storage-hints.d.ts#StorageChange
 type StorageChangeHint: dist/storage/storage-hints.d.ts#StorageChangeHint
 type StorageChangesWatch: dist/storage/storage-hints.d.ts#StorageChangesWatch
 type StorageHintPublisher: dist/storage/storage-hints.d.ts#StorageHintPublisher
+type StorageTransactionWrite: dist/storage/document-storage.d.ts#StorageTransactionWrite
 type StoredDocumentEntry: dist/storage/document-storage.d.ts#StoredDocumentEntry
 type StoredForm: dist/storage/document-storage.d.ts#StoredForm
 TOMBSTONE_FIELD: dist/storage/document-storage.d.ts#TOMBSTONE_FIELD
@@ -129,6 +130,7 @@ countProcedure: dist/procedures/documents.count.d.ts#countProcedure
 createCollectionProcedure: dist/procedures/collections.create.d.ts#createCollectionProcedure
 createIndexProcedure: dist/procedures/indexes.create.d.ts#createIndexProcedure
 cutResults: dist/storage/pipeline-scope.d.ts#cutResults
+databaseHasTransactions: dist/storage/document-storage.d.ts#databaseHasTransactions
 decodeStoredDocument: dist/storage/document-storage.d.ts#decodeStoredDocument
 deleteProcedure: dist/procedures/documents.delete.d.ts#deleteProcedure
 disconnect: dist/connection.d.ts#disconnect
@@ -785,6 +787,9 @@ export declare class MongoDocumentStorage<T> implements CollectionStorage<T> {
     delete(id: string, options?: StorageItemWriteOptions): Promise<boolean>;
     deleteBatch(ids: string[], _options?: StorageWriteOptions): Promise<number>;
     clear(_options?: StorageWriteOptions): Promise<void>;
+    writeInTransaction(session: ClientSession, writes: readonly StorageTransactionWrite<T>[], options?: {
+        readonly expectedVersions?: ReadonlyArray<readonly [string, string | null]> | undefined;
+    }): Promise<boolean[]>;
     close(): Promise<void>;
     getMetadata(): Promise<StorageMetadata>;
 }
@@ -812,6 +817,18 @@ export interface SelectorPrefilterOptions {
     storageFields?: Iterable<string> | undefined;
 }
 
+### dist/storage/document-storage.d.ts#StorageTransactionWrite
+export type StorageTransactionWrite<T> = {
+    readonly type: "set";
+    readonly id: string;
+    readonly value: T;
+} | {
+    readonly type: "delete";
+    readonly id: string;
+} | {
+    readonly type: "clear";
+};
+
 ### dist/storage/document-storage.d.ts#StoredDocumentEntry
 export interface StoredDocumentEntry<T> {
     id: string;
@@ -829,6 +846,9 @@ export interface StoredForm {
 
 ### dist/storage/document-storage.d.ts#TOMBSTONE_FIELD
 export declare const TOMBSTONE_FIELD: "_tomb";
+
+### dist/storage/document-storage.d.ts#databaseHasTransactions
+export declare function databaseHasTransactions(db: Db): Promise<boolean>;
 
 ### dist/storage/document-storage.d.ts#decodeStoredDocument
 export declare function decodeStoredDocument<T = Document>(doc: Document, options?: DecodeStoredDocumentOptions): StoredDocumentEntry<T> | undefined;

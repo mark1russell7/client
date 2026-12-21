@@ -1,16 +1,20 @@
 /**
- * The metric of the calls that a host serves. This module uses `@opentelemetry/api` only. With no registered meter
- * provider, the API records nothing.
+ * The metrics of the calls: the calls that a host serves, and the calls that a client sends. This module uses
+ * `@opentelemetry/api` only. With no registered meter provider, the API records nothing.
  *
  * Each point has the procedure and the status of the call. It has only attributes of low cardinality: a user id, a
  * session id or a request id makes one time series for each value. These ids are on the span and the log records.
  */
 import { metrics } from "@opentelemetry/api";
-import type { Context, Histogram, MeterProvider } from "@opentelemetry/api";
+import type { Attributes, Context, Histogram, MeterProvider } from "@opentelemetry/api";
+import type { ServerAddress } from "../client/types.js";
 import { errorTypeOf, rpcAttributes, SPAN_ATTRIBUTES, TRACER_NAME } from "./otel.js";
 
 /** The name of the histogram of the RPC semantic conventions: the duration of each served call, in seconds */
 export const CALL_DURATION = "rpc.server.call.duration";
+
+/** The name of the histogram of the RPC semantic conventions: the duration of each try that a client sends, in seconds */
+export const CLIENT_CALL_DURATION = "rpc.client.call.duration";
 
 /** The bucket boundaries that the RPC semantic conventions give, in seconds */
 const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
@@ -33,21 +37,32 @@ export function metricStatusOf(error: unknown): string {
   return SHORT_NAME.test(type) && !LONG_NUMBER.test(type) ? type : STATUS_OTHER;
 }
 
-/** The histogram of each meter provider. A program or a test can replace the global provider. */
-const histograms = new WeakMap<MeterProvider, Histogram>();
+/** The histograms of each meter provider, by name. A program or a test can replace the global provider. */
+const histograms = new WeakMap<MeterProvider, Map<string, Histogram>>();
 
-function histogram(): Histogram {
+function histogram(name: string): Histogram {
   const provider = metrics.getMeterProvider();
-  let found = histograms.get(provider);
+  let named = histograms.get(provider);
+  if (named === undefined) histograms.set(provider, (named = new Map()));
+  let found = named.get(name);
   if (found === undefined) {
-    found = provider.getMeter(TRACER_NAME).createHistogram(CALL_DURATION, {
+    found = provider.getMeter(TRACER_NAME).createHistogram(name, {
       unit: "s",
-      description: "The duration of each call that the host served. The count gives the rate, and the points with error.type give the errors.",
+      description: "The duration of calls. The count gives the rate, and the points with error.type give the errors.",
       advice: { explicitBucketBoundaries: BUCKETS },
     });
-    histograms.set(provider, found);
+    named.set(name, found);
   }
   return found;
+}
+
+function record(name: string, attributes: Attributes, durationMs: number, error: unknown, from: Context): void {
+  const status = metricStatusOf(error);
+  histogram(name).record(
+    durationMs / 1000,
+    { ...attributes, [SPAN_ATTRIBUTES.rpcStatusCode]: status, ...(error === undefined ? {} : { [SPAN_ATTRIBUTES.errorType]: status }) },
+    from,
+  );
 }
 
 /**
@@ -55,10 +70,13 @@ function histogram(): Histogram {
  * call: the SDK of otel-ts copies its context keys of low cardinality to the point.
  */
 export function recordServedCall(method: string, durationMs: number, error: unknown, from: Context): void {
-  const status = metricStatusOf(error);
-  histogram().record(
-    durationMs / 1000,
-    { ...rpcAttributes(method), [SPAN_ATTRIBUTES.rpcStatusCode]: status, ...(error === undefined ? {} : { [SPAN_ATTRIBUTES.errorType]: status }) },
-    from,
-  );
+  record(CALL_DURATION, rpcAttributes(method), durationMs, error, from);
+}
+
+/**
+ * This function records one try that a client sends to the procedure `method` (a name with dots). `server` is the
+ * address of the transport, when it has one. `from` is the context of the try.
+ */
+export function recordClientCall(method: string, server: ServerAddress | undefined, durationMs: number, error: unknown, from: Context): void {
+  record(CLIENT_CALL_DURATION, rpcAttributes(method, server), durationMs, error, from);
 }

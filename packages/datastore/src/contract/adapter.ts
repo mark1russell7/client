@@ -47,11 +47,19 @@ export interface StorePlanTable {
   readonly columns: Readonly<Record<string, StorePlanColumn>>;
 }
 
-/** A query that the store does. The query has names, and `tables` gives the stored name of each one. */
+/**
+ * A query that the store does. The query has names, and `tables` gives the stored name of each one. It can have only
+ * the first steps of the query of a person: the planner keeps the later steps for the core.
+ */
 export interface StorePlan {
   /** A good `query/1` document: the core checked it against the tables. */
   readonly query: QueryDocument;
   readonly tables: Readonly<Record<string, StorePlanTable>>;
+  /**
+   * The most rows that the core takes. The plan has it when the core does more steps with the rows. A store can stop at one
+   * row more, and the core then stops the query.
+   */
+  readonly maxRows?: number | undefined;
 }
 
 /** A change of the catalog that the store must follow, for example with a column or an index. */

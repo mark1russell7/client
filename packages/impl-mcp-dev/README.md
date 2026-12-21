@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/mcp-dev-tools?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/mcp-dev-tools)
 
-`mcp-dev-tools` is the MCP server that gives procedures to Claude as tools. Its folder in the monorepo is `packages/impl-mcp-dev`. Claude Code (or Claude Desktop) starts it over stdio. By default it loads `bundle-mcp`, which selects 123 tools.
+`mcp-dev-tools` is the MCP server that gives procedures to Claude as tools. Its folder in the monorepo is `packages/impl-mcp-dev`. Claude Code (or Claude Desktop) starts it over stdio. By default it loads `bundle-mcp`, which selects 140 tools.
 
 ## Set up Claude Code
 
@@ -50,7 +50,7 @@ When the client closes the input of stdio, the server stops: the calls in flight
 | `MCP_PROGRAM_CHECK` | `true` | With `false`, a program starts without the check before the run |
 | `MCP_FS_ROOT` | not set | The root of the files: each tool keeps its paths in this folder, or the host refuses it. Refer to "The root of the files". |
 | `MCP_LISTING` | `each` | With `search`, the list has three tools: `search_tools`, `describe_tool` and `call_tool`. Refer to "The cost of the search listing". |
-| `MCP_PEERS` | not set | The running peers, as `name=source` entries separated by commas. The server forwards the calls of their tools. Refer to "The procedures of running peers". |
+| `MCP_PEERS` | not set | The running peers, as `name=source` entries separated by commas, or a JSON array with the tools of each peer. The server forwards the calls of their tools. Refer to "The procedures of running peers". |
 | `MCP_PNPM_LEASE` | not set | The lease of the pnpm tools, as a JSON array of the program and its first arguments. Refer to "The lease of the pnpm tools". |
 
 `mark mcp` starts the same server. Its flags replace the variables: `--bundles`, `--peers`, `--tool-timeout`, `--read-only`, `--http`, `--host`, `--token`, `--max-sessions`, `--fs-root` and `--listing`. `MCP_PNPM_LEASE` has no flag: `mark mcp` reads the variable.
@@ -86,7 +86,7 @@ The tools of `bundle-mcp` under a root:
 | `docker.run`, `docker.exec`, `docker.build`, `docker.compose.*` | Refused: a volume, a compose file or a Dockerfile reaches host folders, or runs a program |
 | `lib.new`, `vitest.run`, `vitest.coverage` | Refused: they start code of the project |
 | `pnpm.*` | Refused: pnpm reads the workspace, the store and the configuration outside the working folder, and the scripts of a project start programs |
-| `client.*`, `json.*`, `yaml.*`, `mongo.*`, `program.*`, the other `procedure.*` tools | Unchanged: they reach no file |
+| `client.*`, `json.*`, `yaml.*`, `mongo.*`, `program.*`, `workflow.*`, the other `procedure.*` tools | Unchanged: they reach no file |
 
 The rules and the table of all the procedures are in [CAPABILITIES-2026-10.md](../documentation/CAPABILITIES-2026-10.md#the-root-of-the-files-roadmap-r33).
 
@@ -145,6 +145,20 @@ A process with a state, for example a daemon, keeps its procedures in its own pr
 - A peer that does not answer at the start gives no tools until the next start. The server writes the reason to stderr, and `host.peers` gives the state of each peer.
 - When a path of a peer is also a path of the server or of another peer, the server does not start. The message names the path.
 
+### The tools of a peer
+
+A peer can serve more procedures than its own MCP face shows, for example the store of a site. To keep only some of them, give `MCP_PEERS` as a JSON array:
+
+```json
+"env": { "MCP_PEERS": "[{\"name\":\"site\",\"source\":\"/path/to/site.json\",\"tools\":[\"jobs.*\",\"capability.check\"]}]" }
+```
+
+- Each entry has `name` and `source`, with the rules of the text form. `tools` is optional.
+- `tools` is a list of the patterns of `exposePatterns()`: an exact key (`capability.check`), a prefix (`jobs.*`) or `*`.
+- Only the procedures that match a pattern go into the registry of the server. Thus no tool and no `call_tool` reaches the other procedures.
+- `host.peers` gives the count of the hidden procedures of each peer in `hidden`.
+- When the patterns match no procedure of the manifest, the peer gives no tools, and its state tells why. Thus a wrong pattern is not silent.
+
 `src/peers.test.ts` starts peers on free ports of `127.0.0.1`, with and without a token, and calls their tools through the server.
 
 ## The lease of the pnpm tools
@@ -169,7 +183,15 @@ Put the lease in `MCP_PNPM_LEASE`, as a JSON array of the program and its first 
 
 ## The tool list
 
-`tools.snapshot.txt` has the names of the 123 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
+`tools.snapshot.txt` has the names of the 140 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
+
+## The parity of the workflow builder
+
+Each operation of the workflow builder on a document is a tool. The list of the operations is data: `workflow.create`, one entry for each operation of the table `OPERATIONS` of `@mark1russell7/workflow`, `workflow.outputChoices` and `workflow.check`.
+
+- `src/workflow-parity.test.ts` is the gate. Each operation must have a procedure in the bundle, a tool of the surface, a line in `tools.snapshot.txt` and `effects.snapshot.txt`, and a schema in `schemas.snapshot.json`.
+- A new operation of the table gets its procedure from `@procedures/workflow` with no change. The gate fails until the snapshots list its tool.
+- `src/tools.test.ts` makes a workflow over MCP with the workflow tools only: `workflow.create`, `workflow.addJob`, `workflow.setNeed`, `workflow.addProcedureStep` and `workflow.check`.
 
 ## The cost of the search listing
 

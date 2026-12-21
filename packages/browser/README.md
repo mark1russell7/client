@@ -96,6 +96,7 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 - `session.launches` is the number of browsers that the session started. It is 1.
 - `session.close()` stops the browser and its process tree, and removes the temporary profile.
 - The browser starts with the flag `--remote-debugging-pipe`, so the session uses no network port. `sessionArgs(profile, extra)` gives the argv.
+- `new CdpConnection(pipeLauncher(program, sessionArgs(profile)))` gives the calls and the events of the protocol. It is for a test that clicks, types or drops a file.
 - The session has no option `hostPolicy`. For a page that you do not trust, use `renderScreenshot` or `renderPdf` with `hostPolicy`.
 
 ## The options of each render

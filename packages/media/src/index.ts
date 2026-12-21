@@ -36,6 +36,25 @@ export {
 export { addRange, isByteRange, missingRanges, normalizeRanges, planChunks, rangeBytes, type ByteRange } from "./ranges.js";
 export { base64Size, decodeBase64, encodeBase64 } from "./base64.js";
 
+// Media references: the one shape of a stored file in any document, and the read through a holding document.
+export {
+  findMediaRefs,
+  isJsonPointer,
+  isMediaRefValue,
+  MAX_REF_DEPTH,
+  MAX_REF_NAME,
+  MEDIA_REF_KEY,
+  mediaRefAt,
+  mediaRefValue,
+  referencedIds,
+  type MediaRef,
+  type MediaRefIssue,
+  type MediaRefIssueCode,
+  type MediaRefValue,
+} from "./reference.js";
+export { holderOf, readMediaRef, type MediaHolder, type MediaHolders, type MediaRefHost } from "./ref-read.js";
+export { MEDIA_ATTRIBUTES, MEDIA_DURATION, MEDIA_DURATION_BUCKETS, MEDIA_FAILURE_EVENT, MEDIA_SCOPE, type MediaOutcome } from "./telemetry.js";
+
 // The interface of the store of the procedures. The entry ./store has the store over a blob store of backup.
 export {
   createOwnerToken,
@@ -43,6 +62,7 @@ export {
   isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
+  type HostMediaStore,
   type ManagedMediaStore,
   type MediaChunkResult,
   type MediaDropResult,

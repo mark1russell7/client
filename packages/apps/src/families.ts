@@ -65,12 +65,18 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.catalog.change",
       "datastore.catalog.fromSchemas",
       "datastore.catalog.toSchemas",
+      "datastore.file.list",
+      "datastore.file.read",
+      "datastore.query.bind",
+      "datastore.query.name",
+      "datastore.query.expand",
+      "datastore.explain",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete"],
     manage: ["datastore.tableMake", "datastore.change"],
   }),
   family("workflows", "Workflow documents", {
-    read: ["workflow.check"],
+    read: ["workflow.check", "workflow.outputChoices"],
     write: [
       "workflow.create",
       "workflow.set",
@@ -94,7 +100,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
     write: ["pages.change"],
   }),
   family("apps", "Apps and their manifests", {
-    read: ["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall"],
+    read: ["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall", "apps.checkNeeds"],
   }),
 ]);
 

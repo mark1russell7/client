@@ -227,12 +227,13 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
       span.status = "ok";
     }
     open.delete(invocationId);
+    // A call of the host has a context in `served`: its span of the API has the kind SERVER
+    const from = served.get(invocationId);
     const apiSpan = apiOpen.get(invocationId);
     if (apiSpan !== undefined) {
       apiOpen.delete(invocationId);
-      endApiSpan(apiSpan, error);
+      endApiSpan(apiSpan, error, from === undefined ? SpanKind.INTERNAL : SpanKind.SERVER);
     }
-    const from = served.get(invocationId);
     if (from !== undefined) {
       served.delete(invocationId);
       recordServedCall(span.key, span.durationMs, error, from);
@@ -246,7 +247,11 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     // With an SDK, the span of the API gives the ids (roadmap C8 of otel-ts, D5). The parent is the
     // span of the parent invocation, else the span of the traceparent of the call.
     const parentApi = invocation.parent ? apiOpen.get(invocation.parent.id) : undefined;
-    const apiParent = parentApi !== undefined ? trace.setSpan(otelContext.active(), parentApi) : remoteParent(invocation.metadata);
+    // A span that the handler of the parent started (a step span of client.chain) is active, in the
+    // trace of the parent: it is the parent of the nested call.
+    const active = trace.getSpan(otelContext.active());
+    const handlerSpan = parentApi !== undefined && active !== undefined && active !== parentApi && active.spanContext().traceId === parentApi.spanContext().traceId;
+    const apiParent = parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(otelContext.active(), parentApi);
     // The span has the attributes of the RPC semantic conventions: the system and the method
     const apiSpan =
       options.apiSpans === false ? undefined : startApiSpan(key, invocation.parent ? SpanKind.INTERNAL : SpanKind.SERVER, apiParent, rpcAttributes(key));

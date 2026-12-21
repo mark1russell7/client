@@ -50,12 +50,14 @@
     "./dist/register.js"
   ],
   "devDependencies": {
+    "@mark1russell7/algebra": "^0.9.6",
+    "@mark1russell7/backup": "^0.1.0",
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
     "@mark1russell7/rigor-bench": "^0.2.60",
-    "@mark1russell7/rigor-chaos": "^0.1.0",
+    "@mark1russell7/rigor-chaos": "^0.5.0",
     "@mark1russell7/rigor-statistics": "^0.1.9",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@opentelemetry/api-logs": "^0.223.0",
@@ -90,6 +92,7 @@
     "@opentelemetry/api": "^1.10.0",
     "@procedures/access": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/media": "workspace:*",
     "zod": "^4.6.5"
   },
   "homepage": "https://mark1russell7.github.io/client/",

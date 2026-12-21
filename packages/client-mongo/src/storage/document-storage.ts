@@ -286,6 +286,12 @@ export interface MongoDocumentStorageOptions<T = unknown> {
   form?: StoredForm | undefined;
 }
 
+/** One write of `writeInTransaction`: a set or a delete of an item, or a clear of the collection. */
+export type StorageTransactionWrite<T> =
+  | { readonly type: "set"; readonly id: string; readonly value: T }
+  | { readonly type: "delete"; readonly id: string }
+  | { readonly type: "clear" };
+
 /** True for the error of a duplicate key: an insert of an upsert whose filter found no document. */
 function isDuplicateKey(error: unknown): boolean {
   // A bulk write error has the code of its first write error, and the list of the write errors
@@ -340,6 +346,14 @@ function sequenceMismatch(collection: string, sequence: "collection" | "partitio
 
 /** True when a client is on a replica set or a sharded cluster: it has transactions. */
 const TRANSACTIONAL = new WeakMap<object, Promise<boolean>>();
+
+/**
+ * This function tells if the server of a database has transactions: a replica set or a sharded cluster. It asks the server
+ * one time for each client (the command `hello`), and an error of the command gives `false`.
+ */
+export function databaseHasTransactions(db: Db): Promise<boolean> {
+  return hasTransactions(db);
+}
 
 function hasTransactions(db: Db): Promise<boolean> {
   const owner = ownerOf(db);
@@ -1814,6 +1828,95 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
       if (ids.length === 0) return;
       await this.tombstone(db, collection, ids);
     });
+  }
+
+  /**
+   * This method does sets, deletes and clears of this collection in a transaction of the caller. Thus one transaction can
+   * write the items of many collections, all or none.
+   *
+   * - The session must be in a transaction, on a replica set or a sharded cluster. Else the method throws a `TypeError`.
+   * - The method does not wait for the write queue of the collection. The counter of the sequence is in the transaction,
+   *   so a second writer of the counter waits for the commit, and the numbers become visible in their order.
+   * - Each write that changes an item takes one number. A delete of an id with no item and a clear of an empty
+   *   collection take no number.
+   * - `expectedVersions` holds the expected version of each id before the writes. A conflict throws
+   *   `VersionConflictError`, and the caller aborts the transaction.
+   * - The function of `session.withTransaction` can start again after a transient error. The method reads the items in
+   *   the session, so a second start gives the same result.
+   * - The prune of the tombstones waits for the next delete outside a transaction.
+   *
+   * @returns For each write, `true` when it changed the collection.
+   */
+  async writeInTransaction(
+    session: ClientSession,
+    writes: readonly StorageTransactionWrite<T>[],
+    options: { readonly expectedVersions?: ReadonlyArray<readonly [string, string | null]> | undefined } = {}
+  ): Promise<boolean[]> {
+    const expected = this.preconditions(options.expectedVersions ?? []);
+    if (!session.inTransaction()) throw new TypeError("writeInTransaction needs a session in a transaction");
+    for (const write of writes) {
+      if (write.type === "clear") continue;
+      this.storedId(write.id);
+      if (write.type === "set") {
+        this.flatOf(write.id, write.value);
+        JSON.stringify(write.value);
+      }
+    }
+    const { db, items } = await this.collection();
+    // The floor document of the partition, outside the transaction (roadmap O66)
+    await this.noteFloor(db);
+    if (!(await hasTransactions(db))) throw new TypeError(`writeInTransaction needs a replica set or a sharded cluster, and the database of ${this.collectionName} has no transactions`);
+    await this.checkSequence(db);
+    const guards = await this.checkVersions(items, expected, session);
+    if (guards.size > 0) throw new Error("The test of the versions in a transaction gave guards");
+    const clears = writes.some((write) => write.type === "clear");
+    const ids = [...new Set(writes.flatMap((write) => (write.type === "clear" ? [] : [write.id])))];
+    const found = await items
+      .find(this.liveFilter(clears ? undefined : { _id: { $in: ids.map((id) => this.storedId(id)) } }), { projection: { _id: 1, [KEY]: 1, [ORD]: 1 }, session })
+      .sort({ [ORD]: 1, _id: 1 })
+      .toArray();
+    const places = new Map<string, number>();
+    for (const doc of found) {
+      const id = this.idOfDoc(doc);
+      if (id !== undefined) places.set(id, this.placeOf(doc));
+    }
+    // The writes that change an item, in their order. A live id keeps its place, and a new id takes its first number.
+    const live = new Set(places.keys());
+    const steps: Array<{ readonly type: "set"; readonly id: string; readonly value: T } | { readonly type: "delete"; readonly id: string }> = [];
+    const done = writes.map((write): boolean => {
+      if (write.type === "set") {
+        steps.push(write);
+        live.add(write.id);
+        return true;
+      }
+      const gone = write.type === "clear" ? [...live] : live.has(write.id) ? [write.id] : [];
+      for (const id of gone) {
+        steps.push({ type: "delete", id });
+        live.delete(id);
+      }
+      return gone.length > 0;
+    });
+    if (steps.length === 0) return done;
+    const counter = (await db.collection<CounterDoc>(this.countersName).findOneAndUpdate(
+      { _id: this.counterId },
+      { $inc: { seq: steps.length }, $setOnInsert: { epoch: randomUUID() } },
+      { upsert: true, returnDocument: "after", session }
+    )) as unknown as Counter | null;
+    if (!counter) throw new Error(`The sequence of ${this.collectionName} is not available`);
+    if (this.sequence === "collection" && counter.sequence === "partition") throw sequenceMismatch(this.collectionName, "collection");
+    const first = counter.seq - steps.length + 1;
+    noteOwnNumbers(db, this.collectionName, first, steps.length, this.ownScope);
+    const operations = steps.map((step, index): AnyBulkWriteOperation<Stored> => {
+      const seq = first + index;
+      if (step.type === "delete") {
+        places.delete(step.id);
+        return { replaceOne: { filter: this.writeFilter(step.id), replacement: this.tombstoneOf(step.id, seq) } };
+      }
+      if (!places.has(step.id)) places.set(step.id, seq);
+      return { replaceOne: { filter: this.writeFilter(step.id), replacement: this.encode(step.id, step.value, seq, places.get(step.id)!), upsert: true } };
+    });
+    await items.bulkWrite(operations, { ordered: true, session });
+    return done;
   }
 
   /** The tombstone of an id: the document of a deleted item, with the number of the delete. */

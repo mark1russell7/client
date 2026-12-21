@@ -74,10 +74,10 @@ describe("generateExportsManifest", () => {
 
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
-      "above", "add", "adder", "adderLater", "anything", "apply", "big", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
+      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
       "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lengthOf",
       "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale",
-      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "timeOf", "toggle", "total", "useHandler", "weight",
+      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
     ]);
   });
 
@@ -507,6 +507,16 @@ describe("sub-programs", () => {
     // The length of a string is not an own field, so the reference gives undefined, and add refuses it
     await expect(client.exec(["fixture", "sizes"], { items, key: program(sum(ref("item.name.length"), 1)) })).rejects.toThrow("gives fixture.add an input that its schema refuses");
     await expect(client.exec(["fixture", "sizes"], { items, key: program(sum(ref("item.none"), 1)) })).rejects.toThrow("gives fixture.add an input that its schema refuses");
+  });
+
+  it("gives a string for an intersection with string: a key of a record and a branded text", async () => {
+    const client = clientOf(manifest);
+    const schemaOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!;
+    expect(schemaOf("valueAt").input).toMatchObject({ properties: { key: { type: "string" } } });
+    expect(schemaOf("brandLength").input).toMatchObject({ properties: { id: { type: "string" } } });
+    expect(await client.exec(["fixture", "valueAt"], { record: { a: 1, b: 2 }, key: "b" })).toBe("2");
+    expect(await client.exec(["fixture", "brandLength"], { id: "abc" })).toBe(3);
+    await expect(client.exec(["fixture", "valueAt"], { record: { a: 1 }, key: 1 })).rejects.toThrow();
   });
 
   it("takes each value but null for {} and for NonNullable of a type parameter", async () => {

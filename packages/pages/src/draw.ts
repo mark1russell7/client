@@ -147,19 +147,35 @@ export function cutRows(data: Readonly<Record<string, readonly unknown[]>>, maxR
   return { data: out, cuts };
 }
 
+/**
+ * The timer of a time budget. The clocks of `@mark1russell7/algebra/clock` have this form, so a test can give a fake
+ * clock. The function `after` starts `run` after `ms` milliseconds, and gives the function that stops it.
+ */
+export interface BudgetClock {
+  after(ms: number, run: () => void): () => void;
+}
+
+/** The timer of the platform: `setTimeout` and `clearTimeout`. */
+const PLATFORM_TIMER: BudgetClock = {
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
 /** This function gives the result of `run` when it ends within `budgetMs` milliseconds, or a `DrawBudgetError`. */
-export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, what: string): Promise<T> {
+export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, what: string, clock: BudgetClock = PLATFORM_TIMER): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new DrawBudgetError(`${what} passed its time budget of ${budgetMs} ms`, budgetMs)), budgetMs);
+    const stop = clock.after(budgetMs, () => reject(new DrawBudgetError(`${what} passed its time budget of ${budgetMs} ms`, budgetMs)));
     Promise.resolve()
       .then(run)
       .then(
         (value) => {
-          clearTimeout(timer);
+          stop();
           resolve(value);
         },
         (error: unknown) => {
-          clearTimeout(timer);
+          stop();
           reject(error);
         },
       );

@@ -11,8 +11,9 @@ import { ProcedureServer } from "@procedures/client/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { APP_FAMILIES } from "./families.js";
+import { checkNeeds, type NeedsCheck } from "./needs.js";
 import { appsModule, type AppsFamiliesOutput, type AppsRightsOfCallOutput } from "./module.js";
-import { APPS_DURATION_METRIC, APPS_FAILURE_EVENT, APPS_GAPS_METRIC, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
+import { APPS_DURATION_METRIC, APPS_EXTRA_NEEDS_METRIC, APPS_FAILURE_EVENT, APPS_GAPS_METRIC, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
 
 const registry = createRegistry(appsModule);
@@ -83,7 +84,7 @@ describe("apps.families and apps.rightsOfCall", () => {
     const { families } = await call<AppsFamiliesOutput>("families", {});
     expect(families.map((family) => family.name)).toEqual(APP_FAMILIES.map((family) => family.name));
     const procedures = families.flatMap((family) => family.procedures);
-    expect(procedures.filter((procedure) => procedure.served).map((procedure) => procedure.name)).toEqual(["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall"]);
+    expect(procedures.filter((procedure) => procedure.served).map((procedure) => procedure.name)).toEqual(["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall", "apps.checkNeeds"]);
     expect(procedures.find((procedure) => procedure.name === "apps.rightsOfCall")!.input).toMatchObject({ type: "object", required: ["needs", "callerRights"] });
   });
 
@@ -108,10 +109,32 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.catalog.change",
         "datastore.catalog.fromSchemas",
         "datastore.catalog.toSchemas",
+        "datastore.file.list",
+        "datastore.file.read",
+        "datastore.query.bind",
+        "datastore.query.name",
+        "datastore.query.expand",
+        "datastore.explain",
       ],
     });
     expect(await call<AppsRightsOfCallOutput>("rightsOfCall", { ...input, needs: APP.needs })).toEqual({ rights: [], procedures: [] });
     await expect(call("rightsOfCall", { ...input, needs: { rights: "tables.read" } })).rejects.toThrow();
+  });
+});
+
+describe("apps.checkNeeds", () => {
+  it("gives the result of checkNeeds, against the needs of the saved app", async () => {
+    const needs = { powers: { pages: ["note"], search: ["note"] }, apps: [], rights: ["tables.write"] };
+    const saved = { powers: { pages: ["note"] }, apps: [] };
+    expect(await call<NeedsCheck>("checkNeeds", { needs, saved })).toEqual(checkNeeds({ needs }, saved));
+    expect(await call<NeedsCheck>("checkNeeds", { needs: saved, saved })).toEqual({ ok: true, least: saved, extra: { powers: {}, apps: [], rights: [] } });
+    // A new app has no saved needs: each need is extra.
+    expect((await call<NeedsCheck>("checkNeeds", { needs: saved })).extra.powers).toEqual({ pages: ["note"] });
+  });
+
+  it("refuses a kind of need that it does not know, so the need does not pass", async () => {
+    await expect(call("checkNeeds", { needs: { powers: {}, apps: [], secrets: ["all"] } })).rejects.toThrow();
+    await expect(call("checkNeeds", { needs: { powers: {}, apps: [{ name: "tags", version: "*", optional: true }] } })).rejects.toThrow();
   });
 });
 
@@ -181,6 +204,21 @@ describe("telemetry", () => {
     expect(records[0]!.spanContext?.spanId).toBe(own[0]!.spanContext().spanId);
   });
 
+  it("gives apps.checkNeeds a span, and a point for each kind of extra need, with no name of a need", async () => {
+    await client.call(pathToMethod(["apps", "checkNeeds"]), { needs: { powers: { search: [SECRET, "note"] }, apps: [{ name: SECRET, version: "*" }], rights: [] } });
+
+    const spans = await capture.spans();
+    const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
+    expect(own.map((span) => span.name)).toEqual(["apps.checkNeeds"]);
+    expect(own[0]!.attributes).toMatchObject({ "apps.ok": false, "apps.need.extra.count": 3 });
+    const parent = spans.find((span) => span.name === "apps.checkNeeds" && span.kind === SpanKind.CLIENT);
+    expect(own[0]!.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
+
+    const points = await capture.metricPoints();
+    expect(points.filter((point) => point.name === APPS_EXTRA_NEEDS_METRIC).map((point) => point.attributes["apps.need.kind"])).toEqual(["power", "app"]);
+    expect(JSON.stringify([own[0]!.attributes, points])).not.toContain(SECRET);
+  });
+
   it("gives apps.ofArtifact a span inside the span of the client, a duration point and a point for each code of gap", async () => {
     await client.call(pathToMethod(["apps", "ofArtifact"]), { artifact: ARTIFACT, folder: "notes" });
 
@@ -204,8 +242,8 @@ describe("telemetry", () => {
     const spans = await capture.spans();
     const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
     expect(own.map((span) => span.name)).toEqual(["apps.families", "apps.rightsOfCall"]);
-    expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 5 });
-    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 8 });
+    expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 6 });
+    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 14 });
     for (const span of own) {
       const parent = spans.find((other) => other.name === span.name && other.kind === SpanKind.CLIENT);
       expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);

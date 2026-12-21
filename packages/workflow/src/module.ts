@@ -5,6 +5,7 @@
  *   `workflow.addJob` or `workflow.setNeed`. The table gives its id, its description and its input schema, and the
  *   procedure calls `applyOperation`. This package has no second copy of the logic of an operation.
  * - `workflow.create` gives the new workflow of the builder (`newGeneralWorkflow`).
+ * - `workflow.outputChoices` gives the values that `takeOutput` can write at a path (`outputChoices`).
  * - `workflow.check` gives the problems of a document (`checkWorkflow`).
  *
  * Each procedure takes a document and gives a new one. It stores nothing.
@@ -31,6 +32,7 @@ import {
   checkWorkflow,
   newGeneralWorkflow,
   OPERATIONS,
+  outputChoices,
   proceduresOfCatalog,
   type Catalog,
   type OperationResult,
@@ -41,6 +43,8 @@ import {
 import { observed, WORKFLOW_ATTRIBUTES } from "./telemetry.js";
 import {
   operationInputSchema,
+  WorkflowChoicesInputSchema,
+  WorkflowChoicesOutputSchema,
   WorkflowCheckInputSchema,
   WorkflowCheckOutputSchema,
   WorkflowCreateInputSchema,
@@ -48,6 +52,8 @@ import {
   WorkflowOperationOutputSchema,
   type WorkflowCheckInput,
   type WorkflowCheckOutput,
+  type WorkflowChoicesInput,
+  type WorkflowChoicesOutput,
   type WorkflowCreateOutput,
   type WorkflowOperationInput,
 } from "./types.js";
@@ -61,6 +67,7 @@ const NAMESPACE = "workflow";
 /** The names of the procedures that are not operations of the table. */
 const CREATE = "create";
 const CHECK = "check";
+const CHOICES = "outputChoices";
 
 /** The effects of each procedure. The default catalog is the registry of the call, so a call can read the registry. */
 const EFFECTS: Effects = { ...REGISTRY_READ_EFFECTS, idempotent: true, destructive: false };
@@ -131,15 +138,15 @@ function operationProcedure(table: OperationTable, id: string, spec: OperationSp
 
 /**
  * This function gives the procedures with the settings of the host: `workflow.create`, one procedure for each operation
- * of the table, and `workflow.check`.
+ * of the table, `workflow.outputChoices` and `workflow.check`.
  *
- * @throws TypeError when an operation of the table has the id `create` or `check`, or an input field `doc` or `op`.
+ * @throws TypeError when an operation of the table has the id of one of these three, or an input field `doc` or `op`.
  */
 export function createWorkflowProcedures(options: WorkflowHostOptions = {}): AnyProcedure[] {
   const source = options.catalog ?? catalogOfCall;
   const catalogOf = async (ctx?: ProcedureContext): Promise<Catalog> => (typeof source === "function" ? source(ctx) : source);
   const table = options.operations ?? OPERATIONS;
-  for (const id of [CREATE, CHECK]) if (Object.hasOwn(table, id)) throw new TypeError(`The table has the operation ${id}, and the package owns the procedure ${NAMESPACE}.${id}.`);
+  for (const id of [CREATE, CHOICES, CHECK]) if (Object.hasOwn(table, id)) throw new TypeError(`The table has the operation ${id}, and the package owns the procedure ${NAMESPACE}.${id}.`);
 
   const createWorkflow: AnyProcedure = createProcedure()
     .path([NAMESPACE, CREATE])
@@ -158,6 +165,28 @@ export function createWorkflowProcedures(options: WorkflowHostOptions = {}): Any
         `${NAMESPACE}.${CREATE}`,
         async (): Promise<WorkflowCreateOutput> => ({ ok: true, doc: newGeneralWorkflow(await catalogOf(ctx)) }),
         () => ({ outcome: "ok" }),
+      ),
+    )
+    .build();
+
+  const choicesOfOutput: AnyProcedure = createProcedure()
+    .path([NAMESPACE, CHOICES])
+    .input(WorkflowChoicesInputSchema)
+    .output(WorkflowChoicesOutputSchema)
+    .meta({
+      description: "List the values of other jobs that takeOutput can write at a path. Give the label of a choice to takeOutput",
+      tags: ["workflow"],
+      args: ["doc"],
+      shorts: {},
+      output: "json",
+      effects: EFFECTS,
+    })
+    .handler(async (input: WorkflowChoicesInput, ctx?: ProcedureContext) =>
+      observed(
+        `${NAMESPACE}.${CHOICES}`,
+        // The same catalog as takeOutput, so each label that this procedure gives is a label that takeOutput takes
+        async (): Promise<WorkflowChoicesOutput> => ({ choices: outputChoices(input.doc, input.at, await catalogOf(ctx)) }),
+        (result) => ({ outcome: "ok", spanAttributes: { [WORKFLOW_ATTRIBUTES.choices]: result.choices.length } }),
       ),
     )
     .build();
@@ -186,7 +215,7 @@ export function createWorkflowProcedures(options: WorkflowHostOptions = {}): Any
     )
     .build();
 
-  return [createWorkflow, ...Object.entries(table).map(([id, spec]) => operationProcedure(table, id, spec, catalogOf)), checkDocument];
+  return [createWorkflow, ...Object.entries(table).map(([id, spec]) => operationProcedure(table, id, spec, catalogOf)), choicesOfOutput, checkDocument];
 }
 
 /**

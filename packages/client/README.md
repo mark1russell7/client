@@ -158,6 +158,20 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 - A nested call in the process keeps the two keys of its outer call. Its own span gives each call its place in the trace.
 - With no SDK, the client sends the W3C `traceparent` of its own ids, as before.
 
+#### Metrics of the calls
+
+The metrics use `@opentelemetry/api` only. With no registered meter provider, the API records nothing.
+
+| Histogram, in seconds | Who records it | One point for each |
+| --- | --- | --- |
+| `rpc.server.call.duration` | `tracingInterceptor` of a host | call that the host serves |
+| `rpc.client.call.duration` | `Client` | try that the client sends through its transport |
+
+- A point of a client has `rpc.system.name`, `rpc.method` and `rpc.status_code`. A failed try also has `error.type`.
+- It also has `server.address` and `server.port` when the transport has a `serverAddress`.
+- A retried call gives one point for each try, as it gives one span for each try.
+- A call of a local procedure with `ctx` or `client.call()` uses no transport. Thus it gives no point of a client.
+
 ### 5. Related Packages
 
 - `@procedures/collections`: data structures (`List`, `Map`, `Set`, `Queue`) and composable behaviors (LRU, TTL, bounded, evented).

@@ -50,6 +50,8 @@ let workspace: string;
 function samples(): Record<string, unknown> {
   const db = join(tmp, "calls.db");
   const cwd = { cwd: tmp };
+  // A workflow document with the job main and no step: the operations run on it, and a refusal is an answer too
+  const flow = { type: "workflow", value: { name: "calls", triggers: [], jobs: { main: { type: "job", value: { steps: [] } } } } };
   return {
     // The core procedures that are not control flow: they make no nested call
     "client.all": { values: [true, true] },
@@ -166,6 +168,7 @@ function samples(): Record<string, unknown> {
     "sink.metrics": { baseUrl: "http://127.0.0.1:9" },
     "sink.names": { baseUrl: "http://127.0.0.1:9", of: "spans" },
     "sink.points": { baseUrl: "http://127.0.0.1:9", name: "nodejs.*" },
+    "sink.promql": { baseUrl: "http://127.0.0.1:9", query: 'sum by (service) (rate(http_server_duration_count[5m]))' },
     "sink.services": { baseUrl: "http://127.0.0.1:9" },
     "sink.slo": { baseUrl: "http://127.0.0.1:9" },
     "sink.slowest": { baseUrl: "http://127.0.0.1:9" },
@@ -174,6 +177,23 @@ function samples(): Record<string, unknown> {
     "sink.traces": { baseUrl: "http://127.0.0.1:9" },
     "vitest.coverage": cwd,
     "vitest.run": cwd,
+    // The operations of the workflow builder: pure functions of a document, with no nested call
+    "workflow.create": {},
+    "workflow.check": { doc: flow },
+    "workflow.outputChoices": { doc: flow, at: ["value", "jobs", "main", "value", "steps"] },
+    "workflow.set": { doc: flow, at: ["value", "name"], value: "calls" },
+    "workflow.setName": { doc: flow, name: "calls" },
+    "workflow.setWorkspace": { doc: flow, workspace: "calls" },
+    "workflow.addTrigger": { doc: flow, trigger: { type: ["trigger", "manual"], value: {} } },
+    "workflow.addJob": { doc: flow, base: "test" },
+    "workflow.removeJob": { doc: flow, job: "main" },
+    "workflow.renameJob": { doc: flow, from: "main", to: "build" },
+    "workflow.setNeed": { doc: flow, job: "main", need: "main", on: true },
+    "workflow.addStep": { doc: flow, job: "main", step: { type: "step", value: { id: "first", do: { type: ["procedure", "json", "diff"], value: {} } } } },
+    "workflow.addProcedureStep": { doc: flow, job: "main", procedure: "json.diff" },
+    "workflow.moveStep": { doc: flow, job: "main", from: 0, to: 0 },
+    "workflow.removeStep": { doc: flow, job: "main", index: 0 },
+    "workflow.takeOutput": { doc: flow, at: ["value", "name"], label: "needs.main.outputs.value" },
   };
 }
 

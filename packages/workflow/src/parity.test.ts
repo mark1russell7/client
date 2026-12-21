@@ -32,9 +32,9 @@ async function compare(host: ProcedureRegistry, doc: unknown, operation: Operati
 }
 
 describe("the parity of the procedures and applyOperation", () => {
-  it("has one procedure for each operation of the table, and the procedures create and check", () => {
+  it("has one procedure for each operation of the table, and the procedures create, outputChoices and check", () => {
     const keys = createWorkflowProcedures().map((procedure) => pathToKey(procedure.path));
-    expect(keys).toEqual(["workflow.create", ...Object.keys(OPERATIONS).map((id) => `workflow.${id}`), "workflow.check"]);
+    expect(keys).toEqual(["workflow.create", ...Object.keys(OPERATIONS).map((id) => `workflow.${id}`), "workflow.outputChoices", "workflow.check"]);
     expect([...OPERATION_IDS].sort()).toEqual(Object.keys(OPERATIONS).sort());
   });
 

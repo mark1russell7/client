@@ -135,6 +135,11 @@ export function apiKey(settings: LlmSettings): string {
   return value.trim();
 }
 
+/** This function removes the key from a text. An empty key changes nothing. */
+function withoutKey(text: string, key: string): string {
+  return key === "" ? text : text.split(key).join("[key]");
+}
+
 /** The text blocks of an answer, joined. */
 export function textOf(content: readonly ContentBlock[]): string {
   return content
@@ -180,13 +185,18 @@ export function usageOf(raw: unknown, base: LlmUsage = NO_USAGE): LlmUsage {
 }
 
 /**
- * This function gives the URL of the messages route of a base URL. It removes each slash at the end
- * of the base URL with a loop, so a long base URL takes linear time.
+ * This function gives the URL of a route of a base URL. It removes each slash at the end of the
+ * base URL with a loop, so a long base URL takes linear time.
  */
-export function messagesUrl(baseUrl: string): string {
+export function routeUrl(baseUrl: string, route: string): string {
   let end = baseUrl.length;
   while (end > 0 && baseUrl[end - 1] === "/") end--;
-  return `${baseUrl.slice(0, end)}/v1/messages`;
+  return `${baseUrl.slice(0, end)}${route}`;
+}
+
+/** This function gives the URL of the messages route of a base URL. */
+export function messagesUrl(baseUrl: string): string {
+  return routeUrl(baseUrl, "/v1/messages");
 }
 
 /** The answer of the API, checked: an answer of another form is a `BAD_RESPONSE`. */
@@ -220,7 +230,7 @@ function retryableStatus(status: number): boolean {
  * The error of an answer with an error status. The message has the type and the message of the
  * API. The header `x-should-retry` of the API overrides the rule of the status.
  */
-function apiError(response: Response, text: string, key: string): LlmError {
+export function apiError(response: Response, text: string, key: string): LlmError {
   const { status } = response;
   let detail = text.slice(0, 500);
   try {
@@ -230,14 +240,14 @@ function apiError(response: Response, text: string, key: string): LlmError {
     // The text of the answer stays the detail
   }
   // The API does not repeat the key, but the message must not carry it in any case
-  const safe = detail.split(key).join("[key]");
+  const safe = withoutKey(detail, key);
   const should = response.headers.get("x-should-retry");
   const retryable = should === "true" ? true : should === "false" ? false : retryableStatus(status);
   return new LlmError("API_ERROR", `llm: the API answered ${status}: ${safe}`, { status, retryable, retryAfterMs: retryAfterMs(response.headers) });
 }
 
 /** The body of an answer as text, with a size limit. */
-async function readText(response: Response): Promise<string> {
+export async function readText(response: Response): Promise<string> {
   const declared = Number(response.headers.get("content-length") ?? "0");
   if (declared > MAX_RESPONSE_BYTES) throw new LlmError("BAD_RESPONSE", `llm: the answer of the API is larger than ${MAX_RESPONSE_BYTES} bytes`);
   const text = await response.text();
@@ -263,9 +273,9 @@ export interface RequestScope {
 /**
  * This function opens the scope of one request. It throws `NO_API_KEY` without a key, `TIMEOUT`
  * when the deadline passed and `ABORTED` when the caller aborted, before a request goes out.
+ * A request to a server with no key gives the empty text as `key`.
  */
-export function openScope(settings: LlmSettings, limits: CallLimits): RequestScope {
-  const key = apiKey(settings);
+export function openScope(settings: LlmSettings, limits: CallLimits, key: string = apiKey(settings)): RequestScope {
   const { path, ctx } = limits;
   const left = deadlineLeft(ctx);
   if (left !== undefined && left <= 0) throw new InvocationError("TIMEOUT", `The deadline of ${path.join(".")} passed before the call`, path);
@@ -302,7 +312,7 @@ export function openScope(settings: LlmSettings, limits: CallLimits): RequestSco
 /** The message of an error, without the key. */
 export function safeMessage(error: unknown, key: string): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message.split(key).join("[key]");
+  return withoutKey(message, key);
 }
 
 /**

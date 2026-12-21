@@ -1,0 +1,66 @@
+/**
+ * The read rule of a referenced file: a reader gets the bytes only through a document that holds the reference.
+ *
+ * - The host gives one holder function for each kind of document, for example `page` or `board`. A holder gives the
+ *   document for the caller of the context, with the rights of that document type, or `undefined`.
+ * - The read finds the reference value at the path of the document, and reads the bytes of its id from the store.
+ * - Each reason with no bytes has the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right,
+ *   no reference at the path, another file there, or no complete file.
+ * - Thus an answer does not tell if a file exists.
+ *
+ * The store keeps each file one time by its id. Thus a file in many documents of many apps has one copy, and each
+ * document gives its own readers the file.
+ */
+
+import type { ProcedureContext } from "@procedures/client";
+import { encodeBase64 } from "./base64.js";
+import { MediaStoreError, type ReadableMediaStore } from "./media-store.js";
+import { mediaRefAt } from "./reference.js";
+import type { MediaRefReadInput, MediaRefReadOutput } from "./types.js";
+
+/**
+ * A holder: a function that gives a document of one kind for the caller of the context. It gives `undefined` (or
+ * `null`) for a document that is not there, and for a document that the caller cannot read. The rights of each
+ * referenced file are the rights that this function applies.
+ */
+export type MediaHolder = (id: string, context: ProcedureContext) => unknown;
+
+/** The holders of a host, by the kind of the document. */
+export type MediaHolders = Readonly<Record<string, MediaHolder>>;
+
+/** The part of a host that the read of a referenced file needs. */
+export interface MediaRefHost {
+  readonly holders: MediaHolders;
+  readonly media: Pick<ReadableMediaStore, "read">;
+}
+
+const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
+
+/** This function gives the holder of a kind, or `undefined` for a kind that the host does not have. */
+export function holderOf(holders: MediaHolders, kind: string): MediaHolder | undefined {
+  return Object.hasOwn(holders, kind) ? holders[kind] : undefined;
+}
+
+/**
+ * This function gives a range of the bytes of the file that a document references at a path, with the rights of that
+ * document. Without `length`, it gives the bytes to the end, at most 4 MiB. A read with `length: 0` gives only the size.
+ * An error of the holder or of the store goes to the caller, except the codes of the answer.
+ */
+export async function readMediaRef(host: MediaRefHost, input: MediaRefReadInput, context: ProcedureContext): Promise<MediaRefReadOutput> {
+  const holder = holderOf(host.holders, input.kind);
+  if (holder === undefined) return NOT_FOUND;
+  const document = await holder(input.holder, context);
+  if (document === undefined || document === null) return NOT_FOUND;
+  const ref = mediaRefAt(document, input.path);
+  if (ref === undefined || (input.file !== undefined && input.file !== ref.id)) return NOT_FOUND;
+  try {
+    const { size, offset, bytes } = await host.media.read(ref.id, input.offset, input.length);
+    return { ok: true, file: ref.id, ...(ref.type === undefined ? {} : { type: ref.type }), size, offset, base64: encodeBase64(bytes) };
+  } catch (error) {
+    if (error instanceof MediaStoreError) {
+      if (error.code === "NO_FILE" || error.code === "NOT_OWNER") return NOT_FOUND;
+      if (error.code === "NOT_COMPLETE" || error.code === "BAD_RANGE") return { ok: false, code: error.code };
+    }
+    throw error;
+  }
+}

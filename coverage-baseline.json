@@ -137,6 +137,12 @@
     "functions": 100,
     "branches": 96.1
   },
+  "@procedures/etcdctl": {
+    "lines": 94.1,
+    "statements": 91.6,
+    "functions": 100,
+    "branches": 89
+  },
   "@procedures/eventlog": {
     "lines": 100,
     "statements": 100,
@@ -148,6 +154,12 @@
     "statements": 90.9,
     "functions": 100,
     "branches": 75.2
+  },
+  "@procedures/ffmpeg": {
+    "lines": 91.7,
+    "statements": 89.7,
+    "functions": 100,
+    "branches": 90.7
   },
   "@procedures/fs": {
     "lines": 97.9,
@@ -347,6 +359,12 @@
     "functions": 94.2,
     "branches": 67.7
   },
+  "@procedures/ps": {
+    "lines": 90,
+    "statements": 90.1,
+    "functions": 100,
+    "branches": 96
+  },
   "@procedures/quantity": {
     "lines": 100,
     "statements": 100,
@@ -354,6 +372,30 @@
     "branches": 100
   },
   "@procedures/rational": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/vex-domains": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/vex-domains-quantity": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/strategy-search": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/strategy-space": {
     "lines": 100,
     "statements": 100,
     "functions": 100,
@@ -455,6 +497,12 @@
     "functions": 92.9,
     "branches": 86.4
   },
+  "@procedures/systemctl": {
+    "lines": 91.8,
+    "statements": 90.8,
+    "functions": 96.2,
+    "branches": 82.9
+  },
   "@procedures/systems": {
     "lines": 92.1,
     "statements": 91.6,
@@ -502,5 +550,47 @@
     "statements": 100,
     "functions": 100,
     "branches": 98.7
+  },
+  "@procedures/files": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/chaos": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/package-id": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/market": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/proxy": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/testkit": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
+  "@procedures/service": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
   }
 }

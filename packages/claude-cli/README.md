@@ -6,7 +6,11 @@
 npm install @procedures/claude-cli @procedures/client
 ```
 
-One turn of the Claude Code CLI as a process that writes to a file. A host starts the turn, follows the file, gets normalised events and can stop the turn. The turn continues when the host stops, and a new host continues to read it.
+The Claude Code CLI as procedures, with argv and no shell. The package has two ways to run the CLI:
+
+- A turn that writes to a file: a host starts the turn, follows the file, gets normalised events and can stop the turn.
+- That turn continues when the host stops, and a new host continues to read it.
+- A run that the host waits for. The host gives the prompt on stdin, and gets each event, then the record.
 
 A host registers the procedures with `createRegistry(claudeCliModule)`, or with `import "@procedures/claude-cli/register"` for the global registry. The package root and `./module` register nothing.
 
@@ -18,6 +22,8 @@ A host registers the procedures with `createRegistry(claudeCliModule)`, or with 
 | `claude.read` | It reads the new events of a turn from a byte offset, and gives the offset for the next read. | reads `fs` and `jobs` |
 | `claude.follow` | It streams the events of a turn until the result, or until the process ends without a result. | reads `fs` and `jobs` |
 | `claude.cancel` | It stops the process tree of a turn by its process id. | reads and writes `jobs`, destructive |
+| `claude.run` | It runs the CLI to its end, and gives the record of the run. | reads and writes `fs`, `network` and `process` |
+| `claude.stream` | It runs the CLI, and streams each event, then the record of the run. | reads and writes `fs`, `network` and `process` |
 
 - The agent of a turn can read and change files, start programs and use the network. So `claude.start` writes `process`.
 - `claude.cancel` stops the process tree of the id that it gets. Give it only to callers that you trust.
@@ -48,19 +54,68 @@ claude [executableArgs] -p --output-format stream-json --verbose [args]
 - The input `env` of `claude.start` adds variables to the environment of the host.
 - The result has `pid`, `outputFile`, `promptFile`, `offset` (the start of this turn in the output file), `command`, `args` and `startedAt`. Keep `pid`, `outputFile` and `offset` to read or stop the turn later.
 
+## The run
+
+`runClaude(options)` starts the CLI through `streamCommand` of `@procedures/shell`:
+
+- The process gets the arguments as argv, not through a shell. The prompt goes to stdin, so it is not an argument at any time.
+- `timeoutMs` and `signal` stop the process tree. When the reader stops early, the process tree also stops.
+- The command is a span with the attributes `process.executable.name`, `process.pid` and `process.exit.code`. The span has no argument and no prompt.
+- Each line of stdout gives its events. Each line of stderr gives a `log` event.
+- The last item is the record of the run. `runClaudeToEnd(options)` gives the record and the list of the events.
+
+### The options
+
+`buildClaudeCommand(options)` gives the argument list and the environment of a run. It is pure, and it throws a clear error for a value that the CLI refuses.
+
+| Option | The flag |
+|---|---|
+| `print`, `outputFormat`, `verbose` | `-p --output-format stream-json --verbose` (the default) |
+| `sessionId`, `resume`, `forkSession` | `--session-id <uuid>`, `--resume <id>`, `--fork-session` |
+| `model`, `effort`, `name` | `--model`, `--effort`, `--name` |
+| `maxTurns`, `maxBudgetUsd` | `--max-turns`, `--max-budget-usd` |
+| `mcpConfig`, `strictMcpConfig`, `settings` | `--mcp-config`, `--strict-mcp-config`, `--settings` |
+| `permissionMode`, `allowedTools`, `disallowedTools`, `addDirs` | `--permission-mode`, `--allowedTools`, `--disallowedTools`, `--add-dir` |
+| `appendSystemPrompt`, `includePartialMessages`, `includeHookEvents`, `noSessionPersistence` | the flag of the same name |
+| `env` | no flag: the variables go to the environment of the process |
+
+- A value of one flag that starts with `-` goes in the form `--flag=value`. A value of a list cannot start with `-`.
+- `sessionId` with `resume` needs `forkSession`.
+- The run needs the format `stream-json` in print mode, because the parser reads only that format.
+
+### The record
+
+`createRunRecorder()` and `runRecord(events, end)` give the record of a run:
+
+| Field | What it holds |
+|---|---|
+| `exitCode`, `signal`, `timedOut`, `aborted` | the end of the process |
+| `finished`, `isError`, `subtype` | the result line. A run with no result, an exit code that is not 0, a time-out or an abort is an error. |
+| `sessionId`, `model` | the session for the next `resume`, and the model of the init line |
+| `turns`, `durationMs`, `costUsd`, `stopReason` | the result line. `costUsd` is the estimate of the CLI. |
+| `tokens` | `input`, `output`, `cacheRead` and `cacheCreation` |
+| `toolCalls`, `refusals` | the tool calls, and the calls that the permission rules refused |
+| `text`, `errors`, `logs` | the final text, the errors, and the last 20 lines that were not JSON |
+
+A refusal joins the line `permission_denied`, which gives the reason, with the list `permission_denials` of the result, which gives the input.
+
+### The stream of chunks
+
+`parseClaudeStream(chunks)` reads a stream of chunks, for example the stdout of the CLI, and gives each event when its line is complete. `createClaudeStreamParser()` gives the same parser with `push(chunk)` and `end()`. A chunk can end in the middle of a line or of a character.
+
 ## The events
 
 `normalizeLine(line)` turns one line of stream-json into zero or more events. It is pure. The output file keeps each line unchanged, so a new version of the normaliser can read an old turn again.
 
 | Event | The fields |
 |---|---|
-| `meta` | `subtype`, `sessionId`, `model`, `cwd`, `tools`, `permissionMode` |
+| `meta` | `subtype`, `sessionId`, `model`, `cwd`, `tools`, `permissionMode`. The line `permission_denied` also gives `toolName`, `toolUseId`, `reason` and `reasonType`. |
 | `text` | `text`: a text block of the assistant |
 | `text-delta` | `text`: a part of a text block, with `--include-partial-messages` |
 | `thinking` | `text`: a thinking block. The CLI gives empty thinking blocks in `-p` mode, and the normaliser drops them. |
 | `tool-use` | `id`, `name`, `input` |
 | `tool-result` | `toolUseId`, `output` (as text), `isError` |
-| `result` | `subtype`, `isError`, `text`, `sessionId`, `costUsd`, `durationMs`, `turns`, `usage`, `errors` |
+| `result` | `subtype`, `isError`, `text`, `sessionId`, `costUsd`, `durationMs`, `turns`, `usage`, `errors`, `stopReason`, `refusals` |
 | `log` | `text`: a line that is not JSON. The CLI writes its errors and warnings as text. |
 | `error` | `message`: the follow gives it when the process ends without a result. |
 
@@ -94,4 +149,4 @@ A batch file (`claude.cmd`) does not start without a shell. On Windows, use the 
 
 ## The root of the files
 
-A host with a root (`mark --fs-root`, `procedure-server --fs-root`, `MCP_FS_ROOT`) refuses `claude.start`. It starts the claude program, and the agent of the turn reaches each folder. `claude.read` and `claude.follow` read only an output file in the root. `claude.cancel` reaches no file.
+A host with a root (`mark --fs-root`, `procedure-server --fs-root`, `MCP_FS_ROOT`) refuses `claude.start`, `claude.run` and `claude.stream`. It starts the claude program, and the agent of the turn reaches each folder. `claude.read` and `claude.follow` read only an output file in the root. `claude.cancel` reaches no file.

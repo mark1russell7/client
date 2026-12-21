@@ -1,10 +1,10 @@
 {
-  "about": "The golden queries of the tool search. Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The 6 queries of the pnpm tools were written on 2026-12-06 in one change with the descriptions of these tools, so they are not a held-out set. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
+  "about": "The golden queries of the tool search. Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The 6 queries of the pnpm tools were written on 2026-12-06 in one change with the descriptions of these tools, so they are not a held-out set. The 5 queries of the workflow tools were written on 2026-12-20 before their first run. The query of `workflow.outputChoices` was written on 2026-12-20 with its procedure. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
   "floors": {
-    "queries": 79,
-    "hit1": 69,
-    "hit5": 78,
-    "mrr": 0.924
+    "queries": 85,
+    "hit1": 72,
+    "hit5": 83,
+    "mrr": 0.908
   },
   "queries": [
     {
@@ -481,6 +481,43 @@
       "query": "list installed packages",
       "expect": [
         "pnpm.list"
+      ]
+    },
+    {
+      "query": "make a new workflow",
+      "expect": [
+        "workflow.create"
+      ]
+    },
+    {
+      "query": "add a job to a workflow document",
+      "expect": [
+        "workflow.addJob"
+      ]
+    },
+    {
+      "query": "make one job wait for another job",
+      "expect": [
+        "workflow.setNeed"
+      ]
+    },
+    {
+      "query": "add a step that calls a procedure to a job",
+      "expect": [
+        "workflow.addProcedureStep",
+        "workflow.addStep"
+      ]
+    },
+    {
+      "query": "find the problems of a workflow document",
+      "expect": [
+        "workflow.check"
+      ]
+    },
+    {
+      "query": "which outputs of earlier jobs can this step input use",
+      "expect": [
+        "workflow.outputChoices"
       ]
     }
   ]

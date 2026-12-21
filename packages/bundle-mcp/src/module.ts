@@ -34,6 +34,7 @@ import pnpmModule from "@procedures/pnpm/module";
 import sinkModule from "@procedures/sink/module";
 import sqliteModule from "@procedures/sqlite/module";
 import vitestModule from "@procedures/vitest/module";
+import workflowModule from "@procedures/workflow/module";
 
 /**
  * The modules of the bundle, for `createRegistry()`. The modules that they require (the file,
@@ -64,6 +65,8 @@ export const bundleMcpModules: readonly ProcedureModule[] = [
   sinkModule,
   // Testing
   vitestModule,
+  // workflow.*: the operations of the workflow builder on a document. They store nothing, and their catalog is the tool list.
+  workflowModule,
 ];
 
 const bundleMcpPackage: PackageDefinition = definePackage("@procedures/bundle-mcp", [], bundleMcpModules);
@@ -80,9 +83,12 @@ export default bundleMcpModule;
  * procedures of `@procedures/sqlite` to `sqlite.*`, and 0.6.0 removed the old names. `dag` is not one: `dag.traverse` runs refs, and a tool list does not need it.
  * `handle` is one: `sqlite.openDatabase` gives a handle, `handle.list` gives the open handles of the
  * session, and `handle.close` closes one. The end of a session closes its handles.
- * `sink` is one: its five procedures read the OTLP sink on the loopback address, and they change nothing.
+ * `sink` is one: its tools read the OTLP sink on the loopback address, and they change nothing.
  * `pnpm` is one: `pnpm.install`, `pnpm.add` and `pnpm.remove` change the dependencies of a project, and
  * `pnpm.list`, `pnpm.why` and `pnpm.outdated` read them. A host with a lease runs each change under the lease.
+ * `workflow` is one: each operation of the workflow builder on a document is a tool (`workflow.create`, one tool for each
+ * entry of `OPERATIONS` of `@mark1russell7/workflow`, `workflow.outputChoices` and `workflow.check`). No tool stores anything.
+ * Its catalog is the list of the tools of the call. The parity test of impl-mcp-dev holds each operation as a tool.
  */
 export const mcpNamespaces: readonly string[] = [
   "client",
@@ -99,6 +105,7 @@ export const mcpNamespaces: readonly string[] = [
   "sink",
   "sqlite",
   "vitest",
+  "workflow",
   "yaml",
 ];
 
@@ -123,7 +130,7 @@ export const mcpNamespaces: readonly string[] = [
  *   tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the
  *   lockfile in one call, and with `latest` also the ranges of each `package.json`.
  *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
- * - `sink.promql`, `sink.profiles`, `sink.flame` and `sink.traceShapeRatchet` read the sink and change nothing. They stay out of the tools until
+ * - `sink.profiles`, `sink.flame` and `sink.traceShapeRatchet` read the sink and change nothing. They stay out of the tools until
  *   a separate change adds them to the pins of the tool list, the schemas and the listing cost.
  * - The generated procedures of `@mark1russell7/cue` come from `cueManifest`. The five hand-written
  *   procedures (`cue.init`, `add`, `remove`, `generate` and `validate`) are the cue tools. A new
@@ -154,7 +161,6 @@ export const mcpExclude: readonly string[] = [
   "pnpm.run",
   "pnpm.store.path",
   "pnpm.update",
-  "sink.promql",
   "sink.profiles",
   "sink.flame",
   "sink.traceShapeRatchet",

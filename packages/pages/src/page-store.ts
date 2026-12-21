@@ -12,7 +12,7 @@
 import type { Result } from "@mark1russell7/optional";
 import { readProposal, readVersion, replayAt, type ProposalDoc, type VersionDoc } from "@mark1russell7/coeval/versions";
 import { isPageChange, pageAlgebra, readPage, type PageChange, type PageValue, type ReadOptions, type StoredPage } from "@mark1russell7/render-page";
-import { DrawBudgetError, withinBudget } from "./draw.js";
+import { DrawBudgetError, withinBudget, type BudgetClock } from "./draw.js";
 import { observedStore } from "./telemetry.js";
 
 /** A version document of a page. Its field `page` has the id of the page. */
@@ -60,8 +60,8 @@ export class PageStoreError extends Error {
   readonly code = "BAD_STORE";
 }
 
-/** A function of the store of the pages. */
-export type PageStoreOperation = keyof PageStore;
+/** A function of the store of the pages, or `workspaces`: the function of the host that gives the model of the workspaces. */
+export type PageStoreOperation = keyof PageStore | "workspaces";
 
 /** The default time budget of each call of the store, in milliseconds. */
 const STORE_BUDGET_MS = 5_000;
@@ -101,29 +101,43 @@ export class PageStoreCallError extends Error {
 }
 
 /**
+ * This function does one call of the store, or of the function `workspaces` of the host. The call has a time budget, a
+ * span and a point of the store histogram. A call that fails gives a `PageStoreCallError`. An answer after the budget is
+ * lost.
+ */
+async function guardedCall<T>(operation: PageStoreOperation, run: () => T | Promise<T>, budgetMs: number, clock?: BudgetClock): Promise<T> {
+  const failure = (error: unknown): PageStoreCallError => (error instanceof PageStoreCallError ? error : new PageStoreCallError(operation, error));
+  // The telemetry has the code of a passed budget, and the class of each other error of the store
+  const timed = (): Promise<T> =>
+    withinBudget(run, budgetMs, "A call of the store of the pages", clock).catch((error: unknown) => {
+      throw error instanceof DrawBudgetError ? failure(error) : error;
+    });
+  try {
+    return await observedStore(operation, timed);
+  } catch (error) {
+    throw failure(error);
+  }
+}
+
+/**
  * This function gives a store whose calls have a time budget, a span and a point of the store histogram. A call that
  * fails gives a `PageStoreCallError`. An answer that comes after the budget is lost.
  */
-export function guardedStore(store: PageStore, budgetMs: number): PageStore {
-  const guard = async <T>(operation: PageStoreOperation, run: () => T | Promise<T>): Promise<T> => {
-    const failure = (error: unknown): PageStoreCallError => (error instanceof PageStoreCallError ? error : new PageStoreCallError(operation, error));
-    // The telemetry has the code of a passed budget, and the class of each other error of the store
-    const timed = (): Promise<T> =>
-      withinBudget(run, budgetMs, "A call of the store of the pages").catch((error: unknown) => {
-        throw error instanceof DrawBudgetError ? failure(error) : error;
-      });
-    try {
-      return await observedStore(operation, timed);
-    } catch (error) {
-      throw failure(error);
-    }
-  };
+export function guardedStore(store: PageStore, budgetMs: number, clock?: BudgetClock): PageStore {
   return {
-    page: (id) => guard("page", () => store.page(id)),
-    versions: (id) => guard("versions", () => store.versions(id)),
-    proposals: (id) => guard("proposals", () => store.proposals(id)),
-    commit: (write) => guard("commit", () => store.commit(write)),
+    page: (id) => guardedCall("page", () => store.page(id), budgetMs, clock),
+    versions: (id) => guardedCall("versions", () => store.versions(id), budgetMs, clock),
+    proposals: (id) => guardedCall("proposals", () => store.proposals(id), budgetMs, clock),
+    commit: (write) => guardedCall("commit", () => store.commit(write), budgetMs, clock),
   };
+}
+
+/**
+ * This function gives the model of the workspaces from the function of the host, with the time budget of the store. A
+ * host that fails or gives no answer in time gives a `PageStoreCallError` with the operation `workspaces`.
+ */
+export function guardedWorkspaces<T>(workspaces: () => T | Promise<T>, budgetMs: number, clock?: BudgetClock): Promise<T> {
+  return guardedCall("workspaces", workspaces, budgetMs, clock);
 }
 
 /** This function gives the checked page with the id, or `undefined` when the store has none. */

@@ -7,6 +7,8 @@
 export type LlmErrorCode =
   /** The environment variable of the API key has no value. */
   | "NO_API_KEY"
+  /** `llm.embed`: the input and the module give no embeddings model. */
+  | "NO_MODEL"
   /** The API answered with an error status, or sent an error event in a stream. */
   | "API_ERROR"
   /** The connection to the API failed, or a stream ended before its end event. */

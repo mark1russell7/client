@@ -331,7 +331,7 @@ export async function runDevToolsServer(config: McpServerConfig = loadConfig(), 
   // A peer that did not answer gives no tools: the line tells why, so the gap is not silent
   for (const peer of host.peers) {
     if ("error" in peer) console.error(`[mcp-server] The peer ${peer.name} (${peer.source}) gives no tools until the next start: ${peer.error}`);
-    else if (config.debug) console.error(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures`);
+    else if (config.debug) console.error(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures${peer.hidden ? `, and its tools list hides ${peer.hidden}` : ""}`);
   }
   if (host.pnpmLease !== undefined) console.error(`[mcp-server] The lease ${host.pnpmLease[0]} runs pnpm.install, pnpm.add, pnpm.remove and pnpm.update`);
   if (host.fsRoot !== undefined) console.error(`[mcp-server] Each tool refuses a path outside ${host.fsRoot}. Refused under the root: ${String(host.refusedUnderRoot)}`);

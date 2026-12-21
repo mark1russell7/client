@@ -181,7 +181,7 @@ describe("datastore.capabilities", () => {
 
   it("has the procedures of the module in a description, and writes nothing", () => {
     const own = describeRegistry(host).procedures.filter(({ path }) => path[0] === "datastore");
-    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromSchemas", "datastore.catalog.toSchemas"]);
+    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromSchemas", "datastore.catalog.toSchemas", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.query.bind", "datastore.query.expand", "datastore.query.name"]);
     expect(own.find(({ path }) => path[1] === "capabilities")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
   });
 });

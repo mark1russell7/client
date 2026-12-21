@@ -313,6 +313,14 @@ export function known(value: string | number): string {
   return String(value);
 }
 
+export function valueAt<O extends object>(record: O, key: keyof O & string): string {
+  return String(record[key]);
+}
+
+export function brandLength(id: string): number {
+  return id.length;
+}
+
 export function tally(words: readonly string[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1);

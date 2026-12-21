@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/apps?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/apps)
 
-An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, and five procedures. A person, a builder and an agent write an app in the same form.
+An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, the needs rule for agents and six procedures. A person, a builder and an agent write an app in the same form.
 
 ## Install
 
@@ -130,6 +130,33 @@ A draw needs only `pages.read`, but it can read no more than the app. An example
 
 The list has no schema. `servedFamilies` and the procedure `apps.families` join the list with the procedures of the host, and give the schemas from there.
 
+## The needs of a proposal of an agent
+
+An agent proposes a change of an app, and a person decides. The agent writes the manifest, so it can write any need. Thus the proposal of an agent adds no need beyond the needs of the saved app. A person adds a need.
+
+The entry `@procedures/apps/needs` has the rule as plain functions, so each host refuses the same extra needs:
+
+```ts
+import { checkNeeds } from "@procedures/apps/needs";
+
+const { ok, least, extra, message } = checkNeeds(proposed, saved?.needs);
+```
+
+- A need is one name in a line of `needs.powers`, one dependency of `needs.apps`, or one right of `needs.rights`.
+- A new shape in a line of a saved power is extra. A new right is extra.
+- A dependency with another version range is extra, also with the same name.
+- A new app and a removed app have no saved needs. A host that keeps the versions of a removed app gives no saved needs for it.
+- The shapes and the operations admit no need. The rule reads names, so a shape that changes under its name keeps its powers.
+- `leastNeeds` and `narrowed` give the needs that an agent can propose. An app that passes its check still passes it with them.
+
+`apps.checkNeeds` is the same rule as a procedure. Give it a proposal with no `schema` problem of `apps.check`.
+
+The host has three more duties:
+
+1. Apply the rule to an agent only, because a person adds a need.
+2. Keep the diff of an agent proposal from the saved app. Then two changes that cancel out are not stored.
+3. Apply the rule again at the decide, to the changes that the person keeps.
+
 ## A folder as an app
 
 A folder of a site can have a settings file `artifact.json`, with a title, an owner, its collections and their rules. `appOfArtifact(artifactJson, folder)` reads it as a manifest, and gives `{ manifest, gaps }`. `checkApp` accepts each manifest of the reader.
@@ -162,12 +189,15 @@ Each gap has a code, the path of the field, its JSON Pointer and a message. When
 | `apps.ofArtifact` | `{ artifact, folder }` | `{ manifest, gaps }` |
 | `apps.families` | `{}` | `{ families }`: each procedure with its right, and with its schemas when the host has it |
 | `apps.rightsOfCall` | `{ needs, callerRights }` | `{ rights, procedures }` |
+| `apps.checkNeeds` | `{ needs, saved? }` | `{ ok, least, extra, message? }` |
 
 No procedure writes. `apps.families` reads the registry of the host, and the others read nothing.
 
 ## Telemetry
 
-Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. A failure also emits one log record in the trace.
+Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
+
+The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. The counter `apps.needs.extra` counts the extra needs of each kind.
 
 No span, point or log record of these procedures holds a value of the manifest or of `artifact.json`.
 

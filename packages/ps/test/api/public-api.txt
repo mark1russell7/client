@@ -1,0 +1,109 @@
+# The public API of @procedures/ps
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+MAX_PIDS: dist/procedures.d.ts#MAX_PIDS
+PS: dist/programs.d.ts#PS
+PS_COLUMNS: dist/parse.d.ts#PS_COLUMNS
+PsColumns: dist/parse.d.ts#PsColumns
+PsListOutput: dist/procedures.d.ts#PsListOutput
+PsOutputError: dist/parse.d.ts#PsOutputError
+PsProceduresOptions: dist/procedures.d.ts#PsProceduresOptions
+PsProcess: dist/procedures.d.ts#PsProcess
+createPsModule: dist/module.d.ts#createPsModule
+createPsProcedures: dist/procedures.d.ts#createPsProcedures
+elapsedSeconds: dist/parse.d.ts#elapsedSeconds
+parsePsColumns: dist/parse.d.ts#parsePsColumns
+parsePsCommands: dist/parse.d.ts#parsePsCommands
+psArgs: dist/procedures.d.ts#psArgs
+psModule: dist/module.d.ts#psModule
+psProcedures: dist/procedures.d.ts#psProcedures
+registerPsProcedures: dist/module.d.ts#registerPsProcedures
+
+## ./module (dist/module.d.ts): names
+
+createPsModule: dist/module.d.ts#createPsModule
+default: dist/module.d.ts#psModule
+psModule: dist/module.d.ts#psModule
+registerPsProcedures: dist/module.d.ts#registerPsProcedures
+
+## ./register (dist/register.d.ts): names
+
+createPsModule: dist/module.d.ts#createPsModule
+psModule: dist/module.d.ts#psModule
+registerPsProcedures: dist/module.d.ts#registerPsProcedures
+
+## Declarations
+
+### dist/module.d.ts#createPsModule
+export declare function createPsModule(options?: PsProceduresOptions): ProcedureModule;
+
+### dist/module.d.ts#psModule
+export declare const psModule: ProcedureModule;
+
+### dist/module.d.ts#registerPsProcedures
+export declare const registerPsProcedures: PackageDefinition["register"];
+
+### dist/parse.d.ts#PS_COLUMNS
+export declare const PS_COLUMNS: readonly string[];
+
+### dist/parse.d.ts#PsColumns
+export interface PsColumns {
+    pid: number;
+    ppid: number;
+    pgid: number;
+    uid: number;
+    state: string;
+    rssBytes: number;
+    elapsedSeconds: number;
+    name: string;
+}
+
+### dist/parse.d.ts#PsOutputError
+export declare class PsOutputError extends Error {
+    readonly code: "PS_OUTPUT";
+    readonly name: string;
+}
+
+### dist/parse.d.ts#elapsedSeconds
+export declare function elapsedSeconds(text: string): number | undefined;
+
+### dist/parse.d.ts#parsePsColumns
+export declare function parsePsColumns(stdout: string): PsColumns[];
+
+### dist/parse.d.ts#parsePsCommands
+export declare function parsePsCommands(stdout: string): Map<number, string>;
+
+### dist/procedures.d.ts#MAX_PIDS
+export declare const MAX_PIDS = 1000;
+
+### dist/procedures.d.ts#PsListOutput
+export interface PsListOutput {
+    processes: PsProcess[];
+}
+
+### dist/procedures.d.ts#PsProceduresOptions
+export interface PsProceduresOptions extends FindProgramOptions {
+    readonly executable?: string | undefined;
+}
+
+### dist/procedures.d.ts#PsProcess
+export interface PsProcess extends PsColumns {
+    commandLine?: string;
+}
+
+### dist/procedures.d.ts#createPsProcedures
+export declare function createPsProcedures(options?: PsProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#psArgs
+export declare function psArgs(columns: readonly string[], pids?: readonly number[]): string[];
+
+### dist/procedures.d.ts#psProcedures
+export declare const psProcedures: AnyProcedure[];
+
+### dist/programs.d.ts#PS
+export declare const PS: ProgramSpec;

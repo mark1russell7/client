@@ -36,6 +36,8 @@ export {
 } from "./local/fetch-step.js";
 export { LocalModelError, type LocalModelErrorCode } from "./local/errors.js";
 export { constrainedSchema, parseAnswer, UNSUPPORTED_KEYWORDS } from "./schema.js";
+// The vectors of texts
+export { DEFAULT_EMBEDDINGS_BASE_URL, DEFAULT_EMBEDDINGS_KEY_ENV, DEFAULT_EMBEDDINGS_MODEL, type EmbeddingOptions, type LlmEmbedInput, type LlmEmbedOutput } from "./embeddings.js";
 // The retry of a request, the procedure tools
 export { DEFAULT_BACKOFF, DEFAULT_REQUEST_RETRIES, MAX_REQUEST_RETRIES, MAX_RETRY_AFTER_MS, retryAfterMs } from "./retry.js";
 export { DEFAULT_MAX_ROUNDS, MAX_TOOL_RESULT_CHARS, toolNameOf, type ToolContext } from "./tools.js";

@@ -55,6 +55,7 @@ export interface McpServerConfig {
 export interface PeerConfig {
     readonly name: string;
     readonly source: string;
+    readonly tools?: readonly string[] | undefined;
 }
 
 ### dist/config.d.ts#loadConfig
@@ -123,6 +124,7 @@ export type PeerState = {
     readonly name: string;
     readonly source: string;
     readonly procedures: number;
+    readonly hidden?: number | undefined;
 } | {
     readonly name: string;
     readonly source: string;

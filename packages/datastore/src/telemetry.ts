@@ -20,6 +20,7 @@
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type Meter, type MeterProvider } from "@opentelemetry/api";
+import type { PlanStep } from "./contract/planner.js";
 
 /** The name of the tracer, the meter and the logger of the procedures `datastore.*`. */
 export const DATASTORE_SCOPE = "@procedures/datastore";
@@ -27,7 +28,7 @@ export const DATASTORE_SCOPE = "@procedures/datastore";
 /** The name of the histogram of the durations of the procedures `datastore.*`. */
 export const DATASTORE_DURATION = "procedures.datastore.duration";
 
-/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query` and `change`. */
+/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query`, `explain` and `change`. */
 export const DATASTORE_OPERATION_DURATION = "procedures.datastore.operation.duration";
 
 /** The name of the histogram of the durations of the calls to a store. It is a name of the semantic conventions. */
@@ -38,6 +39,9 @@ export const DATASTORE_CORE_ROWS = "procedures.datastore.core.rows";
 
 /** The event name of the log record of a failed call. */
 export const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
+
+/** The event name of the log record of a line of a change watcher of the MongoDB adapter. */
+export const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
 
 /** The event name of the log record of a refusal. */
 export const DATASTORE_REFUSAL_EVENT = "procedures.datastore.refusal";
@@ -63,7 +67,7 @@ export const DATASTORE_ATTRIBUTES = {
   changeKinds: "procedures.datastore.change.kinds",
   /** The codes of the problems of a change, for example `["HAS_READERS"]`. Only the span has them. */
   problemCodes: "procedures.datastore.problem.codes",
-  /** The operation of an open datastore: `write`, `query` or `change`. */
+  /** The operation of an open datastore: `write`, `query`, `explain` or `change`. */
   operation: "procedures.datastore.operation",
   /** The kind of the store, for example `sqlite`. */
   system: "db.system.name",
@@ -87,9 +91,23 @@ export const DATASTORE_ATTRIBUTES = {
   refusals: "procedures.datastore.move.refusals",
   /** The codes of the refusals of a move, for example `["UNKNOWN_FIELD"]`. */
   codes: "procedures.datastore.move.codes",
+  /** The count of the files of a cell. Only the span has it. */
+  files: "procedures.datastore.files",
+  /** The count of the bytes of a read of a file. Only the span has it. */
+  fileBytes: "procedures.datastore.file.bytes",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
+  /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */
+  planStore: "procedures.datastore.plan.store",
+  /** The steps of a query that the core does. Only the span has them. */
+  planCore: "procedures.datastore.plan.core",
 } as const;
+
+/** This function gives the span attributes of a plan: the steps of the store and the steps of the core. */
+export const planAttributes = (steps: readonly PlanStep[]): Attributes => ({
+  [DATASTORE_ATTRIBUTES.planStore]: steps.filter(({ by }) => by === "store").map(({ step }) => step),
+  [DATASTORE_ATTRIBUTES.planCore]: steps.filter(({ by }) => by === "core").map(({ step }) => step),
+});
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
 export const DATASTORE_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
@@ -125,7 +143,7 @@ const durationHistogram = (name: keyof typeof DURATIONS): Histogram =>
   instrument(name, (meter) => meter.createHistogram(name, { unit: "s", description: DURATIONS[name], advice: { explicitBucketBoundaries: [...DATASTORE_DURATION_BUCKETS] } }));
 
 /** This function gives the `error.type` of an error: its text code, else the name of its class, else `_OTHER`. */
-function errorTypeOf(error: unknown): string {
+export function errorTypeOf(error: unknown): string {
   const code = (error as { code?: unknown } | null | undefined)?.code;
   if (typeof code === "string" && code !== "") return code;
   return error instanceof Error && error.name !== "" ? error.name : "_OTHER";
@@ -242,7 +260,7 @@ export interface StoreCallOptions {
 /** The telemetry of one open datastore: its operations, its calls to the store, and the rows that the core reads. */
 export interface DatastoreTelemetry {
   /** This function observes one operation, for example `write`. `isRefusal` tells a refusal from a failure. */
-  readonly operation: <T>(name: "write" | "query" | "change", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
+  readonly operation: <T>(name: "write" | "query" | "explain" | "change", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
   /** This function observes one call to the store. */
   readonly store: <T>(name: string, run: () => Promise<T>, options?: StoreCallOptions) => Promise<T>;
   /** This function adds the rows that the core read. */
@@ -296,4 +314,127 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
         context: context.active(),
       }),
   };
+}
+
+/** The name of the counter of the messages of the live queries, by kind and side. */
+export const DATASTORE_LIVE_MESSAGES = "procedures.datastore.live.messages";
+
+/** The name of the counter of the stale rows and outs of a live query. A reader did not apply them, because it knew a later version. */
+export const DATASTORE_LIVE_STALE = "procedures.datastore.live.stale";
+
+/** The name of the counter of the new sessions that a reader of a live query opens, by reason. */
+export const DATASTORE_LIVE_REOPENS = "procedures.datastore.live.reopens";
+
+/** The event name of the log record of a new session of a reader. */
+export const DATASTORE_LIVE_REOPEN_EVENT = "procedures.datastore.live.reopen";
+
+/** The names of the attributes of the live queries. */
+export const DATASTORE_LIVE_ATTRIBUTES = {
+  /** The kind of a message, for example `changes`. */
+  type: "procedures.datastore.live.type",
+  /** The side of a count: `server` or `client`. */
+  side: "procedures.datastore.live.side",
+  /** The strategy of a reader, for example `long-poll`. */
+  strategy: "procedures.datastore.live.strategy",
+  /** The reason of a new session: `error`, `end` or `behind`. */
+  reason: "procedures.datastore.live.reason",
+  /** The position of a message. Only the span has it. */
+  position: "procedures.datastore.live.position",
+  /** The count of the messages of a session. Only the span has it. */
+  messages: "procedures.datastore.live.message.count",
+} as const;
+
+/** The side of a count of the live queries. */
+export type LiveSide = "server" | "client";
+
+/** The reason that a reader opens a new session: an error of the transport, the end of a stream, or a gap of changes. */
+export type LiveReopenReason = "error" | "end" | "behind";
+
+/** One message for the telemetry: its kind, its position and the count of its rows and outs. */
+interface LiveMessageFacts {
+  readonly type: string;
+  readonly position?: number | undefined;
+  readonly rows?: readonly unknown[] | undefined;
+  readonly out?: readonly unknown[] | undefined;
+}
+
+/** This function counts one message of a live query. */
+export function countLiveMessage(side: LiveSide, type: string): void {
+  instrument(DATASTORE_LIVE_MESSAGES, (meter) => meter.createCounter(DATASTORE_LIVE_MESSAGES, { unit: "{message}", description: "The messages of the live queries, by kind and side." })).add(1, {
+    [DATASTORE_LIVE_ATTRIBUTES.type]: type,
+    [DATASTORE_LIVE_ATTRIBUTES.side]: side,
+  });
+}
+
+/** This function counts the rows and outs of a live query that a reader did not apply. */
+export function countLiveStale(count: number, strategy: string): void {
+  if (count === 0) return;
+  instrument(DATASTORE_LIVE_STALE, (meter) => meter.createCounter(DATASTORE_LIVE_STALE, { unit: "{row}", description: "The rows and outs of a live query that a reader did not apply, because it knew a later version." })).add(count, {
+    [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy,
+  });
+}
+
+/** This function counts a new session of a reader, and gives its log record. The record has the class of the error, not its text. */
+export function liveReopened(strategy: string, reason: LiveReopenReason, error?: unknown): void {
+  const attributes: Attributes = { [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy, [DATASTORE_LIVE_ATTRIBUTES.reason]: reason };
+  instrument(DATASTORE_LIVE_REOPENS, (meter) => meter.createCounter(DATASTORE_LIVE_REOPENS, { unit: "{session}", description: "The new sessions that a reader of a live query opens, by reason." })).add(1, attributes);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_LIVE_REOPEN_EVENT,
+    severityNumber: reason === "error" ? SeverityNumber.WARN : SeverityNumber.INFO,
+    severityText: reason === "error" ? "WARN" : "INFO",
+    body: `A reader of a live query opens a new session: ${reason}`,
+    attributes: error === undefined ? attributes : { ...attributes, [DATASTORE_ATTRIBUTES.errorType]: errorTypeOf(error) },
+    context: context.active(),
+  });
+}
+
+/**
+ * This function observes one stream session of a live query. The session is one span `datastore.live.session` of kind
+ * INTERNAL, with the name of the procedure. Each message with rows is a child span `datastore.live.send`, and each message
+ * is one point of `procedures.datastore.live.messages`. An error of the session goes to the caller.
+ */
+export async function* observedLiveSession<M extends LiveMessageFacts>(method: string, messages: AsyncIterable<M>): AsyncGenerator<M> {
+  const tracer = trace.getTracer(DATASTORE_SCOPE);
+  const session = tracer.startSpan("datastore.live.session", { kind: SpanKind.INTERNAL, attributes: { [DATASTORE_ATTRIBUTES.method]: method } });
+  const parent = trace.setSpan(context.active(), session);
+  let count = 0;
+  try {
+    for await (const message of messages) {
+      count++;
+      countLiveMessage("server", message.type);
+      if (message.rows !== undefined) {
+        const rows = message.rows.length + (message.out?.length ?? 0);
+        tracer
+          .startSpan(
+            "datastore.live.send",
+            {
+              kind: SpanKind.INTERNAL,
+              attributes: { [DATASTORE_LIVE_ATTRIBUTES.type]: message.type, [DATASTORE_ATTRIBUTES.rows]: rows, ...(message.position === undefined ? {} : { [DATASTORE_LIVE_ATTRIBUTES.position]: message.position }) },
+            },
+            parent,
+          )
+          .end();
+      }
+      yield message;
+    }
+  } catch (error) {
+    const type = errorTypeOf(error);
+    session.setAttributes({ [DATASTORE_ATTRIBUTES.errorType]: type });
+    session.addEvent("exception", { "exception.type": type });
+    session.setStatus({ code: SpanStatusCode.ERROR, message: type });
+    context.with(parent, () =>
+      logs.getLogger(DATASTORE_SCOPE).emit({
+        eventName: DATASTORE_FAILURE_EVENT,
+        severityNumber: SeverityNumber.ERROR,
+        severityText: "ERROR",
+        body: `The live session ${method} failed: ${type}`,
+        attributes: { [DATASTORE_ATTRIBUTES.method]: method, [DATASTORE_ATTRIBUTES.errorType]: type },
+        context: context.active(),
+      }),
+    );
+    throw error;
+  } finally {
+    session.setAttribute(DATASTORE_LIVE_ATTRIBUTES.messages, count);
+    session.end();
+  }
 }

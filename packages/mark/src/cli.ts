@@ -629,7 +629,9 @@ server: only the tools of the bundles, strict nested calls, and a time limit for
 Options:
   --bundles <list>      Comma-separated bundles (default: MCP_BUNDLES, or @procedures/bundle-mcp)
   --peers <list>        Running peers as name=source, with commas. A source is the URL of the
-                        procedures of a peer, or its discovery file (default: MCP_PEERS)
+                        procedures of a peer, or its discovery file. A JSON array of
+                        {name, source, tools} keeps only the tools of the patterns
+                        (default: MCP_PEERS)
   --tool-timeout <ms>   The time limit of each tool call (default: MCP_TOOL_TIMEOUT_MS, or 600000)
   --read-only           Only the tools that change nothing (default: MCP_READ_ONLY)
   --http <port>         Serve over Streamable HTTP on this port, not over stdio (MCP_HTTP_PORT)
