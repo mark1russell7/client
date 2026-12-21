@@ -263,6 +263,49 @@ const registry = createRegistry(defineModule("@procedures/eventlog", procedures)
 - The host proves each caller. `callerOf` gives its workspaces, its producer, its consumers and the right of an administrator.
 - The answers of `read` and `follow` have cursors and positions of the log. Do not serve them to a guest.
 
+## The host of a log
+
+`openEventlogHost` of the entry `@procedures/eventlog/host` opens the log with its doorbell, and gives the procedures as one module.
+
+```ts
+import { createRegistry } from "@procedures/client";
+import { openEventlogHost } from "@procedures/eventlog/host";
+import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "@procedures/peer";
+
+const eventlog = openEventlogHost({ db, catalog, now: Date.now, callerOf: (context) => rightsOf(context) });
+const host = createProcedureHost({ registry: createRegistry(eventlog.module), listen: [{ port: 3000, knobs: LOCAL_LISTENER_KNOBS }] });
+eventlog.log.append(events, producer); // This append also wakes each follow.
+```
+
+- Each append that adds an event rings the doorbell. Thus a follow gets a new event at once, not at its read each 5 seconds.
+- An append of `eventlog.append` rings, and an append of a producer in the process rings too.
+- The host serves `eventlog.follow` as a stream on each face: HTTP with NDJSON, and WebSocket.
+- Each ring is one point of the counter `procedures.eventlog.doorbell.rings`.
+
+## The follow of a page
+
+`followLog` of the entry `@procedures/eventlog/follow-client` follows a topic through a host. The entry has no Node import, so a page can use it.
+
+```ts
+import { Client } from "@procedures/client";
+import { HttpTransport } from "@procedures/client/client";
+import { followLog } from "@procedures/eventlog/follow-client";
+
+const client = new Client({ transport: new HttpTransport({ baseUrl: "/api" }) });
+for await (const item of followLog({ client, topic: { types: ["document.*"] }, cursor: saved, signal })) {
+  if (item.kind === "events") show(item.events);
+  if (item.kind === "reset") takeSnapshot();
+}
+```
+
+- The client keeps the cursor of the last item. After a cut, it starts a new call from that cursor, so the page gets each event one time.
+- A cut connection, `UNAVAILABLE`, `TIMEOUT` and `SLOW_CONSUMER` start a new call after a backoff: from 250 ms up to 30 s.
+- A cursor that the log does not know gives one item `reset`, and the follow ends.
+- Each other error ends the follow with a `FollowClientError`. Ten failures in sequence with no item also end it.
+- **Telemetry.** Each call is a span `eventlog.follow.client` and one point of the counter `procedures.eventlog.follow.client.calls`, with the outcome.
+- A new call after a failure gives a log record of severity WARN. A failure that ends the follow gives a record of severity ERROR.
+- The span is the parent of the call, so the host continues the trace of the page. No signal holds a cursor, a workspace or data.
+
 ## Gates
 
 CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the plans of `@mark1russell7/rigor-chaos` through `@mark1russell7/rigor-proxy`. The workflow `eventlog-gates.yml` has the speed gate and the lag gate.
@@ -271,7 +314,7 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 
 - A check gives the first bad field only.
 - `checkEventOfType` does not examine `data` against the JSON Schema of its version. The append of the log does.
-- The doorbell rings in one process. A follow in a different process reads each 5 seconds.
+- The doorbell rings in one process. A follow in a different process reads each 5 seconds. A page follows through the host of the log.
 - A follow with a slow reader ends when the reader takes its next item, not by a timer.
 - `followStep` gives a reset for a cursor before a prune of an event of its topic.
 - The number `-0` in `data` becomes `0` in the JSON text. The hash of the two values is equal.

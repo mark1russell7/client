@@ -27,6 +27,7 @@ DOCUMENT_CHANGED_KEY: dist/documents.d.ts#DOCUMENT_CHANGED_KEY
 DOCUMENT_CHANGED_RETENTION: dist/documents.d.ts#DOCUMENT_CHANGED_RETENTION
 DOCUMENT_CHANGED_SCHEMA: dist/documents.d.ts#DOCUMENT_CHANGED_SCHEMA
 DOCUMENT_CHANGED_VERSION: dist/documents.d.ts#DOCUMENT_CHANGED_VERSION
+DOORBELL_RINGS: dist/telemetry.d.ts#DOORBELL_RINGS
 type DeadLetter: dist/dead-letters.d.ts#DeadLetter
 type DeadLetterInput: dist/dead-letters.d.ts#DeadLetterInput
 type DeadLetterKind: dist/dead-letters.d.ts#DeadLetterKind
@@ -46,12 +47,18 @@ type EventEnvelope: dist/envelope.d.ts#EventEnvelope
 type EventFact: dist/identity.d.ts#EventFact
 type EventTypeEntry: dist/catalog.d.ts#EventTypeEntry
 FOLLOW_BACKSTOP_MS: dist/follow-stream.d.ts#FOLLOW_BACKSTOP_MS
+FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE: dist/telemetry.d.ts#FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE
+FOLLOW_CLIENT_CALLS: dist/telemetry.d.ts#FOLLOW_CLIENT_CALLS
+FOLLOW_CLIENT_FAILURE_EVENT: dist/telemetry.d.ts#FOLLOW_CLIENT_FAILURE_EVENT
+FOLLOW_CLIENT_RETRY_EVENT: dist/telemetry.d.ts#FOLLOW_CLIENT_RETRY_EVENT
+FOLLOW_CLIENT_SPAN: dist/telemetry.d.ts#FOLLOW_CLIENT_SPAN
 FOLLOW_DURATION: dist/telemetry.d.ts#FOLLOW_DURATION
 FOLLOW_FAILURE_EVENT: dist/telemetry.d.ts#FOLLOW_FAILURE_EVENT
 FOLLOW_JOIN_MS: dist/follow-stream.d.ts#FOLLOW_JOIN_MS
 FOLLOW_SLOW_MS: dist/follow-stream.d.ts#FOLLOW_SLOW_MS
 FOLLOW_SPAN: dist/telemetry.d.ts#FOLLOW_SPAN
 type FlushReport: dist/outbox.d.ts#FlushReport
+type FollowClientOutcome: dist/telemetry.d.ts#FollowClientOutcome
 FollowError: dist/follow-stream.d.ts#FollowError
 type FollowItem: dist/follow-stream.d.ts#FollowItem
 type FollowOptions: dist/follow-stream.d.ts#FollowOptions
@@ -133,6 +140,24 @@ file ./envelope.schema.json: schema/envelope.schema.json
 EventlogCaller: dist/procedures.d.ts#EventlogCaller
 EventlogProceduresOptions: dist/procedures.d.ts#EventlogProceduresOptions
 eventlogProcedures: dist/procedures.d.ts#eventlogProcedures
+
+## ./host (dist/host.d.ts): names
+
+EventlogHost: dist/host.d.ts#EventlogHost
+EventlogHostOptions: dist/host.d.ts#EventlogHostOptions
+openEventlogHost: dist/host.d.ts#openEventlogHost
+
+## ./follow-client (dist/follow-client.d.ts): names
+
+DEFAULT_FOLLOW_ATTEMPTS: dist/follow-client.d.ts#DEFAULT_FOLLOW_ATTEMPTS
+DEFAULT_FOLLOW_BACKOFF: dist/follow-client.d.ts#DEFAULT_FOLLOW_BACKOFF
+FOLLOW_METHOD: dist/follow-client.d.ts#FOLLOW_METHOD
+FollowClientError: dist/follow-client.d.ts#FollowClientError
+FollowClientItem: dist/follow-client.d.ts#FollowClientItem
+FollowLogOptions: dist/follow-client.d.ts#FollowLogOptions
+FollowRetry: dist/follow-client.d.ts#FollowRetry
+FollowStreamClient: dist/follow-client.d.ts#FollowStreamClient
+followLog: dist/follow-client.d.ts#followLog
 
 ## Declarations
 
@@ -432,6 +457,67 @@ export declare const decodeEvent: Decoder<EventEnvelope>;
 ### dist/envelope.d.ts#eventDecoder
 export declare function eventDecoder(options?: EventDecoderOptions): Decoder<EventEnvelope>;
 
+### dist/follow-client.d.ts#DEFAULT_FOLLOW_ATTEMPTS
+export declare const DEFAULT_FOLLOW_ATTEMPTS = 10;
+
+### dist/follow-client.d.ts#DEFAULT_FOLLOW_BACKOFF
+export declare const DEFAULT_FOLLOW_BACKOFF: Backoff;
+
+### dist/follow-client.d.ts#FOLLOW_METHOD
+export declare const FOLLOW_METHOD: {
+    readonly service: "eventlog";
+    readonly operation: "follow";
+};
+
+### dist/follow-client.d.ts#FollowClientError
+export declare class FollowClientError extends Error {
+    readonly name = "FollowClientError";
+    readonly code: string;
+    readonly retryable: boolean;
+    readonly failures: number;
+    constructor(code: string, message: string, retryable: boolean, failures: number);
+}
+
+### dist/follow-client.d.ts#FollowClientItem
+export type FollowClientItem = FollowItem | {
+    readonly kind: "reset";
+    readonly reason: typeof CURSOR_UNKNOWN;
+};
+
+### dist/follow-client.d.ts#FollowLogOptions
+export interface FollowLogOptions {
+    readonly client: FollowStreamClient;
+    readonly topic: Topic;
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly clock?: Clock | undefined;
+    readonly backoff?: Backoff | undefined;
+    readonly maxAttempts?: number | undefined;
+    readonly random?: (() => number) | undefined;
+    readonly onRetry?: ((retry: FollowRetry) => void) | undefined;
+}
+
+### dist/follow-client.d.ts#FollowRetry
+export interface FollowRetry {
+    readonly code: string;
+    readonly failures: number;
+    readonly delayMs: number;
+}
+
+### dist/follow-client.d.ts#FollowStreamClient
+export interface FollowStreamClient {
+    stream<TReq, TRes>(method: {
+        readonly service: string;
+        readonly operation: string;
+    }, payload: TReq, options?: {
+        readonly signal?: AbortSignal | undefined;
+    }): AsyncIterable<TRes>;
+}
+
+### dist/follow-client.d.ts#followLog
+export declare function followLog(options: FollowLogOptions): AsyncGenerator<FollowClientItem, void>;
+
 ### dist/follow-stream.d.ts#FOLLOW_BACKSTOP_MS
 export declare const FOLLOW_BACKSTOP_MS: number;
 
@@ -500,6 +586,24 @@ export type FollowStep = {
 
 ### dist/follow.d.ts#followStep
 export declare function followStep(log: Log, request: FollowRequest): FollowStep;
+
+### dist/host.d.ts#EventlogHost
+export interface EventlogHost {
+    readonly log: Log;
+    readonly doorbell: Doorbell;
+    readonly procedures: readonly AnyProcedure[];
+    readonly module: ProcedureModule;
+}
+
+### dist/host.d.ts#EventlogHostOptions
+export interface EventlogHostOptions extends Omit<LogOptions, "onAppend"> {
+    readonly callerOf: EventlogProceduresOptions["callerOf"];
+    readonly clock?: EventlogProceduresOptions["clock"];
+    readonly onAppend?: (() => void) | undefined;
+}
+
+### dist/host.d.ts#openEventlogHost
+export declare function openEventlogHost(options: EventlogHostOptions): EventlogHost;
 
 ### dist/identity.d.ts#EventFact
 export interface EventFact {
@@ -780,6 +884,9 @@ export interface ProcessedOptions {
 ### dist/processed.d.ts#openProcessed
 export declare function openProcessed(db: SqlConnection, options: ProcessedOptions): Processed;
 
+### dist/telemetry.d.ts#DOORBELL_RINGS
+export declare const DOORBELL_RINGS = "procedures.eventlog.doorbell.rings";
+
 ### dist/telemetry.d.ts#EVENTLOG_ATTRIBUTES
 export declare const EVENTLOG_ATTRIBUTES: {
     readonly outcome: "procedures.eventlog.outcome";
@@ -791,6 +898,21 @@ export declare const EVENTLOG_ATTRIBUTES: {
 ### dist/telemetry.d.ts#EVENTLOG_SCOPE
 export declare const EVENTLOG_SCOPE = "@procedures/eventlog";
 
+### dist/telemetry.d.ts#FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE
+export declare const FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE = "procedures.eventlog.attempt";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_CALLS
+export declare const FOLLOW_CLIENT_CALLS = "procedures.eventlog.follow.client.calls";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_FAILURE_EVENT
+export declare const FOLLOW_CLIENT_FAILURE_EVENT = "procedures.eventlog.follow.client.failure";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_RETRY_EVENT
+export declare const FOLLOW_CLIENT_RETRY_EVENT = "procedures.eventlog.follow.client.retry";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_SPAN
+export declare const FOLLOW_CLIENT_SPAN = "eventlog.follow.client";
+
 ### dist/telemetry.d.ts#FOLLOW_DURATION
 export declare const FOLLOW_DURATION = "procedures.eventlog.follow.duration";
 
@@ -799,6 +921,9 @@ export declare const FOLLOW_FAILURE_EVENT = "procedures.eventlog.follow.failure"
 
 ### dist/telemetry.d.ts#FOLLOW_SPAN
 export declare const FOLLOW_SPAN = "eventlog.follow";
+
+### dist/telemetry.d.ts#FollowClientOutcome
+export type FollowClientOutcome = "ended" | "retry" | "reset" | "error";
 
 ### dist/telemetry.d.ts#OPERATION_ATTRIBUTE
 export declare const OPERATION_ATTRIBUTE = "procedures.eventlog.operation";
