@@ -584,8 +584,8 @@
         "reason": "It gives an event log with the method close."
       },
       "openOrQuarantine": {
-        "kind": "callback",
-        "reason": "It needs open, a function of the path. Its result holds the Error of each fault."
+        "kind": "error-value",
+        "reason": "Its result holds the Error of each fault. It also needs open, a function of the path."
       },
       "readTransaction": {
         "item": "optional-function-options",
