@@ -36,6 +36,7 @@ jobs:
             packages/client-mongo/src/storage/partition-sequence.test.ts
             packages/client-mongo/test/contract-it.ts
             packages/client-mongo/test/repeat-gate.sh
+            packages/client-mongo/test/repeat-gate.ts
             packages/client-collections/src/testing/storage-contract.ts
             .github/workflows/mongo-contract-repeat.yml
 
@@ -63,7 +64,7 @@ jobs:
         env:
           MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
           MONGO_TEST_TOPOLOGY: replica-set
-        run: bash packages/client-mongo/test/repeat-gate.sh 20
+        run: bash test/repeat-gate.sh 20
         working-directory: packages/client-mongo
       - name: The gate fails when the limit of a case is 1 ms
         env:
