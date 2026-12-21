@@ -1,0 +1,160 @@
+/**
+ * The one home of the telemetry wrapper of a package of procedures. The wrapper gives a span, a duration point and a
+ * log record for each call of a procedure. The packages `apps`, `pages` and `workflow` each had a copy of it.
+ *
+ * - This module uses `@opentelemetry/api` only. The host registers the providers, for example with
+ *   `@mark1russell7/otel-ts`. With no provider, each call is a no-op.
+ * - Each call is one span of kind INTERNAL with the name of the procedure. Its parent is the active span, for example
+ *   the server span of the host.
+ * - Each call is one point of a histogram in seconds. The count of the points gives the rate. The points with
+ *   `error.type` give the errors.
+ * - Each failure sets the status ERROR and `error.type` on the span, and gives one log record of severity ERROR in the
+ *   context of the span, so the record has the trace link.
+ * - The exception event, the status and the log record have the type of the error and no message, because the text of
+ *   an error can hold private data.
+ */
+
+import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
+
+/** The value of `error.type` for an error with no code and no class name. */
+export const OTHER_ERROR_TYPE = "_OTHER";
+
+/** The names of the semantic conventions that the wrapper sets. */
+export const OBSERVED_ATTRIBUTES = {
+  /** The name of the procedure, for example `apps.check`. */
+  method: "rpc.method",
+  /** The class of a failure: the code or the class of the error. */
+  errorType: "error.type",
+} as const;
+
+/** The bucket boundaries of a histogram of procedures, in seconds: from 0.1 millisecond to 10 seconds. */
+export const OBSERVED_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+
+/** This function gives the time in milliseconds from the clock of the host. The package has no types of Node or of the DOM. */
+const now = (): number => (globalThis as { performance?: { now(): number } }).performance?.now() ?? Date.now();
+
+/** This function gives the `error.type` of an error: its text code, else the name of its class, else `_OTHER`. */
+export function errorTypeOf(error: unknown): string {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  if (typeof code === "string" && code !== "") return code;
+  return error instanceof Error && error.name !== "" ? error.name : OTHER_ERROR_TYPE;
+}
+
+/** The report of a call: its outcome, and attributes that go only to the span (counts, the id of a component). */
+export interface CallReport<Outcome extends string = string> {
+  readonly outcome: Outcome;
+  readonly spanAttributes?: Attributes | undefined;
+}
+
+/** The options of the telemetry of one package of procedures. */
+export interface ProcedureTelemetryOptions {
+  /** The name of the tracer, the meter and the logger, for example `@procedures/apps`. */
+  readonly scope: string;
+  /** The name of the histogram of the duration of each call, in seconds. */
+  readonly durationMetric: string;
+  /** The description of that histogram. */
+  readonly durationDescription: string;
+  /** The descriptions of other histograms of the package, by name. `recordDuration` writes to them. */
+  readonly histograms?: Readonly<Record<string, string>>;
+  /** The bucket boundaries of each histogram, in seconds. With none, the provider chooses them. */
+  readonly buckets?: readonly number[];
+  /** The event name of the log record of a failed call. */
+  readonly failureEvent: string;
+  /** This function gives the body of the log record of a failed call. It must not name the message of the error. */
+  readonly failureBody: (method: string, errorType: string) => string;
+  /** The name of the attribute of the outcome. With none, the wrapper sets no outcome. */
+  readonly outcomeAttribute?: string;
+  /** The attributes of each span and each point, for example `rpc.system.name`. */
+  readonly attributes?: Attributes;
+  /** This function gives the `error.type` of an error. The default is `errorTypeOf`. */
+  readonly errorType?: (error: unknown) => string;
+  /** This function gives the attributes of the log record of a failed call from the attributes of its point. The default gives the point. */
+  readonly failureAttributes?: (point: Attributes) => Attributes;
+}
+
+/** The telemetry of one package of procedures. */
+export interface ProcedureTelemetry<Outcome extends string = string> {
+  /**
+   * This function runs the handler of a procedure in an active span, and records its duration. A failure sets the status
+   * ERROR and `error.type` on the span and the point, adds an exception event with no message, and emits one log record.
+   * Then the error goes to the caller.
+   *
+   * @param method - The name of the procedure, for example `apps.check`.
+   * @param run - The handler. It can add attributes to the span with `note`.
+   * @param report - This function gives the outcome and the span attributes of the result. The default outcome is `ok`.
+   */
+  readonly observed: <T>(method: string, run: (note: (attributes: Attributes) => void) => T | Promise<T>, report?: (value: T) => CallReport<Outcome>) => Promise<T>;
+  /** This function gives the `error.type` of an error, with the function of the options. */
+  readonly errorTypeOf: (error: unknown) => string;
+  /** This function gives a log record of severity ERROR in the active context, so the record has the trace link. */
+  readonly failureRecord: (body: string, attributes: Attributes) => void;
+  /** This function records the time from `started` (the value of `startedAt`) in a histogram of the package. */
+  readonly recordDuration: (name: string, started: number, attributes: Attributes) => void;
+  /** This function gives the time for `recordDuration`. */
+  readonly startedAt: () => number;
+}
+
+/**
+ * This function makes the telemetry of one package of procedures. Call it one time for each package, at the top of its
+ * `telemetry` module, and export the names of the package from the options.
+ */
+export function createProcedureTelemetry<Outcome extends string = string>(options: ProcedureTelemetryOptions): ProcedureTelemetry<Outcome> {
+  const { scope, durationMetric, buckets, failureEvent, failureBody, outcomeAttribute, attributes: common = {} } = options;
+  const typeOf = options.errorType ?? errorTypeOf;
+  const failureAttributes = options.failureAttributes ?? ((point: Attributes) => point);
+  const descriptions: Readonly<Record<string, string>> = { ...options.histograms, [durationMetric]: options.durationDescription };
+  /** The histograms of each meter provider, by name. A test or a host can replace the global provider. */
+  const histograms = new WeakMap<MeterProvider, Map<string, Histogram>>();
+
+  const histogramOf = (name: string): Histogram => {
+    const provider = metrics.getMeterProvider();
+    let known = histograms.get(provider);
+    if (known === undefined) histograms.set(provider, (known = new Map()));
+    let histogram = known.get(name);
+    if (histogram === undefined) {
+      histogram = provider.getMeter(scope).createHistogram(name, {
+        unit: "s",
+        description: descriptions[name] ?? "The duration of each call. The count gives the rate, and the points with error.type give the errors.",
+        ...(buckets === undefined ? {} : { advice: { explicitBucketBoundaries: [...buckets] } }),
+      });
+      known.set(name, histogram);
+    }
+    return histogram;
+  };
+
+  const recordDuration = (name: string, started: number, attributes: Attributes): void => histogramOf(name).record((now() - started) / 1000, attributes);
+
+  const failureRecord = (body: string, attributes: Attributes): void =>
+    logs.getLogger(scope).emit({ eventName: failureEvent, severityNumber: SeverityNumber.ERROR, severityText: "ERROR", body, attributes, context: context.active() });
+
+  const observed: ProcedureTelemetry<Outcome>["observed"] = async (method, run, report) => {
+    const started = now();
+    const base: Attributes = { ...common, [OBSERVED_ATTRIBUTES.method]: method };
+    return trace.getTracer(scope).startActiveSpan(method, { kind: SpanKind.INTERNAL, attributes: base }, async (span) => {
+      let point: Attributes = base;
+      try {
+        const value = await run((attributes) => span.setAttributes(attributes));
+        if (outcomeAttribute !== undefined) {
+          const { outcome, spanAttributes } = report?.(value) ?? { outcome: "ok", spanAttributes: undefined };
+          point = { ...base, [outcomeAttribute]: outcome };
+          span.setAttributes({ ...point, ...spanAttributes });
+        }
+        return value;
+      } catch (error) {
+        const type = typeOf(error);
+        point = { ...base, [OBSERVED_ATTRIBUTES.errorType]: type, ...(outcomeAttribute === undefined ? {} : { [outcomeAttribute]: "error" }) };
+        span.setAttributes(point);
+        // The event and the status have no message: the text of a failure can hold a private value.
+        span.addEvent("exception", { "exception.type": type });
+        span.setStatus({ code: SpanStatusCode.ERROR, message: type });
+        failureRecord(failureBody(method, type), failureAttributes(point));
+        throw error;
+      } finally {
+        span.end();
+        recordDuration(durationMetric, started, point);
+      }
+    });
+  };
+
+  return { observed, errorTypeOf: typeOf, failureRecord, recordDuration, startedAt: now };
+}

@@ -75,6 +75,11 @@
       "import": "./dist/middleware/index.js",
       "default": "./dist/middleware/index.js"
     },
+    "./observed": {
+      "types": "./dist/observed/index.d.ts",
+      "import": "./dist/observed/index.js",
+      "default": "./dist/observed/index.js"
+    },
     "./server": {
       "types": "./dist/server/index.d.ts",
       "import": "./dist/server/index.js",
@@ -111,6 +116,7 @@
       "./events",
       "./procedures",
       "./middleware",
+      "./observed",
       "./query",
       "./register"
     ]

@@ -1,0 +1,234 @@
+/**
+ * The tests of the shared telemetry wrapper of the packages of procedures: the span, the duration point and the log
+ * record of a call, with the options that the packages `apps`, `pages` and `workflow` give.
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import fc from "fast-check";
+import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { createProcedureTelemetry, errorTypeOf, OBSERVED_ATTRIBUTES, OBSERVED_DURATION_BUCKETS, OTHER_ERROR_TYPE } from "./index.js";
+
+const SECRET = "secret-value-7f3a";
+
+const capture = captureTelemetry();
+let unregister: () => void = () => undefined;
+
+beforeAll(() => {
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+  unregister = capture.register();
+});
+
+afterEach(async () => {
+  await capture.reset();
+});
+
+afterAll(async () => {
+  unregister();
+  await capture.shutdown();
+  context.disable();
+});
+
+/** The telemetry of a package with an outcome, as `workflow` makes it. */
+const withOutcome = createProcedureTelemetry<"ok" | "problems">({
+  scope: "@test/with-outcome",
+  durationMetric: "test.with.duration",
+  durationDescription: "The duration of a test call.",
+  histograms: { "test.with.other": "The duration of another part." },
+  buckets: OBSERVED_DURATION_BUCKETS,
+  failureEvent: "test.with.failure",
+  failureBody: (method, type) => `The procedure ${method} failed: ${type}`,
+  outcomeAttribute: "test.outcome",
+});
+
+/** The telemetry of a package with no outcome and with common attributes, as `apps` makes it. */
+const plain = createProcedureTelemetry({
+  scope: "@test/plain",
+  durationMetric: "test.plain.duration",
+  durationDescription: "The duration of a test call.",
+  failureEvent: "test.plain.failure",
+  failureBody: (method, type) => `${method} failed: ${type}`,
+  attributes: { "rpc.system.name": "procedures" },
+  errorType: (error) => (error instanceof RangeError ? "RANGE" : errorTypeOf(error)),
+  failureAttributes: (point) => ({ [OBSERVED_ATTRIBUTES.errorType]: point[OBSERVED_ATTRIBUTES.errorType] }),
+});
+
+const keyOf = (attributes: Record<string, unknown>): string => JSON.stringify(attributes, Object.keys(attributes).sort());
+
+/** The count of the points of a histogram for each set of attributes. */
+async function counts(name: string): Promise<Map<string, number>> {
+  const { resourceMetrics } = await capture.metricReader.collect();
+  const points = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics.filter((metric) => metric.descriptor.name === name).flatMap((metric) => [...metric.dataPoints]));
+  return new Map(points.map((point) => [keyOf(point.attributes), (point.value as { count: number }).count]));
+}
+
+describe("errorTypeOf", () => {
+  it("gives the text code, else the class name, else _OTHER", () => {
+    expect(errorTypeOf(Object.assign(new Error("a"), { code: "NO_CATALOG" }))).toBe("NO_CATALOG");
+    expect(errorTypeOf(new RangeError("a"))).toBe("RangeError");
+    expect(errorTypeOf("text")).toBe(OTHER_ERROR_TYPE);
+    expect(errorTypeOf(null)).toBe(OTHER_ERROR_TYPE);
+    expect(errorTypeOf(undefined)).toBe(OTHER_ERROR_TYPE);
+    expect(errorTypeOf(Object.assign(new Error("a"), { code: "" }))).toBe("Error");
+  });
+
+  it("gives a non-empty text for each thrown value, and never throws", () => {
+    fc.assert(
+      fc.property(fc.anything(), (thrown) => {
+        const type = errorTypeOf(thrown);
+        expect(typeof type).toBe("string");
+        expect(type).not.toBe("");
+      }),
+    );
+  });
+});
+
+describe("the wrapper of a call", () => {
+  it("gives an INTERNAL span, a duration point with the outcome and the value of the handler", async () => {
+    const value = await withOutcome.observed(
+      "test.add",
+      () => 41 + 1,
+      (result) => ({ outcome: "ok", spanAttributes: { "test.sum": result } }),
+    );
+    expect(value).toBe(42);
+    const [span] = await capture.spans();
+    expect(span?.name).toBe("test.add");
+    expect(span?.kind).toBe(SpanKind.INTERNAL);
+    expect(span?.instrumentationScope.name).toBe("@test/with-outcome");
+    expect(span?.attributes).toEqual({ [OBSERVED_ATTRIBUTES.method]: "test.add", "test.outcome": "ok", "test.sum": 42 });
+    expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
+    expect((await counts("test.with.duration")).get(keyOf({ [OBSERVED_ATTRIBUTES.method]: "test.add", "test.outcome": "ok" }))).toBe(1);
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
+  it("gives the outcome ok when the call has no report, and the report outcome when it has one", async () => {
+    await withOutcome.observed("test.a", () => 1);
+    await withOutcome.observed("test.b", () => 1, () => ({ outcome: "problems" }));
+    const spans = await capture.spans();
+    expect(spans.map((span) => [span.name, span.attributes["test.outcome"]])).toEqual([
+      ["test.a", "ok"],
+      ["test.b", "problems"],
+    ]);
+  });
+
+  it("counts each call, so the count gives the rate", async () => {
+    for (let i = 0; i < 3; i++) await withOutcome.observed("test.rate", () => i);
+    expect((await counts("test.with.duration")).get(keyOf({ [OBSERVED_ATTRIBUTES.method]: "test.rate", "test.outcome": "ok" }))).toBe(3);
+  });
+
+  it("awaits an async handler, and lets it add attributes to its span", async () => {
+    const value = await withOutcome.observed("test.async", async (note) => {
+      await Promise.resolve();
+      note({ "test.rows": 3 });
+      return "done";
+    });
+    expect(value).toBe("done");
+    const [span] = await capture.spans();
+    expect(span?.attributes["test.rows"]).toBe(3);
+  });
+
+  it("makes the span of the call the parent of the spans inside it", async () => {
+    await withOutcome.observed("test.parent", async () => {
+      trace.getTracer("inner").startActiveSpan("inner", (inner) => inner.end());
+    });
+    const spans = await capture.spans();
+    const parent = spans.find((span) => span.name === "test.parent");
+    const inner = spans.find((span) => span.name === "inner");
+    expect(inner?.parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+  });
+
+  it("gives a failure the status ERROR, error.type, one log record in the trace and a point, and throws the same error", async () => {
+    const thrown = Object.assign(new Error(SECRET), { code: "NO_CATALOG" });
+    await expect(
+      withOutcome.observed("test.fail", () => {
+        throw thrown;
+      }),
+    ).rejects.toBe(thrown);
+    const [span] = await capture.spans();
+    const attributes = { [OBSERVED_ATTRIBUTES.method]: "test.fail", [OBSERVED_ATTRIBUTES.errorType]: "NO_CATALOG", "test.outcome": "error" };
+    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message: "NO_CATALOG" });
+    expect(span?.attributes).toEqual(attributes);
+    expect(span?.events.map((event) => [event.name, event.attributes])).toEqual([["exception", { "exception.type": "NO_CATALOG" }]]);
+    const records = await capture.logRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0]?.eventName).toBe("test.with.failure");
+    expect(records[0]?.body).toBe("The procedure test.fail failed: NO_CATALOG");
+    expect(records[0]?.attributes).toEqual(attributes);
+    expect(records[0]?.spanContext?.spanId).toBe(span?.spanContext().spanId);
+    expect((await counts("test.with.duration")).get(keyOf(attributes))).toBe(1);
+  });
+
+  it("puts no message of an error into a span, a point or a log record, for any thrown value", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(fc.string({ minLength: 4 }).map((text) => new TypeError(`${SECRET}${text}`)), fc.constant(SECRET)), async (thrown) => {
+        await expect(
+          withOutcome.observed("test.private", () => {
+            throw thrown;
+          }),
+        ).rejects.toBe(thrown);
+        const text = JSON.stringify({
+          spans: (await capture.spans()).map((span) => ({ attributes: span.attributes, events: span.events, status: span.status })),
+          records: (await capture.logRecords()).map((record) => ({ body: record.body, attributes: record.attributes })),
+          points: await capture.metricPoints(),
+        });
+        expect(text).not.toContain(SECRET);
+        await capture.reset();
+      }),
+      { numRuns: 25 },
+    );
+  });
+
+  it("gives a span of an error from a failed report, and the error goes to the caller", async () => {
+    await expect(
+      withOutcome.observed(
+        "test.report",
+        () => 1,
+        () => {
+          throw new RangeError("bad report");
+        },
+      ),
+    ).rejects.toThrow("bad report");
+    const [span] = await capture.spans();
+    expect(span?.attributes["test.outcome"]).toBe("error");
+    expect(span?.attributes[OBSERVED_ATTRIBUTES.errorType]).toBe("RangeError");
+  });
+
+  it("sets no outcome when the options name none, and puts the common attributes on the span and the point", async () => {
+    await plain.observed("plain.ok", () => 1);
+    const [span] = await capture.spans();
+    expect(span?.attributes).toEqual({ "rpc.system.name": "procedures", [OBSERVED_ATTRIBUTES.method]: "plain.ok" });
+    expect((await counts("test.plain.duration")).get(keyOf({ "rpc.system.name": "procedures", [OBSERVED_ATTRIBUTES.method]: "plain.ok" }))).toBe(1);
+  });
+
+  it("uses the error type function and the failure attributes of the options", async () => {
+    await expect(
+      plain.observed("plain.fail", () => {
+        throw new RangeError(SECRET);
+      }),
+    ).rejects.toBeInstanceOf(RangeError);
+    const [record] = await capture.logRecords();
+    expect(record?.attributes).toEqual({ [OBSERVED_ATTRIBUTES.errorType]: "RANGE" });
+    expect(record?.body).toBe("plain.fail failed: RANGE");
+    expect(plain.errorTypeOf(new RangeError("a"))).toBe("RANGE");
+    expect((await counts("test.plain.duration")).get(keyOf({ "rpc.system.name": "procedures", [OBSERVED_ATTRIBUTES.method]: "plain.fail", [OBSERVED_ATTRIBUTES.errorType]: "RANGE" }))).toBe(1);
+  });
+});
+
+describe("the parts for a child span", () => {
+  it("records a duration in a named histogram of the package", async () => {
+    const started = withOutcome.startedAt();
+    withOutcome.recordDuration("test.with.other", started, { part: "a" });
+    expect((await counts("test.with.other")).get(keyOf({ part: "a" }))).toBe(1);
+  });
+
+  it("gives a log record of severity ERROR in the active context", async () => {
+    await withOutcome.observed("test.record", () => {
+      withOutcome.failureRecord("part failed", { part: "a" });
+    });
+    const [record] = await capture.logRecords();
+    const [span] = await capture.spans();
+    expect([record?.eventName, record?.body, record?.attributes]).toEqual(["test.with.failure", "part failed", { part: "a" }]);
+    expect(record?.spanContext?.spanId).toBe(span?.spanContext().spanId);
+  });
+});
