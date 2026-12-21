@@ -169,6 +169,9 @@ export function openSubscription(db: SqlConnection, options: SubscriptionOptions
         );
         one.exec(`CREATE INDEX ${table}_scope ON ${table} (consumer, scope, seq)`);
         one.exec(`CREATE INDEX ${table}_type ON ${table} (consumer, type, seq)`);
+        // Each step looks for these rows, and most of the time there is none. Without the indexes, a step reads each row that waits.
+        one.exec(`CREATE INDEX ${table}_expires ON ${table} (consumer, expires_at) WHERE expires_at IS NOT NULL`);
+        one.exec(`CREATE INDEX ${table}_stopped ON ${table} (consumer, seq) WHERE stopped = 1`);
         one.exec(`CREATE TABLE ${table}_cursors (consumer TEXT PRIMARY KEY, log TEXT NOT NULL, position INTEGER NOT NULL) STRICT`);
       },
     ],
@@ -480,7 +483,7 @@ export function openSubscription(db: SqlConnection, options: SubscriptionOptions
   /** This function does one step. `fetch` false leaves out the read of the log. */
   const stepOf = (fetch: boolean): Promise<StepReport> =>
     observeAsync("consume", async () => {
-      const held = (sql(`SELECT count(*) AS n FROM ${table} WHERE consumer = ? AND stopped = 1`).get(consumer) as { n: number }).n > 0;
+      const held = sql(`SELECT 1 AS one FROM ${table} WHERE consumer = ? AND stopped = 1 LIMIT 1`).get(consumer) !== undefined;
       if (held) return { counts: NONE, read: 0, pruned: 0, idle: true, stopped: true, nextAt: undefined };
       const counts = { ...NONE };
       try {
