@@ -35,6 +35,7 @@ import type {
 import { context as otelContext } from "@opentelemetry/api";
 import { pathToKey } from "./types.js";
 import { stepsIn } from "../tracing/otel.js";
+import { recordDeadlineHit, recordHandler, recordRefusal } from "../tracing/call-metrics.js";
 import { validateSchema } from "./schema.js";
 import type { ProcedureRegistry } from "./registry.js";
 import { PROCEDURE_REGISTRY } from "./registry.js";
@@ -122,7 +123,8 @@ function checkDepth(invocation: Invocation, maxDepth: number | undefined): void 
   const limit = maxDepth ?? DEFAULT_MAX_DEPTH;
   const { depth, path } = invocation;
   if (depth > limit) {
-    throw new InvocationError("FORBIDDEN", `The call of ${pathToKey(path)} is at the depth ${String(depth)} of nested calls, over the limit ${String(limit)}`, path, "depth");
+    // The refusal comes before the interceptors, so it records its own point
+    throw refused(new InvocationError("FORBIDDEN", `The call of ${pathToKey(path)} is at the depth ${String(depth)} of nested calls, over the limit ${String(limit)}`, path, "depth"), depth);
   }
 }
 
@@ -444,7 +446,7 @@ function narrowedOptions(path: ProcedurePath, options: InvokeOptions): InvokeOpt
   const notes = [...wire.notes, ...narrowed.notes];
   if (notes.length > 0) options.onNarrowingNotes?.(notes);
   const refusal = notes.find((note) => note.kind === "refused");
-  if (refusal?.code === "FORBIDDEN") throw new InvocationError("FORBIDDEN", refusal.message, path, "clearance");
+  if (refusal?.code === "FORBIDDEN") throw refused(new InvocationError("FORBIDDEN", refusal.message, path, "clearance"), options.parent ? options.parent.depth + 1 : 0);
   if (refusal) throw Object.assign(new Error(refusal.message), { code: "INVALID_REQUEST" });
   return { ...options, narrow: undefined, capability: narrowed.capability };
 }
@@ -532,7 +534,11 @@ async function runInvocation<TOutput>(invocation: Invocation, options: InvokeOpt
   const parent = invocation.parent;
   if (!parent || examinesNestedCall(parent.procedure, parent.capability, invocation.capability, procedure)) {
     const refusal = capabilityRefusal(procedure, invocation.capability);
-    if (refusal?.reason === "deadline") throw new InvocationError("TIMEOUT", refusal.message, path);
+    if (refusal?.reason === "deadline") {
+      const error = new InvocationError("TIMEOUT", refusal.message, path);
+      recordDeadlineHit(pathToKey(path), invocation.depth, error, otelContext.active());
+      throw error;
+    }
     if (refusal) throw new InvocationError("FORBIDDEN", refusal.message, path, refusal.reason);
   }
   // The admission of a nested call by the host, for example its limits. A call of the host passed
@@ -595,7 +601,9 @@ async function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptio
   if (registry?.lazy && usesRegistry(procedure)) await registry.loadAll();
 
   // The handler starts here, before the first await (the site's trace depends on it)
-  const result: unknown = await handler(data, createProcedureContext(procedure, { ...options, capability: invocation.capability }, invocation));
+  const result: unknown = invocation.depth === 0
+    ? await timedHandler(path, () => handler(data, createProcedureContext(procedure, { ...options, capability: invocation.capability }, invocation)))
+    : await handler(data, createProcedureContext(procedure, { ...options, capability: invocation.capability }, invocation));
   // The output filter examines only what leaves the host
   const admit = invocation.depth === 0 ? options.admitItem : undefined;
   if (isAsyncIterable(result)) {
@@ -615,6 +623,30 @@ async function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptio
     throw new InvocationError("FORBIDDEN", `The clearance of the call does not permit the output of ${pathToKey(path)}`, path, "clearance");
   }
   return { kind: "value", value: value as TOutput };
+}
+
+/**
+ * The result of the handler of a call of the host, with one point of its time (`procedures.server.handler.duration`).
+ * The handler starts before an await. A stream gives no point: the reader sets the pace of its items.
+ */
+async function timedHandler(path: ProcedurePath, run: () => unknown): Promise<unknown> {
+  const from = otelContext.active();
+  const start = performance.now();
+  let result: unknown;
+  try {
+    result = await run();
+  } catch (error) {
+    recordHandler(pathToKey(path), performance.now() - start, error, from);
+    throw error;
+  }
+  if (!isAsyncIterable(result)) recordHandler(pathToKey(path), performance.now() - start, undefined, from);
+  return result;
+}
+
+/** This function records one point of the refusal `error` of a call at `depth`, then gives the error. */
+function refused(error: InvocationError, depth: number): InvocationError {
+  recordRefusal(pathToKey(error.path), depth, error, otelContext.active());
+  return error;
 }
 
 /** The items that the output filter of the host admits. */
@@ -743,7 +775,8 @@ function registryClient(caller: AnyProcedure, options: InvokeOptions): Procedure
     // It runs before the lookup, so a refused path tells nothing about the procedure.
     const refusal = nestedCallRefusal(caller, path, options);
     if (refusal) {
-      return Promise.reject(new InvocationError(refusal.code, refusal.message, path));
+      // The refusal comes before the invocation and its interceptors, so it records its own point
+      return Promise.reject(refused(new InvocationError(refusal.code, refusal.message, path), options.parent ? options.parent.depth + 1 : 1));
     }
     // A nested call gets the capability of its caller, or a narrower one that it asks for
     const narrow = callOptions?.narrow;

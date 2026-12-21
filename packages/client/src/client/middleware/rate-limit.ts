@@ -19,6 +19,8 @@ import { abortedItem } from "./items.js";
 import { optionalMs, type Duration } from "../../duration.js";
 import { TIMER_DEFAULTS } from "../../timers.js";
 import type { Cancel, Clock } from "../../clock.js";
+import { context as otelContext } from "@opentelemetry/api";
+import { recordClientQueueWait } from "../../tracing/call-metrics.js";
 
 /**
  * Rate limiting options.
@@ -277,10 +279,14 @@ export function createRateLimitMiddleware(
 
     if (signal?.aborted) return false;
 
+    // The context of the caller: the point of the wait gets its context keys, not the keys of the timer
+    const from = otelContext.active();
     return new Promise<boolean>((resolve) => {
       const request: QueuedRequest = {
         resolve: () => {
           signal?.removeEventListener("abort", onAbort);
+          // One point of procedures.client.queue.duration for each call that waited in the queue
+          recordClientQueueWait("rate_limit", clock.now() - request.timestamp, from);
           resolve(true);
         },
         timestamp: clock.now(),
