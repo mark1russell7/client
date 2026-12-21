@@ -193,8 +193,9 @@ A change of a member or a grant is a typed record. `checkChange` decides it agai
 | `member.set`, `member.remove` | `admin` on the workspace |
 | `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
 
-- A person cannot raise their own role.
-- Each change needs a passkey step-up of the actor, 5 minutes old or less. The actor must be an owner of the workspace. The host verifies the passkey and gives a `StepUp` record.
+- A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds.
+- Each change needs a passkey step-up of the actor, 5 minutes old or less. The host verifies the passkey and gives a `StepUp` record.
+- The actor must have the role `owner` in the workspace. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
 - The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
 

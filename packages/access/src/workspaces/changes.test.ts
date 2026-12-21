@@ -4,6 +4,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   applyChange,
+  canIn,
   changeEvent,
   checkChange,
   explainRight,
@@ -11,10 +12,13 @@ import {
   memberships,
   modelProblems,
   peopleView,
+  personSubject,
   STEP_UP_MAX_AGE_MS,
+  WORKSPACE_RIGHTS,
   type ChangeRequest,
   type MemberRole,
   type PeopleChange,
+  type Role,
   type WorkspaceModel,
 } from "./index.js";
 
@@ -63,7 +67,7 @@ describe("the guard of a change", () => {
     expect(checkChange(MODEL, asked("ada", { kind: "grant.revoke", from: "lab", to: "shop" }))).toMatchObject({ ok: false, code: "right" });
   });
 
-  // The step-up does not check the role again. Thus this test fails when a role that is not `owner` gets `admin` or `share`.
+  // No other built-in role has `admin` or `share`. Thus the check of the right refuses it, before the step-up
   it.each(MEMBER_ROLES)("accepts a confirmed change of a member or a grant only from an owner: %s", (role) => {
     const model = applyChange(MODEL, { kind: "member.set", workspace: "lab", person: "ben", role });
     const expected = role === "owner" ? { ok: true } : { ok: false, code: "right" };
@@ -145,7 +149,89 @@ describe("the guard of a change", () => {
   });
 });
 
+/** Roles as data: two ways to get `admin`, a role between member and admin, and a role that applies only in the shop. */
+const CUSTOM: readonly Role[] = [
+  { id: "chief", title: "Chief", rights: ["admin"] },
+  { id: "deputy", title: "Deputy", rights: [], includes: ["chief"] },
+  { id: "editor", title: "Editor", rights: ["share"], includes: ["member"] },
+  { id: "looker", title: "Looker", rights: ["read"] },
+  { id: "dropbox", title: "Drop box", rights: ["write"] },
+  { id: "clerk", title: "Clerk of the shop", rights: ["read", "write"], workspaces: ["shop"] },
+];
+
+/** This function gives the made-up model with the custom roles, where Ben has the role `role` in the lab. */
+const custom = (role: MemberRole): WorkspaceModel => applyChange({ ...MODEL, memberRoles: CUSTOM }, { kind: "member.set", workspace: "lab", person: "ben", role });
+const setRole = (person: string, role: MemberRole): PeopleChange => ({ kind: "member.set", workspace: "lab", person, role });
+
+describe("the guard of a change with custom roles", () => {
+  it.each(["chief", "deputy"])("refuses a person with the custom admin role %s who makes themself an owner", (role) => {
+    expect(modelProblems(custom(role))).toEqual([]);
+    expect(checkChange(custom(role), asked("ben", setRole("ben", "owner")))).toMatchObject({ ok: false, code: "self-raise" });
+  });
+
+  it.each(["chief", "deputy"])("refuses a person with the custom admin role %s who makes another person an owner", (role) => {
+    for (const person of ["cai", "dot"]) {
+      expect(checkChange(custom(role), asked("ben", setRole(person, "owner")))).toMatchObject({ ok: false, code: "step-up", why: 'Only an owner of "lab" can confirm a change of its rights.' });
+    }
+  });
+
+  it("accepts no other change from a custom role with admin or share, with or without a passkey", () => {
+    const share: PeopleChange = { kind: "grant.set", from: "shop", to: "lab", access: ["read"] };
+    const refused = { ok: false, code: "step-up", why: expect.stringContaining("Only an owner") };
+    for (const change of [setRole("dot", "reader"), setRole("ben", "reader"), { kind: "member.remove", workspace: "lab", person: "ada" } as const, share]) {
+      for (const stepUp of [{}, null]) expect(checkChange(custom("chief"), asked("ben", change, stepUp))).toMatchObject(refused);
+    }
+    expect(checkChange(custom("editor"), asked("ben", share))).toMatchObject(refused);
+    expect(checkChange(custom("editor"), asked("ben", setRole("dot", "reader")))).toMatchObject({ ok: false, code: "right" });
+  });
+
+  it("lets an owner make an owner of a person with a custom role, and give a custom role", () => {
+    expect(checkChange(custom("chief"), asked("ada", setRole("ben", "owner")))).toMatchObject({ ok: true, changed: true, before: { person: "ben", role: "chief" } });
+    const given = checkChange(custom("reader"), asked("ada", setRole("dot", "chief")));
+    expect(given).toMatchObject({ ok: true, changed: true, before: null });
+    if (!given.ok) throw new Error("accepted");
+    expect(memberships(given.model, "dot").get("lab")).toBe("chief");
+  });
+
+  it("refuses a role that the model does not define, and a role that does not apply in the workspace", () => {
+    expect(checkChange(custom("reader"), asked("ada", setRole("ben", "ghost")))).toMatchObject({ ok: false, code: "model", problems: [expect.stringContaining('the role "ghost"')] });
+    expect(checkChange(custom("reader"), asked("ada", setRole("ben", "clerk")))).toMatchObject({ ok: false, code: "model", problems: [expect.stringContaining("does not apply in this workspace")] });
+  });
+
+  // The rank of a custom role is the rank of the highest standard role below `owner` whose rights it holds
+  it.each([
+    ["looker", "member", "self-raise"],
+    ["looker", "editor", "self-raise"],
+    ["looker", "reader", "right"],
+    ["reader", "looker", "right"],
+    ["dropbox", "reader", "self-raise"],
+    ["editor", "member", "right"],
+    ["member", "chief", "right"],
+    ["editor", "owner", "self-raise"],
+    ["chief", "member", "step-up"],
+    // A role that does not apply in the workspace gives no right there, so it is no raise
+    ["looker", "clerk", "right"],
+  ])("compares the own role %s with %s by the standard role that each one holds: %s", (from, to, code) => {
+    expect(checkChange(custom(from), asked("ben", setRole("ben", to)))).toMatchObject({ ok: false, code });
+  });
+});
+
 describe("the explanation of a right", () => {
+  it("names a custom role with the rights of its included roles, and a role that gives no right", () => {
+    expect(explainRight(custom("editor"), "ben", "share", "lab")).toEqual({
+      person: "ben",
+      right: "share",
+      workspace: "lab",
+      ok: true,
+      role: "editor",
+      roleRights: ["read", "write", "share"],
+      rights: ["read", "write", "share"],
+      why: '"ben" has the role "editor" in "lab". The role "editor" gives read and write and share. Thus "ben" has "share".',
+    });
+    expect(explainRight(custom("deputy"), "ben", "write", "lab")).toMatchObject({ ok: true, roleRights: ["admin"], rights: ["admin", "share", "write", "read"] });
+    expect(explainRight(custom("clerk"), "ben", "read", "lab")).toMatchObject({ ok: false, roleRights: [], rights: [], why: '"ben" has the role "clerk" in "lab". The role "clerk" gives no right in "lab".' });
+  });
+
   it("names the role and the rights that it gives", () => {
     expect(explainRight(MODEL, "ada", "share", "lab")).toEqual({
       person: "ada",
@@ -168,6 +254,13 @@ describe("the explanation of a right", () => {
 });
 
 describe("the view of the people", () => {
+  it("lets only an owner change the members and the grants, because only an owner can confirm a change", () => {
+    const labOf = (role: MemberRole) => peopleView(custom(role), "ben").workspaces.find((workspace) => workspace.id === "lab");
+    expect(labOf("chief")).toMatchObject({ canAdmin: false, canShare: false });
+    expect(labOf("editor")).toMatchObject({ canAdmin: false, canShare: false });
+    expect(labOf("owner")).toMatchObject({ canAdmin: true, canShare: true });
+  });
+
   it("shows only the workspaces that the viewer reads, and the people of them", () => {
     const view = peopleView(MODEL, "cai");
     expect(view.workspaces.map((workspace) => workspace.id)).toEqual(["lab"]);
@@ -194,8 +287,8 @@ describe("the event of a change", () => {
   });
 });
 
-/** The rank of a role. No role has the rank -1. */
-const rank = (role: MemberRole | undefined): number => (role === undefined ? -1 : MEMBER_ROLES.length - 1 - MEMBER_ROLES.indexOf(role));
+/** The rank of a built-in role. No role has the rank -1. */
+const rank = (role: MemberRole | undefined): number => ["reader", "member", "owner"].indexOf(role ?? "");
 
 const PEOPLE = ["ada", "ben", "cai", "dot", "eve"] as const;
 const SPACES = ["ada", "lab", "shop", "vault", "none"] as const;
@@ -250,6 +343,62 @@ describe("the properties of the guard", () => {
       }),
       { seed: seedOf("access/changes/no-self-raise"), numRuns: 200 },
     );
+  });
+
+  // An owner and a custom role with `admin` have the same rights in the engine, but only an owner confirms a change.
+  // Thus the role `owner` counts as one more right here.
+  it("gives no person more rights than the actor has, for random custom roles", () => {
+    const rightsOf = (model: WorkspaceModel, person: string, workspace: string): string[] => {
+      const rights = WORKSPACE_RIGHTS.all.filter((right) => canIn(model, right, workspace, personSubject(person)));
+      return memberships(model, person).get(workspace) === "owner" ? [...rights, "owner"] : rights;
+    };
+    const spaces = MODEL.workspaces.map((workspace) => workspace.id);
+    const people = MODEL.people.map((person) => person.id);
+    const anyRole = fc.constantFrom("a", "b", "c", ...MEMBER_ROLES);
+    // A role includes only the roles before it, so the inclusions make no loop
+    const roleOf = (id: string, before: readonly string[]): fc.Arbitrary<Role> =>
+      fc.record(
+        { id: fc.constant(id), title: fc.constant("Role"), rights: fc.subarray([...WORKSPACE_RIGHTS.all], { minLength: 1 }), includes: fc.subarray([...before, ...MEMBER_ROLES]), workspaces: fc.subarray(spaces, { minLength: 1 }) },
+        { requiredKeys: ["id", "title", "rights"] },
+      );
+    const models = fc
+      .record({ memberRoles: fc.tuple(roleOf("a", []), roleOf("b", ["a"]), roleOf("c", ["a", "b"])), ben: anyRole, cai: anyRole })
+      .map(({ memberRoles, ben, cai }): WorkspaceModel => ({
+        ...MODEL,
+        memberRoles,
+        workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "lab" ? { ...workspace, members: [{ person: "ada", role: "owner" }, { person: "ben", role: ben }, { person: "cai", role: cai }] } : workspace)),
+      }))
+      .filter((model) => modelProblems(model).length === 0);
+    const anyChange: fc.Arbitrary<PeopleChange> = fc.oneof(
+      fc.record({ kind: fc.constant("member.set" as const), workspace: fc.constantFrom("lab", "shop"), person: fc.constantFrom(...people), role: anyRole }),
+      changes,
+    );
+    let accepted = 0;
+    let customAdmins = 0;
+    fc.assert(
+      fc.property(models, fc.array(fc.tuple(fc.constantFrom(...people), anyChange), { minLength: 1, maxLength: 12 }), (first, list) => {
+        let model = first;
+        for (const [actor, change] of list) {
+          const own = new Map(spaces.map((id) => [id, rightsOf(model, actor, id)]));
+          if ([...own.values()].some((rights) => rights.includes("admin") && !rights.includes("owner"))) customAdmins += 1;
+          const decision = checkChange(model, asked(actor, change));
+          if (!decision.ok) continue;
+          accepted += 1;
+          for (const id of spaces) {
+            for (const person of people) {
+              const before = rightsOf(model, person, id);
+              const gained = rightsOf(decision.model, person, id).filter((right) => !before.includes(right));
+              expect(gained.filter((right) => !own.get(id)?.includes(right))).toEqual([]);
+            }
+          }
+          model = decision.model;
+        }
+      }),
+      { seed: seedOf("access/changes/custom-roles"), numRuns: 300 },
+    );
+    // The draws reach accepted changes, and actors whose custom role gives `admin`
+    expect(accepted).toBeGreaterThan(50);
+    expect(customAdmins).toBeGreaterThan(50);
   });
 
   it("changes no input model", () => {

@@ -4,16 +4,18 @@
  * - A change is one record: set or remove a member, set or revoke a grant. `checkChange` decides it and gives the next model.
  * - The guard reads the model before the change. The engine of the workspace policy gives each right: no second rule set.
  *   A change of a member needs `admin` on the workspace. A change of a grant needs `share` on the workspace that the grant reaches.
- * - A person cannot raise their own role. The check comes first, so it holds for a role that a later model adds.
+ * - A person cannot raise their own role. The check comes before the right, so it also holds for a custom role with `admin`.
  * - Each change of rights needs a step-up: a passkey of an owner of the workspace, recent and of the actor. The host verifies the passkey.
+ *   Only the role `owner` counts. A custom role with `admin` or `share` confirms no change.
  * - The next model must have no problem of `modelProblems`. Thus no change leaves a workspace without an owner.
  * - The module is pure. It reads no clock and no store: the caller gives the time and the model.
  */
 
 import type { Right } from "../access.js";
 import { memberships, readable } from "./checks.js";
-import { MEMBER_ROLES, modelProblems, workspaceById, type Grant, type GrantAccess, type Member, type MemberRole, type WorkspaceModel } from "./model.js";
-import { canIn, personSubject, ROLE_RIGHTS, workspaceAccess } from "./policy.js";
+import { modelProblems, workspaceById, type Grant, type GrantAccess, type Member, type WorkspaceModel } from "./model.js";
+import { canIn, personSubject, workspaceAccess } from "./policy.js";
+import { MEMBER_ROLES, ROLE_RIGHTS, roleGives, roleRights, type MemberRole } from "./roles.js";
 
 /** The kinds of a change. */
 export const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke"] = ["member.set", "member.remove", "grant.set", "grant.revoke"];
@@ -63,8 +65,8 @@ export interface ChangeRequest {
  * - `actor`: the actor is not a person of the model. The guard checks the actor first.
  * - `model`: the model before the change has a problem, or the next model has a problem.
  * - `self-raise`: the actor asks for a higher role for their own membership.
- * - `right`: the actor does not have the right that the change needs. Only an owner has `admin` or `share`.
- * - `step-up`: the request has no recent passkey step-up of the actor.
+ * - `right`: the actor does not have the right that the change needs.
+ * - `step-up`: the actor is not an owner of the workspace, or the request has no recent passkey step-up of the actor.
  */
 export const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up"] = ["model", "actor", "self-raise", "right", "step-up"];
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
@@ -92,9 +94,23 @@ export function changeRight(change: PeopleChange): Right {
   return change.kind === "member.set" || change.kind === "member.remove" ? "admin" : "share";
 }
 
-/** The rank of a role: a higher rank gives more rights. No role has the rank -1. */
-function rank(role: MemberRole | undefined): number {
-  return role === undefined ? -1 : MEMBER_ROLES.length - 1 - MEMBER_ROLES.indexOf(role);
+/**
+ * The rank of a role in a workspace: a higher rank gives more rights. No role has the rank -1.
+ *
+ * - The role `owner` has the highest rank, and no other role has it. Thus a change from another role to `owner` is a raise.
+ * - Each other role has the rank of the highest standard role below `owner` whose rights it holds. For example, a custom role
+ *   with `admin` has the rank of `member`.
+ * - A role that holds the rights of no standard role has the rank -1, for example a role with `write` only.
+ */
+function rank(model: WorkspaceModel, role: MemberRole | undefined, workspace: string): number {
+  if (role === undefined) return -1;
+  const held = MEMBER_ROLES.findIndex((standard) => (standard === "owner" ? role === "owner" : ROLE_RIGHTS[standard].every((right) => roleGives(model, role, workspace, right))));
+  return held < 0 ? -1 : MEMBER_ROLES.length - 1 - held;
+}
+
+/** This function tells if a person is an owner of a workspace. Only the role `owner` counts, and not a custom role with `admin`. */
+function isOwner(model: WorkspaceModel, person: string | undefined, workspace: string): boolean {
+  return memberships(model, person).get(workspace) === "owner";
 }
 
 /** This function gives the member or the grant that the change replaces, or null. */
@@ -139,9 +155,11 @@ function sameRights(a: WorkspaceModel, b: WorkspaceModel): boolean {
 
 /**
  * This function gives the reason that a step-up does not hold, or undefined when it holds.
- * The caller checks the right of the actor first. Only an owner has that right, so the role needs no second check here.
+ * The caller checks the right of the actor first. A custom role can give that right, so the check of the owner is here.
+ * It comes before the check of the passkey. Thus a person who cannot confirm the change gets no request for a passkey.
  */
-function stepUpProblem(actor: string, stepUp: StepUp | undefined, now: number): string | undefined {
+function stepUpProblem(model: WorkspaceModel, actor: string, workspace: string, stepUp: StepUp | undefined, now: number): string | undefined {
+  if (!isOwner(model, actor, workspace)) return `Only an owner of "${workspace}" can confirm a change of its rights.`;
   if (stepUp === undefined) return "A change of rights needs a passkey step-up. Confirm with a passkey, then send the change again.";
   if (stepUp.method !== "passkey") return `The step-up method "${String(stepUp.method)}" is not a passkey. Confirm with a passkey.`;
   if (stepUp.person !== actor) return "The step-up is of another person. The actor of the change must confirm with their own passkey.";
@@ -164,13 +182,13 @@ export function checkChange(model: WorkspaceModel, request: ChangeRequest): Chan
   if (actor === undefined || !model.people.some((person) => person.id === actor)) return refuse("actor", "The actor is not a person of the model. Sign in as a person of the model.");
   const before = modelProblems(model);
   if (before.length > 0) return refuse("model", "The model has problems. Correct the model before a change of rights.", before);
-  if (change.kind === "member.set" && change.person === actor && rank(change.role) > rank(memberships(model, actor).get(change.workspace))) {
+  if (change.kind === "member.set" && change.person === actor && rank(model, change.role, workspace) > rank(model, memberships(model, actor).get(workspace), workspace)) {
     return refuse("self-raise", `A person cannot raise their own role. Ask an owner of "${workspace}" to change the role.`);
   }
   if (!canIn(model, right, workspace, personSubject(actor))) {
     return refuse("right", `The change needs the right "${right}" on "${workspace}". Ask an owner of "${workspace}".`);
   }
-  const stepUp = stepUpProblem(actor, request.stepUp, request.now);
+  const stepUp = stepUpProblem(model, actor, workspace, request.stepUp, request.now);
   if (stepUp !== undefined) return refuse("step-up", stepUp);
   const next = applyChange(model, change);
   const seen = new Set(before);
@@ -205,10 +223,13 @@ export function explainRight(model: WorkspaceModel, person: string, right: Right
   if (role === undefined) {
     return { ...base, roleRights: [], rights: [], why: `"${person}" is not a member of "${workspace}". A person gets a right only through a membership. A grant gives a person no right.` };
   }
-  const roleRights = ROLE_RIGHTS[role];
-  const rights = [...workspaceAccess.implied(roleRights)];
-  const gives = `The role "${role}" gives ${roleRights.join(" and ")}${rights.length > roleRights.length ? `, which gives ${rights.filter((item) => !roleRights.includes(item)).join(", ")}` : ""}.`;
-  return { ...base, role, roleRights, rights, why: `"${person}" is ${role === "owner" ? "an" : "a"} ${role} of "${workspace}". ${gives} ${ok ? `Thus "${person}" has "${right}".` : `"${right}" is not one of them.`}` };
+  const named = roleRights(model, role, workspace);
+  const rights = [...workspaceAccess.implied(named)];
+  const builtIn = MEMBER_ROLES.some((standard) => standard === role);
+  const has = builtIn ? `"${person}" is ${role === "owner" ? "an" : "a"} ${role} of "${workspace}".` : `"${person}" has the role "${role}" in "${workspace}".`;
+  if (named.length === 0) return { ...base, role, roleRights: named, rights, why: `${has} The role "${role}" gives no right in "${workspace}".` };
+  const gives = `The role "${role}" gives ${named.join(" and ")}${rights.length > named.length ? `, which gives ${rights.filter((item) => !named.includes(item)).join(", ")}` : ""}.`;
+  return { ...base, role, roleRights: named, rights, why: `${has} ${gives} ${ok ? `Thus "${person}" has "${right}".` : `"${right}" is not one of them.`}` };
 }
 
 /** The view of one workspace in a list of people: its members and the grants into and out of it. */
@@ -220,9 +241,9 @@ export interface PeopleWorkspaceView {
   readonly grantsIn: readonly Grant[];
   /** The grants of this workspace into other workspaces. */
   readonly grantsOut: readonly Grant[];
-  /** True when the viewer can change the members (`admin`). */
+  /** True when the viewer can change the members: an owner, with `admin`. */
   readonly canAdmin: boolean;
-  /** True when the viewer can change the grants into the workspace (`share`). */
+  /** True when the viewer can change the grants into the workspace: an owner, with `share`. */
   readonly canShare: boolean;
 }
 
@@ -249,8 +270,8 @@ export function peopleView(model: WorkspaceModel, viewer: string | undefined): P
       members: workspace.members,
       grantsIn: model.grants.filter((grant) => grant.to === workspace.id),
       grantsOut: model.grants.filter((grant) => grant.from === workspace.id),
-      canAdmin: canIn(model, "admin", workspace.id, subject),
-      canShare: canIn(model, "share", workspace.id, subject),
+      canAdmin: canIn(model, "admin", workspace.id, subject) && isOwner(model, viewer, workspace.id),
+      canShare: canIn(model, "share", workspace.id, subject) && isOwner(model, viewer, workspace.id),
     }));
   const shown = new Set(workspaces.flatMap((workspace) => workspace.members.map((member) => member.person)));
   return { people: model.people.filter((person) => shown.has(person.id)).map((person) => ({ id: person.id, title: person.title })), workspaces };
