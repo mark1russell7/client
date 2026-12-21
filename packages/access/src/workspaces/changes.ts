@@ -23,7 +23,7 @@ export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export type PeopleChange =
   /** The person becomes a member of the workspace with the role, or the member gets the new role. */
   | { readonly kind: "member.set"; readonly workspace: string; readonly person: string; readonly role: MemberRole }
-  /** The person stops being a member of the workspace. */
+  /** The membership of the person in the workspace stops. */
   | { readonly kind: "member.remove"; readonly workspace: string; readonly person: string }
   /** The workspace `from` gets the access in the workspace `to`. The grant replaces the grant of the same pair. */
   | { readonly kind: "grant.set"; readonly from: string; readonly to: string; readonly access: readonly GrantAccess[]; readonly why?: string | undefined }
@@ -150,8 +150,8 @@ function stepUpProblem(model: WorkspaceModel, actor: string, workspace: string, 
 
 /**
  * This function decides a change against the model before the change, and gives the next model.
- * A caller writes the next model only when `ok` is true. The checks come in this order: the model, the actor,
- * a raise of the own role, the right of the actor, the step-up, and the problems of the next model.
+ * A caller writes the next model only when `ok` is true. The checks come in this order.
+ * The order is the model, the actor, a raise of the own role, the right of the actor, the step-up and the next model.
  */
 export function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision {
   const { actor, change } = request;
@@ -205,7 +205,7 @@ export function explainRight(model: WorkspaceModel, person: string, right: Right
   const roleRights = ROLE_RIGHTS[role];
   const rights = [...workspaceAccess.implied(roleRights)];
   const gives = `The role "${role}" gives ${roleRights.join(" and ")}${rights.length > roleRights.length ? `, which gives ${rights.filter((item) => !roleRights.includes(item)).join(", ")}` : ""}.`;
-  return { ...base, role, roleRights, rights, why: `"${person}" is a ${role} of "${workspace}". ${gives} ${ok ? `Thus "${person}" has "${right}".` : `"${right}" is not one of them.`}` };
+  return { ...base, role, roleRights, rights, why: `"${person}" is ${role === "owner" ? "an" : "a"} ${role} of "${workspace}". ${gives} ${ok ? `Thus "${person}" has "${right}".` : `"${right}" is not one of them.`}` };
 }
 
 /** The view of one workspace in a list of people: its members and the grants into and out of it. */
@@ -231,7 +231,8 @@ export interface PeopleView {
 
 /**
  * This function gives the people, the members and the grants of each workspace that the viewer reads.
- * A workspace that the viewer does not read is not in the view, and a person who is not a member of a workspace of the view is not either.
+ * A workspace that the viewer does not read is not in the view.
+ * A person who is not a member of a workspace of the view is not in the view.
  * The view has no identity of a person: an identity is a login.
  */
 export function peopleView(model: WorkspaceModel, viewer: string | undefined): PeopleView {

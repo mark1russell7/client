@@ -8,7 +8,7 @@
  * - `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. The engine decides each change against the
  *   model before the change (`checkChange`). The store writes the next model and appends the event of the change in one step.
  *
- * The check of a call never calls a procedure: it reads the model in the process. Thus the guard does not recurse.
+ * The check of a call does not start a procedure: it reads the model in the process. Thus the guard does not recurse.
  */
 
 import { createProcedure, ServerError, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client/browser";

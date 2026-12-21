@@ -4,8 +4,8 @@
  *
  * - Each change is one span `access.people.change` of kind INTERNAL. Its parent is the active span, for example the span of the
  *   procedure call of the host. The read and the write of the store are its children.
- * - Each change is one point of the counter `procedures.access.changes` and of the histogram `procedures.access.change.duration`,
- *   with the kind and the outcome: `applied`, `unchanged`, `refused`, `stale` or `error`.
+ * - Each change is one point of the counter `procedures.access.changes` and of the histogram `procedures.access.change.duration`.
+ *   Each point has the kind and the outcome: `applied`, `unchanged`, `refused`, `stale` or `error`.
  * - A refused or stale change is a log record of severity WARN, and a failure is a log record of severity ERROR. Each record is in
  *   the context of the span, so it has the trace link.
  * - No span, point or record holds a person, a workspace or a model. The event of the change holds the actor: it is audit data.
@@ -108,7 +108,7 @@ function errorType(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
-/** This function runs one change in its span, and records its count, its duration, its outcome and its log record. */
+/** This function starts one change in its span, and records its count, its duration, its outcome and its log record. */
 export async function observeChange<T extends { readonly outcome: ChangeOutcome }>(kind: ChangeKind, run: (span: Span) => Promise<T>): Promise<T> {
   const started = performance.now();
   return trace.getTracer(ACCESS_SCOPE).startActiveSpan(CHANGE_SPAN, { kind: SpanKind.INTERNAL, attributes: { [ACCESS_ATTRIBUTES.kind]: kind } }, async (span) => {

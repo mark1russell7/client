@@ -150,3 +150,33 @@ canReadDoc(model, undefined, folder, doc); // => false
 - In this rights model, `write` does not give `read`, and `share` gives no other right.
 - A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
 - A caller that gets a problem from `modelProblems` uses no part of the model.
+
+## Changes of members and grants
+
+A change of a member or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.
+
+| Change | Right of the actor |
+| --- | --- |
+| `member.set`, `member.remove` | `admin` on the workspace |
+| `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
+
+- A person cannot raise their own role.
+- Each change needs a passkey step-up of the actor, 5 minutes old or less. The actor must be an owner of the workspace. The host verifies the passkey and gives a `StepUp` record.
+- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
+- `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
+
+`peopleProcedures` gives the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call.
+
+```ts
+import { peopleProcedures } from "@procedures/access";
+
+const procedures = peopleProcedures({
+  store, // read() gives { model, version }. commit() writes the model and appends the event in one step.
+  callerOf: (context) => ({ person: personOfCall(context), stepUp: stepUpOfCall(context) }),
+});
+```
+
+- `list`, `explain` and `check` read the model. `check` decides a change with no write, so a page can ask for the passkey first.
+- `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
+- Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span.
+- Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN.
