@@ -8,6 +8,7 @@
  * - The record scopes (records.ts) make one record a scope with its home as parent, so a record grant shares one record, not a workspace.
  * - The checks (checks.ts) answer the questions of a host: who reads a record, who writes it, and how data moves.
  * - The changes (changes.ts) are typed changes of the members and the grants, with their guard, their step-up and their event.
+ * - A pipeline (pipeline.ts) is data: its stages, and the moves of the work from one stage into the next through a join.
  *
  * The add-on names no app, no person and no workspace. The data comes from the caller.
  */
@@ -34,6 +35,8 @@ export { isJoin, joinNotes, joinProblems, joinScope, joinSides, joinTree } from 
 export type { JoinNode, JoinScope } from "./joins.js";
 export { DEFAULT_ROLES, MEMBER_ROLES, ROLE_RIGHTS, roleApplies, roleGives, roleProblems, roleRights, rolesOf, WORKSPACE_RIGHTS } from "./roles.js";
 export type { BuiltInRole, MemberRole, Role } from "./roles.js";
+export { moveKey, PIPELINE_NOTES, PIPELINE_PROBLEMS, pipelineFindings, pipelineMove, pipelinePlan, pipelineTable, withPipelinePlan } from "./pipeline.js";
+export type { MoveDecision, Pipeline, PipelineFinding, PipelineFindingCode, PipelineMove, PipelinePlan, PipelinePlanOptions, PipelineRow, PipelineStage } from "./pipeline.js";
 export { countLabels, labelOf, ruleMatches, valueMatches } from "./labels.js";
 export type { Label, LabelCounts, LabelOptions, LabelSource, Subject } from "./labels.js";
 export { canIn, personSubject, WORKSPACE_POLICY, WORKSPACE_PREFIX, workspaceAccess, workspaceLists, workspaceScope, workspaceSubject } from "./policy.js";

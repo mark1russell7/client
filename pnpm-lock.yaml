@@ -280,7 +280,7 @@ importers:
         specifier: ^2.1.1
         version: 2.1.5
       '@mark1russell7/rigor-generators':
-        specifier: ^0.2.9
+        specifier: ^0.2.10
         version: 0.2.10
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
@@ -2979,6 +2979,9 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: ^1.40.0
         version: 1.45.0
+      '@procedures/access':
+        specifier: workspace:*
+        version: link:../access
       '@procedures/apps':
         specifier: workspace:*
         version: link:../apps
