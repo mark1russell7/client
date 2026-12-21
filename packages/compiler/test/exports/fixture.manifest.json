@@ -1586,6 +1586,64 @@
       }
     },
     {
+      "name": "listOf",
+      "path": [
+        "fixture",
+        "listOf"
+      ],
+      "description": "The items of an iterable in a list: an iterable of a type parameter takes the handle of each iterable class.",
+      "params": [
+        "items"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a fixture#Reel. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "fixture#Reel"
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {}
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "lookup",
       "path": [
         "fixture",
@@ -2087,6 +2145,54 @@
       "effects": {
         "reads": [],
         "writes": []
+      }
+    },
+    {
+      "name": "reelOf",
+      "path": [
+        "fixture",
+        "reelOf"
+      ],
+      "description": "A reel of the values: the output is a handle of an iterable class.",
+      "params": [
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "A handle of a fixture#Reel. The procedure that opens it gives it, and handle.close closes it.",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the handle. The procedure that opens the object gives it."
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "additionalProperties": false,
+        "x-procedures-handle": "fixture#Reel"
+      },
+      "effects": {
+        "reads": [],
+        "writes": [
+          "handles"
+        ]
       }
     },
     {
@@ -2829,11 +2935,31 @@
         "type": "object",
         "properties": {
           "values": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a fixture#Reel. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "fixture#Reel"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "x-procedures-codec": "iterable"
+              }
+            ]
           }
         },
         "required": [
@@ -2845,7 +2971,9 @@
         "type": "number"
       },
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -3236,7 +3364,8 @@
   ],
   "others": {
     "classes": [
-      "Counter"
+      "Counter",
+      "Reel"
     ],
     "values": 1,
     "types": 18

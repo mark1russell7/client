@@ -302,7 +302,7 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 | `bigint` | `bigint` or a bigint literal | A decimal string, for example `"-42"`. It has no plus sign, no point and no leading zero. |
 | `map` | `Map` or `ReadonlyMap` | A list of entries. Each entry is a list of a key and a value. |
 | `set` | `Set` or `ReadonlySet` | A list of the values. |
-| `iterable` | `Iterable`, only in an input | A list of the values. |
+| `iterable` | `Iterable`, only in an input | A list of the values, or a handle of an iterable class of the package. |
 | `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, but not `Uint8Array` | A list of the numbers. The items of an integer type have the range of the type. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
 
 ```json
@@ -369,6 +369,16 @@ A record is an interface or a type alias of an object. A record that holds a fun
 - The loader gets the record from the scope only for a value with the form of a handle. The other values go to the function as they are.
 - The functions of a record, for example the sub-programs of its input, stay in the record. The next calls of the record use them.
 - A record inside an object is not a handle, as a class instance inside an object.
+
+### An iterable input
+
+A list is an iterable, and so is an object of an iterable class. Thus a parameter of an `Iterable` type takes a list or a handle:
+
+- The schema is `anyOf`: first the handle of each iterable class of the package, then the list. An iterable class has the method `[Symbol.iterator]`.
+- When the type of the items holds a type parameter, the input takes each iterable class. Else the class must agree with the type of the items. For example, `Iterable<number>` takes an `ArrayList<number>`.
+- The loader gets the object from the scope only for a value with the form of a handle. A call with a list needs no scope.
+- A sub-program has no handle scope. So the procedure stays an operator on the list, and a sub-program that gives a handle fails.
+- For example, `collections.range` gives a handle of an `ArrayList`, and `collections.toArray` takes that handle.
 
 ## The wraps gate
 

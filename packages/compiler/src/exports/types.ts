@@ -67,7 +67,8 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `bigint`: a decimal string, for example `"-42"`.
  * - `map`: a `Map` or a `ReadonlyMap` is a list of entries, each one `[key, value]`.
  * - `set`: a `Set` or a `ReadonlySet` is a list of values.
- * - `iterable`: an `Iterable` input is a list. An output stays exempt, because an iterable can have no end.
+ * - `iterable`: an `Iterable` input is a list. A handle of an iterable class of the package is the other
+ *   member of its union. An output stays exempt, because an iterable can have no end.
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
  *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.

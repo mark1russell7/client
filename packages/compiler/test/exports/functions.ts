@@ -345,6 +345,24 @@ export function sumOf(values: Iterable<number>): number {
   return sum;
 }
 
+export class Reel {
+  readonly #values: readonly number[];
+  constructor(values: readonly number[]) {
+    this.#values = [...values];
+  }
+  [Symbol.iterator](): Iterator<number> {
+    return this.#values[Symbol.iterator]();
+  }
+}
+
+export function reelOf(values: readonly number[]): Reel {
+  return new Reel(values);
+}
+
+export function listOf<T>(items: Iterable<T>): T[] {
+  return [...items];
+}
+
 export function* naturals(limit: number): Iterable<number> {
   for (let value = 0; value < limit; value++) yield value;
 }

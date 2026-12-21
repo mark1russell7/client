@@ -251,6 +251,14 @@ export declare function lock(at: Date): Lock;
 export declare function opens(lock: Lock): boolean;
 /** The sum of the values of an iterable: a list in JSON. */
 export declare function sumOf(values: Iterable<number>): number;
+/** A reel of numbers: an iterable class, so an iterable input takes its handle. */
+export declare class Reel {
+  [Symbol.iterator](): Iterator<number>;
+}
+/** A reel of the values: the output is a handle of an iterable class. */
+export declare function reelOf(values: readonly number[]): Reel;
+/** The items of an iterable in a list: an iterable of a type parameter takes the handle of each iterable class. */
+export declare function listOf<T>(items: Iterable<T>): T[];
 /** The natural numbers below a limit: an iterable output is not JSON, because an iterable can have no end. */
 export declare function naturals(limit: number): Iterable<number>;
 /** A source of values: a named type with an iterable. */
