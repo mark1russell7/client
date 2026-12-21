@@ -60,8 +60,8 @@ export interface ChangeRequest {
 /**
  * The codes of a refused change.
  *
+ * - `actor`: the actor is not a person of the model. The guard checks the actor first.
  * - `model`: the model before the change has a problem, or the next model has a problem.
- * - `actor`: the actor is not a person of the model.
  * - `self-raise`: the actor asks for a higher role for their own membership.
  * - `right`: the actor does not have the right that the change needs.
  * - `step-up`: the request has no recent passkey step-up of the actor, or the actor is not an owner.
@@ -151,16 +151,17 @@ function stepUpProblem(model: WorkspaceModel, actor: string, workspace: string, 
 /**
  * This function decides a change against the model before the change, and gives the next model.
  * A caller writes the next model only when `ok` is true. The checks come in this order.
- * The order is the model, the actor, a raise of the own role, the right of the actor, the step-up and the next model.
+ * The order is the actor, the model, a raise of the own role, the right of the actor, the step-up and the next model.
  */
 export function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision {
   const { actor, change } = request;
   const workspace = changeWorkspace(change);
   const right = changeRight(change);
   const refuse = (code: RefusalCode, why: string, problems?: readonly string[]): ChangeDecision => ({ ok: false, code, why, workspace, ...(problems ? { problems } : {}) });
+  // The actor check comes first: a caller that is not a person of the model learns nothing about the model, not even its problems
+  if (actor === undefined || !model.people.some((person) => person.id === actor)) return refuse("actor", "The actor is not a person of the model. Sign in as a person of the model.");
   const before = modelProblems(model);
   if (before.length > 0) return refuse("model", "The model has problems. Correct the model before a change of rights.", before);
-  if (actor === undefined || !model.people.some((person) => person.id === actor)) return refuse("actor", "The actor is not a person of the model. Sign in as a person of the model.");
   if (change.kind === "member.set" && change.person === actor && rank(change.role) > rank(memberships(model, actor).get(change.workspace))) {
     return refuse("self-raise", `A person cannot raise their own role. Ask an owner of "${workspace}" to change the role.`);
   }

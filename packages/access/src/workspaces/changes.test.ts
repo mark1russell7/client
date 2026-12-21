@@ -101,6 +101,17 @@ describe("the guard of a change", () => {
     expect(checkChange(bad, asked("ada", { kind: "member.remove", workspace: "lab", person: "cai" }))).toMatchObject({ ok: false, code: "model" });
   });
 
+  it("checks the actor before the model, so a stranger learns nothing about the model", () => {
+    const bad: WorkspaceModel = { ...MODEL, labels: { ...MODEL.labels, fallback: "none" } };
+    for (const actor of [undefined, "eve"]) {
+      const decision = checkChange(bad, asked(actor, { kind: "member.remove", workspace: "lab", person: "cai" }));
+      expect(decision).toMatchObject({ ok: false, code: "actor" });
+      // The refusal holds no problem of the model
+      expect(decision).not.toHaveProperty("problems");
+      expect(JSON.stringify(decision)).not.toContain("none");
+    }
+  });
+
   it("accepts a change of an owner with a step-up, and gives the next model and the state before", () => {
     const added = checkChange(MODEL, asked("ada", { kind: "member.set", workspace: "lab", person: "dot", role: "reader" }));
     expect(added).toMatchObject({ ok: true, changed: true, workspace: "lab", right: "admin", before: null });
