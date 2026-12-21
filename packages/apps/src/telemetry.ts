@@ -10,7 +10,8 @@
  *   `app-context.ts` puts it there.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { metrics, type Attributes, type Counter, type MeterProvider } from "@opentelemetry/api";
+import { createProcedureTelemetry } from "@procedures/client/observed";
 import { AppsError } from "./errors.js";
 
 /** The name of the tracer, the meter and the logger of the procedures `apps.*`. */
@@ -31,19 +32,15 @@ export const APPS_EXTRA_NEEDS_METRIC = "apps.needs.extra";
 /** The name of the event of the log record of a failure. */
 export const APPS_FAILURE_EVENT = "apps.call.failure";
 
-/** This function gives the time in milliseconds from the clock of the host. The package has no types of Node or of the DOM. */
-const now = (): number => (globalThis as { performance?: { now(): number } }).performance?.now() ?? Date.now();
-
 /** The instruments of one meter provider. A new global provider gets new instruments. */
-let instruments: { provider: MeterProvider; duration: Histogram; problems: Counter; gaps: Counter; extraNeeds: Counter } | undefined;
+let instruments: { provider: MeterProvider; problems: Counter; gaps: Counter; extraNeeds: Counter } | undefined;
 
-function instrumentsOf(): { duration: Histogram; problems: Counter; gaps: Counter; extraNeeds: Counter } {
+function instrumentsOf(): { problems: Counter; gaps: Counter; extraNeeds: Counter } {
   const provider = metrics.getMeterProvider();
   if (instruments?.provider !== provider) {
     const meter = provider.getMeter(APPS_SCOPE);
     instruments = {
       provider,
-      duration: meter.createHistogram(APPS_DURATION_METRIC, { unit: "s", description: "The duration of a call of a procedure apps.*" }),
       problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems that the checks of app/1 find" }),
       gaps: meter.createCounter(APPS_GAPS_METRIC, { unit: "{gap}", description: "The fields of artifact.json that the reader did not map" }),
       extraNeeds: meter.createCounter(APPS_EXTRA_NEEDS_METRIC, { unit: "{need}", description: "The needs of proposals that the saved app does not have" }),
@@ -57,6 +54,16 @@ export function errorTypeOf(error: unknown): string {
   if (error instanceof AppsError) return error.code;
   return error instanceof Error ? error.name : "_OTHER";
 }
+
+const telemetry = createProcedureTelemetry({
+  scope: APPS_SCOPE,
+  durationMetric: APPS_DURATION_METRIC,
+  durationDescription: "The duration of a call of a procedure apps.*",
+  failureEvent: APPS_FAILURE_EVENT,
+  failureBody: (method, type) => `${method} failed: ${type}`,
+  attributes: { "rpc.system.name": "procedures" },
+  errorType: errorTypeOf,
+});
 
 /** This function adds one point for each code to a counter. */
 function countCodes(counter: Counter, attribute: string, method: string, codes: readonly string[]): void {
@@ -90,32 +97,4 @@ export function countExtraNeeds(method: string, counts: Readonly<Record<"power" 
  * @param method - The name of the procedure, for example `apps.check`.
  * @param run - The handler. It can add attributes to the span.
  */
-export async function observed<T>(method: string, run: (note: (attributes: Attributes) => void) => T | Promise<T>): Promise<T> {
-  const started = now();
-  const common: Attributes = { "rpc.system.name": "procedures", "rpc.method": method };
-  return trace.getTracer(APPS_SCOPE).startActiveSpan(method, { kind: SpanKind.INTERNAL, attributes: common }, async (span) => {
-    const point: Attributes = { ...common };
-    try {
-      return await run((attributes) => span.setAttributes(attributes));
-    } catch (error) {
-      const type = errorTypeOf(error);
-      point["error.type"] = type;
-      span.setAttribute("error.type", type);
-      // The event and the status have no message: the text of a failure can hold a value of the manifest.
-      span.addEvent("exception", { "exception.type": type });
-      span.setStatus({ code: SpanStatusCode.ERROR });
-      logs.getLogger(APPS_SCOPE).emit({
-        eventName: APPS_FAILURE_EVENT,
-        severityNumber: SeverityNumber.ERROR,
-        severityText: "ERROR",
-        body: `${method} failed: ${type}`,
-        attributes: point,
-        context: context.active(),
-      });
-      throw error;
-    } finally {
-      span.end();
-      instrumentsOf().duration.record((now() - started) / 1000, point);
-    }
-  });
-}
+export const observed = <T>(method: string, run: (note: (attributes: Attributes) => void) => T | Promise<T>): Promise<T> => telemetry.observed(method, run);
