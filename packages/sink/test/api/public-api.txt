@@ -9,6 +9,10 @@
 Attributes: dist/types.d.ts#Attributes
 BudgetView: dist/types.d.ts#BudgetView
 BudgetViewSchema: dist/types.d.ts#BudgetViewSchema
+CHART_EVENTS_SINK_VERSION: dist/api.d.ts#CHART_EVENTS_SINK_VERSION
+ChartEventKind: dist/types.d.ts#ChartEventKind
+ChartEventView: dist/types.d.ts#ChartEventView
+ChartEventViewSchema: dist/types.d.ts#ChartEventViewSchema
 DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
 DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
 DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
@@ -23,10 +27,14 @@ LogView: dist/types.d.ts#LogView
 LogViewSchema: dist/types.d.ts#LogViewSchema
 LogqlLogs: dist/types.d.ts#LogqlLogs
 LogqlSeries: dist/types.d.ts#LogqlSeries
+MAX_CHART_EVENT_NAMES: dist/types.d.ts#MAX_CHART_EVENT_NAMES
 MAX_FLAME_TYPE: dist/types.d.ts#MAX_FLAME_TYPE
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
 MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
 MAX_LOGQL_QUERY: dist/types.d.ts#MAX_LOGQL_QUERY
+MAX_NOTE_TAG: dist/types.d.ts#MAX_NOTE_TAG
+MAX_NOTE_TAGS: dist/types.d.ts#MAX_NOTE_TAGS
+MAX_NOTE_TEXT: dist/types.d.ts#MAX_NOTE_TEXT
 MAX_PROMQL_POINTS: dist/types.d.ts#MAX_PROMQL_POINTS
 MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
@@ -35,6 +43,7 @@ MetricReading: dist/types.d.ts#MetricReading
 MetricReadingSchema: dist/types.d.ts#MetricReadingSchema
 NAME_PATTERN: dist/types.d.ts#NAME_PATTERN
 NAME_SIGNALS: dist/types.d.ts#NAME_SIGNALS
+NOTE_KIND: dist/types.d.ts#NOTE_KIND
 NameSignal: dist/types.d.ts#NameSignal
 NameView: dist/types.d.ts#NameView
 NameViewSchema: dist/types.d.ts#NameViewSchema
@@ -47,9 +56,16 @@ RatchetStepView: dist/types.d.ts#RatchetStepView
 RatchetView: dist/types.d.ts#RatchetView
 RatchetViewSchema: dist/types.d.ts#RatchetViewSchema
 RetentionRule: dist/types.d.ts#RetentionRule
+SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
 SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
+SINK_INSTRUMENTATION: dist/call.d.ts#SINK_INSTRUMENTATION
+SINK_NOTES_PATH: dist/api.d.ts#SINK_NOTES_PATH
+SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
+SINK_NOTE_WRITES: dist/notes.d.ts#SINK_NOTE_WRITES
+SINK_NOTE_WRITE_NAMES: dist/notes.d.ts#SINK_NOTE_WRITE_NAMES
 SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
+SINK_REQUEST_DURATION: dist/call.d.ts#SINK_REQUEST_DURATION
 SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
 SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
 SINK_ROUTE_SINCE: dist/api.d.ts#SINK_ROUTE_SINCE
@@ -65,10 +81,20 @@ ShapeVerdictView: dist/types.d.ts#ShapeVerdictView
 ShapeVerdictViewSchema: dist/types.d.ts#ShapeVerdictViewSchema
 Signal: dist/types.d.ts#Signal
 SignalSize: dist/types.d.ts#SignalSize
+SinkAddNoteInput: dist/types.d.ts#SinkAddNoteInput
+SinkAddNoteInputSchema: dist/types.d.ts#SinkAddNoteInputSchema
 SinkAnswerError: dist/api.d.ts#SinkAnswerError
 SinkAnswers: dist/api.d.ts#SinkAnswers
 SinkCallOptions: dist/call.d.ts#SinkCallOptions
+SinkChangeNoteInput: dist/types.d.ts#SinkChangeNoteInput
+SinkChangeNoteInputSchema: dist/types.d.ts#SinkChangeNoteInputSchema
+SinkChartEventsInput: dist/types.d.ts#SinkChartEventsInput
+SinkChartEventsInputSchema: dist/types.d.ts#SinkChartEventsInputSchema
+SinkChartEventsOutput: dist/types.d.ts#SinkChartEventsOutput
+SinkChartEventsOutputSchema: dist/types.d.ts#SinkChartEventsOutputSchema
 SinkContext: dist/call.d.ts#SinkContext
+SinkDeleteNoteInput: dist/types.d.ts#SinkDeleteNoteInput
+SinkDeleteNoteInputSchema: dist/types.d.ts#SinkDeleteNoteInputSchema
 SinkErrorAttributes: dist/record.d.ts#SinkErrorAttributes
 SinkErrorsInput: dist/types.d.ts#SinkErrorsInput
 SinkErrorsInputSchema: dist/types.d.ts#SinkErrorsInputSchema
@@ -78,6 +104,7 @@ SinkEventsInput: dist/types.d.ts#SinkEventsInput
 SinkEventsInputSchema: dist/types.d.ts#SinkEventsInputSchema
 SinkEventsOutput: dist/types.d.ts#SinkEventsOutput
 SinkEventsOutputSchema: dist/types.d.ts#SinkEventsOutputSchema
+SinkExchange: dist/call.d.ts#SinkExchange
 SinkFetch: dist/call.d.ts#SinkFetch
 SinkFlameInput: dist/types.d.ts#SinkFlameInput
 SinkFlameInputSchema: dist/types.d.ts#SinkFlameInputSchema
@@ -96,6 +123,7 @@ SinkLogsInput: dist/types.d.ts#SinkLogsInput
 SinkLogsInputSchema: dist/types.d.ts#SinkLogsInputSchema
 SinkLogsOutput: dist/types.d.ts#SinkLogsOutput
 SinkLogsOutputSchema: dist/types.d.ts#SinkLogsOutputSchema
+SinkMethod: dist/call.d.ts#SinkMethod
 SinkMetricsInput: dist/types.d.ts#SinkMetricsInput
 SinkMetricsInputSchema: dist/types.d.ts#SinkMetricsInputSchema
 SinkMetricsOutput: dist/types.d.ts#SinkMetricsOutput
@@ -104,6 +132,17 @@ SinkNamesInput: dist/types.d.ts#SinkNamesInput
 SinkNamesInputSchema: dist/types.d.ts#SinkNamesInputSchema
 SinkNamesOutput: dist/types.d.ts#SinkNamesOutput
 SinkNamesOutputSchema: dist/types.d.ts#SinkNamesOutputSchema
+SinkNoteCode: dist/notes.d.ts#SinkNoteCode
+SinkNoteCommand: dist/notes.d.ts#SinkNoteCommand
+type SinkNoteContext: dist/procedures/sink/notes.d.ts#SinkNoteContext
+SinkNoteError: dist/notes.d.ts#SinkNoteError
+SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
+SinkNoteInputs: dist/notes.d.ts#SinkNoteInputs
+SinkNoteOutput: dist/types.d.ts#SinkNoteOutput
+SinkNoteOutputSchema: dist/types.d.ts#SinkNoteOutputSchema
+SinkNoteRequest: dist/notes.d.ts#SinkNoteRequest
+SinkNoteTooOldError: dist/notes.d.ts#SinkNoteTooOldError
+SinkNoteWrite: dist/notes.d.ts#SinkNoteWrite
 SinkPath: dist/api.d.ts#SinkPath
 SinkPlainInput: dist/types.d.ts#SinkPlainInput
 SinkPlainRoute: dist/api.d.ts#SinkPlainRoute
@@ -155,18 +194,29 @@ SinkTracesOutput: dist/types.d.ts#SinkTracesOutput
 SinkTracesOutputSchema: dist/types.d.ts#SinkTracesOutputSchema
 SinkWindow: dist/api.d.ts#SinkWindow
 SinkWindowInput: dist/types.d.ts#SinkWindowInput
+SinkWriteFetch: dist/call.d.ts#SinkWriteFetch
 SpanView: dist/types.d.ts#SpanView
 SpanViewSchema: dist/types.d.ts#SpanViewSchema
 TRACE_ID_INPUT: dist/types.d.ts#TRACE_ID_INPUT
 TraceView: dist/types.d.ts#TraceView
 TraceViewSchema: dist/types.d.ts#TraceViewSchema
+chartEventProblems: dist/api.d.ts#chartEventProblems
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
 defaultSinkFetch: dist/call.d.ts#defaultSinkFetch
+defaultSinkWriteFetch: dist/call.d.ts#defaultSinkWriteFetch
+isSinkNoteError: dist/notes.d.ts#isSinkNoteError
 isSinkTooOld: dist/api.d.ts#isSinkTooOld
+noteRequest: dist/notes.d.ts#noteRequest
 querySink: dist/call.d.ts#querySink
+readNoteAnswer: dist/notes.d.ts#readNoteAnswer
 readSinkAnswer: dist/api.d.ts#readSinkAnswer
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
+sendToSink: dist/call.d.ts#sendToSink
+sinkAddNote: dist/procedures/sink/notes.d.ts#sinkAddNote
+sinkChangeNote: dist/procedures/sink/notes.d.ts#sinkChangeNote
+sinkChartEvents: dist/procedures/sink/chart-events.d.ts#sinkChartEvents
+sinkDeleteNote: dist/procedures/sink/notes.d.ts#sinkDeleteNote
 sinkErrorAttributes: dist/record.d.ts#sinkErrorAttributes
 sinkErrorRecord: dist/record.d.ts#sinkErrorRecord
 sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
@@ -189,12 +239,17 @@ sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
 sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
 sinkTraceShapeRatchet: dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
 sinkTraces: dist/procedures/sink/traces.d.ts#sinkTraces
+tagProblems: dist/api.d.ts#tagProblems
 windowOf: dist/call.d.ts#windowOf
 windowProblems: dist/api.d.ts#windowProblems
+writeNote: dist/notes.d.ts#writeNote
 
 ## ./module (dist/module.d.ts): names
 
+SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
+SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
@@ -204,7 +259,10 @@ sinkModule: dist/module.d.ts#sinkModule
 
 ## ./register (dist/register.d.ts): names
 
+SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
+SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
@@ -213,8 +271,14 @@ sinkModule: dist/module.d.ts#sinkModule
 
 ## Declarations
 
+### dist/api.d.ts#CHART_EVENTS_SINK_VERSION
+export declare const CHART_EVENTS_SINK_VERSION = "0.4.21";
+
 ### dist/api.d.ts#FIRST_SINK_VERSION
 export declare const FIRST_SINK_VERSION = "0.1.0";
+
+### dist/api.d.ts#SINK_NOTES_PATH
+export declare const SINK_NOTES_PATH = "/api/annotations";
 
 ### dist/api.d.ts#SINK_PARAMS
 export declare const SINK_PARAMS: {
@@ -241,6 +305,7 @@ export declare const SINK_ROUTES: {
     readonly traceShapeRatchet: "/api/trace-shape/ratchet";
     readonly profiles: "/api/profiles";
     readonly flame: "/api/flame";
+    readonly chartEvents: "/api/chart-events";
 };
 
 ### dist/api.d.ts#SINK_ROUTE_NAMES
@@ -285,6 +350,7 @@ export interface SinkAnswers {
     readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
     readonly profiles: SinkProfilesOutput;
     readonly flame: SinkFlameOutput;
+    readonly chartEvents: SinkChartEventsOutput;
 }
 
 ### dist/api.d.ts#SinkInputError
@@ -295,7 +361,7 @@ export declare class SinkInputError extends Error {
 }
 
 ### dist/api.d.ts#SinkPath
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape";
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
 
 ### dist/api.d.ts#SinkPlainRoute
 export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links" | "traceShapeRatchet";
@@ -348,6 +414,13 @@ export type SinkQuery = {
     readonly type?: string | undefined;
     readonly unit?: string | undefined;
 } | {
+    readonly route: "chartEvents";
+    readonly window?: SinkWindow | undefined;
+    readonly names?: readonly string[] | undefined;
+    readonly notes?: boolean | undefined;
+    readonly tags?: readonly string[] | undefined;
+    readonly matchAny?: boolean | undefined;
+} | {
     readonly route: SinkPlainRoute;
 };
 
@@ -390,6 +463,9 @@ export interface SinkWindow {
     readonly service?: string | undefined;
 }
 
+### dist/api.d.ts#chartEventProblems
+export declare function chartEventProblems(names: readonly string[] | undefined, tags: readonly string[] | undefined): string[];
+
 ### dist/api.d.ts#isSinkTooOld
 export declare function isSinkTooOld(error: unknown): boolean;
 
@@ -399,11 +475,20 @@ export declare function readSinkAnswer<R extends SinkRoute>(route: R, status: nu
 ### dist/api.d.ts#sinkRequest
 export declare function sinkRequest(query: SinkQuery, baseUrl?: string): SinkRequest;
 
+### dist/api.d.ts#tagProblems
+export declare function tagProblems(tags: readonly string[] | undefined): string[];
+
 ### dist/api.d.ts#windowProblems
 export declare function windowProblems(window: SinkWindow): string[];
 
 ### dist/call.d.ts#SINK_HOSTS
 export declare const SINK_HOSTS: readonly string[];
+
+### dist/call.d.ts#SINK_INSTRUMENTATION
+export declare const SINK_INSTRUMENTATION = "@procedures/sink";
+
+### dist/call.d.ts#SINK_REQUEST_DURATION
+export declare const SINK_REQUEST_DURATION = "http.client.request.duration";
 
 ### dist/call.d.ts#SinkCallOptions
 export interface SinkCallOptions {
@@ -418,6 +503,14 @@ export interface SinkContext {
     readonly signal?: AbortSignal | undefined;
 }
 
+### dist/call.d.ts#SinkExchange
+export interface SinkExchange {
+    readonly method: SinkMethod;
+    readonly url: string;
+    readonly template: string;
+    readonly headers: Readonly<Record<string, string>>;
+}
+
 ### dist/call.d.ts#SinkFetch
 export type SinkFetch = (url: string, init: {
     readonly headers: Readonly<Record<string, string>>;
@@ -427,23 +520,61 @@ export type SinkFetch = (url: string, init: {
     text(): Promise<string>;
 }>;
 
+### dist/call.d.ts#SinkMethod
+export type SinkMethod = "GET" | "POST" | "PATCH" | "DELETE";
+
+### dist/call.d.ts#SinkWriteFetch
+export type SinkWriteFetch = (url: string, init: {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly signal: AbortSignal;
+    readonly method: SinkMethod;
+    readonly body?: string | undefined;
+}) => Promise<{
+    readonly status: number;
+    text(): Promise<string>;
+}>;
+
 ### dist/call.d.ts#defaultSinkFetch
 export declare function defaultSinkFetch(): SinkFetch;
+
+### dist/call.d.ts#defaultSinkWriteFetch
+export declare function defaultSinkWriteFetch(hosts?: readonly string[]): SinkWriteFetch;
 
 ### dist/call.d.ts#querySink
 export declare function querySink<R extends SinkRoute>(fetch: SinkFetch, query: SinkQuery & {
     readonly route: R;
 }, options: SinkCallOptions): Promise<SinkAnswers[R]>;
 
+### dist/call.d.ts#sendToSink
+export declare function sendToSink(fetch: SinkFetch, request: SinkExchange, options: {
+    readonly baseUrl: string;
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}): Promise<{
+    readonly status: number;
+    readonly text: string;
+}>;
+
 ### dist/call.d.ts#windowOf
 export declare function windowOf(input: SinkWindowInput): SinkWindow;
+
+### dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
+export declare const SINK_ADD_NOTE_EFFECTS: Effects;
 
 ### dist/module.d.ts#SINK_EFFECTS
 export declare const SINK_EFFECTS: Effects;
 
+### dist/module.d.ts#SINK_NOTE_EFFECTS
+export declare const SINK_NOTE_EFFECTS: Effects;
+
+### dist/module.d.ts#SinkNoteHeaders
+export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
+
 ### dist/module.d.ts#SinkProceduresOptions
 export interface SinkProceduresOptions {
     readonly fetch?: SinkFetch | undefined;
+    readonly writeFetch?: SinkWriteFetch | undefined;
+    readonly noteHeaders?: SinkNoteHeaders | undefined;
 }
 
 ### dist/module.d.ts#createSinkModule
@@ -457,6 +588,87 @@ export declare function registerSinkProcedures(registry?: ProcedureRegistry): vo
 
 ### dist/module.d.ts#sinkModule
 export declare const sinkModule: ProcedureModule;
+
+### dist/notes.d.ts#SINK_NOTE_WRITES
+export declare const SINK_NOTE_WRITES: {
+    readonly [W in SinkNoteWrite]: {
+        readonly method: SinkMethod;
+        readonly template: string;
+    };
+};
+
+### dist/notes.d.ts#SINK_NOTE_WRITE_NAMES
+export declare const SINK_NOTE_WRITE_NAMES: readonly SinkNoteWrite[];
+
+### dist/notes.d.ts#SinkNoteCode
+export type SinkNoteCode = "SINK_NOTE_INVALID" | "SINK_NOTE_REFUSED" | "SINK_NOTE_NOT_FOUND" | "SINK_NOTES_FULL" | "SINK_NOTE_FAILED" | typeof SINK_TOO_OLD;
+
+### dist/notes.d.ts#SinkNoteCommand
+export type SinkNoteCommand = {
+    [W in SinkNoteWrite]: {
+        readonly write: W;
+        readonly input: SinkNoteInputs[W];
+    };
+}[SinkNoteWrite];
+
+### dist/notes.d.ts#SinkNoteError
+export declare class SinkNoteError extends SinkAnswerError {
+    readonly code: SinkNoteCode;
+    readonly write: SinkNoteWrite;
+    readonly method: SinkMethod;
+    readonly template: string;
+    readonly problems: readonly string[];
+    readonly retryable: boolean;
+    constructor(write: SinkNoteWrite, code: SinkNoteCode, status: number, message: string, problems?: readonly string[]);
+}
+
+### dist/notes.d.ts#SinkNoteInputs
+export interface SinkNoteInputs {
+    readonly addNote: Omit<SinkAddNoteInput, "baseUrl" | "timeoutMs">;
+    readonly changeNote: Omit<SinkChangeNoteInput, "baseUrl" | "timeoutMs">;
+    readonly deleteNote: Omit<SinkDeleteNoteInput, "baseUrl" | "timeoutMs">;
+}
+
+### dist/notes.d.ts#SinkNoteRequest
+export interface SinkNoteRequest {
+    readonly method: SinkMethod;
+    readonly url: string;
+    readonly template: string;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string | undefined;
+}
+
+### dist/notes.d.ts#SinkNoteTooOldError
+export declare class SinkNoteTooOldError extends SinkNoteError {
+    readonly code: typeof SINK_TOO_OLD;
+    readonly retryable: false;
+    readonly needs: string;
+    readonly steps: readonly string[];
+    constructor(write: SinkNoteWrite);
+}
+
+### dist/notes.d.ts#SinkNoteWrite
+export type SinkNoteWrite = "addNote" | "changeNote" | "deleteNote";
+
+### dist/notes.d.ts#isSinkNoteError
+export declare function isSinkNoteError(error: unknown): error is {
+    readonly code: SinkNoteCode;
+    readonly message: string;
+};
+
+### dist/notes.d.ts#noteRequest
+export declare function noteRequest(command: SinkNoteCommand, baseUrl?: string, extra?: Readonly<Record<string, string>>): SinkNoteRequest;
+
+### dist/notes.d.ts#readNoteAnswer
+export declare function readNoteAnswer(write: SinkNoteWrite, status: number, text: string, id?: number): SinkNoteOutput;
+
+### dist/notes.d.ts#writeNote
+export declare function writeNote(fetch: SinkWriteFetch, command: SinkNoteCommand, options: SinkCallOptions & {
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}): Promise<SinkNoteOutput>;
+
+### dist/procedures/sink/chart-events.d.ts#sinkChartEvents
+export declare function sinkChartEvents(input: SinkChartEventsInput, context: SinkContext): Promise<SinkChartEventsOutput>;
 
 ### dist/procedures/sink/errors.d.ts#sinkErrors
 export declare function sinkErrors(input: SinkErrorsInput, context: SinkContext): Promise<SinkErrorsOutput>;
@@ -481,6 +693,22 @@ export declare function sinkMetrics(input: SinkMetricsInput, context: SinkContex
 
 ### dist/procedures/sink/names.d.ts#sinkNames
 export declare function sinkNames(input: SinkNamesInput, context: SinkContext): Promise<SinkNamesOutput>;
+
+### dist/procedures/sink/notes.d.ts#SinkNoteContext
+export interface SinkNoteContext {
+    readonly fetch: SinkWriteFetch;
+    readonly signal?: AbortSignal | undefined;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}
+
+### dist/procedures/sink/notes.d.ts#sinkAddNote
+export declare function sinkAddNote(input: SinkAddNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
+
+### dist/procedures/sink/notes.d.ts#sinkChangeNote
+export declare function sinkChangeNote(input: SinkChangeNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
+
+### dist/procedures/sink/notes.d.ts#sinkDeleteNote
+export declare function sinkDeleteNote(input: SinkDeleteNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
 
 ### dist/procedures/sink/points.d.ts#sinkPoints
 export declare function sinkPoints(input: SinkPointsInput, context: SinkContext): Promise<SinkPointsOutput>;
@@ -547,6 +775,33 @@ export interface BudgetView {
 
 ### dist/types.d.ts#BudgetViewSchema
 export declare const BudgetViewSchema: z.ZodType<BudgetView>;
+
+### dist/types.d.ts#ChartEventKind
+export interface ChartEventKind {
+    readonly kind: string;
+    readonly count: number;
+}
+
+### dist/types.d.ts#ChartEventView
+export interface ChartEventView {
+    readonly id: number | null;
+    readonly kind: string;
+    readonly timeMs: number;
+    readonly timeEndMs: number | null;
+    readonly text: string;
+    readonly tags: readonly string[];
+    readonly service: string | null;
+    readonly url: string | null;
+    readonly traceId: string | null;
+    readonly spanId: string | null;
+    readonly login: string | null;
+    readonly attributes: Attributes;
+    readonly createdMs: number;
+    readonly updatedMs: number;
+}
+
+### dist/types.d.ts#ChartEventViewSchema
+export declare const ChartEventViewSchema: z.ZodType<ChartEventView>;
 
 ### dist/types.d.ts#DEFAULT_SINK_URL
 export declare const DEFAULT_SINK_URL = "http://127.0.0.1:4328";
@@ -621,6 +876,9 @@ export interface LogqlSeries {
     readonly truncated: boolean;
 }
 
+### dist/types.d.ts#MAX_CHART_EVENT_NAMES
+export declare const MAX_CHART_EVENT_NAMES = 32;
+
 ### dist/types.d.ts#MAX_FLAME_TYPE
 export declare const MAX_FLAME_TYPE = 100;
 
@@ -632,6 +890,15 @@ export declare const MAX_LOGQL_POINTS = 1000;
 
 ### dist/types.d.ts#MAX_LOGQL_QUERY
 export declare const MAX_LOGQL_QUERY = 4096;
+
+### dist/types.d.ts#MAX_NOTE_TAG
+export declare const MAX_NOTE_TAG = 100;
+
+### dist/types.d.ts#MAX_NOTE_TAGS
+export declare const MAX_NOTE_TAGS = 16;
+
+### dist/types.d.ts#MAX_NOTE_TEXT
+export declare const MAX_NOTE_TEXT = 4000;
 
 ### dist/types.d.ts#MAX_PROMQL_POINTS
 export declare const MAX_PROMQL_POINTS = 1000;
@@ -660,6 +927,9 @@ export declare const NAME_PATTERN: RegExp;
 
 ### dist/types.d.ts#NAME_SIGNALS
 export declare const NAME_SIGNALS: readonly ["metrics", "spans", "events"];
+
+### dist/types.d.ts#NOTE_KIND
+export declare const NOTE_KIND = "note";
 
 ### dist/types.d.ts#NameSignal
 export type NameSignal = (typeof NAME_SIGNALS)[number];
@@ -793,6 +1063,64 @@ export interface SignalSize {
     readonly bytes: number;
 }
 
+### dist/types.d.ts#SinkAddNoteInput
+export interface SinkAddNoteInput {
+    readonly baseUrl?: string | undefined;
+    readonly timeMs: number;
+    readonly timeEndMs?: number | null | undefined;
+    readonly text: string;
+    readonly tags?: readonly string[] | undefined;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkAddNoteInputSchema
+export declare const SinkAddNoteInputSchema: z.ZodType<SinkAddNoteInput, Given<SinkAddNoteInput>>;
+
+### dist/types.d.ts#SinkChangeNoteInput
+export interface SinkChangeNoteInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: number;
+    readonly timeMs?: number | undefined;
+    readonly timeEndMs?: number | null | undefined;
+    readonly text?: string | undefined;
+    readonly tags?: readonly string[] | undefined;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkChangeNoteInputSchema
+export declare const SinkChangeNoteInputSchema: z.ZodType<SinkChangeNoteInput, Given<SinkChangeNoteInput>>;
+
+### dist/types.d.ts#SinkChartEventsInput
+export interface SinkChartEventsInput extends SinkWindowInput {
+    readonly names?: readonly string[] | undefined;
+    readonly notes?: boolean | undefined;
+    readonly tags?: readonly string[] | undefined;
+    readonly matchAny?: boolean | undefined;
+}
+
+### dist/types.d.ts#SinkChartEventsInputSchema
+export declare const SinkChartEventsInputSchema: z.ZodType<SinkChartEventsInput, Given<SinkChartEventsInput>>;
+
+### dist/types.d.ts#SinkChartEventsOutput
+export interface SinkChartEventsOutput {
+    readonly annotations: readonly ChartEventView[];
+    readonly kinds: readonly ChartEventKind[];
+    readonly truncated: boolean;
+}
+
+### dist/types.d.ts#SinkChartEventsOutputSchema
+export declare const SinkChartEventsOutputSchema: z.ZodType<SinkChartEventsOutput>;
+
+### dist/types.d.ts#SinkDeleteNoteInput
+export interface SinkDeleteNoteInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: number;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkDeleteNoteInputSchema
+export declare const SinkDeleteNoteInputSchema: z.ZodType<SinkDeleteNoteInput, Given<SinkDeleteNoteInput>>;
+
 ### dist/types.d.ts#SinkErrorsInput
 export type SinkErrorsInput = SinkWindowInput;
 
@@ -920,6 +1248,14 @@ export interface SinkNamesOutput {
 
 ### dist/types.d.ts#SinkNamesOutputSchema
 export declare const SinkNamesOutputSchema: z.ZodType<SinkNamesOutput>;
+
+### dist/types.d.ts#SinkNoteOutput
+export interface SinkNoteOutput {
+    readonly id: number;
+}
+
+### dist/types.d.ts#SinkNoteOutputSchema
+export declare const SinkNoteOutputSchema: z.ZodType<SinkNoteOutput>;
 
 ### dist/types.d.ts#SinkPlainInput
 export interface SinkPlainInput {

@@ -8,6 +8,7 @@
  */
 
 import * as z from "zod";
+import { baseOrProblems, excerpt, parseJson } from "./shared.js";
 import {
   DEFAULT_SINK_URL,
   DISTINCT_KEY,
@@ -57,6 +58,11 @@ import {
   type SinkTraceOutput,
   SinkTraceShapeRatchetOutputSchema,
   type SinkTraceShapeRatchetOutput,
+  MAX_CHART_EVENT_NAMES,
+  MAX_NOTE_TAG,
+  MAX_NOTE_TAGS,
+  SinkChartEventsOutputSchema,
+  type SinkChartEventsOutput,
 } from "./types.js";
 
 /** The path of each query route of the sink. Each route takes the method GET. */
@@ -79,16 +85,26 @@ export const SINK_ROUTES = {
   traceShapeRatchet: "/api/trace-shape/ratchet",
   profiles: "/api/profiles",
   flame: "/api/flame",
+  chartEvents: "/api/chart-events",
 } as const;
 
 /** The name of a query route */
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "traceShapeRatchet", "profiles", "flame"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "traceShapeRatchet", "profiles", "flame", "chartEvents"];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape";
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
+
+/** The path of the note writes of the sink: `POST /api/annotations`, and `PATCH` and `DELETE` of `/api/annotations/{id}` */
+export const SINK_NOTES_PATH = "/api/annotations";
+
+/**
+ * The first version of `@mark1russell7/otel-sink` with the events of the charts: the route `GET /api/chart-events` and
+ * the note writes. This version is the next PATCH of the sink after 0.4.20. Examine it at the release of the sink.
+ */
+export const CHART_EVENTS_SINK_VERSION = "0.4.21";
 
 /** The first version of `@mark1russell7/otel-sink`. Each sink has each route of this version. */
 export const FIRST_SINK_VERSION = "0.1.0";
@@ -120,6 +136,8 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/flame": "0.4.12",
   "/api/trace-shape": "0.4.14",
   "/api/trace-shape/ratchet": "0.4.16",
+  "/api/chart-events": CHART_EVENTS_SINK_VERSION,
+  "/api/annotations": CHART_EVENTS_SINK_VERSION,
 };
 
 /** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
@@ -153,6 +171,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   traceShapeRatchet: [],
   profiles: WINDOW_PARAMS,
   flame: [...WINDOW_PARAMS, "type", "unit"],
+  chartEvents: [...WINDOW_PARAMS, "name", "notes", "tags", "matchAny"],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
@@ -194,6 +213,15 @@ export type SinkQuery =
       readonly time?: number | undefined;
     }
   | { readonly route: "flame"; readonly window?: SinkWindow | undefined; readonly type?: string | undefined; readonly unit?: string | undefined }
+  | {
+      readonly route: "chartEvents";
+      readonly window?: SinkWindow | undefined;
+      /** The patterns of the event names. The request sends them in one parameter, with a comma between two patterns. */
+      readonly names?: readonly string[] | undefined;
+      readonly notes?: boolean | undefined;
+      readonly tags?: readonly string[] | undefined;
+      readonly matchAny?: boolean | undefined;
+    }
   | { readonly route: SinkPlainRoute };
 
 /** One request to the sink. Its fields fit the `init` of `fetch`. */
@@ -222,6 +250,7 @@ export interface SinkAnswers {
   readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
   readonly profiles: SinkProfilesOutput;
   readonly flame: SinkFlameOutput;
+  readonly chartEvents: SinkChartEventsOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -350,6 +379,29 @@ function paramProblems(query: SinkQuery): string[] {
       if (text !== undefined && (text === "" || text.length > MAX_FLAME_TYPE)) problems.push(`${field} must have 1 to ${MAX_FLAME_TYPE} characters`);
     }
   }
+  if (query.route === "chartEvents") problems.push(...chartEventProblems(query.names, query.tags));
+  return problems;
+}
+
+/**
+ * This function gives the problems of the names and the tags of a read of the events of the charts. The sink splits
+ * each list at a comma, so a name or a tag with a comma is a problem.
+ */
+export function chartEventProblems(names: readonly string[] | undefined, tags: readonly string[] | undefined): string[] {
+  const problems: string[] = [];
+  if ((names?.length ?? 0) > MAX_CHART_EVENT_NAMES) problems.push(`names must have at most ${MAX_CHART_EVENT_NAMES} patterns`);
+  if ((names ?? []).some((name) => !NAME_PATTERN.test(name) || name.includes(","))) problems.push("each name must be an event name, or a prefix with a last *, with no comma");
+  problems.push(...tagProblems(tags));
+  return problems;
+}
+
+/** This function gives the problems of a list of tags: at most `MAX_NOTE_TAGS` tags of 1 to `MAX_NOTE_TAG` characters, with no comma. */
+export function tagProblems(tags: readonly string[] | undefined): string[] {
+  const problems: string[] = [];
+  if ((tags?.length ?? 0) > MAX_NOTE_TAGS) problems.push(`tags must have at most ${MAX_NOTE_TAGS} tags`);
+  if ((tags ?? []).some((tag) => tag.trim() === "" || tag.length > MAX_NOTE_TAG || tag.includes(","))) {
+    problems.push(`each tag must have 1 to ${MAX_NOTE_TAG} characters, a character that is not a space, and no comma`);
+  }
   return problems;
 }
 
@@ -396,18 +448,9 @@ function isPlain(query: SinkQuery): query is Extract<SinkQuery, { readonly route
 
 /** This function gives the base URL without a final slash. It throws a `SinkInputError` for a bad URL. */
 function baseOf(baseUrl: string): string {
-  let url: URL;
-  try {
-    url = new URL(baseUrl);
-  } catch {
-    throw new SinkInputError([`baseUrl ${JSON.stringify(baseUrl)} is not a URL`]);
-  }
-  const problems: string[] = [];
-  if (url.protocol !== "http:" && url.protocol !== "https:") problems.push("baseUrl must be an http: or https: URL");
-  if (url.search !== "" || url.hash !== "") problems.push("baseUrl must have no query and no fragment");
-  if (url.username !== "" || url.password !== "") problems.push("baseUrl must have no user name and no password");
-  if (problems.length > 0) throw new SinkInputError(problems);
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  const base = baseOrProblems(baseUrl);
+  if ("problems" in base) throw new SinkInputError(base.problems);
+  return base.base;
 }
 
 /**
@@ -443,6 +486,12 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "promql" && query.time !== undefined) params.set("time", String(query.time));
     if (query.route === "flame" && query.type !== undefined) params.set("type", query.type);
     if (query.route === "flame" && query.unit !== undefined) params.set("unit", query.unit);
+    if (query.route === "chartEvents") {
+      if (query.names !== undefined && query.names.length > 0) params.set("name", query.names.join(","));
+      if (query.notes !== undefined) params.set("notes", String(query.notes));
+      if (query.tags !== undefined && query.tags.length > 0) params.set("tags", query.tags.join(","));
+      if (query.matchAny !== undefined) params.set("matchAny", String(query.matchAny));
+    }
   }
   const search = params.toString();
   return { url: `${baseOf(baseUrl)}${SINK_ROUTES[query.route]}${search === "" ? "" : `?${search}`}`, headers: { accept: "application/json" } };
@@ -473,22 +522,8 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   traceShapeRatchet: (body) => SinkTraceShapeRatchetOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
+  chartEvents: (body) => SinkChartEventsOutputSchema.parse(body),
 };
-
-/** This function gives the first characters of a body for a message. */
-function excerpt(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > 200 ? `${flat.slice(0, 200)}...` : flat;
-}
-
-/** This function parses JSON text, or gives `undefined` for text that is not JSON. */
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * This function reads the answer of the sink to a query of one route: its HTTP status and its body text.
