@@ -155,6 +155,15 @@ export function navigate(url: string): void {
 }
 
 /**
+ * This function changes the URL of the current history entry, then sends the navigation event.
+ * The Back button does not return to the old URL. The page does not move.
+ */
+export function redirect(url: string): void {
+  window.history.replaceState(window.history.state, "", url);
+  window.dispatchEvent(new Event(NAVIGATE_EVENT));
+}
+
+/**
  * The URL of a click on a link that the router can follow, or null. The router follows a plain
  * left click on a link of the same origin below the base, with no target and no download.
  */

@@ -10,5 +10,214 @@
       "reads": [],
       "writes": []
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./redact",
+      "namespace": [
+        "text",
+        "redact"
+      ],
+      "manifest": "src/manifests/redact.ts"
+    },
+    {
+      "entry": "./length",
+      "namespace": [
+        "text",
+        "length"
+      ],
+      "manifest": "src/manifests/length.ts"
+    },
+    {
+      "entry": "./parts",
+      "namespace": [
+        "text",
+        "parts"
+      ],
+      "manifest": "src/manifests/parts.ts"
+    },
+    {
+      "entry": "./order",
+      "namespace": [
+        "text",
+        "order"
+      ],
+      "manifest": "src/manifests/order.ts"
+    },
+    {
+      "entry": "./html",
+      "namespace": [
+        "text",
+        "html"
+      ],
+      "manifest": "src/manifests/html.ts"
+    },
+    {
+      "entry": "./references",
+      "namespace": [
+        "text",
+        "references"
+      ],
+      "manifest": "src/manifests/references.ts"
+    },
+    {
+      "entry": "./plain-text",
+      "namespace": [
+        "text",
+        "plainText"
+      ],
+      "manifest": "src/manifests/plain-text.ts"
+    },
+    {
+      "entry": "./english",
+      "namespace": [
+        "text",
+        "english"
+      ],
+      "manifest": "src/manifests/english.ts",
+      "overlay": {
+        "functions": {
+          "countOf": {
+            "exempt": "The root entry exports the same function, and the procedure text.countOf covers it."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./passage",
+      "namespace": [
+        "text",
+        "passage"
+      ],
+      "manifest": "src/manifests/passage.ts"
+    },
+    {
+      "entry": "./search",
+      "namespace": [
+        "text",
+        "search"
+      ],
+      "manifest": "src/manifests/search.ts",
+      "overlay": {
+        "functions": {
+          "searchKey": {
+            "exempt": "The root entry exports the same function, and the procedure text.searchKey covers it."
+          },
+          "wordSearch": {
+            "exempt": "The root entry exports the same function, and the procedure text.wordSearch covers it."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./typo",
+      "namespace": [
+        "text",
+        "typo"
+      ],
+      "manifest": "src/manifests/typo.ts"
+    },
+    {
+      "entry": "./english-search",
+      "namespace": [
+        "text",
+        "englishSearch"
+      ],
+      "manifest": "src/manifests/english-search.ts"
+    },
+    {
+      "entry": "./bm25",
+      "namespace": [
+        "text",
+        "bm25"
+      ],
+      "manifest": "src/manifests/bm25.ts"
+    },
+    {
+      "entry": "./vector",
+      "namespace": [
+        "text",
+        "vector"
+      ],
+      "manifest": "src/manifests/vector.ts",
+      "overlay": {
+        "functions": {
+          "fuseRanks": {
+            "exempt": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+          },
+          "unitVector": {
+            "exempt": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+          },
+          "vectorIndex": {
+            "exempt": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+          },
+          "vectorIndexBytes": {
+            "exempt": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+          },
+          "vectorIndexOf": {
+            "exempt": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+          },
+          "vectorRank": {
+            "exempt": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./shell",
+      "namespace": [
+        "text",
+        "shell"
+      ],
+      "manifest": "src/manifests/shell.ts"
+    },
+    {
+      "entry": "./space",
+      "namespace": [
+        "text",
+        "space"
+      ],
+      "manifest": "src/manifests/space.ts"
+    },
+    {
+      "entry": "./class-names",
+      "namespace": [
+        "text",
+        "classNames"
+      ],
+      "manifest": "src/manifests/class-names.ts"
+    },
+    {
+      "entry": "./links",
+      "namespace": [
+        "text",
+        "links"
+      ],
+      "manifest": "src/manifests/links.ts"
+    },
+    {
+      "entry": "./lines",
+      "namespace": [
+        "text",
+        "lines"
+      ],
+      "manifest": "src/manifests/lines.ts"
+    },
+    {
+      "entry": "./chain",
+      "namespace": [
+        "text",
+        "chain"
+      ],
+      "manifest": "src/manifests/chain.ts"
+    },
+    {
+      "entry": "./print",
+      "namespace": [
+        "text",
+        "print"
+      ],
+      "manifest": "src/manifests/print.ts"
+    }
+  ]
 }

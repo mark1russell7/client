@@ -73,6 +73,9 @@ export const FIRST = "2026-12-01T00:00:00.000Z";
 /** This function gives a stored page of version 1. */
 export const pageOf = (id: string, workspace: string, value: PageValue): StoredPage => ({ format: "page/1", id, version: 1, updated: FIRST, workspace, type: "page", value });
 
+/** This function gives the document of version 1 of a stored page. */
+export const firstVersion = (page: StoredPage): PageVersion => ({ id: versionId(page.id, 1), page: page.id, version: 1, changes: diffValues(emptyValue(), page.value), at: page.updated, by: "ana" });
+
 /** A store in memory. It keeps each write that it gets in `writes`. */
 export interface MemoryStore extends PageStore {
   readonly pages: Map<string, StoredPage>;
@@ -85,7 +88,7 @@ export interface MemoryStore extends PageStore {
 export function memoryStore(...pages: readonly StoredPage[]): MemoryStore {
   const store: MemoryStore = {
     pages: new Map(pages.map((page) => [page.id, page])),
-    versionDocs: new Map(pages.map((page) => [versionId(page.id, 1), { id: versionId(page.id, 1), page: page.id, version: 1, changes: diffValues(emptyValue(), page.value), at: page.updated, by: "ana" }])),
+    versionDocs: new Map(pages.map((page) => [versionId(page.id, 1), firstVersion(page)])),
     proposalDocs: new Map(),
     writes: [],
     page: (id) => store.pages.get(id),

@@ -17,12 +17,17 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { mountApp } from "./lib/prerender-handoff";
-import { currentRoute, legacyHashUrl, routePath } from "./lib/router";
+import { followHash } from "@mark1russell7/site-pages/chrome";
+import { currentRoute, legacyHashUrl, redirect, routePath } from "./lib/router";
 
 // An old link of the site has its route in the hash (`#/catalog/git.status`). It moves to the
-// path form before the first render, so the app and the saved HTML agree on the route.
-const legacy = legacyHashUrl(window.location.hash);
-if (legacy !== null) window.history.replaceState(window.history.state, "", legacy);
+// path form before the first render, so the app and the saved HTML agree on the route. A later
+// old link in the same tab changes only the hash. It moves to the path form too, and the app
+// renders its route. The raw hash keeps the encoded query of the old link.
+followHash(() => {
+  const legacy = legacyHashUrl(window.location.hash);
+  if (legacy !== null) redirect(legacy);
+});
 
 const root = document.getElementById("root");
 if (root) {

@@ -84,7 +84,7 @@ import {
   startApiSpan,
   type CallerTrace,
 } from "../tracing/otel.js";
-import { recordClientCall } from "../tracing/call-metrics.js";
+import { recordClientCall, recordClientRetry } from "../tracing/call-metrics.js";
 import type { Capability, ClearanceOrder, NestedCallOptions } from "../procedures/types.js";
 import { PROCEDURE_REGISTRY } from "../procedures/registry.js";
 import { validateSchema } from "../procedures/schema.js";
@@ -950,7 +950,10 @@ export class Client<TContext = {}> {
       const active = callParent(caller, otelContext.active());
       const name = methodName(method);
       const attributes = rpcAttributes(name, self.transport.serverAddress);
-      if (resends > 0) attributes[SPAN_ATTRIBUTES.resendCount] = resends;
+      if (resends > 0) {
+        attributes[SPAN_ATTRIBUTES.resendCount] = resends;
+        recordClientRetry(name, self.transport.serverAddress, active);
+      }
       const span = startApiSpan(name, SpanKind.CLIENT, active, attributes);
       // The context of the try: with a span, the span is active in it
       let tried = active;

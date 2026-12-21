@@ -163,6 +163,22 @@ Each call of the store has a time budget: the field `storeBudgetMs` of `pages`, 
 - The function `workspaces` of `pages` has the same time budget. Its error has the operation `workspaces`.
 - The field `storeClock` sets the timer of the budget. A test gives a fake clock of `@mark1russell7/algebra/clock`.
 
+### A store on a datastore
+
+The entry `@procedures/pages/datastore` gives a `PageStore` on a datastore of `@procedures/datastore`. The pages live in the database of the datastore, with no second store.
+
+- `withPageTable(catalog)` adds the table `page-documents` to the catalog of the host. Each page, version document and proposal document is one row.
+- `datastorePageStore(datastore)` gives the store. It reads the table and its columns by their ids, so a rename in the catalog changes nothing.
+- `addPage(datastore, page, version)` writes a new page and its first version. The page procedures make no page.
+- A commit is one write of the datastore. Each row of the write has the row version that the commit read. Thus a different write between the read and the write makes the commit give false.
+- The datastore must do the capabilities `commit` and `version` in the store. The memory, SQLite and MongoDB adapters do.
+
+```ts
+const full = withPageTable(catalog);
+const datastore = openDatastore({ catalog: full, adapter: sqliteAdapter({ catalog: full, path }) });
+createRegistry(createPagesModule({ catalog: records, pages: { store: datastorePageStore(datastore), workspaces, sources } }));
+```
+
 ### The output of an action
 
 An action can put the output of a call into a state field. `pages.draw` checks the output against the JSON Schema of that field. An output that does not fit gives the failure `BAD_OUTPUT`, and the state stays the same.
@@ -201,5 +217,6 @@ The server half of a draw reads data as the caller. Each read has a bound:
 ## The gates
 
 - **Speed:** `bench/page-gate.ts` reads the time of `pages.read` and `pages.draw` on a seeded page of 5 and of 50 blocks. A call grows less than 10 times, and its median at 50 blocks is 5 ms or less. The runs are in CI only.
+- **Contract:** `test/page-store-contract.ts` is the contract of a `PageStore`. The memory store of the tests and the store on a datastore, with the memory and the SQLite adapters, pass it. `src/datastore/datastore.property.test.ts` compares the store on a datastore with the memory store for each list of commits.
 - **Faults:** `src/store-faults.test.ts` applies the fault plans of `rigor-chaos` to the store: a delay, a stall, a cut and a reset.
 - **Mutation:** the entry `pages` of `mutation.json` is a selection of the mutation lane.

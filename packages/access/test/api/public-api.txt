@@ -6,6 +6,8 @@
 
 ## . (dist/index.d.ts): names
 
+ACCESS_ATTRIBUTES: dist/people-telemetry.d.ts#ACCESS_ATTRIBUTES
+ACCESS_SCOPE: dist/people-telemetry.d.ts#ACCESS_SCOPE
 Access: dist/access.d.ts#Access
 AccessAdmitOptions: dist/admit.d.ts#AccessAdmitOptions
 AccessContext: dist/access.d.ts#AccessContext
@@ -15,14 +17,33 @@ AccessLists: dist/access.d.ts#AccessLists
 AccessPolicy: dist/access.d.ts#AccessPolicy
 AccessSubject: dist/access.d.ts#AccessSubject
 AccessWriteGuardOptions: dist/admit.d.ts#AccessWriteGuardOptions
+CHANGE_COUNT: dist/people-telemetry.d.ts#CHANGE_COUNT
+CHANGE_DURATION: dist/people-telemetry.d.ts#CHANGE_DURATION
+CHANGE_SPAN: dist/people-telemetry.d.ts#CHANGE_SPAN
+ChangeErrorCode: dist/people-telemetry.d.ts#ChangeErrorCode
+ChangeOutcome: dist/people-telemetry.d.ts#ChangeOutcome
 DEFAULT_RIGHTS: dist/access.d.ts#DEFAULT_RIGHTS
+PEOPLE_MODULE_NAME: dist/module.d.ts#PEOPLE_MODULE_NAME
+PeopleCaller: dist/people.d.ts#PeopleCaller
+PeopleChangeError: dist/people-telemetry.d.ts#PeopleChangeError
+PeopleChangeOutput: dist/people.d.ts#PeopleChangeOutput
+PeopleCheckOutput: dist/people.d.ts#PeopleCheckOutput
+PeopleCommit: dist/people.d.ts#PeopleCommit
+PeopleCommitResult: dist/people.d.ts#PeopleCommitResult
+PeopleProceduresOptions: dist/people.d.ts#PeopleProceduresOptions
+PeopleSnapshot: dist/people.d.ts#PeopleSnapshot
+PeopleStore: dist/people.d.ts#PeopleStore
 Right: dist/access.d.ts#Right
 RightsModel: dist/access.d.ts#RightsModel
 SubjectOfOptions: dist/admit.d.ts#SubjectOfOptions
 accessAdmitItem: dist/admit.d.ts#accessAdmitItem
 accessWriteGuard: dist/admit.d.ts#accessWriteGuard
 asAccessList: dist/access.d.ts#asAccessList
+createPeopleModule: dist/module.d.ts#createPeopleModule
+observeChange: dist/people-telemetry.d.ts#observeChange
+peopleProcedures: dist/people.d.ts#peopleProcedures
 subjectOf: dist/admit.d.ts#subjectOf
+traceparentOf: dist/people-telemetry.d.ts#traceparentOf
 
 ## ./workspaces (dist/workspaces/index.d.ts): names
 
@@ -30,6 +51,12 @@ ACCESS: dist/workspaces/model.d.ts#ACCESS
 ALL: dist/workspaces/checks.d.ts#ALL
 type AccessDecision: dist/workspaces/checks.d.ts#AccessDecision
 type Budget: dist/workspaces/model.d.ts#Budget
+CHANGE_EVENT_PREFIX: dist/workspaces/changes.d.ts#CHANGE_EVENT_PREFIX
+CHANGE_KINDS: dist/workspaces/changes.d.ts#CHANGE_KINDS
+type ChangeBefore: dist/workspaces/changes.d.ts#ChangeBefore
+type ChangeDecision: dist/workspaces/changes.d.ts#ChangeDecision
+type ChangeKind: dist/workspaces/changes.d.ts#ChangeKind
+type ChangeRequest: dist/workspaces/changes.d.ts#ChangeRequest
 type FlowCheck: dist/workspaces/checks.d.ts#FlowCheck
 type FlowRow: dist/workspaces/checks.d.ts#FlowRow
 type Grant: dist/workspaces/model.d.ts#Grant
@@ -49,10 +76,29 @@ MEMBER_ROLES: dist/workspaces/model.d.ts#MEMBER_ROLES
 type Member: dist/workspaces/model.d.ts#Member
 type MemberRole: dist/workspaces/model.d.ts#MemberRole
 PRIVATE_ITEM: dist/workspaces/checks.d.ts#PRIVATE_ITEM
+type PeopleChange: dist/workspaces/changes.d.ts#PeopleChange
+type PeopleEvent: dist/workspaces/changes.d.ts#PeopleEvent
+type PeopleView: dist/workspaces/changes.d.ts#PeopleView
+type PeopleWorkspaceView: dist/workspaces/changes.d.ts#PeopleWorkspaceView
 type Person: dist/workspaces/model.d.ts#Person
 type PickResult: dist/workspaces/checks.d.ts#PickResult
+RECORD_KINDS: dist/workspaces/records.d.ts#RECORD_KINDS
+RECORD_POLICY: dist/workspaces/records.d.ts#RECORD_POLICY
+RECORD_PREFIX: dist/workspaces/records.d.ts#RECORD_PREFIX
+REFUSAL_CODES: dist/workspaces/changes.d.ts#REFUSAL_CODES
 ROLE_RIGHTS: dist/workspaces/policy.d.ts#ROLE_RIGHTS
+type RecordGrant: dist/workspaces/records.d.ts#RecordGrant
+type RecordGrantApproval: dist/workspaces/records.d.ts#RecordGrantApproval
+type RecordGrantModel: dist/workspaces/records.d.ts#RecordGrantModel
+type RecordGrantState: dist/workspaces/records.d.ts#RecordGrantState
+type RecordKind: dist/workspaces/records.d.ts#RecordKind
+type RecordRef: dist/workspaces/records.d.ts#RecordRef
+type RefusalCode: dist/workspaces/changes.d.ts#RefusalCode
+type RightExplanation: dist/workspaces/changes.d.ts#RightExplanation
 type RulePattern: dist/workspaces/model.d.ts#RulePattern
+STEP_UP_MAX_AGE_MS: dist/workspaces/changes.d.ts#STEP_UP_MAX_AGE_MS
+STEP_UP_MAX_SKEW_MS: dist/workspaces/changes.d.ts#STEP_UP_MAX_SKEW_MS
+type StepUp: dist/workspaces/changes.d.ts#StepUp
 type Subject: dist/workspaces/labels.d.ts#Subject
 WORKSPACE_POLICY: dist/workspaces/policy.d.ts#WORKSPACE_POLICY
 WORKSPACE_PREFIX: dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
@@ -61,6 +107,7 @@ type Workspace: dist/workspaces/model.d.ts#Workspace
 type WorkspaceModel: dist/workspaces/model.d.ts#WorkspaceModel
 type WorkspaceSubject: dist/workspaces/policy.d.ts#WorkspaceSubject
 type WriteChoice: dist/workspaces/checks.d.ts#WriteChoice
+applyChange: dist/workspaces/changes.d.ts#applyChange
 canAccess: dist/workspaces/checks.d.ts#canAccess
 canFlow: dist/workspaces/checks.d.ts#canFlow
 canIn: dist/workspaces/policy.d.ts#canIn
@@ -68,9 +115,16 @@ canRead: dist/workspaces/checks.d.ts#canRead
 canReadDoc: dist/workspaces/checks.d.ts#canReadDoc
 canWrite: dist/workspaces/checks.d.ts#canWrite
 canWriteDoc: dist/workspaces/checks.d.ts#canWriteDoc
+changeBefore: dist/workspaces/changes.d.ts#changeBefore
+changeEvent: dist/workspaces/changes.d.ts#changeEvent
+changeRight: dist/workspaces/changes.d.ts#changeRight
+changeWorkspace: dist/workspaces/changes.d.ts#changeWorkspace
+checkChange: dist/workspaces/changes.d.ts#checkChange
 countLabels: dist/workspaces/labels.d.ts#countLabels
+explainRight: dist/workspaces/changes.d.ts#explainRight
 flowPaths: dist/workspaces/checks.d.ts#flowPaths
 flowTable: dist/workspaces/checks.d.ts#flowTable
+homeOfScope: dist/workspaces/records.d.ts#homeOfScope
 isJoin: dist/workspaces/joins.d.ts#isJoin
 joinNotes: dist/workspaces/joins.d.ts#joinNotes
 joinProblems: dist/workspaces/joins.d.ts#joinProblems
@@ -82,12 +136,19 @@ linkView: dist/workspaces/checks.d.ts#linkView
 memberships: dist/workspaces/checks.d.ts#memberships
 mixedLabels: dist/workspaces/checks.d.ts#mixedLabels
 modelProblems: dist/workspaces/model.d.ts#modelProblems
+peopleView: dist/workspaces/changes.d.ts#peopleView
 personOf: dist/workspaces/model.d.ts#personOf
 personSubject: dist/workspaces/policy.d.ts#personSubject
 pickWorkspace: dist/workspaces/checks.d.ts#pickWorkspace
 reach: dist/workspaces/checks.d.ts#reach
 readable: dist/workspaces/checks.d.ts#readable
 readersOf: dist/workspaces/checks.d.ts#readersOf
+recordAccess: dist/workspaces/records.d.ts#recordAccess
+recordGrantState: dist/workspaces/records.d.ts#recordGrantState
+recordGrantWaitsFor: dist/workspaces/records.d.ts#recordGrantWaitsFor
+recordGrantsOf: dist/workspaces/records.d.ts#recordGrantsOf
+recordLists: dist/workspaces/records.d.ts#recordLists
+recordScope: dist/workspaces/records.d.ts#recordScope
 ruleMatches: dist/workspaces/labels.d.ts#ruleMatches
 selectionOf: dist/workspaces/checks.d.ts#selectionOf
 valueMatches: dist/workspaces/labels.d.ts#valueMatches
@@ -206,6 +267,267 @@ export declare function accessWriteGuard(options: AccessWriteGuardOptions): Coll
 
 ### dist/admit.d.ts#subjectOf
 export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
+
+### dist/module.d.ts#PEOPLE_MODULE_NAME
+export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";
+
+### dist/module.d.ts#createPeopleModule
+export declare function createPeopleModule(options: PeopleProceduresOptions): ProcedureModule;
+
+### dist/people-telemetry.d.ts#ACCESS_ATTRIBUTES
+export declare const ACCESS_ATTRIBUTES: {
+    readonly kind: "procedures.access.change.kind";
+    readonly outcome: "procedures.access.change.outcome";
+    readonly errorType: "error.type";
+};
+
+### dist/people-telemetry.d.ts#ACCESS_SCOPE
+export declare const ACCESS_SCOPE = "@procedures/access";
+
+### dist/people-telemetry.d.ts#CHANGE_COUNT
+export declare const CHANGE_COUNT = "procedures.access.changes";
+
+### dist/people-telemetry.d.ts#CHANGE_DURATION
+export declare const CHANGE_DURATION = "procedures.access.change.duration";
+
+### dist/people-telemetry.d.ts#CHANGE_SPAN
+export declare const CHANGE_SPAN = "access.people.change";
+
+### dist/people-telemetry.d.ts#ChangeErrorCode
+export type ChangeErrorCode = RefusalCode | "stale";
+
+### dist/people-telemetry.d.ts#ChangeOutcome
+export type ChangeOutcome = "applied" | "unchanged";
+
+### dist/people-telemetry.d.ts#PeopleChangeError
+export declare class PeopleChangeError extends ServerError {
+    readonly refusal: ChangeErrorCode;
+    readonly problems: readonly string[];
+    constructor(refusal: ChangeErrorCode, why: string, problems?: readonly string[]);
+}
+
+### dist/people-telemetry.d.ts#observeChange
+export declare function observeChange<T extends {
+    readonly outcome: ChangeOutcome;
+}>(kind: ChangeKind, run: (span: Span) => Promise<T>): Promise<T>;
+
+### dist/people-telemetry.d.ts#traceparentOf
+export declare function traceparentOf(span: Span): string | undefined;
+
+### dist/people.d.ts#PeopleCaller
+export interface PeopleCaller {
+    readonly person?: string | undefined;
+    readonly stepUp?: StepUp | undefined;
+}
+
+### dist/people.d.ts#PeopleChangeOutput
+export interface PeopleChangeOutput {
+    readonly changed: boolean;
+    readonly version: string;
+    readonly event: PeopleEvent | null;
+}
+
+### dist/people.d.ts#PeopleCheckOutput
+export type PeopleCheckOutput = {
+    readonly ok: true;
+    readonly changed: boolean;
+    readonly workspace: string;
+    readonly right: string;
+} | {
+    readonly ok: false;
+    readonly code: string;
+    readonly why: string;
+    readonly workspace: string;
+    readonly problems: readonly string[];
+};
+
+### dist/people.d.ts#PeopleCommit
+export interface PeopleCommit {
+    readonly expected: string;
+    readonly model: WorkspaceModel;
+    readonly event: PeopleEvent;
+}
+
+### dist/people.d.ts#PeopleCommitResult
+export type PeopleCommitResult = {
+    readonly ok: true;
+    readonly version: string;
+} | {
+    readonly ok: false;
+    readonly reason: "stale";
+};
+
+### dist/people.d.ts#PeopleProceduresOptions
+export interface PeopleProceduresOptions {
+    readonly store: PeopleStore;
+    readonly callerOf: (context: ProcedureContext) => PeopleCaller | Promise<PeopleCaller>;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/people.d.ts#PeopleSnapshot
+export interface PeopleSnapshot {
+    readonly model: WorkspaceModel;
+    readonly version: string;
+}
+
+### dist/people.d.ts#PeopleStore
+export interface PeopleStore {
+    read(): PeopleSnapshot | Promise<PeopleSnapshot>;
+    commit(write: PeopleCommit): PeopleCommitResult | Promise<PeopleCommitResult>;
+}
+
+### dist/people.d.ts#peopleProcedures
+export declare function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure[];
+
+### dist/workspaces/changes.d.ts#CHANGE_EVENT_PREFIX
+export declare const CHANGE_EVENT_PREFIX = "access.";
+
+### dist/workspaces/changes.d.ts#CHANGE_KINDS
+export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke"];
+
+### dist/workspaces/changes.d.ts#ChangeBefore
+export type ChangeBefore = Member | Grant | null;
+
+### dist/workspaces/changes.d.ts#ChangeDecision
+export type ChangeDecision = {
+    readonly ok: true;
+    readonly changed: boolean;
+    readonly model: WorkspaceModel;
+    readonly workspace: string;
+    readonly right: Right;
+    readonly before: ChangeBefore;
+} | {
+    readonly ok: false;
+    readonly code: RefusalCode;
+    readonly why: string;
+    readonly workspace: string;
+    readonly problems?: readonly string[] | undefined;
+};
+
+### dist/workspaces/changes.d.ts#ChangeKind
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+### dist/workspaces/changes.d.ts#ChangeRequest
+export interface ChangeRequest {
+    readonly actor: string | undefined;
+    readonly change: PeopleChange;
+    readonly stepUp?: StepUp | undefined;
+    readonly now: number;
+}
+
+### dist/workspaces/changes.d.ts#PeopleChange
+export type PeopleChange =
+{
+    readonly kind: "member.set";
+    readonly workspace: string;
+    readonly person: string;
+    readonly role: MemberRole;
+}
+ | {
+    readonly kind: "member.remove";
+    readonly workspace: string;
+    readonly person: string;
+}
+ | {
+    readonly kind: "grant.set";
+    readonly from: string;
+    readonly to: string;
+    readonly access: readonly GrantAccess[];
+    readonly why?: string | undefined;
+}
+ | {
+    readonly kind: "grant.revoke";
+    readonly from: string;
+    readonly to: string;
+};
+
+### dist/workspaces/changes.d.ts#PeopleEvent
+export interface PeopleEvent {
+    readonly type: `access.${ChangeKind}`;
+    readonly workspace: string;
+    readonly time: string;
+    readonly actor: string;
+    readonly change: PeopleChange;
+    readonly before: ChangeBefore;
+    readonly traceparent?: string | undefined;
+}
+
+### dist/workspaces/changes.d.ts#PeopleView
+export interface PeopleView {
+    readonly people: readonly {
+        readonly id: string;
+        readonly title: string;
+    }[];
+    readonly workspaces: readonly PeopleWorkspaceView[];
+}
+
+### dist/workspaces/changes.d.ts#PeopleWorkspaceView
+export interface PeopleWorkspaceView {
+    readonly id: string;
+    readonly title: string;
+    readonly members: readonly Member[];
+    readonly grantsIn: readonly Grant[];
+    readonly grantsOut: readonly Grant[];
+    readonly canAdmin: boolean;
+    readonly canShare: boolean;
+}
+
+### dist/workspaces/changes.d.ts#REFUSAL_CODES
+export declare const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up"];
+
+### dist/workspaces/changes.d.ts#RefusalCode
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+
+### dist/workspaces/changes.d.ts#RightExplanation
+export interface RightExplanation {
+    readonly person: string;
+    readonly right: Right;
+    readonly workspace: string;
+    readonly ok: boolean;
+    readonly role?: MemberRole | undefined;
+    readonly roleRights: readonly Right[];
+    readonly rights: readonly Right[];
+    readonly why: string;
+}
+
+### dist/workspaces/changes.d.ts#STEP_UP_MAX_AGE_MS
+export declare const STEP_UP_MAX_AGE_MS: number;
+
+### dist/workspaces/changes.d.ts#STEP_UP_MAX_SKEW_MS
+export declare const STEP_UP_MAX_SKEW_MS: number;
+
+### dist/workspaces/changes.d.ts#StepUp
+export interface StepUp {
+    readonly person: string;
+    readonly method: "passkey";
+    readonly at: number;
+}
+
+### dist/workspaces/changes.d.ts#applyChange
+export declare function applyChange(model: WorkspaceModel, change: PeopleChange): WorkspaceModel;
+
+### dist/workspaces/changes.d.ts#changeBefore
+export declare function changeBefore(model: WorkspaceModel, change: PeopleChange): ChangeBefore;
+
+### dist/workspaces/changes.d.ts#changeEvent
+export declare function changeEvent(request: ChangeRequest & {
+    readonly actor: string;
+}, before: ChangeBefore, traceparent?: string): PeopleEvent;
+
+### dist/workspaces/changes.d.ts#changeRight
+export declare function changeRight(change: PeopleChange): Right;
+
+### dist/workspaces/changes.d.ts#changeWorkspace
+export declare function changeWorkspace(change: PeopleChange): string;
+
+### dist/workspaces/changes.d.ts#checkChange
+export declare function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision;
+
+### dist/workspaces/changes.d.ts#explainRight
+export declare function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string): RightExplanation;
+
+### dist/workspaces/changes.d.ts#peopleView
+export declare function peopleView(model: WorkspaceModel, viewer: string | undefined): PeopleView;
 
 ### dist/workspaces/checks.d.ts#ALL
 export declare const ALL = "all";
@@ -523,3 +845,68 @@ export declare function workspaceScope(id: string): string;
 
 ### dist/workspaces/policy.d.ts#workspaceSubject
 export declare function workspaceSubject(id: string): WorkspaceSubject;
+
+### dist/workspaces/records.d.ts#RECORD_KINDS
+export declare const RECORD_KINDS: readonly ["table", "workflow", "unit", "file"];
+
+### dist/workspaces/records.d.ts#RECORD_POLICY
+export declare const RECORD_POLICY: AccessPolicy;
+
+### dist/workspaces/records.d.ts#RECORD_PREFIX
+export declare const RECORD_PREFIX = "record:";
+
+### dist/workspaces/records.d.ts#RecordGrant
+export interface RecordGrant {
+    readonly record: RecordRef;
+    readonly home: string;
+    readonly grantee: string;
+    readonly access: readonly string[];
+    readonly why?: string | undefined;
+    readonly by: string;
+    readonly at: string;
+    readonly approvals?: readonly RecordGrantApproval[] | undefined;
+}
+
+### dist/workspaces/records.d.ts#RecordGrantApproval
+export interface RecordGrantApproval {
+    readonly person: string;
+    readonly at: string;
+}
+
+### dist/workspaces/records.d.ts#RecordGrantModel
+export interface RecordGrantModel extends WorkspaceModel {
+    readonly recordGrants?: readonly RecordGrant[] | undefined;
+}
+
+### dist/workspaces/records.d.ts#RecordGrantState
+export type RecordGrantState = "active" | "waiting";
+
+### dist/workspaces/records.d.ts#RecordKind
+export type RecordKind = (typeof RECORD_KINDS)[number];
+
+### dist/workspaces/records.d.ts#RecordRef
+export interface RecordRef {
+    readonly kind: RecordKind;
+    readonly id: string;
+}
+
+### dist/workspaces/records.d.ts#homeOfScope
+export declare function homeOfScope(scope: string): string | undefined;
+
+### dist/workspaces/records.d.ts#recordAccess
+export declare const recordAccess: Access;
+
+### dist/workspaces/records.d.ts#recordGrantState
+export declare function recordGrantState(model: WorkspaceModel, grant: RecordGrant): RecordGrantState;
+
+### dist/workspaces/records.d.ts#recordGrantWaitsFor
+export declare function recordGrantWaitsFor(model: WorkspaceModel, grant: RecordGrant): string[];
+
+### dist/workspaces/records.d.ts#recordGrantsOf
+export declare function recordGrantsOf(model: RecordGrantModel): readonly RecordGrant[];
+
+### dist/workspaces/records.d.ts#recordLists
+export declare function recordLists(model: RecordGrantModel): AccessLists;
+
+### dist/workspaces/records.d.ts#recordScope
+export declare function recordScope(home: string, record: RecordRef): string;

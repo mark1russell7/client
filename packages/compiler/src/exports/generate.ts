@@ -16,7 +16,8 @@ import ts from "typescript-api";
 import type * as TS from "typescript-api";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
-import { BIGINT_PATTERN, TYPED_ARRAYS } from "./codecs.js";
+import { BIGINT_PATTERN, TYPED_ARRAYS, nonFiniteNumberSchema } from "./codecs.js";
+import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import {
   CODEC_KEYWORD,
@@ -49,6 +50,11 @@ export interface ExportsOverlay {
    * `{ "Random": "random" }`. It is necessary only when more than one pure function gives the type.
    */
   readonly constructors?: Readonly<Record<string, string>>;
+  /**
+   * True: each number of the manifest has the codec `non-finite`. Then an input and an output hold
+   * `Infinity`, `-Infinity` and `NaN` as the strings of their names. Absent: a number is finite.
+   */
+  readonly nonFinite?: boolean;
 }
 
 /** The overlay of one function. */
@@ -140,7 +146,8 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["Set", "set"],
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
-  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open
+  ["Date", "date"],
+  // Bytes (a Uint8Array) are a typed array too: a list of integers from 0 to 255
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
 
@@ -242,14 +249,17 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     procedures.push({ ...result, ...(effects ? { effects } : {}), ...(fsRoot !== undefined ? { fsRoot } : {}) });
   }
 
+  // Equal definitions merge into one, and the references of the procedures follow
+  const merged = mergeEqualDefinitions(new Map(reachedDefinitions(defs, procedures)));
+  const resolve = (name: string): string => merged.merged.get(name) ?? name;
   return {
     format: EXPORTS_MANIFEST_FORMAT,
     package: options.package,
     ...(options.version !== undefined ? { version: options.version } : {}),
     entry: options.entry ?? ".",
     namespace: [...options.namespace],
-    $defs: Object.fromEntries(reachedDefinitions(defs, procedures).sort(([a], [b]) => compare(a, b))),
-    procedures,
+    $defs: Object.fromEntries([...merged.defs].sort(([a], [b]) => compare(a, b))),
+    procedures: merged.merged.size === 0 ? procedures : (rewritten(procedures, resolve) as ExportProcedure[]),
     exempt,
     others: { classes, values, types },
   };
@@ -361,7 +371,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // A record handle, also a member of a union, takes its record from the scope of the caller.
         // In an input, the JSON form of the record has a sub-program for each function
         const record = recordInputSchema(parameterType);
-        schema = record ?? schemaOf(parameterType, false);
+        // An iterable takes a list, or a handle of an iterable class of the package
+        schema = record ?? iterableInputSchema(parameterType, schemaOf(parameterType, false));
         // The note of the members that the procedure does not take stays after the text of the parameter
         narrowed = record?.["description"] !== undefined;
       } catch (error) {
@@ -374,7 +385,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // Else an interface takes a handle of each class of the package that it accepts
         const accepted = error.isFunction || handle !== undefined || constructed !== undefined ? undefined : interfaceHandleSchema(parameterType);
         const handleOrAccepted = handle ?? accepted;
-        // Else a union takes its members that are JSON, for example the string of `string | Uint8Array`
+        // Else a union takes its members that are JSON, for example the number of `number | Date`
         const made = (constructed !== undefined && !("problem" in constructed)) || (constructed === undefined && handleOrAccepted !== undefined);
         const members = made ? undefined : jsonMembersSchema(parameterType);
         if (constructed !== undefined && !("problem" in constructed)) schema = constructed;
@@ -694,13 +705,18 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    */
   function recordInputSchema(type: TS.Type): ExportsJsonSchema | undefined {
     const kinds = new Set<string>();
+    const records = new Map<TS.Symbol, TS.Type>();
     const values: TS.Type[] = [];
     const dropped: string[] = [];
     let hasNull = false;
     for (const member of type.isUnion() ? type.types : [type]) {
       const kind = recordKindOf(member);
-      if (kind !== undefined) kinds.add(kind);
-      else if (member.flags & ts.TypeFlags.Null) hasNull = true;
+      if (kind !== undefined) {
+        kinds.add(kind);
+        const made = definedMember(member);
+        const record = made === undefined ? undefined : recordSymbolOf(made);
+        if (made !== undefined && record !== undefined && !records.has(record)) records.set(record, made);
+      } else if (member.flags & ts.TypeFlags.Null) hasNull = true;
       else if (!(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) {
         try {
           schemaOf(member, false);
@@ -715,10 +731,85 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (kinds.size === 0) return undefined;
     const handle = handleSchema([...kinds].sort(compare));
     const others = values.length === 0 ? [] : anyOfMembers(membersSchema(values, false));
-    const schema = others.length === 0 && !hasNull ? handle : { anyOf: [handle, ...others, ...(hasNull ? [{ type: "null" }] : [])] };
+    const inline = inlineRecordSchema(records, others);
+    const schema = others.length === 0 && inline === undefined && !hasNull ? handle : { anyOf: [handle, ...(inline === undefined ? [] : [inline]), ...others, ...(hasNull ? [{ type: "null" }] : [])] };
     if (dropped.length === 0) return schema;
     const note = `The procedure does not take the members of the type that are not JSON: ${[...new Set(dropped)].sort(compare).join(", ")}.`;
     return { ...schema, description: typeof schema["description"] === "string" ? `${schema["description"]} ${note}` : note };
+  }
+
+  /**
+   * The schema of a parameter with an `Iterable` type. A list is an iterable, and so is an object of
+   * an iterable class. Thus the schema is `anyOf` with the handle of each iterable class of the
+   * package first, then the list. The loader takes the object from the scope only for a value with
+   * the form of a handle. The result is the list schema for another type, or for a package with no
+   * iterable class.
+   */
+  function iterableInputSchema(type: TS.Type, list: ExportsJsonSchema): ExportsJsonSchema {
+    const made = definedMember(type);
+    const symbol = made?.getSymbol();
+    if (made === undefined || symbol?.name !== "Iterable" || !isGlobal(symbol)) return list;
+    const kinds = iterableKinds(made);
+    if (kinds.length === 0) return list;
+    return { anyOf: [handleSchema(kinds), ...anyOfMembers(list)] };
+  }
+
+  /**
+   * The kinds of the classes of the package that an `Iterable` type takes. A class is iterable when
+   * it has the method `[Symbol.iterator]`. When the type of the items holds a type parameter, the
+   * type takes each iterable class. Else the instance type must be assignable to the iterable type.
+   */
+  function iterableKinds(iterable: TS.Type): string[] {
+    const [items] = (iterable as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference ? checker.getTypeArguments(iterable as TS.TypeReference) : [];
+    const method = checker.getPropertiesOfType(iterable).find((property) => property.escapedName.toString().startsWith("__@iterator"));
+    if (method === undefined) return [];
+    const generic = items === undefined || hasTypeParameter(items, new Set());
+    const kinds = new Set<string>();
+    for (const [instance, kind] of handleClasses) {
+      const iterates = checker.getPropertiesOfType(instance).some((property) => property.escapedName === method.escapedName);
+      if (iterates && (generic || checker.isTypeAssignableTo(instance, iterable))) kinds.add(kind);
+    }
+    return [...kinds].sort(compare);
+  }
+
+  /** True when a type holds a type parameter: itself, a member, or a type argument. */
+  function hasTypeParameter(type: TS.Type, seen: Set<TS.Type>): boolean {
+    if (seen.has(type)) return false;
+    seen.add(type);
+    if (type.flags & ts.TypeFlags.TypeParameter) return true;
+    if (type.isUnionOrIntersection()) return type.types.some((member) => hasTypeParameter(member, seen));
+    if (!(type.flags & ts.TypeFlags.Object) || !((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return false;
+    return checker.getTypeArguments(type as TS.TypeReference).some((argument) => hasTypeParameter(argument, seen));
+  }
+
+  /**
+   * The inline form of a record handle: the JSON object of the record, with a sub-program for each
+   * function field. It is the second form of an input, next to the handle. The result is undefined
+   * when the form is not one clear member:
+   *
+   * - The input names more than one record: the loader cannot tell their inline forms apart.
+   * - Another member of the input reaches a sub-program: the loader cannot know which one to open.
+   * - The record is not JSON in an input, for example it holds a class instance.
+   * - The inline form has no sub-program and no `Iterable`: then the record is not a handle for
+   *   a reason that an input can give.
+   */
+  function inlineRecordSchema(records: ReadonlyMap<TS.Symbol, TS.Type>, others: readonly ExportsJsonSchema[]): ExportsJsonSchema | undefined {
+    if (records.size !== 1 || others.some((other) => programPath(other) !== undefined)) return undefined;
+    const [record] = [...records.values()];
+    const savedDefs = new Map(defs);
+    const savedNames = new Map(defNames);
+    try {
+      const schema = schemaOf(record!, false);
+      if (programPath(schema) !== undefined || iterablePath(schema) !== undefined) return schema;
+    } catch (error) {
+      if (!(error instanceof NotJson)) throw error;
+    }
+    // The walk of a record that gives no inline form adds no definition to the manifest
+    defs.clear();
+    for (const [key, value] of savedDefs) defs.set(key, value);
+    defNames.clear();
+    for (const [key, value] of savedNames) defNames.set(key, value);
+    return undefined;
   }
 
   /** The members of a schema with only `anyOf`, or the schema itself. */
@@ -809,7 +900,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (flags & ts.TypeFlags.NumberLiteral) return { const: (type as TS.NumberLiteralType).value };
     if (flags & ts.TypeFlags.BooleanLiteral) return { const: checker.typeToString(type) === "true" };
     if (flags & (ts.TypeFlags.String | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping)) return { type: "string" };
-    if (flags & ts.TypeFlags.Number) return { type: "number" };
+    if (flags & ts.TypeFlags.Number) return numberSchema();
     if (flags & ts.TypeFlags.Boolean) return { type: "boolean" };
     if (flags & ts.TypeFlags.Null) return { type: "null" };
     if (flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)) {
@@ -956,15 +1047,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * In an output it is not JSON, because an iterable can have no end. A typed array of numbers is a
    * list of numbers. Its schema names its type, so the loader makes the same type from an input. So
    * a typed array has one schema in an input and in an output, also in a property of a definition.
+   * A `Date` is a string of the format `date-time`.
    */
   function codecSchema(name: string, type: TS.Type, output: boolean): ExportsJsonSchema | undefined {
     const codec = CODEC_TYPES.get(name);
     if (codec === undefined) return undefined;
     if (codec === "iterable" && output) throw new NotJson(name, false);
+    // A Date is its text: ISO 8601 with a time and an offset. The type has no type arguments.
+    if (codec === "date") return { type: "string", format: "date-time", [CODEC_KEYWORD]: codec };
     const typedArray = TYPED_ARRAYS.get(name);
     if (codec === "typed-array" && typedArray !== undefined) {
       // A copy of the items, so that no two nodes of a manifest are one object
-      return { type: "array", items: { ...typedArray.items }, [CODEC_KEYWORD]: codec, [TYPED_ARRAY_KEYWORD]: name };
+      // The items of a float type are numbers, so they get the codec `non-finite` of the overlay too
+      const items = typedArray.items["type"] === "number" ? numberSchema() : { ...typedArray.items };
+      return { type: "array", items, [CODEC_KEYWORD]: codec, [TYPED_ARRAY_KEYWORD]: name };
     }
     // Only a reference to the generic type has type arguments, for example Map<string, number>
     if (!((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return undefined;
@@ -1188,6 +1284,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (!(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))) return undefined;
     // An instance of a generic type gets the text of its arguments, for example Confusion_string
     return checker.typeToString(type).replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+
+  /** The schema of a number: with the codec `non-finite` when the overlay sets `nonFinite`. */
+  function numberSchema(): ExportsJsonSchema {
+    return overlay.nonFinite === true ? nonFiniteNumberSchema() : { type: "number" };
   }
 
   function uniqueName(name: string): string {

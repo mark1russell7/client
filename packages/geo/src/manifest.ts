@@ -93,74 +93,7 @@ export const manifest: ExportsManifest = {
         "features": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
-          }
-        },
-        "bbox": {
-          "anyOf": [
-            {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "minItems": 4,
-              "maxItems": 4
-            },
-            {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "minItems": 6,
-              "maxItems": 6
-            }
-          ],
-          "description": "The bounding box of the object (RFC 7946, section 5)."
-        }
-      },
-      "required": [
-        "type",
-        "features"
-      ]
-    },
-    "FeatureCollection_Feature_Geometry_null_GeoJsonProperties_2": {
-      "type": "object",
-      "properties": {
-        "type": {
-          "const": "FeatureCollection"
-        },
-        "features": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+            "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
           }
         },
         "bbox": {
@@ -219,109 +152,6 @@ export const manifest: ExportsManifest = {
       ]
     },
     "Feature_Geometry_null_GeoJsonProperties": {
-      "type": "object",
-      "properties": {
-        "type": {
-          "const": "Feature"
-        },
-        "geometry": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/GeometryCollection"
-            },
-            {
-              "$ref": "#/$defs/MultiLineString"
-            },
-            {
-              "$ref": "#/$defs/MultiPoint"
-            },
-            {
-              "$ref": "#/$defs/Polygon"
-            },
-            {
-              "$ref": "#/$defs/LineString"
-            },
-            {
-              "$ref": "#/$defs/Point"
-            },
-            {
-              "$ref": "#/$defs/MultiPolygon"
-            }
-          ]
-        },
-        "properties": {
-          "$ref": "#/$defs/GeoJsonProperties"
-        },
-        "id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
-          ]
-        },
-        "bbox": {
-          "anyOf": [
-            {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "minItems": 4,
-              "maxItems": 4
-            },
-            {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "minItems": 6,
-              "maxItems": 6
-            }
-          ],
-          "description": "The bounding box of the object (RFC 7946, section 5)."
-        }
-      },
-      "required": [
-        "type",
-        "geometry",
-        "properties"
-      ]
-    },
-    "Feature_Geometry_null_GeoJsonProperties_2": {
       "type": "object",
       "properties": {
         "type": {
@@ -1762,7 +1592,7 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
               }
             ],
             "output": {
@@ -1822,7 +1652,7 @@ export const manifest: ExportsManifest = {
                 "minItems": 2
               },
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
               },
               {
                 "type": "number"
@@ -1946,12 +1776,12 @@ export const manifest: ExportsManifest = {
         "features": {
           "anyOf": [
             {
-              "$ref": "#/$defs/FeatureCollection_Feature_Geometry_null_GeoJsonProperties_2"
+              "$ref": "#/$defs/FeatureCollection_Feature_Geometry_null_GeoJsonProperties"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
               }
             }
           ],
@@ -1982,7 +1812,7 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
               }
             ],
             "output": {
@@ -2025,7 +1855,7 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+                "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
               },
               {
                 "type": "number"
@@ -2322,25 +2152,6 @@ export const manifest: ExportsManifest = {
         "denied",
         "oneway",
         "impliedOneway"
-      ]
-    },
-    "UnitVector": {
-      "type": "object",
-      "properties": {
-        "x": {
-          "type": "number"
-        },
-        "y": {
-          "type": "number"
-        },
-        "z": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "x",
-        "y",
-        "z"
       ]
     },
     "UsState": {
@@ -3651,7 +3462,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "vector": {
-            "$ref": "#/$defs/UnitVector"
+            "$ref": "#/$defs/HeightPoint"
           }
         },
         "required": [
@@ -5048,12 +4859,12 @@ export const manifest: ExportsManifest = {
           "features": {
             "anyOf": [
               {
-                "$ref": "#/$defs/FeatureCollection_Feature_Geometry_null_GeoJsonProperties_2"
+                "$ref": "#/$defs/FeatureCollection_Feature_Geometry_null_GeoJsonProperties"
               },
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties_2"
+                  "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
                 }
               }
             ],
@@ -5585,7 +5396,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/UnitVector"
+        "$ref": "#/$defs/HeightPoint"
       },
       "effects": {
         "reads": [],

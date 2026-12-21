@@ -107,6 +107,14 @@ export const GENERATED_FILES: readonly GeneratedFile[] = [
   },
   {
     kind: "record",
+    path: "wraps.entries.json",
+    writer: "node scripts/wraps.ts generate",
+    scope: "repository",
+    reason: "A person writes each decision of an entry of a wrapped home with its reason, and the generator removes the stale decisions.",
+    end: "One list in the folder of each wrap package.",
+  },
+  {
+    kind: "record",
     path: "coverage-baseline.json",
     writer: "node scripts/coverage.ts --out <file> (CI), then a copy of the file of a green run",
     scope: "repository",

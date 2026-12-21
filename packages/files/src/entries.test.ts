@@ -2,10 +2,12 @@
  * The gate of the other entries of `@mark1russell7/files`. The file `wrap.json` wraps the root entry only.
  *
  * - The root exports each function of `/glob`, `/ignore`, `/mode` and `/url-path`, so the root wrap covers them.
- * - The functions of `/archive` hold bytes, and the generator has no codec for bytes. The list
- *   `archive.unwrapped.json` has one decision for each function, with the rules of `wraps.unwrapped.json`.
+ * - The generator gives a procedure for each function of `/archive` that takes and gives bytes, with the codec
+ *   `typed-array`. `streamZipEntry` streams its result, so it has no procedure. The list `archive.unwrapped.json` has
+ *   one decision for each function with no procedure, with the rules of `wraps.unwrapped.json`.
  *
- * The gate fails when the home adds an entry or a function, or when the generator gives a procedure for `/archive`.
+ * The gate fails when the home adds an entry or a function, when a function of `/archive` loses its procedure, or
+ * when a decision of `archive.unwrapped.json` is stale.
  */
 
 import { describe, expect, it } from "vitest";
@@ -28,6 +30,9 @@ const fileOf = (path: string): string => fileURLToPath(new URL(path, import.meta
 const readJson = (file: string): Record<string, unknown> => JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
 
 const functionsOf = (entry: object): [string, unknown][] => Object.entries(entry).filter(([, value]) => typeof value === "function");
+
+/** The functions of `/archive` that have a procedure: each takes or gives bytes, with the codec `typed-array`. */
+const ARCHIVE_PROCEDURES = ["crc32", "listZipEntries", "readZipEntries", "writeZipEntries"];
 
 const wrap = { home: "@mark1russell7/files", entry: "./archive", namespace: ["files", "archive"], manifest: "src/manifest.ts" };
 const archiveManifest = wrapManifest({ dir: fileOf("../"), wrap, packageJson: readJson(fileOf("../package.json")) });
@@ -63,13 +68,15 @@ describe("the other entries of @mark1russell7/files", () => {
     for (const [name] of functionsOf(urlPath)) expect(procedures).toContain(name);
   });
 
-  it("gives no procedure for /archive, and names each of its functions", () => {
-    expect(archiveManifest.procedures).toEqual([]);
+  it("gives a procedure for each function of /archive with bytes, and names each other function", () => {
+    expect(archiveManifest.procedures.map(({ name }) => name)).toEqual(ARCHIVE_PROCEDURES);
+    expect(archiveManifest.exempt.map(({ name }) => name)).toEqual(["streamZipEntry"]);
     const classes = new Set<string>(archiveManifest.others.classes);
     const functions = functionsOf(archive)
       .map(([name]) => name)
       .filter((name) => !classes.has(name));
-    expect(archiveManifest.exempt.map(({ name }) => name)).toEqual(functions.sort());
+    const named = [...archiveManifest.procedures, ...archiveManifest.exempt].map(({ name }) => name);
+    expect(named.sort()).toEqual(functions.sort());
   });
 
   it("has a decision for each function of /archive", () => {
@@ -78,11 +85,13 @@ describe("the other entries of @mark1russell7/files", () => {
 
   it("fails for a function with no decision, and for a stale decision", () => {
     const key = coverageKey(wrap);
-    const { crc32, ...rest } = decisions.homes[key]!;
-    const list: UnwrappedList = { kinds: decisions.kinds, homes: { [key]: { ...rest, gzipBytes: crc32! } } };
+    const { streamZipEntry, ...rest } = decisions.homes[key]!;
+    expect(streamZipEntry).toBeDefined();
+    // crc32 has a procedure, so a decision for it is stale.
+    const list: UnwrappedList = { kinds: decisions.kinds, homes: { [key]: { ...rest, crc32: streamZipEntry! } } };
     expect(problemsOf(list)).toEqual([
-      expect.stringContaining("exports crc32 with no procedure"),
-      expect.stringContaining("gzipBytes is stale"),
+      expect.stringContaining("exports streamZipEntry with no procedure"),
+      expect.stringContaining("crc32 is stale"),
     ]);
   });
 });

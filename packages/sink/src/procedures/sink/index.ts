@@ -16,3 +16,7 @@ export { sinkPromql } from "./promql.js";
 export { sinkTraceShapeRatchet } from "./trace-shape-ratchet.js";
 export { sinkProfiles } from "./profiles.js";
 export { sinkFlame } from "./flame.js";
+export { sinkChartEvents } from "./chart-events.js";
+export { sinkAddNote, sinkChangeNote, sinkDeleteNote, type SinkNoteContext } from "./notes.js";
+export { sinkServiceGraph } from "./service-graph.js";
+export { sinkAlerts } from "./alerts.js";

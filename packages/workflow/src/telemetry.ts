@@ -12,7 +12,7 @@
  * - No span, point or record holds a value of a document or the text of an error, because they can hold private data.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { createProcedureTelemetry, OBSERVED_DURATION_BUCKETS, type CallReport as SharedCallReport } from "@procedures/client/observed";
 
 /** The name of the tracer, the meter and the logger of the procedures `workflow.*`. */
 export const WORKFLOW_SCOPE = "@procedures/workflow";
@@ -38,44 +38,23 @@ export const WORKFLOW_ATTRIBUTES = {
 } as const;
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
-export const WORKFLOW_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+export const WORKFLOW_DURATION_BUCKETS: readonly number[] = OBSERVED_DURATION_BUCKETS;
 
 /** The outcome of a call. */
 export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
 
-/** The histogram of each meter provider. A test or a host can replace the global provider. */
-const histograms = new WeakMap<MeterProvider, Histogram>();
-
-/** This function gives the time in milliseconds from the clock of the host. The package has no types of Node or of the DOM. */
-const now = (): number => (globalThis as { performance?: { now(): number } }).performance?.now() ?? Date.now();
-
-/** This function gives the histogram of the durations from the global meter provider. */
-function durationHistogram(): Histogram {
-  const provider = metrics.getMeterProvider();
-  let histogram = histograms.get(provider);
-  if (histogram === undefined) {
-    histogram = provider.getMeter(WORKFLOW_SCOPE).createHistogram(WORKFLOW_DURATION, {
-      unit: "s",
-      description: "The duration of each call of a procedure workflow.*. The count gives the rate, and the points with error.type give the errors.",
-      advice: { explicitBucketBoundaries: [...WORKFLOW_DURATION_BUCKETS] },
-    });
-    histograms.set(provider, histogram);
-  }
-  return histogram;
-}
-
-/** This function gives the `error.type` of an error: its text code, else the name of its class, else `_OTHER`. */
-function errorTypeOf(error: unknown): string {
-  const code = (error as { code?: unknown } | null | undefined)?.code;
-  if (typeof code === "string" && code !== "") return code;
-  return error instanceof Error && error.name !== "" ? error.name : "_OTHER";
-}
-
 /** The report of a call: its outcome, and attributes that go only to the span. */
-export interface CallReport {
-  readonly outcome: Exclude<WorkflowOutcome, "error">;
-  readonly spanAttributes?: Attributes;
-}
+export type CallReport = SharedCallReport<Exclude<WorkflowOutcome, "error">>;
+
+const telemetry = createProcedureTelemetry<Exclude<WorkflowOutcome, "error">>({
+  scope: WORKFLOW_SCOPE,
+  durationMetric: WORKFLOW_DURATION,
+  durationDescription: "The duration of each call of a procedure workflow.*. The count gives the rate, and the points with error.type give the errors.",
+  buckets: WORKFLOW_DURATION_BUCKETS,
+  failureEvent: WORKFLOW_FAILURE_EVENT,
+  failureBody: (method, type) => `The procedure ${method} failed: ${type}`,
+  outcomeAttribute: WORKFLOW_ATTRIBUTES.outcome,
+});
 
 /**
  * This function observes one call of a procedure in an active span. It records the duration in the histogram, and a log
@@ -85,35 +64,4 @@ export interface CallReport {
  * @param run - The call.
  * @param report - This function gives the outcome and the span attributes of the result.
  */
-export async function observed<T>(method: string, run: () => T | Promise<T>, report: (value: T) => CallReport): Promise<T> {
-  const started = now();
-  const base: Attributes = { [WORKFLOW_ATTRIBUTES.method]: method };
-  return trace.getTracer(WORKFLOW_SCOPE).startActiveSpan(method, { kind: SpanKind.INTERNAL, attributes: base }, async (span) => {
-    let point = base;
-    try {
-      const value = await run();
-      const { outcome, spanAttributes = {} } = report(value);
-      point = { ...base, [WORKFLOW_ATTRIBUTES.outcome]: outcome };
-      span.setAttributes({ ...point, ...spanAttributes });
-      return value;
-    } catch (error) {
-      const type = errorTypeOf(error);
-      point = { ...base, [WORKFLOW_ATTRIBUTES.errorType]: type, [WORKFLOW_ATTRIBUTES.outcome]: "error" };
-      span.setAttributes(point);
-      span.addEvent("exception", { "exception.type": type });
-      span.setStatus({ code: SpanStatusCode.ERROR, message: type });
-      logs.getLogger(WORKFLOW_SCOPE).emit({
-        eventName: WORKFLOW_FAILURE_EVENT,
-        severityNumber: SeverityNumber.ERROR,
-        severityText: "ERROR",
-        body: `The procedure ${method} failed: ${type}`,
-        attributes: point,
-        context: context.active(),
-      });
-      throw error;
-    } finally {
-      span.end();
-      durationHistogram().record((now() - started) / 1000, point);
-    }
-  });
-}
+export const observed = <T>(method: string, run: () => T | Promise<T>, report: (value: T) => CallReport): Promise<T> => telemetry.observed(method, run, report);

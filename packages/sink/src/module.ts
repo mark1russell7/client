@@ -1,7 +1,8 @@
 /**
  * The procedures of @procedures/sink as data. An import of this file registers nothing.
  *
- * Each procedure reads one query route of the OTLP sink over HTTP. It changes nothing in the sink.
+ * Each query procedure reads one query route of the OTLP sink over HTTP. It changes nothing in the sink. The three
+ * note procedures add, change and delete a note of a person on the time charts of the sink.
  */
 
 import {
@@ -15,7 +16,10 @@ import {
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
-import { defaultSinkFetch, type SinkContext, type SinkFetch } from "./call.js";
+import { defaultSinkFetch, defaultSinkWriteFetch, type SinkContext, type SinkFetch, type SinkWriteFetch } from "./call.js";
+import type { SinkNoteWrite } from "./notes.js";
+import { sinkChartEvents } from "./procedures/sink/chart-events.js";
+import { sinkAddNote, sinkChangeNote, sinkDeleteNote, type SinkNoteContext } from "./procedures/sink/notes.js";
 import { sinkErrors } from "./procedures/sink/errors.js";
 import { sinkEvents } from "./procedures/sink/events.js";
 import { sinkLinks } from "./procedures/sink/links.js";
@@ -34,6 +38,8 @@ import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
 import { sinkTraces } from "./procedures/sink/traces.js";
 import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
+import { sinkServiceGraph } from "./procedures/sink/service-graph.js";
+import { sinkAlerts } from "./procedures/sink/alerts.js";
 import {
   SinkErrorsInputSchema,
   SinkErrorsOutputSchema,
@@ -107,6 +113,26 @@ import {
   type SinkTraceOutput,
   type SinkTraceShapeRatchetInput,
   type SinkTraceShapeRatchetOutput,
+  SinkChartEventsInputSchema,
+  SinkChartEventsOutputSchema,
+  SinkAddNoteInputSchema,
+  SinkChangeNoteInputSchema,
+  SinkDeleteNoteInputSchema,
+  SinkNoteOutputSchema,
+  type SinkChartEventsInput,
+  type SinkChartEventsOutput,
+  type SinkAddNoteInput,
+  type SinkChangeNoteInput,
+  type SinkDeleteNoteInput,
+  type SinkNoteOutput,
+  SinkAlertsInputSchema,
+  SinkAlertsOutputSchema,
+  SinkServiceGraphInputSchema,
+  SinkServiceGraphOutputSchema,
+  type SinkAlertsInput,
+  type SinkAlertsOutput,
+  type SinkServiceGraphInput,
+  type SinkServiceGraphOutput,
 } from "./types.js";
 
 /** The name of the module */
@@ -114,6 +140,15 @@ const NAME = "@procedures/sink";
 
 /** The effects of each procedure: a read over the network, and no write. The sink is idempotent for each query. */
 export const SINK_EFFECTS: Effects = { reads: ["network"], writes: [], idempotent: true };
+
+/** The effects of `sink.addNote`: a write over the network. A retry adds a second note. It changes no other note. */
+export const SINK_ADD_NOTE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: false, destructive: false };
+
+/** The effects of `sink.changeNote` and `sink.deleteNote`: a write over the network that changes or removes a note */
+export const SINK_NOTE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: true, destructive: true };
+
+/** The headers of a note write, for the request hook of the sink: for example an `authorization` header */
+export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
 
 /** The settings of the host for the procedures of this package. The procedure input cannot change them. */
 export interface SinkProceduresOptions {
@@ -123,12 +158,28 @@ export interface SinkProceduresOptions {
    * publicHosts: false })`.
    */
   readonly fetch?: SinkFetch | undefined;
+  /**
+   * The function that sends the note writes. The default is `defaultSinkWriteFetch()`: only the sink on the loopback
+   * addresses, at port 4328. The read fetch of `createHostFetch()` sends no `PATCH` and no `DELETE`.
+   */
+  readonly writeFetch?: SinkWriteFetch | undefined;
+  /**
+   * The headers of each note write. The request hook of the sink reads them to find the person. A sink with no hook
+   * refuses each note write. The procedure input cannot give a header.
+   */
+  readonly noteHeaders?: SinkNoteHeaders | undefined;
 }
 
 /** This function gives the procedures of this package with the settings of the host. */
 export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyProcedure[] {
   const fetch = options.fetch ?? defaultSinkFetch();
   const context = (ctx: ProcedureContext | undefined): SinkContext => ({ fetch, signal: ctx?.signal });
+  const writeFetch = options.writeFetch ?? defaultSinkWriteFetch();
+  const noteContext = async (ctx: ProcedureContext | undefined, write: SinkNoteWrite): Promise<SinkNoteContext> => ({
+    fetch: writeFetch,
+    signal: ctx?.signal,
+    headers: options.noteHeaders === undefined ? undefined : await options.noteHeaders(write),
+  });
 
   const slowest = createProcedure()
     .path(["sink", "slowest"])
@@ -356,7 +407,110 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkFlameInput, ctx?: ProcedureContext): Promise<SinkFlameOutput> => sinkFlame(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql, traceShapeRatchet, profiles, flame];
+  const alerts = createProcedure()
+    .path(["sink", "alerts"])
+    .input(SinkAlertsInputSchema)
+    .output(SinkAlertsOutputSchema)
+    .meta({
+      description:
+        "Give the alert rules of the OTLP sink: each rule with the time of its last evaluation and the state, the value, the silences and the contact points of each instance, and the silences, the contact points and the policy tree",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkAlertsInput, ctx?: ProcedureContext): Promise<SinkAlertsOutput> => sinkAlerts(input, context(ctx)))
+    .build();
+
+  const serviceGraph = createProcedure()
+    .path(["sink", "serviceGraph"])
+    .input(SinkServiceGraphInputSchema)
+    .output(SinkServiceGraphOutputSchema)
+    .meta({
+      description:
+        "Give the service graph of a window of at most 24 hours from the OTLP sink: the services, and the calls between two services, each edge with its calls, rate, errors, p50 and p95",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkServiceGraphInput, ctx?: ProcedureContext): Promise<SinkServiceGraphOutput> => sinkServiceGraph(input, context(ctx)))
+    .build();
+
+  const chartEvents = createProcedure()
+    .path(["sink", "chartEvents"])
+    .input(SinkChartEventsInputSchema)
+    .output(SinkChartEventsOutputSchema)
+    .meta({
+      description:
+        "Give the events of the time charts of a window from the OTLP sink, the newest first: the event records of the logs (deploys, restarts, CI runs, alerts) and the notes of persons, each a mark or a region, with the count of each kind",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkChartEventsInput, ctx?: ProcedureContext): Promise<SinkChartEventsOutput> => sinkChartEvents(input, context(ctx)))
+    .build();
+
+  const addNote = createProcedure()
+    .path(["sink", "addNote"])
+    .input(SinkAddNoteInputSchema)
+    .output(SinkNoteOutputSchema)
+    .meta({
+      description: "Add a note of a person to the time charts of the OTLP sink: a mark at a time, or a region to an end, with a text and tags. Give the id of the note.",
+      args: ["text"],
+      output: "json",
+      effects: SINK_ADD_NOTE_EFFECTS,
+    })
+    .handler(async (input: SinkAddNoteInput, ctx?: ProcedureContext): Promise<SinkNoteOutput> => sinkAddNote(input, await noteContext(ctx, "addNote")))
+    .build();
+
+  const changeNote = createProcedure()
+    .path(["sink", "changeNote"])
+    .input(SinkChangeNoteInputSchema)
+    .output(SinkNoteOutputSchema)
+    .meta({
+      description: "Change a note of the OTLP sink: the fields that the input gives change, and the other fields and the author stay",
+      args: ["id"],
+      output: "json",
+      effects: SINK_NOTE_EFFECTS,
+    })
+    .handler(async (input: SinkChangeNoteInput, ctx?: ProcedureContext): Promise<SinkNoteOutput> => sinkChangeNote(input, await noteContext(ctx, "changeNote")))
+    .build();
+
+  const deleteNote = createProcedure()
+    .path(["sink", "deleteNote"])
+    .input(SinkDeleteNoteInputSchema)
+    .output(SinkNoteOutputSchema)
+    .meta({
+      description: "Delete a note of the OTLP sink. An event record of the logs is not a note, and this procedure cannot delete it.",
+      args: ["id"],
+      output: "json",
+      effects: SINK_NOTE_EFFECTS,
+    })
+    .handler(async (input: SinkDeleteNoteInput, ctx?: ProcedureContext): Promise<SinkNoteOutput> => sinkDeleteNote(input, await noteContext(ctx, "deleteNote")))
+    .build();
+
+  return [
+    slowest,
+    errors,
+    services,
+    trace,
+    events,
+    points,
+    stats,
+    metrics,
+    slo,
+    alerts,
+    logs,
+    links,
+    traces,
+    names,
+    logql,
+    promql,
+    traceShapeRatchet,
+    serviceGraph,
+    profiles,
+    flame,
+    chartEvents,
+    addNote,
+    changeNote,
+    deleteNote,
+  ];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());
@@ -364,11 +518,11 @@ export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedur
 export default sinkModule;
 
 /**
- * This function gives the module with the settings of the host: the `fetch` of the requests. Without options, it
- * gives `sinkModule`.
+ * This function gives the module with the settings of the host: the `fetch` of the queries, the `writeFetch` of the
+ * note writes and their headers. Without options, it gives `sinkModule`.
  */
 export function createSinkModule(options: SinkProceduresOptions = {}): ProcedureModule {
-  if (options.fetch === undefined) return sinkModule;
+  if (Object.values(options).every((value) => value === undefined)) return sinkModule;
   return defineModule(NAME, createSinkProcedures(options));
 }
 

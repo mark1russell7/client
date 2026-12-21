@@ -573,6 +573,91 @@
       }
     },
     {
+      "name": "byteSum",
+      "path": [
+        "fixture",
+        "byteSum"
+      ],
+      "description": "The sum of the bytes of a record: the loader makes a Uint8Array at each depth.",
+      "params": [
+        "record"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "object",
+            "properties": {
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "x-procedures-codec": "typed-array",
+                  "x-procedures-typed-array": "Uint8Array"
+                }
+              }
+            },
+            "required": [
+              "parts"
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bytesOf",
+      "path": [
+        "fixture",
+        "bytesOf"
+      ],
+      "description": "The bytes of an ASCII text: bytes are a list of integers from 0 to 255 in an output.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Uint8Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "chain",
       "path": [
         "fixture",
@@ -793,6 +878,38 @@
         "writes": [
           "handles"
         ]
+      }
+    },
+    {
+      "name": "dateOf",
+      "path": [
+        "fixture",
+        "dateOf"
+      ],
+      "description": "The date of a count of milliseconds: a Date in the output is its text in UTC.",
+      "params": [
+        "milliseconds"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "milliseconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "milliseconds"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string",
+        "format": "date-time",
+        "x-procedures-codec": "date"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
       }
     },
     {
@@ -1358,6 +1475,45 @@
       }
     },
     {
+      "name": "instantOf",
+      "path": [
+        "fixture",
+        "instantOf"
+      ],
+      "description": "The time of a date or of milliseconds: a union of a Date and a number.",
+      "params": [
+        "at"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-procedures-codec": "date"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "keptLater",
       "path": [
         "fixture",
@@ -1555,12 +1711,81 @@
       }
     },
     {
+      "name": "latestOf",
+      "path": [
+        "fixture",
+        "latestOf"
+      ],
+      "description": "The latest of the dates, or null: a Date in a list, in a record and in a union.",
+      "params": [
+        "dates",
+        "floor"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time",
+              "x-procedures-codec": "date"
+            }
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-procedures-codec": "date"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dates"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "date-time",
+                "x-procedures-codec": "date"
+              }
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "latest",
+          "count"
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "lengthOf",
       "path": [
         "fixture",
         "lengthOf"
       ],
-      "description": "The length of a text or of bytes: the procedure takes the member of the union that is JSON, the text.",
+      "description": "The length of a text or of bytes: the procedure takes the two members, a text or a list of bytes.",
       "params": [
         "value"
       ],
@@ -1568,8 +1793,21 @@
         "type": "object",
         "properties": {
           "value": {
-            "type": "string",
-            "description": "The procedure does not take the members of the type that are not JSON: Uint8Array."
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "x-procedures-codec": "typed-array",
+                "x-procedures-typed-array": "Uint8Array"
+              }
+            ]
           }
         },
         "required": [
@@ -1582,6 +1820,64 @@
       },
       "effects": {
         "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "listOf",
+      "path": [
+        "fixture",
+        "listOf"
+      ],
+      "description": "The items of an iterable in a list: an iterable of a type parameter takes the handle of each iterable class.",
+      "params": [
+        "items"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a fixture#Reel. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "fixture#Reel"
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {}
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -1728,6 +2024,38 @@
             }
           }
         },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "millisecondsOf",
+      "path": [
+        "fixture",
+        "millisecondsOf"
+      ],
+      "description": "The milliseconds of a date: a Date is its text in JSON.",
+      "params": [
+        "at"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "x-procedures-codec": "date"
+          }
+        },
+        "required": [
+          "at"
+        ],
         "additionalProperties": false
       },
       "output": {
@@ -2087,6 +2415,54 @@
       "effects": {
         "reads": [],
         "writes": []
+      }
+    },
+    {
+      "name": "reelOf",
+      "path": [
+        "fixture",
+        "reelOf"
+      ],
+      "description": "A reel of the values: the output is a handle of an iterable class.",
+      "params": [
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "A handle of a fixture#Reel. The procedure that opens it gives it, and handle.close closes it.",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the handle. The procedure that opens the object gives it."
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "additionalProperties": false,
+        "x-procedures-handle": "fixture#Reel"
+      },
+      "effects": {
+        "reads": [],
+        "writes": [
+          "handles"
+        ]
       }
     },
     {
@@ -2829,11 +3205,31 @@
         "type": "object",
         "properties": {
           "values": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a fixture#Reel. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "fixture#Reel"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "x-procedures-codec": "iterable"
+              }
+            ]
           }
         },
         "required": [
@@ -2845,7 +3241,9 @@
         "type": "number"
       },
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -2897,12 +3295,56 @@
       }
     },
     {
+      "name": "textOrBytes",
+      "path": [
+        "fixture",
+        "textOrBytes"
+      ],
+      "description": "The kind of a value: the loader gives a Uint8Array for a list of bytes, and the text for a string.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "x-procedures-codec": "typed-array",
+                "x-procedures-typed-array": "Uint8Array"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "timeOf",
       "path": [
         "fixture",
         "timeOf"
       ],
-      "description": "The time of a number of milliseconds or of a date: an optional union takes its JSON members.",
+      "description": "The time of a number of milliseconds or of a pattern: an optional union takes its JSON members.",
       "params": [
         "at"
       ],
@@ -2911,7 +3353,7 @@
         "properties": {
           "at": {
             "type": "number",
-            "description": "The procedure does not take the members of the type that are not JSON: Date."
+            "description": "The procedure does not take the members of the type that are not JSON: RegExp."
           }
         },
         "additionalProperties": false
@@ -3104,11 +3546,6 @@
       "detail": "value: a type that does not resolve"
     },
     {
-      "name": "bytesOf",
-      "reason": "output-not-json",
-      "detail": "Uint8Array"
-    },
-    {
       "name": "coin",
       "reason": "output-not-json",
       "detail": "an object with the method flip"
@@ -3131,7 +3568,7 @@
     {
       "name": "die",
       "reason": "input-not-json",
-      "detail": "clock: Date"
+      "detail": "clock: RegExp"
     },
     {
       "name": "each",
@@ -3181,7 +3618,7 @@
     {
       "name": "lock",
       "reason": "input-not-json",
-      "detail": "at: Date"
+      "detail": "at: RegExp"
     },
     {
       "name": "measure",
@@ -3236,7 +3673,8 @@
   ],
   "others": {
     "classes": [
-      "Counter"
+      "Counter",
+      "Reel"
     ],
     "values": 1,
     "types": 18

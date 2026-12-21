@@ -87,6 +87,21 @@
             "path"
           ]
         }
+      },
+      "quarantine": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "destructive": true,
+          "idempotent": false
+        },
+        "fsRoot": {
+          "refuse": "Its option folder names a folder that a root cannot confine, and the files move into it."
+        }
       }
     }
   }

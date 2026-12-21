@@ -59,9 +59,9 @@ export function pair<T>(made: Tally<T>): [Tally<T>, Tally<T>] {
   return [made, made];
 }
 
-export function weightOf<T>(value: Tally<T> | number | Uint8Array): number {
+export function weightOf<T>(value: Tally<T> | number | RegExp): number {
   if (typeof value === "number") return value;
-  return value instanceof Uint8Array ? value.length : value.total;
+  return value instanceof RegExp ? value.source.length : value.total;
 }
 
 export function ticker(step: number): Ticker {
@@ -74,4 +74,26 @@ export function scored<T>(value: T, points: number): Scored<T> {
 
 export function doubled<T>(made: Scored<T>): Scored<T> {
   return { value: made.value, points: made.points * 2 };
+}
+
+export interface Ledger<T> {
+  readonly note: (value: T) => string;
+  readonly count: number;
+  readonly handle: string;
+}
+
+export function ledger<T>(note: (value: T) => string): Ledger<T> {
+  return { note, count: 0, handle: "" };
+}
+
+export function countOfLedger<T>(made: Ledger<T>): number {
+  return made.count;
+}
+
+export function sizeEither<T>(value: Tally<T> | Ledger<T>): number {
+  return "total" in value ? value.total : value.count;
+}
+
+export function viaOrTally<T>(value: Tally<T> | { readonly via: (at: number) => number }): number {
+  return "total" in value ? value.total : value.via(1);
 }

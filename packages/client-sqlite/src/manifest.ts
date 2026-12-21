@@ -115,6 +115,45 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "QuarantineOptions": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "description": "This value is the folder of the quarantine folders. It must be on the volume of the file. The default is the folder of the file."
+        },
+        "now": {
+          "type": "string",
+          "format": "date-time",
+          "x-procedures-codec": "date",
+          "description": "This value is the time in the name of the quarantine folder. The default is the time of the call."
+        }
+      }
+    },
+    "Quarantined": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "description": "This value is the new folder that has the files."
+        },
+        "database": {
+          "type": "string",
+          "description": "This value is the new path of the database file, or `undefined` when only its WAL, SHM or journal file was there."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "This value is the new path of each file that moved."
+        }
+      },
+      "required": [
+        "folder",
+        "files"
+      ]
+    },
     "Snapshot": {
       "type": "object",
       "properties": {
@@ -442,6 +481,51 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "quarantine",
+      "path": [
+        "sqlite",
+        "quarantine"
+      ],
+      "description": "This function moves a database file and its WAL, SHM and journal files into a new folder `<name>.broken-<time>`. Then a new open of the path makes an empty file, and the broken files stay for a salvage.",
+      "params": [
+        "path",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path of the database file."
+          },
+          "options": {
+            "$ref": "#/$defs/QuarantineOptions",
+            "description": "The folder of the quarantine and the time in its name."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Quarantined"
+      },
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [
+          "fs"
+        ],
+        "destructive": true,
+        "idempotent": false
+      },
+      "fsRoot": {
+        "refuse": "Its option folder names a folder that a root cannot confine, and the files move into it."
+      }
+    },
+    {
       "name": "schemaVersion",
       "path": [
         "sqlite",
@@ -694,8 +778,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "openCheckedEventLog",
-      "reason": "input-not-json",
-      "detail": "options.quarantine.now: Date"
+      "reason": "output-not-json",
+      "detail": "log: an object with the method close"
     },
     {
       "name": "openEventLog",
@@ -704,13 +788,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "openOrQuarantine",
-      "reason": "input-not-json",
-      "detail": "options.now: Date"
-    },
-    {
-      "name": "quarantine",
-      "reason": "input-not-json",
-      "detail": "options.now: Date"
+      "reason": "output-not-json",
+      "detail": "fault.error: Error"
     },
     {
       "name": "readTransaction",

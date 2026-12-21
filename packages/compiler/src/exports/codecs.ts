@@ -2,9 +2,10 @@
  * The codecs of an exports manifest: the JSON form of the values that JSON
  * cannot hold. The keyword `x-procedures-codec` of a schema names the codec (`ExportsCodec`).
  *
- * The loader decodes an input with its schema before the call, so the function gets a `bigint`, a
- * `Map`, a `Set` or a typed array. `jsonValue()` encodes an output from the value. The codec is in the manifest, so
- * each face of a procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
+ * The loader decodes an input with its schema before the call. So the function gets a `bigint`, a
+ * `Map`, a `Set`, a typed array or a number that is not finite. Bytes are a typed array too.
+ * `jsonValue()` encodes an output from the value. The codec is in the manifest, so each face of a
+ * procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
  */
 
 import * as z from "zod";
@@ -15,6 +16,21 @@ type Definitions = ExportsManifest["$defs"];
 
 /** The pattern of the JSON form of a bigint: a decimal integer, with no plus sign and no leading zero. */
 export const BIGINT_PATTERN = "^-?(0|[1-9][0-9]*)$";
+
+/**
+ * The JSON forms of the numbers that are not finite, as in the JSON mapping of protobuf. `String()`
+ * of each such number gives its form. `Number()` of each form gives the number again.
+ */
+export const NON_FINITE_FORMS = ["Infinity", "-Infinity", "NaN"] as const;
+
+/**
+ * This function gives the schema of a number with the codec `non-finite`. The schema accepts a
+ * finite number, or the string form of a number that is not finite. A union of a number and a
+ * string decodes the string `"NaN"` with its first member that accepts it.
+ */
+export function nonFiniteNumberSchema(): ExportsJsonSchema {
+  return { anyOf: [{ type: "number" }, { enum: [...NON_FINITE_FORMS], [CODEC_KEYWORD]: "non-finite" }] };
+}
 
 /** A typed array of numbers with the codec `typed-array`: the schema of its items, and its factory. */
 export interface TypedArrayType {
@@ -28,10 +44,15 @@ const integers = (bits: number, signed: boolean): ExportsJsonSchema =>
 /**
  * The typed arrays of numbers with the codec `typed-array`, by the name of the type. The items of an
  * integer type have the range of the type, so a value out of the range fails the check of an input.
- * A `Uint8Array` holds bytes. It has no codec, so the form of bytes stays open.
+ *
+ * Bytes (a `Uint8Array`) have the same form: a list of integers from 0 to 255. This form is
+ * approximately 3 times larger than base64 text. But a base64 text is also a string, so in a union,
+ * for example `string | Uint8Array`, the procedure cannot know which member the caller gives. A list
+ * is not a string, so each member of such a union stays available.
  */
 export const TYPED_ARRAYS: ReadonlyMap<string, TypedArrayType> = new Map([
   ["Int8Array", { items: integers(8, true), from: (items) => Int8Array.from(items) }],
+  ["Uint8Array", { items: integers(8, false), from: (items) => Uint8Array.from(items) }],
   ["Uint8ClampedArray", { items: integers(8, false), from: (items) => Uint8ClampedArray.from(items) }],
   ["Int16Array", { items: integers(16, true), from: (items) => Int16Array.from(items) }],
   ["Uint16Array", { items: integers(16, false), from: (items) => Uint16Array.from(items) }],
@@ -88,6 +109,11 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
     if (node === undefined || !reachesCodec(node, defs)) return value;
     const codec = node[CODEC_KEYWORD] as ExportsCodec | undefined;
     if (codec === "bigint") return typeof value === "string" ? BigInt(value) : value;
+    if (codec === "non-finite") return typeof value === "string" ? Number(value) : value;
+    // The check of the schema made the text a valid `date-time`, so the Date is valid
+    if (codec === "date") return typeof value === "string" ? new Date(value) : value;
+    // A number is its own JSON form for each codec, so no member of a union changes it
+    if (typeof value === "number") return value;
     const anyOf = node["anyOf"];
     if (Array.isArray(anyOf)) {
       const member = (anyOf as unknown[]).find((item) => item !== null && typeof item === "object" && accepts(item, value));

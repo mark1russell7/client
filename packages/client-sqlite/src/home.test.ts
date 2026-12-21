@@ -35,10 +35,33 @@ async function call<T>(registry: ProcedureRegistry, handles: HandleScope, key: s
 describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("give one procedure for each function of the manifest, and each is confined under a root", () => {
     expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual(sqliteManifest.procedures.map((procedure) => `sqlite.${procedure.name}`));
-    expect(sqliteHomeProcedures.map((procedure) => rootDecisionOf(procedure).kind)).toEqual(sqliteHomeProcedures.map(() => "confined"));
+    // The option folder of quarantine can name any folder, so a root refuses the procedure
+    const decisions = sqliteHomeProcedures.map((procedure) => [procedure.path[1], rootDecisionOf(procedure).kind]);
+    expect(decisions.filter(([, kind]) => kind !== "confined")).toEqual([["quarantine", "refused"]]);
     const open = sqliteManifest.procedures.find((procedure) => procedure.name === "openDatabase")!;
     expect(open.output).toMatchObject({ "x-procedures-handle": "node:sqlite#DatabaseSync" });
     expect(open.effects).toMatchObject({ reads: ["fs"], writes: ["fs", "handles"] });
+  });
+
+  it("moves a file into quarantine, with the time of the folder as an ISO 8601 text", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const quarantine = sqliteManifest.procedures.find((procedure) => procedure.name === "quarantine")!;
+    expect(quarantine.effects).toEqual({ reads: ["fs"], writes: ["fs"], destructive: true, idempotent: false });
+    expect(sqliteManifest.$defs["QuarantineOptions"]).toMatchObject({ properties: { now: { type: "string", format: "date-time", "x-procedures-codec": "date" } } });
+    // An offset gives the instant in UTC: the folder name has 10:00:00 UTC
+    const moved = await call<{ folder: string; database?: string; files: string[] }>(registry, scope, "sqlite.quarantine", {
+      path: file,
+      options: { now: "2026-12-21T11:00:00.000+01:00" },
+    });
+    expect(moved.folder).toBe(`${file}.broken-20261221T100000Z`);
+    expect(moved.database).toBe(join(moved.folder, "a.db"));
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(moved.database!)).toBe(true);
+    // The path has no file now, so a second call fails
+    await expect(call(registry, scope, "sqlite.quarantine", { path: file, options: { now: "2026-12-21T10:00:00Z" } })).rejects.toThrow();
+    // A text that is not a date and time fails the check of the input
+    await expect(call(registry, scope, "sqlite.quarantine", { path: file, options: { now: "yesterday" } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("open a database as a handle, and the other procedures take the handle", async () => {

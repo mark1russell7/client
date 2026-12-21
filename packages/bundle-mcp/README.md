@@ -28,7 +28,7 @@ The result is 140 tools (December 2026):
 | Namespace | Tools |
 |---|---|
 | `client` | 16: the control-flow procedures (`chain`, `parallel`, `conditional`, `tryCatch`, `map`, `reduce`, `and`, `or`) and `all`, `any`, `none`, `not`, `identity`, `constant`, `throw`, `trace` |
-| `cue` | 5: `add`, `generate`, `init`, `remove`, `validate` |
+| `cue` | 5: `add`, `generate`, `init`, `remove`, `validate`. A generated procedure of `@mark1russell7/cue` becomes a tool when each of its fields has a description (`proceduresWithoutText()` of `@procedures/compiler`). The home gives no such text yet. |
 | `docker` | 22: `build`, `compose.build`, `compose.down`, `compose.logs`, `compose.ps`, `compose.restart`, `compose.up`, `exec`, `images`, `inspect`, `logs`, `network.create`, `network.list`, `network.remove`, `ps`, `pull`, `rm`, `run`, `stop`, `tag`, `volume.create`, `volume.list` |
 | `handle` | 2: `list`, `close`. A handle is an object that a tool opened, for example a database. The end of the session closes its handles. |
 | `json` | 5: `diff`, `merge`, `patch`, `query`, `validate`. They are pure. |
@@ -66,6 +66,10 @@ An install uses much memory. On a computer that many sessions share, each instal
 - `createPnpmModule({ lease })` of `@procedures/pnpm/module` gives the module with a lease. A host puts it before the bundle in `createRegistry()`, where the first module of a name counts.
 - The lease starts pnpm for `pnpm.install`, `pnpm.add` and `pnpm.remove`. `pnpm.list`, `pnpm.why` and `pnpm.outdated` start pnpm with no lease.
 - The dev-tools server reads the lease from the variable `MCP_PNPM_LEASE`. Without a lease, each tool starts pnpm directly.
+
+## The bundle of only pnpm
+
+The entry `@procedures/bundle-mcp/pnpm` is a second bundle with the pnpm module and no other. Its `mcpNamespaces` is `["pnpm"]`. Its `mcpExclude` is the list of the `pnpm.*` exclusions of the full bundle: the two bundles share the file `src/pnpm-exclude.ts`, so they cannot differ. Start the dev-tools server with `MCP_BUNDLES=@procedures/bundle-mcp/pnpm` to get the six pnpm tools and no other. At start, its host holds approximately 114 MB of resident memory, against approximately 205 MB for the full bundle. The README of `@procedures/mcp-dev-tools` has the measure.
 
 ## The packages of the bundle
 

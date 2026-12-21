@@ -5,6 +5,7 @@
 
 import { errorRecord, type ErrorRecord, type ErrorRecordOptions } from "@mark1russell7/otel-ts/error";
 import { SINK_ROUTES, SinkAnswerError, SinkQueryError, SinkTooOldError, type SinkRoute } from "./api.js";
+import { SinkNoteError, SinkNoteTooOldError } from "./notes.js";
 
 /** The facts of an error record: flat values with no secret */
 export type SinkErrorAttributes = Readonly<Record<string, string | number | boolean>>;
@@ -16,9 +17,20 @@ function routeOf(error: unknown): SinkRoute | undefined {
 
 /**
  * This function gives the facts of a sink error for its record: the route, the URL path and the HTTP status. A
- * `SinkTooOldError` also gives the version that the route needs. Another error gives no fact.
+ * `SinkTooOldError` also gives the version that the route needs. A `SinkNoteError` gives the write, the method, the
+ * path template, the status and its code. Another error gives no fact.
  */
 export function sinkErrorAttributes(error: unknown): SinkErrorAttributes {
+  if (error instanceof SinkNoteError) {
+    return {
+      "sink.write": error.write,
+      "http.request.method": error.method,
+      "url.template": error.template,
+      "http.response.status_code": error.status,
+      "sink.error.code": error.code,
+      ...(error instanceof SinkNoteTooOldError ? { "sink.version.needed": error.needs } : {}),
+    };
+  }
   const route = routeOf(error);
   const place = route === undefined ? {} : { "sink.route": route, "url.path": SINK_ROUTES[route] };
   if (error instanceof SinkTooOldError) return { ...place, "http.response.status_code": error.status, "sink.version.needed": error.needs };
@@ -29,12 +41,14 @@ export function sinkErrorAttributes(error: unknown): SinkErrorAttributes {
 
 /**
  * This function gives the error record of a sink error. The record has the trace and the context keys of the active
- * context, or of `options.from`. The procedure is `sink.<route>` when the error knows its route. The facts come from
+ * context, or of `options.from`. The procedure is `sink.<route>` when the error knows its route, and `sink.<write>` for a
+ * `SinkNoteError`. The facts come from
  * `sinkErrorAttributes`, and `options.attributes` adds to them. The function does not throw.
  */
 export function sinkErrorRecord(error: unknown, options: ErrorRecordOptions = {}): ErrorRecord {
   const route = routeOf(error);
-  const procedure = options.procedure ?? (route === undefined ? undefined : { name: `sink.${route}` });
+  const name = error instanceof SinkNoteError ? error.write : route;
+  const procedure = options.procedure ?? (name === undefined ? undefined : { name: `sink.${name}` });
   return errorRecord(error, {
     ...options,
     ...(procedure === undefined ? {} : { procedure }),

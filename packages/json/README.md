@@ -144,6 +144,9 @@ The text of `stringifyCsv`:
 - `columns` selects the keys and gives their order. For arrays, `columns` is the first row. `header: false` removes the row of names.
 - Each row ends with CRLF, as RFC 4180 tells. `lineBreak: "\n"` writes LF.
 - `parseCsv` of the text gives the rows again, with the same `delimiter`. A property test with random rows examines this rule.
+- `formulas: "escape"` puts a `'` before each text field and column name that starts with `=`, `+`, `-`, `@`, a tab, CR or LF. Then a spreadsheet does not calculate the text (CSV injection). A number does not change. The default is `"keep"`.
+
+The function `formulaSafe(text)` gives the same guard for one text. Use it for the text of others in a CSV file, for example a log body.
 
 ## Errors
 
