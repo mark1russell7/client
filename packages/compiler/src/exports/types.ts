@@ -71,8 +71,11 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
  *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.
+ * - `non-finite`: a number that is not finite is a string, as in the JSON mapping of protobuf:
+ *   `"Infinity"`, `"-Infinity"` or `"NaN"`. A finite number stays a number. Only a manifest whose
+ *   overlay sets `nonFinite` has this codec, because the form makes each number schema larger.
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite";
 
 /**
  * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name
