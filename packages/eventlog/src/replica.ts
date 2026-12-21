@@ -14,6 +14,7 @@
  * module has no browser and no Node import.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { type Result } from "@mark1russell7/optional";
 import { eventLog, transaction, type PruneRecord, type SqlConnection } from "@mark1russell7/sqlite/portable";
 import { type StoredEvent } from "./admission.js";
@@ -213,6 +214,21 @@ export function openReplica(options: ReplicaOptions, logId: string): Replica {
   };
 }
 
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+
+/**
+ * This function checks an answer. A transport can give the text of a reply that a cut made too short, and such an answer
+ * tells nothing about the replica.
+ */
+function checkedAnswer(value: unknown): ReplicaAnswer {
+  if (isRecord(value)) {
+    const { kind, position, epoch } = value;
+    if (kind === "fenced" && isCount(epoch)) return { kind, epoch };
+    if ((kind === "applied" || kind === "behind" || kind === "diverged") && isCount(position)) return { kind, position };
+  }
+  throw new TypeError("The answer of the replica is not complete.");
+}
+
 /** The options of `openReplicatedLog`. */
 export interface ReplicatedLogOptions extends Omit<LogOptions, "replicated" | "nested"> {
   readonly replica: ReplicaPort;
@@ -269,7 +285,7 @@ export function openReplicatedLog(options: ReplicatedLogOptions): ReplicatedLog 
       if (shipped === after && next.length === 0 && sending.length === 0) return;
       let answer: ReplicaAnswer;
       try {
-        answer = await replica.apply(batch);
+        answer = checkedAnswer(await replica.apply(batch));
       } catch (error) {
         throw new ReplicaError("REPLICA_UNAVAILABLE", "The replica gave no answer. Send the same events again.", { cause: error });
       }

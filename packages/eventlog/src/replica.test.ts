@@ -306,6 +306,27 @@ describe("the state next to the rows after a failover", () => {
   });
 });
 
+describe("an answer that is not complete", () => {
+  // A transport can give the text of a reply that a cut made too short.
+  it.each([undefined, "", '{"kind":"app', {}, { kind: "applied" }, { kind: "applied", position: "1" }, { kind: "behind", position: -1 }, { kind: "fenced" }, { kind: "other", position: 1 }])(
+    "%j is no answer, and the same events go again",
+    async (broken) => {
+      const shared = { catalog: [WAITS], now: () => START };
+      const replica = openReplica({ db: file(), ...shared }, LOG);
+      const answers: unknown[] = [broken];
+      const log = openReplicatedLog({
+        db: file(),
+        ...shared,
+        newLogId: () => LOG,
+        replica: { apply: async (batch) => (answers.length > 0 ? (answers.pop() as ReplicaAnswer) : replica.apply(batch)) },
+      });
+      await expect(log.append([doc(1)], SITE)).rejects.toMatchObject({ code: "REPLICA_UNAVAILABLE", retryable: true });
+      expect(await log.append([doc(1)], SITE)).toMatchObject([{ kind: "duplicate" }]);
+      expect(replica.position()).toBe(1);
+    },
+  );
+});
+
 describe("the replica behind its procedures", () => {
   it("serves the replica only to an administrator", async () => {
     const replica = openReplica({ db: file(), catalog: [WAITS], now: () => START }, LOG);
