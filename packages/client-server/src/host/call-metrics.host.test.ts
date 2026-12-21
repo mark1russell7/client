@@ -2,6 +2,9 @@
  * The metrics of the calls of a procedures host: with the defaults of `createProcedureHost()`, each call that a
  * face serves is a point of `rpc.server.call.duration`. A call that a handler sends to another server is a point
  * of `rpc.client.call.duration`. This test reads the two histograms through the HTTP, WebSocket and MCP faces.
+ *
+ * The gate of the keys: each point has the procedure and the status of its call, and only keys of a closed list of
+ * low cardinality. Thus a user id, a request id or an address of a client on a point fails it.
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -19,6 +22,11 @@ import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "./index.js";
 const READS = { reads: [], writes: [] };
 const SERVER = "rpc.server.call.duration";
 const CLIENT = "rpc.client.call.duration";
+
+/** The keys that a point of the two histograms can have: each has one value for each procedure, status or server */
+const POINT_KEYS: ReadonlySet<string> = new Set(["rpc.system.name", "rpc.method", "rpc.status_code", "error.type", "server.address", "server.port", "service.version"]);
+/** The keys that each point has */
+const REQUIRED_KEYS = ["rpc.system.name", "rpc.method", "rpc.status_code"] as const;
 
 const capture = captureTelemetry({ sdk: "external" });
 let telemetry: ReturnType<typeof startNodeTelemetry> | undefined;
@@ -139,5 +147,38 @@ describe("the metrics of the calls of a host", () => {
       await mcp.close();
     }
     expect(await points()).toEqual({ served: ["test.read OK"], sent: [] });
+  });
+
+  it("gives each point the procedure and the status of its call, and only keys of low cardinality, on each face", async () => {
+    const http = clientOn(new HttpTransport({ baseUrl: address("http") }));
+    const ws = clientOn(new WebSocketTransport({ url: address("websocket"), heartbeat: { enabled: false }, reconnect: { enabled: false } }));
+    for (const client of [http, ws]) {
+      expect(await client.call({ service: "test", operation: "forward" }, {})).toBe(7);
+      await expect(client.call({ service: "test", operation: "fails" }, {})).rejects.toThrow();
+    }
+    const mcp = new McpClient({ name: "call-metrics", version: "0" });
+    await mcp.connect(new StreamableHTTPClientTransport(new URL(address("mcp"))) as never);
+    try {
+      await mcp.callTool({ name: "test.read", arguments: {} });
+      await mcp.callTool({ name: "test.fails", arguments: {} });
+    } finally {
+      await mcp.close();
+    }
+
+    const read = (await capture.metricPoints()).filter((point) => point.name === SERVER || point.name === CLIENT);
+    const methods = (name: string): string[] => [...new Set(read.filter((point) => point.name === name).map((point) => String(point.attributes["rpc.method"])))].sort();
+    expect(methods(SERVER)).toEqual(["test.fails", "test.forward", "test.read"]);
+    expect(methods(CLIENT)).toEqual(["test.fails", "test.forward", "test.read"]);
+    const faults = read.flatMap((point) => [
+      ...Object.keys(point.attributes)
+        .filter((key) => !POINT_KEYS.has(key))
+        .map((key) => `${point.name} ${String(point.attributes["rpc.method"])}: the key ${key} is not of low cardinality`),
+      ...REQUIRED_KEYS.filter((key) => point.attributes[key] === undefined).map((key) => `${point.name} ${String(point.attributes["rpc.method"])}: no ${key}`),
+    ]);
+    expect(faults).toEqual([]);
+    const statuses = new Set(read.map((point) => `${point.name} ${String(point.attributes["rpc.method"])} ${String(point.attributes["rpc.status_code"])}`));
+    expect(statuses).toContain(`${SERVER} test.read OK`);
+    expect([...statuses].some((status) => status.startsWith(`${SERVER} test.fails `) && !status.endsWith(" OK"))).toBe(true);
+    expect(read.filter((point) => point.name === CLIENT).every((point) => typeof point.attributes["server.address"] === "string")).toBe(true);
   });
 });
