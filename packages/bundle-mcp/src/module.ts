@@ -120,8 +120,9 @@ export const mcpNamespaces: readonly string[] = [
  * - `mongo.watch` is a stream without an end, `mongo.documents.bulk` and `sqlite.transaction`
  *   change data in bulk, and `sqlite.migrate` and `sqlite.backup` change or copy the database
  *   file (roadmap R44);
- * - `sqlite.clearDatabase` drops each table of a database, and `sqlite.snapshot` replaces the file
- *   at its path. The other generated procedures of `@mark1russell7/sqlite` are tools;
+ * - `sqlite.clearDatabase` drops each table of a database, `sqlite.snapshot` replaces the file
+ *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder. The other
+ *   generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
  *   (roadmap 3.2). The bundle does not import that package, so the MCP server does not have them.
  *   The names stay here: if a host adds the package, they stay out of the tools. They work only on
@@ -152,6 +153,7 @@ export const mcpExclude: readonly string[] = [
   "sqlite.transaction",
   "sqlite.clearDatabase",
   "sqlite.snapshot",
+  "sqlite.quarantine",
   "mongo.documents.bulk",
   "mongo.watch",
   "vitest.watch",
