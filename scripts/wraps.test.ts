@@ -9,7 +9,21 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { coverageKey, type HomeExempt, type UnwrappedList, unwrappedProblems, type WrapFile } from "../packages/compiler/dist/wraps.js";
 import { root, workspacePackages } from "./lib/workspace.ts";
-import { callPaths, GENERATE_COMMAND, manifestSource, programUseProblems, pureProblems, runProblems, type WrapProgram } from "./wraps.ts";
+import {
+  callPaths,
+  entriesReport,
+  entryProblems,
+  GENERATE_COMMAND,
+  homeEntriesOf,
+  manifestSource,
+  programUseProblems,
+  prunedEntries,
+  pureProblems,
+  runProblems,
+  runtimeEntriesOf,
+  type EntryDecisions,
+  type WrapProgram,
+} from "./wraps.ts";
 
 describe("the list of the functions with no procedure of the repository", () => {
   it("has an entry for each function with no procedure of the manifests in the repository", () => {
@@ -153,5 +167,129 @@ describe("runProblems", () => {
 
   it("takes a recorded null as a result", () => {
     assert.deepEqual(runProblems({ ...program, result: null }, { first: null, second: null }, true), []);
+  });
+});
+
+describe("the runtime entries of a home", () => {
+  it("lists the entries with a JavaScript file, and skips patterns, JSON files and package.json", () => {
+    const manifest = {
+      exports: {
+        ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
+        "./graph": { types: "./dist/graph.d.ts", import: "./dist/graph.js" },
+        "./types-only": { types: "./dist/only.d.ts" },
+        "./features.json": "./features.json",
+        "./dependencies/*": "./dependencies/*.json",
+        "./package.json": "./package.json",
+      },
+    };
+    assert.deepEqual(runtimeEntriesOf(manifest), [".", "./graph"]);
+  });
+
+  it("gives the entry . of a package with no exports map and a main", () => {
+    assert.deepEqual(runtimeEntriesOf({ main: "dist/index.js" }), ["."]);
+    assert.deepEqual(runtimeEntriesOf({}), []);
+  });
+
+  it("joins the wrap packages of one home", () => {
+    const manifest = { exports: { ".": "./a.js", "./b": "./b.js", "./c": "./c.js" } };
+    const homes = homeEntriesOf([
+      { home: "@scope/home", entry: "./b", homeManifest: manifest },
+      { home: "@scope/home", entry: ".", homeManifest: manifest },
+    ]);
+    assert.deepEqual(homes, [{ home: "@scope/home", runtime: [".", "./b", "./c"], wrapped: [".", "./b"] }]);
+  });
+});
+
+describe("entryProblems", () => {
+  const home = { home: "@scope/home", runtime: [".", "./layers", "./testing"], wrapped: ["."] };
+  const list: EntryDecisions = {
+    kinds: { callback: { item: "callback-inputs", reason: "A function is an input." } },
+    homes: {
+      "@scope/home": {
+        "./layers": { kind: "callback", reason: "Its compose takes and gives functions." },
+        "./testing": { item: "wrap-testing-entry", reason: "A later wrap covers it." },
+      },
+    },
+  };
+
+  it("gives no problem when each runtime entry has a wrap package or a decision", () => {
+    assert.deepEqual(entryProblems(list, [home]), []);
+  });
+
+  it("fails for a new entry with no wrap package and no decision", () => {
+    const problems = entryProblems(list, [{ ...home, runtime: [...home.runtime, "./new"] }]);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0]!, /@scope\/home exports the entry \.\/new with no wrap package and no decision/);
+  });
+
+  it("fails for a decision of an entry that a wrap package covers, or that the home does not export", () => {
+    const problems = entryProblems(list, [{ ...home, wrapped: [".", "./testing"], runtime: [".", "./testing"] }]).filter((problem) => /stale/.test(problem));
+    assert.equal(problems.length, 2);
+    assert.match(problems[0]!, /\.\/layers is stale: @scope\/home has no runtime entry/);
+    assert.match(problems[1]!, /\.\/testing is stale: a wrap package covers the entry now/);
+  });
+
+  it("fails for a decision with no reason, no item, a bad item or an unknown kind", () => {
+    const bad: EntryDecisions = {
+      kinds: {},
+      homes: {
+        "@scope/home": {
+          "./layers": { item: "Bad Item", reason: " " },
+          "./testing": { kind: "missing", reason: "x" },
+        },
+      },
+    };
+    const problems = entryProblems(bad, [home]);
+    assert.ok(problems.some((problem) => /layers has no reason/.test(problem)));
+    assert.ok(problems.some((problem) => /not an item id/.test(problem)));
+    assert.ok(problems.some((problem) => /the kind missing, which is not in kinds/.test(problem)));
+    assert.deepEqual(entryProblems({ kinds: {}, homes: { "@scope/home": { "./layers": { reason: "x" } } } }, [{ ...home, runtime: [".", "./layers"] }]).length, 1);
+  });
+
+  it("fails for a home with no wrap package and for a kind that nothing uses", () => {
+    const problems = entryProblems({ kinds: { idle: { item: "idle-item", reason: "x" } }, homes: { "@scope/gone": { "./a": { item: "an-item", reason: "x" } } } }, []);
+    assert.deepEqual(problems.map((problem) => problem.replace(/^wraps.entries.json: /, "")), [
+      "the home @scope/gone has no wrap package. Remove its decisions",
+      "no decision has the kind idle. Remove the kind",
+    ]);
+  });
+});
+
+describe("prunedEntries and entriesReport", () => {
+  const home = { home: "@scope/home", runtime: [".", "./a", "./b"], wrapped: ["."] };
+  const list: EntryDecisions = {
+    kinds: { open: { item: "an-item", reason: "x" }, idle: { item: "idle-item", reason: "x" } },
+    homes: {
+      "@scope/home": { "./a": { kind: "open", reason: "x" }, ".": { item: "old-item", reason: "x" }, "./gone": { item: "old-item", reason: "x" } },
+      "@scope/other": { "./z": { item: "old-item", reason: "x" } },
+    },
+  };
+
+  it("removes the stale decisions, the unknown homes and the kinds that nothing uses", () => {
+    const { list: kept, removed } = prunedEntries(list, [home]);
+    assert.deepEqual(Object.keys(kept.homes["@scope/home"]!), ["./a"]);
+    assert.deepEqual(Object.keys(kept.kinds), ["open"]);
+    assert.deepEqual(removed, ["@scope/home .", "@scope/home ./gone", "@scope/other (the home has no wrap package)", "the kind idle"]);
+  });
+
+  it("lists the wrapped, decided and open entries of each home", () => {
+    assert.deepEqual(entriesReport(list, [home]), ["@scope/home: 3 runtime entries; wrapped .; decided ./a; OPEN ./b"]);
+  });
+});
+
+describe("the entries of the wrapped homes of the repository", () => {
+  it("each runtime entry of each wrapped home has a wrap package or a decision in wraps.entries.json", () => {
+    // The check reads the exports map of each home in node_modules, so it needs the install and no build.
+    const wraps = [];
+    for (const { path } of workspacePackages()) {
+      if (!existsSync(join(path, "wrap.json"))) continue;
+      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile;
+      const folder = wrap.home === (JSON.parse(readFileSync(join(path, "package.json"), "utf8")) as { name: string }).name ? path : join(path, "node_modules", ...wrap.home.split("/"));
+      const homeManifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as Record<string, unknown>;
+      wraps.push({ home: wrap.home, entry: wrap.entry ?? ".", homeManifest });
+    }
+    assert.ok(wraps.length > 0);
+    const list = JSON.parse(readFileSync(join(root, "wraps.entries.json"), "utf8")) as EntryDecisions;
+    assert.deepEqual(entryProblems(list, homeEntriesOf(wraps)), []);
   });
 });
