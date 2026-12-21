@@ -105,6 +105,7 @@
   },
   "dependencies": {
     "@mark1russell7/files": "^0.0.4",
+    "@mark1russell7/otel-ts": "^0.16.6",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   },

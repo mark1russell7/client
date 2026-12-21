@@ -10,6 +10,8 @@
  *   request id and the error.
  * - Without a logger, each line goes to the console, with the same method and the same arguments
  *   as before. `CONSOLE_LOGGER` is the console adapter of the port, for the hooks that get a logger.
+ * - A logger with `keepsConsole` gets each line, and the console gets its lines as without a logger.
+ *   The log records of a host use it (`recordLogger()` of `@procedures/peer`).
  */
 
 /** The levels of a log line, from the least to the most severe. They are the levels of the runner. */
@@ -24,6 +26,16 @@ export type LogFields = Readonly<Record<string, unknown>>;
  */
 export interface Logger {
   log(level: LogLevel, message: string, fields: LogFields): void;
+  /**
+   * True: this logger does not replace the console. The console gets the same lines as without a
+   * logger, and the logger gets them too. The default is false: the lines go to the logger only.
+   */
+  readonly keepsConsole?: boolean | undefined;
+}
+
+/** This function tells if the console gets the lines: there is no logger, or the logger keeps the console. */
+export function writesConsole(logger: Logger | undefined): boolean {
+  return logger === undefined || logger.keepsConsole === true;
 }
 
 /** The method of the console for each level: `info` writes with `console.log`. */
@@ -44,9 +56,10 @@ export const CONSOLE_LOGGER: Logger = Object.freeze({
 /**
  * This function writes one log line. With a logger, the logger gets the level, the message and the
  * fields. Without a logger, the console method of the level gets `consoleArgs`: the line as before.
+ * With a logger that keeps the console (`keepsConsole`), the two get the line.
  * A face of another package uses it too, so its default output stays the same.
  */
 export function writeLog(logger: Logger | undefined, level: LogLevel, message: string, fields: LogFields, ...consoleArgs: unknown[]): void {
-  if (logger) logger.log(level, message, fields);
-  else console[CONSOLE_METHODS[level]](...consoleArgs);
+  logger?.log(level, message, fields);
+  if (writesConsole(logger)) console[CONSOLE_METHODS[level]](...consoleArgs);
 }
