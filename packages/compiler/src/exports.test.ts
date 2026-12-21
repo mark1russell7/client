@@ -74,10 +74,10 @@ describe("generateExportsManifest", () => {
 
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
-      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
+      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
       "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lengthOf",
       "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale",
-      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
+      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
     ]);
   });
 
@@ -86,7 +86,6 @@ describe("generateExportsManifest", () => {
       ["bag", "output-not-json"],
       ["boxed", "output-not-json"],
       ["broken", "input-not-json"],
-      ["bytesOf", "output-not-json"],
       ["coin", "output-not-json"],
       ["curried", "function-parameter"],
       ["deck", "output-not-json"],
@@ -654,7 +653,7 @@ describe("codecs", () => {
     expect(detail("feed")).toBe("fn: (values: Iterable<number>) => number");
   });
 
-  it("gives a typed array of numbers the list of its numbers in an input and in an output, and refuses bytes", async () => {
+  it("gives a typed array of numbers the list of its numbers in an input and in an output", async () => {
     const outputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.output;
     const int32 = { type: "integer", minimum: -(2 ** 31), maximum: 2 ** 31 - 1 };
     expect(outputOf("squares")).toEqual({ type: "array", items: int32, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Int32Array" });
@@ -663,8 +662,6 @@ describe("codecs", () => {
     const inputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.input;
     expect((inputOf("halves")["properties"] as Record<string, unknown>)["values"]).toEqual({ type: "array", items: { type: "number" } });
     expect(await client.exec(["fixture", "halves"], { values: [1, 3] })).toEqual({ halves: [0.5, 1.5] });
-    const detail = (name: string) => manifest.exempt.find((exemption) => exemption.name === name)?.detail;
-    expect(detail("bytesOf")).toBe("Uint8Array");
     // The loader makes the Int32Array of the input, and the range of the type holds each item
     expect(await client.exec(["fixture", "packedSum"], { values: [1, 2, 3] })).toBe(6);
     await expect(client.exec(["fixture", "packedSum"], { values: [2 ** 31] })).rejects.toThrow();
@@ -675,9 +672,7 @@ describe("codecs", () => {
   it("gives a union parameter the schema of its JSON members, and refuses the values of the other members", async () => {
     const inputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.input;
     const dropped = (names: string) => `The procedure does not take the members of the type that are not JSON: ${names}.`;
-    expect(inputOf("lengthOf")).toMatchObject({ properties: { value: { type: "string", description: dropped("Uint8Array") } }, required: ["value"] });
-    expect(await client.exec(["fixture", "lengthOf"], { value: "abc" })).toBe(3);
-    await expect(client.exec(["fixture", "lengthOf"], { value: [1, 2] })).rejects.toThrow();
+    expect(await client.exec(["fixture", "timeOf"], { at: [1, 2] }).catch(() => "refused")).toBe("refused");
     // An optional union keeps its optional parameter: the input can have no value
     expect(inputOf("timeOf")).toMatchObject({ properties: { at: { type: "number", description: dropped("Date") } } });
     expect(inputOf("timeOf")["required"] ?? []).toEqual([]);
@@ -687,9 +682,30 @@ describe("codecs", () => {
     expect(manifest.exempt.find((exemption) => exemption.name === "either")?.reason).toBe("input-not-json");
   });
 
+  it("gives bytes the list of their integers from 0 to 255, in an input, an output and a union with a string", async () => {
+    const bytes = { type: "array", items: { type: "integer", minimum: 0, maximum: 255 }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Uint8Array" };
+    const procedureOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!;
+    expect(procedureOf("bytesOf").output).toEqual(bytes);
+    expect(await client.exec(["fixture", "bytesOf"], { text: "Hi" })).toEqual([72, 105]);
+    // The union keeps its two members: a string is a text, and a list is bytes
+    expect(procedureOf("lengthOf").input).toEqual({ type: "object", properties: { value: { anyOf: [{ type: "string" }, bytes] } }, required: ["value"], additionalProperties: false });
+    expect(await client.exec(["fixture", "lengthOf"], { value: "abc" })).toBe(3);
+    expect(await client.exec(["fixture", "lengthOf"], { value: [1, 2] })).toBe(2);
+    expect(await client.exec(["fixture", "textOrBytes"], { value: "AQI=" })).toBe("text");
+    expect(await client.exec(["fixture", "textOrBytes"], { value: [1, 2] })).toBe("bytes");
+    expect(await client.exec(["fixture", "textOrBytes"], { value: [] })).toBe("bytes");
+    // The loader makes a Uint8Array at each depth of the input
+    expect(await client.exec(["fixture", "byteSum"], { record: { parts: [[1, 2], [255]] } })).toBe(258);
+    // A value out of the range of a byte fails the check of the input: a Uint8Array would change it
+    await expect(client.exec(["fixture", "lengthOf"], { value: [256] })).rejects.toThrow();
+    await expect(client.exec(["fixture", "byteSum"], { record: { parts: [[-1]] } })).rejects.toThrow();
+    await expect(client.exec(["fixture", "byteSum"], { record: { parts: [[0.5]] } })).rejects.toThrow();
+    expect(jsonValue({ bytes: new Uint8Array([0, 255]) })).toEqual({ bytes: [0, 255] });
+  });
+
   it("refuses the schema of a typed array whose type has no codec", () => {
-    const decode = codecDecoder({ type: "array", items: { type: "integer" }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Uint8Array" }, {});
-    expect(() => decode?.([1])).toThrow(/Uint8Array/);
+    const decode = codecDecoder({ type: "array", items: { type: "integer" }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "BigInt64Array" }, {});
+    expect(() => decode?.([1])).toThrow(/BigInt64Array/);
   });
 
   it("lets a property of a type parameter be absent, because its value can be undefined", async () => {

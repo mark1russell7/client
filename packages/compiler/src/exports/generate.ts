@@ -141,7 +141,7 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["Set", "set"],
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
-  // A Uint8Array holds bytes. It is not in TYPED_ARRAYS, so the form of bytes stays open
+  // Bytes (a Uint8Array) are a typed array too: a list of integers from 0 to 255
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
 
@@ -378,7 +378,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // Else an interface takes a handle of each class of the package that it accepts
         const accepted = error.isFunction || handle !== undefined || constructed !== undefined ? undefined : interfaceHandleSchema(parameterType);
         const handleOrAccepted = handle ?? accepted;
-        // Else a union takes its members that are JSON, for example the string of `string | Uint8Array`
+        // Else a union takes its members that are JSON, for example the number of `number | Date`
         const made = (constructed !== undefined && !("problem" in constructed)) || (constructed === undefined && handleOrAccepted !== undefined);
         const members = made ? undefined : jsonMembersSchema(parameterType);
         if (constructed !== undefined && !("problem" in constructed)) schema = constructed;

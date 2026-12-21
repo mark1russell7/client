@@ -382,6 +382,16 @@ export function lengthOf(value: string | Uint8Array): number {
   return value.length;
 }
 
+export function textOrBytes(value: string | Uint8Array): string {
+  return value instanceof Uint8Array ? "bytes" : typeof value === "string" ? "text" : "other";
+}
+
+export function byteSum(record: { readonly parts: readonly Uint8Array[] }): number {
+  // The loader decodes each list of the input, so the function gets the type of its parameter
+  if (!record.parts.every((part) => part instanceof Uint8Array)) throw new TypeError("a part is not a Uint8Array");
+  return record.parts.reduce((sum, part) => part.reduce((total, value) => total + value, sum), 0);
+}
+
 export function timeOf(at?: number | Date): number {
   return at instanceof Date ? at.getTime() : (at ?? 0);
 }

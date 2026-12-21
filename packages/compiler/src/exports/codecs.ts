@@ -3,8 +3,9 @@
  * cannot hold. The keyword `x-procedures-codec` of a schema names the codec (`ExportsCodec`).
  *
  * The loader decodes an input with its schema before the call, so the function gets a `bigint`, a
- * `Map`, a `Set` or a typed array. `jsonValue()` encodes an output from the value. The codec is in the manifest, so
- * each face of a procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
+ * `Map`, a `Set` or a typed array. Bytes are a typed array too. `jsonValue()` encodes an output
+ * from the value. The codec is in the manifest, so each face of a procedure (in process, HTTP, MCP,
+ * the CLI) reads the same JSON form.
  */
 
 import * as z from "zod";
@@ -28,10 +29,15 @@ const integers = (bits: number, signed: boolean): ExportsJsonSchema =>
 /**
  * The typed arrays of numbers with the codec `typed-array`, by the name of the type. The items of an
  * integer type have the range of the type, so a value out of the range fails the check of an input.
- * A `Uint8Array` holds bytes. It has no codec, so the form of bytes stays open.
+ *
+ * Bytes (a `Uint8Array`) have the same form: a list of integers from 0 to 255. This form is
+ * approximately 3 times larger than base64 text. But a base64 text is also a string, so in a union,
+ * for example `string | Uint8Array`, the procedure cannot know which member the caller gives. A list
+ * is not a string, so each member of such a union stays available.
  */
 export const TYPED_ARRAYS: ReadonlyMap<string, TypedArrayType> = new Map([
   ["Int8Array", { items: integers(8, true), from: (items) => Int8Array.from(items) }],
+  ["Uint8Array", { items: integers(8, false), from: (items) => Uint8Array.from(items) }],
   ["Uint8ClampedArray", { items: integers(8, false), from: (items) => Uint8ClampedArray.from(items) }],
   ["Int16Array", { items: integers(16, true), from: (items) => Int16Array.from(items) }],
   ["Uint16Array", { items: integers(16, false), from: (items) => Uint16Array.from(items) }],
