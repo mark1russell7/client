@@ -137,6 +137,10 @@ const CsvStringifyInputSchema = z.object({
   header: z.boolean().optional().describe("False: no row with the names of the columns (default: true)"),
   delimiter,
   lineBreak: z.enum(["\r\n", "\n"]).optional().describe("The line break after each row (default: CRLF)"),
+  formulas: z
+    .enum(["keep", "escape"])
+    .optional()
+    .describe("escape: a text that starts with =, +, -, @, a tab, CR or LF gets a ' first, so a spreadsheet does not calculate it (default: keep)"),
 });
 
 const CsvStringifyOutputSchema = z.object({ text: z.string().describe("The CSV text") });

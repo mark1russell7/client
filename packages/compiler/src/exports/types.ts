@@ -67,12 +67,21 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `bigint`: a decimal string, for example `"-42"`.
  * - `map`: a `Map` or a `ReadonlyMap` is a list of entries, each one `[key, value]`.
  * - `set`: a `Set` or a `ReadonlySet` is a list of values.
- * - `iterable`: an `Iterable` input is a list. An output stays exempt, because an iterable can have no end.
+ * - `iterable`: an `Iterable` input is a list. A handle of an iterable class of the package is the other
+ *   member of its union. An output stays exempt, because an iterable can have no end.
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
- *   input. A `Uint8Array` holds bytes, so it has no codec and stays exempt.
+ *   input. Bytes (a `Uint8Array`) are a list of integers from 0 to 255.
+ * - `non-finite`: a number that is not finite is a string, as in the JSON mapping of protobuf:
+ *   `"Infinity"`, `"-Infinity"` or `"NaN"`. A finite number stays a number. Only a manifest whose
+ *   overlay sets `nonFinite` has this codec, because the form makes each number schema larger.
+ * - `date`: a `Date` is a string of the format `date-time` (ISO 8601, RFC 3339), for example
+ *   `"2026-12-21T10:00:00.000Z"`. An input has the offset `Z` or a numeric offset, and the loader makes a
+ *   `Date` of the instant. An output is always in UTC with milliseconds, as `toISOString()` gives it.
+ *   A `Date` that is not valid, or that has a year outside 0000 to 9999, has no form: the check of an
+ *   output fails.
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date";
 
 /**
  * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name

@@ -5,3 +5,4 @@ export * from "./api.js";
 export * from "./call.js";
 export * from "./record.js";
 export * from "./procedures/sink/index.js";
+export * from "./notes.js";

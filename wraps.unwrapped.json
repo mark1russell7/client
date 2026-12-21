@@ -1,16 +1,8 @@
 {
   "kinds": {
-    "bytes": {
-      "item": "bytes-codec",
-      "reason": "The input or the result holds bytes. The generator has no codec for a Uint8Array."
-    },
     "callback": {
       "item": "callback-inputs",
-      "reason": "The function needs a function as an input. A call of a procedure cannot give a function with arguments."
-    },
-    "date": {
-      "item": "date-codec",
-      "reason": "The input holds a Date. The generator has no codec for a Date."
+      "reason": "The function needs a callback that no sub-program can give. A sub-program is one call of a pure procedure as data, and it gives a value at once. These callbacks have an effect, give only a promise, or take or give an object with methods. Decision: the function stays unwrapped for good. A named handler registry is not a form: it would be a second registry next to the procedure registry. A chain of procedures as a callback works only for a function with a JSON result, and it needs a procedure with an effect. The pattern is dag.traverse: its visit is a deferred call that the procedure starts for each node. A session that needs such a function writes its procedure by hand on that pattern, and then the entry goes."
     },
     "error-value": {
       "item": "error-value-codec",
@@ -23,10 +15,6 @@
     "iterator-output": {
       "item": "iterator-outputs",
       "reason": "The function gives a lazy generator of steps. A procedure gives one result."
-    },
-    "non-finite-number": {
-      "item": "non-finite-number-codec",
-      "reason": "The result can hold Infinity, -Infinity or NaN. JSON has no form for a number that is not finite."
     },
     "object-input": {
       "item": "object-inputs",
@@ -108,10 +96,6 @@
       "concat": {
         "kind": "iterator-output",
         "reason": "It gives a Generator of the items of each iterable."
-      },
-      "dateCompare": {
-        "kind": "date",
-        "reason": "It compares two Date values."
       },
       "distinct": {
         "kind": "iterator-output",
@@ -325,21 +309,15 @@
     "@mark1russell7/collections/dag": {
       "createProcessor": {
         "kind": "callback",
-        "reason": "It needs fn, a function of each node."
+        "reason": "It needs fn, a function of each node. The procedure dag.traverse uses it for the packages of a workspace: its visit is a deferred call that runs for each node. A general graph has no procedure."
       },
       "executeDAG": {
         "kind": "callback",
-        "reason": "It needs processor, a function of each node."
+        "reason": "It needs processor, a function of each node. The procedure dag.traverse uses it for the packages of a workspace: its visit is a deferred call that runs for each node. A general graph has no procedure."
       },
       "executeDAGSequential": {
         "kind": "callback",
-        "reason": "It needs processor, a function of each node."
-      }
-    },
-    "@mark1russell7/collections/graph": {
-      "stopOrder": {
-        "kind": "non-finite-number",
-        "reason": "With no time windows, the slack of each visit is Infinity."
+        "reason": "It needs processor, a function of each node. The procedure dag.traverse uses it for the packages of a workspace: its visit is a deferred call that runs for each node. A general graph has no procedure."
       }
     },
     "@mark1russell7/collections/summary-tree": {
@@ -455,10 +433,6 @@
       }
     },
     "@mark1russell7/rigor-proxy": {
-      "answerBytes": {
-        "kind": "bytes",
-        "reason": "The result is bytes."
-      },
       "applierOf": {
         "kind": "object-output",
         "reason": "The result is an applier with the method push."
@@ -471,10 +445,6 @@
         "kind": "object-output",
         "reason": "The result is a connection with the method read."
       },
-      "encodeWebSocketFrame": {
-        "kind": "bytes",
-        "reason": "The mask and the result are bytes."
-      },
       "frameLinkOf": {
         "kind": "object-input",
         "reason": "It needs a clock with the method now."
@@ -482,14 +452,6 @@
       "httpFramers": {
         "kind": "object-output",
         "reason": "The result is two framers with the method push."
-      },
-      "readWebSocketFrame": {
-        "kind": "bytes",
-        "reason": "The mask of the frame is bytes."
-      },
-      "splitBytes": {
-        "kind": "bytes",
-        "reason": "The result is bytes."
       },
       "startFaultProxy": {
         "kind": "callback",
@@ -614,20 +576,16 @@
         "reason": "It needs migrations, functions of the database."
       },
       "openCheckedEventLog": {
-        "kind": "date",
-        "reason": "Its option quarantine.now is a Date."
+        "kind": "object-output",
+        "reason": "It gives a log with the method close. It also needs parse, a function."
       },
       "openEventLog": {
         "kind": "object-output",
         "reason": "It gives an event log with the method close."
       },
       "openOrQuarantine": {
-        "kind": "callback",
-        "reason": "It needs open, a function of the path. Its option now is also a Date."
-      },
-      "quarantine": {
-        "kind": "date",
-        "reason": "Its option now is a Date."
+        "kind": "error-value",
+        "reason": "Its result holds the Error of each fault. It also needs open, a function of the path."
       },
       "readTransaction": {
         "item": "optional-function-options",
@@ -658,16 +616,78 @@
         "reason": "It needs the sqlite3 WebAssembly module, an object with methods."
       }
     },
-    "@mark1russell7/strategy-search": {
-      "crowdingDistances": {
-        "kind": "non-finite-number",
-        "reason": "Each of the two ends of each objective gets the distance Infinity."
-      }
-    },
     "@mark1russell7/strategy-space": {
       "listOptions": {
         "item": "generic-recursive-types",
         "reason": "The type ListItem<S> of its output maps itself at each level, with the type parameter S unbound. The generator stops at 64 levels."
+      }
+    },
+    "@mark1russell7/text/english": {
+      "countOf": {
+        "kind": "other-entry",
+        "reason": "The root entry covers it: the procedure text.countOf."
+      }
+    },
+    "@mark1russell7/text/lines": {
+      "textLines": {
+        "kind": "iterator-output",
+        "reason": "It gives an AsyncGenerator of the lines of a stream."
+      }
+    },
+    "@mark1russell7/text/print": {
+      "createPrinter": {
+        "kind": "object-output",
+        "reason": "It gives a Printer: an object with the methods line, table and status."
+      }
+    },
+    "@mark1russell7/text/redact": {
+      "findSecretShapes": {
+        "kind": "object-input",
+        "reason": "Its parameter shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
+      },
+      "findSecretShapesInValue": {
+        "kind": "object-input",
+        "reason": "Its parameter shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
+      },
+      "redactSecretShapes": {
+        "kind": "object-input",
+        "reason": "Its option shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
+      }
+    },
+    "@mark1russell7/text/search": {
+      "searchKey": {
+        "kind": "other-entry",
+        "reason": "The root entry covers it: the procedure text.searchKey."
+      },
+      "wordSearch": {
+        "kind": "other-entry",
+        "reason": "The root entry covers it: the procedure text.wordSearch."
+      }
+    },
+    "@mark1russell7/text/vector": {
+      "fuseRanks": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "unitVector": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndex": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndexBytes": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndexOf": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorRank": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
       }
     }
   }

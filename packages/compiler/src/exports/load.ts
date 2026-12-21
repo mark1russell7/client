@@ -9,15 +9,17 @@ import {
   defineModule,
   defineProcedure,
   handleModule,
+  HANDLE_KEYWORD,
   handleScopeOf,
   isHandleRef,
   type AnyProcedure,
   type Effects,
+  type HandleRef,
   type ProcedureContext,
   type ProcedureModule,
 } from "@procedures/client/browser";
 import type { ExportProcedure, ExportsConstruct, ExportsJsonSchema, ExportsManifest } from "./types.js";
-import { CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT } from "./types.js";
+import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT } from "./types.js";
 import { codecDecoder } from "./codecs.js";
 import { withDefinitions } from "./definitions.js";
 import { handleKindsOf } from "./handles.js";
@@ -164,14 +166,13 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
     handler: async (value: unknown, ctx?: ProcedureContext) => {
       let record = (value ?? {}) as Record<string, unknown>;
       if (programs) record = (await withSubPrograms(record, procedure.input, defs, procedure.path, ctx)) as Record<string, unknown>;
-      if (handleInputs.length > 0) {
+      // A union of a handle and a list takes the list as it is, so a call with no handle needs no scope.
+      // The inline form of a record is an object too: only an object with the one key `handle` is a handle
+      const refs = handleInputs.filter(([name]) => isHandleRef(record[name]) && Object.keys(record[name] as object).length === 1);
+      if (refs.length > 0) {
         const scope = handleScopeOf(ctx);
         record = { ...record };
-        for (const [name, kinds] of handleInputs) {
-          // A union of a record handle and a list takes the list as it is
-          const ref = record[name];
-          if (isHandleRef(ref)) record[name] = scope.get(ref, kinds);
-        }
+        for (const [name, kinds] of refs) record[name] = scope.get(record[name] as HandleRef, kinds);
       }
       if (handleOutput === undefined) return jsonValue(await call(record));
       // The scope must exist before the call, so a call with no scope opens no object
@@ -187,11 +188,38 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
       }
     },
   }) as AnyProcedure;
-  // A sub-program calls a pure function that gives its value at once, and that takes no sub-program
-  if (eager !== undefined && !programs && handleInputs.length === 0 && handleOutput === undefined && procedure.async !== true && isPure(procedure.effects)) {
-    registerOperator(defined.handler as object, { path: procedure.path, input, call: (record) => jsonValue(callWith(eager, record)) });
+  // A sub-program calls a pure function that gives its value at once, and that takes no sub-program.
+  // A handle in a union with an iterable list reads the scope only for a handle, so the operator takes the list
+  const operatorInput = operatorInputSchema(procedure.input, handleInputs);
+  const operatorEffects = handleInputs.length === 0 ? procedure.effects : withoutHandleReads(procedure.effects);
+  if (eager !== undefined && !programs && operatorInput !== undefined && handleOutput === undefined && procedure.async !== true && isPure(operatorEffects)) {
+    const listInput = operatorInput === procedure.input ? input : z.fromJSONSchema(withDefinitions(operatorInput, defs) as never);
+    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record)) });
   }
   return defined;
+}
+
+/**
+ * The input schema of the operator of a procedure. A sub-program has no handle scope. So each handle
+ * input keeps only the other members of its union, and one of them must be an iterable list. The
+ * result is undefined when a handle input has no such list.
+ */
+function operatorInputSchema(input: ExportsJsonSchema, handleInputs: ReadonlyArray<readonly [string, readonly string[]]>): ExportsJsonSchema | undefined {
+  if (handleInputs.length === 0) return input;
+  const properties = { ...((input["properties"] ?? {}) as Record<string, ExportsJsonSchema>) };
+  for (const [name] of handleInputs) {
+    const { anyOf, ...rest } = properties[name] ?? {};
+    if (!Array.isArray(anyOf)) return undefined;
+    const others = (anyOf as ExportsJsonSchema[]).filter((member) => !(HANDLE_KEYWORD in member));
+    if (!others.some((member) => member[CODEC_KEYWORD] === "iterable")) return undefined;
+    properties[name] = others.length === 1 ? { ...rest, ...others[0] } : { ...rest, anyOf: others };
+  }
+  return { ...input, properties };
+}
+
+/** The effects without the read of the handle scope. */
+function withoutHandleReads(effects: Effects | undefined): Effects | undefined {
+  return effects?.reads === undefined ? effects : { ...effects, reads: effects.reads.filter((name) => name !== "handles") };
 }
 
 /** True when a procedure takes or gives a handle. */

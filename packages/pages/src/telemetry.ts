@@ -16,7 +16,8 @@
  * - With no SDK, the API does nothing.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode, trace, type Attributes, type Span } from "@opentelemetry/api";
+import { createProcedureTelemetry, OBSERVED_DURATION_BUCKETS, type CallReport as SharedCallReport } from "@procedures/client/observed";
 
 /** The name of the tracer, the meter and the logger of the procedures of the catalog. */
 export const PAGES_SCOPE = "@procedures/pages";
@@ -53,13 +54,10 @@ export const PAGES_SOURCE_SPAN = "pages.source";
 export const PAGES_STORE_SPAN = "pages.store";
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
-export const PAGES_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+export const PAGES_DURATION_BUCKETS: readonly number[] = OBSERVED_DURATION_BUCKETS;
 
 /** The outcome of a call. */
 export type PagesOutcome = "ok" | "problems" | "error";
-
-/** The value of `error.type` for an error with no code and no class name. */
-const OTHER_ERROR_TYPE = "_OTHER";
 
 /** The description of each histogram. The count of its points gives the rate, and the points with `error.type` give the errors. */
 const HISTOGRAMS = {
@@ -67,40 +65,23 @@ const HISTOGRAMS = {
   [PAGES_STORE_DURATION]: "The duration of each call of the store of the pages. The count gives the rate, and the points with error.type give the errors.",
 } as const;
 
-/** The histograms of each meter provider, by name. A test or a host can replace the global provider. */
-const histograms = new WeakMap<MeterProvider, Map<string, Histogram>>();
-
-/** This function records the time from `started` in a histogram of the global meter provider. */
-function recordDuration(name: keyof typeof HISTOGRAMS, started: number, attributes: Attributes): void {
-  const provider = metrics.getMeterProvider();
-  const known = histograms.get(provider) ?? new Map<string, Histogram>();
-  histograms.set(provider, known);
-  let histogram = known.get(name);
-  if (histogram === undefined) {
-    histogram = provider.getMeter(PAGES_SCOPE).createHistogram(name, { unit: "s", description: HISTOGRAMS[name], advice: { explicitBucketBoundaries: [...PAGES_DURATION_BUCKETS] } });
-    known.set(name, histogram);
-  }
-  histogram.record((performance.now() - started) / 1000, attributes);
-}
-
-/** This function gives the `error.type` of an error: its text code, else the name of its class, else `_OTHER`. */
-export function errorTypeOf(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && code !== "") return code;
-  if (error instanceof Error && error.name !== "") return error.name;
-  return OTHER_ERROR_TYPE;
-}
-
-/** This function gives a log record of severity ERROR in the active context, so the record has the trace link. */
-function failureRecord(body: string, attributes: Attributes): void {
-  logs.getLogger(PAGES_SCOPE).emit({ severityNumber: SeverityNumber.ERROR, severityText: "ERROR", eventName: PAGES_FAILURE_EVENT, body, attributes, context: context.active() });
-}
-
 /** The report of a call: its outcome, and attributes that go only to the span (counts, the id of a component). */
-export interface CallReport {
-  readonly outcome: Exclude<PagesOutcome, "error">;
-  readonly spanAttributes?: Attributes;
-}
+export type CallReport = SharedCallReport<Exclude<PagesOutcome, "error">>;
+
+const telemetry = createProcedureTelemetry<Exclude<PagesOutcome, "error">>({
+  scope: PAGES_SCOPE,
+  durationMetric: PAGES_DURATION,
+  durationDescription: HISTOGRAMS[PAGES_DURATION],
+  histograms: HISTOGRAMS,
+  buckets: PAGES_DURATION_BUCKETS,
+  failureEvent: PAGES_FAILURE_EVENT,
+  failureBody: (method, type) => `The procedure ${method} failed: ${type}`,
+  outcomeAttribute: PAGES_ATTRIBUTES.outcome,
+  // The record of a failed call has the procedure and the class of the error. The outcome is on the span and the point.
+  failureAttributes: (point) => ({ [PAGES_ATTRIBUTES.method]: point[PAGES_ATTRIBUTES.method], [PAGES_ATTRIBUTES.errorType]: point[PAGES_ATTRIBUTES.errorType] }),
+});
+
+const { errorTypeOf, failureRecord, recordDuration, startedAt } = telemetry;
 
 /**
  * This function observes one call of a procedure in an active span. It records the duration in the histogram, and a log
@@ -110,32 +91,7 @@ export interface CallReport {
  * @param run - The call.
  * @param report - This function gives the outcome and the span attributes of the result.
  */
-export async function observed<T>(method: string, run: () => T | Promise<T>, report: (value: T) => CallReport = () => ({ outcome: "ok" })): Promise<T> {
-  const started = performance.now();
-  const attributes: Attributes = { [PAGES_ATTRIBUTES.method]: method };
-  return trace.getTracer(PAGES_SCOPE).startActiveSpan(method, { kind: SpanKind.INTERNAL, attributes }, async (span) => {
-    let point: Attributes = { ...attributes };
-    try {
-      const value = await run();
-      const { outcome, spanAttributes } = report(value);
-      span.setAttribute(PAGES_ATTRIBUTES.outcome, outcome);
-      if (spanAttributes !== undefined) span.setAttributes(spanAttributes);
-      point = { ...point, [PAGES_ATTRIBUTES.outcome]: outcome };
-      return value;
-    } catch (error) {
-      const errorType = errorTypeOf(error);
-      span.recordException(error instanceof Error ? error : String(error));
-      span.setStatus({ code: SpanStatusCode.ERROR, message: errorType });
-      span.setAttributes({ [PAGES_ATTRIBUTES.errorType]: errorType, [PAGES_ATTRIBUTES.outcome]: "error" });
-      point = { ...point, [PAGES_ATTRIBUTES.errorType]: errorType, [PAGES_ATTRIBUTES.outcome]: "error" };
-      failureRecord(`The procedure ${method} failed: ${errorType}`, { [PAGES_ATTRIBUTES.method]: method, [PAGES_ATTRIBUTES.errorType]: errorType });
-      throw error;
-    } finally {
-      span.end();
-      recordDuration(PAGES_DURATION, started, point);
-    }
-  });
-}
+export const observed = <T>(method: string, run: () => T | Promise<T>, report?: (value: T) => CallReport): Promise<T> => telemetry.observed(method, run, report);
 
 /**
  * This function observes one read of a source of a page in an active child span. The span has the kind of the source and
@@ -158,7 +114,7 @@ export function observedSource<T>(kind: string, run: (cache: (state: "hit" | "mi
  * histogram. The span, the point and the log record have the function of the store and no id, no document and no message.
  */
 export async function observedStore<T>(operation: string, run: () => Promise<T>): Promise<T> {
-  const started = performance.now();
+  const started = startedAt();
   const attributes = { [PAGES_ATTRIBUTES.storeOperation]: operation };
   let outcome: Attributes = { [PAGES_ATTRIBUTES.outcome]: "ok" };
   try {

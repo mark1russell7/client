@@ -66,6 +66,12 @@
         ],
         "reason": "packages/site/scripts/gen-data.ts gives it to readStatusBoard of site-pages"
       },
+      "setup-pnpm": {
+        "ignore": [
+          ".github/workflows/release.yml"
+        ],
+        "reason": "moves to the shared release build in #1066"
+      },
       "source-main": {
         "main": "./dist/index.js",
         "reason": "the packages of client are built by design (D:/git/CLAUDE.md), so main is the build. The move to source packages is its own roadmap item"

@@ -116,13 +116,20 @@ describe("the generated procedures of @mark1russell7/strategy-search", () => {
     await expect(call("sweep", { space: SPACE, options: { objectives: OBJECTIVES, evaluate: (): number => 1, enumerate: { mode: "grid", levels: 1 } } })).rejects.toThrow();
   });
 
-  it("has a procedure with no effect for each function of the home, and one exemption for Infinity", () => {
+  it("has a procedure with no effect for each function of the home, and no exemption", () => {
     const names = strategySearchManifest.procedures.map((procedure) => procedure.name).sort();
     expect(names).toEqual(
-      ["dominates", "evolve", "evolveProblems", "frontOf", "greedy", "greedyProblems", "isRead", "objectiveProblems", "paretoRanks", "sweep"].sort(),
+      ["crowdingDistances", "dominates", "evolve", "evolveProblems", "frontOf", "greedy", "greedyProblems", "isRead", "objectiveProblems", "paretoRanks", "sweep"].sort(),
     );
     for (const procedure of strategySearchManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
-    expect(strategySearchManifest.exempt.map((entry) => entry.name)).toEqual(["crowdingDistances"]);
+    expect(strategySearchManifest.exempt).toEqual([]);
+  });
+
+  it("gives the crowding distances, with the string Infinity for each end of an objective", async () => {
+    const points = [[1, 9], [2, 7], [4, 4], [7, 2]];
+    const distances = home.crowdingDistances(points);
+    expect(await call("crowdingDistances", { points })).toEqual(distances.map((distance) => (Number.isFinite(distance) ? distance : String(distance))));
+    expect(distances).toContain(Infinity);
   });
 });
 

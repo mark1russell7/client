@@ -19,8 +19,12 @@
  *   megabytes of features for one box, which is too large for a tool result.
  * - `geo.addressPoint` reads the Census Geocoder for scripts. `geo.geocode` already gives the point of an address to a tool call.
  * - `mail.headers` reads a private mailbox.
- * - The other generated procedures of `geo` (`geoManifest`). Each one is pure, but each tool costs
- *   approximately 386 tokens in the tool list of each session. The tool search decides them.
+ * - Each generated procedure of `geo` (`geoManifest`) with a field that has no description
+ *   (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of each field
+ *   to the model, and the home gives these descriptions in its doc comments. When the home gives
+ *   the text of each field of a procedure, the procedure becomes a tool. Each generated procedure
+ *   of `geo` is pure. Each tool costs approximately 386 tokens in the tool list of a session that
+ *   lists each tool. The search listing of the MCP server does not have this cost.
  * - `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference` are pure forms of
  *   functions of the home. The same cost applies to them.
  * - `notify.send` (not in the bundle) posts to any topic of a public server.
@@ -36,7 +40,8 @@
  * `register.ts` registers the same modules in the global registry.
  */
 
-import { definePackage, pathToKey, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { definePackage, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { proceduresWithoutText } from "@procedures/compiler";
 import { createHostFetch } from "@procedures/http";
 import icsModule, { createIcsModule } from "@procedures/ics/module";
 import mailModule from "@procedures/mail/module";
@@ -75,14 +80,17 @@ export default bundleAssistantModule;
 export const mcpNamespaces: readonly string[] = ["exif", "geo", "ics", "mail", "weather"];
 
 /**
- * The generated procedures of `geo` that are tools. `geo.distanceKm` replaces the deprecated
- * `geo.distance`, so a host can move to it before the removal.
+ * The generated procedures of `geo` that are tools, but have a field with no description.
+ * `geo.distanceKm` replaces the deprecated `geo.distance`, so a host can move to it before the
+ * removal. Its fields `a` and `b` have no text in the home. When the home gives the text, the key
+ * leaves this list, and the list goes.
  */
-const geoGeneratedTools: ReadonlySet<string> = new Set(["geo.distanceKm"]);
+const geoToolsWithoutText: ReadonlySet<string> = new Set(["geo.distanceKm"]);
 
 /**
- * The procedures of those namespaces that are not tools (see the comment of this file). The other
- * generated procedures of `geo` come from `geoManifest`, so a new function of the home is not a tool.
+ * The procedures of those namespaces that are not tools (see the comment of this file). The
+ * generated procedures of `geo` with a field that has no description come from `geoManifest`.
+ * Thus a new function of the home with no text is not a tool.
  */
 export const mcpExclude: readonly string[] = [
   "ics.fetch",
@@ -95,7 +103,7 @@ export const mcpExclude: readonly string[] = [
   "geo.parseGeometry",
   "geo.parseGeoJson",
   "geo.lineReference",
-  ...geoManifest.procedures.map((procedure) => pathToKey(procedure.path)).filter((key) => !geoGeneratedTools.has(key)),
+  ...proceduresWithoutText(geoManifest).filter((key) => !geoToolsWithoutText.has(key)),
 ];
 
 /**

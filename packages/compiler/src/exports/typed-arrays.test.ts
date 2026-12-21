@@ -7,9 +7,11 @@
 
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { TYPED_ARRAYS, type TypedArrayType } from "./codecs.js";
+import { TYPED_ARRAYS, codecDecoder, type TypedArrayType } from "./codecs.js";
+import { jsonValue } from "./json.js";
+import { CODEC_KEYWORD, TYPED_ARRAY_KEYWORD } from "./types.js";
 
-const INTEGER_TYPES = ["Int8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array"];
+const INTEGER_TYPES = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array"];
 const FLOAT_TYPES = ["Float32Array", "Float64Array"];
 
 /** The typed array class of a name, for example Int8Array. */
@@ -37,9 +39,9 @@ function rangeOf(name: string): { readonly min: number; readonly max: number } {
 const holds = (name: string, value: number): boolean => Array.from(typeOf(name).from([value]))[0] === value;
 
 describe("TYPED_ARRAYS", () => {
-  it("has one entry for each typed array of numbers, and none for bytes", () => {
+  it("has one entry for each typed array of numbers, also for bytes", () => {
     expect([...TYPED_ARRAYS.keys()]).toEqual([...INTEGER_TYPES, ...FLOAT_TYPES]);
-    expect(TYPED_ARRAYS.has("Uint8Array")).toBe(false);
+    expect(typeOf("Uint8Array").items).toEqual({ type: "integer", minimum: 0, maximum: 255 });
   });
 
   it("gives each integer type the range of the values that it holds, and no wider range", () => {
@@ -85,5 +87,26 @@ describe("TYPED_ARRAYS", () => {
         { seed: 40_403, numRuns: 100 },
       );
     }
+  });
+
+  it("gives bytes back from their JSON form, also in a union with a string (property)", () => {
+    const bytes = { type: "array", items: { ...typeOf("Uint8Array").items }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Uint8Array" };
+    const alone = codecDecoder(bytes, {})!;
+    const union = codecDecoder({ anyOf: [{ type: "string" }, bytes] }, {})!;
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 64 }), fc.string({ maxLength: 16 }), (value, text) => {
+        const json = jsonValue(value);
+        // The JSON form is a list of the integers, and JSON text keeps it
+        const same = (decoded: unknown) => decoded instanceof Uint8Array && decoded.length === value.length && decoded.every((item, index) => item === value[index]);
+        return (
+          Array.isArray(json) &&
+          same(alone(JSON.parse(JSON.stringify(json)))) &&
+          same(union(json)) &&
+          // A string of the union stays a string, also a string that is base64 text
+          union(text) === text
+        );
+      }),
+      { seed: 40_404, numRuns: 200 },
+    );
   });
 });

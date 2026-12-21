@@ -46,13 +46,37 @@ export class GitError extends Error {
   }
 }
 
+/** The end of one git call, as `gitTry` gives it: the exit code and the two outputs, with no throw. */
+export interface GitTryResult {
+  /** The exit code of git. It is 1 when git ended on a signal or did not start. */
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  /** True when the exit code is 0 and no other fault happened. */
+  readonly success: boolean;
+  /** True when the signal of the call stopped git. */
+  readonly aborted: boolean;
+  /** True when `stdout` passed the limit `GIT_MAX_BUFFER`: its text is not whole. */
+  readonly truncated: boolean;
+  /** The error that kept git from starting, for example `spawn git ENOENT`. */
+  readonly error?: string | undefined;
+}
+
 /**
- * This function runs `git <args>` and gives its stdout. It throws a `GitError` when git fails,
- * and an `AbortError` when the signal aborts. In the handler of a git procedure under a root
- * (`underGitRoot()`), git stays in the root: `confinedGitCommand()` of `root.ts`. Under a capability
- * without `process` (`underGitLimits()`), git starts no program of the repository: `limits.ts`.
+ * This function runs `git <args>` and gives its exit code and its output. It does not throw for the end of git: a non-zero
+ * exit code, a signal that aborts, an output past the limit and a start error are fields of the result. The caller reads
+ * `success` and `exitCode`. For example, `git merge-base --is-ancestor a b` gives 1 for "no", and that is no fault.
+ *
+ * The rules of a root and of a capability apply as for `git()`: a refused command still throws, because it is a rule and no
+ * result of git. A command of a call runs in a span of `runCommand` (name `git`, attribute `process.exit.code`).
+ *
+ * @example
+ * ```ts
+ * const merged = await gitTry(["merge-base", "--is-ancestor", "a", "b"], { cwd });
+ * if (merged.exitCode > 1) throw new Error(merged.stderr);
+ * ```
  */
-export async function git(args: string[], options: GitRunOptions = {}): Promise<string> {
+export async function gitTry(args: string[], options: GitRunOptions = {}): Promise<GitTryResult> {
   const root = currentGitRoot();
   const limits = currentGitLimits();
   const confined = root === undefined ? { args, cwd: options.cwd, env: options.env } : await confinedGitCommand(root, args, options.cwd, options.env);
@@ -65,15 +89,34 @@ export async function git(args: string[], options: GitRunOptions = {}): Promise<
     env: command.env,
     maxOutputBytes: GIT_MAX_BUFFER,
   });
+  return {
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    success: result.success && result.aborted !== true && result.error === undefined && result.truncated?.stdout !== true,
+    aborted: result.aborted === true,
+    truncated: result.truncated?.stdout === true,
+    ...(result.error === undefined ? {} : { error: result.error }),
+  };
+}
+
+/**
+ * This function runs `git <args>` and gives its stdout. It throws a `GitError` when git fails,
+ * and an `AbortError` when the signal aborts. In the handler of a git procedure under a root
+ * (`underGitRoot()`), git stays in the root: `confinedGitCommand()` of `root.ts`. Under a capability
+ * without `process` (`underGitLimits()`), git starts no program of the repository: `limits.ts`.
+ */
+export async function git(args: string[], options: GitRunOptions = {}): Promise<string> {
+  const result = await gitTry(args, options);
   if (result.aborted) {
     const error = new Error(`git ${args[0]} was aborted`);
     error.name = "AbortError";
     throw error;
   }
-  if (result.error) {
+  if (result.error !== undefined) {
     throw new Error(`git did not start: ${result.error}`);
   }
-  if (result.truncated?.stdout) {
+  if (result.truncated) {
     throw new Error(`The output of git ${args[0]} is longer than ${GIT_MAX_BUFFER} bytes`);
   }
   if (!result.success) {

@@ -20,6 +20,7 @@ import { gitCheckout } from "./procedures/git/checkout.js";
 import { gitBranch } from "./procedures/git/branch.js";
 import { gitLog } from "./procedures/git/log.js";
 import { gitDiff } from "./procedures/git/diff.js";
+import { gitNameStatus } from "./procedures/git/nameStatus.js";
 import { gitInit } from "./procedures/git/init.js";
 import { gitRemote, gitRemoteSet } from "./procedures/git/remote.js";
 import { gitFetch } from "./procedures/git/fetch.js";
@@ -51,6 +52,7 @@ import {
   GitBranchInputSchema,
   GitLogInputSchema,
   GitDiffInputSchema,
+  GitNameStatusInputSchema,
   type GitStatusInput,
   type GitStatusOutput,
   type GitAddInput,
@@ -70,6 +72,8 @@ import {
   type GitLogInput,
   type GitLogOutput,
   type GitDiffInput,
+  type GitNameStatusInput,
+  type GitNameStatusOutput,
   type GitDiffOutput,
   GitInitInputSchema,
   type GitInitInput,
@@ -116,6 +120,7 @@ import {
   GitBranchOutputSchema,
   GitLogOutputSchema,
   GitDiffOutputSchema,
+  GitNameStatusOutputSchema,
   GitInitOutputSchema,
   GitRemoteOutputSchema,
   GitFetchOutputSchema,
@@ -271,6 +276,7 @@ const ROOT_RULES: Readonly<Record<string, FsRootRules>> = {
   "git.commit": WITH_PATHSPECS,
   "git.checkout": WITH_PATHSPECS,
   "git.diff": WITH_PATHSPECS,
+  "git.nameStatus": WITH_PATHSPECS,
   "git.stash.push": WITH_PATHSPECS,
   "git.reset": WITH_PATHSPECS,
   "git.restore": WITH_PATHSPECS,
@@ -474,6 +480,22 @@ const gitDiffProcedure = createProcedure()
   })
   .build();
 
+
+const gitNameStatusProcedure = createProcedure()
+  .path(["git", "nameStatus"])
+  .input(GitNameStatusInputSchema)
+  .output(GitNameStatusOutputSchema)
+  .meta({
+    description: "List the changed paths with their status (git diff --name-status -z): renames with their old path, exact paths",
+    args: [],
+    shorts: { staged: "s", ref: "r", cwd: "C" },
+    output: "json",
+    effects: READS_REPOSITORY,
+  })
+  .handler(async (input: GitNameStatusInput, ctx): Promise<GitNameStatusOutput> => {
+    return gitNameStatus(input, ctx);
+  })
+  .build();
 
 const gitInitProcedure = createProcedure()
   .path(["git", "init"])
@@ -1065,6 +1087,7 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitBranchProcedure,
     gitLogProcedure,
     gitDiffProcedure,
+    gitNameStatusProcedure,
     gitInitProcedure,
     gitRemoteProcedure,
     gitRemoteSetProcedure,

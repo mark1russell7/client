@@ -7,6 +7,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import fc from "fast-check";
 import {
   Client,
   HANDLE_KEYWORD,
@@ -14,6 +15,7 @@ import {
   ProcedureRegistry,
   handleModule,
   handleSchema,
+  invokePath,
   invokeProcedure,
   isHandleRef,
   registerModules,
@@ -51,6 +53,44 @@ function clientOf(manifest: ExportsManifest): Client {
 const manifest = manifestOfFixture();
 
 describe("generateExportsManifest", () => {
+  it(
+    "gives the record Handler of a package with effects that are not pure two forms: a handle or the inline object with a sub-program",
+    async () => {
+      const effectful = generateExportsManifest({
+        declarations: join(fixtureDir, "fixture.d.ts"),
+        package: "fixture",
+        namespace: ["effectful"],
+        overlay: { effects: { reads: ["fs"], writes: [] }, fsRoot: {} },
+      });
+      const useHandler = effectful.procedures.find((procedure) => procedure.name === "useHandler")!;
+      const members = (useHandler.input["properties"] as Record<string, { anyOf: Record<string, unknown>[] }>)["handler"]!.anyOf;
+      // The handle first, then the inline object: its field run is a sub-program
+      expect(members).toHaveLength(2);
+      expect(members[0]).toEqual(handleSchema("fixture#Handler"));
+      expect(JSON.stringify(effectful.$defs[String(members[1]!["$ref"]).replace("#/$defs/", "")])).toContain(PROGRAM_KEYWORD);
+      // A package with no effects keeps its constructed form: one inline object, with no handle
+      const pure = manifestOfFixture().procedures.find((procedure) => procedure.name === "useHandler")!;
+      expect(JSON.stringify(pure.input)).not.toContain(HANDLE_KEYWORD);
+
+      // Each form opens. The sub-program calls the operator of the pure manifest of the same package
+      const registry = new ProcedureRegistry();
+      // The two modules have the package name fixture, so the first gets a name of its own
+      registerModules(registry, [exportsModule(effectful, fixture, { name: "fixture-effectful" }), exportsModule(manifestOfFixture(), fixture)]);
+      const scope = new HandleScope();
+      const call = async (name: string, input: unknown): Promise<unknown> =>
+        ((await invokePath(["effectful", name], input, { registry, handles: scope })) as { value: unknown }).value;
+      const ref = (await call("handlerOf", { name: "h" })) as HandleRef;
+      expect(isHandleRef(ref)).toBe(true);
+      expect(await call("useHandler", { handler: ref, value: 41 })).toBe(42);
+      const inline = { name: "h", run: { $proc: ["fixture", "add"], input: { a: { $ref: "value" }, b: 10 }, $when: "$never" } };
+      expect(await call("useHandler", { handler: inline, value: 41 })).toBe(51);
+      expect(scope.size).toBe(1);
+      // An inline form with no function in place of the sub-program is refused
+      await expect(call("useHandler", { handler: { name: "h", run: 3 }, value: 1 })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    },
+    GENERATE_TIMEOUT * 2,
+  );
+
   it("carries the root rules of the overlay to the metadata of each procedure, and throws on a rule for an unknown input", () => {
     const options = { declarations: join(fixtureDir, "fixture.d.ts"), package: "fixture", namespace: ["fixture"] };
     const rules = { paths: ["name"], values: [":memory:"] };
@@ -74,10 +114,11 @@ describe("generateExportsManifest", () => {
 
   it("gives a procedure for each function with JSON inputs and a JSON output", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
-      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
-      "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lengthOf",
-      "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale",
-      "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
+      "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter",
+      "dateOf", "deal", "definite", "depth", "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "instantOf",
+      "keptLater", "keys", "kindOf", "known", "latestOf", "lengthOf", "listOf", "lookup", "maybeCounter", "maybeRoll", "millisecondsOf", "minus", "norm", "nothing",
+      "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale", "sideOf", "sizeOf", "sizes", "sortBy", "squares",
+      "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
     ]);
   });
 
@@ -86,7 +127,6 @@ describe("generateExportsManifest", () => {
       ["bag", "output-not-json"],
       ["boxed", "output-not-json"],
       ["broken", "input-not-json"],
-      ["bytesOf", "output-not-json"],
       ["coin", "output-not-json"],
       ["curried", "function-parameter"],
       ["deck", "output-not-json"],
@@ -120,7 +160,7 @@ describe("generateExportsManifest", () => {
   });
 
   it("counts the classes, the values and the types", () => {
-    expect(manifest.others).toEqual({ classes: ["Counter"], values: 1, types: 18 });
+    expect(manifest.others).toEqual({ classes: ["Counter", "Reel"], values: 1, types: 18 });
   });
 
   it("takes the description from the first paragraph of the doc comment, and of each parameter", () => {
@@ -416,8 +456,10 @@ describe("exportsModule", () => {
     expect(jsonValue([1, undefined, [undefined]])).toEqual([1, null, [null]]);
     expect(jsonValue({ a: 1, b: undefined, c: { d: undefined, e: [undefined] } })).toEqual({ a: 1, c: { e: [null] } });
     expect(jsonValue(undefined)).toBeNull();
-    const date = new Date(0);
-    expect(jsonValue(date)).toBe(date);
+    // A Date is its text in UTC, and a Date that is not valid is null, as in JSON.stringify
+    expect(jsonValue(new Date(0))).toBe("1970-01-01T00:00:00.000Z");
+    expect(jsonValue(new Date(Number.NaN))).toBeNull();
+    expect(jsonValue({ at: [new Date(1_000)] })).toEqual({ at: ["1970-01-01T00:00:01.000Z"] });
   });
 
   it("throws on a manifest of another format", () => {
@@ -463,6 +505,15 @@ describe("sub-programs", () => {
     const fn = (manifest.procedures.find((procedure) => procedure.name === "apply")!.input["properties"] as Record<string, Record<string, unknown>>)["fn"]!;
     expect(fn).toMatchObject({ type: "object", required: ["$proc"] });
     expect(fn["description"]).toContain('It reads each parameter as {"$ref": "<name>"}: value.');
+  });
+
+  it("calls a procedure with an iterable input as an operator on a list, and refuses a handle in a sub-program", async () => {
+    const client = clientOf(manifest);
+    // sumOf takes a handle of a Reel or a list. A sub-program has no handle scope, so it gives the list
+    expect(await client.exec(["fixture", "apply"], { values: [1, 2], fn: program(sum(ref("value"), op(["fixture", "sumOf"], { values: { $literal: [3, 4] } }))) })).toEqual([8, 9]);
+    await expect(client.exec(["fixture", "apply"], { values: [1], fn: program(op(["fixture", "sumOf"], { values: { $literal: { handle: "h_1" } } })) })).rejects.toThrow(
+      "The sub-program at fn gives fixture.sumOf an input that its schema refuses",
+    );
   });
 
   it("keeps the exemption of a callback that a sub-program cannot give, and of a function in an output", () => {
@@ -627,6 +678,53 @@ describe("codecs", () => {
     for (const value of [7, "1.5", "007", "+7", ""]) await expect(client.exec(["fixture", "big"], { value }), String(value)).rejects.toThrow();
   });
 
+  it("gives a Date its ISO 8601 text, in an input and in an output", async () => {
+    const date = { type: "string", format: "date-time", [CODEC_KEYWORD]: "date" };
+    expect(inputOf("millisecondsOf")).toMatchObject({ properties: { at: date }, required: ["at"] });
+    expect(manifest.procedures.find((procedure) => procedure.name === "dateOf")!.output).toEqual(date);
+    // An input with the offset Z or a numeric offset gives the same instant
+    expect(await client.exec(["fixture", "millisecondsOf"], { at: "1970-01-01T00:00:01Z" })).toBe(1_000);
+    expect(await client.exec(["fixture", "millisecondsOf"], { at: "1970-01-01T01:00:01.500+01:00" })).toBe(1_500);
+    // An output is in UTC with milliseconds
+    expect(await client.exec(["fixture", "dateOf"], { milliseconds: 1_500 })).toBe("1970-01-01T00:00:01.500Z");
+    expect(await client.exec(["fixture", "dateOf"], { milliseconds: -1 })).toBe("1969-12-31T23:59:59.999Z");
+  });
+
+  it("refuses a text that is not a date and time, and a Date that has no text", async () => {
+    for (const at of ["", "yesterday", "1970-01-01", "1970-01-01T00:00:00", "1970-02-31T00:00:00Z", "1970-01-01T24:00:00Z", 0, null]) {
+      await expect(client.exec(["fixture", "millisecondsOf"], { at }), String(at)).rejects.toThrow();
+    }
+    // A Date past the year 9999 has no text: the check of the output fails
+    await expect(client.exec(["fixture", "dateOf"], { milliseconds: 253_402_300_800_000 })).rejects.toThrow();
+  });
+
+  it("decodes a Date in a list, in a union, and at an optional place", async () => {
+    expect(await client.exec(["fixture", "latestOf"], { dates: ["1970-01-01T00:00:02Z", "1970-01-01T00:00:05Z"], floor: "1970-01-01T00:00:09Z" })).toEqual({
+      latest: "1970-01-01T00:00:09.000Z",
+      count: 3,
+    });
+    expect(await client.exec(["fixture", "latestOf"], { dates: [], floor: null })).toEqual({ latest: null, count: 0 });
+    expect(await client.exec(["fixture", "latestOf"], { dates: ["1970-01-01T00:00:02+00:00"] })).toEqual({ latest: "1970-01-01T00:00:02.000Z", count: 1 });
+    // In a union, a number stays a number and a text becomes a Date
+    expect(await client.exec(["fixture", "instantOf"], { at: 7 })).toBe(7);
+    expect(await client.exec(["fixture", "instantOf"], { at: "1970-01-01T00:00:00.007Z" })).toBe(7);
+    await expect(client.exec(["fixture", "instantOf"], { at: "7" })).rejects.toThrow();
+  });
+
+  it("keeps the instant of each Date that has a text, through a call and back", async () => {
+    // The range of a Date with a text in UTC: the year 0000 to the year 9999
+    const range = { min: -62_167_219_200_000, max: 253_402_300_799_999 };
+    await fc.assert(
+      fc.asyncProperty(fc.integer(range), async (milliseconds) => {
+        const text = (await client.exec(["fixture", "dateOf"], { milliseconds })) as string;
+        expect(text).toBe(new Date(milliseconds).toISOString());
+        expect(await client.exec(["fixture", "millisecondsOf"], { at: text })).toBe(milliseconds);
+        expect(jsonValue(codecDecoder({ type: "string", format: "date-time", [CODEC_KEYWORD]: "date" }, {})!(text))).toBe(text);
+      }),
+      { numRuns: 200, seed: 20261221 },
+    );
+  });
+
   it("gives a bigint literal its decimal string", async () => {
     expect(await client.exec(["fixture", "exactly"], { value: "-7" })).toBe("-14");
     await expect(client.exec(["fixture", "exactly"], { value: "8" })).rejects.toThrow();
@@ -654,7 +752,7 @@ describe("codecs", () => {
     expect(detail("feed")).toBe("fn: (values: Iterable<number>) => number");
   });
 
-  it("gives a typed array of numbers the list of its numbers in an input and in an output, and refuses bytes", async () => {
+  it("gives a typed array of numbers the list of its numbers in an input and in an output", async () => {
     const outputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.output;
     const int32 = { type: "integer", minimum: -(2 ** 31), maximum: 2 ** 31 - 1 };
     expect(outputOf("squares")).toEqual({ type: "array", items: int32, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Int32Array" });
@@ -663,8 +761,6 @@ describe("codecs", () => {
     const inputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.input;
     expect((inputOf("halves")["properties"] as Record<string, unknown>)["values"]).toEqual({ type: "array", items: { type: "number" } });
     expect(await client.exec(["fixture", "halves"], { values: [1, 3] })).toEqual({ halves: [0.5, 1.5] });
-    const detail = (name: string) => manifest.exempt.find((exemption) => exemption.name === name)?.detail;
-    expect(detail("bytesOf")).toBe("Uint8Array");
     // The loader makes the Int32Array of the input, and the range of the type holds each item
     expect(await client.exec(["fixture", "packedSum"], { values: [1, 2, 3] })).toBe(6);
     await expect(client.exec(["fixture", "packedSum"], { values: [2 ** 31] })).rejects.toThrow();
@@ -675,11 +771,9 @@ describe("codecs", () => {
   it("gives a union parameter the schema of its JSON members, and refuses the values of the other members", async () => {
     const inputOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!.input;
     const dropped = (names: string) => `The procedure does not take the members of the type that are not JSON: ${names}.`;
-    expect(inputOf("lengthOf")).toMatchObject({ properties: { value: { type: "string", description: dropped("Uint8Array") } }, required: ["value"] });
-    expect(await client.exec(["fixture", "lengthOf"], { value: "abc" })).toBe(3);
-    await expect(client.exec(["fixture", "lengthOf"], { value: [1, 2] })).rejects.toThrow();
+    expect(await client.exec(["fixture", "timeOf"], { at: [1, 2] }).catch(() => "refused")).toBe("refused");
     // An optional union keeps its optional parameter: the input can have no value
-    expect(inputOf("timeOf")).toMatchObject({ properties: { at: { type: "number", description: dropped("Date") } } });
+    expect(inputOf("timeOf")).toMatchObject({ properties: { at: { type: "number", description: dropped("RegExp") } } });
     expect(inputOf("timeOf")["required"] ?? []).toEqual([]);
     expect(await client.exec(["fixture", "timeOf"], { at: 5 })).toBe(5);
     expect(await client.exec(["fixture", "timeOf"], {})).toBe(0);
@@ -687,9 +781,30 @@ describe("codecs", () => {
     expect(manifest.exempt.find((exemption) => exemption.name === "either")?.reason).toBe("input-not-json");
   });
 
+  it("gives bytes the list of their integers from 0 to 255, in an input, an output and a union with a string", async () => {
+    const bytes = { type: "array", items: { type: "integer", minimum: 0, maximum: 255 }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Uint8Array" };
+    const procedureOf = (name: string) => manifest.procedures.find((procedure) => procedure.name === name)!;
+    expect(procedureOf("bytesOf").output).toEqual(bytes);
+    expect(await client.exec(["fixture", "bytesOf"], { text: "Hi" })).toEqual([72, 105]);
+    // The union keeps its two members: a string is a text, and a list is bytes
+    expect(procedureOf("lengthOf").input).toEqual({ type: "object", properties: { value: { anyOf: [{ type: "string" }, bytes] } }, required: ["value"], additionalProperties: false });
+    expect(await client.exec(["fixture", "lengthOf"], { value: "abc" })).toBe(3);
+    expect(await client.exec(["fixture", "lengthOf"], { value: [1, 2] })).toBe(2);
+    expect(await client.exec(["fixture", "textOrBytes"], { value: "AQI=" })).toBe("text");
+    expect(await client.exec(["fixture", "textOrBytes"], { value: [1, 2] })).toBe("bytes");
+    expect(await client.exec(["fixture", "textOrBytes"], { value: [] })).toBe("bytes");
+    // The loader makes a Uint8Array at each depth of the input
+    expect(await client.exec(["fixture", "byteSum"], { record: { parts: [[1, 2], [255]] } })).toBe(258);
+    // A value out of the range of a byte fails the check of the input: a Uint8Array would change it
+    await expect(client.exec(["fixture", "lengthOf"], { value: [256] })).rejects.toThrow();
+    await expect(client.exec(["fixture", "byteSum"], { record: { parts: [[-1]] } })).rejects.toThrow();
+    await expect(client.exec(["fixture", "byteSum"], { record: { parts: [[0.5]] } })).rejects.toThrow();
+    expect(jsonValue({ bytes: new Uint8Array([0, 255]) })).toEqual({ bytes: [0, 255] });
+  });
+
   it("refuses the schema of a typed array whose type has no codec", () => {
-    const decode = codecDecoder({ type: "array", items: { type: "integer" }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "Uint8Array" }, {});
-    expect(() => decode?.([1])).toThrow(/Uint8Array/);
+    const decode = codecDecoder({ type: "array", items: { type: "integer" }, [CODEC_KEYWORD]: "typed-array", [TYPED_ARRAY_KEYWORD]: "BigInt64Array" }, {});
+    expect(() => decode?.([1])).toThrow(/BigInt64Array/);
   });
 
   it("lets a property of a type parameter be absent, because its value can be undefined", async () => {
@@ -750,7 +865,7 @@ describe("handles", () => {
     expect(procedureOf("maybeCounter").output).toEqual({ anyOf: [handleSchema(COUNTER), { type: "null" }] });
     // A class instance below the top of a value stays an exemption, and the class stays in the count of the classes
     expect(manifest.exempt.find((exemption) => exemption.name === "boxed")?.detail).toContain("an instance of the class Counter");
-    expect(manifest.others.classes).toEqual(["Counter"]);
+    expect(manifest.others.classes).toEqual(["Counter", "Reel"]);
   });
 
   it("keeps the object of an output in the scope of the caller, and gives the object of a handle input to the function", async () => {
@@ -814,6 +929,27 @@ describe("handles", () => {
     await expect(invokeProcedure(procedure, { countable: page }, { handles: scope })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     const counter = { ...procedureOf("counter"), output: two };
     expect(() => exportsModule({ ...manifest, procedures: [counter] }, fixture)).toThrow("an output has one kind");
+  });
+
+  it("gives an iterable input the handles of each iterable class that it accepts, then the list", async () => {
+    const REEL = "fixture#Reel";
+    const iterableOf = (items: Record<string, unknown>) => ({ type: "array", items, [CODEC_KEYWORD]: "iterable" });
+    expect(procedureOf("reelOf").output).toEqual(handleSchema(REEL));
+    // The items of a Reel are numbers, so an iterable of numbers or of a type parameter takes it, and an iterable of words does not
+    expect(procedureOf("sumOf")).toMatchObject({ input: { properties: { values: { anyOf: [handleSchema(REEL), iterableOf({ type: "number" })] } } }, effects: { reads: ["handles"], writes: [] } });
+    expect(procedureOf("listOf").input).toMatchObject({ properties: { items: { anyOf: [handleSchema(REEL), iterableOf({})] } } });
+    expect(procedureOf("distinct").input).toMatchObject({ properties: { words: iterableOf({ type: "string" }) } });
+    expect(procedureOf("distinct").effects).toEqual(PURE);
+    const scope = new HandleScope();
+    const reel = (await run(fixture, "reelOf", { values: [1, 2, 3] }, scope)) as HandleRef;
+    expect(scope.list()).toMatchObject([{ handle: reel.handle, kind: REEL }]);
+    expect(await run(fixture, "sumOf", { values: reel }, scope)).toBe(6);
+    expect(await run(fixture, "listOf", { items: reel }, scope)).toEqual([1, 2, 3]);
+    // A list stays a value, and a handle of a class that is not iterable fails the kind check
+    expect(await run(fixture, "sumOf", { values: [4, 5] }, scope)).toBe(9);
+    const counter = (await run(fixture, "counter", {}, scope)) as HandleRef;
+    await expect(run(fixture, "sumOf", { values: counter }, scope)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(run(fixture, "distinct", { words: reel }, scope)).rejects.toThrow();
   });
 
   it("gives a class a constructed input only when overlay.constructors names its factory", () => {

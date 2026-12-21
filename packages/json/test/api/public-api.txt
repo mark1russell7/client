@@ -52,6 +52,7 @@ csvStringify: dist/procedures/csv/stringify.d.ts#csvStringify
 diffJson: dist/diff.d.ts#diffJson
 escapeToken: dist/value.d.ts#escapeToken
 formatPointer: dist/value.d.ts#formatPointer
+formulaSafe: dist/csv.d.ts#formulaSafe
 isPlainObject: dist/value.d.ts#isPlainObject
 jsonDiff: dist/procedures/json/diff.d.ts#jsonDiff
 jsonEqual: dist/value.d.ts#jsonEqual
@@ -101,6 +102,7 @@ JsonError: dist/value.d.ts#JsonError
 type JsonErrorCode: dist/value.d.ts#JsonErrorCode
 csvParse: dist/procedures/csv/parse.d.ts#csvParse
 csvStringify: dist/procedures/csv/stringify.d.ts#csvStringify
+formulaSafe: dist/csv.d.ts#formulaSafe
 parseCsv: dist/csv.d.ts#parseCsv
 stringifyCsv: dist/csv.d.ts#stringifyCsv
 
@@ -127,7 +129,11 @@ export interface CsvStringifyOptions {
     readonly columns?: readonly string[] | undefined;
     readonly header?: boolean | undefined;
     readonly lineBreak?: "\r\n" | "\n" | undefined;
+    readonly formulas?: "keep" | "escape" | undefined;
 }
+
+### dist/csv.d.ts#formulaSafe
+export declare function formulaSafe(text: string): string;
 
 ### dist/csv.d.ts#parseCsv
 export declare function parseCsv(text: string, options: CsvParseOptions & {
@@ -292,6 +298,7 @@ export interface CsvStringifyInput {
     header?: boolean | undefined;
     delimiter?: string | undefined;
     lineBreak?: "\r\n" | "\n" | undefined;
+    formulas?: "keep" | "escape" | undefined;
 }
 
 ### dist/types.d.ts#CsvStringifyOutput

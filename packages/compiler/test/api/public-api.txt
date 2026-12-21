@@ -140,6 +140,7 @@ explainProgram: dist/explain.d.ts#explainProgram
 exportInputSchema: dist/exports/load.d.ts#exportInputSchema
 exportOutputSchema: dist/exports/load.d.ts#exportOutputSchema
 exportsModule: dist/exports/load.d.ts#exportsModule
+fieldsWithoutText: dist/exports/field-text.d.ts#fieldsWithoutText
 findDefinitions: dist/normalize.d.ts#findDefinitions
 foldProgram: dist/fold.d.ts#foldProgram
 hasErrors: dist/diagnostics.d.ts#hasErrors
@@ -151,6 +152,7 @@ mermaidText: dist/mermaid.d.ts#mermaidText
 nameDiagnostics: dist/names.d.ts#nameDiagnostics
 normalize: dist/normalize.d.ts#normalize
 printIR: dist/print.d.ts#printIR
+proceduresWithoutText: dist/exports/field-text.d.ts#proceduresWithoutText
 programCheckInterceptor: dist/interceptor.d.ts#programCheckInterceptor
 programModule: dist/module.d.ts#programModule
 registerCompilerProcedures: dist/module.d.ts#registerCompilerProcedures
@@ -247,6 +249,7 @@ UNWRAPPED_FILE: dist/exports/wraps.d.ts#UNWRAPPED_FILE
 type UnwrappedEntry: dist/exports/wraps.d.ts#UnwrappedEntry
 type UnwrappedList: dist/exports/wraps.d.ts#UnwrappedList
 WRAPS_GENERATE_COMMAND: dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
+type WrapEntry: dist/exports/wraps.d.ts#WrapEntry
 type WrapFile: dist/exports/wraps.d.ts#WrapFile
 type WrapFilesOptions: dist/exports/wrap-files.d.ts#WrapFilesOptions
 type WrapPackage: dist/exports/wrap-files.d.ts#WrapPackage
@@ -268,7 +271,10 @@ raisedRatchet: dist/exports/wraps.d.ts#raisedRatchet
 readWrapPackage: dist/exports/wrap-files.d.ts#readWrapPackage
 typesFileOf: dist/exports/wraps.d.ts#typesFileOf
 typesOf: dist/exports/wraps.d.ts#typesOf
+undescribedOutputFields: dist/exports/wraps.d.ts#undescribedOutputFields
+undescribedRose: dist/exports/wraps.d.ts#undescribedRose
 unwrappedProblems: dist/exports/wraps.d.ts#unwrappedProblems
+wrapEntriesOf: dist/exports/wraps.d.ts#wrapEntriesOf
 wrapManifest: dist/exports/wrap-files.d.ts#wrapManifest
 wrapsItself: dist/exports/wrap-files.d.ts#wrapsItself
 writeWrap: dist/exports/wrap-files.d.ts#writeWrap
@@ -592,6 +598,12 @@ export interface ProgramExplanation {
 ### dist/explain.d.ts#explainProgram
 export declare function explainProgram(program: unknown, options: CheckOptions): ProgramExplanation;
 
+### dist/exports/field-text.d.ts#fieldsWithoutText
+export declare function fieldsWithoutText(manifest: ExportsManifest, procedure: ExportProcedure): string[];
+
+### dist/exports/field-text.d.ts#proceduresWithoutText
+export declare function proceduresWithoutText(manifest: ExportsManifest): string[];
+
 ### dist/exports/generate.d.ts#ExportsFunctionOverlay
 export interface ExportsFunctionOverlay {
     readonly effects?: Effects;
@@ -605,6 +617,7 @@ export interface ExportsOverlay {
     readonly fsRoot?: FsRootRules;
     readonly functions?: Readonly<Record<string, ExportsFunctionOverlay>>;
     readonly constructors?: Readonly<Record<string, string>>;
+    readonly nonFinite?: boolean;
 }
 
 ### dist/exports/generate.d.ts#GenerateExportsOptions
@@ -689,7 +702,7 @@ export interface ExportProcedure {
 }
 
 ### dist/exports/types.d.ts#ExportsCodec
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date";
 
 ### dist/exports/types.d.ts#ExportsConstruct
 export interface ExportsConstruct {
@@ -770,6 +783,7 @@ export declare function writeWrap(dir: string, options?: WrapFilesOptions): Wrap
 export interface Coverage {
     readonly procedures: number;
     readonly functions: number;
+    readonly undescribed?: number;
 }
 
 ### dist/exports/wraps.d.ts#ExemptFunction
@@ -814,6 +828,14 @@ export interface UnwrappedList {
 ### dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
 export declare const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
 
+### dist/exports/wraps.d.ts#WrapEntry
+export interface WrapEntry {
+    readonly entry: string;
+    readonly namespace: readonly string[];
+    readonly manifest: string;
+    readonly overlay?: ExportsOverlay;
+}
+
 ### dist/exports/wraps.d.ts#WrapFile
 export interface WrapFile {
     readonly home: string;
@@ -822,6 +844,7 @@ export interface WrapFile {
     readonly manifest: string;
     readonly overlay?: ExportsOverlay;
     readonly pure?: boolean;
+    readonly entries?: readonly WrapEntry[];
 }
 
 ### dist/exports/wraps.d.ts#WrapsMessageOptions
@@ -880,8 +903,20 @@ export declare function typesFileOf(manifest: Record<string, unknown>, entry: st
 ### dist/exports/wraps.d.ts#typesOf
 export declare function typesOf(target: unknown): string | undefined;
 
+### dist/exports/wraps.d.ts#undescribedOutputFields
+export declare function undescribedOutputFields(manifest: {
+    readonly procedures: readonly Pick<ExportProcedure, "name" | "output">[];
+    readonly $defs: ExportsManifest["$defs"];
+}): string[];
+
+### dist/exports/wraps.d.ts#undescribedRose
+export declare function undescribedRose(now: Coverage, ratchet: Coverage): boolean;
+
 ### dist/exports/wraps.d.ts#unwrappedProblems
 export declare function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options?: WrapsMessageOptions): string[];
+
+### dist/exports/wraps.d.ts#wrapEntriesOf
+export declare function wrapEntriesOf(wrap: WrapFile): WrapFile[];
 
 ### dist/facts.d.ts#Definition
 export interface Definition {

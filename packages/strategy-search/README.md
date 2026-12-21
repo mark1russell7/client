@@ -50,7 +50,7 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-- `crowdingDistances` gives `Infinity` to each of the two ends of each objective. JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form.
+Each function of the home has a procedure. `crowdingDistances` gives `Infinity` to each of the two ends of each objective. JSON has no number that is not finite, so the procedure gives the string `"Infinity"`. The field `nonFinite` of the overlay in `wrap.json` sets this codec for each number of the manifest.
 
 ## Update the manifest
 

@@ -80,5 +80,5 @@
     "url": "git+https://github.com/mark1russell7/client.git",
     "directory": "packages/text"
   },
-  "description": "Text helpers as procedures: the escapes, word forms and word search of @mark1russell7/text, made from its types, and text.load and text.search for passages with BM25."
+  "description": "Text helpers as procedures: the functions of each entry of @mark1russell7/text, made from its types, and text.load and text.search for passages with BM25."
 }

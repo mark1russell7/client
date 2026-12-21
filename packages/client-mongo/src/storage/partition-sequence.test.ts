@@ -9,6 +9,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, type Db } from "mongodb";
 import { describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
+import { contractIt } from "../../test/contract-it.js";
 import { MongoDocumentStorage, type MongoDocumentStorageOptions } from "./document-storage.js";
 
 const url = process.env["MONGO_TEST_URL"];
@@ -61,7 +62,7 @@ describeCollectionStorageContract(
     createWithQueryPolicy: (policy) => fresh({ partition: "t1", queryPolicy: policy }),
     createWithVersions: (versionOf) => fresh({ partition: "t1", versionOf }),
   },
-  { describe: withMongo, it },
+  { describe: withMongo, it: contractIt(it) },
 );
 
 describeCollectionStorageContract(
@@ -72,7 +73,7 @@ describeCollectionStorageContract(
     createWithQueryPolicy: (policy) => fresh({ partition: "t1", transactions: "never", queryPolicy: policy }),
     createWithVersions: (versionOf) => fresh({ partition: "t1", transactions: "never", versionOf }),
   },
-  { describe: withMongo, it },
+  { describe: withMongo, it: contractIt(it) },
 );
 
 describe("the option sequence without a server (CLI-96)", () => {

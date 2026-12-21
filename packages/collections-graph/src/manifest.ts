@@ -15,7 +15,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "overlap": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The share of the cost of this path on edges of the first path, from 0 to 1. The first path has the overlap 1. A path with the cost 0 uses the share of its edges, and a path with no edges has the overlap 1."
         },
         "nodes": {
@@ -26,12 +38,36 @@ export const manifest: ExportsManifest = {
         "edges": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The indices of the edges of the path in the edge list, in the order from the source to the target."
         },
         "cost": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The sum of the weights of the edges of the path, in the order of the path."
         }
       },
@@ -46,7 +82,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "count": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of paths in the result, with the first path. A whole number from 1. The default is 3."
         },
         "mode": {
@@ -57,15 +105,51 @@ export const manifest: ExportsManifest = {
           "description": "The rule of the next search."
         },
         "penalty": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The factor of the mode `penalty`: a finite number above 1. The default is 2."
         },
         "maxOverlap": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest overlap of a path after the first, from 0 to 1. The result does not keep a path with more overlap, but the search still adds the penalty to its edges. The default is 1, so each new path stays."
         },
         "maxRounds": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of searches. A whole number from 1. The default is three times `count`."
         },
         "heuristic": {
@@ -95,7 +179,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -111,7 +207,19 @@ export const manifest: ExportsManifest = {
           }
         },
         "rounds": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -128,7 +236,19 @@ export const manifest: ExportsManifest = {
           "description": "The nodes, in the order of `nodes`. No path goes from one of them to a different one."
         },
         "weight": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The sum of the weights of the nodes."
         }
       },
@@ -187,7 +307,19 @@ export const manifest: ExportsManifest = {
               "const": "ok"
             },
             "length": {
-              "type": "number",
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ],
               "description": "The length of the schedule: the longest tail of a task, or 0 for no task."
             },
             "order": {
@@ -236,7 +368,19 @@ export const manifest: ExportsManifest = {
           "description": "The elements, in the order of their first occurrence in the family."
         },
         "weight": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -274,12 +418,36 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
         "maxSteps": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of steps of the search. A step is one choice of an element. The default is 1000000."
         }
       }
@@ -295,13 +463,37 @@ export const manifest: ExportsManifest = {
               "description": "The elements, in the order of their first occurrence in the family."
             },
             "weight": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             "kind": {
               "const": "exact"
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -321,7 +513,19 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/HittingSetChoice_T"
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -337,7 +541,19 @@ export const manifest: ExportsManifest = {
               "const": "none"
             },
             "empty": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -406,7 +622,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -437,7 +665,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -468,7 +708,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -524,7 +776,19 @@ export const manifest: ExportsManifest = {
               "const": "ok"
             },
             "makespan": {
-              "type": "number",
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ],
               "description": "The latest end of a task, or 0 for no task."
             },
             "tasks": {
@@ -686,146 +950,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
-            }
-          }
-        }
-      },
-      "required": [
-        "add",
-        "sub",
-        "mul",
-        "compare"
-      ]
-    },
-    "OrderedRing_N_2": {
-      "type": "object",
-      "properties": {
-        "zero": {},
-        "one": {},
-        "add": {
-          "type": "object",
-          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {}
-          }
-        },
-        "sub": {
-          "type": "object",
-          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {}
-          }
-        },
-        "mul": {
-          "type": "object",
-          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {}
-          }
-        },
-        "compare": {
-          "type": "object",
-          "description": "This function gives the order of `a` and `b`. The number is below 0 when `a` is less, and above 0 when `a` is more. It is 0 when they are equal, and `NaN` when they have no order.",
-          "required": [
-            "$proc"
-          ],
-          "properties": {
-            "$proc": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            },
-            "input": {},
-            "$when": {
-              "const": "$never"
-            }
-          },
-          "x-procedures-program": {
-            "params": [
-              "a",
-              "b"
-            ],
-            "inputs": [
-              {},
-              {}
-            ],
-            "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -843,20 +980,19 @@ export const manifest: ExportsManifest = {
         "from": {},
         "to": {},
         "weight": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "weight"
-      ]
-    },
-    "PathEdge_Node_2": {
-      "type": "object",
-      "properties": {
-        "from": {},
-        "to": {},
-        "weight": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -867,7 +1003,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "maxSteps": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of steps. A step is one subproblem of the factoring, or one comparison of two paths. The default is 1000000."
         },
         "interval": {
@@ -885,7 +1033,19 @@ export const manifest: ExportsManifest = {
               "const": "budget"
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -905,7 +1065,19 @@ export const manifest: ExportsManifest = {
               "items": {}
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -923,10 +1095,34 @@ export const manifest: ExportsManifest = {
             "low": {},
             "high": {},
             "open": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -996,11 +1192,35 @@ export const manifest: ExportsManifest = {
             "inputs": [
               {},
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -1031,7 +1251,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -1062,16 +1294,52 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
         "gap": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of periods from the end period of the last dependency of a task to its earliest period, a whole number from 1. The default is 1: a task can start in the period after its dependencies end."
         },
         "horizon": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of periods after which the schedule stops, a whole number from 0. The default is 100000."
         }
       }
@@ -1126,7 +1394,19 @@ export const manifest: ExportsManifest = {
               "const": "ok"
             },
             "periods": {
-              "type": "number",
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ],
               "description": "The count of periods up to the end of the last task: its end period plus 1, or 0 for no task."
             },
             "tasks": {
@@ -1173,15 +1453,51 @@ export const manifest: ExportsManifest = {
         "id": {},
         "resource": {},
         "start": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The first period in which the task got capacity, or its ready period for a task with no work."
         },
         "end": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The period in which the work of the task ended."
         },
         "wait": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The count of periods that the task waited for capacity: `start` minus its ready period."
         }
       },
@@ -1205,11 +1521,35 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "hopCap": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The most edges of a path. A longer path does not count. A whole number from 0, or `Infinity`, the default."
         },
         "maxSteps": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The largest count of steps. A step is one edge of the path search, one state of the expansion, or one comparison of two paths in a state. Each step is a bounded amount of work. The default is 1000000."
         }
       }
@@ -1220,7 +1560,19 @@ export const manifest: ExportsManifest = {
         "edges": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "description": "The indices of the edges of the path, in the order from the source to the target."
         },
@@ -1239,49 +1591,19 @@ export const manifest: ExportsManifest = {
           "description": "The id of the task. The functions compare the ids as a `Map` compares its keys."
         },
         "duration": {
-          "type": "number",
-          "description": "The length of the task, a finite number from 0. In `periodSchedule` it is the work of the task, in units of the capacity of its resource."
-        },
-        "after": {
-          "type": "array",
-          "items": {},
-          "x-procedures-codec": "iterable",
-          "description": "The ids of the tasks that end before this task starts. An id that comes two times counts one time."
-        }
-      },
-      "required": [
-        "duration"
-      ]
-    },
-    "ScheduleTask_K_2": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "The id of the task. The functions compare the ids as a `Map` compares its keys."
-        },
-        "duration": {
-          "type": "number",
-          "description": "The length of the task, a finite number from 0. In `periodSchedule` it is the work of the task, in units of the capacity of its resource."
-        },
-        "after": {
-          "type": "array",
-          "items": {},
-          "x-procedures-codec": "iterable",
-          "description": "The ids of the tasks that end before this task starts. An id that comes two times counts one time."
-        }
-      },
-      "required": [
-        "duration"
-      ]
-    },
-    "ScheduleTask_K_3": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "The id of the task. The functions compare the ids as a `Map` compares its keys."
-        },
-        "duration": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The length of the task, a finite number from 0. In `periodSchedule` it is the work of the task, in units of the capacity of its resource."
         },
         "after": {
@@ -1301,17 +1623,65 @@ export const manifest: ExportsManifest = {
         "id": {},
         "resource": {},
         "unit": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The unit of the resource that does the task, from 0. Each unit does one task at a time."
         },
         "start": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "end": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "wait": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The time that the task waited for a free unit: `start` minus the time at which it was ready."
         }
       },
@@ -1352,7 +1722,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -1371,19 +1753,55 @@ export const manifest: ExportsManifest = {
             "edges": {
               "type": "array",
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               },
               "description": "The indices of the edges of the path in the edge list, in the order from the source to the target."
             },
             "cost": {
-              "type": "number",
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ],
               "description": "The sum of the weights of the edges of the path, in the order of the path."
             },
             "kind": {
               "const": "path"
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -1401,7 +1819,19 @@ export const manifest: ExportsManifest = {
               "const": "none"
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -1409,6 +1839,472 @@ export const manifest: ExportsManifest = {
             "steps"
           ]
         }
+      ]
+    },
+    "StopOrder": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "exact",
+            "local",
+            "none"
+          ]
+        },
+        "visits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StopVisit"
+          },
+          "description": "The nodes of the trip in their order, from the start to the end. A round trip ends with the start again."
+        },
+        "dropped": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
+          },
+          "description": "The stops that the trip does not visit, because no order fits their windows. They are in ascending order."
+        },
+        "finish": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The time at the end of the trip: the arrival at a fixed end, or the departure from the last stop."
+        },
+        "drive": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The sum of the costs of the travel."
+        },
+        "wait": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The sum of the waits for the windows."
+        },
+        "lowerBound": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "A lower bound of the objective for the visited stops. For the kind `exact`, it is the objective."
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The objective minus `lowerBound`. It is 0 for the kind `exact`."
+        },
+        "steps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The count of labels of the exact search, or the count of evaluations of the local search."
+        }
+      },
+      "required": [
+        "kind",
+        "visits",
+        "dropped",
+        "finish",
+        "drive",
+        "wait",
+        "lowerBound",
+        "gap",
+        "steps"
+      ]
+    },
+    "StopOrderInput": {
+      "type": "object",
+      "properties": {
+        "cost": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "description": "The cost of the travel from node `i` to node `j` is `cost[i][j]`: a finite number from 0, or `null` when there is no way. The matrix is square. The function ignores the diagonal. The matrix can be asymmetric."
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The node at which the trip starts. The default is 0."
+        },
+        "end": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            {
+              "const": "start"
+            }
+          ],
+          "description": "The end of the trip. `\"start\"` gives a round trip. A node index gives a fixed end. The default, `undefined`, ends the trip at its last stop."
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
+          },
+          "description": "The nodes to visit. The default is each node except the start and the end."
+        },
+        "dwell": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
+          },
+          "description": "The time of the visit at each stop, a finite number from 0. A missing value is 0. The function ignores the dwell of the start and of a fixed end."
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/StopWindow"
+              }
+            ]
+          },
+          "description": "The window of each node. A missing value has no limit. The trip arrives at a fixed end by the `close` of its window. The function ignores the window of the start."
+        },
+        "startTime": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The time at which the trip leaves the start. The default is 0."
+        }
+      },
+      "required": [
+        "cost"
+      ]
+    },
+    "StopOrderOptions": {
+      "type": "object",
+      "properties": {
+        "objective": {
+          "enum": [
+            "drive",
+            "finish"
+          ],
+          "description": "The value to make smallest after the count of stops. `\"finish\"` is the time at the end, with the waits. `\"drive\"` is the sum of the costs of the travel. The default is `\"finish\"`."
+        },
+        "exactUpTo": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The largest count of stops of the exact search, a whole number from 0 to 16. The default is 9."
+        },
+        "maxRounds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The largest count of passes of the local search, a whole number from 0. The default is 100."
+        }
+      }
+    },
+    "StopVisit": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The index of the node in the cost matrix."
+        },
+        "arrive": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The time of the arrival. For the start, it is the start time."
+        },
+        "begin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The time at which the visit begins: the arrival, or the `open` of the window after a wait."
+        },
+        "leave": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The time at which the trip leaves the node: `begin` plus the dwell."
+        },
+        "slack": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The largest delay of `begin` that keeps each later window. It can be `Infinity`. For the start, it is the largest delay of the departure."
+        }
+      },
+      "required": [
+        "node",
+        "arrive",
+        "begin",
+        "leave",
+        "slack"
+      ]
+    },
+    "StopWindow": {
+      "type": "object",
+      "properties": {
+        "open": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The first time at which a visit can begin. An early arrival waits until this time."
+        },
+        "close": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The last time at which a visit can end. It can be `Infinity`."
+        }
+      },
+      "required": [
+        "open",
+        "close"
       ]
     },
     "StrongComponents": {
@@ -1430,7 +2326,19 @@ export const manifest: ExportsManifest = {
           "items": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "description": "The nodes of each component, in increasing order. Each component comes after each component that its nodes reach, so the deepest component is first."
@@ -1445,27 +2353,99 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "earliestStart": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The earliest time at which the task can start: the latest end of its dependencies, or 0."
         },
         "earliestEnd": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "`earliestStart` plus the duration."
         },
         "latestStart": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The latest start that does not make the schedule longer."
         },
         "latestEnd": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "`latestStart` plus the duration."
         },
         "slack": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "`latestStart` minus `earliestStart`, from 0. A task with slack 0 is on a critical path."
         },
         "tail": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The length of the longest chain of tasks that starts with this task: its duration plus the longest tail after it."
         }
       },
@@ -1495,7 +2475,19 @@ export const manifest: ExportsManifest = {
               }
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -1524,7 +2516,19 @@ export const manifest: ExportsManifest = {
               }
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -1548,7 +2552,19 @@ export const manifest: ExportsManifest = {
               }
             },
             "steps": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -1563,13 +2579,49 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "a": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "b": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "weight": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -1681,7 +2733,19 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "n": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "edges": {
             "type": "array",
@@ -1715,14 +2779,50 @@ export const manifest: ExportsManifest = {
               ],
               "inputs": [
                 {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 },
                 {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -1735,7 +2835,19 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "array",
         "items": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "effects": {
@@ -1761,7 +2873,7 @@ export const manifest: ExportsManifest = {
           "tasks": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/ScheduleTask_K_2"
+              "$ref": "#/$defs/ScheduleTask_K"
             },
             "x-procedures-codec": "iterable"
           },
@@ -1868,7 +2980,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -1956,7 +3080,19 @@ export const manifest: ExportsManifest = {
             "items": {
               "type": "array",
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           },
@@ -2007,7 +3143,7 @@ export const manifest: ExportsManifest = {
           "tasks": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/ScheduleTask_K_3"
+              "$ref": "#/$defs/ScheduleTask_K"
             },
             "x-procedures-codec": "iterable"
           },
@@ -2052,7 +3188,7 @@ export const manifest: ExportsManifest = {
           "edges": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/PathEdge_Node_2"
+              "$ref": "#/$defs/PathEdge_Node"
             }
           },
           "from": {},
@@ -2080,6 +3216,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "stopOrder",
+      "path": [
+        "collections",
+        "graph",
+        "stopOrder"
+      ],
+      "description": "This function gives the order of the stops of a trip that visits the most stops in their windows. For the same count, it makes the objective smallest.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/StopOrderInput"
+          },
+          "options": {
+            "$ref": "#/$defs/StopOrderOptions"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/StopOrder"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "strongComponentsCompact",
       "path": [
         "collections",
@@ -2096,18 +3267,54 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "n": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "start": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "targets": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -2229,7 +3436,7 @@ export const manifest: ExportsManifest = {
           "source": {},
           "target": {},
           "ring": {
-            "$ref": "#/$defs/OrderedRing_N_2"
+            "$ref": "#/$defs/OrderedRing_N"
           },
           "options": {
             "$ref": "#/$defs/ReliabilityOptions"
@@ -2256,13 +3463,7 @@ export const manifest: ExportsManifest = {
       }
     }
   ],
-  "exempt": [
-    {
-      "name": "stopOrder",
-      "reason": "overlay",
-      "detail": "Its output can hold Infinity in the field slack of a visit, and JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form."
-    }
-  ],
+  "exempt": [],
   "others": {
     "classes": [],
     "values": 2,

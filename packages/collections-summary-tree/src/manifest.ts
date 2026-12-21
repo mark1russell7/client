@@ -71,6 +71,53 @@ export const manifest: ExportsManifest = {
         "combine"
       ]
     },
+    "SummaryNode_Leaf_Summary": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
     "SummarySearch_Leaf_Summary": {
       "type": "object",
       "properties": {
@@ -162,6 +209,29 @@ export const manifest: ExportsManifest = {
         "monoid",
         "measure"
       ]
+    },
+    "SummaryTreeRecord_Leaf_Summary": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
     }
   },
   "procedures": [
@@ -181,20 +251,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "leaves": {
             "type": "array",
@@ -251,20 +328,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "index": {
             "type": "number"
@@ -304,20 +388,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "other": {
             "anyOf": [
@@ -336,6 +427,9 @@ export const manifest: ExportsManifest = {
                 ],
                 "additionalProperties": false,
                 "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               },
               {
                 "type": "array",
@@ -395,20 +489,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -447,20 +548,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "index": {
             "type": "number"
@@ -482,6 +590,9 @@ export const manifest: ExportsManifest = {
                 ],
                 "additionalProperties": false,
                 "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               },
               {
                 "type": "array",
@@ -542,20 +653,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -594,20 +712,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "key": {
             "type": "object",
@@ -744,20 +869,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "leaves": {
             "type": "array",
@@ -815,20 +947,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -888,20 +1027,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "predicate": {
             "type": "object",
@@ -979,20 +1125,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "index": {
             "type": "number"
@@ -1050,20 +1203,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -1102,20 +1262,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -1176,20 +1343,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -1214,6 +1388,9 @@ export const manifest: ExportsManifest = {
                 ],
                 "additionalProperties": false,
                 "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               },
               {
                 "type": "array",
@@ -1273,20 +1450,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -1323,20 +1507,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -1377,20 +1568,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [

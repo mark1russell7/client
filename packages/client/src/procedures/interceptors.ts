@@ -12,7 +12,7 @@ import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
 import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "../tracing/traceparent.js";
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Context, type Span } from "@opentelemetry/api";
-import { recordServedCall } from "../tracing/call-metrics.js";
+import { recordCallTree, recordDeadlineHit, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
 import { endApiSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
 
 // =============================================================================
@@ -100,9 +100,12 @@ export function timeoutAfterMs(options: Omit<TimeoutInterceptorOptions, "limit">
     const controller = new AbortController();
     const signal = invocation.signal ? anySignal([invocation.signal, controller.signal]) : controller.signal;
     let cancel: Cancel | undefined;
+    /** The context of the call: the point of a deadline hit gets its context keys */
+    const from = otelContext.active();
     const deadline = new Promise<never>((_resolve, reject) => {
       cancel = realClock.after(ms, () => {
         const error = timeoutError(invocation.path, ms);
+        recordDeadlineHit(pathToKey(invocation.path), invocation.depth, error, from);
         controller.abort(error);
         reject(error);
       });
@@ -174,7 +177,9 @@ export interface TracingInterceptorOptions {
    * With an SDK of OpenTelemetry, each invocation is also a span of the API, and the span ids come
    * from it: a host span (`SERVER`) for a call of a host, an `INTERNAL` span for a nested call.
    * The handler runs in the context of its span. Each call of a host is also one point of the metric
-   * `rpc.server.call.duration`. Default: true. With no SDK, this option does nothing.
+   * `rpc.server.call.duration`. Its nested calls give one point of `procedures.server.call.depth` and
+   * of `procedures.server.call.nested`. Each refused invocation is one point of
+   * `procedures.call.refusals`. Default: true. With no SDK, this option does nothing.
    */
   apiSpans?: boolean | undefined;
 }
@@ -214,6 +219,8 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
   const apiOpen = new Map<number, Span>();
   /** The contexts of the open calls of the host, by the id of their invocation: each one gives a point of the metric */
   const served = new Map<number, Context>();
+  /** The nested calls of each open call of the host, by the id of its invocation: the deepest level and the count */
+  const trees = new Map<number, { deepest: number; nested: number }>();
 
   const finish = (span: InvocationSpan, invocationId: number, error?: unknown): void => {
     span.end = now();
@@ -234,9 +241,16 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
       apiOpen.delete(invocationId);
       endApiSpan(apiSpan, error, from === undefined ? SpanKind.INTERNAL : SpanKind.SERVER);
     }
+    // An error of a remote call is a refusal of the remote host: that host counts it
+    if (error instanceof InvocationError && options.apiSpans !== false) recordRefusal(span.key, span.depth, error, from ?? otelContext.active());
     if (from !== undefined) {
       served.delete(invocationId);
       recordServedCall(span.key, span.durationMs, error, from);
+      const tree = trees.get(invocationId);
+      if (tree !== undefined) {
+        trees.delete(invocationId);
+        recordCallTree(span.key, tree.deepest, tree.nested, from);
+      }
     }
     options.onSpan(span);
   };
@@ -276,7 +290,19 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     };
     open.set(invocation.id, span);
     if (apiSpan !== undefined) apiOpen.set(invocation.id, apiSpan);
-    if (options.apiSpans !== false && !invocation.parent) served.set(invocation.id, otelContext.active());
+    if (options.apiSpans !== false && !invocation.parent) {
+      served.set(invocation.id, otelContext.active());
+      trees.set(invocation.id, { deepest: 0, nested: 0 });
+    } else if (invocation.parent && trees.size > 0) {
+      // A nested call counts in the tree of its call of the host, while that call is open
+      let root: Invocation = invocation;
+      while (root.parent) root = root.parent;
+      const tree = trees.get(root.id);
+      if (tree !== undefined) {
+        tree.nested++;
+        tree.deepest = Math.max(tree.deepest, invocation.depth);
+      }
+    }
     options.onStart?.(span);
 
     let output: ProcedureOutput<unknown>;

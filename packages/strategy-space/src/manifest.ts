@@ -192,106 +192,6 @@ export const manifest: ExportsManifest = {
         "defaults"
       ]
     },
-    "DeclaredStrategy_O_string": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "The name of the strategy in a message."
-        },
-        "defaults": {
-          "type": "object"
-        },
-        "schema": {
-          "type": [
-            "boolean",
-            "number",
-            "string",
-            "array",
-            "object"
-          ]
-        }
-      },
-      "required": [
-        "name",
-        "defaults"
-      ]
-    },
-    "DeclaredStrategy_O_string_2": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "The name of the strategy in a message."
-        },
-        "defaults": {
-          "type": "object"
-        },
-        "schema": {
-          "type": [
-            "boolean",
-            "number",
-            "string",
-            "array",
-            "object"
-          ]
-        }
-      },
-      "required": [
-        "name",
-        "defaults"
-      ]
-    },
-    "DeclaredStrategy_O_string_3": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "The name of the strategy in a message."
-        },
-        "defaults": {
-          "type": "object"
-        },
-        "schema": {
-          "type": [
-            "boolean",
-            "number",
-            "string",
-            "array",
-            "object"
-          ]
-        }
-      },
-      "required": [
-        "name",
-        "defaults"
-      ]
-    },
-    "DeclaredStrategy_O_string_4": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "The name of the strategy in a message."
-        },
-        "defaults": {
-          "type": "object"
-        },
-        "schema": {
-          "type": [
-            "boolean",
-            "number",
-            "string",
-            "array",
-            "object"
-          ]
-        }
-      },
-      "required": [
-        "name",
-        "defaults"
-      ]
-    },
     "DeclaredStrategy_object_string": {
       "type": "object",
       "properties": {
@@ -789,28 +689,6 @@ export const manifest: ExportsManifest = {
       ]
     },
     "OptionSetting_O": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "The key and the value of each option of the setting, for example `stretch 1.5`."
-        },
-        "options": {
-          "type": [
-            "boolean",
-            "number",
-            "string",
-            "array",
-            "object"
-          ]
-        }
-      },
-      "required": [
-        "name",
-        "options"
-      ]
-    },
-    "OptionSetting_O_2": {
       "type": "object",
       "properties": {
         "name": {
@@ -1710,7 +1588,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "strategy": {
-            "$ref": "#/$defs/DeclaredStrategy_O_string"
+            "$ref": "#/$defs/DeclaredStrategy_O_S"
           },
           "options": {
             "type": [
@@ -1876,7 +1754,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "strategy": {
-            "$ref": "#/$defs/DeclaredStrategy_O_string_2"
+            "$ref": "#/$defs/DeclaredStrategy_O_S"
           },
           "options": {
             "type": [
@@ -2871,7 +2749,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "strategy": {
-            "$ref": "#/$defs/DeclaredStrategy_O_string_3"
+            "$ref": "#/$defs/DeclaredStrategy_O_S"
           },
           "keys": {
             "type": "array",
@@ -2920,7 +2798,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "strategy": {
-            "$ref": "#/$defs/DeclaredStrategy_O_string_4"
+            "$ref": "#/$defs/DeclaredStrategy_O_S"
           },
           "key": {
             "type": "string"
@@ -2938,7 +2816,7 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/OptionSetting_O_2"
+          "$ref": "#/$defs/OptionSetting_O"
         }
       },
       "generics": [
