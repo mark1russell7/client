@@ -78,6 +78,7 @@ export {
   type BackendSupport,
   type EventBackend,
 } from "./backend.js";
+export { openMemoryLog, type MemoryLogOptions } from "./memory-log.js";
 export {
   DEFAULT_LANE,
   OPTIONS_SPACE,
@@ -119,6 +120,19 @@ export {
   type SubscriptionOptions,
   type Upcaster,
 } from "./subscription.js";
+export {
+  promiseBreaks,
+  simulate,
+  type AcceptedEvent,
+  type CallFault,
+  type ConformanceAdapter,
+  type ConformanceTarget,
+  type History,
+  type PlanEvent,
+  type PlanStep,
+  type SimulationInput,
+  type WorkCall,
+} from "./conformance.js";
 export {
   DOCUMENT_CHANGED,
   DOCUMENT_CHANGED_KEY,
