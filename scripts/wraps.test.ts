@@ -404,10 +404,12 @@ describe("the entries of the wrapped homes of the repository", () => {
     const wraps = [];
     for (const { path } of workspacePackages()) {
       if (!existsSync(join(path, "wrap.json"))) continue;
-      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile;
-      const folder = wrap.home === (JSON.parse(readFileSync(join(path, "package.json"), "utf8")) as { name: string }).name ? path : join(path, "node_modules", ...wrap.home.split("/"));
-      const homeManifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as Record<string, unknown>;
-      wraps.push({ home: wrap.home, entry: wrap.entry ?? ".", homeManifest });
+      // One wrap.json can wrap many entries of its home
+      for (const wrap of wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile)) {
+        const folder = wrap.home === (JSON.parse(readFileSync(join(path, "package.json"), "utf8")) as { name: string }).name ? path : join(path, "node_modules", ...wrap.home.split("/"));
+        const homeManifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as Record<string, unknown>;
+        wraps.push({ home: wrap.home, entry: wrap.entry ?? ".", homeManifest });
+      }
     }
     assert.ok(wraps.length > 0);
     const list = JSON.parse(readFileSync(join(root, "wraps.entries.json"), "utf8")) as EntryDecisions;
