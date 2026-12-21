@@ -45,6 +45,25 @@
     "./register.js": {
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./pnpm": {
+      "types": "./dist/pnpm/index.d.ts",
+      "import": "./dist/pnpm/index.js",
+      "default": "./dist/pnpm/index.js"
+    },
+    "./pnpm/module": {
+      "types": "./dist/pnpm/module.d.ts",
+      "import": "./dist/pnpm/module.js",
+      "default": "./dist/pnpm/module.js"
+    },
+    "./pnpm/register": {
+      "types": "./dist/pnpm/register.d.ts",
+      "import": "./dist/pnpm/register.js",
+      "default": "./dist/pnpm/register.js"
+    },
+    "./pnpm/register.js": {
+      "import": "./dist/pnpm/register.js",
+      "default": "./dist/pnpm/register.js"
     }
   },
   "files": [
@@ -57,7 +76,8 @@
     "CHANGELOG.md"
   ],
   "sideEffects": [
-    "./dist/register.js"
+    "./dist/register.js",
+    "./dist/pnpm/register.js"
   ],
   "engines": {
     "node": ">=22"
