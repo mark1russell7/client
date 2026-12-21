@@ -7,8 +7,8 @@
 ## . (dist/index.d.ts): names
 
 type AcceptedEvent: dist/conformance.d.ts#AcceptedEvent
-type AppendResult: dist/log.d.ts#AppendResult
-type Appender: dist/log.d.ts#Appender
+type AppendResult: dist/admission.d.ts#AppendResult
+type Appender: dist/admission.d.ts#Appender
 type ArchiveBatch: dist/log.d.ts#ArchiveBatch
 type ArchiveSource: dist/archive.d.ts#ArchiveSource
 type ArchiveStore: dist/archive.d.ts#ArchiveStore
@@ -90,12 +90,12 @@ ID_PREFIX: dist/identity.d.ts#ID_PREFIX
 JSON_SCHEMA_DRAFT: dist/catalog.d.ts#JSON_SCHEMA_DRAFT
 type JsonValue: dist/envelope.d.ts#JsonValue
 KEY_ROOTS: dist/catalog.d.ts#KEY_ROOTS
-LOG_FIELDS: dist/log.d.ts#LOG_FIELDS
+LOG_FIELDS: dist/admission.d.ts#LOG_FIELDS
 type Log: dist/log.d.ts#Log
 type LogLoopOptions: dist/loops.d.ts#LogLoopOptions
 type LogOptions: dist/log.d.ts#LogOptions
 type LossCause: dist/options.d.ts#LossCause
-MAX_APPEND_EVENTS: dist/log.d.ts#MAX_APPEND_EVENTS
+MAX_APPEND_EVENTS: dist/admission.d.ts#MAX_APPEND_EVENTS
 MAX_DATA_BYTES: dist/envelope.d.ts#MAX_DATA_BYTES
 MAX_DATA_DEPTH: dist/envelope.d.ts#MAX_DATA_DEPTH
 MAX_DEAD_LETTERS: dist/dead-letters.d.ts#MAX_DEAD_LETTERS
@@ -124,7 +124,7 @@ REPLICA_BATCH: dist/replica.d.ts#REPLICA_BATCH
 REPLICA_BYTES: dist/replica.d.ts#REPLICA_BYTES
 type ReadPage: dist/log.d.ts#ReadPage
 type ReadRequest: dist/log.d.ts#ReadRequest
-type RefusedCode: dist/log.d.ts#RefusedCode
+type RefusedCode: dist/admission.d.ts#RefusedCode
 type Replica: dist/replica.d.ts#Replica
 type ReplicaAnswer: dist/replica.d.ts#ReplicaAnswer
 type ReplicaBatch: dist/replica.d.ts#ReplicaBatch
@@ -284,6 +284,44 @@ FollowStreamClient: dist/follow-client.d.ts#FollowStreamClient
 followLog: dist/follow-client.d.ts#followLog
 
 ## Declarations
+
+### dist/admission.d.ts#AppendResult
+export type AppendResult = {
+    readonly kind: "added" | "duplicate" | "conflict" | "redacted";
+    readonly id: string;
+    readonly partition: string;
+    readonly sequence: string;
+} | {
+    readonly kind: "refused";
+    readonly id?: string;
+    readonly code: RefusedCode;
+    readonly problem: DecodeError;
+};
+
+### dist/admission.d.ts#Appender
+export interface Appender {
+    readonly producer: string;
+    readonly authtype: string;
+    readonly authid: string;
+    readonly canWrite?: ((workspace: string) => boolean) | undefined;
+}
+
+### dist/admission.d.ts#LOG_FIELDS
+export declare const LOG_FIELDS: readonly (keyof EventEnvelope)[];
+
+### dist/admission.d.ts#MAX_APPEND_EVENTS
+export declare const MAX_APPEND_EVENTS: number;
+
+### dist/admission.d.ts#RefusedCode
+export type RefusedCode =
+"INVALID"
+ | "LOG_FIELD"
+ | "TYPE_UNKNOWN"
+ | "TYPE_MISMATCH"
+ | "DATA_SCHEMA"
+ | "WORKSPACE_DENIED"
+ | "BUDGET"
+ | "PRUNED_RANGE";
 
 ### dist/admission.d.ts#sequenceText
 export declare function sequenceText(position: number): string;
@@ -957,27 +995,6 @@ export declare function eventKey(event: EventEnvelope, key: readonly string[]): 
 ### dist/identity.d.ts#parseEvent
 export declare function parseEvent(text: string, options?: EventDecoderOptions): Result<EventEnvelope, DecodeError>;
 
-### dist/log.d.ts#AppendResult
-export type AppendResult = {
-    readonly kind: "added" | "duplicate" | "conflict" | "redacted";
-    readonly id: string;
-    readonly partition: string;
-    readonly sequence: string;
-} | {
-    readonly kind: "refused";
-    readonly id?: string;
-    readonly code: RefusedCode;
-    readonly problem: DecodeError;
-};
-
-### dist/log.d.ts#Appender
-export interface Appender {
-    readonly producer: string;
-    readonly authtype: string;
-    readonly authid: string;
-    readonly canWrite?: ((workspace: string) => boolean) | undefined;
-}
-
 ### dist/log.d.ts#ArchiveBatch
 export interface ArchiveBatch {
     readonly type: string;
@@ -999,9 +1016,6 @@ export declare const DEFAULT_DAILY_BYTES: number;
 
 ### dist/log.d.ts#DEFAULT_READ_EVENTS
 export declare const DEFAULT_READ_EVENTS: number;
-
-### dist/log.d.ts#LOG_FIELDS
-export declare const LOG_FIELDS: readonly (keyof EventEnvelope)[];
 
 ### dist/log.d.ts#Log
 export interface Log {
@@ -1038,9 +1052,6 @@ export interface LogOptions {
     readonly replicated?: boolean | undefined;
 }
 
-### dist/log.d.ts#MAX_APPEND_EVENTS
-export declare const MAX_APPEND_EVENTS: number;
-
 ### dist/log.d.ts#MAX_READ_EVENTS
 export declare const MAX_READ_EVENTS: number;
 
@@ -1065,17 +1076,6 @@ export interface ReadRequest {
     readonly limit?: number | undefined;
     readonly readable: readonly string[] | "all";
 }
-
-### dist/log.d.ts#RefusedCode
-export type RefusedCode =
-"INVALID"
- | "LOG_FIELD"
- | "TYPE_UNKNOWN"
- | "TYPE_MISMATCH"
- | "DATA_SCHEMA"
- | "WORKSPACE_DENIED"
- | "BUDGET"
- | "PRUNED_RANGE";
 
 ### dist/log.d.ts#SUPERSEDED
 export declare const SUPERSEDED: string;

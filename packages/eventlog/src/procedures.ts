@@ -62,10 +62,10 @@ function need(right: boolean, what: string): void {
 /** The method of the rows of a primary. */
 const REPLICA_METHOD: { readonly service: string; readonly operation: string } = pathToMethod(["eventlog", "replica", "apply"]);
 
-/** This function makes one procedure of the path `eventlog.<name>`. A name with a group is two parts, for example `options.preview`. */
-function procedure<I>(name: string, description: string, input: z.ZodType<I>, effects: Effects, handler: (input: I, context: ProcedureContext) => Promise<unknown>): AnyProcedure {
+/** This function makes one procedure of the path `eventlog.<name>`, or `eventlog.<group>.<name>` for a list of two names. */
+function procedure<I>(name: string | readonly [group: string, name: string], description: string, input: z.ZodType<I>, effects: Effects, handler: (input: I, context: ProcedureContext) => Promise<unknown>): AnyProcedure {
   return createProcedure()
-    .path(["eventlog", ...name.split(".")])
+    .path(["eventlog", ...[name].flat()])
     .input(input)
     .output(z.unknown())
     .meta({ description, tags: ["eventlog"], shorts: {}, output: "json", effects })
@@ -188,12 +188,12 @@ export function switchList(): SwitchList {
 export function eventOptionsProcedures(options: { readonly catalog: readonly EventTypeEntry[] }): AnyProcedure[] {
   const reads: Effects = { reads: [], writes: [], idempotent: true, destructive: false };
   return [
-    procedure("options.switches", "Give each switch of an event type with its values, and the pairs of values that a rule refuses", z.object({}), reads, async () => switchList()),
-    procedure("options.types", "Give each event type of the catalog with its switches and its promises", z.object({}), reads, async () => ({
+    procedure(["options", "switches"], "Give each switch of an event type with its values, and the pairs of values that a rule refuses", z.object({}), reads, async () => switchList()),
+    procedure(["options", "types"], "Give each event type of the catalog with its switches and its promises", z.object({}), reads, async () => ({
       types: options.catalog.map((entry): EventTypeOptions => ({ type: entry.type, title: entry.title, preview: previewOptions(entryOptions(entry)) })),
     })),
     procedure(
-      "options.preview",
+      ["options", "preview"],
       `Give the promises of a set of switches, or the reason that refuses it. The switches: ${SWITCH_NAMES.join(", ")}`,
       z.object({ options: z.record(z.string(), z.unknown()) }),
       reads,
@@ -215,15 +215,15 @@ export function replicaProcedures(options: { readonly replica: Replica; readonly
   const { replica, callerOf } = options;
   const admin = async (context: ProcedureContext): Promise<void> => need((await callerOf(context)).admin === true, "use the replica");
   return [
-    procedure("replica.apply", "Keep the next rows of the primary", BatchSchema, WRITES, async (batch, context) => {
+    procedure(["replica", "apply"], "Keep the next rows of the primary", BatchSchema, WRITES, async (batch, context) => {
       await admin(context);
       return replica.apply(batch as unknown as ReplicaBatch);
     }),
-    procedure("replica.position", "Give the position and the epoch of the replica", z.object({}), READS, async (_, context) => {
+    procedure(["replica", "position"], "Give the position and the epoch of the replica", z.object({}), READS, async (_, context) => {
       await admin(context);
       return { position: replica.position(), epoch: replica.epoch() };
     }),
-    procedure("replica.promote", "Make the replica the primary. The old primary can append no more", z.object({}), { ...WRITES, idempotent: false, destructive: true }, async (_, context) => {
+    procedure(["replica", "promote"], "Make the replica the primary. The old primary can append no more", z.object({}), { ...WRITES, idempotent: false, destructive: true }, async (_, context) => {
       await admin(context);
       return { epoch: replica.promote() };
     }),

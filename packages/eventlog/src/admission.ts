@@ -11,7 +11,6 @@ import { type LogRecord } from "@mark1russell7/sqlite/portable";
 import { type EventTypeEntry } from "./catalog.js";
 import { eventDecoder, type EventEnvelope } from "./envelope.js";
 import { checkEventOfType, encodeEvent, eventHash } from "./identity.js";
-import { type AppendResult, type Appender, type RefusedCode } from "./log.js";
 import { problem } from "./read.js";
 
 /** The fields that only the log sets. An append refuses an event that has one of them. */
@@ -19,6 +18,50 @@ export const LOG_FIELDS: readonly (keyof EventEnvelope)[] = ["sequence", "record
 
 /** The highest count of events of one append. */
 export const MAX_APPEND_EVENTS: number = 500;
+
+/** The reason of a refused event. */
+export type RefusedCode =
+  /** The event is not a valid envelope, or its time is too far after the append time. */
+  | "INVALID"
+  /** The event has a field that only the log sets. */
+  | "LOG_FIELD"
+  /** The catalog has no entry for the type of the event. */
+  | "TYPE_UNKNOWN"
+  /** The catalog entry refuses the event: its version, its producer, its source or its id. */
+  | "TYPE_MISMATCH"
+  /** The data of the event does not agree with the schema of its version. */
+  | "DATA_SCHEMA"
+  /** The access rule of the caller refuses the workspace of the event. */
+  | "WORKSPACE_DENIED"
+  /** The producer has no bytes left in its budget of the day. */
+  | "BUDGET"
+  /** The time of the event is in a range that a prune removed. The log does not add such an event again. */
+  | "PRUNED_RANGE";
+
+/**
+ * The result of one event of an append.
+ *
+ * - `added`: the log wrote the event at `sequence`.
+ * - `duplicate`: the log has an event with the same id and the same hash at `sequence`. Nothing changed.
+ * - `conflict`: the log has a different event with the same id at `sequence`. Nothing changed.
+ * - `redacted`: the log has a redacted event with the same id at `sequence`. Nothing changed.
+ * - `refused`: the log refused the event for `code`. `problem` gives the path of the bad field. The log changes no event.
+ */
+export type AppendResult =
+  | { readonly kind: "added" | "duplicate" | "conflict" | "redacted"; readonly id: string; readonly partition: string; readonly sequence: string }
+  | { readonly kind: "refused"; readonly id?: string; readonly code: RefusedCode; readonly problem: DecodeError };
+
+/** The actor that appends: the producer of the catalog, and the kind and the id of the actor that the host proved. */
+export interface Appender {
+  /** The id of the producer in the catalog entries. */
+  readonly producer: string;
+  /** The kind of the actor, for example `service` or `person`. The log puts it in `authtype`. */
+  readonly authtype: string;
+  /** The id of the actor. The log puts it in `authid`. */
+  readonly authid: string;
+  /** The access rule of the caller. The log refuses an event of a workspace that it refuses. The default accepts each workspace. */
+  readonly canWrite?: ((workspace: string) => boolean) | undefined;
+}
 
 /** The pattern of the id of a consumer and of a producer. */
 export const ACTOR_ID: RegExp = /^[a-z0-9][a-z0-9._:/-]{0,127}$/u;
