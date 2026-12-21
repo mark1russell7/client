@@ -134,6 +134,20 @@ describe("the procedures access.people.*", () => {
     expect(await setup(caller("ada", false)).call("check", { kind: "member.set", workspace: "lab", person: "dot", role: "reader" })).toMatchObject({ ok: false, code: "step-up" });
     expect(await setup(caller("ada")).call("check", { kind: "member.set", workspace: "lab", person: "dot", role: "reader" })).toEqual({ ok: true, changed: true, workspace: "lab", right: "admin" });
   });
+
+  it("refuses to explain a workspace that the caller does not read, also for the rights of the caller", async () => {
+    const ben = setup(caller("ben", false));
+    // Ben does not read the vault: he learns nothing about it, not even that he has no right there
+    await expect(ben.call("explain", { right: "read", workspace: "vault" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ben.call("explain", { person: "ben", right: "read", workspace: "vault" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // A workspace that is not in the model gets the same answer, so a caller cannot find the ids of the model
+    await expect(ben.call("explain", { right: "read", workspace: "nowhere" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // Dot reads no workspace, and an anonymous caller reads nothing
+    await expect(setup(caller("dot", false)).call("explain", { right: "read", workspace: "lab" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(setup(caller(undefined)).call("explain", { person: "ada", right: "read", workspace: "lab" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // Ada reads the vault, so she can ask about Ben there
+    expect(await setup(caller("ada", false)).call("explain", { person: "ben", right: "read", workspace: "vault" })).toMatchObject({ ok: false, person: "ben" });
+  });
 });
 
 describe("the telemetry of a change", () => {

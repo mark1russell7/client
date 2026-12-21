@@ -3,7 +3,7 @@
  * caller of each call, and registers the procedures. An import of this file registers nothing.
  *
  * - `list` gives the people, the members and the grants of each workspace that the caller reads.
- * - `explain` tells why a person has or does not have a right in a workspace.
+ * - `explain` tells why a person has or does not have a right in a workspace. The caller must read the workspace, as for `list`.
  * - `check` decides a change with no write, so a page can ask for the step-up before the change.
  * - `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. The engine decides each change against the
  *   model before the change (`checkChange`). The store writes the next model and appends the event of the change in one step.
@@ -133,10 +133,10 @@ export function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure
     procedure(["explain"], "Tell why a person has or does not have a right in a workspace. The default person is the caller", ExplainSchema, READS, async (input, context): Promise<RightExplanation> => {
       const caller = await options.callerOf(context);
       const { model } = await options.store.read();
+      // The read rule of `list`: a caller learns about a workspace only when the caller reads it, also about their own rights
       const person = input.person ?? caller.person;
-      // A caller learns the rights of another person only in a workspace that the caller reads
-      if (person === undefined || (person !== caller.person && !readable(model, caller.person).has(input.workspace))) {
-        throw new ServerError(`The caller does not read "${input.workspace}", so the caller cannot ask about the rights of another person there.`, "FORBIDDEN", false);
+      if (person === undefined || !readable(model, caller.person).has(input.workspace)) {
+        throw new ServerError(`The caller does not read "${input.workspace}". Ask about a workspace that you read.`, "FORBIDDEN", false);
       }
       return explainRight(model, person, input.right, input.workspace);
     }),
