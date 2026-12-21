@@ -82,8 +82,17 @@ type PeopleView: dist/workspaces/changes.d.ts#PeopleView
 type PeopleWorkspaceView: dist/workspaces/changes.d.ts#PeopleWorkspaceView
 type Person: dist/workspaces/model.d.ts#Person
 type PickResult: dist/workspaces/checks.d.ts#PickResult
+RECORD_KINDS: dist/workspaces/records.d.ts#RECORD_KINDS
+RECORD_POLICY: dist/workspaces/records.d.ts#RECORD_POLICY
+RECORD_PREFIX: dist/workspaces/records.d.ts#RECORD_PREFIX
 REFUSAL_CODES: dist/workspaces/changes.d.ts#REFUSAL_CODES
 ROLE_RIGHTS: dist/workspaces/policy.d.ts#ROLE_RIGHTS
+type RecordGrant: dist/workspaces/records.d.ts#RecordGrant
+type RecordGrantApproval: dist/workspaces/records.d.ts#RecordGrantApproval
+type RecordGrantModel: dist/workspaces/records.d.ts#RecordGrantModel
+type RecordGrantState: dist/workspaces/records.d.ts#RecordGrantState
+type RecordKind: dist/workspaces/records.d.ts#RecordKind
+type RecordRef: dist/workspaces/records.d.ts#RecordRef
 type RefusalCode: dist/workspaces/changes.d.ts#RefusalCode
 type RightExplanation: dist/workspaces/changes.d.ts#RightExplanation
 type RulePattern: dist/workspaces/model.d.ts#RulePattern
@@ -115,6 +124,7 @@ countLabels: dist/workspaces/labels.d.ts#countLabels
 explainRight: dist/workspaces/changes.d.ts#explainRight
 flowPaths: dist/workspaces/checks.d.ts#flowPaths
 flowTable: dist/workspaces/checks.d.ts#flowTable
+homeOfScope: dist/workspaces/records.d.ts#homeOfScope
 isJoin: dist/workspaces/joins.d.ts#isJoin
 joinNotes: dist/workspaces/joins.d.ts#joinNotes
 joinProblems: dist/workspaces/joins.d.ts#joinProblems
@@ -133,6 +143,12 @@ pickWorkspace: dist/workspaces/checks.d.ts#pickWorkspace
 reach: dist/workspaces/checks.d.ts#reach
 readable: dist/workspaces/checks.d.ts#readable
 readersOf: dist/workspaces/checks.d.ts#readersOf
+recordAccess: dist/workspaces/records.d.ts#recordAccess
+recordGrantState: dist/workspaces/records.d.ts#recordGrantState
+recordGrantWaitsFor: dist/workspaces/records.d.ts#recordGrantWaitsFor
+recordGrantsOf: dist/workspaces/records.d.ts#recordGrantsOf
+recordLists: dist/workspaces/records.d.ts#recordLists
+recordScope: dist/workspaces/records.d.ts#recordScope
 ruleMatches: dist/workspaces/labels.d.ts#ruleMatches
 selectionOf: dist/workspaces/checks.d.ts#selectionOf
 valueMatches: dist/workspaces/labels.d.ts#valueMatches
@@ -829,3 +845,68 @@ export declare function workspaceScope(id: string): string;
 
 ### dist/workspaces/policy.d.ts#workspaceSubject
 export declare function workspaceSubject(id: string): WorkspaceSubject;
+
+### dist/workspaces/records.d.ts#RECORD_KINDS
+export declare const RECORD_KINDS: readonly ["table", "workflow", "unit", "file"];
+
+### dist/workspaces/records.d.ts#RECORD_POLICY
+export declare const RECORD_POLICY: AccessPolicy;
+
+### dist/workspaces/records.d.ts#RECORD_PREFIX
+export declare const RECORD_PREFIX = "record:";
+
+### dist/workspaces/records.d.ts#RecordGrant
+export interface RecordGrant {
+    readonly record: RecordRef;
+    readonly home: string;
+    readonly grantee: string;
+    readonly access: readonly string[];
+    readonly why?: string | undefined;
+    readonly by: string;
+    readonly at: string;
+    readonly approvals?: readonly RecordGrantApproval[] | undefined;
+}
+
+### dist/workspaces/records.d.ts#RecordGrantApproval
+export interface RecordGrantApproval {
+    readonly person: string;
+    readonly at: string;
+}
+
+### dist/workspaces/records.d.ts#RecordGrantModel
+export interface RecordGrantModel extends WorkspaceModel {
+    readonly recordGrants?: readonly RecordGrant[] | undefined;
+}
+
+### dist/workspaces/records.d.ts#RecordGrantState
+export type RecordGrantState = "active" | "waiting";
+
+### dist/workspaces/records.d.ts#RecordKind
+export type RecordKind = (typeof RECORD_KINDS)[number];
+
+### dist/workspaces/records.d.ts#RecordRef
+export interface RecordRef {
+    readonly kind: RecordKind;
+    readonly id: string;
+}
+
+### dist/workspaces/records.d.ts#homeOfScope
+export declare function homeOfScope(scope: string): string | undefined;
+
+### dist/workspaces/records.d.ts#recordAccess
+export declare const recordAccess: Access;
+
+### dist/workspaces/records.d.ts#recordGrantState
+export declare function recordGrantState(model: WorkspaceModel, grant: RecordGrant): RecordGrantState;
+
+### dist/workspaces/records.d.ts#recordGrantWaitsFor
+export declare function recordGrantWaitsFor(model: WorkspaceModel, grant: RecordGrant): string[];
+
+### dist/workspaces/records.d.ts#recordGrantsOf
+export declare function recordGrantsOf(model: RecordGrantModel): readonly RecordGrant[];
+
+### dist/workspaces/records.d.ts#recordLists
+export declare function recordLists(model: RecordGrantModel): AccessLists;
+
+### dist/workspaces/records.d.ts#recordScope
+export declare function recordScope(home: string, record: RecordRef): string;
