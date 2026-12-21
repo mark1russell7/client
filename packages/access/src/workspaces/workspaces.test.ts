@@ -32,6 +32,7 @@ import {
   workspaceSubject,
   writable,
   writeChoices,
+  type BuiltInRole,
   type Workspace,
   type WorkspaceModel,
 } from "./index.js";
@@ -412,7 +413,7 @@ describe("the pins of the policy", () => {
           expect(sorted(workspaceAccess.rightsOn(scope, {}, lists))).toEqual([]);
           expect(sorted(workspaceAccess.rightsOn(scope, { agent: true }, lists))).toEqual([]);
           const id = scope.slice("workspace:".length);
-          const member = model.workspaces.some((space) => space.id === id && space.members.some((one) => one.person === person && Object.hasOwn(ROLE_RIGHTS, one.role) && ROLE_RIGHTS[one.role].length > 0));
+          const member = model.workspaces.some((space) => space.id === id && space.members.some((one) => one.person === person && Object.hasOwn(ROLE_RIGHTS, one.role) && ROLE_RIGHTS[one.role as BuiltInRole].length > 0));
           if (!member) expect(sorted(workspaceAccess.rightsOn(scope, { user: person }, lists))).toEqual([]);
         }
       }),

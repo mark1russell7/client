@@ -16,7 +16,8 @@ import { z } from "zod";
 import { observeChange, PeopleChangeError, traceparentOf } from "./people-telemetry.js";
 import { changeEvent, checkChange, explainRight, peopleView, type ChangeDecision, type PeopleChange, type PeopleEvent, type PeopleView, type RightExplanation, type StepUp } from "./workspaces/changes.js";
 import { readable } from "./workspaces/checks.js";
-import { ACCESS, MEMBER_ROLES, type WorkspaceModel } from "./workspaces/model.js";
+import { ACCESS, type WorkspaceModel } from "./workspaces/model.js";
+import { MEMBER_ROLES } from "./workspaces/roles.js";
 
 /** One version of the model in the store. `version` changes with each write. */
 export interface PeopleSnapshot {

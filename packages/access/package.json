@@ -71,6 +71,7 @@
   },
   "client": null,
   "dependencies": {
+    "@mark1russell7/collections": "^0.12.6",
     "@mark1russell7/files": "^0.0.4",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5",

@@ -51,17 +51,19 @@ ACCESS: dist/workspaces/model.d.ts#ACCESS
 ALL: dist/workspaces/checks.d.ts#ALL
 type AccessDecision: dist/workspaces/checks.d.ts#AccessDecision
 type Budget: dist/workspaces/model.d.ts#Budget
+type BuiltInRole: dist/workspaces/roles.d.ts#BuiltInRole
 CHANGE_EVENT_PREFIX: dist/workspaces/changes.d.ts#CHANGE_EVENT_PREFIX
 CHANGE_KINDS: dist/workspaces/changes.d.ts#CHANGE_KINDS
 type ChangeBefore: dist/workspaces/changes.d.ts#ChangeBefore
 type ChangeDecision: dist/workspaces/changes.d.ts#ChangeDecision
 type ChangeKind: dist/workspaces/changes.d.ts#ChangeKind
 type ChangeRequest: dist/workspaces/changes.d.ts#ChangeRequest
+DEFAULT_ROLES: dist/workspaces/roles.d.ts#DEFAULT_ROLES
 type FlowCheck: dist/workspaces/checks.d.ts#FlowCheck
 type FlowRow: dist/workspaces/checks.d.ts#FlowRow
 type Grant: dist/workspaces/model.d.ts#Grant
 type GrantAccess: dist/workspaces/model.d.ts#GrantAccess
-ID_PATTERN: dist/workspaces/model.d.ts#ID_PATTERN
+ID_PATTERN: dist/workspaces/ids.d.ts#ID_PATTERN
 type JoinNode: dist/workspaces/joins.d.ts#JoinNode
 type JoinScope: dist/workspaces/joins.d.ts#JoinScope
 type Label: dist/workspaces/labels.d.ts#Label
@@ -72,9 +74,9 @@ type LabelRules: dist/workspaces/model.d.ts#LabelRules
 type LabelSource: dist/workspaces/labels.d.ts#LabelSource
 type LinkTarget: dist/workspaces/checks.d.ts#LinkTarget
 type LinkView: dist/workspaces/checks.d.ts#LinkView
-MEMBER_ROLES: dist/workspaces/model.d.ts#MEMBER_ROLES
+MEMBER_ROLES: dist/workspaces/roles.d.ts#MEMBER_ROLES
 type Member: dist/workspaces/model.d.ts#Member
-type MemberRole: dist/workspaces/model.d.ts#MemberRole
+type MemberRole: dist/workspaces/roles.d.ts#MemberRole
 PRIVATE_ITEM: dist/workspaces/checks.d.ts#PRIVATE_ITEM
 type PeopleChange: dist/workspaces/changes.d.ts#PeopleChange
 type PeopleEvent: dist/workspaces/changes.d.ts#PeopleEvent
@@ -86,7 +88,7 @@ RECORD_KINDS: dist/workspaces/records.d.ts#RECORD_KINDS
 RECORD_POLICY: dist/workspaces/records.d.ts#RECORD_POLICY
 RECORD_PREFIX: dist/workspaces/records.d.ts#RECORD_PREFIX
 REFUSAL_CODES: dist/workspaces/changes.d.ts#REFUSAL_CODES
-ROLE_RIGHTS: dist/workspaces/policy.d.ts#ROLE_RIGHTS
+ROLE_RIGHTS: dist/workspaces/roles.d.ts#ROLE_RIGHTS
 type RecordGrant: dist/workspaces/records.d.ts#RecordGrant
 type RecordGrantApproval: dist/workspaces/records.d.ts#RecordGrantApproval
 type RecordGrantModel: dist/workspaces/records.d.ts#RecordGrantModel
@@ -95,6 +97,7 @@ type RecordKind: dist/workspaces/records.d.ts#RecordKind
 type RecordRef: dist/workspaces/records.d.ts#RecordRef
 type RefusalCode: dist/workspaces/changes.d.ts#RefusalCode
 type RightExplanation: dist/workspaces/changes.d.ts#RightExplanation
+type Role: dist/workspaces/roles.d.ts#Role
 type RulePattern: dist/workspaces/model.d.ts#RulePattern
 STEP_UP_MAX_AGE_MS: dist/workspaces/changes.d.ts#STEP_UP_MAX_AGE_MS
 STEP_UP_MAX_SKEW_MS: dist/workspaces/changes.d.ts#STEP_UP_MAX_SKEW_MS
@@ -102,7 +105,7 @@ type StepUp: dist/workspaces/changes.d.ts#StepUp
 type Subject: dist/workspaces/labels.d.ts#Subject
 WORKSPACE_POLICY: dist/workspaces/policy.d.ts#WORKSPACE_POLICY
 WORKSPACE_PREFIX: dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
-WORKSPACE_RIGHTS: dist/workspaces/policy.d.ts#WORKSPACE_RIGHTS
+WORKSPACE_RIGHTS: dist/workspaces/roles.d.ts#WORKSPACE_RIGHTS
 type Workspace: dist/workspaces/model.d.ts#Workspace
 type WorkspaceModel: dist/workspaces/model.d.ts#WorkspaceModel
 type WorkspaceSubject: dist/workspaces/policy.d.ts#WorkspaceSubject
@@ -149,6 +152,11 @@ recordGrantWaitsFor: dist/workspaces/records.d.ts#recordGrantWaitsFor
 recordGrantsOf: dist/workspaces/records.d.ts#recordGrantsOf
 recordLists: dist/workspaces/records.d.ts#recordLists
 recordScope: dist/workspaces/records.d.ts#recordScope
+roleApplies: dist/workspaces/roles.d.ts#roleApplies
+roleGives: dist/workspaces/roles.d.ts#roleGives
+roleProblems: dist/workspaces/roles.d.ts#roleProblems
+roleRights: dist/workspaces/roles.d.ts#roleRights
+rolesOf: dist/workspaces/roles.d.ts#rolesOf
 ruleMatches: dist/workspaces/labels.d.ts#ruleMatches
 selectionOf: dist/workspaces/checks.d.ts#selectionOf
 valueMatches: dist/workspaces/labels.d.ts#valueMatches
@@ -648,6 +656,9 @@ export declare function writable(model: WorkspaceModel, person: string | undefin
 ### dist/workspaces/checks.d.ts#writeChoices
 export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;
 
+### dist/workspaces/ids.d.ts#ID_PATTERN
+export declare const ID_PATTERN: RegExp;
+
 ### dist/workspaces/joins.d.ts#JoinNode
 export interface JoinNode {
     readonly id: string;
@@ -742,9 +753,6 @@ export interface Grant {
 ### dist/workspaces/model.d.ts#GrantAccess
 export type GrantAccess = (typeof ACCESS)[number];
 
-### dist/workspaces/model.d.ts#ID_PATTERN
-export declare const ID_PATTERN: RegExp;
-
 ### dist/workspaces/model.d.ts#LabelRule
 export interface LabelRule {
     readonly when: Readonly<Record<string, RulePattern>>;
@@ -758,17 +766,11 @@ export interface LabelRules {
     readonly fallback: string;
 }
 
-### dist/workspaces/model.d.ts#MEMBER_ROLES
-export declare const MEMBER_ROLES: readonly ["owner", "member", "reader"];
-
 ### dist/workspaces/model.d.ts#Member
 export interface Member {
     readonly person: string;
     readonly role: MemberRole;
 }
-
-### dist/workspaces/model.d.ts#MemberRole
-export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 ### dist/workspaces/model.d.ts#Person
 export interface Person {
@@ -797,6 +799,7 @@ export interface Workspace {
 ### dist/workspaces/model.d.ts#WorkspaceModel
 export interface WorkspaceModel {
     readonly people: readonly Person[];
+    readonly memberRoles?: readonly Role[] | undefined;
     readonly workspaces: readonly Workspace[];
     readonly grants: readonly Grant[];
     readonly labels: LabelRules;
@@ -811,17 +814,11 @@ export declare function personOf(model: WorkspaceModel, identity: string): Perso
 ### dist/workspaces/model.d.ts#workspaceById
 export declare function workspaceById(model: WorkspaceModel, id: string): Workspace | undefined;
 
-### dist/workspaces/policy.d.ts#ROLE_RIGHTS
-export declare const ROLE_RIGHTS: Readonly<Record<MemberRole, readonly Right[]>>;
-
 ### dist/workspaces/policy.d.ts#WORKSPACE_POLICY
 export declare const WORKSPACE_POLICY: AccessPolicy;
 
 ### dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
 export declare const WORKSPACE_PREFIX = "workspace:";
-
-### dist/workspaces/policy.d.ts#WORKSPACE_RIGHTS
-export declare const WORKSPACE_RIGHTS: RightsModel;
 
 ### dist/workspaces/policy.d.ts#WorkspaceSubject
 export interface WorkspaceSubject extends AccessSubject {
@@ -910,3 +907,45 @@ export declare function recordLists(model: RecordGrantModel): AccessLists;
 
 ### dist/workspaces/records.d.ts#recordScope
 export declare function recordScope(home: string, record: RecordRef): string;
+
+### dist/workspaces/roles.d.ts#BuiltInRole
+export type BuiltInRole = (typeof MEMBER_ROLES)[number];
+
+### dist/workspaces/roles.d.ts#DEFAULT_ROLES
+export declare const DEFAULT_ROLES: readonly Role[];
+
+### dist/workspaces/roles.d.ts#MEMBER_ROLES
+export declare const MEMBER_ROLES: readonly ["owner", "member", "reader"];
+
+### dist/workspaces/roles.d.ts#MemberRole
+export type MemberRole = BuiltInRole | (string & {});
+
+### dist/workspaces/roles.d.ts#ROLE_RIGHTS
+export declare const ROLE_RIGHTS: Readonly<Record<BuiltInRole, readonly Right[]>>;
+
+### dist/workspaces/roles.d.ts#Role
+export interface Role {
+    readonly id: string;
+    readonly title: string;
+    readonly rights: readonly Right[];
+    readonly includes?: readonly string[] | undefined;
+    readonly workspaces?: readonly string[] | undefined;
+}
+
+### dist/workspaces/roles.d.ts#WORKSPACE_RIGHTS
+export declare const WORKSPACE_RIGHTS: RightsModel;
+
+### dist/workspaces/roles.d.ts#roleApplies
+export declare function roleApplies(role: Role, workspace: string): boolean;
+
+### dist/workspaces/roles.d.ts#roleGives
+export declare function roleGives(model: WorkspaceModel, id: string, workspace: string, right: Right): boolean;
+
+### dist/workspaces/roles.d.ts#roleProblems
+export declare function roleProblems(model: WorkspaceModel): string[];
+
+### dist/workspaces/roles.d.ts#roleRights
+export declare function roleRights(model: WorkspaceModel, id: string, workspace: string): readonly Right[];
+
+### dist/workspaces/roles.d.ts#rolesOf
+export declare function rolesOf(model: WorkspaceModel): ReadonlyMap<string, Role>;

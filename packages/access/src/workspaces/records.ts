@@ -12,7 +12,8 @@
 
 import { Access, type AccessEntry, type AccessList, type AccessLists, type AccessPolicy } from "../access.js";
 import { ACCESS, ID_PATTERN, workspaceById, type WorkspaceModel } from "./model.js";
-import { ROLE_RIGHTS, WORKSPACE_POLICY, workspaceAccess, workspaceLists, workspaceScope } from "./policy.js";
+import { WORKSPACE_POLICY, workspaceAccess, workspaceLists, workspaceScope } from "./policy.js";
+import { roleRights } from "./roles.js";
 
 /** The kinds of a record that a grant can share. */
 export const RECORD_KINDS = ["table", "workflow", "unit", "file"] as const;
@@ -132,8 +133,7 @@ export function recordLists(model: RecordGrantModel): AccessLists {
     const entries: AccessEntry[] = [...(lists.get(scope)?.access ?? base.get(workspaceScope(grant.home))?.access ?? [])];
     entries.push({ principal: workspaceScope(grant.grantee), rights: access });
     for (const member of workspaceById(model, grant.grantee)?.members ?? []) {
-      const role = Object.hasOwn(ROLE_RIGHTS, member.role) ? ROLE_RIGHTS[member.role] : [];
-      const rights = [...workspaceAccess.implied(role)].filter((right) => access.includes(right));
+      const rights = [...workspaceAccess.implied(roleRights(model, member.role, grant.grantee))].filter((right) => access.includes(right));
       if (rights.length > 0) entries.push({ principal: `user:${member.person}`, rights });
     }
     lists.set(scope, { access: entries });

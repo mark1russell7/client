@@ -127,6 +127,21 @@ describe("the lists of the record grants", () => {
     expect(recordAccess.can("write", recordScope("lab", PARTS), personSubject("eli"), recordLists(shopReads))).toBe(false);
   });
 
+  it("gives a member of the grantee with a custom role the rights of that role, cut to the access", () => {
+    const shared = (rights: string[], workspaces?: string[]): RecordGrantModel => ({
+      ...withGrants(grant({ access: ["read", "write"] })),
+      memberRoles: [{ id: "base", title: "Base", rights }, { id: "extra", title: "Extra", rights: [], includes: ["base"], ...(workspaces ? { workspaces } : {}) }],
+      workspaces: BASE.workspaces.map((space) => (space.id === "shop" ? { ...space, members: [{ person: "eli", role: "extra" }] } : space)),
+    });
+    const rightsOf = (model: RecordGrantModel): string[] => [...recordAccess.rightsOn(recordScope("lab", PARTS), personSubject("eli"), recordLists(model))].sort();
+    expect(rightsOf(shared(["write"]))).toEqual(["write"]);
+    // `admin` implies each right, but the grant gives only a read and a write
+    expect(rightsOf(shared(["admin"]))).toEqual(["read", "write"]);
+    expect(rightsOf(shared(["share"]))).toEqual([]);
+    // The role applies in the lab, and not in the grantee
+    expect(rightsOf(shared(["write"], ["lab"]))).toEqual([]);
+  });
+
   it("opens no other record of the home, and no workspace scope", () => {
     const model = withGrants(grant());
     expect(reads(model, personSubject("eli"), "lab", OTHER)).toBe(false);

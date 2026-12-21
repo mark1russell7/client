@@ -143,6 +143,30 @@ canReadDoc(model, undefined, folder, doc); // => false
 | `member` | `read` and `write` |
 | `reader` | `read` |
 
+These three roles are built in (`DEFAULT_ROLES`). A model cannot change them. A model adds its own roles as data in `memberRoles`:
+
+```ts
+const custom = {
+  ...model,
+  memberRoles: [
+    { id: "dropbox", title: "Drop box", rights: ["write"] },
+    { id: "editor", title: "Editor", rights: ["share"], includes: ["reader", "dropbox"] },
+    { id: "clerk", title: "Clerk", rights: ["read", "write"], workspaces: ["ada"] },
+  ],
+};
+
+modelProblems(custom); // => []
+roleRights(custom, "editor", "ada"); // => ["read", "write", "share"]
+roleRights(custom, "clerk", "vault"); // => []
+```
+
+- A role gives its `rights`, and the rights of each role of `includes`.
+- A role with `workspaces` applies only there. A role with no `workspaces` applies in each workspace.
+- An unknown role, and a role that does not apply in the workspace, give no right.
+- `modelProblems` refuses a role with an unknown right, a loop of inclusions, and a member whose role does not apply.
+- Each workspace needs a member with the role `owner`. A custom role with `admin` does not make an owner.
+- `rolesOf(model)` gives each role by id. `roleGives(model, id, workspace, right)` tells if a role gives one right.
+
 - The engine gives each decision. Each workspace is the scope `workspace:<id>`, with an access list from the model.
 - A grant gives a person no right. Only an automation that runs as a workspace (`workspaceSubject(id)`) uses a grant. A chain of grants gives no access.
 - The policy has no superuser. An agent with no user gets only the rights that a list gives it.
@@ -169,8 +193,9 @@ A change of a member or a grant is a typed record. `checkChange` decides it agai
 | `member.set`, `member.remove` | `admin` on the workspace |
 | `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
 
-- A person cannot raise their own role.
-- Each change needs a passkey step-up of the actor, 5 minutes old or less. The actor must be an owner of the workspace. The host verifies the passkey and gives a `StepUp` record.
+- A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds.
+- Each change needs a passkey step-up of the actor, 5 minutes old or less. The host verifies the passkey and gives a `StepUp` record.
+- The actor must have the role `owner` in the workspace. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
 - The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
 
