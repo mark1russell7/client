@@ -105,6 +105,34 @@ describe("@procedures/collections", () => {
     expect(await call("collect", { iterable: words, collector }, handles)).toBe(home.collect(words, home.joining(", ", "[", "]")));
   });
 
+  it("takes a handle of a list for an iterable input: range, then toArray on the handle", async () => {
+    const handles = new HandleScope();
+    const list = await call<unknown>("range", { start: 2, end: 9, step: 3 }, handles);
+    expect(await call("toArray", { iterable: list }, handles)).toEqual(home.toArray(home.range(2, 9, 3)));
+    expect(await call("sum", { iterable: list }, handles)).toBe(home.sum(home.range(2, 9, 3)));
+    expect(await call("count", { iterable: list }, handles)).toBe(3);
+    // A JSON array stays a value, also for a caller with no handle scope
+    expect(await call("toArray", { iterable: [4, 5] })).toEqual([4, 5]);
+    // A handle of a class that is not iterable fails the kind check
+    const collector = await call<unknown>("joining", { delimiter: ", " }, handles);
+    await expect(call("toArray", { iterable: collector }, handles)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
+  it("gives the same items for the handle of a range and for its JSON array", async () => {
+    const handles = new HandleScope();
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: -20, max: 20 }), fc.nat({ max: 15 }), fc.integer({ min: 1, max: 4 }), async (start, length, step) => {
+        const list = await call<unknown>("range", { start, end: start + length, step }, handles);
+        const items = home.toArray(home.range(start, start + length, step));
+        expect(await call("toArray", { iterable: list }, handles)).toEqual(items);
+        expect(await call("toArray", { iterable: items })).toEqual(items);
+        expect(await call("sum", { iterable: list }, handles)).toBe(await call("sum", { iterable: items }));
+        await handles.close(list as { handle: string });
+      }),
+      { seed: seedOf("collections: iterable handles"), numRuns: RUNS },
+    );
+  });
+
   it("names each procedure in the namespace collections, and exempts summaryTree for the entry /summary-tree", () => {
     expect(collectionsManifest.entry).toBe(".");
     for (const procedure of collectionsManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["collections"]);
@@ -133,12 +161,16 @@ describe("the telemetry of a call", () => {
 
   it("gives one server span for each call, with the RPC attributes and no value of the input", async () => {
     const interceptors = [tracingInterceptor({ onSpan: () => undefined })];
-    const traced = async (name: string, input: unknown): Promise<unknown> => outputValue(await invokePath(["collections", name], input, { registry, interceptors }));
+    const handles = new HandleScope();
+    const traced = async (name: string, input: unknown): Promise<unknown> => outputValue(await invokePath(["collections", name], input, { registry, interceptors, handles }));
     expect(await traced("hashString", { str: SECRET })).toBe(home.hashString(SECRET));
     expect(await traced("normalizeRanges", { ranges: [{ start: 7_919_123, end: 7_919_125 }] })).toEqual([{ start: 7_919_123, end: 7_919_125 }]);
+    // A call that takes a handle of a list for an iterable input has its span too
+    const list = await traced("range", { start: 0, end: 3 });
+    expect(await traced("toArray", { iterable: list })).toEqual([0, 1, 2]);
 
     const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/client" && span.kind === SpanKind.SERVER);
-    for (const name of ["hashString", "normalizeRanges"]) {
+    for (const name of ["hashString", "normalizeRanges", "range", "toArray"]) {
       const named = spans.filter((span) => span.name === `collections.${name}`);
       expect(named).toHaveLength(1);
       expect(named[0]?.attributes["rpc.method"]).toBe(`collections.${name}`);

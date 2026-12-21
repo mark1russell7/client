@@ -365,7 +365,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // A record handle, also a member of a union, takes its record from the scope of the caller.
         // In an input, the JSON form of the record has a sub-program for each function
         const record = recordInputSchema(parameterType);
-        schema = record ?? schemaOf(parameterType, false);
+        // An iterable takes a list, or a handle of an iterable class of the package
+        schema = record ?? iterableInputSchema(parameterType, schemaOf(parameterType, false));
         // The note of the members that the procedure does not take stays after the text of the parameter
         narrowed = record?.["description"] !== undefined;
       } catch (error) {
@@ -723,6 +724,50 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (dropped.length === 0) return schema;
     const note = `The procedure does not take the members of the type that are not JSON: ${[...new Set(dropped)].sort(compare).join(", ")}.`;
     return { ...schema, description: typeof schema["description"] === "string" ? `${schema["description"]} ${note}` : note };
+  }
+
+  /**
+   * The schema of a parameter with an `Iterable` type. A list is an iterable, and so is an object of
+   * an iterable class. Thus the schema is `anyOf` with the handle of each iterable class of the
+   * package first, then the list. The loader takes the object from the scope only for a value with
+   * the form of a handle. The result is the list schema for another type, or for a package with no
+   * iterable class.
+   */
+  function iterableInputSchema(type: TS.Type, list: ExportsJsonSchema): ExportsJsonSchema {
+    const made = definedMember(type);
+    const symbol = made?.getSymbol();
+    if (made === undefined || symbol?.name !== "Iterable" || !isGlobal(symbol)) return list;
+    const kinds = iterableKinds(made);
+    if (kinds.length === 0) return list;
+    return { anyOf: [handleSchema(kinds), ...anyOfMembers(list)] };
+  }
+
+  /**
+   * The kinds of the classes of the package that an `Iterable` type takes. A class is iterable when
+   * it has the method `[Symbol.iterator]`. When the type of the items holds a type parameter, the
+   * type takes each iterable class. Else the instance type must be assignable to the iterable type.
+   */
+  function iterableKinds(iterable: TS.Type): string[] {
+    const [items] = (iterable as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference ? checker.getTypeArguments(iterable as TS.TypeReference) : [];
+    const method = checker.getPropertiesOfType(iterable).find((property) => property.escapedName.toString().startsWith("__@iterator"));
+    if (method === undefined) return [];
+    const generic = items === undefined || hasTypeParameter(items, new Set());
+    const kinds = new Set<string>();
+    for (const [instance, kind] of handleClasses) {
+      const iterates = checker.getPropertiesOfType(instance).some((property) => property.escapedName === method.escapedName);
+      if (iterates && (generic || checker.isTypeAssignableTo(instance, iterable))) kinds.add(kind);
+    }
+    return [...kinds].sort(compare);
+  }
+
+  /** True when a type holds a type parameter: itself, a member, or a type argument. */
+  function hasTypeParameter(type: TS.Type, seen: Set<TS.Type>): boolean {
+    if (seen.has(type)) return false;
+    seen.add(type);
+    if (type.flags & ts.TypeFlags.TypeParameter) return true;
+    if (type.isUnionOrIntersection()) return type.types.some((member) => hasTypeParameter(member, seen));
+    if (!(type.flags & ts.TypeFlags.Object) || !((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return false;
+    return checker.getTypeArguments(type as TS.TypeReference).some((argument) => hasTypeParameter(argument, seen));
   }
 
   /** The members of a schema with only `anyOf`, or the schema itself. */

@@ -76,8 +76,8 @@ describe("generateExportsManifest", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
       "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter", "deal", "definite", "depth",
       "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "keptLater", "keys", "kindOf", "known", "lengthOf",
-      "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reset", "rolls", "rowsOf", "scale",
       "sideOf", "sizeOf", "sizes", "sortBy", "squares", "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
+      "listOf", "lookup", "maybeCounter", "maybeRoll", "minus", "norm", "nothing", "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale",
     ]);
   });
 
@@ -119,7 +119,7 @@ describe("generateExportsManifest", () => {
   });
 
   it("counts the classes, the values and the types", () => {
-    expect(manifest.others).toEqual({ classes: ["Counter"], values: 1, types: 18 });
+    expect(manifest.others).toEqual({ classes: ["Counter", "Reel"], values: 1, types: 18 });
   });
 
   it("takes the description from the first paragraph of the doc comment, and of each parameter", () => {
@@ -464,6 +464,15 @@ describe("sub-programs", () => {
     expect(fn["description"]).toContain('It reads each parameter as {"$ref": "<name>"}: value.');
   });
 
+  it("calls a procedure with an iterable input as an operator on a list, and refuses a handle in a sub-program", async () => {
+    const client = clientOf(manifest);
+    // sumOf takes a handle of a Reel or a list. A sub-program has no handle scope, so it gives the list
+    expect(await client.exec(["fixture", "apply"], { values: [1, 2], fn: program(sum(ref("value"), op(["fixture", "sumOf"], { values: { $literal: [3, 4] } }))) })).toEqual([8, 9]);
+    await expect(client.exec(["fixture", "apply"], { values: [1], fn: program(op(["fixture", "sumOf"], { values: { $literal: { handle: "h_1" } } })) })).rejects.toThrow(
+      "The sub-program at fn gives fixture.sumOf an input that its schema refuses",
+    );
+  });
+
   it("keeps the exemption of a callback that a sub-program cannot give, and of a function in an output", () => {
     const detail = (name: string) => manifest.exempt.find((exemption) => exemption.name === name)?.detail;
     expect(detail("later")).toBe("fn: (value: number) => Promise<number>");
@@ -766,7 +775,7 @@ describe("handles", () => {
     expect(procedureOf("maybeCounter").output).toEqual({ anyOf: [handleSchema(COUNTER), { type: "null" }] });
     // A class instance below the top of a value stays an exemption, and the class stays in the count of the classes
     expect(manifest.exempt.find((exemption) => exemption.name === "boxed")?.detail).toContain("an instance of the class Counter");
-    expect(manifest.others.classes).toEqual(["Counter"]);
+    expect(manifest.others.classes).toEqual(["Counter", "Reel"]);
   });
 
   it("keeps the object of an output in the scope of the caller, and gives the object of a handle input to the function", async () => {
@@ -830,6 +839,27 @@ describe("handles", () => {
     await expect(invokeProcedure(procedure, { countable: page }, { handles: scope })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     const counter = { ...procedureOf("counter"), output: two };
     expect(() => exportsModule({ ...manifest, procedures: [counter] }, fixture)).toThrow("an output has one kind");
+  });
+
+  it("gives an iterable input the handles of each iterable class that it accepts, then the list", async () => {
+    const REEL = "fixture#Reel";
+    const iterableOf = (items: Record<string, unknown>) => ({ type: "array", items, [CODEC_KEYWORD]: "iterable" });
+    expect(procedureOf("reelOf").output).toEqual(handleSchema(REEL));
+    // The items of a Reel are numbers, so an iterable of numbers or of a type parameter takes it, and an iterable of words does not
+    expect(procedureOf("sumOf")).toMatchObject({ input: { properties: { values: { anyOf: [handleSchema(REEL), iterableOf({ type: "number" })] } } }, effects: { reads: ["handles"], writes: [] } });
+    expect(procedureOf("listOf").input).toMatchObject({ properties: { items: { anyOf: [handleSchema(REEL), iterableOf({})] } } });
+    expect(procedureOf("distinct").input).toMatchObject({ properties: { words: iterableOf({ type: "string" }) } });
+    expect(procedureOf("distinct").effects).toEqual(PURE);
+    const scope = new HandleScope();
+    const reel = (await run(fixture, "reelOf", { values: [1, 2, 3] }, scope)) as HandleRef;
+    expect(scope.list()).toMatchObject([{ handle: reel.handle, kind: REEL }]);
+    expect(await run(fixture, "sumOf", { values: reel }, scope)).toBe(6);
+    expect(await run(fixture, "listOf", { items: reel }, scope)).toEqual([1, 2, 3]);
+    // A list stays a value, and a handle of a class that is not iterable fails the kind check
+    expect(await run(fixture, "sumOf", { values: [4, 5] }, scope)).toBe(9);
+    const counter = (await run(fixture, "counter", {}, scope)) as HandleRef;
+    await expect(run(fixture, "sumOf", { values: counter }, scope)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(run(fixture, "distinct", { words: reel }, scope)).rejects.toThrow();
   });
 
   it("gives a class a constructed input only when overlay.constructors names its factory", () => {
