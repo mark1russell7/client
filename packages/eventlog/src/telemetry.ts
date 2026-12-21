@@ -263,3 +263,41 @@ export function countRing(): void {
   }
   counter.add(1);
 }
+
+/** What a subscription did with an event. */
+export type DeliveryOutcome =
+  /** The work ended. */
+  | "done"
+  /** The work of the event ended before, so nothing occurred. */
+  | "duplicate"
+  /** The work failed, and the event comes again. */
+  | "retried"
+  | "dead-letter"
+  /** The event stops the consumer. */
+  | "stopped"
+  /** The work of an event with one delivery failed. */
+  | "skipped"
+  | "expired"
+  /** The consumer was above its limit. */
+  | "dropped"
+  /** The log removed the event before its work. */
+  | "gone";
+
+/** The name of the counter of the events of the subscriptions, by their outcome. */
+export const DELIVERIES = "procedures.eventlog.deliveries";
+
+/** The counter of the deliveries of each meter provider. */
+const deliveryCounters = new WeakMap<MeterProvider, Counter>();
+
+/** This function counts the events of one step of a subscription. A point has only the outcome. */
+export function countDeliveries(counts: Readonly<Record<DeliveryOutcome, number>>): void {
+  const provider = metrics.getMeterProvider();
+  let counter = deliveryCounters.get(provider);
+  if (counter === undefined) {
+    counter = provider.getMeter(EVENTLOG_SCOPE).createCounter(DELIVERIES, { unit: "{event}", description: "The events of the subscriptions, by what the subscription did with them." });
+    deliveryCounters.set(provider, counter);
+  }
+  for (const [outcome, count] of Object.entries(counts)) {
+    if (count > 0) counter.add(count, { [EVENTLOG_ATTRIBUTES.outcome]: outcome });
+  }
+}

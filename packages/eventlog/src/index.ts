@@ -111,6 +111,15 @@ export {
   type SwitchValueIds,
 } from "./options.js";
 export {
+  openSubscription,
+  type DeliveryCounts,
+  type RunOptions,
+  type StepReport,
+  type Subscription,
+  type SubscriptionOptions,
+  type Upcaster,
+} from "./subscription.js";
+export {
   DOCUMENT_CHANGED,
   DOCUMENT_CHANGED_KEY,
   DOCUMENT_CHANGED_RETENTION,
@@ -135,6 +144,7 @@ export { openProcessed, type Processed, type ProcessedOptions } from "./processe
 export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
 export { DEFAULT_SWEEP_LIMIT, archiveLoop, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
 export {
+  DELIVERIES,
   DOORBELL_RINGS,
   EVENTLOG_ATTRIBUTES,
   EVENTLOG_SCOPE,
@@ -149,5 +159,6 @@ export {
   OPERATION_ATTRIBUTE,
   OPERATION_DURATION,
   OPERATION_FAILURE_EVENT,
+  type DeliveryOutcome,
   type FollowClientOutcome,
 } from "./telemetry.js";
