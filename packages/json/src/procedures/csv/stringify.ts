@@ -20,6 +20,7 @@ export async function csvStringify(input: CsvStringifyInput): Promise<CsvStringi
       columns: input.columns,
       header: input.header,
       lineBreak: input.lineBreak,
+      formulas: input.formulas,
     }),
   };
 }

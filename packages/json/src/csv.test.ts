@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { parseCsv, stringifyCsv } from "./csv.js";
+import { formulaSafe, parseCsv, stringifyCsv } from "./csv.js";
 import { hasOwn } from "./value.js";
 
 describe("parseCsv", () => {
@@ -176,6 +176,39 @@ describe("stringifyCsv", () => {
         expect(parseCsv(stringifyCsv(rows, { columns }), { header: true })).toEqual(rows);
       }),
       { numRuns: 300 },
+    );
+  });
+});
+
+describe("formulaSafe and the option formulas", () => {
+  it("puts a quote before a text that a spreadsheet reads as a formula", () => {
+    for (const text of ["=1+2", "+1", "-2+3", "@SUM(A1)", "\tx", "\rx", "\nx", "=HYPERLINK(\"http://x\")"]) expect(formulaSafe(text)).toBe(`'${text}`);
+    for (const text of ["", "a=1", "12", "'=1", " =1", "é"]) expect(formulaSafe(text)).toBe(text);
+  });
+
+  it("keeps each text as it is by default", () => {
+    expect(stringifyCsv([["=1+2", "@x"]])).toBe("=1+2,@x\r\n");
+    expect(stringifyCsv([["=1+2"]], { formulas: "keep" })).toBe("=1+2\r\n");
+  });
+
+  it("guards the texts and the names of the columns, and keeps the numbers", () => {
+    expect(stringifyCsv([{ "=name": "-2+3", amount: -12.5, ok: true, none: null }], { formulas: "escape" })).toBe("'=name,amount,ok,none\r\n'-2+3,-12.5,true,\r\n");
+    expect(stringifyCsv([["=a,b", "\nx"]], { formulas: "escape" })).toBe(`"'=a,b","'\nx"\r\n`);
+  });
+
+  it("refuses an unknown value of formulas", () => {
+    expect(() => stringifyCsv([["a"]], { formulas: "drop" as never })).toThrow(expect.objectContaining({ code: "INVALID_CSV" }));
+  });
+
+  it("gives no field that starts as a formula, and parseCsv gives formulaSafe of each field", () => {
+    const field = fc.string({ unit: fc.constantFrom("=", "+", "-", "@", "\t", "\r", "\n", "'", "a", ",", '"', "1") });
+    fc.assert(
+      fc.property(fc.array(fc.array(field, { minLength: 1, maxLength: 4 }), { maxLength: 5 }), (rows) => {
+        const parsed = parseCsv(stringifyCsv(rows, { formulas: "escape" }));
+        expect(parsed).toEqual(rows.map((row) => row.map(formulaSafe)));
+        for (const cell of parsed.flat()) expect(cell).not.toMatch(/^[=+\-@\t\r\n]/);
+      }),
+      { numRuns: 500 },
     );
   });
 });

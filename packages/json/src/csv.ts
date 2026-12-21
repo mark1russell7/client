@@ -44,6 +44,11 @@ export interface CsvStringifyOptions {
   readonly header?: boolean | undefined;
   /** The line break after each row: `"\r\n"` (the default, as RFC 4180 tells) or `"\n"`. */
   readonly lineBreak?: "\r\n" | "\n" | undefined;
+  /**
+   * The rule for a text that a spreadsheet reads as a formula. `"keep"` (the default) writes the text as it is.
+   * `"escape"` gives each text field and each column name through `formulaSafe`. A number stays a number.
+   */
+  readonly formulas?: "keep" | "escape" | undefined;
 }
 
 /** The byte order mark. */
@@ -177,10 +182,22 @@ export function parseCsv(text: string, options: CsvParseOptions = {}): string[][
   return options.header ? records(rows) : rows.map((row) => row.fields);
 }
 
-/** The text of one field. */
-function cellText(value: unknown, where: string): string {
+/** The first characters that make a spreadsheet read a text as a formula (CSV injection, CWE-1236). */
+const FORMULA_START = /^[=+\-@\t\r\n]/;
+
+/**
+ * This function makes a text safe for a spreadsheet. A text that starts with `=`, `+`, `-`, `@`, a tab, CR or LF
+ * gets a single quote (`'`) first. Then a spreadsheet shows the text and does not calculate it. Each other text stays.
+ * Use it for the text of others in a CSV file, for example a log body.
+ */
+export function formulaSafe(text: string): string {
+  return FORMULA_START.test(text) ? `'${text}` : text;
+}
+
+/** The text of one field. The function `guard` changes a text field, and no number or boolean. */
+function cellText(value: unknown, where: string, guard: (text: string) => string = (text) => text): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return guard(value);
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   throw new JsonError("INVALID_CSV", `csv.stringify: ${where} is not a string, a finite number, a boolean or null`);
@@ -204,6 +221,9 @@ export function stringifyCsv(rows: readonly (readonly CsvCell[])[] | readonly Re
   const delimiter = delimiterOf(options.delimiter, "csv.stringify");
   const lineBreak = options.lineBreak ?? "\r\n";
   if (lineBreak !== "\r\n" && lineBreak !== "\n") throw new JsonError("INVALID_CSV", 'csv.stringify: the line break must be "\\r\\n" or "\\n"');
+  const formulas = options.formulas ?? "keep";
+  if (formulas !== "keep" && formulas !== "escape") throw new JsonError("INVALID_CSV", 'csv.stringify: the option formulas must be "keep" or "escape"');
+  const guard = formulas === "escape" ? formulaSafe : undefined;
   const list: readonly unknown[] = rows;
   const arrays = list.every((row) => Array.isArray(row));
   if (!arrays && !list.every((row) => isPlainObject(row))) {
@@ -217,12 +237,12 @@ export function stringifyCsv(rows: readonly (readonly CsvCell[])[] | readonly Re
     columns = [...names];
   }
   if (columns !== undefined && options.header !== false && columns.length > 0) {
-    lines.push(rowText(columns.map((name, index) => cellText(name, `column ${index + 1} of the header`)), delimiter));
+    lines.push(rowText(columns.map((name, index) => cellText(name, `column ${index + 1} of the header`, guard)), delimiter));
   }
   list.forEach((row, index) => {
     const cells = arrays
-      ? (row as readonly unknown[]).map((value, column) => cellText(value, `field ${column + 1} of row ${index + 1}`))
-      : (columns ?? []).map((name) => cellText(hasOwn(row as object, name) ? (row as Record<string, unknown>)[name] : undefined, `the field ${JSON.stringify(name)} of row ${index + 1}`));
+      ? (row as readonly unknown[]).map((value, column) => cellText(value, `field ${column + 1} of row ${index + 1}`, guard))
+      : (columns ?? []).map((name) => cellText(hasOwn(row as object, name) ? (row as Record<string, unknown>)[name] : undefined, `the field ${JSON.stringify(name)} of row ${index + 1}`, guard));
     lines.push(rowText(cells, delimiter));
   });
   return lines.map((text) => text + lineBreak).join("");

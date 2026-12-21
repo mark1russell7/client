@@ -164,6 +164,8 @@ export interface CsvStringifyInput {
   delimiter?: string | undefined;
   /** The line break after each row. The default is CRLF. */
   lineBreak?: "\r\n" | "\n" | undefined;
+  /** The rule for a text that a spreadsheet reads as a formula: `keep` (the default) or `escape` (a `'` first). */
+  formulas?: "keep" | "escape" | undefined;
 }
 
 export interface CsvStringifyOutput {
