@@ -168,9 +168,10 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
         const scope = handleScopeOf(ctx);
         record = { ...record };
         for (const [name, kinds] of handleInputs) {
-          // A union of a record handle and a list takes the list as it is
+          // A union of a record handle and a list takes the list as it is. The inline form of a record
+          // is an object too: only an object with the one key `handle` is a handle
           const ref = record[name];
-          if (isHandleRef(ref)) record[name] = scope.get(ref, kinds);
+          if (isHandleRef(ref) && Object.keys(ref).length === 1) record[name] = scope.get(ref, kinds);
         }
       }
       if (handleOutput === undefined) return jsonValue(await call(record));
