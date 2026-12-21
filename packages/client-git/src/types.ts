@@ -348,6 +348,49 @@ export interface GitDiffOutput {
 }
 
 // =============================================================================
+// git.nameStatus Types - The changed paths with their status
+// =============================================================================
+
+export const GitNameStatusInputSchema: z.ZodObject<{
+  ref: z.ZodOptional<z.ZodString>;
+  to: z.ZodOptional<z.ZodString>;
+  staged: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+  renames: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+  paths: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  ref: z.string().optional().describe("The commit to compare against (default: the index, or the work tree)"),
+  to: z.string().optional().describe("With ref: the second commit. The diff goes from ref to to"),
+  staged: z.boolean().optional().default(false).describe("Compare the index with ref (default: HEAD) instead of the work tree"),
+  renames: z.boolean().optional().default(true).describe("Detect renames (default: true). With false, a rename is a delete and an add"),
+  paths: z.array(z.string()).optional().describe("Specific paths to diff"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitNameStatusInput = z.infer<typeof GitNameStatusInputSchema>;
+
+/** The kind of change of one entry of `git diff --name-status`. */
+export type GitNameStatusKind = "added" | "modified" | "deleted" | "renamed" | "copied" | "typechange" | "unmerged";
+
+/** One entry of `git diff --name-status -z`. */
+export interface GitNameStatusEntry {
+  /** The kind of change. A status letter that git does not document gives "deleted". */
+  status: GitNameStatusKind;
+  /** The status letter of git: A, M, D, R, C, T or U. For an unknown letter, the letter as it is. */
+  code: string;
+  /** The path (for a rename or a copy, the new path) */
+  path: string;
+  /** For a rename or a copy, the old path */
+  from?: string | undefined;
+  /** For a rename or a copy, the similarity from 0 to 100 */
+  score?: number | undefined;
+}
+
+export interface GitNameStatusOutput {
+  entries: GitNameStatusEntry[];
+}
+
+// =============================================================================
 // git.init Types - Initialize a git repository
 // =============================================================================
 
@@ -758,6 +801,20 @@ export const GitDiffOutputSchema: z.ZodType<GitDiffOutput> = z.looseObject({
   additions: z.number().describe("The added lines of all files"),
   deletions: z.number().describe("The deleted lines of all files"),
   diff: z.string().optional().describe("The text of the diff"),
+});
+
+export const GitNameStatusOutputSchema: z.ZodType<GitNameStatusOutput> = z.looseObject({
+  entries: z
+    .array(
+      z.looseObject({
+        status: z.enum(["added", "modified", "deleted", "renamed", "copied", "typechange", "unmerged"]).describe("The kind of change"),
+        code: z.string().describe("The status letter of git"),
+        path: z.string().describe("The path (for a rename or a copy, the new path)"),
+        from: z.string().optional().describe("For a rename or a copy, the old path"),
+        score: z.number().optional().describe("For a rename or a copy, the similarity from 0 to 100"),
+      })
+    )
+    .describe("The changed paths"),
 });
 
 export const GitInitOutputSchema: z.ZodType<GitInitOutput> = z.looseObject({

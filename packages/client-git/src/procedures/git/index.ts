@@ -8,6 +8,7 @@ export { gitCheckout } from "./checkout.js";
 export { gitBranch } from "./branch.js";
 export { gitLog } from "./log.js";
 export { gitDiff } from "./diff.js";
+export { gitNameStatus, parseNameStatus } from "./nameStatus.js";
 export { gitInit } from "./init.js";
 export { gitRemote, gitRemoteSet } from "./remote.js";
 export { gitFetch } from "./fetch.js";

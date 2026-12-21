@@ -7,7 +7,7 @@
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 45 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 46 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,7 +36,7 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>45 Procedures] --> B[Repository State<br/>5 procedures]
+    A[client-git<br/>46 Procedures] --> B[Repository State<br/>6 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>5 procedures]
     A --> E[Predicates<br/>6 procedures]
@@ -236,6 +236,49 @@ console.log(`${diff.additions} additions, ${diff.deletions} deletions`);
 
 // Show staged changes
 const staged = await client.exec(["git", "diff"], { staged: true });
+```
+
+#### `git.nameStatus`
+
+List the changed paths with their status. The procedure runs `git diff --name-status -z`, so each path is exact: a path with a space or with non-ASCII text has no quotes and no escapes.
+
+**Path:** `["git", "nameStatus"]`
+
+```typescript
+interface GitNameStatusInput {
+  /** The commit to compare against (default: the index, or the work tree) */
+  ref?: string;
+  /** With ref: the second commit */
+  to?: string;
+  /** Compare the index with ref (default: HEAD) */
+  staged?: boolean;
+  /** Detect renames (default: true). With false, a rename is a delete and an add. */
+  renames?: boolean;
+  paths?: string[];
+  cwd?: string;
+}
+
+interface GitNameStatusEntry {
+  status: "added" | "modified" | "deleted" | "renamed" | "copied" | "typechange" | "unmerged";
+  /** The status letter of git */
+  code: string;
+  /** The path (for a rename or a copy, the new path) */
+  path: string;
+  /** For a rename or a copy, the old path */
+  from?: string;
+  /** For a rename or a copy, the similarity from 0 to 100 */
+  score?: number;
+}
+```
+
+A status letter that git does not document gives the status `deleted`: the path counts as a removed path.
+
+The package also exports the plain parser `parseNameStatus(output)` for the text of `git diff --name-status -z`, and `gitTry(args, options)`. `gitTry` runs git and gives `{ exitCode, stdout, stderr, success, aborted, truncated, error? }` with no throw for the end of git. A question that git answers with exit code 1 (for example `git merge-base --is-ancestor`) is then a value, not a fault.
+
+**Example:**
+```typescript
+const { entries } = await client.exec(["git", "nameStatus"], { ref: "main", to: "HEAD" });
+const touched = entries.flatMap((entry) => (entry.from === undefined ? [entry.path] : [entry.from, entry.path]));
 ```
 
 #### `git.branch` (deprecated)
@@ -920,6 +963,7 @@ const { value: branch } = await client.exec(["git", "revParse"], { abbrevRef: tr
 | **Repository State** | `git.status` | Get repository status |
 | | `git.log` | Show commit history |
 | | `git.diff` | Show changes |
+| | `git.nameStatus` | List the changed paths with their status |
 | | `git.show` | Show a commit, or a file at a commit |
 | | `git.blame` | Show the commit and the author of each line |
 | | `git.revParse` | Give the hash or the name of a ref |
