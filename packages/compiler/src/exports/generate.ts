@@ -704,13 +704,18 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    */
   function recordInputSchema(type: TS.Type): ExportsJsonSchema | undefined {
     const kinds = new Set<string>();
+    const records = new Map<TS.Symbol, TS.Type>();
     const values: TS.Type[] = [];
     const dropped: string[] = [];
     let hasNull = false;
     for (const member of type.isUnion() ? type.types : [type]) {
       const kind = recordKindOf(member);
-      if (kind !== undefined) kinds.add(kind);
-      else if (member.flags & ts.TypeFlags.Null) hasNull = true;
+      if (kind !== undefined) {
+        kinds.add(kind);
+        const made = definedMember(member);
+        const record = made === undefined ? undefined : recordSymbolOf(made);
+        if (made !== undefined && record !== undefined && !records.has(record)) records.set(record, made);
+      } else if (member.flags & ts.TypeFlags.Null) hasNull = true;
       else if (!(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) {
         try {
           schemaOf(member, false);
@@ -725,7 +730,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (kinds.size === 0) return undefined;
     const handle = handleSchema([...kinds].sort(compare));
     const others = values.length === 0 ? [] : anyOfMembers(membersSchema(values, false));
-    const schema = others.length === 0 && !hasNull ? handle : { anyOf: [handle, ...others, ...(hasNull ? [{ type: "null" }] : [])] };
+    const inline = inlineRecordSchema(records, others);
+    const schema = others.length === 0 && inline === undefined && !hasNull ? handle : { anyOf: [handle, ...(inline === undefined ? [] : [inline]), ...others, ...(hasNull ? [{ type: "null" }] : [])] };
     if (dropped.length === 0) return schema;
     const note = `The procedure does not take the members of the type that are not JSON: ${[...new Set(dropped)].sort(compare).join(", ")}.`;
     return { ...schema, description: typeof schema["description"] === "string" ? `${schema["description"]} ${note}` : note };
@@ -773,6 +779,36 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (type.isUnionOrIntersection()) return type.types.some((member) => hasTypeParameter(member, seen));
     if (!(type.flags & ts.TypeFlags.Object) || !((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return false;
     return checker.getTypeArguments(type as TS.TypeReference).some((argument) => hasTypeParameter(argument, seen));
+  }
+
+  /**
+   * The inline form of a record handle: the JSON object of the record, with a sub-program for each
+   * function field. It is the second form of an input, next to the handle. The result is undefined
+   * when the form is not one clear member:
+   *
+   * - The input names more than one record: the loader cannot tell their inline forms apart.
+   * - Another member of the input reaches a sub-program: the loader cannot know which one to open.
+   * - The record is not JSON in an input, for example it holds a class instance.
+   * - The inline form has no sub-program and no `Iterable`: then the record is not a handle for
+   *   a reason that an input can give.
+   */
+  function inlineRecordSchema(records: ReadonlyMap<TS.Symbol, TS.Type>, others: readonly ExportsJsonSchema[]): ExportsJsonSchema | undefined {
+    if (records.size !== 1 || others.some((other) => programPath(other) !== undefined)) return undefined;
+    const [record] = [...records.values()];
+    const savedDefs = new Map(defs);
+    const savedNames = new Map(defNames);
+    try {
+      const schema = schemaOf(record!, false);
+      if (programPath(schema) !== undefined || iterablePath(schema) !== undefined) return schema;
+    } catch (error) {
+      if (!(error instanceof NotJson)) throw error;
+    }
+    // The walk of a record that gives no inline form adds no definition to the manifest
+    defs.clear();
+    for (const [key, value] of savedDefs) defs.set(key, value);
+    defNames.clear();
+    for (const [key, value] of savedNames) defNames.set(key, value);
+    return undefined;
   }
 
   /** The members of a schema with only `anyOf`, or the schema itself. */

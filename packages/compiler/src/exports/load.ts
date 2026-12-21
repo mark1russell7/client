@@ -166,8 +166,9 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
     handler: async (value: unknown, ctx?: ProcedureContext) => {
       let record = (value ?? {}) as Record<string, unknown>;
       if (programs) record = (await withSubPrograms(record, procedure.input, defs, procedure.path, ctx)) as Record<string, unknown>;
-      // A union of a handle and a list takes the list as it is, so a call with no handle needs no scope
-      const refs = handleInputs.filter(([name]) => isHandleRef(record[name]));
+      // A union of a handle and a list takes the list as it is, so a call with no handle needs no scope.
+      // The inline form of a record is an object too: only an object with the one key `handle` is a handle
+      const refs = handleInputs.filter(([name]) => isHandleRef(record[name]) && Object.keys(record[name] as object).length === 1);
       if (refs.length > 0) {
         const scope = handleScopeOf(ctx);
         record = { ...record };

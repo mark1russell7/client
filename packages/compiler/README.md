@@ -371,7 +371,10 @@ A record is an interface or a type alias of an object. A record that holds a fun
 - The kind of the handle is the module and the name of the record, for example `@mark1russell7/collections#SummaryTreeRecord`. Each instance of a generic record has this kind.
 - A record that no function takes stays an exemption, because no call can use its handle.
 - A parameter of a union takes a handle or a value of the other members. For example, `Tree | Iterable<number>` takes a handle or a list.
-- The loader gets the record from the scope only for a value with the form of a handle. The other values go to the function as they are.
+- An input of a record takes two forms: `anyOf` a handle or the inline object. The inline object is the record with a sub-program for each function field.
+- The handle is the first member. An output stays a handle only.
+- The generator gives no inline form in three cases. The input names more than one record, or another member of the input has a sub-program. Or the record is not JSON in an input. The input is then a handle only.
+- The loader gets the record from the scope only for a value with the one key `handle`. The other values go to the function as they are, and the sub-programs of an inline record become functions.
 - The functions of a record, for example the sub-programs of its input, stay in the record. The next calls of the record use them.
 - A record inside an object is not a handle, as a class instance inside an object.
 

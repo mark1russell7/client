@@ -71,6 +71,1519 @@ export const manifest: ExportsManifest = {
         "combine"
       ]
     },
+    "SummaryMonoid_Summary_10": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_11": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_12": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_13": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_14": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_15": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_16": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_19": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_2": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_20": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_21": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_3": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_4": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_5": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_6": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_8": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryMonoid_Summary_9": {
+      "type": "object",
+      "properties": {
+        "empty": {
+          "description": "The summary of a sequence with no leaf. `combine(empty, s)` and `combine(s, empty)` are equal to `s`."
+        },
+        "combine": {
+          "type": "object",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "combine"
+      ]
+    },
+    "SummaryNode_Leaf_Summary": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_10": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_10"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_10"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_11": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_11"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_11"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_12": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_12"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_12"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_13": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_13"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_13"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_14": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_14"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_14"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_15": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_15"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_15"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_18": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_18"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_18"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_19": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_19"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_19"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_2": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_2"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_2"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_20": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_20"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_20"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_3": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_3"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_3"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_4": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_4"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_4"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_5": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_5"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_5"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_6": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_6"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_6"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_8": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_8"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_8"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
+    "SummaryNode_Leaf_Summary_9": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_9"
+            }
+          ]
+        },
+        "leaf": {},
+        "own": {
+          "description": "The summary of the leaf of this node only."
+        },
+        "inner": {
+          "description": "The summary of the leaves of the left subtree and the leaf of this node. A copy with the same left subtree and leaf keeps it."
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_9"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "summary": {
+          "description": "The summary of all the leaves of this subtree."
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "height",
+        "size"
+      ]
+    },
     "SummarySearch_Leaf_Summary": {
       "type": "object",
       "properties": {
@@ -162,6 +1675,1638 @@ export const manifest: ExportsManifest = {
         "monoid",
         "measure"
       ]
+    },
+    "SummarySpec_Leaf_Summary_10": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_10"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_11": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_11"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_12": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_12"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_13": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_13"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_14": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_14"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_15": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_15"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_16": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_16"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_19": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_19"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_2": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_2"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_20": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_20"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_21": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_21"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_3": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_3"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_4": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_4"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_5": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_5"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_6": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_6"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_8": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_8"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummarySpec_Leaf_Summary_9": {
+      "type": "object",
+      "properties": {
+        "monoid": {
+          "$ref": "#/$defs/SummaryMonoid_Summary_9"
+        },
+        "measure": {
+          "type": "object",
+          "description": "This function gives the summary of one leaf.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "leaf"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "merge": {
+          "type": "object",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "left",
+              "right"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {},
+            "undefinedForNull": true
+          }
+        }
+      },
+      "required": [
+        "monoid",
+        "measure"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_10": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_11"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_10"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_11": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_12"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_11"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_12": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_13"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_12"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_13": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_14"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_13"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_14": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_15"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_14"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_15": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_16"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_15"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_18": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_19"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_18"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_19": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_20"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_19"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_2": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_2"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_2"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_20": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_21"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_20"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_3": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_3"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_3"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_4": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_4"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_4"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_5": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_5"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_5"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_6": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_6"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_6"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_8": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_8"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_8"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
+    },
+    "SummaryTreeRecord_Leaf_Summary_9": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/SummarySpec_Leaf_Summary_10"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/SummaryNode_Leaf_Summary_9"
+            }
+          ],
+          "description": "The root node, or `null` for a tree with no leaf."
+        }
+      },
+      "required": [
+        "spec",
+        "root"
+      ]
     }
   },
   "procedures": [
@@ -181,20 +3326,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "leaves": {
             "type": "array",
@@ -251,20 +3403,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_2"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "index": {
             "type": "number"
@@ -304,20 +3463,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_3"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "other": {
             "anyOf": [
@@ -336,6 +3502,9 @@ export const manifest: ExportsManifest = {
                 ],
                 "additionalProperties": false,
                 "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_3"
               },
               {
                 "type": "array",
@@ -395,20 +3564,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_4"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -447,20 +3623,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_5"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "index": {
             "type": "number"
@@ -482,6 +3665,9 @@ export const manifest: ExportsManifest = {
                 ],
                 "additionalProperties": false,
                 "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_5"
               },
               {
                 "type": "array",
@@ -542,20 +3728,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_6"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -594,20 +3787,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_8"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "key": {
             "type": "object",
@@ -688,7 +3888,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "spec": {
-            "$ref": "#/$defs/SummarySpec_Leaf_Summary"
+            "$ref": "#/$defs/SummarySpec_Leaf_Summary_9"
           },
           "leaves": {
             "type": "array",
@@ -744,20 +3944,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_9"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "leaves": {
             "type": "array",
@@ -815,20 +4022,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_10"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -888,20 +4102,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_11"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "predicate": {
             "type": "object",
@@ -979,20 +4200,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_12"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "index": {
             "type": "number"
@@ -1050,20 +4278,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_13"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -1102,20 +4337,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_14"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -1176,20 +4418,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_15"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -1214,6 +4463,9 @@ export const manifest: ExportsManifest = {
                 ],
                 "additionalProperties": false,
                 "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_15"
               },
               {
                 "type": "array",
@@ -1273,20 +4525,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_18"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [
@@ -1323,20 +4582,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_19"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           },
           "start": {
             "type": "number"
@@ -1377,20 +4643,27 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "tree": {
-            "type": "object",
-            "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The id of the handle. The procedure that opens the object gives it."
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary_20"
               }
-            },
-            "required": [
-              "handle"
-            ],
-            "additionalProperties": false,
-            "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+            ]
           }
         },
         "required": [

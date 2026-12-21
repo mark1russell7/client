@@ -14,6 +14,7 @@ import {
   ProcedureRegistry,
   handleModule,
   handleSchema,
+  invokePath,
   invokeProcedure,
   isHandleRef,
   registerModules,
@@ -51,6 +52,44 @@ function clientOf(manifest: ExportsManifest): Client {
 const manifest = manifestOfFixture();
 
 describe("generateExportsManifest", () => {
+  it(
+    "gives the record Handler of a package with effects that are not pure two forms: a handle or the inline object with a sub-program",
+    async () => {
+      const effectful = generateExportsManifest({
+        declarations: join(fixtureDir, "fixture.d.ts"),
+        package: "fixture",
+        namespace: ["effectful"],
+        overlay: { effects: { reads: ["fs"], writes: [] }, fsRoot: {} },
+      });
+      const useHandler = effectful.procedures.find((procedure) => procedure.name === "useHandler")!;
+      const members = (useHandler.input["properties"] as Record<string, { anyOf: Record<string, unknown>[] }>)["handler"]!.anyOf;
+      // The handle first, then the inline object: its field run is a sub-program
+      expect(members).toHaveLength(2);
+      expect(members[0]).toEqual(handleSchema("fixture#Handler"));
+      expect(JSON.stringify(effectful.$defs[String(members[1]!["$ref"]).replace("#/$defs/", "")])).toContain(PROGRAM_KEYWORD);
+      // A package with no effects keeps its constructed form: one inline object, with no handle
+      const pure = manifestOfFixture().procedures.find((procedure) => procedure.name === "useHandler")!;
+      expect(JSON.stringify(pure.input)).not.toContain(HANDLE_KEYWORD);
+
+      // Each form opens. The sub-program calls the operator of the pure manifest of the same package
+      const registry = new ProcedureRegistry();
+      // The two modules have the package name fixture, so the first gets a name of its own
+      registerModules(registry, [exportsModule(effectful, fixture, { name: "fixture-effectful" }), exportsModule(manifestOfFixture(), fixture)]);
+      const scope = new HandleScope();
+      const call = async (name: string, input: unknown): Promise<unknown> =>
+        ((await invokePath(["effectful", name], input, { registry, handles: scope })) as { value: unknown }).value;
+      const ref = (await call("handlerOf", { name: "h" })) as HandleRef;
+      expect(isHandleRef(ref)).toBe(true);
+      expect(await call("useHandler", { handler: ref, value: 41 })).toBe(42);
+      const inline = { name: "h", run: { $proc: ["fixture", "add"], input: { a: { $ref: "value" }, b: 10 }, $when: "$never" } };
+      expect(await call("useHandler", { handler: inline, value: 41 })).toBe(51);
+      expect(scope.size).toBe(1);
+      // An inline form with no function in place of the sub-program is refused
+      await expect(call("useHandler", { handler: { name: "h", run: 3 }, value: 1 })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    },
+    GENERATE_TIMEOUT * 2,
+  );
+
   it("carries the root rules of the overlay to the metadata of each procedure, and throws on a rule for an unknown input", () => {
     const options = { declarations: join(fixtureDir, "fixture.d.ts"), package: "fixture", namespace: ["fixture"] };
     const rules = { paths: ["name"], values: [":memory:"] };
