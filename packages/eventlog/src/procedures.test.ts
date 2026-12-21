@@ -4,9 +4,10 @@ import { context } from "@opentelemetry/api";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, defineModule, invokePath, outputValue } from "@procedures/client";
 import { describe, expect, it } from "vitest";
-import { createDoorbell, type EventEnvelope } from "./index.js";
-import { eventlogProcedures, type EventlogCaller } from "./procedures.js";
-import { SITE, doc, testLog } from "../test/logs.js";
+import { SWITCHES, createDoorbell, openMemoryLog, optionsId, optionsProblems, type EventEnvelope, type OptionsPreview } from "./index.js";
+import { eventOptionsProcedures, eventlogProcedures, switchList, type EventlogCaller, type EventTypeOptions, type SwitchList } from "./procedures.js";
+import { SHORT_ENTRY, SITE, START, doc, testLog } from "../test/logs.js";
+import { ENTRY } from "../test/samples.js";
 
 function setup(caller: EventlogCaller) {
   const doorbell = createDoorbell();
@@ -51,6 +52,15 @@ describe("the procedures eventlog.*", () => {
     expect(await call("redact", { id: doc(1).id, reason: "a test" })).toMatchObject({ redaction: { seq: 1 } });
     expect(await call("deadLetters", {})).toMatchObject({ deadLetters: [{ error: "", retry: true }] });
     expect(await call("sweep", {})).toEqual({ records: [], more: false });
+  });
+
+  it("operates with each backend of the log", async () => {
+    const doorbell = createDoorbell();
+    const log = openMemoryLog({ catalog: [ENTRY], now: () => START, allowWeaker: true, onAppend: doorbell.ring });
+    const registry = createRegistry(defineModule("@procedures/eventlog", eventlogProcedures({ log, doorbell, callerOf: () => ({ readable: "all", appender: SITE }) })));
+    const call = async (name: string, input: unknown): Promise<unknown> => outputValue((await invokePath(["eventlog", name], input, { registry })) as never);
+    await call("append", { events: [doc(1)] });
+    expect(await call("read", { topic: TOPIC })).toMatchObject({ events: [{ id: doc(1).id }] });
   });
 
   it("follows a topic as a stream", async () => {
@@ -101,5 +111,36 @@ describe("the procedures eventlog.*", () => {
       context.disable();
       await capture.shutdown();
     }
+  });
+});
+
+describe("the procedures eventlog.options.*", () => {
+  const registry = createRegistry(defineModule("@procedures/eventlog", eventOptionsProcedures({ catalog: [ENTRY, { ...SHORT_ENTRY, type: "document.short" }] })));
+  const call = async <T>(name: string, input: unknown = {}): Promise<T> => outputValue((await invokePath(["eventlog", "options", name], input, { registry })) as never) as Promise<T>;
+
+  it("gives each switch, and pairs that the check refuses", async () => {
+    const { switches, rules } = await call<SwitchList>("switches");
+    expect(switches.map((one) => one.name)).toEqual(SWITCHES.map((one) => one.name));
+    expect(rules).toEqual(switchList().rules);
+    for (const rule of rules) {
+      const options = Object.fromEntries(rule.switches.map((name, index) => [name, { option: rule.values[index] }]));
+      expect(optionsProblems(options as never).map((problem) => problem.switches)).toContainEqual(rule.switches);
+    }
+  });
+
+  it("gives the promises of each type of the catalog", async () => {
+    const { types } = await call<{ types: EventTypeOptions[] }>("types");
+    expect(types.map((one) => [one.type, one.preview.kind])).toEqual([["document.changed", "good"], ["document.short", "good"]]);
+    const [keep, short] = types.map((one) => (one.preview.kind === "good" ? one.preview.id : ""));
+    expect(keep).toBe(optionsId());
+    expect(short).not.toBe(keep);
+  });
+
+  it("previews a good set, a contradiction and a bad value", async () => {
+    const preview = (options: Record<string, unknown>): Promise<OptionsPreview> => call("preview", { options });
+    expect(await preview({ delivery: "effectively-once" })).toMatchObject({ kind: "good" });
+    expect(await preview({ order: "total", priority: "lane" })).toMatchObject({ kind: "refused", problems: [{ switches: ["priority"] }] });
+    expect(await preview({ delivery: "always" })).toMatchObject({ kind: "refused", problems: [{ switches: ["delivery"] }] });
+    expect(await preview({ speed: "fast" })).toMatchObject({ kind: "refused" });
   });
 });

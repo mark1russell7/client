@@ -7,15 +7,22 @@
  * - `redact` and `sweep` remove data. Only an administrator uses them.
  *
  * The answers of `read` and `follow` have cursors and positions of the log. A host does not serve them to a guest.
+ *
+ * Each backend of the log has the same procedures. `eventOptionsProcedures` gives `eventlog.options.*`: the switches of
+ * an event type for an editor. `replicaProcedures` gives `eventlog.replica.*`: the replica of a log on a second host.
  */
 
-import { createProcedure, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client";
+import { createProcedure, pathToMethod, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client";
 import { ServerError } from "@procedures/client/server";
 import type { Clock } from "@mark1russell7/algebra/clock";
 import { z } from "zod";
+import { type EventBackend } from "./backend.js";
+import { type EventTypeEntry } from "./catalog.js";
 import { type Doorbell } from "./doorbell.js";
 import { followEvents, FollowError, type FollowItem } from "./follow-stream.js";
-import { MAX_APPEND_EVENTS, MAX_READ_EVENTS, type Appender, type Log, type ReadRequest, type Topic } from "./log.js";
+import { MAX_APPEND_EVENTS, MAX_READ_EVENTS, type Appender, type ReadRequest, type Topic } from "./log.js";
+import { SWITCHES, SWITCH_NAMES, SWITCH_RULES, decodeEventOptions, entryOptions, previewOptions, type OptionsPreview, type SwitchInfo, type SwitchName } from "./options.js";
+import { REPLICA_BATCH, type Replica, type ReplicaAnswer, type ReplicaBatch, type ReplicaPort } from "./replica.js";
 
 /** The rights of one caller. */
 export interface EventlogCaller {
@@ -31,7 +38,7 @@ export interface EventlogCaller {
 
 /** The options of the procedures. */
 export interface EventlogProceduresOptions {
-  readonly log: Log;
+  readonly log: EventBackend;
   readonly doorbell: Doorbell;
   /** This function gives the rights of the caller of a context. The host proves the caller. */
   readonly callerOf: (context: ProcedureContext) => EventlogCaller | Promise<EventlogCaller>;
@@ -52,10 +59,13 @@ function need(right: boolean, what: string): void {
   if (!right) throw new ServerError(`The caller cannot ${what}.`, "FORBIDDEN", false);
 }
 
-/** This function makes one procedure of the path `eventlog.<name>`. */
+/** The method of the rows of a primary. */
+const REPLICA_METHOD: { readonly service: string; readonly operation: string } = pathToMethod(["eventlog", "replica", "apply"]);
+
+/** This function makes one procedure of the path `eventlog.<name>`. A name with a group is two parts, for example `options.preview`. */
 function procedure<I>(name: string, description: string, input: z.ZodType<I>, effects: Effects, handler: (input: I, context: ProcedureContext) => Promise<unknown>): AnyProcedure {
   return createProcedure()
-    .path(["eventlog", name])
+    .path(["eventlog", ...name.split(".")])
     .input(input)
     .output(z.unknown())
     .meta({ description, tags: ["eventlog"], shorts: {}, output: "json", effects })
@@ -88,10 +98,10 @@ export function eventlogProcedures(options: EventlogProceduresOptions): AnyProce
     procedure("append", "Append events to the log. Each event gets its own result", z.object({ events: z.array(z.unknown()).max(MAX_APPEND_EVENTS) }), WRITES, async ({ events }, context) => {
       const { appender } = await callerOf(context);
       need(appender !== undefined, "append");
-      return { results: log.append(events, appender!) };
+      return { results: await log.append(events, appender!) };
     }),
     procedure("read", "Read the events of a topic after a cursor", ReadSchema, READS, async ({ topic, cursor, limit }, context) => {
-      const page = log.read({ topic, cursor, limit, readable: (await callerOf(context)).readable });
+      const page = await log.read({ topic, cursor, limit, readable: (await callerOf(context)).readable });
       if (page.tag === "err") throw new ServerError("The log does not know the cursor.", page.error, false);
       return page.value;
     }),
@@ -112,37 +122,124 @@ export function eventlogProcedures(options: EventlogProceduresOptions): AnyProce
       .build(),
     procedure("ack", "Keep the position of a consumer", ConsumerSchema.extend({ cursor: z.string().max(200) }), WRITES, async ({ consumer, cursor }, context) => {
       await ownerOf(context, consumer);
-      const position = log.ack(consumer, cursor);
+      const position = await log.ack(consumer, cursor);
       if (position.tag === "err") throw new ServerError("The log does not know the cursor.", position.error, false);
       return position.value;
     }),
     procedure("positions", "Give the position and the lag of one consumer, or of each consumer", z.object({ consumer: Id.optional() }), READS, async ({ consumer }, context) => {
       if (consumer === undefined) {
         need((await callerOf(context)).admin === true, "see each consumer");
-        return { positions: log.positions() };
+        return { positions: await log.positions() };
       }
       await ownerOf(context, consumer);
-      return { positions: [log.position(consumer)].filter((one) => one !== undefined) };
+      return { positions: [await log.position(consumer)].filter((one) => one !== undefined) };
     }),
     procedure("deadLetters", "Give the dead letters of a consumer, or of each producer and consumer", z.object({ consumer: Id.optional() }), READS, async ({ consumer }, context) => {
       if (consumer === undefined) {
         need((await callerOf(context)).admin === true, "see each dead letter");
-        return { deadLetters: log.deadLetters.list() };
+        return { deadLetters: await log.deadLetters.list() };
       }
       await ownerOf(context, consumer);
-      return { deadLetters: log.deadLetters.list({ kind: "consumer", actor: consumer }) };
+      return { deadLetters: await log.deadLetters.list({ kind: "consumer", actor: consumer }) };
     }),
     procedure("retry", "Ask for one more delivery of a dead letter to its consumer", ConsumerSchema.extend({ id: Id }), WRITES, async ({ consumer, id }, context) => {
       await ownerOf(context, consumer);
-      return { retry: log.deadLetters.requestRetry(consumer, id) };
+      return { retry: await log.deadLetters.requestRetry(consumer, id) };
     }),
     procedure("redact", "Remove the body of one event. The event keeps its id and its position", z.object({ id: Id, reason: z.string().min(1).max(500) }), REMOVES, async ({ id, reason }, context) => {
       need((await callerOf(context)).admin === true, "redact");
-      return { redaction: log.redact(id, reason) };
+      return { redaction: await log.redact(id, reason) };
     }),
     procedure("sweep", "Remove the events that are older than the retention rule of their type", z.object({ limit: z.number().int().min(1).max(10_000).optional() }), REMOVES, async ({ limit }, context) => {
       need((await callerOf(context)).admin === true, "sweep");
       return log.sweep({ limit });
     }),
   ];
+}
+
+/** One event type for an editor: its switches in one spelling, the id of the set and its promises. */
+export interface EventTypeOptions {
+  readonly type: string;
+  readonly title: string;
+  readonly preview: OptionsPreview;
+}
+
+/** The answer of `eventlog.options.switches`: each switch with its values, and each pair of values that a rule refuses. */
+export interface SwitchList {
+  readonly switches: readonly SwitchInfo[];
+  readonly rules: readonly { readonly switches: readonly [SwitchName, SwitchName]; readonly values: readonly [string, string]; readonly reason: string }[];
+}
+
+/** This function gives the switches and the rules, for an editor. */
+export function switchList(): SwitchList {
+  return {
+    switches: SWITCHES,
+    rules: SWITCH_RULES.map(({ constraint, reason }) => {
+      const { not } = constraint.then as { readonly not: { readonly stage: string; readonly option: string } };
+      return { switches: [constraint.if.stage as SwitchName, not.stage as SwitchName], values: [constraint.if.option!, not.option], reason };
+    }),
+  };
+}
+
+/**
+ * This function makes the procedures `eventlog.options.*` of a catalog: the switches, the event types with their
+ * promises, and the preview of a set of switches. They read no event, so each caller can use them.
+ */
+export function eventOptionsProcedures(options: { readonly catalog: readonly EventTypeEntry[] }): AnyProcedure[] {
+  const reads: Effects = { reads: [], writes: [], idempotent: true, destructive: false };
+  return [
+    procedure("options.switches", "Give each switch of an event type with its values, and the pairs of values that a rule refuses", z.object({}), reads, async () => switchList()),
+    procedure("options.types", "Give each event type of the catalog with its switches and its promises", z.object({}), reads, async () => ({
+      types: options.catalog.map((entry): EventTypeOptions => ({ type: entry.type, title: entry.title, preview: previewOptions(entryOptions(entry)) })),
+    })),
+    procedure(
+      "options.preview",
+      `Give the promises of a set of switches, or the reason that refuses it. The switches: ${SWITCH_NAMES.join(", ")}`,
+      z.object({ options: z.record(z.string(), z.unknown()) }),
+      reads,
+      async (input): Promise<OptionsPreview> => {
+        const decoded = decodeEventOptions(input.options);
+        if (decoded.tag === "ok") return previewOptions(decoded.value);
+        const { path, expected } = decoded.error;
+        return { kind: "refused", problems: [{ switches: SWITCH_NAMES.filter((name) => name === path[0]), text: expected }] };
+      },
+    ),
+  ];
+}
+
+const Count = z.number().int().min(0);
+const BatchSchema = z.object({ log: Id, epoch: Count, after: Count, afterId: Id.optional(), rows: z.array(z.object({ seq: Count }).loose()).max(REPLICA_BATCH), changes: z.array(z.object({ kind: Id }).loose()).max(10_000) });
+
+/** This function makes the procedures `eventlog.replica.*` of a replica. Only an administrator uses them: the primary, and the person or the watch that does a failover. */
+export function replicaProcedures(options: { readonly replica: Replica; readonly callerOf: EventlogProceduresOptions["callerOf"] }): AnyProcedure[] {
+  const { replica, callerOf } = options;
+  const admin = async (context: ProcedureContext): Promise<void> => need((await callerOf(context)).admin === true, "use the replica");
+  return [
+    procedure("replica.apply", "Keep the next rows of the primary", BatchSchema, WRITES, async (batch, context) => {
+      await admin(context);
+      return replica.apply(batch as unknown as ReplicaBatch);
+    }),
+    procedure("replica.position", "Give the position and the epoch of the replica", z.object({}), READS, async (_, context) => {
+      await admin(context);
+      return { position: replica.position(), epoch: replica.epoch() };
+    }),
+    procedure("replica.promote", "Make the replica the primary. The old primary can append no more", z.object({}), { ...WRITES, idempotent: false, destructive: true }, async (_, context) => {
+      await admin(context);
+      return { epoch: replica.promote() };
+    }),
+  ];
+}
+
+/** The part of a client of procedures that the port of a replica uses: `Client` of `@procedures/client` has it. */
+export interface ReplicaClient {
+  call<TReq, TRes>(method: { readonly service: string; readonly operation: string }, payload: TReq, options?: { readonly signal?: AbortSignal | undefined }): Promise<TRes>;
+}
+
+/** The time that the primary waits for one answer of the replica, in ms. */
+export const REPLICA_TIMEOUT_MS: number = 10_000;
+
+/** This function gives the way of a primary to the replica of another host, through `eventlog.replica.apply`. */
+export function replicaPort(client: ReplicaClient, options: { readonly timeoutMs?: number | undefined } = {}): ReplicaPort {
+  const { timeoutMs = REPLICA_TIMEOUT_MS } = options;
+  return { apply: (batch) => client.call<ReplicaBatch, ReplicaAnswer>(REPLICA_METHOD, batch, { signal: AbortSignal.timeout(timeoutMs) }) };
 }

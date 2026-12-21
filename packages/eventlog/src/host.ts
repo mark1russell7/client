@@ -1,5 +1,5 @@
 /**
- * The host of one log: the log with its doorbell, and the procedures `eventlog.*` as one module.
+ * The host of one log: the log with its doorbell, and the procedures `eventlog.*` and `eventlog.options.*` as one module.
  *
  * - `openEventlogHost` opens the log with the ring of the doorbell as its `onAppend`.
  * - Thus each append that adds an event wakes each follow of the process. This is true for `eventlog.append` and for a
@@ -15,7 +15,7 @@
 import { defineModule, type AnyProcedure, type ProcedureModule } from "@procedures/client";
 import { createDoorbell, type Doorbell } from "./doorbell.js";
 import { openLog, type Log, type LogOptions } from "./log.js";
-import { eventlogProcedures, type EventlogProceduresOptions } from "./procedures.js";
+import { eventOptionsProcedures, eventlogProcedures, type EventlogProceduresOptions } from "./procedures.js";
 import { countRing, EVENTLOG_SCOPE } from "./telemetry.js";
 
 /** The options of the host of one log. */
@@ -49,6 +49,6 @@ export function openEventlogHost(options: EventlogHostOptions): EventlogHost {
       onAppend?.();
     },
   });
-  const procedures = eventlogProcedures({ log, doorbell, callerOf, clock });
+  const procedures = [...eventlogProcedures({ log, doorbell, callerOf, clock }), ...eventOptionsProcedures({ catalog: options.catalog })];
   return { log, doorbell, procedures, module: defineModule(EVENTLOG_SCOPE, procedures) };
 }

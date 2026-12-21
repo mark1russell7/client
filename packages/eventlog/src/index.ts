@@ -80,6 +80,23 @@ export {
 } from "./backend.js";
 export { openMemoryLog, type MemoryLogOptions } from "./memory-log.js";
 export {
+  REPLICA_BATCH,
+  REPLICA_BYTES,
+  ReplicaError,
+  openReplica,
+  openReplicatedLog,
+  type Replica,
+  type ReplicaAnswer,
+  type ReplicaBatch,
+  type ReplicaChange,
+  type ReplicaErrorCode,
+  type ReplicaOptions,
+  type ReplicaPort,
+  type ReplicaRow,
+  type ReplicatedLog,
+  type ReplicatedLogOptions,
+} from "./replica.js";
+export {
   DEFAULT_LANE,
   OPTIONS_SPACE,
   OPTIONS_SPACE_NAME,
@@ -156,7 +173,7 @@ export { DEFAULT_TRIES, consumeStep, type ConsumeOptions, type ConsumeReport } f
 export { MAX_DEAD_LETTERS, type DeadLetter, type DeadLetterInput, type DeadLetterKind, type DeadLetters } from "./dead-letters.js";
 export { openProcessed, type Processed, type ProcessedOptions } from "./processed.js";
 export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
-export { DEFAULT_SWEEP_LIMIT, archiveLoop, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
+export { DEFAULT_SWEEP_LIMIT, archiveLoop, outboxLoop, replicaLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
 export {
   DELIVERIES,
   DOORBELL_RINGS,
