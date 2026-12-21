@@ -269,10 +269,14 @@ export declare function exactly(value: -7n | 7n): bigint;
 export declare function squares(limit: number): Int32Array;
 /** The halves of the values: a Float64Array in a record of the output. */
 export declare function halves(values: ArrayLike<number>): { readonly halves: Float64Array };
-/** The bytes of an ASCII text: a Uint8Array holds bytes, so it is not JSON in an output. */
+/** The bytes of an ASCII text: bytes are a list of integers from 0 to 255 in an output. */
 export declare function bytesOf(text: string): Uint8Array;
-/** The length of a text or of bytes: the procedure takes the member of the union that is JSON, the text. */
+/** The length of a text or of bytes: the procedure takes the two members, a text or a list of bytes. */
 export declare function lengthOf(value: string | Uint8Array): number;
+/** The kind of a value: the loader gives a Uint8Array for a list of bytes, and the text for a string. */
+export declare function textOrBytes(value: string | Uint8Array): string;
+/** The sum of the bytes of a record: the loader makes a Uint8Array at each depth. */
+export declare function byteSum(record: { readonly parts: readonly Uint8Array[] }): number;
 /** The time of a number of milliseconds or of a date: an optional union takes its JSON members. */
 export declare function timeOf(at?: number | Date): number;
 /** The sum of a packed list: the loader makes the Int32Array of an input from a list. */

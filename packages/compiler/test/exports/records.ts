@@ -59,9 +59,9 @@ export function pair<T>(made: Tally<T>): [Tally<T>, Tally<T>] {
   return [made, made];
 }
 
-export function weightOf<T>(value: Tally<T> | number | Uint8Array): number {
+export function weightOf<T>(value: Tally<T> | number | Date): number {
   if (typeof value === "number") return value;
-  return value instanceof Uint8Array ? value.length : value.total;
+  return value instanceof Date ? value.getTime() : value.total;
 }
 
 export function ticker(step: number): Ticker {

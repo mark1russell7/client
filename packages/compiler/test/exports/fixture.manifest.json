@@ -573,6 +573,91 @@
       }
     },
     {
+      "name": "byteSum",
+      "path": [
+        "fixture",
+        "byteSum"
+      ],
+      "description": "The sum of the bytes of a record: the loader makes a Uint8Array at each depth.",
+      "params": [
+        "record"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "object",
+            "properties": {
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "x-procedures-codec": "typed-array",
+                  "x-procedures-typed-array": "Uint8Array"
+                }
+              }
+            },
+            "required": [
+              "parts"
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bytesOf",
+      "path": [
+        "fixture",
+        "bytesOf"
+      ],
+      "description": "The bytes of an ASCII text: bytes are a list of integers from 0 to 255 in an output.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Uint8Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "chain",
       "path": [
         "fixture",
@@ -1560,7 +1645,7 @@
         "fixture",
         "lengthOf"
       ],
-      "description": "The length of a text or of bytes: the procedure takes the member of the union that is JSON, the text.",
+      "description": "The length of a text or of bytes: the procedure takes the two members, a text or a list of bytes.",
       "params": [
         "value"
       ],
@@ -1568,8 +1653,21 @@
         "type": "object",
         "properties": {
           "value": {
-            "type": "string",
-            "description": "The procedure does not take the members of the type that are not JSON: Uint8Array."
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "x-procedures-codec": "typed-array",
+                "x-procedures-typed-array": "Uint8Array"
+              }
+            ]
           }
         },
         "required": [
@@ -2897,6 +2995,50 @@
       }
     },
     {
+      "name": "textOrBytes",
+      "path": [
+        "fixture",
+        "textOrBytes"
+      ],
+      "description": "The kind of a value: the loader gives a Uint8Array for a list of bytes, and the text for a string.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "x-procedures-codec": "typed-array",
+                "x-procedures-typed-array": "Uint8Array"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "timeOf",
       "path": [
         "fixture",
@@ -3102,11 +3244,6 @@
       "name": "broken",
       "reason": "input-not-json",
       "detail": "value: a type that does not resolve"
-    },
-    {
-      "name": "bytesOf",
-      "reason": "output-not-json",
-      "detail": "Uint8Array"
     },
     {
       "name": "coin",
