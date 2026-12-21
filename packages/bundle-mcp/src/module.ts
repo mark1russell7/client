@@ -130,8 +130,9 @@ export const mcpNamespaces: readonly string[] = [
  *   tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the
  *   lockfile in one call, and with `latest` also the ranges of each `package.json`.
  *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
- * - `sink.profiles`, `sink.flame` and `sink.traceShapeRatchet` read the sink and change nothing. They stay out of the tools until
- *   a separate change adds them to the pins of the tool list, the schemas and the listing cost.
+ * - `sink.profiles`, `sink.flame`, `sink.traceShapeRatchet`, `sink.alerts`, `sink.serviceGraph` and `sink.chartEvents` read
+ *   the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
+ *   the schemas and the listing cost.
  * - The generated procedures of `@mark1russell7/cue` come from `cueManifest`. The five hand-written
  *   procedures (`cue.init`, `add`, `remove`, `generate` and `validate`) are the cue tools. A new
  *   function of the home is not a tool.
@@ -164,6 +165,9 @@ export const mcpExclude: readonly string[] = [
   "sink.profiles",
   "sink.flame",
   "sink.traceShapeRatchet",
+  "sink.alerts",
+  "sink.serviceGraph",
+  "sink.chartEvents",
   // A shortcut until the tool descriptions and sample inputs are generated from the catalog.
   // Then this line goes, and the snapshots of impl-mcp-dev pin the new tools.
   ...cueManifest.procedures.map((procedure) => pathToKey(procedure.path)),

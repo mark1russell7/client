@@ -36,6 +36,9 @@ Each procedure declares the effects `reads: ["network"]`, `writes: []` and `idem
 | `sink.traceShapeRatchet` | `GET /api/trace-shape/ratchet` | The ratchet of each measure of the shape of the traces of each service, over the daily checks of the sink. It also gives the losses. |
 | `sink.profiles` | `GET /api/profiles` | The profiles that start in a window, the newest first. Each profile has its service, its type of values, its counts and the sum of its samples. |
 | `sink.flame` | `GET /api/flame` | The flame graph of the profiles of a window: their samples, merged by the path of functions from the root. |
+| `sink.alerts` | `GET /api/alerts` | The alert rules of the sink with the state of each instance, the silences, the contact points and the policy tree. |
+| `sink.serviceGraph` | `GET /api/service-graph` | The services of a window, and the calls between two services. Each edge has its calls, rate, errors, p50 and p95. |
+| `sink.chartEvents` | `GET /api/chart-events` | The events of the charts of a window: event records of the logs and notes of persons, as marks and regions. |
 
 The window has four optional fields:
 
@@ -68,13 +71,23 @@ The procedure `sink.flame` also takes `type` and `unit`: the type and the unit o
 
 `sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.
 
-The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.links` and `sink.traceShapeRatchet` take no window.
+The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.alerts`, `sink.links` and `sink.traceShapeRatchet` take no window.
 
 The sink checks the shape of the traces each day, and keeps the readings of each check. `sink.traceShapeRatchet` gives `runs` (the count of the checks), `lastMs` (the time of the newest check, or null), `verdicts` and `losses`. Each verdict has a service, a measure, its unit, its direction of gain (`better`) and the `ratchet` of its readings. The ratchet has the newest `value`, the `level`, the `band`, the `limit` and the `state`: `gain`, `hold`, `loss` or `too-few`.
 
 A newer sink also gives `silentRuns`, `longestGap` and `quiet`. A quiet verdict is a service that stopped its traces. The losses are the verdicts with the state `loss`, and each quiet verdict. A sink older than otel-sink 0.4.16 has no checks, and its answer is a `404`.
 
 `sink.traceShapeRatchet` is not an MCP tool of `@procedures/bundle-mcp`.
+
+### The routes of otel-sink 0.4.21
+
+The procedures `sink.alerts`, `sink.serviceGraph` and `sink.chartEvents` read three routes that come after otel-sink 0.4.20. An older sink answers them with a `404`, and the procedure gives `SINK_TOO_OLD`.
+
+- `sink.alerts` takes no window. Each rule has its query, its condition, the time of its last evaluation and its instances. Each instance has its `state`, its `value`, its labels, its silences (`silencedBy`) and its contact points. A sink with no alert rules gives empty lists and the policy `null`.
+- `sink.serviceGraph` takes a window of at most 24 hours. The procedure refuses a longer window with `since` and `until` before the request. `limit` is the most edges, the most calls first. `truncated` is true when the window has more edges.
+- `sink.chartEvents` also takes `names` (at most 32 patterns of event names), `tags` (at most 16 tags), `matchAny` and `notes`. A name or a tag must have no comma, because the sink splits each list at a comma. With `notes: false`, the answer has no notes of persons. The answer has `annotations` (the newest first), `kinds` (the count of each kind) and `truncated`.
+
+These three procedures are not MCP tools of `@procedures/bundle-mcp`. They read only: the writes of notes stay out of this package.
 
 Each procedure also takes `baseUrl` (the default is `http://127.0.0.1:4328`) and `timeoutMs` (the default is 10000).
 
