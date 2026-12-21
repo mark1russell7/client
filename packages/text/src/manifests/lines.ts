@@ -15,8 +15,8 @@ export const manifest: ExportsManifest = {
   "exempt": [
     {
       "name": "textLines",
-      "reason": "input-not-json",
-      "detail": "chunks: AsyncIterable"
+      "reason": "output-not-json",
+      "detail": "AsyncGenerator"
     }
   ],
   "others": {

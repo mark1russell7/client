@@ -17,7 +17,7 @@
   "@mark1russell7/collections/graph": {
     "procedures": 13,
     "functions": 13,
-    "undescribed": 2
+    "undescribed": 3
   },
   "@mark1russell7/collections/summary-tree": {
     "procedures": 18,
@@ -131,87 +131,108 @@
   },
   "@mark1russell7/text/bm25": {
     "procedures": 2,
-    "functions": 2
+    "functions": 2,
+    "undescribed": 3
   },
   "@mark1russell7/text/chain": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/class-names": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/english": {
     "procedures": 3,
-    "functions": 4
+    "functions": 4,
+    "undescribed": 0
   },
   "@mark1russell7/text/english-search": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/html": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/length": {
     "procedures": 3,
-    "functions": 3
+    "functions": 3,
+    "undescribed": 0
   },
   "@mark1russell7/text/lines": {
     "procedures": 0,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/links": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/order": {
     "procedures": 2,
-    "functions": 2
+    "functions": 2,
+    "undescribed": 0
   },
   "@mark1russell7/text/parts": {
     "procedures": 2,
-    "functions": 2
+    "functions": 2,
+    "undescribed": 0
   },
   "@mark1russell7/text/passage": {
     "procedures": 3,
-    "functions": 3
+    "functions": 3,
+    "undescribed": 0
   },
   "@mark1russell7/text/plain-text": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/print": {
     "procedures": 0,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/redact": {
     "procedures": 2,
-    "functions": 5
+    "functions": 5,
+    "undescribed": 0
   },
   "@mark1russell7/text/references": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/search": {
     "procedures": 7,
-    "functions": 9
+    "functions": 9,
+    "undescribed": 0
   },
   "@mark1russell7/text/shell": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/space": {
     "procedures": 1,
-    "functions": 1
+    "functions": 1,
+    "undescribed": 0
   },
   "@mark1russell7/text/typo": {
     "procedures": 3,
-    "functions": 3
+    "functions": 3,
+    "undescribed": 0
   },
   "@mark1russell7/text/vector": {
     "procedures": 0,
-    "functions": 6
+    "functions": 6,
+    "undescribed": 0
   },
   "@mark1russell7/vex-domains": {
     "procedures": 1,
