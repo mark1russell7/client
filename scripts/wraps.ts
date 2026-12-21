@@ -10,6 +10,9 @@
  * - `check` fails when a manifest is not the manifest that the generator gives now: then a function
  *   of the home has no procedure and no exemption. It also fails when the count of the functions
  *   with a procedure falls below the ratchet of its home. The share is only information.
+ * - The ratchet also holds the count of the output fields with no description (`undescribed`). The
+ *   count can only go down: `generate` keeps the lower count, and `check` fails when the count goes
+ *   above the ratchet. The fix of a field is a doc comment in the home, not an overlay.
  *
  * Each function of a home with no procedure has an entry in `wraps.unwrapped.json`. The entry names
  * an item: the item that wraps the function, or the item that decides that it stays unwrapped. A
@@ -52,6 +55,8 @@ import {
   parseUnwrapped,
   prunedUnwrapped,
   raisedRatchet,
+  undescribedOutputFields,
+  undescribedRose,
   unwrappedProblems,
   wrapManifest,
   type Coverage,
@@ -191,6 +196,14 @@ export function runProblems(program: WrapProgram, run: ProgramRun, recorded: boo
   return [];
 }
 
+/**
+ * The problem of a home whose count of output fields with no description is above its ratchet. It names each field,
+ * because the new field is one of them.
+ */
+export function undescribedProblem(dir: string, key: string, fields: readonly string[], ratchet: number): string {
+  return `${dir}: ${key} has ${fields.length} output fields with no description, above the ratchet of ${ratchet}. Add a doc comment to the field in the home: ${fields.join(", ")}`;
+}
+
 /** The source text of a manifest file, with the command of this script in its header. */
 export function manifestSource(manifest: Manifest): string {
   return wrapsManifestSource(manifest, GENERATE_COMMAND);
@@ -223,8 +236,9 @@ function homeDirOf(pkg: WrapPackage): string {
   return homeDirOfWrap(compilerWrapOf(pkg));
 }
 
-function manifestOf(pkg: WrapPackage): Manifest {
-  return wrapManifest(compilerWrapOf(pkg)) as Manifest;
+/** The manifest of a wrap now: the fields that the script reads, and the schemas of the outputs. */
+function manifestOf(pkg: WrapPackage): Manifest & Parameters<typeof undescribedOutputFields>[0] {
+  return wrapManifest(compilerWrapOf(pkg)) as Manifest & ReturnType<typeof wrapManifest>;
 }
 
 function readRatchet(): Record<string, Coverage> {
@@ -312,15 +326,16 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     const file = join(pkg.path, pkg.wrap.manifest);
     const source = manifestSource(manifest);
-    const now = coverageOf(manifest);
+    const undescribed = undescribedOutputFields(manifest);
+    const now = { ...coverageOf(manifest), undescribed: undescribed.length };
     const key = coverageKey(pkg.wrap);
     const before = ratchet[key];
-    const share = `${now.procedures} of ${now.functions}`;
+    const share = `${now.procedures} of ${now.functions} functions have a procedure, ${now.undescribed} output fields have no description`;
     homes.push({ dir: `packages/${pkg.dir}`, key, exempt: manifest.exempt });
     if (command === "generate") {
       writeFileSync(file, source);
       ratchet[key] = raisedRatchet(before, now);
-      console.log(`packages/${pkg.dir}: ${key}, ${share} functions have a procedure`);
+      console.log(`packages/${pkg.dir}: ${key}, ${share}`);
       continue;
     }
     const current = existsSync(file) ? readFileSync(file, "utf8").replace(/\r\n/g, "\n") : "";
@@ -330,7 +345,11 @@ async function main(argv: readonly string[]): Promise<number> {
     if (before === undefined) problems.push(`packages/${pkg.dir}: wraps.coverage.json has no ratchet for ${key}. Start node scripts/wraps.ts generate`);
     else if (countFell(now, before)) {
       problems.push(`packages/${pkg.dir}: ${key} has ${now.procedures} functions with a procedure, below the ratchet of ${before.procedures}`);
-    } else console.log(`packages/${pkg.dir}: ${key}, ${share} functions have a procedure`);
+    } else if (before.undescribed === undefined) {
+      problems.push(`packages/${pkg.dir}: wraps.coverage.json has no count of output fields with no description for ${key}. Start node scripts/wraps.ts generate`);
+    } else if (undescribedRose(now, before)) {
+      problems.push(undescribedProblem(`packages/${pkg.dir}`, key, undescribed, before.undescribed));
+    } else console.log(`packages/${pkg.dir}: ${key}, ${share}`);
   }
   const programs = only === undefined ? readPrograms() : [];
   if (only === undefined) {
@@ -358,7 +377,11 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   problems.push(...unwrappedProblems(unwrapped, homes, only === undefined, { command: GENERATE_COMMAND }));
   for (const problem of problems) console.error(problem);
-  if (problems.length === 0) console.log(`The ${packages.length} wrap packages are current, no count of procedures fell, and each function with no procedure names an item.`);
+  if (problems.length === 0) {
+    console.log(
+      `The ${packages.length} wrap packages are current, no count of procedures fell, no count of output fields with no description rose, and each function with no procedure names an item.`,
+    );
+  }
   return problems.length === 0 ? 0 : 1;
 }
 

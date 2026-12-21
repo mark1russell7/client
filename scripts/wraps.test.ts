@@ -7,9 +7,17 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { coverageKey, type HomeExempt, type UnwrappedList, unwrappedProblems, type WrapFile } from "../packages/compiler/dist/wraps.js";
+import {
+  coverageKey,
+  type Coverage,
+  type HomeExempt,
+  undescribedOutputFields,
+  type UnwrappedList,
+  unwrappedProblems,
+  type WrapFile,
+} from "../packages/compiler/dist/wraps.js";
 import { root, workspacePackages } from "./lib/workspace.ts";
-import { callPaths, GENERATE_COMMAND, manifestSource, programUseProblems, pureProblems, runProblems, type WrapProgram } from "./wraps.ts";
+import { callPaths, GENERATE_COMMAND, manifestSource, programUseProblems, pureProblems, runProblems, undescribedProblem, type WrapProgram } from "./wraps.ts";
 
 describe("the list of the functions with no procedure of the repository", () => {
   it("has an entry for each function with no procedure of the manifests in the repository", () => {
@@ -27,6 +35,37 @@ describe("the list of the functions with no procedure of the repository", () => 
     assert.ok(homes.length > 0);
     const value = JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
     assert.deepEqual(unwrappedProblems(value, homes, true), []);
+  });
+});
+
+describe("the output fields with no description of the repository", () => {
+  it("holds a count for each wrap in wraps.coverage.json, and no manifest of the commit is above it", () => {
+    // The check counts the manifests of the generator after the build. This test counts the
+    // manifests of the commit, so it runs with no build.
+    const ratchet = JSON.parse(readFileSync(join(root, "wraps.coverage.json"), "utf8")) as Record<string, Coverage>;
+    const problems: string[] = [];
+    let wraps = 0;
+    for (const { dir, path } of workspacePackages()) {
+      if (!existsSync(join(path, "wrap.json"))) continue;
+      wraps += 1;
+      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile;
+      const source = readFileSync(join(path, wrap.manifest), "utf8");
+      const manifest = JSON.parse(source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "")) as Parameters<typeof undescribedOutputFields>[0];
+      const key = coverageKey(wrap);
+      const held = ratchet[key]?.undescribed;
+      const fields = undescribedOutputFields(manifest);
+      if (held === undefined) problems.push(`packages/${dir}: no count for ${key}`);
+      else if (fields.length > held) problems.push(undescribedProblem(`packages/${dir}`, key, fields, held));
+    }
+    assert.ok(wraps > 0);
+    assert.deepEqual(problems, []);
+  });
+
+  it("names the home, the two counts and each field in the problem", () => {
+    assert.equal(
+      undescribedProblem("packages/home", "@scope/home", ["orient.sign", "orient.stage"], 1),
+      "packages/home: @scope/home has 2 output fields with no description, above the ratchet of 1. Add a doc comment to the field in the home: orient.sign, orient.stage",
+    );
   });
 });
 
