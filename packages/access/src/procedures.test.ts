@@ -48,6 +48,19 @@ describe("the procedures of a pipeline", () => {
     expect(output.rows.map((row) => [row.move.via, row.flow.ok, row.widens, row.back])).toEqual([["research-to-product", true, ["ben"], false]]);
   });
 
+  it("check keeps a custom role of the model, so a member with it is not refused and the role is not dropped", async () => {
+    const withRole: WorkspaceModel = {
+      ...MODEL,
+      memberRoles: [{ id: "editor", title: "Editor", rights: ["read", "write"] }],
+      workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "research" ? { ...workspace, members: [...workspace.members, { person: "ben", role: "editor" }] } : workspace)),
+    };
+    const output = await call<PipelineCheckOutput>("check", { model: withRole, pipeline: PIPELINE });
+    expect(output.modelProblems).toEqual([]);
+    // A custom role that the model does not name is a problem of the model: the schema does not hide it
+    const unknown = { ...withRole, memberRoles: [] };
+    expect((await call<PipelineCheckOutput>("check", { model: unknown, pipeline: PIPELINE })).modelProblems.length).toBeGreaterThan(0);
+  });
+
   it("plan gives the missing join and its grants, and the checks of the model with them, and changes no data", async () => {
     const output = await call<PipelinePlanOutput>("plan", { model: BEFORE, pipeline: PIPELINE, members: [{ person: "ada", role: "owner" }] });
     expect(output.plan.workspaces).toEqual([{ id: "research-to-product", title: "research to product", members: [{ person: "ada", role: "owner" }], budget: { share: 0 } }]);

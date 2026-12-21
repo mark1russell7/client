@@ -15,12 +15,21 @@
 import { createProcedure, ServerError, type AnyProcedure } from "@procedures/client/browser";
 import * as z from "zod";
 import { pipelineFindings, pipelineMove, pipelinePlan, pipelineTable, PIPELINE_NOTES, PIPELINE_PROBLEMS, withPipelinePlan, type MoveDecision, type Pipeline, type PipelineFinding, type PipelinePlan, type PipelineRow } from "./workspaces/pipeline.js";
-import { ACCESS, MEMBER_ROLES, modelProblems, type Grant, type Member, type Workspace, type WorkspaceModel } from "./workspaces/model.js";
+import { ACCESS, modelProblems, type Grant, type Member, type Workspace, type WorkspaceModel } from "./workspaces/model.js";
+import { WORKSPACE_RIGHTS, type Role } from "./workspaces/roles.js";
 
 const PURE = { reads: [], writes: [] };
 
 const idSchema = z.string().min(1);
-const memberSchema: z.ZodType<Member> = z.object({ person: idSchema, role: z.enum(MEMBER_ROLES) });
+const memberSchema: z.ZodType<Member> = z.object({ person: idSchema, role: idSchema });
+// A custom role of the model is a role with its rights. The built-in roles are always there.
+const roleSchema: z.ZodType<Role> = z.object({
+  id: idSchema,
+  title: z.string(),
+  rights: z.array(z.enum(WORKSPACE_RIGHTS.all as [string, ...string[]])),
+  includes: z.array(z.string()).optional(),
+  workspaces: z.array(z.string()).optional(),
+});
 const workspaceSchema: z.ZodType<Workspace> = z.object({
   id: idSchema,
   title: z.string(),
@@ -36,6 +45,7 @@ const grantSchema: z.ZodType<Grant> = z.object({ from: idSchema, to: idSchema, a
 const modelSchema: z.ZodType<WorkspaceModel> = z
   .object({
     people: z.array(z.object({ id: idSchema, title: z.string(), identities: z.array(z.string()), home: z.string().optional() })),
+    memberRoles: z.array(roleSchema).optional(),
     workspaces: z.array(workspaceSchema),
     grants: z.array(grantSchema),
     labels: z.object({
