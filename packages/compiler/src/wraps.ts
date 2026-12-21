@@ -15,6 +15,8 @@ export {
   raisedRatchet,
   typesFileOf,
   typesOf,
+  undescribedOutputFields,
+  undescribedRose,
   unwrappedProblems,
   UNWRAPPED_FILE,
   wrapEntriesOf,

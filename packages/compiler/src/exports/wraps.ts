@@ -9,10 +9,14 @@
  *   that decides that it stays unwrapped.
  * - A list entry is stale when its function has a procedure, or when the home does not export the function.
  *
+ * The coverage of a home also counts the output fields with no description. A gate with a ratchet holds that count:
+ * it can only go down. The fix of a field is a doc comment in the home.
+ *
  * The functions here read no file. The entry `./wraps` adds the reads and the writes.
  */
 
 import type { ExportsOverlay } from "./generate.js";
+import type { ExportProcedure, ExportsManifest } from "./types.js";
 
 /** The file `wrap.json` of a wrap package. */
 export interface WrapFile {
@@ -50,10 +54,17 @@ export interface WrapEntry {
   readonly overlay?: ExportsOverlay;
 }
 
-/** The counts of one home: the functions with a procedure, and all the functions. */
+/**
+ * The counts of one home: the functions with a procedure, all the functions, and the output fields with no description.
+ */
 export interface Coverage {
   readonly procedures: number;
   readonly functions: number;
+  /**
+   * The count of the output fields with no description, from `undescribedOutputFields()`. The ratchet holds the lowest
+   * count. A ratchet with no count has no limit.
+   */
+  readonly undescribed?: number;
 }
 
 /** A decision of the list for each function of one kind. */
@@ -222,12 +233,77 @@ export function countFell(now: Coverage, ratchet: Coverage): boolean {
   return now.procedures < ratchet.procedures;
 }
 
+/** True when the count of the output fields with no description of `now` is above the count of `ratchet`. */
+export function undescribedRose(now: Coverage, ratchet: Coverage): boolean {
+  return now.undescribed !== undefined && ratchet.undescribed !== undefined && now.undescribed > ratchet.undescribed;
+}
+
 /**
  * The ratchet of a home after a write: the current coverage, unless its count of procedures fell.
- * Then the ratchet stays, so a fall continues to fail the check.
+ * Then the ratchet stays, so a fall continues to fail the check. The count of the output fields with
+ * no description is the lower count of the two, so a rise continues to fail the check.
  */
 export function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage {
-  return before === undefined || !countFell(now, before) ? now : before;
+  const counts = before === undefined || !countFell(now, before) ? now : before;
+  const undescribed =
+    before?.undescribed === undefined ? now.undescribed : now.undescribed === undefined ? before.undescribed : Math.min(before.undescribed, now.undescribed);
+  return undescribed === undefined
+    ? { procedures: counts.procedures, functions: counts.functions }
+    : { procedures: counts.procedures, functions: counts.functions, undescribed };
+}
+
+const DEFS_PREFIX = "#/$defs/";
+
+/** The definition that a `$ref` names, or `undefined` for a schema with no local `$ref`. */
+function referenced(schema: Readonly<Record<string, unknown>>, defs: ExportsManifest["$defs"]): Readonly<Record<string, unknown>> | undefined {
+  const ref = schema["$ref"];
+  if (typeof ref !== "string" || !ref.startsWith(DEFS_PREFIX)) return undefined;
+  return Object.hasOwn(defs, ref.slice(DEFS_PREFIX.length)) ? defs[ref.slice(DEFS_PREFIX.length)] : undefined;
+}
+
+/**
+ * The schema at the end of a chain of `$ref`, and the true value when a schema of the chain has a description.
+ * A cycle ends the chain.
+ */
+function followed(schema: Readonly<Record<string, unknown>>, defs: ExportsManifest["$defs"]): { readonly end: Readonly<Record<string, unknown>>; readonly described: boolean } {
+  const seen = new Set<Readonly<Record<string, unknown>>>();
+  let node = schema;
+  let described = false;
+  for (;;) {
+    seen.add(node);
+    if (!isBlank(node["description"])) described = true;
+    const next = referenced(node, defs);
+    if (next === undefined || seen.has(next)) return { end: node, described };
+    node = next;
+  }
+}
+
+function isSchema(value: unknown): value is Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * The output fields with no description, as `<function>.<field>`, in the order of the manifest.
+ *
+ * A field is a property of an object output. The output and each field can be a `$ref` to a
+ * definition. A field has a description when its schema, or a definition of its chain of `$ref`, has
+ * a description that is not blank. The MCP face gives the same text to the field, because the schema
+ * of a tool has the definitions in line. An output that is not an object has no fields.
+ */
+export function undescribedOutputFields(manifest: {
+  readonly procedures: readonly Pick<ExportProcedure, "name" | "output">[];
+  readonly $defs: ExportsManifest["$defs"];
+}): string[] {
+  const fields: string[] = [];
+  for (const procedure of manifest.procedures) {
+    const { end } = followed(procedure.output, manifest.$defs);
+    const properties = end["properties"];
+    if (!isSchema(properties)) continue;
+    for (const [field, schema] of Object.entries(properties)) {
+      if (!isSchema(schema) || !followed(schema, manifest.$defs).described) fields.push(`${procedure.name}.${field}`);
+    }
+  }
+  return fields;
 }
 
 /** The item of an entry: its own item, or the item of its kind. */
