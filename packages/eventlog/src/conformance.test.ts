@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { encodeCursor, promiseBreaks, promisesOf, optionsSettings, simulate, type AppendResult, type CallFault, type ConformanceAdapter, type EventBackend, type EventEnvelope, type EventOptions, type History, type PlanStep } from "./index.js";
 import { memoryAdapter, replicatedAdapter, sampleOptions, smallOptions, sqliteAdapter } from "../test/backends.js";
 
-/** The count of the runs of a long search, for example `CONFORMANCE_RUNS=5000`. */
+/** The count of the runs of a long search, for example `CONFORMANCE_RUNS=5000`. A normal run has one seed, so its coverage is the same at each start. */
 const RUNS: number | undefined = process.env["CONFORMANCE_RUNS"] === undefined ? undefined : Number(process.env["CONFORMANCE_RUNS"]);
 
 const database = (): ReturnType<typeof openDatabase> => openDatabase(":memory:");
@@ -35,7 +35,7 @@ describe.each(ADAPTERS.map((adapter) => [adapter.support.name, adapter] as const
         const history = await simulate({ adapter, options, plan: steps, database, faults: (call) => drawn[call] });
         expect(promiseBreaks(history)).toEqual([]);
       }),
-      { numRuns: RUNS ?? (adapter.support.name === "memory" ? 150 : 40) },
+      RUNS === undefined ? { numRuns: adapter.support.name === "memory" ? 150 : 40, seed: 1221 } : { numRuns: RUNS },
     );
   }, 600_000);
 });

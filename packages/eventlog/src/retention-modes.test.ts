@@ -99,11 +99,16 @@ async function check(adapter: ConformanceAdapter, mode: string, plan: readonly (
   }
 }
 
-const RUNS = Number(process.env["CONFORMANCE_RUNS"] ?? 25);
+/** A normal run has one seed, so its coverage is the same at each start. A long search has a new seed at each start. */
+const LONG: string | undefined = process.env["CONFORMANCE_RUNS"];
+const SEARCH = LONG === undefined ? { numRuns: 40, seed: 1221 } : { numRuns: Number(LONG) };
+
+/** A plan with each kind of step: a type with no old event, a sweep with a limit, and an old event of each subject. */
+const EACH = [{ limit: undefined }, ...[0, 0, 1, 1, 2, 3, 1].map((subject) => ({ subject })), { days: 2 }, { limit: 1 }, { subject: 1 }, { days: 3 }, { limit: undefined }];
 
 describe.each([memoryAdapter, sqliteAdapter, replicatedAdapter()].map((adapter) => [adapter.support.name, adapter] as const))("the retention of the backend %s", (_, adapter) => {
   it.each(adapter.support.retention)("keeps the events that the model keeps, with the mode %s", async (mode) => {
-    await fc.assert(fc.asyncProperty(PLAN, (plan) => check(adapter, mode, plan)), { numRuns: RUNS });
+    await fc.assert(fc.asyncProperty(PLAN, (plan) => check(adapter, mode, plan)), { ...SEARCH, examples: [[EACH]] });
   });
 });
 
