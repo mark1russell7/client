@@ -76,10 +76,15 @@ describe("@procedures/generators", () => {
     expect(await call("coveringRows", { dimensions, r: { seed: 9 } })).toEqual(generators.coveringRows(dimensions, generators.random(9)));
   });
 
-  it("takes the text of sha256Hex, the JSON member of string | Uint8Array, and refuses a list of bytes", async () => {
+  it("takes a text or a list of bytes for sha256Hex, the two members of string | Uint8Array", async () => {
     const input = generatorsManifest.procedures.find((procedure) => procedure.name === "sha256Hex")!.input;
-    expect(input).toMatchObject({ properties: { value: { type: "string" } }, required: ["value"] });
-    await expect(call("sha256Hex", { value: [97, 98, 99] })).rejects.toThrow();
+    expect(input).toMatchObject({ properties: { value: { anyOf: [{ type: "string" }, { type: "array", items: { type: "integer", minimum: 0, maximum: 255 } }] } }, required: ["value"] });
+    expect(await call("sha256Hex", { value: [97, 98, 99] })).toBe(generators.sha256Hex(new Uint8Array([97, 98, 99])));
+    expect(await call("sha256Hex", { value: [97, 98, 99] })).toBe(await call("sha256Hex", { value: "abc" }));
+    // A base64 text is a text: the procedure hashes its characters, not the bytes that it codes
+    expect(await call("sha256Hex", { value: "YWJj" })).toBe(generators.sha256Hex("YWJj"));
+    expect(await call("sha256Hex", { value: [] })).toBe(generators.sha256Hex(new Uint8Array()));
+    await expect(call("sha256Hex", { value: [256] })).rejects.toThrow();
   });
 
   it("gives the rows of a full product, of a test matrix and of a covering subset, with the forbidden pairs of the home", async () => {
@@ -144,6 +149,15 @@ describe("the properties of the procedures", () => {
         expect(await call("sha256Hex", { value: text })).toBe(generators.sha256Hex(text));
       }),
       params("seeds and hashes"),
+    );
+  });
+
+  it("gives the hash of the home for each list of bytes", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.uint8Array({ maxLength: 256 }), async (bytes) => {
+        expect(await call("sha256Hex", { value: [...bytes] })).toBe(generators.sha256Hex(bytes));
+      }),
+      params("hashes of bytes"),
     );
   });
 

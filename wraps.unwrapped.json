@@ -1,9 +1,5 @@
 {
   "kinds": {
-    "bytes": {
-      "item": "bytes-codec",
-      "reason": "The input or the result holds bytes. The generator has no codec for a Uint8Array."
-    },
     "callback": {
       "item": "callback-inputs",
       "reason": "The function needs a function as an input. A call of a procedure cannot give a function with arguments."
@@ -455,10 +451,6 @@
       }
     },
     "@mark1russell7/rigor-proxy": {
-      "answerBytes": {
-        "kind": "bytes",
-        "reason": "The result is bytes."
-      },
       "applierOf": {
         "kind": "object-output",
         "reason": "The result is an applier with the method push."
@@ -471,10 +463,6 @@
         "kind": "object-output",
         "reason": "The result is a connection with the method read."
       },
-      "encodeWebSocketFrame": {
-        "kind": "bytes",
-        "reason": "The mask and the result are bytes."
-      },
       "frameLinkOf": {
         "kind": "object-input",
         "reason": "It needs a clock with the method now."
@@ -482,14 +470,6 @@
       "httpFramers": {
         "kind": "object-output",
         "reason": "The result is two framers with the method push."
-      },
-      "readWebSocketFrame": {
-        "kind": "bytes",
-        "reason": "The mask of the frame is bytes."
-      },
-      "splitBytes": {
-        "kind": "bytes",
-        "reason": "The result is bytes."
       },
       "startFaultProxy": {
         "kind": "callback",
