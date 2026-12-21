@@ -2,7 +2,8 @@
  * The workspace model as a policy of the engine: each workspace is a scope with an access list.
  *
  * - The scope of the workspace `w` is `workspace:w`.
- * - A member is the principal `user:<person>`. An owner gets `admin`, a member gets `read` and `write`, and a reader gets `read`.
+ * - A member is the principal `user:<person>`. Its rights are the rights of its role in that workspace (roles.ts).
+ *   An owner gets `admin`, a member gets `read` and `write`, and a reader gets `read`.
  * - A grant is the principal `workspace:<from>` with the access of the grant. A workspace reads and writes itself.
  * - Only an automation that runs as a workspace matches a principal `workspace:<id>`. Thus a grant gives a person no right.
  * - No subject has each right: the policy has no superuser. An agent with no user gets only what a list gives it.
@@ -10,8 +11,9 @@
  * - In this rights model, `write` does not give `read`. Thus a grant can give `write` only, as the model permits.
  */
 
-import { Access, type AccessEntry, type AccessList, type AccessLists, type AccessPolicy, type AccessSubject, type Right, type RightsModel } from "../access.js";
-import { ACCESS, workspaceById, type MemberRole, type WorkspaceModel } from "./model.js";
+import { Access, type AccessEntry, type AccessList, type AccessLists, type AccessPolicy, type AccessSubject, type Right } from "../access.js";
+import { ACCESS, workspaceById, type WorkspaceModel } from "./model.js";
+import { roleRights, WORKSPACE_RIGHTS, type MemberRole } from "./roles.js";
 
 /** The prefix of the scope of a workspace, and of the principal of an automation that runs as a workspace. */
 export const WORKSPACE_PREFIX = "workspace:";
@@ -20,23 +22,6 @@ export const WORKSPACE_PREFIX = "workspace:";
 export function workspaceScope(id: string): string {
   return `${WORKSPACE_PREFIX}${id}`;
 }
-
-/**
- * The rights of workspaces: `admin` gives `share`, `write` and `read`.
- * - Unlike the default model, `write` gives no `read`, because a grant can give `write` only.
- * - `share` gives no other right. Thus a later meaning of `share` cannot widen a read or a write.
- */
-export const WORKSPACE_RIGHTS: RightsModel = Object.freeze({
-  all: Object.freeze(["read", "write", "share", "admin"]),
-  implies: Object.freeze({ admin: Object.freeze(["share", "write", "read"]) }),
-});
-
-/** The rights of each role of a member. */
-export const ROLE_RIGHTS: Readonly<Record<MemberRole, readonly Right[]>> = Object.freeze({
-  owner: Object.freeze(["admin"]),
-  member: Object.freeze(["read", "write"]),
-  reader: Object.freeze(["read"]),
-});
 
 /** A subject of the engine that can act as a workspace. Only `workspaceSubject` sets `workspace`. `subjectOf` does not set it. */
 export interface WorkspaceSubject extends AccessSubject {
@@ -98,10 +83,7 @@ export function workspaceLists(model: WorkspaceModel): AccessLists {
   const lists = new Map<string, AccessList>();
   for (const [id, members] of roles) {
     const access: AccessEntry[] = [{ principal: workspaceScope(id), rights: ["read", "write"] }];
-    for (const [person, role] of members) {
-      const rights = Object.hasOwn(ROLE_RIGHTS, role) ? ROLE_RIGHTS[role] : [];
-      access.push({ principal: `user:${person}`, rights });
-    }
+    for (const [person, role] of members) access.push({ principal: `user:${person}`, rights: roleRights(model, role, id) });
     for (const [from, rights] of grants.get(id) ?? []) access.push({ principal: workspaceScope(from), rights });
     lists.set(workspaceScope(id), { access });
   }

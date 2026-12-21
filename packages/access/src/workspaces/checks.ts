@@ -2,7 +2,7 @@
  * The checks of workspaces on the engine: who reads a record, who writes it, and how data moves between workspaces.
  *
  * - Default deny. A person with no membership, a record with no label and a workspace that is not in the model give no access.
- * - A person reads the workspaces of each membership, and writes those where the role is `owner` or `member`.
+ * - A person reads and writes a workspace as the role of the membership gives it (roles.ts). `owner` and `member` write.
  * - A selection narrows what a person sees: a page shows a record only when one of its labels is in the selection.
  * - A record made from records of several workspaces, for example a search result, has all their labels.
  *   A person reads it only when the person reads each of its labels (the intersection rule).
@@ -16,8 +16,9 @@
  * Each decision comes from the engine (policy.ts). The model gives only the order of the results and the words of each reason.
  */
 
-import { workspaceById, type GrantAccess, type Grant, type MemberRole, type WorkspaceModel } from "./model.js";
+import { workspaceById, type GrantAccess, type Grant, type WorkspaceModel } from "./model.js";
 import { canIn, personSubject, workspaceSubject } from "./policy.js";
+import type { MemberRole } from "./roles.js";
 
 const NO_ROLES: ReadonlyMap<string, MemberRole> = new Map();
 const roleIndex = new WeakMap<WorkspaceModel, ReadonlyMap<string, ReadonlyMap<string, MemberRole>>>();

@@ -2,7 +2,8 @@
  * The model of workspaces: people, workspaces, their members, the grants between workspaces, the budget shares and the label rules.
  *
  * - A workspace is a scope of records and of usage. Each record has one workspace, its label (labels.ts).
- * - A person reads and writes a workspace only through a membership: `owner`, `member` or `reader` (policy.ts and checks.ts).
+ * - A person reads and writes a workspace only through a membership (policy.ts and checks.ts). The membership has a role:
+ *   `owner`, `member`, `reader` or a role of the model (roles.ts).
  * - A grant lets one workspace read or write another workspace. Only an automation that runs as a workspace uses a grant.
  *   A grant gives a person no right: thus a member of a join does not read the sides through the grants of the join.
  * - A join is an ordinary workspace whose grants reach each side of the join, two or more. The model has no kind of workspace.
@@ -13,15 +14,15 @@
  */
 
 import { joinProblems } from "./joins.js";
+import { ID_PATTERN } from "./ids.js";
+import { roleApplies, roleGives, roleProblems, rolesOf, type MemberRole, type Role } from "./roles.js";
+
+export { ID_PATTERN } from "./ids.js";
 
 /** The kinds of access of a grant. */
 export const ACCESS: readonly ["read", "write"] = ["read", "write"];
 /** One kind of access of a grant. The name differs from the class `Access` of the engine. */
 export type GrantAccess = (typeof ACCESS)[number];
-
-/** The roles of a member. An owner and a member read and write. A reader only reads. */
-export const MEMBER_ROLES: readonly ["owner", "member", "reader"] = ["owner", "member", "reader"];
-export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /** One person. `identities` are the names that an app gives to the person, for example a login. */
 export interface Person {
@@ -35,6 +36,7 @@ export interface Person {
 /** One member of a workspace. */
 export interface Member {
   readonly person: string;
+  /** A built-in role, or the id of a role of `memberRoles` in the model. */
   readonly role: MemberRole;
 }
 
@@ -93,13 +95,12 @@ export interface LabelRules {
 /** The whole model. */
 export interface WorkspaceModel {
   readonly people: readonly Person[];
+  /** The custom roles of the model. The built-in roles are always there (`DEFAULT_ROLES`). */
+  readonly memberRoles?: readonly Role[] | undefined;
   readonly workspaces: readonly Workspace[];
   readonly grants: readonly Grant[];
   readonly labels: LabelRules;
 }
-
-/** The form of an id of a person or a workspace: small letters, digits and `-`, 1 to 40 characters. */
-export const ID_PATTERN: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
 /** The tolerance of the sum of the shares. */
 const SHARE_EPSILON = 1e-9;
@@ -134,6 +135,7 @@ export function modelProblems(model: WorkspaceModel): string[] {
     }
   }
   const workspaces = new Set<string>();
+  const roles = rolesOf(model);
   let shares = 0;
   for (const workspace of model.workspaces) {
     const name = `workspace "${workspace.id}"`;
@@ -146,7 +148,9 @@ export function modelProblems(model: WorkspaceModel): string[] {
       if (!people.has(member.person)) problems.push(`${name}: the member "${member.person}" is not a person of the model. Add the person or remove the member.`);
       if (seen.has(member.person)) problems.push(`${name}: the member "${member.person}" is there two times. Keep one membership.`);
       seen.add(member.person);
-      if (!(MEMBER_ROLES as readonly string[]).includes(member.role)) problems.push(`${name}: the role "${member.role}" of "${member.person}" is not ${MEMBER_ROLES.join(", ")}.`);
+      const role = roles.get(member.role);
+      if (role === undefined) problems.push(`${name}: the role "${member.role}" of "${member.person}" is not ${[...roles.keys()].join(", ")}.`);
+      else if (!roleApplies(role, workspace.id)) problems.push(`${name}: the role "${member.role}" of "${member.person}" does not apply in this workspace. Give another role, or apply the role here.`);
     }
     if (!workspace.members.some((member) => member.role === "owner")) problems.push(`${name}: give the workspace at least one owner.`);
     if (workspace.priority !== undefined && !seen.has(workspace.priority)) problems.push(`${name}: the priority "${workspace.priority}" is not a member. Make the person a member, or remove the priority.`);
@@ -173,7 +177,7 @@ export function modelProblems(model: WorkspaceModel): string[] {
     const home = model.workspaces.find((workspace) => workspace.id === person.home);
     const role = home?.members.find((member) => member.person === person.id)?.role;
     if (home === undefined) problems.push(`person "${person.id}": the home "${person.home}" is not a workspace.`);
-    else if (role !== "owner" && role !== "member") problems.push(`person "${person.id}": the person does not write the home "${person.home}". Make the person an owner or a member, or change the home.`);
+    else if (role === undefined || !roleGives(model, role, home.id, "write")) problems.push(`person "${person.id}": the person does not write the home "${person.home}". Make the person an owner or a member, or change the home.`);
   }
   if (!workspaces.has(model.labels.fallback)) problems.push(`The fallback "${model.labels.fallback}" of the label rules is not a workspace.`);
   // Default deny: a record that no rule matches is hidden from each person but the owner of the fallback, and from each other workspace.
@@ -194,7 +198,7 @@ export function modelProblems(model: WorkspaceModel): string[] {
     }
     if (rule.why.trim() === "") problems.push(`${name}: tell why in "why".`);
   });
-  problems.push(...joinProblems(model));
+  problems.push(...joinProblems(model), ...roleProblems(model));
   return problems;
 }
 
