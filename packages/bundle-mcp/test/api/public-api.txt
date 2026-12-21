@@ -52,22 +52,6 @@ mcpExclude: dist/pnpm/module.d.ts#mcpExclude
 mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
 registerBundlePnpmProcedures: dist/pnpm/module.d.ts#registerBundlePnpmProcedures
 
-## ./pnpm/register (dist/pnpm/register.d.ts): names
-
-bundlePnpmModule: dist/pnpm/module.d.ts#bundlePnpmModule
-bundlePnpmModules: dist/pnpm/module.d.ts#bundlePnpmModules
-mcpExclude: dist/pnpm/module.d.ts#mcpExclude
-mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
-registerBundlePnpmProcedures: dist/pnpm/module.d.ts#registerBundlePnpmProcedures
-
-## ./pnpm/register.js (dist/pnpm/register.d.ts): names
-
-bundlePnpmModule: dist/pnpm/module.d.ts#bundlePnpmModule
-bundlePnpmModules: dist/pnpm/module.d.ts#bundlePnpmModules
-mcpExclude: dist/pnpm/module.d.ts#mcpExclude
-mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
-registerBundlePnpmProcedures: dist/pnpm/module.d.ts#registerBundlePnpmProcedures
-
 ## Declarations
 
 ### dist/module.d.ts#bundleMcpModule
