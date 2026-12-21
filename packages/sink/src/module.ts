@@ -34,6 +34,9 @@ import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
 import { sinkTraces } from "./procedures/sink/traces.js";
 import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
+import { sinkServiceGraph } from "./procedures/sink/service-graph.js";
+import { sinkChartEvents } from "./procedures/sink/chart-events.js";
+import { sinkAlerts } from "./procedures/sink/alerts.js";
 import {
   SinkErrorsInputSchema,
   SinkErrorsOutputSchema,
@@ -107,6 +110,18 @@ import {
   type SinkTraceOutput,
   type SinkTraceShapeRatchetInput,
   type SinkTraceShapeRatchetOutput,
+  SinkAlertsInputSchema,
+  SinkAlertsOutputSchema,
+  SinkChartEventsInputSchema,
+  SinkChartEventsOutputSchema,
+  SinkServiceGraphInputSchema,
+  SinkServiceGraphOutputSchema,
+  type SinkAlertsInput,
+  type SinkAlertsOutput,
+  type SinkChartEventsInput,
+  type SinkChartEventsOutput,
+  type SinkServiceGraphInput,
+  type SinkServiceGraphOutput,
 } from "./types.js";
 
 /** The name of the module */
@@ -356,7 +371,68 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkFlameInput, ctx?: ProcedureContext): Promise<SinkFlameOutput> => sinkFlame(input, context(ctx)))
     .build();
 
-  return [slowest, errors, services, trace, events, points, stats, metrics, slo, logs, links, traces, names, logql, promql, traceShapeRatchet, profiles, flame];
+  const alerts = createProcedure()
+    .path(["sink", "alerts"])
+    .input(SinkAlertsInputSchema)
+    .output(SinkAlertsOutputSchema)
+    .meta({
+      description:
+        "Give the alert rules of the OTLP sink: each rule with the time of its last evaluation and the state, the value, the silences and the contact points of each instance, and the silences, the contact points and the policy tree",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkAlertsInput, ctx?: ProcedureContext): Promise<SinkAlertsOutput> => sinkAlerts(input, context(ctx)))
+    .build();
+
+  const serviceGraph = createProcedure()
+    .path(["sink", "serviceGraph"])
+    .input(SinkServiceGraphInputSchema)
+    .output(SinkServiceGraphOutputSchema)
+    .meta({
+      description:
+        "Give the service graph of a window of at most 24 hours from the OTLP sink: the services, and the calls between two services, each edge with its calls, rate, errors, p50 and p95",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkServiceGraphInput, ctx?: ProcedureContext): Promise<SinkServiceGraphOutput> => sinkServiceGraph(input, context(ctx)))
+    .build();
+
+  const chartEvents = createProcedure()
+    .path(["sink", "chartEvents"])
+    .input(SinkChartEventsInputSchema)
+    .output(SinkChartEventsOutputSchema)
+    .meta({
+      description:
+        "Give the events of the charts of a window from the OTLP sink: the event records of the logs (deploys, restarts, alerts) and the notes of persons, as marks and regions, the newest first, with the count of each kind",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkChartEventsInput, ctx?: ProcedureContext): Promise<SinkChartEventsOutput> => sinkChartEvents(input, context(ctx)))
+    .build();
+
+  return [
+    slowest,
+    errors,
+    services,
+    trace,
+    events,
+    points,
+    stats,
+    metrics,
+    slo,
+    alerts,
+    logs,
+    links,
+    traces,
+    names,
+    logql,
+    promql,
+    traceShapeRatchet,
+    serviceGraph,
+    profiles,
+    flame,
+    chartEvents,
+  ];
 }
 
 export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedures());

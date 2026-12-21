@@ -43,6 +43,10 @@ const RELEASED = {
   "/api/flame": "0.4.12",
   "/api/trace-shape": "0.4.14",
   "/api/trace-shape/ratchet": "0.4.16",
+  // Not released yet: the next PATCH after 0.4.20
+  "/api/service-graph": "0.4.21",
+  "/api/chart-events": "0.4.21",
+  "/api/alerts": "0.4.21",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */
@@ -80,10 +84,11 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(13);
+    expect(newer).toHaveLength(16);
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
     expect(newer).toContain("traceShapeRatchet");
+    for (const route of ["serviceGraph", "chartEvents", "alerts"] as const) expect(newer).toContain(route);
   });
 
   it("gives SINK_TOO_OLD with the route, the version that it needs and the upgrade steps, for each newer route", () => {
@@ -174,6 +179,7 @@ describe("the procedures on a sink that is too old", () => {
     stats: {},
     metrics: {},
     slo: {},
+    alerts: {},
     logs: {},
     links: {},
     traces: {},
@@ -181,8 +187,10 @@ describe("the procedures on a sink that is too old", () => {
     logql: { query: '{service="shop"}' },
     promql: { query: "up" },
     traceShapeRatchet: {},
+    serviceGraph: {},
     profiles: {},
     flame: {},
+    chartEvents: { names: ["deploy.*"] },
   };
 
   it("gives SINK_TOO_OLD from the procedure of each newer route, and not a sink from the others", async () => {

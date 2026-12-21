@@ -30,6 +30,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/stats",
   "GET /api/metrics",
   "GET /api/slo",
+  "GET /api/alerts",
   "GET /api/logs",
   "GET /api/links",
   "GET /api/traces",
@@ -37,8 +38,10 @@ const SINK_QUERY_ROUTES = [
   "GET /api/logql",
   "GET /api/promql",
   "GET /api/trace-shape/ratchet",
+  "GET /api/service-graph",
   "GET /api/profiles",
   "GET /api/flame",
+  "GET /api/chart-events",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -201,6 +204,74 @@ const lossVerdict = {
 const fewVerdict = { ...lossVerdict, service: "payments", quiet: false, ratchet: { n: 2, state: "too-few", value: 0.1, level: null, noise: null, band: null, limit: null, steps: [] } };
 const shapeRecord = { runs: 6, lastMs: 1_765_411_500_000, verdicts: [fewVerdict, holdVerdict, lossVerdict], losses: [lossVerdict] };
 
+// The answer of GET /api/service-graph: two services and one edge
+const serviceGraph = {
+  sinceMs: 1_764_000_000_000,
+  untilMs: 1_764_000_600_000,
+  nodes: [
+    { service: "payments", spans: 12, errors: 1 },
+    { service: "shop", spans: 40, errors: 2 },
+  ],
+  edges: [{ client: "shop", server: "payments", calls: 12, ratePerS: 0.02, errors: 1, errorShare: 1 / 12, p50Ms: 40.5, p95Ms: 812.5, sampled: 12 }],
+  truncated: false,
+};
+
+// The answer of GET /api/chart-events: a deploy region of an event record and a note of a person
+const deployMark = {
+  id: null,
+  kind: "deploy",
+  timeMs: 1_764_000_000_400,
+  timeEndMs: 1_764_000_060_400,
+  text: "deploy shop 1.4.2",
+  tags: ["deploy", "shop"],
+  service: "shop",
+  url: "https://ci.example/runs/7",
+  traceId: TRACE,
+  spanId: "b7ad6b7169203331",
+  login: null,
+  attributes: { "annotation.time_end": 1_764_000_060_400, "annotation.tags": "shop" },
+  createdMs: 1_764_000_000_400,
+  updatedMs: 1_764_000_000_400,
+};
+const noteMark = { ...deployMark, id: 3, kind: "note", timeEndMs: null, text: "the cache is cold", tags: ["note"], service: null, url: null, traceId: null, spanId: null, login: "ops", attributes: {} };
+const chartEvents = { annotations: [noteMark, deployMark], kinds: [{ kind: "deploy", count: 1 }, { kind: "note", count: 1 }], truncated: false };
+
+// The answer of GET /api/alerts: one rule with one firing instance, one silence and a policy tree of two levels
+const alertRule = {
+  id: "shop-errors",
+  title: "The shop fails",
+  query: { language: "promql", text: 'sum(rate(http_server_errors_total{service="shop"}[5m]))', rangeMs: 300_000 },
+  reduce: "max",
+  condition: { op: ">", threshold: 0.1 },
+  pendingMs: 60_000,
+  labels: { team: "shop" },
+  severity: "severe",
+};
+const alerts = {
+  rules: [
+    {
+      rule: alertRule,
+      evaluatedMs: 1_764_000_000_500,
+      durationMs: 3.5,
+      instances: [
+        {
+          instance: "4bf92f3577b34da6",
+          state: "alerting",
+          sinceMs: 1_764_000_000_000,
+          activeMs: 1_763_999_940_000,
+          value: 0.4,
+          labels: { alertname: "shop-errors", team: "shop" },
+          silencedBy: [],
+          contactPoints: ["phone"],
+        },
+      ],
+    },
+  ],
+  silences: [{ id: "maint", matchers: [{ label: "team", op: "=", value: "db" }], startsMs: 1_764_000_000_000, endsMs: 1_764_003_600_000, comment: "upgrade", active: true }],
+  contactPoints: [{ name: "phone", kind: "ntfy", settings: { topic: "shop" } }],
+  policy: { contactPoint: "phone", routes: [{ matchers: [{ label: "team", op: "=~", value: "shop|cart" }], contactPoint: "phone", continue: false }] },
+};
+
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slowest: [span],
@@ -212,6 +283,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   stats,
   metrics: { readings: [reading] },
   slo: [budget],
+  alerts,
   logs: [event, log],
   links: [linkRow],
   traces: [traceRow],
@@ -219,14 +291,16 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   logql: logqlLogs,
   promql: promqlRange,
   traceShapeRatchet: shapeRecord,
+  serviceGraph,
   profiles: [profileRow],
   flame: flameGraph,
+  chartEvents,
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
 function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "trace") return { route, id: TRACE };
-  if (route === "stats" || route === "metrics" || route === "slo" || route === "links" || route === "traceShapeRatchet") return { route };
+  if (route === "stats" || route === "metrics" || route === "slo" || route === "alerts" || route === "links" || route === "traceShapeRatchet") return { route };
   const window = { since: 1_764_000_000_000, until: 1_764_000_600_000, limit: 7, service: "shop" };
   if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window" };
   if (route === "points") return { route, window, name: "nodejs.*" };
@@ -236,6 +310,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
   if (route === "flame") return { route, window, type: "cpu", unit: "nanoseconds" };
+  if (route === "chartEvents") return { route, window, names: ["deploy", "ci.*"], notes: false, tags: ["shop"], matchAny: true };
   return { route, window };
 }
 
@@ -269,6 +344,15 @@ describe("sinkRequest", () => {
     expect(sinkRequest({ route: "promql", query: "up", time: 1_764_000_000_000 }).url).toBe("http://127.0.0.1:4328/api/promql?query=up&time=1764000000000");
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(sinkRequest({ route: "traceShapeRatchet" }).url).toBe("http://127.0.0.1:4328/api/trace-shape/ratchet");
+    expect(sinkRequest({ route: "alerts" }).url).toBe("http://127.0.0.1:4328/api/alerts");
+    expect(sinkRequest({ route: "serviceGraph", window: { since: 5, until: 9, limit: 20, service: "shop" } }).url).toBe(
+      "http://127.0.0.1:4328/api/service-graph?since=5&until=9&limit=20&service=shop",
+    );
+    expect(sinkRequest({ route: "chartEvents" }).url).toBe("http://127.0.0.1:4328/api/chart-events");
+    expect(sinkRequest({ route: "chartEvents", names: ["deploy", "ci.*"], notes: false, tags: ["shop", "prod"], matchAny: true }).url).toBe(
+      "http://127.0.0.1:4328/api/chart-events?name=deploy%2Cci.*&notes=false&tags=shop%2Cprod&matchAny=true",
+    );
+    expect(sinkRequest({ route: "chartEvents", names: [], tags: [] }).url).toBe("http://127.0.0.1:4328/api/chart-events");
     expect(DEFAULT_SINK_URL).toBe("http://127.0.0.1:4328");
   });
 
@@ -327,6 +411,17 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "flame", type: "" })).toThrow(/type must have 1 to 100 characters/);
     expect(() => sinkRequest({ route: "flame", unit: "x".repeat(101) })).toThrow(/unit must have 1 to 100 characters/);
     expect(() => sinkRequest({ route: "flame", type: "x".repeat(100), unit: "bytes" })).not.toThrow();
+    expect(() => sinkRequest({ route: "serviceGraph", window: { since: 0, until: 86_400_001 } })).toThrow(/at most 24 hours/);
+    expect(() => sinkRequest({ route: "serviceGraph", window: { since: 0, until: 86_400_000 } })).not.toThrow();
+    expect(() => sinkRequest({ route: "serviceGraph", window: { limit: 0 } })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "chartEvents", names: ["a*b"] })).toThrow(/each name must be an event name/);
+    expect(() => sinkRequest({ route: "chartEvents", names: ["a,b"] })).toThrow(/no comma/);
+    expect(() => sinkRequest({ route: "chartEvents", names: [""] })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "chartEvents", names: Array.from({ length: 33 }, (_, i) => `e${i}`) })).toThrow(/at most 32 patterns/);
+    expect(() => sinkRequest({ route: "chartEvents", names: Array.from({ length: 32 }, (_, i) => `e${i}`) })).not.toThrow();
+    expect(() => sinkRequest({ route: "chartEvents", tags: ["a,b"] })).toThrow(/each tag must be a text with no comma/);
+    expect(() => sinkRequest({ route: "chartEvents", tags: [" "] })).toThrow(SinkInputError);
+    expect(() => sinkRequest({ route: "chartEvents", tags: Array.from({ length: 17 }, (_, i) => `t${i}`) })).toThrow(/at most 16 tags/);
     expect(() => sinkRequest({ route: "stats" }, "not a url")).toThrow(/is not a URL/);
     expect(() => sinkRequest({ route: "stats" }, "ftp://127.0.0.1:4328")).toThrow(/http: or https:/);
     expect(() => sinkRequest({ route: "stats" }, "http://127.0.0.1:4328/?x=1")).toThrow(/no query/);
@@ -367,6 +462,28 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("profiles", 200, JSON.stringify(BODIES.profiles))).toEqual({ profiles: [profileRow] });
     expect(readSinkAnswer("flame", 200, JSON.stringify(BODIES.flame))).toEqual(flameGraph);
     expect(readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(BODIES.traceShapeRatchet))).toEqual(shapeRecord);
+    expect(readSinkAnswer("serviceGraph", 200, JSON.stringify(BODIES.serviceGraph))).toEqual(serviceGraph);
+    expect(readSinkAnswer("chartEvents", 200, JSON.stringify(BODIES.chartEvents))).toEqual(chartEvents);
+    expect(readSinkAnswer("alerts", 200, JSON.stringify(BODIES.alerts))).toEqual(alerts);
+  });
+
+  it("reads the answers of the new routes of 12-21 with no rows, and refuses a bad shape", () => {
+    expect(readSinkAnswer("alerts", 200, JSON.stringify({ rules: [], silences: [], contactPoints: [], policy: null }))).toEqual({
+      rules: [],
+      silences: [],
+      contactPoints: [],
+      policy: null,
+    });
+    expect(readSinkAnswer("serviceGraph", 200, JSON.stringify({ ...serviceGraph, nodes: [], edges: [] })).edges).toEqual([]);
+    expect(readSinkAnswer("chartEvents", 200, JSON.stringify({ annotations: [], kinds: [], truncated: true })).truncated).toBe(true);
+    const deepPolicy = { contactPoint: "phone", routes: [{ routes: [{ routes: [{ contactPoint: "mail", repeatIntervalMs: 60_000 }] }] }] };
+    expect(readSinkAnswer("alerts", 200, JSON.stringify({ ...alerts, policy: deepPolicy })).policy).toEqual(deepPolicy);
+    const instance = alerts.rules[0]!.instances[0]!;
+    const withState = (state: string) => JSON.stringify({ ...alerts, rules: [{ ...alerts.rules[0], instances: [{ ...instance, state }] }] });
+    expect(() => readSinkAnswer("alerts", 200, withState("firing"))).toThrow(/unknown shape/);
+    expect(() => readSinkAnswer("alerts", 200, JSON.stringify({ ...alerts, policy: { routes: [{ matchers: [{ label: "a", op: "~", value: "b" }] }] } }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("serviceGraph", 200, JSON.stringify({ ...serviceGraph, edges: [{ client: "shop" }] }))).toThrow(/unknown shape/);
+    expect(() => readSinkAnswer("chartEvents", 200, JSON.stringify([deployMark]))).toThrow(/unknown shape/);
   });
 
   it("reads the record of the shape checks of an older sink and of a sink with no check, and refuses a bad verdict", () => {
@@ -528,6 +645,9 @@ describe("the procedures", () => {
     expect(await call(["sink", "profiles"], { service: "shop", limit: 5 })).toEqual({ profiles: [profileRow] });
     expect(await call(["sink", "flame"], { since: 0, until: 600_000, type: "cpu" })).toEqual(flameGraph);
     expect(await call(["sink", "traceShapeRatchet"], {})).toEqual(shapeRecord);
+    expect(await call(["sink", "alerts"], {})).toEqual(alerts);
+    expect(await call(["sink", "serviceGraph"], { since: 0, until: 600_000, limit: 20 })).toEqual(serviceGraph);
+    expect(await call(["sink", "chartEvents"], { names: ["deploy"], notes: false, tags: ["shop"], matchAny: true, service: "shop" })).toEqual(chartEvents);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -549,6 +669,9 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/profiles?limit=5&service=shop",
       "http://127.0.0.1:4328/api/flame?since=0&until=600000&type=cpu",
       "http://127.0.0.1:4328/api/trace-shape/ratchet",
+      "http://127.0.0.1:4328/api/alerts",
+      "http://127.0.0.1:4328/api/service-graph?since=0&until=600000&limit=20",
+      "http://127.0.0.1:4328/api/chart-events?service=shop&name=deploy&notes=false&tags=shop&matchAny=true",
     ]);
   });
 
@@ -566,6 +689,10 @@ describe("the procedures", () => {
     await expect(call(["sink", "promql"], { query: PROMQL, time: -1 })).rejects.toThrow();
     await expect(call(["sink", "flame"], { type: "" })).rejects.toThrow();
     await expect(call(["sink", "flame"], { unit: "x".repeat(101) })).rejects.toThrow();
+    await expect(call(["sink", "serviceGraph"], { since: 0, until: 86_400_001 })).rejects.toThrow(/at most 24 hours/);
+    await expect(call(["sink", "chartEvents"], { names: ["a,b"] })).rejects.toThrow();
+    await expect(call(["sink", "chartEvents"], { names: ["a*b"] })).rejects.toThrow();
+    await expect(call(["sink", "chartEvents"], { tags: Array.from({ length: 17 }, (_, i) => `t${i}`) })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
 
