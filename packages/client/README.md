@@ -171,6 +171,10 @@ The metrics use `@opentelemetry/api` only. With no registered meter provider, th
 - It also has `server.address` and `server.port` when the transport has a `serverAddress`.
 - A retried call gives one point for each try, as it gives one span for each try.
 - A call of a local procedure with `ctx` or `client.call()` uses no transport. Thus it gives no point of a client.
+- A `ProcedureServer` with such a `tracingInterceptor` gives one point of the server for each call, also when the handler does not start.
+- A refusal at the door is a point: no credentials, a limit, a drain or a path outside the expose rule. A stop by the signal is a point too.
+- A path with no procedure gives `rpc.method` the value `_OTHER`, so a caller cannot make a series for each text that it sends.
+- The repeat of a keyed call gets the first result without a handler, and it gives its own point.
 
 The depth of a call has these metrics too:
 
