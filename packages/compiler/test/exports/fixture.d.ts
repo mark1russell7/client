@@ -175,7 +175,7 @@ export interface Die {
  * A die from a seed: the factory of a constructed input. The faces are a list of entries in JSON. The
  * clock is not JSON, so the input stops before it.
  */
-export declare function die(seed: number, faces?: Map<number, number>, clock?: Date): Die;
+export declare function die(seed: number, faces?: Map<number, number>, clock?: RegExp): Die;
 /** The rolls of a die: a constructed input. */
 export declare function rolls(count: number, die: Die): number[];
 /** One roll, or 0 with no die: an optional constructed input. */
@@ -241,16 +241,24 @@ export declare function definite<T extends string | null>(value: NonNullable<T>)
 export declare function valueAt<O extends object>(record: O, key: keyof O & string): string;
 /** A branded text: a value of string & X is a string. */
 export declare function brandLength(id: string & { readonly brand: "id" }): number;
-/** A lock. Its factory takes a date, so no factory makes it from JSON. */
+/** A lock. Its factory takes a pattern, so no factory makes it from JSON. */
 export interface Lock {
   open(): boolean;
 }
-/** A lock from a date: a Date is not JSON, so this function is not a factory of a constructed input. */
-export declare function lock(at: Date): Lock;
+/** A lock from a pattern: a RegExp is not JSON, so this function is not a factory of a constructed input. */
+export declare function lock(at: RegExp): Lock;
 /** One opening of a lock: no factory makes the lock from JSON. */
 export declare function opens(lock: Lock): boolean;
 /** The sum of the values of an iterable: a list in JSON. */
 export declare function sumOf(values: Iterable<number>): number;
+/** A reel of numbers: an iterable class, so an iterable input takes its handle. */
+export declare class Reel {
+  [Symbol.iterator](): Iterator<number>;
+}
+/** A reel of the values: the output is a handle of an iterable class. */
+export declare function reelOf(values: readonly number[]): Reel;
+/** The items of an iterable in a list: an iterable of a type parameter takes the handle of each iterable class. */
+export declare function listOf<T>(items: Iterable<T>): T[];
 /** The natural numbers below a limit: an iterable output is not JSON, because an iterable can have no end. */
 export declare function naturals(limit: number): Iterable<number>;
 /** A source of values: a named type with an iterable. */
@@ -269,12 +277,24 @@ export declare function exactly(value: -7n | 7n): bigint;
 export declare function squares(limit: number): Int32Array;
 /** The halves of the values: a Float64Array in a record of the output. */
 export declare function halves(values: ArrayLike<number>): { readonly halves: Float64Array };
-/** The bytes of an ASCII text: a Uint8Array holds bytes, so it is not JSON in an output. */
+/** The bytes of an ASCII text: bytes are a list of integers from 0 to 255 in an output. */
 export declare function bytesOf(text: string): Uint8Array;
-/** The length of a text or of bytes: the procedure takes the member of the union that is JSON, the text. */
+/** The length of a text or of bytes: the procedure takes the two members, a text or a list of bytes. */
 export declare function lengthOf(value: string | Uint8Array): number;
-/** The time of a number of milliseconds or of a date: an optional union takes its JSON members. */
-export declare function timeOf(at?: number | Date): number;
+/** The kind of a value: the loader gives a Uint8Array for a list of bytes, and the text for a string. */
+export declare function textOrBytes(value: string | Uint8Array): string;
+/** The sum of the bytes of a record: the loader makes a Uint8Array at each depth. */
+export declare function byteSum(record: { readonly parts: readonly Uint8Array[] }): number;
+/** The time of a number of milliseconds or of a pattern: an optional union takes its JSON members. */
+export declare function timeOf(at?: number | RegExp): number;
+/** The milliseconds of a date: a Date is its text in JSON. */
+export declare function millisecondsOf(at: Date): number;
+/** The date of a count of milliseconds: a Date in the output is its text in UTC. */
+export declare function dateOf(milliseconds: number): Date;
+/** The latest of the dates, or null: a Date in a list, in a record and in a union. */
+export declare function latestOf(dates: readonly Date[], floor?: Date | null): { readonly latest: Date | null; readonly count: number };
+/** The time of a date or of milliseconds: a union of a Date and a number. */
+export declare function instantOf(at: Date | number): number;
 /** The sum of a packed list: the loader makes the Int32Array of an input from a list. */
 export declare function packedSum(values: Int32Array): number;
 /** The distinct words: a ReadonlySet is a list in JSON. */

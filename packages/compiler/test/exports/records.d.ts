@@ -44,12 +44,28 @@ export declare function atLeast<T>(tally: Tally<T>, limit: number): Tally<T> | u
 export declare function pair<T>(tally: Tally<T>): [Tally<T>, Tally<T>];
 /**
  * The weight of a value: the procedure does not take the member of the union that is not JSON.
- * @param value The tally, the number or the bytes.
+ * @param value The tally, the number or the pattern.
  */
-export declare function weightOf<T>(value: Tally<T> | number | Uint8Array): number;
+export declare function weightOf<T>(value: Tally<T> | number | RegExp): number;
 /** A ticker with a step. */
 export declare function ticker(step: number): Ticker;
 /** A value with points. */
 export declare function scored<T>(value: T, points: number): Scored<T>;
 /** The value with two times the points. */
 export declare function doubled<T>(scored: Scored<T>): Scored<T>;
+
+/** A ledger: a second record that is not JSON, which a function gives and a function takes. */
+export interface Ledger<T> {
+  readonly note: (value: T) => string;
+  readonly count: number;
+  /** A field with the name of the key of a handle: an inline ledger is not a handle. */
+  readonly handle: string;
+}
+/** A ledger with the function that writes the note of a value. */
+export declare function ledger<T>(note: (value: T) => string): Ledger<T>;
+/** The count of a ledger. */
+export declare function countOfLedger<T>(ledger: Ledger<T>): number;
+/** The total of a tally or the count of a ledger: two records in one union, so the loader cannot tell their inline forms apart. */
+export declare function sizeEither<T>(value: Tally<T> | Ledger<T>): number;
+/** The total of a tally, or the first value of a function: a member that is not a record also has a sub-program. */
+export declare function viaOrTally<T>(value: Tally<T> | { readonly via: (at: number) => number }): number;

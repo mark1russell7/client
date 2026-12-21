@@ -4,6 +4,7 @@
  * time). A JSON program in a page opens in the Composer, and a small one runs on the page.
  */
 
+import { followHash } from "@mark1russell7/site-pages/chrome";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { BASE_MARKER, DOC_SECTIONS, docBySlug, docs, neighbours, type DocMeta, type DocPage, type DocSegment } from "../data/docs";
 import { loadDoc } from "../data/docs-content";
@@ -278,16 +279,13 @@ function DocView({ slug, route }: { slug: string; route: Route }): ReactElement 
     if (description) document.head.querySelector('meta[name="description"]')?.setAttribute("content", description);
   }, [slug, page]);
   // A link with an anchor ("#the-ref-key") goes to its heading when the content is on the page,
-  // also after a navigation inside the same page (a new route object, the same content)
+  // also after a navigation inside the same page (a new route object, the same content), and
+  // after a second link to a heading of the same page (a change of the hash only)
   useEffect(() => {
-    if (!page) return;
-    let id = window.location.hash.slice(1);
-    try {
-      id = decodeURIComponent(id);
-    } catch {
-      // Keep the text
-    }
-    if (id) document.getElementById(id)?.scrollIntoView();
+    if (!page) return undefined;
+    return followHash((id) => {
+      if (id) document.getElementById(id)?.scrollIntoView();
+    });
   }, [page, route]);
 
   if (!doc || page === null) return <NotFound path={`docs/${slug}`} />;

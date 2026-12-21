@@ -236,7 +236,7 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 
 - The input is an object with one property for each parameter. The handler gives the properties to the function in the order of the parameters. A rest parameter is an array.
 - The schemas come from the types. A named interface or type alias goes into `$defs` one time, so a recursive type is a reference to itself. A named union also goes into `$defs`. Its definition has no `undefined` member, as an input of a union with no name. For an output with an `undefined` member, the schema is the definition or `null`.
-- A parameter of a union type with some members that are not JSON takes the members that are JSON. An example is the string of `string | Uint8Array`. The procedure then takes a part of the inputs of the function, so each input is correct. The description of the parameter names the other members. A definition and an output do not get this rule, because there the value can be a member that is not JSON. A union with no JSON member stays exempt.
+- A parameter of a union type with some members that are not JSON takes the members that are JSON. An example is the number of `number | Date`. The procedure then takes a part of the inputs of the function, so each input is correct. The description of the parameter names the other members. A definition and an output do not get this rule, because there the value can be a member that is not JSON. A union with no JSON member stays exempt.
 - A schema has at most 64 levels. A deeper type, for example a type that grows at each level, fails closed: its function gets an exemption.
 - The description comes from the first paragraph of the doc comment. The description of a parameter or a property comes from its own doc comment.
 - An output of `undefined` or `void` is `null`, as in JSON. For a function that gives a promise, the output is the value of the promise.
@@ -250,13 +250,14 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
 - The overlay is the data that the types cannot tell. It has the effects of the package and of single functions. It also names the functions with no procedure, each with its reason.
 - The field `constructors` of the overlay names the factory of a type, when more than one function gives the type.
+- The field `nonFinite` of the overlay gives each number of the manifest the codec `non-finite`.
 
 Each other function gets an exemption with its reason and the part of the signature that decided:
 
 | Reason | The cause | The plan |
 |---|---|---|
 | `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, only a promise, no value or a type that is not JSON. | No change. |
-| `input-not-json` | An input is not JSON and has no codec: a `Date`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | A form for bytes. |
+| `input-not-json` | An input is not JSON and has no codec: a `RegExp`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | A form for bytes. |
 | `output-not-json` | The output is not JSON, for example an `Iterable`, an object with methods or a class instance inside an object. A function that gives a function that the procedure cannot call also gets this reason. | The handle of an instance inside an object. |
 | `overload` | The function has more than one signature. | One procedure for each signature. |
 | `overlay` | The overlay exempts the function. | No change. |
@@ -302,20 +303,25 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 | `bigint` | `bigint` or a bigint literal | A decimal string, for example `"-42"`. It has no plus sign, no point and no leading zero. |
 | `map` | `Map` or `ReadonlyMap` | A list of entries. Each entry is a list of a key and a value. |
 | `set` | `Set` or `ReadonlySet` | A list of the values. |
-| `iterable` | `Iterable`, only in an input | A list of the values. |
-| `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, but not `Uint8Array` | A list of the numbers. The items of an integer type have the range of the type. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
+| `iterable` | `Iterable`, only in an input | A list of the values, or a handle of an iterable class of the package. |
+| `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, also bytes (`Uint8Array`) | A list of the numbers. The items of an integer type have the range of the type, so bytes are integers from 0 to 255. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
+| `non-finite` | `number`, only when the overlay sets `"nonFinite": true` | A finite number stays a number. `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"`, as in the JSON mapping of protobuf. |
+| `date` | `Date` | A text in the format `date-time` (ISO 8601 and RFC 3339), for example `"2026-12-21T10:00:00.000Z"`. An input has the offset `Z` or a numeric offset, and the loader makes a `Date` of the instant. An output is in UTC with milliseconds. A `Date` that is not valid or past the year 9999 has no text, so the check of the output fails. |
 
 ```json
 { "$proc": ["quantity", "convertExact"], "input": { "value": { "n": "3", "d": "2" }, "from": "h", "to": "s" } }
 ```
 
-- Before the call, the loader decodes the input with its schema. The function gets a `bigint`, a `Map` or a `Set`.
+- Before the call, the loader decodes the input with its schema. The function gets a `bigint`, a `Map`, a `Set` or a typed array.
 - In a union, the value goes to the first member whose schema accepts it.
 - The loader encodes the output from the value: a `bigint`, a `Map` and a `Set` get their JSON form at each depth.
 - A sub-program gets the JSON form of each argument. The function of the package gets the decoded result.
 - The codec of a constructed input is decoded before its factory makes the value.
+- JSON has no number that is not finite. `JSON.stringify()` gives `null` for each one, and the check of a number refuses each one. The loader encodes such a number as its string in each output. The schema of a number accepts the string only with the codec `non-finite`.
+- The codec `non-finite` is not the default. It makes the schema of each number a union, and the manifests of the wraps of this repository get 35% larger with it (from 1.46 MB to 1.97 MB). Set it for a package whose functions take or give such numbers.
 - An `Iterable` in an output is not JSON, because an iterable can have no end. Thus a sub-program cannot take an `Iterable`.
-- A typed array in an input is not JSON, because the loader does not make a typed array. An input of the type `ArrayLike<number>` takes a list. A `Uint8Array` holds bytes, and the form of bytes is not decided, so it is not JSON in an output either.
+- An input of the type `ArrayLike<number>` takes a list, and the loader does not change it.
+- Bytes are a list of integers, not base64 text. A list is approximately 3 times larger. But a base64 text is also a string, so in a union, for example `string | Uint8Array`, the procedure cannot know the member. A list is not a string: the procedure takes the two members.
 
 ### A constructed input
 
@@ -366,9 +372,22 @@ A record is an interface or a type alias of an object. A record that holds a fun
 - The kind of the handle is the module and the name of the record, for example `@mark1russell7/collections#SummaryTreeRecord`. Each instance of a generic record has this kind.
 - A record that no function takes stays an exemption, because no call can use its handle.
 - A parameter of a union takes a handle or a value of the other members. For example, `Tree | Iterable<number>` takes a handle or a list.
-- The loader gets the record from the scope only for a value with the form of a handle. The other values go to the function as they are.
+- An input of a record takes two forms: `anyOf` a handle or the inline object. The inline object is the record with a sub-program for each function field.
+- The handle is the first member. An output stays a handle only.
+- The generator gives no inline form in three cases. The input names more than one record, or another member of the input has a sub-program. Or the record is not JSON in an input. The input is then a handle only.
+- The loader gets the record from the scope only for a value with the one key `handle`. The other values go to the function as they are, and the sub-programs of an inline record become functions.
 - The functions of a record, for example the sub-programs of its input, stay in the record. The next calls of the record use them.
 - A record inside an object is not a handle, as a class instance inside an object.
+
+### An iterable input
+
+A list is an iterable, and so is an object of an iterable class. Thus a parameter of an `Iterable` type takes a list or a handle:
+
+- The schema is `anyOf`: first the handle of each iterable class of the package, then the list. An iterable class has the method `[Symbol.iterator]`.
+- When the type of the items holds a type parameter, the input takes each iterable class. Else the class must agree with the type of the items. For example, `Iterable<number>` takes an `ArrayList<number>`.
+- The loader gets the object from the scope only for a value with the form of a handle. A call with a list needs no scope.
+- A sub-program has no handle scope. So the procedure stays an operator on the list, and a sub-program that gives a handle fails.
+- For example, `collections.range` gives a handle of an `ArrayList`, and `collections.toArray` takes that handle.
 
 ## The wraps gate
 
@@ -377,6 +396,19 @@ The wraps gate fails when a public function of a package has no procedure and no
 ```json
 { "home": "@scope/stats", "namespace": ["stats"], "manifest": "src/manifest.ts" }
 ```
+
+One package can wrap many entries of its home. The list `entries` gives the namespace and the manifest file of each one more entry:
+
+```json
+{
+  "home": "@scope/stats",
+  "namespace": ["stats"],
+  "manifest": "src/manifest.ts",
+  "entries": [{ "entry": "./fits", "namespace": ["stats", "fits"], "manifest": "src/manifests/fits.ts" }]
+}
+```
+
+An entry can have its own `overlay`. Its `effects` and `fsRoot` have the values of the file as their defaults. In `wraps.unwrapped.json`, the key of an entry is the home and the entry, for example `@scope/stats/fits`.
 
 The home is the package itself, or a package in `node_modules`. The bin `procedures-wraps` writes the manifest and checks it:
 

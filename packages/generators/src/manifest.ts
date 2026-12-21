@@ -2225,8 +2225,21 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "value": {
-            "type": "string",
-            "description": "The procedure does not take the members of the type that are not JSON: Uint8Array."
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "x-procedures-codec": "typed-array",
+                "x-procedures-typed-array": "Uint8Array"
+              }
+            ]
           },
           "options": {
             "$ref": "#/$defs/Sha256Options"

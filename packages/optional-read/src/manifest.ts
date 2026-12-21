@@ -114,42 +114,6 @@ export const manifest: ExportsManifest = {
         "value"
       ]
     },
-    "Ok_T_3": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_4": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
-    "Ok_T_undefined": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
-      ]
-    },
     "Ok_boolean": {
       "type": "object",
       "properties": {
@@ -180,23 +144,6 @@ export const manifest: ExportsManifest = {
         "value"
       ]
     },
-    "Ok_readonly_K_in_keyof_S_Decoded_S_K": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": {}
-        }
-      },
-      "required": [
-        "tag",
-        "value"
-      ]
-    },
     "Ok_readonly_T": {
       "type": "object",
       "properties": {
@@ -211,33 +158,6 @@ export const manifest: ExportsManifest = {
       "required": [
         "tag",
         "value"
-      ]
-    },
-    "Ok_string": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "tag",
-        "value"
-      ]
-    },
-    "Ok_unknown": {
-      "type": "object",
-      "properties": {
-        "tag": {
-          "const": "ok"
-        },
-        "value": {}
-      },
-      "required": [
-        "tag"
       ]
     },
     "Result_Readonly_Record_string_unknown_DecodeError": {
@@ -270,36 +190,6 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
-    "Result_T_DecodeError_3": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_DecodeError"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_3"
-        }
-      ]
-    },
-    "Result_T_DecodeError_4": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_DecodeError"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_4"
-        }
-      ]
-    },
-    "Result_T_undefined_DecodeError": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_DecodeError"
-        },
-        {
-          "$ref": "#/$defs/Ok_T_undefined"
-        }
-      ]
-    },
     "Result_boolean_DecodeError": {
       "anyOf": [
         {
@@ -320,16 +210,6 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
-    "Result_readonly_K_in_keyof_S_Decoded_S_K_DecodeError": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_DecodeError"
-        },
-        {
-          "$ref": "#/$defs/Ok_readonly_K_in_keyof_S_Decoded_S_K"
-        }
-      ]
-    },
     "Result_readonly_T_DecodeError": {
       "anyOf": [
         {
@@ -337,26 +217,6 @@ export const manifest: ExportsManifest = {
         },
         {
           "$ref": "#/$defs/Ok_readonly_T"
-        }
-      ]
-    },
-    "Result_string_DecodeError": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_DecodeError"
-        },
-        {
-          "$ref": "#/$defs/Ok_string"
-        }
-      ]
-    },
-    "Result_unknown_DecodeError": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Err_DecodeError"
-        },
-        {
-          "$ref": "#/$defs/Ok_unknown"
         }
       ]
     },
@@ -638,7 +498,7 @@ export const manifest: ExportsManifest = {
                   {}
                 ],
                 "output": {
-                  "$ref": "#/$defs/Result_unknown_DecodeError"
+                  "$ref": "#/$defs/Result_T_DecodeError"
                 }
               }
             }
@@ -655,7 +515,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_readonly_K_in_keyof_S_Decoded_S_K_DecodeError"
+        "$ref": "#/$defs/Result_Readonly_Record_string_unknown_DecodeError"
       },
       "generics": [
         "S"
@@ -814,7 +674,7 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "$ref": "#/$defs/Result_T_DecodeError_3"
+                "$ref": "#/$defs/Result_T_DecodeError"
               }
             }
           },
@@ -827,7 +687,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_undefined_DecodeError"
+        "$ref": "#/$defs/Result_T_DecodeError"
       },
       "generics": [
         "T"
@@ -888,7 +748,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_string_DecodeError"
+        "$ref": "#/$defs/Result_T_DecodeError_2"
       },
       "effects": {
         "reads": [],
@@ -985,7 +845,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_DecodeError_4"
+        "$ref": "#/$defs/Result_T_DecodeError"
       },
       "generics": [
         "T"

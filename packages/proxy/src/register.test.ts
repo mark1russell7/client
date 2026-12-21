@@ -3,7 +3,11 @@ import { PROCEDURE_REGISTRY, ProcedureRegistry } from "@procedures/client";
 import * as root from "./index.js";
 
 const PATHS = [
+  ["proxy", "answerBytes"],
+  ["proxy", "encodeWebSocketFrame"],
   ["proxy", "readHttpHead"],
+  ["proxy", "readWebSocketFrame"],
+  ["proxy", "splitBytes"],
   ["proxy", "webSocketFrameLength"],
 ];
 

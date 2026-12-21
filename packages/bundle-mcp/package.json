@@ -45,6 +45,16 @@
     "./register.js": {
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./pnpm": {
+      "types": "./dist/pnpm/index.d.ts",
+      "import": "./dist/pnpm/index.js",
+      "default": "./dist/pnpm/index.js"
+    },
+    "./pnpm/module": {
+      "types": "./dist/pnpm/module.d.ts",
+      "import": "./dist/pnpm/module.js",
+      "default": "./dist/pnpm/module.js"
     }
   },
   "files": [

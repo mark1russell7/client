@@ -16,6 +16,7 @@ import {
   typesFileOf,
   unwrappedProblems,
   UNWRAPPED_FILE,
+  wrapEntriesOf,
   WRAPS_GENERATE_COMMAND,
   type Coverage,
   type HomeExempt,
@@ -47,7 +48,7 @@ export interface WrapWrite {
   readonly problems: readonly string[];
   /** The stale list entries that the write removed. */
   readonly removed: readonly string[];
-  /** The counts of the functions with a procedure and of all the functions. */
+  /** The counts of the functions with a procedure and of all the functions, over each entry of the wrap. */
   readonly coverage: Coverage;
 }
 
@@ -87,9 +88,15 @@ export function homeDirOf(pkg: WrapPackage): string {
   return wrapsItself(pkg) ? pkg.dir : joinPath(pkg.dir, ["node_modules", ...pkg.wrap.home.split("/")].join("/"));
 }
 
+/** The wraps of a package, one for each entry of its `wrap.json`. They come from `wrapEntriesOf()`. */
+function entryPackagesOf(pkg: WrapPackage): WrapPackage[] {
+  return wrapEntriesOf(pkg.wrap).map((wrap) => ({ ...pkg, wrap }));
+}
+
 /**
  * This function gives the current manifest of a wrap, from the types of its home. The manifest of a
- * package that wraps itself has no version, so a new version of the package changes no manifest.
+ * package that wraps itself has no version, so a new version of the package changes no manifest. It
+ * reads only the first entry of the wrap. For the others, give it each wrap of `wrapEntriesOf()`.
  *
  * @throws Error when the home has no file of types for the entry
  */
@@ -123,7 +130,7 @@ function homeOf(pkg: WrapPackage, manifest: ExportsManifest, label: string): Hom
 /**
  * The problems of the wrap in a folder:
  *
- * - Its manifest file is not the current manifest from the generator.
+ * - The manifest file of an entry is not the current manifest from the generator.
  * - A function with no procedure has no entry in its list, or an entry has no item or no reason.
  * - An entry is stale, or names another home.
  *
@@ -133,34 +140,45 @@ export function checkWrap(dir: string, options: WrapFilesOptions = {}): string[]
   const pkg = readWrapPackage(dir);
   const label = options.label ?? dir;
   const command = options.command ?? WRAPS_GENERATE_COMMAND;
-  const manifest = wrapManifest(pkg);
   const problems: string[] = [];
-  const current = ts.sys.readFile(joinPath(dir, pkg.wrap.manifest))?.replace(/\r\n/g, "\n");
-  if (current !== manifestSource(manifest, command)) {
-    problems.push(`${label}: ${pkg.wrap.manifest} is not the manifest of ${coverageKey(pkg.wrap)} now. Start ${command}`);
+  const homes: HomeExempt[] = [];
+  for (const each of entryPackagesOf(pkg)) {
+    const manifest = wrapManifest(each);
+    const current = ts.sys.readFile(joinPath(dir, each.wrap.manifest))?.replace(/\r\n/g, "\n");
+    if (current !== manifestSource(manifest, command)) {
+      problems.push(`${label}: ${each.wrap.manifest} is not the manifest of ${coverageKey(each.wrap)} now. Start ${command}`);
+    }
+    homes.push(homeOf(each, manifest, label));
   }
   const { file, list } = listOf(pkg, options);
-  problems.push(...unwrappedProblems(list, [homeOf(pkg, manifest, label)], true, { file: baseName(file), command }));
+  problems.push(...unwrappedProblems(list, homes, true, { file: baseName(file), command }));
   return problems;
 }
 
 /**
- * This function writes the manifest file of the wrap in a folder, and it removes the stale entries of
- * its list. It adds no list entry: the problems name each function with no procedure and no entry.
+ * This function writes the manifest file of each entry of the wrap in a folder, and it removes the stale
+ * entries of its list. It adds no list entry: the problems name each function with no procedure and no entry.
  */
 export function writeWrap(dir: string, options: WrapFilesOptions = {}): WrapWrite {
   const pkg = readWrapPackage(dir);
   const label = options.label ?? dir;
   const command = options.command ?? WRAPS_GENERATE_COMMAND;
-  const manifest = wrapManifest(pkg);
-  ts.sys.writeFile(joinPath(dir, pkg.wrap.manifest), manifestSource(manifest, command));
+  const homes: HomeExempt[] = [];
+  const coverage = { procedures: 0, functions: 0 };
+  for (const each of entryPackagesOf(pkg)) {
+    const manifest = wrapManifest(each);
+    ts.sys.writeFile(joinPath(dir, each.wrap.manifest), manifestSource(manifest, command));
+    homes.push(homeOf(each, manifest, label));
+    const now = coverageOf(manifest);
+    coverage.procedures += now.procedures;
+    coverage.functions += now.functions;
+  }
   const { file, list } = listOf(pkg, options);
-  const home = homeOf(pkg, manifest, label);
-  const pruned = prunedUnwrapped(list, [home], true);
+  const pruned = prunedUnwrapped(list, homes, true);
   if (pruned.removed.length > 0) ts.sys.writeFile(file, `${JSON.stringify(pruned.list, null, 2)}\n`);
   return {
-    problems: unwrappedProblems(pruned.list, [home], true, { file: baseName(file), command }),
+    problems: unwrappedProblems(pruned.list, homes, true, { file: baseName(file), command }),
     removed: pruned.removed,
-    coverage: coverageOf(manifest),
+    coverage,
   };
 }

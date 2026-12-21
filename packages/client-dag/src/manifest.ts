@@ -37,33 +37,6 @@ export const manifest: ExportsManifest = {
         "dependencies"
       ]
     },
-    "DAGNode_unknown": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for this node"
-        },
-        "dependencies": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Names/IDs of nodes this node depends on"
-        },
-        "level": {
-          "type": "number",
-          "description": "Topological level (0 = leaves, computed by Kahn's algorithm)"
-        },
-        "data": {
-          "description": "Optional user data associated with this node"
-        }
-      },
-      "required": [
-        "id",
-        "dependencies"
-      ]
-    },
     "DependencyDAG_TNode": {
       "type": "object",
       "properties": {
@@ -76,7 +49,7 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               },
               {
-                "$ref": "#/$defs/DAGNode_unknown"
+                "$ref": "#/$defs/DAGNode_TData"
               }
             ],
             "minItems": 2,
@@ -90,113 +63,7 @@ export const manifest: ExportsManifest = {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/DAGNode_unknown"
-            }
-          },
-          "description": "Nodes grouped by level for parallel execution"
-        },
-        "roots": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Root nodes (no dependents in the DAG)"
-        },
-        "leaves": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Leaf nodes (no dependencies in the DAG)"
-        }
-      },
-      "required": [
-        "nodes",
-        "levels",
-        "roots",
-        "leaves"
-      ]
-    },
-    "DependencyDAG_TNode_4": {
-      "type": "object",
-      "properties": {
-        "nodes": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "type": "string"
-              },
-              {
-                "$ref": "#/$defs/DAGNode_unknown"
-              }
-            ],
-            "minItems": 2,
-            "maxItems": 2
-          },
-          "x-procedures-codec": "map",
-          "description": "All nodes in the DAG"
-        },
-        "levels": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/DAGNode_unknown"
-            }
-          },
-          "description": "Nodes grouped by level for parallel execution"
-        },
-        "roots": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Root nodes (no dependents in the DAG)"
-        },
-        "leaves": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Leaf nodes (no dependencies in the DAG)"
-        }
-      },
-      "required": [
-        "nodes",
-        "levels",
-        "roots",
-        "leaves"
-      ]
-    },
-    "DependencyDAG_TNode_5": {
-      "type": "object",
-      "properties": {
-        "nodes": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "type": "string"
-              },
-              {
-                "$ref": "#/$defs/DAGNode_unknown"
-              }
-            ],
-            "minItems": 2,
-            "maxItems": 2
-          },
-          "x-procedures-codec": "map",
-          "description": "All nodes in the DAG"
-        },
-        "levels": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/DAGNode_unknown"
+              "$ref": "#/$defs/DAGNode_TData"
             }
           },
           "description": "Nodes grouped by level for parallel execution"
@@ -247,7 +114,7 @@ export const manifest: ExportsManifest = {
                   "type": "string"
                 },
                 {
-                  "$ref": "#/$defs/DAGNode_unknown"
+                  "$ref": "#/$defs/DAGNode_TData"
                 }
               ],
               "minItems": 2,
@@ -288,7 +155,7 @@ export const manifest: ExportsManifest = {
           "nodes": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/DAGNode_unknown"
+              "$ref": "#/$defs/DAGNode_TData"
             }
           }
         },
@@ -306,7 +173,7 @@ export const manifest: ExportsManifest = {
               "type": "string"
             },
             {
-              "$ref": "#/$defs/DAGNode_unknown"
+              "$ref": "#/$defs/DAGNode_TData"
             }
           ],
           "minItems": 2,
@@ -387,7 +254,7 @@ export const manifest: ExportsManifest = {
                   "type": "string"
                 },
                 {
-                  "$ref": "#/$defs/DAGNode_unknown"
+                  "$ref": "#/$defs/DAGNode_TData"
                 }
               ],
               "minItems": 2,
@@ -414,7 +281,7 @@ export const manifest: ExportsManifest = {
               "type": "string"
             },
             {
-              "$ref": "#/$defs/DAGNode_unknown"
+              "$ref": "#/$defs/DAGNode_TData"
             }
           ],
           "minItems": 2,
@@ -453,7 +320,7 @@ export const manifest: ExportsManifest = {
                   "type": "string"
                 },
                 {
-                  "$ref": "#/$defs/DAGNode_unknown"
+                  "$ref": "#/$defs/DAGNode_TData"
                 }
               ],
               "minItems": 2,
@@ -509,7 +376,7 @@ export const manifest: ExportsManifest = {
                   "type": "string"
                 },
                 {
-                  "$ref": "#/$defs/DAGNode_unknown"
+                  "$ref": "#/$defs/DAGNode_TData"
                 }
               ],
               "minItems": 2,
@@ -556,7 +423,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "dag": {
-            "$ref": "#/$defs/DependencyDAG_TNode_4"
+            "$ref": "#/$defs/DependencyDAG_TNode"
           }
         },
         "required": [
@@ -567,7 +434,7 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/DAGNode_unknown"
+          "$ref": "#/$defs/DAGNode_TData"
         }
       },
       "generics": [
@@ -592,7 +459,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "dag": {
-            "$ref": "#/$defs/DependencyDAG_TNode_5"
+            "$ref": "#/$defs/DependencyDAG_TNode"
           }
         },
         "required": [

@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/text?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/text)
 
-Text helpers as procedures. `text.load` reads the text files of a folder. `text.search` ranks their passages for a question with BM25 and gives the best passages as a numbered context for a prompt. The other procedures are the functions of the root entry of [`@mark1russell7/text`](https://www.npmjs.com/package/@mark1russell7/text). They are the escapes, the word forms, the word search and the text of a thrown value.
+Text helpers as procedures. `text.load` reads the text files of a folder. `text.search` ranks their passages for a question with BM25 and gives the best passages as a numbered context for a prompt. The other procedures are the functions of [`@mark1russell7/text`](https://www.npmjs.com/package/@mark1russell7/text), from its root entry and from its other entries, for example `/bm25`, `/redact` and `/passage`.
 
 ## Install
 
@@ -26,7 +26,9 @@ A host registers the procedures with `createRegistry(textModule)`, or with `impo
 
 ## The procedures of the home
 
-The generator of `@procedures/compiler` reads the types of the root entry of `@mark1russell7/text` and writes `src/manifest.ts`. No procedure of this part is written by hand, so it cannot drift from its function. Each procedure has no effects.
+The generator of `@procedures/compiler` reads the types of each entry of `@mark1russell7/text` and writes one manifest for each entry. No procedure of this part is written by hand, so it cannot drift from its function. Each procedure has no effects.
+
+The functions of the root entry have the path `text.<function>`:
 
 - The escapes: `text.escapeHtml`, `text.escapeAttribute`, `text.escapeRegExp`, `text.escapeMarkdown`, `text.escapeWorkflowData` and `text.escapeWorkflowProperty`.
 - The word forms: `text.countOf` gives a count with its noun, for example `3 files`.
@@ -34,9 +36,43 @@ The generator of `@procedures/compiler` reads the types of the root entry of `@m
 - The thrown value: `text.errorMessage` gives the text of a thrown value. It does not throw an error.
 - The input is an object with one property for each parameter of the function, by its name.
 
-`textManifest` gives the names, the schemas and the effects of each generated procedure.
+The functions of each other entry have the path `text.<entry>.<function>`. The file `wrap.json` lists the entries.
 
-After an update of `@mark1russell7/text`, start `node scripts/wraps.ts generate --package text` from the root of the repository. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls.
+| Entry | Procedures |
+| --- | --- |
+| `/bm25` | `text.bm25.bm25Index`, `text.bm25.bm25Rank` |
+| `/chain` | `text.chain.errorChain` |
+| `/class-names` | `text.classNames.classNames` |
+| `/english` | `text.english.agoOf`, `text.english.durationOf`, `text.english.listOf` |
+| `/english-search` | `text.englishSearch.sStem` |
+| `/html` | `text.html.scanHtml` |
+| `/length` | `text.length.pad`, `text.length.textLength`, `text.length.truncate` |
+| `/links` | `text.links.textLinks` |
+| `/order` | `text.order.compareCodePoints`, `text.order.compareCodeUnits` |
+| `/parts` | `text.parts.partsAt`, `text.parts.partsOf` |
+| `/passage` | `text.passage.findPassage`, `text.passage.passageKey`, `text.passage.splitPassages` |
+| `/plain-text` | `text.plainText.plainText` |
+| `/redact` | `text.redact.isSecretName`, `text.redact.redactSecrets` |
+| `/references` | `text.references.decodeReferences` |
+| `/search` | `text.search.cosineSimilarity`, `text.search.inverseDocumentFrequency`, `text.search.matchKey`, `text.search.rankDocuments`, `text.search.rankerOf`, `text.search.searchWords`, `text.search.termVector` |
+| `/shell` | `text.shell.escapeShell` |
+| `/space` | `text.space.foldSpace` |
+| `/typo` | `text.typo.editDistance`, `text.typo.typoEdits`, `text.typo.typoSearch` |
+
+- A `Map` is a list of entries in JSON, and a `Set` is a list of values. An example is the IDF of `text.search.termVector`.
+- The path `text.search` is a procedure, and it is also the namespace of the entry `/search`.
+- An index of `text.bm25.bm25Index` drops the word `__proto__`, because the check of a value drops that key. To find that word, use `text.search`, which makes its index in process.
+
+These functions have no procedure of their own:
+
+- `countOf` of `/english`, and `searchKey` and `wordSearch` of `/search`. The procedures of the root entry cover them.
+- `findSecretShapes`, `findSecretShapesInValue` and `redactSecretShapes` of `/redact`. Their shapes hold a `RegExp`, and JSON has no form for it.
+- `textLines` of `/lines` and `createPrinter` of `/print`. The first gives a generator, and the second gives an object with methods.
+- The functions of `/vector`. That entry moves to a home of its own, and the wrap of that home covers them.
+
+`textManifest` gives the names, the schemas and the effects of the procedures of the root entry. `textEntryManifests` gives the manifest of each other entry, with the reason for each function that has no procedure.
+
+After an update of `@mark1russell7/text`, start `node scripts/wraps.ts generate --package text` from the root of the repository. CI starts `node scripts/wraps.ts check`. The check fails when a manifest is not current, or when the count of the functions with a procedure falls.
 
 ## Example
 

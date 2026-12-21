@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createRegistry, effectsOf, invokePath, outputValue, registerModules, surfaceRule } from "@procedures/client";
+import { createRegistry, effectsOf, invokePath, jsonSchemaOf, outputValue, registerModules, surfaceRule, type AnyProcedure } from "@procedures/client";
+import { proceduresWithoutText } from "@procedures/compiler";
 import { isHostNotAllowed } from "@procedures/http";
 import geoModule, { geoManifest } from "@procedures/geo/module";
 import icsModule from "@procedures/ics/module";
@@ -12,17 +13,45 @@ import { bundleAssistantModule, mcpExclude, mcpHostModules, mcpNamespaces } from
 
 const TOOLS = [
   "exif.read",
+  "geo.areaSquareMeters",
+  "geo.beamRatio",
+  "geo.commonAreaSquareMeters",
+  "geo.compassPoint",
   "geo.distance",
   "geo.distanceKm",
   "geo.earthquakes",
   "geo.geocode",
+  "geo.geodesicDirect",
+  "geo.geodesicInverse",
   "geo.geohash",
+  "geo.gridRegion",
+  "geo.groupsWithinKm",
+  "geo.horizonAngle",
+  "geo.horizonAt",
+  "geo.horizonShade",
+  "geo.joinLines",
+  "geo.latLon",
+  "geo.lengthNearLines",
+  "geo.lineOfSight",
+  "geo.nearestOnLine",
+  "geo.overlapAreaSquareMeters",
   "geo.places",
+  "geo.planeFit",
+  "geo.pointAlongLine",
   "geo.route",
+  "geo.routeSteps",
+  "geo.simplifyLines",
+  "geo.simplifyRegions",
+  "geo.slopeAspect",
   "geo.soilAtPoint",
   "geo.solarAtPoint",
+  "geo.sunDay",
+  "geo.sunPath",
+  "geo.sunPosition",
   "geo.table",
   "geo.trip",
+  "geo.usStatesNear",
+  "geo.viewshed",
   "geo.weatherAlerts",
   "ics.occurrences",
   "ics.parse",
@@ -30,6 +59,24 @@ const TOOLS = [
   "mail.parse",
   "weather.forecast",
 ];
+
+/**
+ * The generated procedures that are tools with a field that has no description. They were tools
+ * before the gate. Each key leaves this list when the home gives the text of its fields.
+ */
+const TOOLS_WITHOUT_TEXT: ReadonlySet<string> = new Set(["geo.distanceKm"]);
+
+/** The fields of the input, and of an object output, of a registered procedure with no description, as the MCP server lists them. */
+function fieldsWithoutDescription(procedure: AnyProcedure): string[] {
+  const missing = (schema: Record<string, unknown> | undefined, side: string): string[] => {
+    if (schema === undefined || schema["type"] !== "object") return [];
+    const properties = (schema["properties"] ?? {}) as Record<string, { description?: string }>;
+    return Object.entries(properties)
+      .filter(([, property]) => !property.description)
+      .map(([name]) => `${side}.${name}`);
+  };
+  return [...missing(jsonSchemaOf(procedure.input), "input"), ...missing(jsonSchemaOf(procedure.output, { io: "output" }), "output")];
+}
 
 describe("bundle-assistant", () => {
   const registry = createRegistry(bundleAssistantModule);
@@ -52,13 +99,27 @@ describe("bundle-assistant", () => {
     for (const key of ["notify.send", "restic.run", "tailscale.run"]) expect(registry.get(key.split("."))).toBeUndefined();
   });
 
-  it("has the generated procedures of geo, and only geo.distanceKm of them is a tool", () => {
+  it("has the generated procedures of geo, and each one with text for each field is a tool", () => {
     const generated = geoManifest.procedures.map((procedure) => procedure.path.join("."));
+    const withoutText = new Set(proceduresWithoutText(geoManifest));
     expect(generated.length).toBeGreaterThan(1);
     for (const key of generated) {
       expect(registry.get(key.split("."))?.handler, key).toBeDefined();
-      expect(tools.includes(key), key).toBe(key === "geo.distanceKm");
+      expect(tools.includes(key), key).toBe(!withoutText.has(key) || TOOLS_WITHOUT_TEXT.has(key));
     }
+  });
+
+  // The gate: a generated procedure is a tool only when the model can read the text of each field.
+  // It reads the schemas of the registered procedures, so it does not trust the rule of the bundle.
+  it("refuses a generated procedure in the tools when a field of its input or of its object output has no description", () => {
+    const generated = new Set(geoManifest.procedures.map((procedure) => procedure.path.join(".")));
+    const undescribed: string[] = [];
+    for (const key of tools.filter((tool) => generated.has(tool) && !TOOLS_WITHOUT_TEXT.has(tool))) {
+      undescribed.push(...fieldsWithoutDescription(registry.get(key.split("."))!).map((field) => `${key} ${field}`));
+    }
+    expect(undescribed).toEqual([]);
+    // The rule of the bundle and the schemas agree: each key of TOOLS_WITHOUT_TEXT has a field with no text
+    for (const key of TOOLS_WITHOUT_TEXT) expect(fieldsWithoutDescription(registry.get(key.split("."))!), key).not.toEqual([]);
   });
 
   // Audit pass 2 (O55): before, these procedures fetched each URL of their caller with the global fetch

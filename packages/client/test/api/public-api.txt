@@ -2139,6 +2139,17 @@ compose: dist/middleware/compose.d.ts#compose
 wrapWithAsyncMiddlewares: dist/middleware/compose.d.ts#wrapWithAsyncMiddlewares
 wrapWithSyncMiddlewares: dist/middleware/compose.d.ts#wrapWithSyncMiddlewares
 
+## ./observed (dist/observed/index.d.ts): names
+
+CallReport: dist/observed/index.d.ts#CallReport
+OBSERVED_ATTRIBUTES: dist/observed/index.d.ts#OBSERVED_ATTRIBUTES
+OBSERVED_DURATION_BUCKETS: dist/observed/index.d.ts#OBSERVED_DURATION_BUCKETS
+OTHER_ERROR_TYPE: dist/observed/index.d.ts#OTHER_ERROR_TYPE
+ProcedureTelemetry: dist/observed/index.d.ts#ProcedureTelemetry
+ProcedureTelemetryOptions: dist/observed/index.d.ts#ProcedureTelemetryOptions
+createProcedureTelemetry: dist/observed/index.d.ts#createProcedureTelemetry
+errorTypeOf: dist/observed/index.d.ts#errorTypeOf
+
 ## ./server (dist/server/index.d.ts): names
 
 type Admission: dist/server/types.d.ts#Admission
@@ -4316,6 +4327,54 @@ export type MiddlewaresContext<TMiddlewares extends readonly Middleware<any, any
 
 ### dist/middleware/types.d.ts#SyncMiddleware
 export type SyncMiddleware<TContextOut, TContextIn, TReturn> = Middleware<TContextOut, TContextIn, TReturn, false>;
+
+### dist/observed/index.d.ts#CallReport
+export interface CallReport<Outcome extends string = string> {
+    readonly outcome: Outcome;
+    readonly spanAttributes?: Attributes | undefined;
+}
+
+### dist/observed/index.d.ts#OBSERVED_ATTRIBUTES
+export declare const OBSERVED_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+};
+
+### dist/observed/index.d.ts#OBSERVED_DURATION_BUCKETS
+export declare const OBSERVED_DURATION_BUCKETS: readonly number[];
+
+### dist/observed/index.d.ts#OTHER_ERROR_TYPE
+export declare const OTHER_ERROR_TYPE = "_OTHER";
+
+### dist/observed/index.d.ts#ProcedureTelemetry
+export interface ProcedureTelemetry<Outcome extends string = string> {
+    readonly observed: <T>(method: string, run: (note: (attributes: Attributes) => void) => T | Promise<T>, report?: (value: T) => CallReport<Outcome>) => Promise<T>;
+    readonly errorTypeOf: (error: unknown) => string;
+    readonly failureRecord: (body: string, attributes: Attributes) => void;
+    readonly recordDuration: (name: string, started: number, attributes: Attributes) => void;
+    readonly startedAt: () => number;
+}
+
+### dist/observed/index.d.ts#ProcedureTelemetryOptions
+export interface ProcedureTelemetryOptions {
+    readonly scope: string;
+    readonly durationMetric: string;
+    readonly durationDescription: string;
+    readonly histograms?: Readonly<Record<string, string>>;
+    readonly buckets?: readonly number[];
+    readonly failureEvent: string;
+    readonly failureBody: (method: string, errorType: string) => string;
+    readonly outcomeAttribute?: string;
+    readonly attributes?: Attributes;
+    readonly errorType?: (error: unknown) => string;
+    readonly failureAttributes?: (point: Attributes) => Attributes;
+}
+
+### dist/observed/index.d.ts#createProcedureTelemetry
+export declare function createProcedureTelemetry<Outcome extends string = string>(options: ProcedureTelemetryOptions): ProcedureTelemetry<Outcome>;
+
+### dist/observed/index.d.ts#errorTypeOf
+export declare function errorTypeOf(error: unknown): string;
 
 ### dist/procedures/caller.d.ts#Caller
 export interface Caller {

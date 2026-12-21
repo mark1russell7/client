@@ -148,5 +148,47 @@ canReadDoc(model, undefined, folder, doc); // => false
 - The policy has no superuser. An agent with no user gets only the rights that a list gives it.
 - A scope with no list gives no right. An unknown person reads nothing.
 - In this rights model, `write` does not give `read`, and `share` gives no other right.
+
+### Record scopes
+
+A record grant shares one record (a table, a workflow, a unit or a file) with another workspace. A record has the scope `record:<home>:<kind>:<id>`. Its parent is the scope of its home.
+
+- `RECORD_POLICY` is the workspace policy with the parent rule of a record scope. `recordAccess` is the engine of this policy.
+- `recordLists(model)` gives the list of each workspace and one list for each record with an active grant. A record with no grant takes the list of its home.
+- A grant is active when each owner of the home approved it (`recordGrantState`). Until then it waits and gives no right.
+- A member of the grantee gets the rights of the role, cut to the access of the grant. A grant opens no other record of the home.
 - A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
 - A caller that gets a problem from `modelProblems` uses no part of the model.
+
+## Changes of members and grants
+
+A change of a member or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.
+
+| Change | Right of the actor |
+| --- | --- |
+| `member.set`, `member.remove` | `admin` on the workspace |
+| `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
+
+- A person cannot raise their own role.
+- Each change needs a passkey step-up of the actor, 5 minutes old or less. The actor must be an owner of the workspace. The host verifies the passkey and gives a `StepUp` record.
+- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
+- `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
+
+`createPeopleModule` gives the module of the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call. `peopleProcedures` gives the same procedures as a list.
+
+```ts
+import { createPeopleModule } from "@procedures/access";
+import { createRegistry } from "@procedures/client";
+
+const registry = createRegistry(
+  createPeopleModule({
+    store, // read() gives { model, version }. commit() writes the model and appends the event in one step.
+    callerOf: (context) => ({ person: personOfCall(context), stepUp: stepUpOfCall(context) }),
+  }),
+);
+```
+
+- `list`, `explain` and `check` read the model. `explain` refuses a workspace that the caller does not read. `check` decides a change with no write, so a page can ask for the passkey first.
+- `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
+- Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span.
+- Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN, and a failure is an error record of severity ERROR, through `diagnostics` of `@mark1russell7/otel-ts/log`.

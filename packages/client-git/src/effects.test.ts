@@ -31,6 +31,7 @@ const DECLARED: Record<string, Effects> = {
   "git.status": READS,
   "git.log": READS,
   "git.diff": READS,
+  "git.nameStatus": READS,
   "git.remote": READS,
   "git.hasChanges": READS,
   "git.hasStagedChanges": READS,

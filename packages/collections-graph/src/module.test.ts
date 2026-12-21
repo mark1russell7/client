@@ -21,12 +21,19 @@ const call = async <T>(name: string, input: unknown): Promise<T> =>
 
 /**
  * The value of a function of the home in the JSON form of a call over HTTP. A map is a list of
- * entries, a set is a list, and a typed array is a list of numbers.
+ * entries, a set is a list, and a typed array is a list of numbers. A number that is not finite is
+ * the string of its name, for example `"Infinity"`.
  */
 const asJson = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value ?? null, (_key, item: unknown) =>
-      item instanceof Map || item instanceof Set ? [...item] : ArrayBuffer.isView(item) ? Array.from(item as Int32Array) : item,
+      item instanceof Map || item instanceof Set
+        ? [...item]
+        : ArrayBuffer.isView(item)
+          ? Array.from(item as Int32Array)
+          : typeof item === "number" && !Number.isFinite(item)
+            ? String(item)
+            : item,
     ),
   ) as unknown;
 
@@ -134,21 +141,26 @@ describe("@procedures/collections-graph", () => {
     );
   });
 
-  it("exempts only stopOrder, because its output holds Infinity, which JSON cannot hold", () => {
-    expect(collectionsGraphManifest.exempt.map(({ name, reason }) => [name, reason])).toEqual([["stopOrder", "overlay"]]);
-    // With no time windows, the slack of each visit is Infinity
+  it("gives the order of the stops, with the string Infinity for the slack of a visit with no window", async () => {
+    expect(collectionsGraphManifest.exempt).toEqual([]);
     const cost = [
       [0, 4, 2, 7],
       [4, 0, 3, 1],
       [2, 3, 0, 5],
       [7, 1, 5, 0],
     ];
-    expect(JSON.stringify(home.stopOrder({ cost }), (_key, value: unknown) => (value === Infinity ? "Infinity" : value))).toContain('"slack":"Infinity"');
+    const order = await call<{ visits: Array<{ slack: unknown }> }>("stopOrder", { input: { cost } });
+    expect(order).toEqual(asJson(home.stopOrder({ cost })));
+    // With no time windows, the slack of each visit is Infinity
+    expect(order.visits.map((visit) => visit.slack)).toContain("Infinity");
+    // A window can close at Infinity: the string is the number again in the input
+    const windows = [null, { open: 0, close: "Infinity" }, { open: 0, close: 6 }, null];
+    expect(await call("stopOrder", { input: { cost, windows } })).toEqual(asJson(home.stopOrder({ cost, windows: [null, { open: 0, close: Infinity }, { open: 0, close: 6 }, null] })));
   });
 
-  it("has a procedure with no effect for each other function of the entry", () => {
+  it("has a procedure with no effect for each function of the entry", () => {
     expect(collectionsGraphManifest.entry).toBe("./graph");
-    expect(collectionsGraphManifest.procedures).toHaveLength(12);
+    expect(collectionsGraphManifest.procedures).toHaveLength(13);
     for (const procedure of collectionsGraphManifest.procedures) {
       expect(procedure.path.slice(0, 2)).toEqual(["collections", "graph"]);
       expect(procedure.effects).toEqual({ reads: [], writes: [] });

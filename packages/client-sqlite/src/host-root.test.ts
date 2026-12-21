@@ -50,8 +50,12 @@ afterEach(() => {
 });
 
 describe("the sqlite procedures under the root of a host", () => {
-  it("are confined procedures", () => {
-    expect([...new Set(sqliteModule.procedures.map((procedure) => rootDecisionOf(procedure).kind))]).toEqual(["confined"]);
+  it("are confined procedures, but quarantine: its option folder can name a folder outside the root", () => {
+    const decision = (procedure: (typeof sqliteModule.procedures)[number]) => rootDecisionOf(procedure);
+    const other = sqliteModule.procedures.filter((procedure) => procedure.path.join(".") !== "sqlite.quarantine");
+    expect([...new Set(other.map((procedure) => decision(procedure).kind))]).toEqual(["confined"]);
+    const quarantine = sqliteModule.procedures.find((procedure) => procedure.path.join(".") === "sqlite.quarantine")!;
+    expect(decision(quarantine)).toMatchObject({ kind: "refused", reason: expect.stringContaining("folder") });
   });
 
   it("read and copy a database in the root, with relative paths that start at the root", async () => {

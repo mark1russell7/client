@@ -36,6 +36,22 @@ mcpExclude: dist/module.d.ts#mcpExclude
 mcpNamespaces: dist/module.d.ts#mcpNamespaces
 registerBundleMcpProcedures: dist/module.d.ts#registerBundleMcpProcedures
 
+## ./pnpm (dist/pnpm/index.d.ts): names
+
+bundlePnpmModule: dist/pnpm/module.d.ts#bundlePnpmModule
+bundlePnpmModules: dist/pnpm/module.d.ts#bundlePnpmModules
+mcpExclude: dist/pnpm/module.d.ts#mcpExclude
+mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
+
+## ./pnpm/module (dist/pnpm/module.d.ts): names
+
+bundlePnpmModule: dist/pnpm/module.d.ts#bundlePnpmModule
+bundlePnpmModules: dist/pnpm/module.d.ts#bundlePnpmModules
+default: dist/pnpm/module.d.ts#bundlePnpmModule
+mcpExclude: dist/pnpm/module.d.ts#mcpExclude
+mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
+registerBundlePnpmProcedures: dist/pnpm/module.d.ts#registerBundlePnpmProcedures
+
 ## Declarations
 
 ### dist/module.d.ts#bundleMcpModule
@@ -52,3 +68,18 @@ export declare const mcpNamespaces: readonly string[];
 
 ### dist/module.d.ts#registerBundleMcpProcedures
 export declare const registerBundleMcpProcedures: PackageDefinition["register"];
+
+### dist/pnpm/module.d.ts#bundlePnpmModule
+export declare const bundlePnpmModule: ProcedureModule;
+
+### dist/pnpm/module.d.ts#bundlePnpmModules
+export declare const bundlePnpmModules: readonly ProcedureModule[];
+
+### dist/pnpm/module.d.ts#mcpExclude
+export declare const mcpExclude: readonly string[];
+
+### dist/pnpm/module.d.ts#mcpNamespaces
+export declare const mcpNamespaces: readonly string[];
+
+### dist/pnpm/module.d.ts#registerBundlePnpmProcedures
+export declare const registerBundlePnpmProcedures: PackageDefinition["register"];

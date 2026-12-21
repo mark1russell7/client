@@ -183,6 +183,25 @@ describe("@procedures/collections-summary-tree", () => {
     );
   });
 
+  it("takes a tree in its inline form too: the record with its spec as sub-programs, and opens no handle", async () => {
+    const handles = new HandleScope();
+    // The tree with no leaf: its summary is monoid.empty, which the sub-programs of the spec do not change
+    const empty = { spec: SUM, root: null };
+    expect(await call(handles, "size", { tree: empty })).toBe(0);
+    expect(await call(handles, "isEmpty", { tree: empty })).toBe(true);
+    expect(await call(handles, "summary", { tree: empty })).toEqual(exact(0));
+    expect(handles.size).toBe(0);
+    // A change of the inline form gives a handle, as a change of a handle does
+    const grown = await call<HandleRef>(handles, "append", { tree: empty, leaves: [5] });
+    expect(isHandleRef(grown)).toBe(true);
+    expect(await call(handles, "toArray", { tree: grown })).toEqual([5]);
+    expect(await call(handles, "summary", { tree: grown })).toEqual(exact(5));
+    // The inline form must have the spec with its functions as sub-programs
+    await expect(call(handles, "size", { tree: { spec: { monoid: { empty: exact(0), combine: 1 }, measure: 1 }, root: null } })).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
   it("refuses a call with no handle scope before the function makes a tree", async () => {
     await expect(invokePath(["collections", "summaryTree", "of"], { spec: SUM, leaves: [1] }, { registry })).rejects.toMatchObject({ code: "NOT_ACCEPTABLE" });
   });
