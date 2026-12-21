@@ -33,6 +33,7 @@
  * ratchet, the pure wraps and the programs of the monorepo.
  *
  * To lower a ratchet, edit `wraps.coverage.json` and give the reason in the pull request.
+ * A full run also fails for a ratchet with no wrap: an entry or a package that left its `wrap.json`.
  * Start the script after the build: it imports `packages/compiler/dist/wraps.js`.
  * With `--package`, the script does not start the programs.
  *
@@ -194,6 +195,17 @@ export function runProblems(program: WrapProgram, run: ProgramRun, recorded: boo
 }
 
 /** The source text of a manifest file, with the command of this script in its header. */
+/**
+ * This function gives a problem for each key of the ratchet with no wrap in the repository. A
+ * ratchet with no wrap counts nothing, so a wrap that leaves `wrap.json` must also leave the ratchet.
+ */
+export function staleRatchetProblems(ratchet: Readonly<Record<string, unknown>>, keys: readonly string[]): string[] {
+  const wrapped = new Set(keys);
+  return Object.keys(ratchet)
+    .filter((key) => !wrapped.has(key))
+    .map((key) => `wraps.coverage.json: ${key} has a ratchet and no wrap. Remove the key and give the reason in the pull request`);
+}
+
 export function manifestSource(manifest: Manifest): string {
   return wrapsManifestSource(manifest, GENERATE_COMMAND);
 }
@@ -339,6 +351,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const own = pure.filter(({ pkg }) => pkg.dir === dir);
     problems.push(...pureProblems(dir, { procedures: own.flatMap(({ manifest }) => manifest.procedures) }, own[0]!.pkg.packageJson));
   }
+  if (only === undefined) problems.push(...staleRatchetProblems(ratchet, homes.map(({ key }) => key)));
   const programs = only === undefined ? readPrograms() : [];
   if (only === undefined) {
     problems.push(...programUseProblems(programs, pure.map(({ pkg }) => ({ dir: pkg.dir, namespace: pkg.wrap.namespace }))));
