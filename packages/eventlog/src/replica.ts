@@ -7,7 +7,8 @@
  *   no new start of a consumer.
  * - `promote` raises the epoch of the replica. The replica then refuses the rows of the old primary, and the old primary
  *   refuses each later append. Thus only one of the two hosts accepts an event.
- * - The dead letters, the redactions and the positions of the consumers go to the replica too. The budgets do not.
+ * - The dead letters, the redactions and the positions of the consumers go to the replica too. The budgets do not. A
+ *   primary sends all its dead letters and positions at its start, because the replica can be a new one.
  *
  * The transport is a parameter: `ReplicaPort` is one function, for example a call of `eventlog.replica.apply`. This
  * module has no browser and no Node import.
@@ -37,10 +38,15 @@ export interface ReplicaRow {
   readonly stub?: { readonly id: string; readonly type: string; readonly at: string } | undefined;
 }
 
+/** The key of one dead letter. */
+export type LetterKey = Pick<DeadLetter, "kind" | "actor" | "id">;
+
 /** One change of the state next to the rows. Each change gives the full new state, so a second copy of it changes nothing. */
 export type ReplicaChange =
   | { readonly kind: "letter"; readonly letter: DeadLetter }
-  | { readonly kind: "no-letter"; readonly letter: Pick<DeadLetter, "kind" | "actor" | "id"> }
+  | { readonly kind: "no-letter"; readonly letter: LetterKey }
+  /** The keys of all the dead letters of the primary. The replica removes each other dead letter. */
+  | { readonly kind: "letters"; readonly keys: readonly LetterKey[] }
   | { readonly kind: "redact"; readonly id: string; readonly reason: string }
   | { readonly kind: "drop"; readonly type: string; readonly through: string }
   | { readonly kind: "ack"; readonly consumer: string; readonly position: number };
@@ -149,6 +155,12 @@ function openRows(db: SqlConnection, options: ReplicaOptions, logId?: string): R
   };
 }
 
+/** The text of the key of a dead letter. */
+const keyText = ({ kind, actor, id }: LetterKey): string => JSON.stringify([kind, actor, id]);
+
+/** This function gives each dead letter of a log. */
+const allLetters = (log: Log): readonly DeadLetter[] => log.deadLetters.list({ limit: Number.MAX_SAFE_INTEGER });
+
 /** This function opens the replica of a log. An empty connection becomes a copy of the log with the id `logId`. */
 export function openReplica(options: ReplicaOptions, logId: string): Replica {
   const { db } = options;
@@ -157,7 +169,10 @@ export function openReplica(options: ReplicaOptions, logId: string): Replica {
 
   const change = (one: ReplicaChange): void => {
     const { deadLetters } = rows.log;
-    if (one.kind === "redact") rows.log.redact(one.id, one.reason);
+    if (one.kind === "letters") {
+      const kept = new Set(one.keys.map(keyText));
+      for (const letter of allLetters(rows.log)) if (!kept.has(keyText(letter))) deadLetters.remove(letter.kind, letter.actor, letter.id);
+    } else if (one.kind === "redact") rows.log.redact(one.id, one.reason);
     else if (one.kind === "drop") rows.log.dropArchived({ type: one.type, through: one.through, events: [] });
     else if (one.kind === "ack") rows.log.ack(one.consumer, encodeCursor({ log: logId, position: Math.min(one.position, rows.head()) }));
     else {
@@ -226,7 +241,14 @@ export function openReplicatedLog(options: ReplicatedLogOptions): ReplicatedLog 
   const waits = new Set(options.catalog.filter((entry) => settingsOf(entry).durability === "replica").map((entry) => entry.type));
   let shipped: number | undefined;
   let fencedBy: number | undefined;
-  let changes: readonly ReplicaChange[] = [];
+  // The replica can be new, so the first changes are the full state. The keys come after the letters. Thus a stop between
+  // two batches leaves too many dead letters on the replica, not too few.
+  const letters = allLetters(log);
+  let changes: readonly ReplicaChange[] = [
+    ...letters.map((letter): ReplicaChange => ({ kind: "letter", letter })),
+    { kind: "letters", keys: letters.map(({ kind, actor, id }) => ({ kind, actor, id })) },
+    ...log.positions().map(({ consumer, position }): ReplicaChange => ({ kind: "ack", consumer, position })),
+  ];
   let round: Promise<void> | undefined;
 
   const refuseFenced = (): void => {
@@ -239,10 +261,12 @@ export function openReplicatedLog(options: ReplicatedLogOptions): ReplicatedLog 
     let after = shipped ?? rows.head();
     for (;;) {
       refuseFenced();
-      const sending = changes;
-      const batch: ReplicaBatch = { log: log.id, epoch, after, afterId: rows.idAt(after), rows: rows.after(after), changes: sending };
+      const next = rows.after(after);
+      // A change can name an event, so the changes go only when the replica has each row.
+      const sending = shipped !== undefined && after + next.length === rows.head() ? changes.slice(0, REPLICA_BATCH) : [];
+      const batch: ReplicaBatch = { log: log.id, epoch, after, afterId: rows.idAt(after), rows: next, changes: sending };
       // The replica can be ahead of the last answer, because a cut lost it. Then one more empty batch confirms its position.
-      if (shipped === after && batch.rows.length === 0 && sending.length === 0) return;
+      if (shipped === after && next.length === 0 && sending.length === 0) return;
       let answer: ReplicaAnswer;
       try {
         answer = await replica.apply(batch);

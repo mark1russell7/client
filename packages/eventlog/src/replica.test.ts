@@ -12,6 +12,7 @@ import {
   REPLICA_BATCH,
   ReplicaError,
   encodeCursor,
+  openLog,
   openReplica,
   openReplicatedLog,
   replicaLoop,
@@ -247,6 +248,38 @@ describe("the state next to the rows after a failover", () => {
     expect(await next.positions()).toHaveLength(1);
     expect((dbs.replica.prepare("SELECT count(*) AS n FROM events").get() as { n: number }).n).toBe(1);
     expect(await next.get(doc(4).id)).toBeUndefined();
+  });
+
+  it("goes to a new replica too, so a second failover keeps it", async () => {
+    const { log, failover, dbs } = pair();
+    await log.append(Array.from({ length: 4 }, (_, index) => doc(index + 1)), SITE);
+    // More dead letters than one batch of changes has.
+    for (let n = 0; n < REPLICA_BATCH + 20; n += 1) await log.deadLetters.add("consumer", "indexer", { id: `e${String(n)}`, error: "x" });
+    // An ack does not wait for the replica, so this call sends it.
+    log.ack("indexer", encodeCursor({ log: LOG, position: 3 }));
+    await log.ship();
+    const second = failover();
+    await second.ship();
+    const third = file();
+    const replica = openReplica({ db: third, catalog: [WAITS], now: () => START }, LOG);
+    // The new replica has an old dead letter, which the primary removed before.
+    openLog({ db: third, catalog: [ENTRY], now: () => START }).deadLetters.add("consumer", "indexer", { id: "old", error: "x" });
+    await openReplicatedLog({ db: dbs.replica, catalog: [WAITS], now: () => START, replica }).ship();
+    replica.promote();
+    const last = openReplicatedLog({ db: third, catalog: [WAITS], now: () => START, replica: openReplica({ db: file(), catalog: [WAITS], now: () => START }, LOG) });
+    const letters = await last.deadLetters.list({ limit: 5_000 });
+    expect([letters.length, letters.some((one) => one.id === "old")]).toEqual([REPLICA_BATCH + 20, false]);
+    expect(await last.position("indexer")).toMatchObject({ position: 3 });
+  });
+
+  it("gives the position of a consumer only when the replica has the rows", async () => {
+    const { log, dbs } = pair(ENTRY);
+    for (let n = 1; n <= 900; n += 100) await log.append(Array.from({ length: 100 }, (_, index) => doc(n + index)), SITE);
+    log.ack("indexer", encodeCursor({ log: LOG, position: 890 }));
+    const copy = file();
+    const shared = { catalog: [ENTRY], now: () => START };
+    await openReplicatedLog({ db: dbs.primary, ...shared, replica: openReplica({ db: copy, ...shared }, LOG) }).ship();
+    expect(openLog({ db: copy, ...shared }).position("indexer")).toMatchObject({ position: 890 });
   });
 
   it("copies a redacted event with no body, and sends a change again after a cut", async () => {

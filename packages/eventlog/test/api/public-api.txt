@@ -91,6 +91,7 @@ JSON_SCHEMA_DRAFT: dist/catalog.d.ts#JSON_SCHEMA_DRAFT
 type JsonValue: dist/envelope.d.ts#JsonValue
 KEY_ROOTS: dist/catalog.d.ts#KEY_ROOTS
 LOG_FIELDS: dist/admission.d.ts#LOG_FIELDS
+type LetterKey: dist/replica.d.ts#LetterKey
 type Log: dist/log.d.ts#Log
 type LogLoopOptions: dist/loops.d.ts#LogLoopOptions
 type LogOptions: dist/log.d.ts#LogOptions
@@ -1448,6 +1449,9 @@ export interface ProcessedOptions {
 ### dist/processed.d.ts#openProcessed
 export declare function openProcessed(db: SqlConnection, options: ProcessedOptions): Processed;
 
+### dist/replica.d.ts#LetterKey
+export type LetterKey = Pick<DeadLetter, "kind" | "actor" | "id">;
+
 ### dist/replica.d.ts#REPLICA_BATCH
 export declare const REPLICA_BATCH: number;
 
@@ -1496,7 +1500,11 @@ export type ReplicaChange = {
     readonly letter: DeadLetter;
 } | {
     readonly kind: "no-letter";
-    readonly letter: Pick<DeadLetter, "kind" | "actor" | "id">;
+    readonly letter: LetterKey;
+}
+ | {
+    readonly kind: "letters";
+    readonly keys: readonly LetterKey[];
 } | {
     readonly kind: "redact";
     readonly id: string;

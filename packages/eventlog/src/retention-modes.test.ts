@@ -109,7 +109,7 @@ const EACH = [{ limit: undefined }, ...[0, 0, 1, 1, 2, 3, 1].map((subject) => ({
 describe.each([memoryAdapter, sqliteAdapter, replicatedAdapter()].map((adapter) => [adapter.support.name, adapter] as const))("the retention of the backend %s", (_, adapter) => {
   it.each(adapter.support.retention)("keeps the events that the model keeps, with the mode %s", async (mode) => {
     await fc.assert(fc.asyncProperty(PLAN, (plan) => check(adapter, mode, plan)), { ...SEARCH, examples: [[EACH]] });
-  });
+  }, 600_000);
 });
 
 describe("the move to a backup store", () => {

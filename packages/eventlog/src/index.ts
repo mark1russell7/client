@@ -88,6 +88,7 @@ export {
   type Replica,
   type ReplicaAnswer,
   type ReplicaBatch,
+  type LetterKey,
   type ReplicaChange,
   type ReplicaErrorCode,
   type ReplicaOptions,
