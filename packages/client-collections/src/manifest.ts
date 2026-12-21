@@ -1033,11 +1033,31 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayList. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#ArrayList"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "x-procedures-codec": "iterable"
+              }
+            ]
           }
         },
         "required": [
@@ -1056,7 +1076,9 @@ export const manifest: ExportsManifest = {
         ]
       },
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -1186,9 +1208,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "collector": {
             "type": "object",
@@ -1733,9 +1785,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "predicate": {
             "type": "object",
@@ -1781,7 +1863,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -2154,9 +2238,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "predicate": {
             "type": "object",
@@ -2203,7 +2317,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -2320,9 +2436,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "predicate": {
             "type": "object",
@@ -2367,7 +2513,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -2526,9 +2674,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "keyExtractor": {
             "type": "object",
@@ -2587,7 +2765,9 @@ export const manifest: ExportsManifest = {
         "K"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": [
           "handles"
         ]
@@ -3126,9 +3306,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "keyFn": {
             "type": "object",
@@ -3215,7 +3425,9 @@ export const manifest: ExportsManifest = {
         "V"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -3803,9 +4015,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "compare": {
             "type": "object",
@@ -3851,7 +4093,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -3948,9 +4192,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "compare": {
             "type": "object",
@@ -3996,7 +4270,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -4134,9 +4410,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "predicate": {
             "type": "object",
@@ -4183,7 +4489,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -4415,9 +4723,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "predicate": {
             "type": "object",
@@ -4476,7 +4814,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -5016,9 +5356,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "fn": {
             "type": "object",
@@ -5070,7 +5440,9 @@ export const manifest: ExportsManifest = {
         "U"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -5450,9 +5822,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           },
           "predicate": {
             "type": "object",
@@ -5499,7 +5901,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -5631,11 +6035,31 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayList. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#ArrayList"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "x-procedures-codec": "iterable"
+              }
+            ]
           }
         },
         "required": [
@@ -5647,7 +6071,9 @@ export const manifest: ExportsManifest = {
         "type": "number"
       },
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -6178,9 +6604,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           }
         },
         "required": [
@@ -6196,7 +6652,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -6253,9 +6711,39 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "iterable": {
-            "type": "array",
-            "items": {},
-            "x-procedures-codec": "iterable"
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
           }
         },
         "required": [
@@ -6272,7 +6760,9 @@ export const manifest: ExportsManifest = {
         "T"
       ],
       "effects": {
-        "reads": [],
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
