@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { coverageKey, type HomeExempt, type UnwrappedList, unwrappedProblems, type WrapFile } from "../packages/compiler/dist/wraps.js";
+import { coverageKey, type HomeExempt, type UnwrappedList, unwrappedProblems, wrapEntriesOf, type WrapFile } from "../packages/compiler/dist/wraps.js";
 import { root, workspacePackages } from "./lib/workspace.ts";
-import { callPaths, GENERATE_COMMAND, manifestSource, programUseProblems, pureProblems, runProblems, type WrapProgram } from "./wraps.ts";
+import { callPaths, GENERATE_COMMAND, manifestSource, programUseProblems, pureProblems, runProblems, staleRatchetProblems, type WrapProgram } from "./wraps.ts";
 
 describe("the list of the functions with no procedure of the repository", () => {
   it("has an entry for each function with no procedure of the manifests in the repository", () => {
@@ -18,15 +18,39 @@ describe("the list of the functions with no procedure of the repository", () => 
     const homes: HomeExempt[] = [];
     for (const { dir, path } of workspacePackages()) {
       if (!existsSync(join(path, "wrap.json"))) continue;
-      const wrap = JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile;
-      const source = readFileSync(join(path, wrap.manifest), "utf8");
-      const json = source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "");
-      const manifest = JSON.parse(json) as { exempt: HomeExempt["exempt"] };
-      homes.push({ dir: `packages/${dir}`, key: coverageKey(wrap), exempt: manifest.exempt });
+      for (const wrap of wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile)) {
+        const source = readFileSync(join(path, wrap.manifest), "utf8");
+        const json = source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "");
+        const manifest = JSON.parse(json) as { exempt: HomeExempt["exempt"] };
+        homes.push({ dir: `packages/${dir}`, key: coverageKey(wrap), exempt: manifest.exempt });
+      }
     }
     assert.ok(homes.length > 0);
     const value = JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
     assert.deepEqual(unwrappedProblems(value, homes, true), []);
+  });
+
+  it("has a wrap for each ratchet of wraps.coverage.json", () => {
+    const keys: string[] = [];
+    for (const { path } of workspacePackages()) {
+      if (!existsSync(join(path, "wrap.json"))) continue;
+      for (const wrap of wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile)) keys.push(coverageKey(wrap));
+    }
+    const ratchet = JSON.parse(readFileSync(join(root, "wraps.coverage.json"), "utf8")) as Record<string, unknown>;
+    assert.deepEqual(staleRatchetProblems(ratchet, keys), []);
+  });
+});
+
+describe("staleRatchetProblems", () => {
+  it("gives no problem when each ratchet has a wrap", () => {
+    assert.deepEqual(staleRatchetProblems({ "@scope/home": {}, "@scope/home/part": {} }, ["@scope/home", "@scope/home/part", "@scope/other"]), []);
+  });
+
+  it("gives one problem for each ratchet with no wrap: an entry that left its wrap.json", () => {
+    const problems = staleRatchetProblems({ "@scope/home": {}, "@scope/home/bm25": {}, "@scope/gone": {} }, ["@scope/home"]);
+    assert.equal(problems.length, 2);
+    assert.match(problems[0]!, /^wraps\.coverage\.json: @scope\/home\/bm25 has a ratchet and no wrap/);
+    assert.match(problems[1]!, /@scope\/gone/);
   });
 });
 
@@ -117,6 +141,18 @@ describe("programUseProblems", () => {
     assert.deepEqual(programUseProblems([program("one", ["optional", "some"])], homes), [
       "packages/optional-read: no program of wraps.programs.json calls a procedure of the pure wrap",
     ]);
+  });
+
+  it("gives one problem for a package with two entries and no call, and takes a call of each entry as a use", () => {
+    const entries = [
+      { dir: "words", namespace: ["words"] },
+      { dir: "words", namespace: ["words", "search"] },
+      { dir: "statistics", namespace: ["statistics"] },
+    ];
+    assert.deepEqual(programUseProblems([program("one", ["statistics", "median"])], entries), [
+      "packages/words: no program of wraps.programs.json calls a procedure of the pure wrap",
+    ]);
+    assert.deepEqual(programUseProblems([program("one", ["statistics", "median"], ["words", "search", "rank"])], entries), []);
   });
 
   it("gives a problem for a program with no name, a name that repeats, and no call", () => {

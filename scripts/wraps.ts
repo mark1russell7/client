@@ -2,7 +2,8 @@
 /**
  * The wraps of the homes. A wrap package has the procedures of one home: a general
  * package of the map of homes, from npm. Its file `wrap.json` names the home, the entry, the
- * namespace, the manifest file and the overlay.
+ * namespace, the manifest file and the overlay. Its list `entries` names more entries of the same home,
+ * each with its namespace and its manifest file. Each entry has its own ratchet and its own list entries.
  *
  * - `generate` writes the manifest of each wrap package from the types of its home. It also raises
  *   the ratchet of `wraps.coverage.json`, and it never lowers it. It removes the stale entries of
@@ -32,6 +33,7 @@
  * ratchet, the pure wraps and the programs of the monorepo.
  *
  * To lower a ratchet, edit `wraps.coverage.json` and give the reason in the pull request.
+ * A full run also fails for a ratchet with no wrap: an entry or a package that left its `wrap.json`.
  * Start the script after the build: it imports `packages/compiler/dist/wraps.js`.
  * With `--package`, the script does not start the programs.
  *
@@ -53,6 +55,7 @@ import {
   prunedUnwrapped,
   raisedRatchet,
   unwrappedProblems,
+  wrapEntriesOf,
   wrapManifest,
   type Coverage,
   type ExemptFunction,
@@ -170,8 +173,8 @@ export function programUseProblems(programs: readonly WrapProgram[], wraps: read
       else used.add(wrap.dir);
     }
   }
-  for (const wrap of wraps) {
-    if (!used.has(wrap.dir)) problems.push(`packages/${wrap.dir}: no program of wraps.programs.json calls a procedure of the pure wrap`);
+  for (const dir of new Set(wraps.map((wrap) => wrap.dir))) {
+    if (!used.has(dir)) problems.push(`packages/${dir}: no program of wraps.programs.json calls a procedure of the pure wrap`);
   }
   return problems;
 }
@@ -192,6 +195,17 @@ export function runProblems(program: WrapProgram, run: ProgramRun, recorded: boo
 }
 
 /** The source text of a manifest file, with the command of this script in its header. */
+/**
+ * This function gives a problem for each key of the ratchet with no wrap in the repository. A
+ * ratchet with no wrap counts nothing, so a wrap that leaves `wrap.json` must also leave the ratchet.
+ */
+export function staleRatchetProblems(ratchet: Readonly<Record<string, unknown>>, keys: readonly string[]): string[] {
+  const wrapped = new Set(keys);
+  return Object.keys(ratchet)
+    .filter((key) => !wrapped.has(key))
+    .map((key) => `wraps.coverage.json: ${key} has a ratchet and no wrap. Remove the key and give the reason in the pull request`);
+}
+
 export function manifestSource(manifest: Manifest): string {
   return wrapsManifestSource(manifest, GENERATE_COMMAND);
 }
@@ -203,15 +217,18 @@ interface WrapPackage {
   readonly packageJson: Record<string, unknown>;
 }
 
+/** The wraps of the packages, one for each entry of a `wrap.json`. */
 function wrapPackages(only: string | undefined): WrapPackage[] {
   return workspacePackages()
     .filter(({ dir, path }) => existsSync(join(path, "wrap.json")) && (only === undefined || dir === only))
-    .map(({ dir, path, manifest }) => ({
-      dir,
-      path,
-      packageJson: manifest as Record<string, unknown>,
-      wrap: JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile,
-    }));
+    .flatMap(({ dir, path, manifest }) =>
+      wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile).map((wrap) => ({
+        dir,
+        path,
+        packageJson: manifest as Record<string, unknown>,
+        wrap,
+      })),
+    );
 }
 
 /** The wrap package as the gate of the compiler reads it. */
@@ -306,10 +323,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const homes: HomeExempt[] = [];
   for (const pkg of packages) {
     const manifest = manifestOf(pkg);
-    if (pkg.wrap.pure === true) {
-      pure.push({ pkg, manifest });
-      problems.push(...pureProblems(pkg.dir, manifest, pkg.packageJson));
-    }
+    if (pkg.wrap.pure === true) pure.push({ pkg, manifest });
     const file = join(pkg.path, pkg.wrap.manifest);
     const source = manifestSource(manifest);
     const now = coverageOf(manifest);
@@ -332,6 +346,12 @@ async function main(argv: readonly string[]): Promise<number> {
       problems.push(`packages/${pkg.dir}: ${key} has ${now.procedures} functions with a procedure, below the ratchet of ${before.procedures}`);
     } else console.log(`packages/${pkg.dir}: ${key}, ${share} functions have a procedure`);
   }
+  // The browser entries are a rule of the package, so the entries of one package are one check
+  for (const dir of new Set(pure.map(({ pkg }) => pkg.dir))) {
+    const own = pure.filter(({ pkg }) => pkg.dir === dir);
+    problems.push(...pureProblems(dir, { procedures: own.flatMap(({ manifest }) => manifest.procedures) }, own[0]!.pkg.packageJson));
+  }
+  if (only === undefined) problems.push(...staleRatchetProblems(ratchet, homes.map(({ key }) => key)));
   const programs = only === undefined ? readPrograms() : [];
   if (only === undefined) {
     problems.push(...programUseProblems(programs, pure.map(({ pkg }) => ({ dir: pkg.dir, namespace: pkg.wrap.namespace }))));
@@ -358,7 +378,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   problems.push(...unwrappedProblems(unwrapped, homes, only === undefined, { command: GENERATE_COMMAND }));
   for (const problem of problems) console.error(problem);
-  if (problems.length === 0) console.log(`The ${packages.length} wrap packages are current, no count of procedures fell, and each function with no procedure names an item.`);
+  if (problems.length === 0) console.log(`The ${packages.length} wraps are current, no count of procedures fell, and each function with no procedure names an item.`);
   return problems.length === 0 ? 0 : 1;
 }
 

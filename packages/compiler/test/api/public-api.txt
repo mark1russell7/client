@@ -247,6 +247,7 @@ UNWRAPPED_FILE: dist/exports/wraps.d.ts#UNWRAPPED_FILE
 type UnwrappedEntry: dist/exports/wraps.d.ts#UnwrappedEntry
 type UnwrappedList: dist/exports/wraps.d.ts#UnwrappedList
 WRAPS_GENERATE_COMMAND: dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
+type WrapEntry: dist/exports/wraps.d.ts#WrapEntry
 type WrapFile: dist/exports/wraps.d.ts#WrapFile
 type WrapFilesOptions: dist/exports/wrap-files.d.ts#WrapFilesOptions
 type WrapPackage: dist/exports/wrap-files.d.ts#WrapPackage
@@ -269,6 +270,7 @@ readWrapPackage: dist/exports/wrap-files.d.ts#readWrapPackage
 typesFileOf: dist/exports/wraps.d.ts#typesFileOf
 typesOf: dist/exports/wraps.d.ts#typesOf
 unwrappedProblems: dist/exports/wraps.d.ts#unwrappedProblems
+wrapEntriesOf: dist/exports/wraps.d.ts#wrapEntriesOf
 wrapManifest: dist/exports/wrap-files.d.ts#wrapManifest
 wrapsItself: dist/exports/wrap-files.d.ts#wrapsItself
 writeWrap: dist/exports/wrap-files.d.ts#writeWrap
@@ -814,6 +816,14 @@ export interface UnwrappedList {
 ### dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
 export declare const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
 
+### dist/exports/wraps.d.ts#WrapEntry
+export interface WrapEntry {
+    readonly entry: string;
+    readonly namespace: readonly string[];
+    readonly manifest: string;
+    readonly overlay?: ExportsOverlay;
+}
+
 ### dist/exports/wraps.d.ts#WrapFile
 export interface WrapFile {
     readonly home: string;
@@ -822,6 +832,7 @@ export interface WrapFile {
     readonly manifest: string;
     readonly overlay?: ExportsOverlay;
     readonly pure?: boolean;
+    readonly entries?: readonly WrapEntry[];
 }
 
 ### dist/exports/wraps.d.ts#WrapsMessageOptions
@@ -882,6 +893,9 @@ export declare function typesOf(target: unknown): string | undefined;
 
 ### dist/exports/wraps.d.ts#unwrappedProblems
 export declare function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options?: WrapsMessageOptions): string[];
+
+### dist/exports/wraps.d.ts#wrapEntriesOf
+export declare function wrapEntriesOf(wrap: WrapFile): WrapFile[];
 
 ### dist/facts.d.ts#Definition
 export interface Definition {
