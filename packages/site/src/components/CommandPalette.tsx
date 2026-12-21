@@ -45,6 +45,7 @@ const PAGES: Array<{ page: string; label: string; hint: string }> = [
   { page: "catalog", label: "Procedures", hint: "Search the procedures and their schemas" },
   { page: "architecture", label: "Architecture", hint: "The journey of one call, and the packages" },
   { page: "lab", label: "Middleware lab", hint: "Break a server and watch the middlewares" },
+  { page: "events", label: "Event switches", hint: "Choose the switches of an event type and read its promises" },
   { page: "claude", label: "What Claude sees", hint: "The MCP tools of Claude Code" },
   { page: "status", label: "Status board", hint: "The open work, the pull requests and the issues" },
   { page: "releases", label: "Releases", hint: "Each version on a timeline, with its changes" },

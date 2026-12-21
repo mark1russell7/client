@@ -6,6 +6,7 @@ import "@mark1russell7/site-pages/scroll-cue.css";
 import "./styles/app.css";
 import "./styles/status.css";
 import "./styles/lab.css";
+import "./styles/events.css";
 import "./styles/graph.css";
 import "./styles/home.css";
 import "./styles/journey.css";

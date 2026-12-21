@@ -17,6 +17,7 @@ const Claude = lazy(() => import("./pages/Claude").then((module) => ({ default: 
 const Status = lazy(() => import("./pages/Status").then((module) => ({ default: module.Status })));
 const Releases = lazy(() => import("./pages/Releases").then((module) => ({ default: module.Releases })));
 const Lab = lazy(() => import("./pages/Lab").then((module) => ({ default: module.Lab })));
+const Events = lazy(() => import("./pages/Events").then((module) => ({ default: module.Events })));
 const Docs = lazy(() => import("./pages/Docs").then((module) => ({ default: module.Docs })));
 const CommandPalette = lazy(() => import("./components/CommandPalette").then((module) => ({ default: module.CommandPalette })));
 
@@ -35,6 +36,7 @@ const NAV: Array<{ page: string; label: string }> = [
   { page: "catalog", label: "Procedures" },
   { page: "architecture", label: "Architecture" },
   { page: "lab", label: "Lab" },
+  { page: "events", label: "Events" },
   { page: "claude", label: "What Claude sees" },
   { page: "status", label: "Status" },
   { page: "releases", label: "Releases" },
@@ -200,6 +202,9 @@ export function App(): ReactElement {
     case "lab":
       page = <Lab />;
       break;
+    case "events":
+      page = <Events route={route} />;
+      break;
     case "docs":
       page = <Docs route={route} />;
       break;
@@ -250,7 +255,7 @@ export function App(): ReactElement {
           <ThemeToggle />
         </div>
       </header>
-      <main id="main" tabIndex={-1} className={["composer", "architecture", "status", "lab", "docs"].includes(route.page) ? "main wide" : "main"}>
+      <main id="main" tabIndex={-1} className={["composer", "architecture", "status", "lab", "events", "docs"].includes(route.page) ? "main wide" : "main"}>
         <ErrorBoundary resetKey={routeKey}>
           <Suspense fallback={<PageLoading />}>{page}</Suspense>
         </ErrorBoundary>
