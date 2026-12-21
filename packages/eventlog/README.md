@@ -91,11 +91,41 @@ const entry = decodeCatalogEntry({
 | `versions` | The versions of the schema of `data`. Each version has its number, its start day and its JSON Schema of draft 2020-12. |
 | `scope` | The scope rule: `workspace`, `role`, `owner` or `public`, and an optional row rule. The host of the log evaluates it. |
 | `retention` | `keep`, or the most days of age. The default is `keep`. |
+| `options` | The switches of the type. Refer to "The switches of an event type". The default is none. |
 | `values` | The names of the collections or fields whose values can go into `data`. The default is none. |
 | `starts` | True when a workflow can start from an event of the type. The default is false. |
 | `producers` | The producers that can append the type. Each producer has its id and its `source` values. |
 
 An entry with no producer fails its check, and a producer with no source fails too. The lists `key`, `versions` and `producers` have no item two times. The decoder refuses each unknown field.
+
+## The switches of an event type
+
+An entry can set 14 switches. Each switch has a default, and the defaults are the log and the consumer that the other sections describe.
+
+```ts
+decodeCatalogEntry({ ...entry, options: { delivery: "effectively-once", order: "key", retry: { option: "backoff", params: { tries: 8 } } } });
+```
+
+| Switch | Values (the first one is the default) |
+|---|---|
+| `delivery` | `at-least-once`, `at-most-once`, `effectively-once` |
+| `order` | `workspace`, `none`, `key` (the subject), `total` |
+| `durability` | `sync`, `memory`, `file`, `replica` |
+| `receive` | `doorbell`, `poll`, `long-poll`, `stream` |
+| `backpressure` | `credit`, `drop-oldest`, `drop-newest`, `spill` |
+| `retention` | `keep`, `age`, `count`, `latest`, `archive` |
+| `fanout` | `broadcast`, `queue` |
+| `retry` | `backoff`, `none` |
+| `failure` | `dead-letter`, `stop`, `skip` |
+| `delay`, `expiry` | `none`, `after` |
+| `priority` | `single`, `lane` |
+| `batch` | `single`, `group` |
+| `versions` | `accepts`, `upcast` |
+
+- **One space.** The switches are the strategy space `OPTIONS_SPACE` of [`@mark1russell7/strategy-space`](https://www.npmjs.com/package/@mark1russell7/strategy-space). `optionsId` gives one id for each set, so two types with the same switches have the same id.
+- **Contradictions.** A rule refuses a pair of values that cannot be true together, for example `at-least-once` with `skip`. The error names the switch and the reason.
+- **Promises.** `promisesOf` tells what a set holds: the causes that can lose an event, the duplicates, the order and the times. `previewOptions` gives them as sentences for an editor.
+- The entry `@procedures/eventlog/options` has no Node import. The [page of the switches](https://mark1russell7.github.io/client/events/) uses it.
 
 ## The id and the hash
 
@@ -248,9 +278,79 @@ for await (const item of followEvents({ log, doorbell, topic: { types: ["documen
 - A version that a consumer does not accept is a dead letter, or a stop before the event.
 - A consumer with an effect outside its database uses `from: "head"`.
 
+## A subscription
+
+`openSubscription` is a consumer that obeys the switches of each type. It keeps its cursor and its waiting events in a SQLite connection of its own.
+
+```ts
+import { openSubscription } from "@procedures/eventlog";
+
+const subscription = openSubscription(db, {
+  log,
+  catalog,
+  consumer: "indexer",
+  topic: { types: ["document.*"] },
+  readable: "all",
+  now: Date.now,
+  handle: (events) => index(events),
+});
+await subscription.run({ signal, doorbell });
+```
+
+- `step` does one event or one group. `drain` does steps until no event can go. `run` also waits for new events, for the next try and for a delay.
+- With `effectively-once`, the work writes in `db` and does not await. The work, its record and the removal of the event are one transaction.
+- With `queue`, each worker has its own `worker` id and the same file. A lease gives an event to one worker. A lease that ends gives the event to another worker.
+- With `stop`, a failed event stops the consumer. `resume("retry")` or `resume("skip")` lets it go on.
+- With `upcast`, `upcasters` has a function for each old version. A version with no function is a dead letter.
+- A request of `log.deadLetters.requestRetry` gives a dead letter one more try.
+- Each outcome of an event is a point of the counter `procedures.eventlog.deliveries`. Each call of the work is a span with links to the producers.
+
+## The backends
+
+`EventBackend` is the interface of a log. The subscription, the follow and the procedures use only this interface.
+
+| Backend | Durability | Use |
+|---|---|---|
+| `openMemoryLog` | `memory` | Tests, and events that can go with the process. |
+| `openLog` | up to `sync` | One SQLite file. This is the default. |
+| `openReplicatedLog` | up to `replica` | A primary with its file, and a replica on a second host. |
+
+A backend refuses a catalog with a switch that it does not hold. `backendProblems` gives the reasons.
+
+```ts
+import { openReplica, openReplicatedLog } from "@procedures/eventlog";
+import { replicaPort, replicaProcedures } from "@procedures/eventlog/procedures";
+
+// On the second host
+const replica = openReplica({ db, catalog, now: Date.now }, logId);
+const procedures = replicaProcedures({ replica, callerOf });
+
+// On the primary
+const log = openReplicatedLog({ db, catalog, now: Date.now, replica: replicaPort(client) });
+```
+
+- An append of a type with `replica` has its answer only when the replica has the event. After the error `REPLICA_UNAVAILABLE`, send the same events again. The second send is a duplicate, not a second event.
+- A reader sees only the events that the replica has. Thus a failover takes no event away from a consumer.
+- **Failover.** Use `eventlog.replica.promote` on the replica, then open its file with `openReplicatedLog`. The old primary gets `FENCED` at its next append of a type with `replica`.
+- An old primary learns of the failover only from an answer of the replica. Until then, it can accept an event of a type with a lower durability, and the new primary does not have that event.
+- No part of the package starts a failover by itself. A person or a watch decides it.
+- The dead letters, the redactions and the positions of the consumers go to the replica. The daily budgets do not.
+- `replicaLoop` sends the rows again after a cut. `archiveLoop` moves the events of `archive` to a store that you give.
+
+### A new backend
+
+`simulate` starts one plan with faults on an adapter: failures of the work, stops, restarts and the loss of a host. `promiseBreaks` compares the history with the promises. An empty list is a pass.
+
+```ts
+import { promiseBreaks, simulate } from "@procedures/eventlog";
+
+const history = await simulate({ adapter, options, plan, database: () => openDatabase(":memory:"), faults });
+promiseBreaks(history); // [] or, for example, ["loss: consumer-0 did not get e1-..."]
+```
+
 ## The procedures
 
-The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`.
+The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`. `eventOptionsProcedures` has `eventlog.options.switches`, `types` and `preview`. `replicaProcedures` has `eventlog.replica.apply`, `position` and `promote`.
 
 ```ts
 import { createRegistry, defineModule } from "@procedures/client";
@@ -310,6 +410,11 @@ for await (const item of followLog({ client, topic: { types: ["document.*"] }, c
 
 CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the plans of `@mark1russell7/rigor-chaos` through `@mark1russell7/rigor-proxy`. The workflow `eventlog-gates.yml` has the speed gate and the lag gate.
 
+- `src/conformance.test.ts` draws switches, plans and faults with fast-check, for each backend. `CONFORMANCE_RUNS=1500` makes the search longer.
+- `src/matrix.test.ts` has each pair of values that the rules permit, with the fault plans of rigor-chaos, on each backend.
+- `bench/matrix.ts` is the speed gate of each cell: the cost of an event does not grow with the count of events that wait.
+- `bench/backends.ts` measures the highest rate of durable appends of each backend.
+
 ## The limits of this version
 
 - A check gives the first bad field only.
@@ -317,4 +422,6 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - The doorbell rings in one process. A follow in a different process reads each 5 seconds. A page follows through the host of the log.
 - A follow with a slow reader ends when the reader takes its next item, not by a timer.
 - `followStep` gives a reset for a cursor before a prune of an event of its topic.
+- One log has one primary and one replica. An append with one event is one sync of the disk, so send events in groups for a high rate.
+- A primary that pruned events before the replica got them needs a new replica from a copy of its file.
 - The number `-0` in `data` becomes `0` in the JSON text. The hash of the two values is equal.

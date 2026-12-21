@@ -31,6 +31,8 @@ const PAGES = [
   "status/?done=1",
   "releases/",
   "lab/",
+  "events/",
+  "events/?delivery=at-most-once",
   "catalog/git.status/",
   "docs/",
   "docs/program-format/",
@@ -407,6 +409,23 @@ test.describe("the new pages", () => {
     await expect(totals.locator("div", { hasText: "succeeded" })).toHaveText(/6\s*succeeded/, { timeout: 15_000 });
     await expect(totals.locator("div", { hasText: "server calls" })).toHaveText(/^1\s*server calls/);
     await expect(page.locator(".timeline-row")).toHaveCount(6);
+  });
+});
+
+test.describe("the event switches", () => {
+  test("show the promises of a set, and the reason that refuses it", async ({ page }) => {
+    await open(page, "events/");
+    const preview = page.getByRole("region", { name: "What this set promises" });
+    await expect(preview).toContainText("The events of one workspace come in the order of the log.");
+    const first = await page.getByTestId("config-id").textContent();
+    await page.getByRole("group", { name: /^order/ }).getByText("total", { exact: true }).click();
+    await expect(preview).toContainText("All events come in the order of the log.");
+    await expect(page.getByTestId("config-id")).not.toHaveText(first!);
+    await expect(page).toHaveURL(/events\/\?order=total$/);
+    await page.getByRole("group", { name: /^priority/ }).getByRole("radio", { name: /^lane/ }).check();
+    await expect(preview).toContainText("The switches contradict each other.");
+    await page.getByRole("button", { name: "The defaults" }).click();
+    await expect(page.getByTestId("config-id")).toHaveText(first!);
   });
 });
 

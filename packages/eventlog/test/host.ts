@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { openDatabase } from "@mark1russell7/sqlite";
-import { Client, createRegistry, defineModule, pathToMethod, ProcedureServer } from "@procedures/client";
+import { Client, createRegistry, defineModule, pathToMethod, ProcedureServer, type AnyProcedure } from "@procedures/client";
 import { HttpTransport } from "@procedures/client/client";
 import { HttpServerTransport } from "@procedures/client/node";
 import { createDoorbell, openLog, type AppendResult, type EventEnvelope, type Log } from "../src/index.js";
@@ -23,7 +23,20 @@ export async function startHost(file: string, port = 0, caller: EventlogCaller =
   const db = openDatabase(file);
   const doorbell = createDoorbell();
   const log = openLog({ db, catalog: [ENTRY], now: () => START, onAppend: doorbell.ring });
-  const registry = createRegistry(defineModule("@procedures/eventlog", eventlogProcedures({ log, doorbell, callerOf: () => caller })));
+  const web = await serve(eventlogProcedures({ log, doorbell, callerOf: () => caller }), port);
+  return {
+    log,
+    port: web.port,
+    async stop() {
+      await web.stop();
+      db.close();
+    },
+  };
+}
+
+/** This function serves procedures over HTTP on one port of this computer. */
+export async function serve(procedures: readonly AnyProcedure[], port = 0): Promise<{ readonly port: number; stop(): Promise<void> }> {
+  const registry = createRegistry(defineModule("@procedures/eventlog", procedures));
   const app = express();
   const http = createServer(app);
   const server = new ProcedureServer({ registry });
@@ -32,13 +45,11 @@ export async function startHost(file: string, port = 0, caller: EventlogCaller =
   await server.start();
   await new Promise<void>((resolve) => http.listen(port, "127.0.0.1", () => resolve()));
   return {
-    log,
     port: (http.address() as AddressInfo).port,
     async stop() {
       await server.stop();
       http.closeAllConnections();
       await new Promise<void>((resolve) => http.close(() => resolve()));
-      db.close();
     },
   };
 }

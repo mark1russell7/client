@@ -42,6 +42,7 @@ export const SECTIONS: Readonly<Record<string, string>> = {
   catalog: "Procedures",
   architecture: "Architecture",
   lab: "Lab",
+  events: "Events",
   claude: "What Claude sees",
   status: "Status",
   releases: "Releases",
@@ -89,6 +90,11 @@ function fixedPages(): PageMeta[] {
       "lab",
       "Middleware lab: retry, timeout, circuit breaker",
       "Run the real client middlewares around a server that you break: latency, errors, a dead peer, a slow stream. Watch each request go through the layers.",
+    ),
+    page(
+      "events",
+      "Event switches: delivery, order, durability, retention",
+      "Choose the 14 switches of an event type and read what they promise: which faults can lose an event, the duplicates and the order.",
     ),
     page(
       "claude",

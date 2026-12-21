@@ -24,6 +24,7 @@ const ROUTES = [
   "architecture/",
   "architecture/client/",
   "lab/",
+  "events/",
   "claude/",
   "status/",
   "releases/",

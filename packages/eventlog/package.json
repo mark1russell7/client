@@ -10,6 +10,9 @@
     "envelope",
     "catalog",
     "json-schema",
+    "delivery-guarantees",
+    "conformance",
+    "replication",
     "procedures"
   ],
   "type": "module",
@@ -26,6 +29,11 @@
       "types": "./dist/procedures.d.ts",
       "import": "./dist/procedures.js",
       "default": "./dist/procedures.js"
+    },
+    "./options": {
+      "types": "./dist/options.d.ts",
+      "import": "./dist/options.js",
+      "default": "./dist/options.js"
     },
     "./host": {
       "types": "./dist/host.d.ts",
@@ -55,7 +63,8 @@
   "sideEffects": false,
   "client": {
     "browser": [
-      "./follow-client"
+      "./follow-client",
+      "./options"
     ]
   },
   "devDependencies": {
@@ -87,6 +96,7 @@
     "@mark1russell7/optional": "^1.7.0",
     "@mark1russell7/rigor-generators": "^0.2.9",
     "@mark1russell7/sqlite": "^0.10.1",
+    "@mark1russell7/strategy-space": "^0.1.2",
     "@opentelemetry/api": "^1.10.0",
     "@mark1russell7/algebra": "^0.9.16",
     "@mark1russell7/collections": "^0.12.6",

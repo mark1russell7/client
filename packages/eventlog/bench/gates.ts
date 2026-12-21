@@ -6,8 +6,8 @@
  * - **Lag.** No block of the event loop is longer than the limit while the log appends and a follow reads. The watch of
  *   `@mark1russell7/lag` reads it.
  *
- * With `--flip`, each gate gets a broken arm: a read of the full log at each step, and a block of the event loop. The
- * script then ends well only when both gates fail. Thus each run shows that the gates can fail.
+ * With `--flip`, each gate gets a broken arm: a read of the full log at each step and at each append, and a block of the
+ * event loop. The script then ends well only when each gate fails. Thus each run shows that the gates can fail.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -21,12 +21,16 @@ import { openDatabase } from "@mark1russell7/sqlite";
 import { buildEvent, decodeCatalogEntry, followStep, openLog, type EventEnvelope, type Log } from "../dist/index.js";
 
 const SIZES = [1_000, 16_000];
-const JOBS = 5;
 const CALLS = 40;
 /** The most growth of a cost for each 10 times more events. A constant cost grows 1 time, and a linear cost 10 times. */
 const MAX_GROWTH = 3;
 const BLOCK_LIMIT_MS = 250;
 const flip = process.argv.includes("--flip");
+/**
+ * The interval of 5 values is their full range, so one slow write to the disk gave no verdict. From 9 values, it leaves
+ * out the lowest and the highest one. The broken arm is slow and its growth is large, so 6 jobs are sufficient.
+ */
+const JOBS = flip ? 6 : 11;
 
 const catalog = decodeCatalogEntry({
   type: "gate.sample",
@@ -89,7 +93,11 @@ try {
       log.append(events(100), appender);
       points.push({ job: String(job), size, value: timeOf(() => step(log, cursor)) });
       const batches = Array.from({ length: CALLS }, () => events(10));
-      appends.push({ job: String(job), size, value: timeOf(() => void log.append(batches.pop()!, appender)) });
+      const append = (): void => {
+        if (flip) step(log, cursor);
+        log.append(batches.pop()!, appender);
+      };
+      appends.push({ job: String(job), size, value: timeOf(append) });
       db.close();
     }
   }
@@ -125,5 +133,5 @@ process.stdout.write(
     `longest block of the event loop: ${longest.toFixed(0)} ms, limit ${String(BLOCK_LIMIT_MS)} ms\n`,
 );
 const passes = follow.outcome === "within" && append.outcome === "within" && lagPasses;
-const caught = follow.outcome === "beyond" && !lagPasses;
+const caught = follow.outcome === "beyond" && append.outcome === "beyond" && !lagPasses;
 process.exitCode = (flip ? caught : passes) ? 0 : 1;

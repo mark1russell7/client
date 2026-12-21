@@ -56,7 +56,7 @@ export interface ConsumeReport {
 }
 
 /** This function gives the link to the span of the producer of an event. */
-function producerLinks(event: EventEnvelope): Link[] {
+export function producerLinks(event: EventEnvelope): Link[] {
   if (event.traceparent === undefined) return [];
   // The envelope check holds the form of version 00: the version, the trace id, the span id and the flags.
   const [, traceId, spanId, flags] = event.traceparent.split("-") as [string, string, string, string];

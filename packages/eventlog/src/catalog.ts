@@ -12,6 +12,7 @@
 import { err, mapResult, ok } from "@mark1russell7/optional";
 import { decodeArray, decodeBoolean, decodeFields, decodeOneOf, decodeRecord, decoderOf, isRecord, readTime, type Decoder, type Fields } from "@mark1russell7/optional/read";
 import { decodeSource, decodeTypeName } from "./envelope.js";
+import { decodeEventOptions, type EventOptions } from "./options.js";
 import { decodeAbsentOr, decodeCount, decodeExactText, decodeList, present, problem } from "./read.js";
 
 /** The name of draft 2020-12 of JSON Schema. A schema of a version has no `$schema`, or this value. */
@@ -76,8 +77,10 @@ export interface EventTypeEntry {
   readonly versions: readonly SchemaVersion[];
   /** The scope rule of the type. */
   readonly scope: ScopeRule;
-  /** The retention rule of the type. The default is `keep`. */
+  /** The retention rule of the type. The default is `keep`. A rule with another form is the switch `retention` of `options`. */
   readonly retention: Retention;
+  /** The switches of the type that are not at their defaults. `settingsOf` gives each switch. */
+  readonly options?: EventOptions;
   /** The names of the collections or fields whose values can go into the data. The default is none. */
   readonly values: readonly string[];
   /** True when a workflow can start from an event of the type. The default is false. */
@@ -144,6 +147,7 @@ const decodeEntryFields = decodeFields(
     versions: decodeList(decodeVersion, "one version or more", (version) => version.version),
     scope: decodeScope,
     retention: decodeAbsentOr(decodeRetention),
+    options: decodeAbsentOr(decodeEventOptions),
     values: decodeAbsentOr(decodeArray(decodeExactText)),
     starts: decodeAbsentOr(decodeBoolean),
     producers: decodeList(decodeProducer, "one producer or more", (producer) => producer.id),
@@ -157,6 +161,12 @@ const decodeEntryFields = decodeFields(
  * - The lists `key`, `versions` and `producers` have one item or more, and no item two times.
  * - Each producer has one source or more.
  * - An absent `retention` gives `keep`. An absent `values` gives no values. An absent `starts` gives false.
+ * - An entry with the field `retention` and the switch `retention` fails, because the two can disagree.
  */
-export const decodeCatalogEntry: Decoder<EventTypeEntry> = (value) =>
-  mapResult(decodeEntryFields(value), ({ retention = "keep", values = [], starts = false, ...fields }): EventTypeEntry => ({ ...fields, retention, values, starts }));
+export const decodeCatalogEntry: Decoder<EventTypeEntry> = (value) => {
+  const decoded = decodeEntryFields(value);
+  if (decoded.tag === "err") return decoded;
+  const { retention, values = [], starts = false, options, ...fields } = decoded.value;
+  if (retention !== undefined && options?.retention !== undefined) return err(problem(["options", "retention"], "no value: the field retention of the entry has the rule", options.retention));
+  return ok({ ...fields, retention: retention ?? "keep", values, starts, ...(options === undefined ? {} : { options }) });
+};
