@@ -16,6 +16,12 @@ export const CALL_DURATION = "rpc.server.call.duration";
 /** The name of the histogram of the RPC semantic conventions: the duration of each try that a client sends, in seconds */
 export const CLIENT_CALL_DURATION = "rpc.client.call.duration";
 
+/**
+ * The value of `rpc.method` for a call of a path that the server does not know, as the RPC semantic conventions give.
+ * A caller can send each text as a path. The text itself makes one series for each value.
+ */
+export const OTHER_METHOD = "_OTHER";
+
 /** The bucket boundaries that the RPC semantic conventions give, in seconds */
 const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
 
