@@ -7,10 +7,12 @@
  * - Each step is one point of the histogram `procedures.eventlog.follow.duration`, in seconds, with the outcome:
  *   `events`, `reset` or `error`. The count of the points with `reset` gives the resets.
  * - A failed step is a log record of severity ERROR in the context of its span, so the record has the trace link.
+ * - Each call of the follow client of a page is one span `eventlog.follow.client` and one point of the counter
+ *   `procedures.eventlog.follow.client.calls`. Each ring of the doorbell of a host is one point of a counter too.
  * - No span, point or record holds a subject, an actor, a workspace, a cursor or the data of an event.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Histogram, type Link, type MeterProvider, type Span } from "@opentelemetry/api";
+import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Context, type Counter, type Histogram, type Link, type MeterProvider, type Span } from "@opentelemetry/api";
 
 /** The parts of a step of a follow that the telemetry reads. */
 type ObservedStep = { readonly kind: "events"; readonly events: readonly unknown[]; readonly caughtUp: boolean } | { readonly kind: "reset" };
@@ -161,4 +163,103 @@ export function observeAsync<T>(operation: string, run: () => Promise<T>, links:
       throw error;
     }
   });
+}
+
+/** The name of the span of one call of `eventlog.follow` by the follow client of a page. */
+export const FOLLOW_CLIENT_SPAN = "eventlog.follow.client";
+
+/** The name of the counter of the calls of the follow client, by their outcome. */
+export const FOLLOW_CLIENT_CALLS = "procedures.eventlog.follow.client.calls";
+
+/** The event name of the log record of a call that a retry can repair. */
+export const FOLLOW_CLIENT_RETRY_EVENT = "procedures.eventlog.follow.client.retry";
+
+/** The event name of the log record of a failure that ends the follow client. */
+export const FOLLOW_CLIENT_FAILURE_EVENT = "procedures.eventlog.follow.client.failure";
+
+/** The name of the attribute of the number of a call of the follow client, from 1. Only the span has it. */
+export const FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE = "procedures.eventlog.attempt";
+
+/**
+ * The outcome of one call of the follow client.
+ *
+ * - `ended`: the page stopped the follow.
+ * - `retry`: a retry can repair the failure. The client calls again from its cursor.
+ * - `reset`: the log does not know the cursor.
+ * - `error`: the failure ends the follow.
+ */
+export type FollowClientOutcome = "ended" | "retry" | "reset" | "error";
+
+/** The counter of each meter provider. A new global provider gets a new counter. */
+const callCounters = new WeakMap<MeterProvider, Counter>();
+
+/** One call of the follow client: its span, and the function that ends it. */
+export interface FollowClientCall {
+  /** The context of the span. Each read of the stream of the call occurs in it, so the call carries the trace. */
+  readonly context: Context;
+  /** This function adds the count of the events of an item to the span. */
+  received(events: number): void;
+  /** This function ends the call with its outcome. The follow client ends each call one time. */
+  end(outcome: FollowClientOutcome, errorType?: string): void;
+}
+
+/**
+ * This function starts the span of one call of the follow client.
+ *
+ * - At its end, the call is one point of the counter `procedures.eventlog.follow.client.calls`, with its outcome.
+ * - A `retry` is a log record of severity WARN, and an `error` is a log record of severity ERROR. Each record has the
+ *   trace link of the span.
+ * - No signal holds a cursor, a workspace, a subject or the data of an event.
+ */
+export function startFollowClientCall(attempt: number): FollowClientCall {
+  const span = trace.getTracer(EVENTLOG_SCOPE).startSpan(FOLLOW_CLIENT_SPAN, { kind: SpanKind.INTERNAL, attributes: { [FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE]: attempt } });
+  const spanContext = trace.setSpan(context.active(), span);
+  let events = 0;
+  return {
+    context: spanContext,
+    received(count) {
+      events += count;
+    },
+    end(outcome, type) {
+      const typed = type === undefined ? {} : { [EVENTLOG_ATTRIBUTES.errorType]: type };
+      span.setAttributes({ [EVENTLOG_ATTRIBUTES.outcome]: outcome, [EVENTLOG_ATTRIBUTES.events]: events, ...typed });
+      if (outcome === "error") span.setStatus({ code: SpanStatusCode.ERROR });
+      const provider = metrics.getMeterProvider();
+      let counter = callCounters.get(provider);
+      if (counter === undefined) {
+        counter = provider.getMeter(EVENTLOG_SCOPE).createCounter(FOLLOW_CLIENT_CALLS, { unit: "{call}", description: "The calls of eventlog.follow by the follow client of a page, by their outcome." });
+        callCounters.set(provider, counter);
+      }
+      counter.add(1, { [EVENTLOG_ATTRIBUTES.outcome]: outcome, ...typed });
+      if (outcome === "retry" || outcome === "error") {
+        const retry = outcome === "retry";
+        logs.getLogger(EVENTLOG_SCOPE).emit({
+          eventName: retry ? FOLLOW_CLIENT_RETRY_EVENT : FOLLOW_CLIENT_FAILURE_EVENT,
+          severityNumber: retry ? SeverityNumber.WARN : SeverityNumber.ERROR,
+          severityText: retry ? "WARN" : "ERROR",
+          body: retry ? "A call of the follow client failed. The client calls again from its cursor." : "A failure ended the follow client.",
+          attributes: typed,
+          context: spanContext,
+        });
+      }
+      span.end();
+    },
+  };
+}
+
+/** The name of the counter of the rings of the doorbell of a host. */
+export const DOORBELL_RINGS = "procedures.eventlog.doorbell.rings";
+
+/** The counter of the rings of each meter provider. */
+const ringCounters = new WeakMap<MeterProvider, Counter>();
+
+/** This function counts one ring of the doorbell of a host. The point has no attribute. */
+export function countRing(): void {
+  const provider = metrics.getMeterProvider();
+  let counter = ringCounters.get(provider);
+  if (counter === undefined) {
+    counter = provider.getMeter(EVENTLOG_SCOPE).createCounter(DOORBELL_RINGS, { unit: "{ring}", description: "The rings of the doorbell of a host of the event log: one for each append that added an event." });
+    ringCounters.set(provider, counter);
+  }
+  counter.add(1);
 }

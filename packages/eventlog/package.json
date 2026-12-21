@@ -26,6 +26,16 @@
       "types": "./dist/procedures.d.ts",
       "import": "./dist/procedures.js",
       "default": "./dist/procedures.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js",
+      "default": "./dist/host.js"
+    },
+    "./follow-client": {
+      "types": "./dist/follow-client.d.ts",
+      "import": "./dist/follow-client.js",
+      "default": "./dist/follow-client.js"
     }
   },
   "files": [
@@ -43,6 +53,11 @@
     "test:watch": "vitest"
   },
   "sideEffects": false,
+  "client": {
+    "browser": [
+      "./follow-client"
+    ]
+  },
   "devDependencies": {
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
@@ -62,7 +77,8 @@
     "@mark1russell7/rigor-proxy": "^0.5.3",
     "@mark1russell7/rigor-statistics": "^0.2.19",
     "express": "^5.2.1",
-    "@types/express": "^5.0.6"
+    "@types/express": "^5.0.6",
+    "@procedures/peer": "workspace:*"
   },
   "engines": {
     "node": ">=22"
