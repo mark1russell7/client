@@ -48,6 +48,7 @@ const RELEASED = {
   "/api/annotations": "0.4.21",
   "/api/service-graph": "0.4.21",
   "/api/alerts": "0.4.21",
+  "/api/traceql": "0.4.17",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */
@@ -85,12 +86,13 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(16);
+    expect(newer).toHaveLength(17);
     expect(newer).toContain("chartEvents");
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
     expect(newer).toContain("traceShapeRatchet");
     for (const route of ["serviceGraph", "chartEvents", "alerts"] as const) expect(newer).toContain(route);
+    expect(newer).toContain("traceql");
   });
 
   it("gives SINK_TOO_OLD with the route, the version that it needs and the upgrade steps, for each newer route", () => {
@@ -188,6 +190,7 @@ describe("the procedures on a sink that is too old", () => {
     names: { of: "events" },
     logql: { query: '{service="shop"}' },
     promql: { query: "up" },
+    traceql: { query: "{ status = error }", hidden: ["payments"] },
     traceShapeRatchet: {},
     serviceGraph: {},
     profiles: {},

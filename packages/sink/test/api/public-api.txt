@@ -30,6 +30,7 @@ DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
 FIRST_SINK_VERSION: dist/api.d.ts#FIRST_SINK_VERSION
 FlameNode: dist/types.d.ts#FlameNode
 FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
+HIDDEN_SERVICE: dist/types.d.ts#HIDDEN_SERVICE
 HistogramView: dist/types.d.ts#HistogramView
 LinkSignal: dist/types.d.ts#LinkSignal
 LinkView: dist/types.d.ts#LinkView
@@ -52,6 +53,9 @@ MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
 MAX_SERVICE_GRAPH_MS: dist/types.d.ts#MAX_SERVICE_GRAPH_MS
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
 MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
+MAX_TRACEQL_HIDDEN: dist/types.d.ts#MAX_TRACEQL_HIDDEN
+MAX_TRACEQL_QUERY: dist/types.d.ts#MAX_TRACEQL_QUERY
+MAX_TRACEQL_SPANS: dist/types.d.ts#MAX_TRACEQL_SPANS
 MetricReading: dist/types.d.ts#MetricReading
 MetricReadingSchema: dist/types.d.ts#MetricReadingSchema
 NAME_PATTERN: dist/types.d.ts#NAME_PATTERN
@@ -213,6 +217,10 @@ SinkTraceShapeRatchetInput: dist/types.d.ts#SinkTraceShapeRatchetInput
 SinkTraceShapeRatchetInputSchema: dist/types.d.ts#SinkTraceShapeRatchetInputSchema
 SinkTraceShapeRatchetOutput: dist/types.d.ts#SinkTraceShapeRatchetOutput
 SinkTraceShapeRatchetOutputSchema: dist/types.d.ts#SinkTraceShapeRatchetOutputSchema
+SinkTraceqlInput: dist/types.d.ts#SinkTraceqlInput
+SinkTraceqlInputSchema: dist/types.d.ts#SinkTraceqlInputSchema
+SinkTraceqlOutput: dist/types.d.ts#SinkTraceqlOutput
+SinkTraceqlOutputSchema: dist/types.d.ts#SinkTraceqlOutputSchema
 SinkTracesInput: dist/types.d.ts#SinkTracesInput
 SinkTracesInputSchema: dist/types.d.ts#SinkTracesInputSchema
 SinkTracesOutput: dist/types.d.ts#SinkTracesOutput
@@ -225,6 +233,10 @@ SpanViewSchema: dist/types.d.ts#SpanViewSchema
 TRACE_ID_INPUT: dist/types.d.ts#TRACE_ID_INPUT
 TraceView: dist/types.d.ts#TraceView
 TraceViewSchema: dist/types.d.ts#TraceViewSchema
+TraceqlSpanView: dist/types.d.ts#TraceqlSpanView
+TraceqlSpanViewSchema: dist/types.d.ts#TraceqlSpanViewSchema
+TraceqlTraceView: dist/types.d.ts#TraceqlTraceView
+TraceqlTraceViewSchema: dist/types.d.ts#TraceqlTraceViewSchema
 chartEventProblems: dist/api.d.ts#chartEventProblems
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
@@ -265,6 +277,7 @@ sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
 sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
 sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
 sinkTraceShapeRatchet: dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
+sinkTraceql: dist/procedures/sink/traceql.d.ts#sinkTraceql
 sinkTraces: dist/procedures/sink/traces.d.ts#sinkTraces
 tagProblems: dist/api.d.ts#tagProblems
 windowOf: dist/call.d.ts#windowOf
@@ -330,6 +343,7 @@ export declare const SINK_ROUTES: {
     readonly names: "/api/names";
     readonly logql: "/api/logql";
     readonly promql: "/api/promql";
+    readonly traceql: "/api/traceql";
     readonly traceShapeRatchet: "/api/trace-shape/ratchet";
     readonly serviceGraph: "/api/service-graph";
     readonly profiles: "/api/profiles";
@@ -377,6 +391,7 @@ export interface SinkAnswers {
     readonly names: SinkNamesOutput;
     readonly logql: SinkLogqlOutput;
     readonly promql: SinkPromqlOutput;
+    readonly traceql: SinkTraceqlOutput;
     readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
     readonly serviceGraph: SinkServiceGraphOutput;
     readonly profiles: SinkProfilesOutput;
@@ -439,6 +454,12 @@ export type SinkQuery = {
     readonly query: string;
     readonly step?: number | undefined;
     readonly time?: number | undefined;
+} | {
+    readonly route: "traceql";
+    readonly window?: SinkWindow | undefined;
+    readonly query: string;
+    readonly spans?: number | undefined;
+    readonly hidden?: readonly string[] | undefined;
 } | {
     readonly route: "flame";
     readonly window?: SinkWindow | undefined;
@@ -774,6 +795,9 @@ export declare function sinkTraceShapeRatchet(input: SinkTraceShapeRatchetInput,
 ### dist/procedures/sink/trace.d.ts#sinkTrace
 export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): Promise<SinkTraceOutput>;
 
+### dist/procedures/sink/traceql.d.ts#sinkTraceql
+export declare function sinkTraceql(input: SinkTraceqlInput, context: SinkContext): Promise<SinkTraceqlOutput>;
+
 ### dist/procedures/sink/traces.d.ts#sinkTraces
 export declare function sinkTraces(input: SinkTracesInput, context: SinkContext): Promise<SinkTracesOutput>;
 
@@ -957,6 +981,9 @@ export interface FlameNode {
 ### dist/types.d.ts#FlameNodeSchema
 export declare const FlameNodeSchema: z.ZodType<FlameNode>;
 
+### dist/types.d.ts#HIDDEN_SERVICE
+export declare const HIDDEN_SERVICE: RegExp;
+
 ### dist/types.d.ts#HistogramView
 export interface HistogramView {
     readonly count: number;
@@ -1050,6 +1077,15 @@ export declare const MAX_TEXT = 200;
 
 ### dist/types.d.ts#MAX_TIMEOUT_MS
 export declare const MAX_TIMEOUT_MS = 120000;
+
+### dist/types.d.ts#MAX_TRACEQL_HIDDEN
+export declare const MAX_TRACEQL_HIDDEN = 100;
+
+### dist/types.d.ts#MAX_TRACEQL_QUERY
+export declare const MAX_TRACEQL_QUERY = 4096;
+
+### dist/types.d.ts#MAX_TRACEQL_SPANS
+export declare const MAX_TRACEQL_SPANS = 100;
 
 ### dist/types.d.ts#MetricReading
 export interface MetricReading {
@@ -1610,6 +1646,27 @@ export interface SinkTraceShapeRatchetOutput {
 ### dist/types.d.ts#SinkTraceShapeRatchetOutputSchema
 export declare const SinkTraceShapeRatchetOutputSchema: z.ZodType<SinkTraceShapeRatchetOutput>;
 
+### dist/types.d.ts#SinkTraceqlInput
+export interface SinkTraceqlInput extends SinkWindowInput {
+    readonly query: string;
+    readonly spans?: number | undefined;
+    readonly hidden?: readonly string[] | undefined;
+}
+
+### dist/types.d.ts#SinkTraceqlInputSchema
+export declare const SinkTraceqlInputSchema: z.ZodType<SinkTraceqlInput, Given<SinkTraceqlInput>>;
+
+### dist/types.d.ts#SinkTraceqlOutput
+export interface SinkTraceqlOutput {
+    readonly traces: readonly TraceqlTraceView[];
+    readonly scannedSpans: number;
+    readonly scannedTraces: number;
+    readonly complete: boolean;
+}
+
+### dist/types.d.ts#SinkTraceqlOutputSchema
+export declare const SinkTraceqlOutputSchema: z.ZodType<SinkTraceqlOutput>;
+
 ### dist/types.d.ts#SinkTracesInput
 export interface SinkTracesInput extends SinkWindowInput {
     readonly name?: string | undefined;
@@ -1672,3 +1729,29 @@ export interface TraceView {
 
 ### dist/types.d.ts#TraceViewSchema
 export declare const TraceViewSchema: z.ZodType<TraceView>;
+
+### dist/types.d.ts#TraceqlSpanView
+export interface TraceqlSpanView {
+    readonly spanId: string;
+    readonly parentId: string | null;
+    readonly service: string;
+    readonly name: string;
+    readonly startMs: number;
+    readonly durationMs: number;
+    readonly status: number;
+    readonly kind: number;
+    readonly selected: Attributes;
+}
+
+### dist/types.d.ts#TraceqlSpanViewSchema
+export declare const TraceqlSpanViewSchema: z.ZodType<TraceqlSpanView>;
+
+### dist/types.d.ts#TraceqlTraceView
+export interface TraceqlTraceView extends TraceView {
+    readonly matched: number;
+    readonly spanSet: readonly TraceqlSpanView[];
+    readonly partial: boolean;
+}
+
+### dist/types.d.ts#TraceqlTraceViewSchema
+export declare const TraceqlTraceViewSchema: z.ZodType<TraceqlTraceView>;
