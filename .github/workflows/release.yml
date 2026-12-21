@@ -35,14 +35,17 @@ name: Release
 #   ci              Stops when the commit has no green CI run. In a push run, it first waits for
 #                   the CI run of the commit, which starts at the same time as this run. It holds
 #                   only "actions: read" and runs no code of this repository.
-#   build           Stops when the commit is not on main. Installs, builds and does the checks. In
-#                   a dispatch run with changesets, it opens or updates the version pull request,
-#                   and the run stops there. Else scripts/publish-ci.ts packs each version that is
-#                   not on npm (the artifact "release") and writes the plan of the GitHub releases
-#                   (the artifact "tags"). A version-commit run does not start the Changesets
-#                   action, so it packs the versions of its commit. This job runs the code of this
-#                   repository, so it gets no OIDC token. "contents: write" and "pull-requests:
-#                   write" are only for the version pull request.
+#   build           reusable-release-build.yml of the template. Stops when the commit is not on
+#                   main, and gives the mode. In a dispatch run with changesets, the mode is
+#                   "version": it packs nothing. Else it installs, builds, packs each version that
+#                   is not on npm (the artifact "release"), writes the plan of the GitHub releases
+#                   (the artifact "tags") and starts scripts/check-packages.ts. A version-commit
+#                   run gives the input mode "publish", so it packs the versions of its commit.
+#                   This job runs the code of this repository with "contents: read" only, so it
+#                   gets no OIDC token.
+#   version         reusable-release-version.yml of the template, in the mode "version" or after a
+#                   drift: opens or updates the version pull request. It holds "contents: write"
+#                   and "pull-requests: write", and gets no OIDC token.
 #   publish         The npm-publish action of the template publishes each tarball whose version npm
 #                   does not have. Only this job holds "id-token: write". It runs no code of this
 #                   repository: no checkout, no install, no package scripts.
@@ -245,143 +248,73 @@ jobs:
             exit 1
           fi
 
+  # The shared build job of the template (reusable-release-build.yml, RELEASING.md of the template). It stops when the
+  # commit is not on main, and gives the mode of the run:
+  #
+  #   version   A dispatch run when changesets wait: the job installs nothing and packs nothing. The job "version"
+  #             opens or updates the version pull request.
+  #   publish   The job installs, builds (the build script of the root package.json), packs each version that is not on
+  #             npm (scripts/release/pack.ts of the template: the artifact "release") and writes the plan of the GitHub
+  #             releases (the artifact "tags"). Then the command after-pack checks the packages as a user gets them
+  #             (scripts/check-packages.ts) and gives the versions to publish.
+  #
+  # A version-commit run gives the input mode "publish": it packs the versions of its commit, also when a newer
+  # changeset waits there. A dispatch run gives "auto": the pending changesets give the mode. The gates of the commit
+  # (typecheck, tests, lint:ste) are in its green CI run (the job "ci"), so this job does not start them again.
+  #
+  # This job runs the code of this repository with "contents: read" only, and gets no OIDC token.
   build:
     name: Check, version or pack
     # A skipped "ci" (a push that does not change the version) skips this job and the jobs after it.
     needs: [gate, ci]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The template pin of the input mode (template PR 796). Move it to a commit of template main before the merge.
+    uses: mark1russell7/template/.github/workflows/reusable-release-build.yml@ab1147d72561b0ba46570b56080eba4de7e801ca # release-build-mode-input
     permissions:
-      # The version pull request of a dispatch run: a branch and a pull request. No id-token: this job runs the code of this repository.
+      contents: read
+    with:
+      mode: ${{ needs.gate.outputs.kind == 'version-commit' && 'publish' || 'auto' }}
+      # The outputs of the command (fromJSON(needs.build.outputs.after-pack)):
+      #   packages        The versions to publish, "name@version" with a space between them. Empty: npm has each
+      #                   version, and the jobs publish, github-release and latest do not start.
+      #   client-version  The version of @procedures/client, for the job latest.
+      after-pack: |
+        # The tarballs as npm gives them. No git dependencies: npm 12 does not install them.
+        node scripts/check-packages.ts
+        packages=$(awk 'NF { printf "%s%s@%s", (n++ ? " " : ""), $1, $2 }' "$RELEASE_DIR/packages.txt")
+        {
+          echo "packages=$packages"
+          echo "client-version=$(node -p "require('./packages/client/package.json').version")"
+        } >> "$GITHUB_OUTPUT"
+        if [ -z "$packages" ]; then
+          echo "npm has each version. The run publishes nothing." >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+  # The version pull request: in the mode "version", or after a drift of the build (shipped files that differ from npm
+  # at the same version, with no code change). Then the job writes a patch changeset for the drift packages first. It
+  # runs the code of this repository (the install and `changeset version`), so it gets no OIDC token. Only this job
+  # holds "pull-requests: write".
+  #
+  # The token is a token of the GitHub App mark1russell7-version-pr (contents and pull requests: write, installed on
+  # client and vex only). GitHub holds each pull_request run of a push of the workflow token until a person approves
+  # it (#796 and #798 on 2026-11-26), but not the runs of a push of an App. So the required checks of the version pull
+  # request run with no click.
+  version:
+    name: Version pull request
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build.outputs.mode == 'version' || needs.build.outputs.drift != '') }}
+    uses: mark1russell7/template/.github/workflows/reusable-release-version.yml@ab1147d72561b0ba46570b56080eba4de7e801ca # release-build-mode-input
+    permissions:
       contents: write
       pull-requests: write
-    outputs:
-      # version: changesets wait, and the job opened or updated the version pull request.
-      # publish: packages.txt names the versions to publish. none: npm has each version.
-      mode: ${{ steps.changesets.outputs.has-changesets == 'true' && 'version' || steps.pack.outputs.mode }}
-      # The versions to publish, "name@version" with a space between them
-      packages: ${{ steps.pack.outputs.packages }}
-      client-version: ${{ steps.pack.outputs.client-version }}
-    steps:
-      # A release publishes only a commit on main (the step of reusable-release-build.yml of the
-      # template). The GitHub compare API (main...<commit>) gives "identical" for the head of main
-      # and "behind" for an older commit of main. "ahead" and "diverged" are commits that main does
-      # not have. Thus a temporary branch release/<version> at a version commit of main passes. A
-      # push run is on a commit of main: "identical", or "behind" when main got newer commits
-      # while the run waited.
-      - name: The commit is on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status); then
-            echo "::error::GitHub did not compare the commit $GITHUB_SHA with main. Start the run again."
-            exit 1
-          fi
-          echo "The commit $GITHUB_SHA ($GITHUB_REF) compared with main: $status"
-          if [ "$status" != identical ] && [ "$status" != behind ]; then
-            echo "::error::A release runs only for a commit that is on main. The commit $GITHUB_SHA of $GITHUB_REF is not on main (status: $status). Merge it to main, then start the release on main."
-            exit 1
-          fi
-      # No credentials in .git/config: the code of this repository runs in this job. Version 2 of
-      # the Changesets action pushes the version commit with the GitHub API and its github-token
-      # input, not with git.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The pnpm version comes from "packageManager" in package.json
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      # No dependency cache: the tarballs of a release come from the registry and the lockfile only.
-      # No registry-url: this job does not publish.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 26
-          package-manager-cache: false
-      # `lib new` runs cue-config, which needs the CUE binary (the scaffold test of mark)
-      # The shared action retries the download, keeps the archive in a cache, and checks its SHA-256 also on a cache hit.
-      # The SHA-256 is the digest that GitHub records for the Linux amd64 asset (CUE publishes no checksums file).
-      - name: Install CUE
-        uses: mark1russell7/template/.github/actions/setup-cue@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
-        with:
-          version: "0.15.1"
-          sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm lint:ste
-      # The tarballs as npm gives them. No git dependencies: npm 12 does not install them.
-      - run: node scripts/check-packages.ts
-      # Version 2 of the action: the inputs have the suffix -script, and the token is the input
-      # github-token (the App token below). With changesets, it opens or updates the version pull request. Without
-      # changesets, it does nothing: it has no publish-script. The later steps pack the versions.
-      #
-      # Only in a dispatch run. With changesets, the action moves the working tree to the branch
-      # changeset-release/main, resets it to the commit of the run, and starts the version script
-      # there: the package.json files get the next versions (prepareBranch in src/github.ts,
-      # runVersion in src/run.ts of the action). Its commit goes to GitHub through the API, and the
-      # working tree keeps the new versions. A pack after it packs those versions, not the versions
-      # of the commit. Thus a version-commit run does not start the action, and packs the versions of
-      # its commit, also when a newer changeset waits there.
-      #
-      # The token is a token of the GitHub App mark1russell7-version-pr (contents and pull requests:
-      # write, installed on client and vex only). GitHub holds each pull_request run of a push of the
-      # workflow token until a person approves it (#796 and #798 on 2026-11-26), but not the runs of a
-      # push of an App. So the required checks of the version pull request run with no click. The token
-      # is for this repository only.
-      - name: Make the token of the version App
-        id: app
-        if: needs.gate.outputs.kind == 'dispatch'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          app-id: ${{ vars.VERSION_PR_APP_ID }}
-          private-key: ${{ secrets.VERSION_PR_APP_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-      - id: changesets
-        if: needs.gate.outputs.kind == 'dispatch'
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
-        with:
-          version-script: pnpm exec changeset version
-          pr-title: Version the packages
-          commit-message: Version the packages
-          github-token: ${{ steps.app.outputs.token }}
-      # pnpm packs each version that is not on npm, and the script writes the plan of the GitHub
-      # releases. The npm CLI of the publish job publishes the tarballs: the publish of pnpm 12 got
-      # HTTP 404 on 2026-10-16 (scripts/publish-ci.ts tells more).
-      - name: Pack the versions that are not on npm
-        id: pack
-        if: needs.gate.outputs.kind == 'version-commit' || steps.changesets.outputs.has-changesets == 'false'
-        run: |
-          node scripts/publish-ci.ts "$RUNNER_TEMP/release" "$RUNNER_TEMP/tags.json"
-          packages=$(awk 'NF { printf "%s%s@%s", (n++ ? " " : ""), $1, $2 }' "$RUNNER_TEMP/release/packages.txt")
-          if [ -n "$packages" ]; then mode=publish; else mode=none; fi
-          {
-            echo "mode=$mode"
-            echo "packages=$packages"
-            echo "client-version=$(node -p "require('./packages/client/package.json').version")"
-          } >> "$GITHUB_OUTPUT"
-          if [ "$mode" = none ]; then
-            echo "npm has each version. The run publishes nothing." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - if: steps.pack.outputs.mode == 'publish'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: release
-          path: ${{ runner.temp }}/release/
-          if-no-files-found: error
-          retention-days: 30
-      - if: steps.pack.outputs.mode == 'publish'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: tags
-          path: ${{ runner.temp }}/tags.json
-          if-no-files-found: error
-          retention-days: 30
+    with:
+      app-id: ${{ vars.VERSION_PR_APP_ID }}
+    secrets:
+      app-key: ${{ secrets.VERSION_PR_APP_KEY }}
 
   publish:
     name: Publish to npm
     needs: build
-    if: needs.build.outputs.mode == 'publish'
+    if: ${{ needs.build.result == 'success' && needs.build.outputs.mode == 'publish' && fromJSON(needs.build.outputs.after-pack).packages != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -397,7 +330,7 @@ jobs:
       # skips each version that is on npm, so a new start after a partial publish is safe.
       # A push run has no inputs, so it gets the default "error".
       - id: publish
-        uses: mark1russell7/template/.github/actions/npm-publish@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        uses: mark1russell7/template/.github/actions/npm-publish@ab1147d72561b0ba46570b56080eba4de7e801ca # release-build-mode-input
         with:
           new-packages: ${{ inputs.new-packages || 'error' }}
 
@@ -405,13 +338,13 @@ jobs:
     name: Git tags and GitHub releases
     needs: [build, publish]
     # Also after a failed publish: each version that it published before the failure gets its tag.
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'publish' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'publish' && fromJSON(needs.build.outputs.after-pack).packages != '' }}
     # It reads the plan (the artifact "tags"). A version of this run gets its tag at the commit of
     # the run. A version of an earlier run gets its tag only from the npm provenance statement of
     # this repository. It skips each tag that exists. GitHub refuses (HTTP 403) a tag from the
     # workflow token on a commit whose workflow files match no branch. Then the summary of the run
     # has the command for the owner, or start scripts/release-tags.ts.
-    uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+    uses: mark1russell7/template/.github/workflows/reusable-release-tag.yml@ab1147d72561b0ba46570b56080eba4de7e801ca # release-build-mode-input
     permissions:
       contents: write
     with:
@@ -422,7 +355,7 @@ jobs:
   latest:
     name: The release of the client is the latest one
     needs: [build, github-release]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'publish' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.mode == 'publish' && fromJSON(needs.build.outputs.after-pack).packages != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -430,7 +363,7 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.client-version }}
+          VERSION: ${{ fromJSON(needs.build.outputs.after-pack).client-version }}
         run: |
           if ! [[ "$VERSION" =~ ^[0-9A-Za-z.+-]+$ ]]; then
             echo "::error::The version \"$VERSION\" of @procedures/client is not correct."

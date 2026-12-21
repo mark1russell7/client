@@ -107,7 +107,7 @@ A user who installs an old package sees "Moved to `@procedures/<name>`". The old
 2. Start `gh workflow run release.yml --repo mark1russell7/client`, or "Release" from Actions on GitHub. With changesets on `main`, the workflow opens or updates the pull request "Version the packages". It sets the new versions and writes the change logs.
 3. GitHub starts no checks for a pull request that the workflow token opens. To start the checks, close the version pull request and open it again.
 4. Merge the version pull request when its checks are green. Merge it with your own account: a merge with the workflow token starts no workflow. The merge starts the release workflow, and no second start is necessary. The run waits for the green CI run of the merge on `main`, and then it publishes.
-5. The workflow does the checks and the strict package check. Then `scripts/publish-ci.ts` packs each version that is not on npm. A different job publishes the tarballs with provenance.
+5. The shared build job of the template packs each version that is not on npm, and the strict package check examines the packages. A different job publishes the tarballs with provenance.
 6. For each version that it publishes, the workflow makes the git tag `<name>@<version>` and a GitHub release with the change log of that version.
    - If a release made no tags or no GitHub releases, start `node scripts/release-tags.ts --commit <sha of "Version the packages">`. It makes the missing ones, and `--dry-run` tells them first. The tags and releases of 0.3.0 come from this script.
 7. If the publish stops, open the run on GitHub and start "Re-run failed jobs". The jobs skip the versions that are on npm.
@@ -145,24 +145,27 @@ A push run waits for the CI run of its commit in the job `ci`, for 120 minutes o
 
 ### The jobs of the release workflow
 
-The workflow has six jobs. Only one job starts the code of this repository, and that job gets no OIDC token. The release of `mark1russell7/template` uses the same pattern.
+The workflow has seven jobs. Only the jobs `build` and `version` start the code of this repository, and they get no OIDC token. The jobs `build`, `version` and `github-release` are the shared workflows of `mark1russell7/template` (its `RELEASING.md`).
 
 | Job | Permissions | What it does |
 |---|---|---|
 | `gate` | `contents: read`, `pull-requests: read` | It reads the version of the commit and of `main` before the push, and the pull request of the commit, with the GitHub API. It gives the kind of the run: `version-commit`, `none` or `dispatch`. |
 | `ci` | `actions: read` | It stops the run when the commit has no green CI run on `main`. In a push run, it first waits for that CI run. |
-| `build` | `contents: write`, `pull-requests: write` | It does the checks. Then it opens the version pull request, or it packs the versions that are not on npm. |
+| `build` | `contents: read` | The workflow `reusable-release-build.yml` of the template. It gives the mode of the run. In the mode `publish`, it packs the versions that are not on npm and starts the strict package check. |
+| `version` | `contents: write`, `pull-requests: write` | The workflow `reusable-release-version.yml` of the template. In the mode `version`, or after a drift, it opens or updates the version pull request. |
 | `publish` | `id-token: write` | The action `npm-publish` of the template publishes the tarballs with the npm CLI. |
 | `github-release` | `contents: write` | The workflow `reusable-release-tag.yml` of the template makes the git tags and the GitHub releases. |
 | `latest` | `contents: write` | It makes the release of `@procedures/client` the latest release. |
 
 - The jobs `gate` and `ci` do no checkout. They read only data from the GitHub API.
-- The job `build` installs, builds and tests the code of this repository. Its write permissions are only for the version pull request.
-- `scripts/publish-ci.ts` writes two artifacts of the run. The artifact `release` has `packages.txt` and the tarballs. The artifact `tags` has the plan of the GitHub releases.
+- The job `build` installs and builds the code of this repository. The typecheck, the tests and `lint:ste` are in the green CI run of the commit (the job `ci`), so the job does not start them again.
+- A dispatch run with changesets has the mode `version`. A version-commit run gives the input mode `publish`, so it packs the versions of its commit, also when a newer changeset waits there.
+- The template scripts `pack.ts` and `tags.ts` write two artifacts of the run. The artifact `release` has `packages.txt` and the tarballs. The artifact `tags` has the plan of the GitHub releases.
+- For a version that is on npm, `pack.ts` compares the tarball with the tarball of npm. A difference with no code change is a drift: the job `version` writes a patch changeset for it.
 - pnpm packs each package, so the tarballs have the versions of the `workspace:*` dependencies.
 - On 2026-10-16, the publish of pnpm 12 got HTTP 404 for each package. Thus the npm CLI publishes the tarballs.
 - The jobs `publish`, `github-release` and `latest` do no checkout and no install. They start only the pinned action and workflow of the template, and `gh`.
-- When npm has each version, the job `build` writes the mode `none`, and the later jobs do not start.
+- When npm has each version, the output `packages` of the job `build` is empty, and the jobs `publish`, `github-release` and `latest` do not start.
 - The action `npm-publish` skips each version that is on npm. Thus a second run after a partial publish is safe.
 - After a failed publish, the job `github-release` still makes the tags of the versions that the run published.
 - A version of an earlier run gets a tag only when npm has its provenance statement from this repository. The tag goes on the commit of that statement.
