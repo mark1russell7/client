@@ -337,6 +337,9 @@ importers:
 
   packages/apps:
     dependencies:
+      '@mark1russell7/coeval':
+        specifier: ^0.39.6
+        version: 0.39.7(55c56c64a1ac552cef68584c993eb321)
       '@mark1russell7/collections':
         specifier: ^0.12.6
         version: 0.12.6(55c56c64a1ac552cef68584c993eb321)
@@ -346,6 +349,9 @@ importers:
       '@mark1russell7/otel-ts':
         specifier: ^0.16.6
         version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.10
+        version: 0.2.10
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -359,9 +365,6 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
-      '@mark1russell7/rigor-generators':
-        specifier: ^0.2.10
-        version: 0.2.10
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)

@@ -48,7 +48,7 @@ export interface AppShape {
   readonly name: string;
   /** The kind of the shape. */
   readonly kind: ShapeKind;
-  /** The version of the shape: 1 for a new shape. An upgrade step moves the data from each version to the next one. */
+  /** The version of the shape: 1 for a new shape, and `SHAPE_VERSION_LIMIT` at most. An upgrade step moves the data from each version to the next one. */
   readonly version: number;
   /** The fields of the shape. A shape with no fields holds one plain value. */
   readonly fields?: readonly AppField[];
@@ -223,7 +223,7 @@ export type AppPath = readonly (string | number)[];
  * - `wrong-shape`: a line of the powers names a shape that cannot have the power, for example versions of a stream.
  * - `field-type`: a field has a key that its type does not use, or misses a key that its type needs.
  * - `bad-upgrade`: an upgrade step does not go from one version to the next one, or goes past its shape.
- * - `missing-upgrade`: a stored shape has no upgrade step to one of its versions.
+ * - `missing-upgrade`: a stored shape has no upgrade step to one of its versions. A shape gives one problem, for its first missing step.
  * - `cycle`: the dependencies of apps make a cycle.
  */
 export type AppProblemCode =

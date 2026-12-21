@@ -30,6 +30,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./changes": {
+      "types": "./dist/changes.d.ts",
+      "import": "./dist/changes.js",
+      "default": "./dist/changes.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
@@ -73,9 +78,11 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@mark1russell7/coeval": "^0.39.6",
     "@mark1russell7/collections": "^0.12.6",
     "@mark1russell7/optional": "^1.7.0",
     "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/rigor-generators": "^0.2.10",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
@@ -84,7 +91,6 @@
     "typescript": "^7.0.2",
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
-    "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
@@ -101,6 +107,7 @@
     "procedures": "./dist/register.js",
     "browser": [
       ".",
+      "./changes",
       "./module",
       "./needs",
       "./register"

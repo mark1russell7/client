@@ -20,7 +20,11 @@ export const APPS_SCOPE = "@procedures/apps";
 /** The histogram of the duration of each call of a procedure `apps.*`, in seconds. */
 export const APPS_DURATION_METRIC = "apps.call.duration";
 
-/** The counter of the problems that the checks find, with the code of each problem as an attribute. */
+/**
+ * The counter of the problems that the checks find, with the code of each problem as an attribute.
+ * `apps.diff` and `apps.applyChanges` count each problem of a manifest with the code `manifest`, so one refused manifest can add more than 1.
+ * The problem of the changes of `apps.applyChanges` has the code `change`. One call adds 1 at most, because the first problem stops the apply.
+ */
 export const APPS_PROBLEMS_METRIC = "apps.check.problems";
 
 /** The counter of the gaps that the reader of `artifact.json` names, with the code of each gap as an attribute. */
@@ -41,7 +45,7 @@ function instrumentsOf(): { problems: Counter; gaps: Counter; extraNeeds: Counte
     const meter = provider.getMeter(APPS_SCOPE);
     instruments = {
       provider,
-      problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems that the checks of app/1 find" }),
+      problems: meter.createCounter(APPS_PROBLEMS_METRIC, { unit: "{problem}", description: "The problems of a manifest of app/1, and the problems of the changes of apps.applyChanges" }),
       gaps: meter.createCounter(APPS_GAPS_METRIC, { unit: "{gap}", description: "The fields of artifact.json that the reader did not map" }),
       extraNeeds: meter.createCounter(APPS_EXTRA_NEEDS_METRIC, { unit: "{need}", description: "The needs of proposals that the saved app does not have" }),
     };
