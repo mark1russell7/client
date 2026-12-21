@@ -268,6 +268,8 @@ raisedRatchet: dist/exports/wraps.d.ts#raisedRatchet
 readWrapPackage: dist/exports/wrap-files.d.ts#readWrapPackage
 typesFileOf: dist/exports/wraps.d.ts#typesFileOf
 typesOf: dist/exports/wraps.d.ts#typesOf
+undescribedOutputFields: dist/exports/wraps.d.ts#undescribedOutputFields
+undescribedRose: dist/exports/wraps.d.ts#undescribedRose
 unwrappedProblems: dist/exports/wraps.d.ts#unwrappedProblems
 wrapManifest: dist/exports/wrap-files.d.ts#wrapManifest
 wrapsItself: dist/exports/wrap-files.d.ts#wrapsItself
@@ -770,6 +772,7 @@ export declare function writeWrap(dir: string, options?: WrapFilesOptions): Wrap
 export interface Coverage {
     readonly procedures: number;
     readonly functions: number;
+    readonly undescribed?: number;
 }
 
 ### dist/exports/wraps.d.ts#ExemptFunction
@@ -879,6 +882,15 @@ export declare function typesFileOf(manifest: Record<string, unknown>, entry: st
 
 ### dist/exports/wraps.d.ts#typesOf
 export declare function typesOf(target: unknown): string | undefined;
+
+### dist/exports/wraps.d.ts#undescribedOutputFields
+export declare function undescribedOutputFields(manifest: {
+    readonly procedures: readonly Pick<ExportProcedure, "name" | "output">[];
+    readonly $defs: ExportsManifest["$defs"];
+}): string[];
+
+### dist/exports/wraps.d.ts#undescribedRose
+export declare function undescribedRose(now: Coverage, ratchet: Coverage): boolean;
 
 ### dist/exports/wraps.d.ts#unwrappedProblems
 export declare function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options?: WrapsMessageOptions): string[];
