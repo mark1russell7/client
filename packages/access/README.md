@@ -148,6 +148,15 @@ canReadDoc(model, undefined, folder, doc); // => false
 - The policy has no superuser. An agent with no user gets only the rights that a list gives it.
 - A scope with no list gives no right. An unknown person reads nothing.
 - In this rights model, `write` does not give `read`, and `share` gives no other right.
+
+### Record scopes
+
+A record grant shares one record (a table, a workflow, a unit or a file) with another workspace. A record has the scope `record:<home>:<kind>:<id>`. Its parent is the scope of its home.
+
+- `RECORD_POLICY` is the workspace policy with the parent rule of a record scope. `recordAccess` is the engine of this policy.
+- `recordLists(model)` gives the list of each workspace and one list for each record with an active grant. A record with no grant takes the list of its home.
+- A grant is active when each owner of the home approved it (`recordGrantState`). Until then it waits and gives no right.
+- A member of the grantee gets the rights of the role, cut to the access of the grant. A grant opens no other record of the home.
 - A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
 - A caller that gets a problem from `modelProblems` uses no part of the model.
 
