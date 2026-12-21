@@ -28,7 +28,7 @@ The result is 140 tools (December 2026):
 | Namespace | Tools |
 |---|---|
 | `client` | 16: the control-flow procedures (`chain`, `parallel`, `conditional`, `tryCatch`, `map`, `reduce`, `and`, `or`) and `all`, `any`, `none`, `not`, `identity`, `constant`, `throw`, `trace` |
-| `cue` | 5: `add`, `generate`, `init`, `remove`, `validate` |
+| `cue` | 5: `add`, `generate`, `init`, `remove`, `validate`. A generated procedure of `@mark1russell7/cue` becomes a tool when each of its fields has a description (`proceduresWithoutText()` of `@procedures/compiler`). The home gives no such text yet. |
 | `docker` | 22: `build`, `compose.build`, `compose.down`, `compose.logs`, `compose.ps`, `compose.restart`, `compose.up`, `exec`, `images`, `inspect`, `logs`, `network.create`, `network.list`, `network.remove`, `ps`, `pull`, `rm`, `run`, `stop`, `tag`, `volume.create`, `volume.list` |
 | `handle` | 2: `list`, `close`. A handle is an object that a tool opened, for example a database. The end of the session closes its handles. |
 | `json` | 5: `diff`, `merge`, `patch`, `query`, `validate`. They are pure. |
