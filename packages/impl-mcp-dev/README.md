@@ -99,6 +99,7 @@ The rules and the table of all the procedures are in [CAPABILITIES-2026-10.md](.
 4. `McpServerTransport` gives the exposed procedures as tools over stdio. It tells Claude when the list of tools changes.
    `createMcpHost()` of `@procedures/mcp-server` builds the host: the same factory as `mcp.serve` and the MCP hosts of the apps.
 5. The host checks the program of each call to a data-driven procedure before the first step (`programCheckInterceptor` of `@procedures/compiler`). When the check finds an error, no step starts. Thus a refusal in step 3 comes before the write of step 1.
+6. The host refuses each call of a `pnpm` procedure with `global: true` (`no-global.ts`). Refer to "The global pnpm change".
 
 > [!WARNING]
 > A bundle without `mcpNamespaces` exposes every registered procedure, `shell.exec` too. `bundle-dev` has no `mcpNamespaces`. Thus `MCP_BUNDLES=@procedures/bundle-dev` gives Claude shell access through this server.
@@ -180,6 +181,32 @@ Put the lease in `MCP_PNPM_LEASE`, as a JSON array of the program and its first 
 - The wait for the lease counts in the time limit of the tool call, and in the `timeout` of the input.
 - The result of the tool is the result of the lease. A lease that refuses gives its exit code, and `success` is `false`.
 - In code, `createDevToolsHost({ ...config, pnpmLease })` takes the same list. The host puts `createPnpmModule({ lease })` of `@procedures/pnpm` before the bundles.
+
+## The global pnpm change
+
+`pnpm.add` and `pnpm.remove` accept `global: true` in their input. That option changes the global packages of the computer, not the dependencies of one project. A rule that permits the tool `pnpm.add` permits this change too.
+
+- The host refuses each call of a `pnpm` procedure with `global: true`. The error has the code `FORBIDDEN`, and the message names the tool. The command does not start, also with a lease.
+- The refusal holds at each depth. A program of `client.chain` that calls `pnpm.add` with `global: true` gets the same error, and no step of the program starts.
+- A call with `global: false` or with no `global` option works as before.
+- The refusal has no switch. A person who wants a global change runs `pnpm` in a shell, or runs the CLI of the procedures: the procedures keep the option.
+- The error records the refusal on the span of the call, with its code and its path.
+- `src/no-global.test.ts` tests the check and the host, with the bundle of all tools and with the bundle of only pnpm.
+
+## The bundle of only pnpm
+
+A session that installs and adds packages needs six tools: `pnpm.install`, `pnpm.add`, `pnpm.remove`, `pnpm.list`, `pnpm.why` and `pnpm.outdated`. The full bundle holds 140 tools and the modules of docker, mongo, sqlite and the other namespaces. Put the narrow bundle in `MCP_BUNDLES`:
+
+```json
+"env": { "MCP_BUNDLES": "@procedures/bundle-mcp/pnpm" }
+```
+
+- The bundle has the same six tools and the same exclusions as the `pnpm` namespace of `@procedures/bundle-mcp`. `MCP_PNPM_LEASE` and the refusal of `global: true` work with it.
+- The memory of the host at start was measured in a new Node.js process with `node --expose-gc`. Five runs on 12-21 (Node.js 26, Linux) gave these values.
+  - The full bundle holds approximately 205 MB of resident memory (61 MB of heap).
+  - The bundle of only pnpm holds approximately 114 MB (28 MB of heap).
+  - Node.js alone holds approximately 43 MB. A session saves approximately 91 MB.
+- The rest of the 114 MB is the host itself: the client core, the MCP server and the compiler.
 
 ## The tool list
 

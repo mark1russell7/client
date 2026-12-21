@@ -36,6 +36,7 @@ import sinkModule from "@procedures/sink/module";
 import sqliteModule from "@procedures/sqlite/module";
 import vitestModule from "@procedures/vitest/module";
 import workflowModule from "@procedures/workflow/module";
+import { pnpmExclude } from "./pnpm-exclude.js";
 
 /**
  * The modules of the bundle, for `createRegistry()`. The modules that they require (the file,
@@ -161,12 +162,7 @@ export const mcpExclude: readonly string[] = [
   "procedure.sync",
   "procedure.remote",
   "procedure.register",
-  "pnpm.exec",
-  "pnpm.link",
-  "pnpm.pack",
-  "pnpm.run",
-  "pnpm.store.path",
-  "pnpm.update",
+  ...pnpmExclude,
   "sink.profiles",
   "sink.flame",
   "sink.traceShapeRatchet",

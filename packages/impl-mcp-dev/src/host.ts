@@ -5,7 +5,8 @@
  * from the global registry. Its policy comes from `hostPolicy()` of the core:
  * - only the tool surface of the bundles is exposed (`mcpNamespaces` less `mcpExclude`);
  * - `strictCalls`: a procedure of code that declares no nested calls calls only tools;
- * - each tool call has a time limit.
+ * - each tool call has a time limit;
+ * - a call of a `pnpm` procedure with `global: true` is refused (`no-global.ts`), at each depth.
  *
  * `server.ts` (the file in the MCP configuration of Claude Code) and `mark mcp` both run the
  * server with `runDevToolsServer()`, under `run()` of `@mark1russell7/service` (CLI-11). The host
@@ -52,6 +53,7 @@ import { pathToFileURL } from "node:url";
 import { ephemeral, localDev, service, type Lifecycle, type Profile, type RunOptions, type ServiceBuilder } from "@mark1russell7/service";
 import { httpTransport, type HttpKnobs, type HttpTransport } from "@mark1russell7/service/http";
 import { loadConfig, type McpServerConfig } from "./config.js";
+import { noPnpmGlobalInterceptor } from "./no-global.js";
 import { loadPeers, type PeerState } from "./peers.js";
 import { ms, seconds } from "@procedures/client";
 
@@ -251,7 +253,8 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
     readOnly: config.readOnly === true,
     // The token of the HTTP face is the token of the server: one admission for each HTTP request (CLI-2b)
     policy: { strictCalls: true, timeout: ms(config.toolTimeoutMs), ...(config.http?.token ? { token: config.http.token } : {}) },
-    ...(config.programCheck === false ? {} : { interceptors: ({ expose }) => [programCheckInterceptor({ registry, expose })] }),
+    // The refusal of a global pnpm change comes first: it holds at each depth, and it has no switch
+    interceptors: ({ expose }) => [noPnpmGlobalInterceptor(), ...(config.programCheck === false ? [] : [programCheckInterceptor({ registry, expose })])],
     name: config.serverName,
     version: config.serverVersion,
     ...(instructions !== undefined ? { instructions } : {}),
