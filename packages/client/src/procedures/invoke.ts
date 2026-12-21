@@ -35,7 +35,7 @@ import type {
 import { context as otelContext } from "@opentelemetry/api";
 import { pathToKey } from "./types.js";
 import { stepsIn } from "../tracing/otel.js";
-import { recordDeadlineHit, recordHandler, recordRefusal } from "../tracing/call-metrics.js";
+import { recordDeadlineHit, recordHandler, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
 import { validateSchema } from "./schema.js";
 import type { ProcedureRegistry } from "./registry.js";
 import { PROCEDURE_REGISTRY } from "./registry.js";
@@ -43,7 +43,7 @@ import { nestedCallRefusal } from "./policy.js";
 import { scopeOf, withScope, type HydrationEvent } from "./ref.js";
 import { UNLIMITED_CAPABILITY, capabilityRefusal, examinesNestedCall, narrowCapability, type CapabilityRefusalReason } from "./capability.js";
 import { NARROWING_METADATA_KEY, narrowWithin, narrowingOf, type NarrowingNote } from "./narrowing.js";
-import { timeoutAfterMs } from "./interceptors.js";
+import { makesApiSpans, timeoutAfterMs } from "./interceptors.js";
 import { carryUntrustedMarks, markUntrusted, untrustedFieldsOf } from "./untrusted.js";
 import type { Elicit } from "./elicit.js";
 import type { HandleScope } from "./handles.js";
@@ -452,16 +452,14 @@ function narrowedOptions(path: ProcedurePath, options: InvokeOptions): InvokeOpt
 }
 
 /**
- * This function runs a procedure: it validates the input, makes the context, runs the handler
- * and validates the output. It throws an `InvocationError` for an invocation that cannot run,
- * and the handler's own error when the handler throws. The interceptors of the options run
- * around these steps.
+ * This function does the steps of an invocation before its interceptors: the narrowing, the checks
+ * of the handler, the signal and the depth. It gives the invocation and the list of interceptors.
  */
-export async function invokeProcedure<TOutput = unknown>(
+function prepareInvocation(
   procedure: AnyProcedure,
   input: unknown,
-  options: InvokeOptions = {},
-): Promise<ProcedureOutput<TOutput>> {
+  options: InvokeOptions,
+): { invocation: Invocation; interceptors: readonly Interceptor[]; options: InvokeOptions } {
   const { path } = procedure;
   // The narrowing of the call applies one time, here, for each face and each path of the process:
   // the nested calls get the result (CLI-30)
@@ -492,6 +490,33 @@ export async function invokeProcedure<TOutput = unknown>(
   const interceptors = ownDeadline
     ? [timeoutAfterMs({ ms: Math.max(0, deadline - Date.now()), appliesTo: () => true }), ...(options.interceptors ?? [])]
     : (options.interceptors ?? []);
+  return { invocation, interceptors, options };
+}
+
+/**
+ * This function runs a procedure: it validates the input, makes the context, runs the handler
+ * and validates the output. It throws an `InvocationError` for an invocation that cannot run,
+ * and the handler's own error when the handler throws. The interceptors of the options run
+ * around these steps.
+ */
+export async function invokeProcedure<TOutput = unknown>(
+  procedure: AnyProcedure,
+  input: unknown,
+  options: InvokeOptions = {},
+): Promise<ProcedureOutput<TOutput>> {
+  const { path } = procedure;
+  const start = performance.now();
+  let invocation: Invocation;
+  let interceptors: readonly Interceptor[];
+  try {
+    ({ invocation, interceptors, options } = prepareInvocation(procedure, input, options));
+  } catch (error) {
+    // The interceptors do not run, so the tracing interceptor records no point of the call of the host
+    if (options.parent === undefined && (options.interceptors ?? []).some(makesApiSpans)) {
+      recordServedCall(pathToKey(path), performance.now() - start, error, otelContext.active());
+    }
+    throw error;
+  }
   if (interceptors.length === 0) return runInvocation<TOutput>(invocation, options);
 
   const dispatch = (index: number, current: Invocation, currentOptions: InvokeOptions): Promise<ProcedureOutput<unknown>> => {

@@ -171,6 +171,29 @@ The metrics use `@opentelemetry/api` only. With no registered meter provider, th
 - It also has `server.address` and `server.port` when the transport has a `serverAddress`.
 - A retried call gives one point for each try, as it gives one span for each try.
 - A call of a local procedure with `ctx` or `client.call()` uses no transport. Thus it gives no point of a client.
+- A `ProcedureServer` with such a `tracingInterceptor` gives one point of the server for each call, also when the handler does not start.
+- A refusal at the door is a point: no credentials, a limit, a drain or a path outside the expose rule. A stop by the signal is a point too.
+- A path with no procedure gives `rpc.method` the value `_OTHER`, so a caller cannot make a series for each text that it sends.
+- The repeat of a keyed call gets the first result without a handler, and it gives its own point.
+
+The depth of a call has these metrics too:
+
+| Metric | Kind and unit | Who records it | One point for each |
+| --- | --- | --- | --- |
+| `procedures.server.call.depth` | histogram, `{call}` | `tracingInterceptor` of a host | call that the host serves: the depth of its deepest nested call |
+| `procedures.server.call.nested` | histogram, `{call}` | `tracingInterceptor` of a host | call that the host serves: the number of its nested calls |
+| `procedures.server.handler.duration` | histogram, `s` | the invocation | call of the host with a value: the time of its handler |
+| `procedures.call.refusals` | counter, `{call}` | the invocation and `tracingInterceptor` | refused call |
+| `procedures.call.deadline_hits` | counter, `{call}` | the timeout and the admission | call that a deadline ended |
+| `procedures.client.call.retries` | counter, `{try}` | `Client` | try after the first try of a call |
+| `procedures.client.queue.duration` | histogram, `s` | the rate limit middleware | call that waited in its queue |
+
+- The part of the interceptors and the validation of a call is `rpc.server.call.duration` less `procedures.server.handler.duration`.
+- A stream gives no point of the handler time: the reader sets the pace of its items.
+- A refusal has `procedures.refusal.reason`: the reason of a `FORBIDDEN` error, or `not-exposed` and `not-declared` of the call policy.
+- A reason that is not a short name becomes `_OTHER`. A refusal that goes up through its callers counts one time.
+- A refusal and a deadline hit have `procedures.call.nested`: true for a nested call.
+- A wait in a queue has `procedures.queue.name`: `rate_limit`.
 
 The depth of a call has these metrics too:
 
