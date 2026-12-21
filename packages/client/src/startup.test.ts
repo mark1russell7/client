@@ -60,7 +60,8 @@ describe("the start of @procedures/client (O50)", () => {
 
   it.each(ENTRIES)("%s does not load ws or express at import", async (subpath) => {
     const { packages, files } = await staticImports(sourceOf(subpath));
-    expect(files, "the check follows the imports of the entry").toBeGreaterThan(1);
+    // An entry of one file, for example ./observed, imports only packages. The walk then follows no other file.
+    expect(files - 1 + packages.size, "the check follows the imports of the entry: a file or a package").toBeGreaterThan(0);
     expect(packages.has("ws")).toBe(false);
     expect(packages.has("express")).toBe(false);
   });
