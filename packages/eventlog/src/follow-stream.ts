@@ -14,7 +14,8 @@ import { delay, platformClock, type Clock } from "@mark1russell7/algebra/clock";
 import { CURSOR_UNKNOWN } from "./cursor.js";
 import { type Doorbell } from "./doorbell.js";
 import { type EventEnvelope } from "./envelope.js";
-import { type Log, type PrunedRange, type ReadRequest, type Topic } from "./log.js";
+import { type EventBackend } from "./backend.js";
+import { type PrunedRange, type ReadRequest, type Topic } from "./log.js";
 
 /** The time of the backstop read of a follow with no ring. */
 export const FOLLOW_BACKSTOP_MS: number = 5000;
@@ -46,7 +47,7 @@ export class FollowError extends Error {
 
 /** The options of a follow. */
 export interface FollowOptions {
-  readonly log: Log;
+  readonly log: Pick<EventBackend, "read">;
   readonly doorbell: Doorbell;
   readonly topic: Topic;
   /** The cursor of the last item. An absent value starts at the first event. */
@@ -82,7 +83,7 @@ export async function* followEvents(options: FollowOptions): AsyncGenerator<Foll
 
   while (!ended()) {
     const seen = doorbell.count();
-    const page = log.read({ topic, cursor, limit, readable: await options.readable() });
+    const page = await log.read({ topic, cursor, limit, readable: await options.readable() });
     if (page.tag === "err") throw new FollowError(CURSOR_UNKNOWN, false);
     const { events, next, head, pruned } = page.value;
     cursor = next;

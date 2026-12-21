@@ -53,7 +53,6 @@ export {
   MAX_APPEND_EVENTS,
   MAX_READ_EVENTS,
   openLog,
-  sequenceText,
   type AppendResult,
   type Appender,
   type ConsumerPosition,
@@ -66,6 +65,92 @@ export {
   type SweepReport,
   type Topic,
 } from "./log.js";
+export { sequenceText } from "./admission.js";
+export { SUPERSEDED, type ArchiveBatch } from "./log.js";
+export { archiveStep, type ArchiveSource, type ArchiveStore, type ArchivedBatch } from "./archive.js";
+export {
+  MEMORY_SUPPORT,
+  REPLICATED_SUPPORT,
+  SQLITE_SUPPORT,
+  backendProblems,
+  type Awaitable,
+  type BackendDeadLetters,
+  type BackendSupport,
+  type EventBackend,
+} from "./backend.js";
+export { openMemoryLog, type MemoryLogOptions } from "./memory-log.js";
+export {
+  REPLICA_BATCH,
+  REPLICA_BYTES,
+  ReplicaError,
+  openReplica,
+  openReplicatedLog,
+  type Replica,
+  type ReplicaAnswer,
+  type ReplicaBatch,
+  type LetterKey,
+  type ReplicaChange,
+  type ReplicaErrorCode,
+  type ReplicaOptions,
+  type ReplicaPort,
+  type ReplicaRow,
+  type ReplicatedLog,
+  type ReplicatedLogOptions,
+} from "./replica.js";
+export {
+  DEFAULT_LANE,
+  OPTIONS_SPACE,
+  OPTIONS_SPACE_NAME,
+  SWITCHES,
+  SWITCH_NAMES,
+  SWITCH_RULES,
+  compactOptions,
+  decodeEventOptions,
+  entryOptions,
+  optionsConfig,
+  optionsId,
+  optionsProblems,
+  optionsSettings,
+  previewOptions,
+  promiseText,
+  promisesOf,
+  settingsOf,
+  type EntryOptions,
+  type EventOptions,
+  type EventPromises,
+  type EventSettings,
+  type LossCause,
+  type OptionsPreview,
+  type OptionsProblem,
+  type SwitchInfo,
+  type SwitchName,
+  type SwitchRule,
+  type SwitchValue,
+  type SwitchValueId,
+  type SwitchValueIds,
+} from "./options.js";
+export {
+  openSubscription,
+  type DeliveryCounts,
+  type RunOptions,
+  type StepReport,
+  type Subscription,
+  type SubscriptionOptions,
+  type Upcaster,
+} from "./subscription.js";
+export {
+  promiseBreaks,
+  simulate,
+  type AcceptedEvent,
+  type CallFault,
+  type ConformanceAdapter,
+  type ConformanceTarget,
+  type History,
+  type PlanEvent,
+  type PlanStep,
+  type SimulationInput,
+  type WorkCall,
+} from "./conformance.js";
 export {
   DOCUMENT_CHANGED,
   DOCUMENT_CHANGED_KEY,
@@ -89,5 +174,23 @@ export { DEFAULT_TRIES, consumeStep, type ConsumeOptions, type ConsumeReport } f
 export { MAX_DEAD_LETTERS, type DeadLetter, type DeadLetterInput, type DeadLetterKind, type DeadLetters } from "./dead-letters.js";
 export { openProcessed, type Processed, type ProcessedOptions } from "./processed.js";
 export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
-export { DEFAULT_SWEEP_LIMIT, outboxLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
-export { EVENTLOG_ATTRIBUTES, EVENTLOG_SCOPE, FOLLOW_DURATION, FOLLOW_FAILURE_EVENT, FOLLOW_SPAN, OPERATION_ATTRIBUTE, OPERATION_DURATION, OPERATION_FAILURE_EVENT } from "./telemetry.js";
+export { DEFAULT_SWEEP_LIMIT, archiveLoop, outboxLoop, replicaLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
+export {
+  DELIVERIES,
+  DOORBELL_RINGS,
+  EVENTLOG_ATTRIBUTES,
+  EVENTLOG_SCOPE,
+  FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE,
+  FOLLOW_CLIENT_CALLS,
+  FOLLOW_CLIENT_FAILURE_EVENT,
+  FOLLOW_CLIENT_RETRY_EVENT,
+  FOLLOW_CLIENT_SPAN,
+  FOLLOW_DURATION,
+  FOLLOW_FAILURE_EVENT,
+  FOLLOW_SPAN,
+  OPERATION_ATTRIBUTE,
+  OPERATION_DURATION,
+  OPERATION_FAILURE_EVENT,
+  type DeliveryOutcome,
+  type FollowClientOutcome,
+} from "./telemetry.js";

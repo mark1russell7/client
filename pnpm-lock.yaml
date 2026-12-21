@@ -2205,6 +2205,9 @@ importers:
       '@mark1russell7/sqlite':
         specifier: ^0.10.1
         version: 0.10.1(@mark1russell7/otel-ts@0.16.1(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)
+      '@mark1russell7/strategy-space':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@mark1russell7/text':
         specifier: ^0.0.38
         version: 0.0.38
@@ -2257,6 +2260,9 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@procedures/peer':
+        specifier: workspace:*
+        version: link:../client-server
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6

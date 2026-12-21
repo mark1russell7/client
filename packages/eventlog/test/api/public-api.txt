@@ -6,31 +6,47 @@
 
 ## . (dist/index.d.ts): names
 
-type AppendResult: dist/log.d.ts#AppendResult
-type Appender: dist/log.d.ts#Appender
+type AcceptedEvent: dist/conformance.d.ts#AcceptedEvent
+type AppendResult: dist/admission.d.ts#AppendResult
+type Appender: dist/admission.d.ts#Appender
+type ArchiveBatch: dist/log.d.ts#ArchiveBatch
+type ArchiveSource: dist/archive.d.ts#ArchiveSource
+type ArchiveStore: dist/archive.d.ts#ArchiveStore
+type ArchivedBatch: dist/archive.d.ts#ArchivedBatch
+type Awaitable: dist/backend.d.ts#Awaitable
+type BackendDeadLetters: dist/backend.d.ts#BackendDeadLetters
+type BackendSupport: dist/backend.d.ts#BackendSupport
 CURSOR_PRUNED: dist/follow.d.ts#CURSOR_PRUNED
 CURSOR_UNKNOWN: dist/cursor.d.ts#CURSOR_UNKNOWN
+type CallFault: dist/conformance.d.ts#CallFault
 type ChangedRow: dist/documents.d.ts#ChangedRow
+type ConformanceAdapter: dist/conformance.d.ts#ConformanceAdapter
+type ConformanceTarget: dist/conformance.d.ts#ConformanceTarget
 type ConsumeOptions: dist/consume.d.ts#ConsumeOptions
 type ConsumeReport: dist/consume.d.ts#ConsumeReport
 type ConsumerPosition: dist/log.d.ts#ConsumerPosition
 type CursorValue: dist/cursor.d.ts#CursorValue
 DATA_CONTENT_TYPE: dist/envelope.d.ts#DATA_CONTENT_TYPE
 DEFAULT_DAILY_BYTES: dist/log.d.ts#DEFAULT_DAILY_BYTES
+DEFAULT_LANE: dist/options.d.ts#DEFAULT_LANE
 DEFAULT_OUTBOX_KEEP: dist/outbox.d.ts#DEFAULT_OUTBOX_KEEP
 DEFAULT_READ_EVENTS: dist/log.d.ts#DEFAULT_READ_EVENTS
 DEFAULT_SEND_EVENTS: dist/outbox.d.ts#DEFAULT_SEND_EVENTS
 DEFAULT_SWEEP_LIMIT: dist/loops.d.ts#DEFAULT_SWEEP_LIMIT
 DEFAULT_TRIES: dist/consume.d.ts#DEFAULT_TRIES
+DELIVERIES: dist/telemetry.d.ts#DELIVERIES
 DOCUMENT_CHANGED: dist/documents.d.ts#DOCUMENT_CHANGED
 DOCUMENT_CHANGED_KEY: dist/documents.d.ts#DOCUMENT_CHANGED_KEY
 DOCUMENT_CHANGED_RETENTION: dist/documents.d.ts#DOCUMENT_CHANGED_RETENTION
 DOCUMENT_CHANGED_SCHEMA: dist/documents.d.ts#DOCUMENT_CHANGED_SCHEMA
 DOCUMENT_CHANGED_VERSION: dist/documents.d.ts#DOCUMENT_CHANGED_VERSION
+DOORBELL_RINGS: dist/telemetry.d.ts#DOORBELL_RINGS
 type DeadLetter: dist/dead-letters.d.ts#DeadLetter
 type DeadLetterInput: dist/dead-letters.d.ts#DeadLetterInput
 type DeadLetterKind: dist/dead-letters.d.ts#DeadLetterKind
 type DeadLetters: dist/dead-letters.d.ts#DeadLetters
+type DeliveryCounts: dist/subscription.d.ts#DeliveryCounts
+type DeliveryOutcome: dist/telemetry.d.ts#DeliveryOutcome
 type DocumentChangedData: dist/documents.d.ts#DocumentChangedData
 type DocumentChangedEntryOptions: dist/documents.d.ts#DocumentChangedEntryOptions
 type DocumentFactOptions: dist/documents.d.ts#DocumentFactOptions
@@ -40,76 +56,136 @@ ENVELOPE_FIELDS: dist/envelope.d.ts#ENVELOPE_FIELDS
 ENVELOPE_PATTERNS: dist/envelope.d.ts#ENVELOPE_PATTERNS
 EVENTLOG_ATTRIBUTES: dist/telemetry.d.ts#EVENTLOG_ATTRIBUTES
 EVENTLOG_SCOPE: dist/telemetry.d.ts#EVENTLOG_SCOPE
+type EntryOptions: dist/options.d.ts#EntryOptions
 type EnvelopePattern: dist/envelope.d.ts#EnvelopePattern
+type EventBackend: dist/backend.d.ts#EventBackend
 type EventDecoderOptions: dist/envelope.d.ts#EventDecoderOptions
 type EventEnvelope: dist/envelope.d.ts#EventEnvelope
 type EventFact: dist/identity.d.ts#EventFact
+type EventOptions: dist/options.d.ts#EventOptions
+type EventPromises: dist/options.d.ts#EventPromises
+type EventSettings: dist/options.d.ts#EventSettings
 type EventTypeEntry: dist/catalog.d.ts#EventTypeEntry
 FOLLOW_BACKSTOP_MS: dist/follow-stream.d.ts#FOLLOW_BACKSTOP_MS
+FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE: dist/telemetry.d.ts#FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE
+FOLLOW_CLIENT_CALLS: dist/telemetry.d.ts#FOLLOW_CLIENT_CALLS
+FOLLOW_CLIENT_FAILURE_EVENT: dist/telemetry.d.ts#FOLLOW_CLIENT_FAILURE_EVENT
+FOLLOW_CLIENT_RETRY_EVENT: dist/telemetry.d.ts#FOLLOW_CLIENT_RETRY_EVENT
+FOLLOW_CLIENT_SPAN: dist/telemetry.d.ts#FOLLOW_CLIENT_SPAN
 FOLLOW_DURATION: dist/telemetry.d.ts#FOLLOW_DURATION
 FOLLOW_FAILURE_EVENT: dist/telemetry.d.ts#FOLLOW_FAILURE_EVENT
 FOLLOW_JOIN_MS: dist/follow-stream.d.ts#FOLLOW_JOIN_MS
 FOLLOW_SLOW_MS: dist/follow-stream.d.ts#FOLLOW_SLOW_MS
 FOLLOW_SPAN: dist/telemetry.d.ts#FOLLOW_SPAN
 type FlushReport: dist/outbox.d.ts#FlushReport
+type FollowClientOutcome: dist/telemetry.d.ts#FollowClientOutcome
 FollowError: dist/follow-stream.d.ts#FollowError
 type FollowItem: dist/follow-stream.d.ts#FollowItem
 type FollowOptions: dist/follow-stream.d.ts#FollowOptions
 type FollowRequest: dist/follow.d.ts#FollowRequest
 type FollowStep: dist/follow.d.ts#FollowStep
 HASH_SKIPPED_FIELDS: dist/identity.d.ts#HASH_SKIPPED_FIELDS
+type History: dist/conformance.d.ts#History
 ID_PREFIX: dist/identity.d.ts#ID_PREFIX
 JSON_SCHEMA_DRAFT: dist/catalog.d.ts#JSON_SCHEMA_DRAFT
 type JsonValue: dist/envelope.d.ts#JsonValue
 KEY_ROOTS: dist/catalog.d.ts#KEY_ROOTS
-LOG_FIELDS: dist/log.d.ts#LOG_FIELDS
+LOG_FIELDS: dist/admission.d.ts#LOG_FIELDS
+type LetterKey: dist/replica.d.ts#LetterKey
 type Log: dist/log.d.ts#Log
 type LogLoopOptions: dist/loops.d.ts#LogLoopOptions
 type LogOptions: dist/log.d.ts#LogOptions
-MAX_APPEND_EVENTS: dist/log.d.ts#MAX_APPEND_EVENTS
+type LossCause: dist/options.d.ts#LossCause
+MAX_APPEND_EVENTS: dist/admission.d.ts#MAX_APPEND_EVENTS
 MAX_DATA_BYTES: dist/envelope.d.ts#MAX_DATA_BYTES
 MAX_DATA_DEPTH: dist/envelope.d.ts#MAX_DATA_DEPTH
 MAX_DEAD_LETTERS: dist/dead-letters.d.ts#MAX_DEAD_LETTERS
 MAX_READ_EVENTS: dist/log.d.ts#MAX_READ_EVENTS
 MAX_TIME_AHEAD_MS: dist/envelope.d.ts#MAX_TIME_AHEAD_MS
+MEMORY_SUPPORT: dist/backend.d.ts#MEMORY_SUPPORT
+type MemoryLogOptions: dist/memory-log.d.ts#MemoryLogOptions
 OPERATION_ATTRIBUTE: dist/telemetry.d.ts#OPERATION_ATTRIBUTE
 OPERATION_DURATION: dist/telemetry.d.ts#OPERATION_DURATION
 OPERATION_FAILURE_EVENT: dist/telemetry.d.ts#OPERATION_FAILURE_EVENT
+OPTIONS_SPACE: dist/options.d.ts#OPTIONS_SPACE
+OPTIONS_SPACE_NAME: dist/options.d.ts#OPTIONS_SPACE_NAME
+type OptionsPreview: dist/options.d.ts#OptionsPreview
+type OptionsProblem: dist/options.d.ts#OptionsProblem
 type Outbox: dist/outbox.d.ts#Outbox
 type OutboxDeadLetter: dist/outbox.d.ts#OutboxDeadLetter
 type OutboxOptions: dist/outbox.d.ts#OutboxOptions
+type PlanEvent: dist/conformance.d.ts#PlanEvent
+type PlanStep: dist/conformance.d.ts#PlanStep
 type Processed: dist/processed.d.ts#Processed
 type ProcessedOptions: dist/processed.d.ts#ProcessedOptions
 type Producer: dist/catalog.d.ts#Producer
 type PrunedRange: dist/log.d.ts#PrunedRange
+REPLICATED_SUPPORT: dist/backend.d.ts#REPLICATED_SUPPORT
+REPLICA_BATCH: dist/replica.d.ts#REPLICA_BATCH
+REPLICA_BYTES: dist/replica.d.ts#REPLICA_BYTES
 type ReadPage: dist/log.d.ts#ReadPage
 type ReadRequest: dist/log.d.ts#ReadRequest
-type RefusedCode: dist/log.d.ts#RefusedCode
+type RefusedCode: dist/admission.d.ts#RefusedCode
+type Replica: dist/replica.d.ts#Replica
+type ReplicaAnswer: dist/replica.d.ts#ReplicaAnswer
+type ReplicaBatch: dist/replica.d.ts#ReplicaBatch
+type ReplicaChange: dist/replica.d.ts#ReplicaChange
+ReplicaError: dist/replica.d.ts#ReplicaError
+type ReplicaErrorCode: dist/replica.d.ts#ReplicaErrorCode
+type ReplicaOptions: dist/replica.d.ts#ReplicaOptions
+type ReplicaPort: dist/replica.d.ts#ReplicaPort
+type ReplicaRow: dist/replica.d.ts#ReplicaRow
+type ReplicatedLog: dist/replica.d.ts#ReplicatedLog
+type ReplicatedLogOptions: dist/replica.d.ts#ReplicatedLogOptions
 type Retention: dist/catalog.d.ts#Retention
+type RunOptions: dist/subscription.d.ts#RunOptions
 SCOPE_KINDS: dist/catalog.d.ts#SCOPE_KINDS
 SPEC_VERSION: dist/envelope.d.ts#SPEC_VERSION
+SQLITE_SUPPORT: dist/backend.d.ts#SQLITE_SUPPORT
+SUPERSEDED: dist/log.d.ts#SUPERSEDED
+SWITCHES: dist/options.d.ts#SWITCHES
+SWITCH_NAMES: dist/options.d.ts#SWITCH_NAMES
+SWITCH_RULES: dist/options.d.ts#SWITCH_RULES
 type SchemaVersion: dist/catalog.d.ts#SchemaVersion
 type ScopeKind: dist/catalog.d.ts#ScopeKind
 type ScopeRule: dist/catalog.d.ts#ScopeRule
 type SendEvents: dist/outbox.d.ts#SendEvents
+type SimulationInput: dist/conformance.d.ts#SimulationInput
+type StepReport: dist/subscription.d.ts#StepReport
+type Subscription: dist/subscription.d.ts#Subscription
+type SubscriptionOptions: dist/subscription.d.ts#SubscriptionOptions
 type SweepReport: dist/log.d.ts#SweepReport
+type SwitchInfo: dist/options.d.ts#SwitchInfo
+type SwitchName: dist/options.d.ts#SwitchName
+type SwitchRule: dist/options.d.ts#SwitchRule
+type SwitchValue: dist/options.d.ts#SwitchValue
+type SwitchValueId: dist/options.d.ts#SwitchValueId
+type SwitchValueIds: dist/options.d.ts#SwitchValueIds
 type Topic: dist/log.d.ts#Topic
 type TypeCheckOptions: dist/identity.d.ts#TypeCheckOptions
+type Upcaster: dist/subscription.d.ts#Upcaster
 type WaitOptions: dist/doorbell.d.ts#WaitOptions
+type WorkCall: dist/conformance.d.ts#WorkCall
+archiveLoop: dist/loops.d.ts#archiveLoop
+archiveStep: dist/archive.d.ts#archiveStep
+backendProblems: dist/backend.d.ts#backendProblems
 buildEvent: dist/identity.d.ts#buildEvent
 changedRows: dist/documents.d.ts#changedRows
 checkEventOfType: dist/identity.d.ts#checkEventOfType
+compactOptions: dist/options.d.ts#compactOptions
 consumeStep: dist/consume.d.ts#consumeStep
 createDoorbell: dist/doorbell.d.ts#createDoorbell
 cursorPosition: dist/cursor.d.ts#cursorPosition
 decodeCatalogEntry: dist/catalog.d.ts#decodeCatalogEntry
 decodeCursor: dist/cursor.d.ts#decodeCursor
 decodeEvent: dist/envelope.d.ts#decodeEvent
+decodeEventOptions: dist/options.d.ts#decodeEventOptions
 documentChangedData: dist/documents.d.ts#documentChangedData
 documentChangedEntry: dist/documents.d.ts#documentChangedEntry
 documentChangedFact: dist/documents.d.ts#documentChangedFact
 encodeCursor: dist/cursor.d.ts#encodeCursor
 encodeEvent: dist/identity.d.ts#encodeEvent
+entryOptions: dist/options.d.ts#entryOptions
 eventDecoder: dist/envelope.d.ts#eventDecoder
 eventHash: dist/identity.d.ts#eventHash
 eventId: dist/identity.d.ts#eventId
@@ -117,11 +193,26 @@ eventKey: dist/identity.d.ts#eventKey
 followEvents: dist/follow-stream.d.ts#followEvents
 followStep: dist/follow.d.ts#followStep
 openLog: dist/log.d.ts#openLog
+openMemoryLog: dist/memory-log.d.ts#openMemoryLog
 openOutbox: dist/outbox.d.ts#openOutbox
 openProcessed: dist/processed.d.ts#openProcessed
+openReplica: dist/replica.d.ts#openReplica
+openReplicatedLog: dist/replica.d.ts#openReplicatedLog
+openSubscription: dist/subscription.d.ts#openSubscription
+optionsConfig: dist/options.d.ts#optionsConfig
+optionsId: dist/options.d.ts#optionsId
+optionsProblems: dist/options.d.ts#optionsProblems
+optionsSettings: dist/options.d.ts#optionsSettings
 outboxLoop: dist/loops.d.ts#outboxLoop
 parseEvent: dist/identity.d.ts#parseEvent
-sequenceText: dist/log.d.ts#sequenceText
+previewOptions: dist/options.d.ts#previewOptions
+promiseBreaks: dist/conformance.d.ts#promiseBreaks
+promiseText: dist/options.d.ts#promiseText
+promisesOf: dist/options.d.ts#promisesOf
+replicaLoop: dist/loops.d.ts#replicaLoop
+sequenceText: dist/admission.d.ts#sequenceText
+settingsOf: dist/options.d.ts#settingsOf
+simulate: dist/conformance.d.ts#simulate
 sweepLoop: dist/loops.d.ts#sweepLoop
 
 ## ./envelope.schema.json: no declaration file for ./schema/envelope.schema.json
@@ -130,11 +221,186 @@ file ./envelope.schema.json: schema/envelope.schema.json
 
 ## ./procedures (dist/procedures.d.ts): names
 
+EventTypeOptions: dist/procedures.d.ts#EventTypeOptions
 EventlogCaller: dist/procedures.d.ts#EventlogCaller
 EventlogProceduresOptions: dist/procedures.d.ts#EventlogProceduresOptions
+REPLICA_TIMEOUT_MS: dist/procedures.d.ts#REPLICA_TIMEOUT_MS
+ReplicaClient: dist/procedures.d.ts#ReplicaClient
+SwitchList: dist/procedures.d.ts#SwitchList
+eventOptionsProcedures: dist/procedures.d.ts#eventOptionsProcedures
 eventlogProcedures: dist/procedures.d.ts#eventlogProcedures
+replicaPort: dist/procedures.d.ts#replicaPort
+replicaProcedures: dist/procedures.d.ts#replicaProcedures
+switchList: dist/procedures.d.ts#switchList
+
+## ./options (dist/options.d.ts): names
+
+DEFAULT_LANE: dist/options.d.ts#DEFAULT_LANE
+EntryOptions: dist/options.d.ts#EntryOptions
+EventOptions: dist/options.d.ts#EventOptions
+EventPromises: dist/options.d.ts#EventPromises
+EventSettings: dist/options.d.ts#EventSettings
+LossCause: dist/options.d.ts#LossCause
+OPTIONS_SPACE: dist/options.d.ts#OPTIONS_SPACE
+OPTIONS_SPACE_NAME: dist/options.d.ts#OPTIONS_SPACE_NAME
+OptionsPreview: dist/options.d.ts#OptionsPreview
+OptionsProblem: dist/options.d.ts#OptionsProblem
+SWITCHES: dist/options.d.ts#SWITCHES
+SWITCH_NAMES: dist/options.d.ts#SWITCH_NAMES
+SWITCH_RULES: dist/options.d.ts#SWITCH_RULES
+SwitchInfo: dist/options.d.ts#SwitchInfo
+SwitchName: dist/options.d.ts#SwitchName
+SwitchRule: dist/options.d.ts#SwitchRule
+SwitchValue: dist/options.d.ts#SwitchValue
+SwitchValueId: dist/options.d.ts#SwitchValueId
+SwitchValueIds: dist/options.d.ts#SwitchValueIds
+compactOptions: dist/options.d.ts#compactOptions
+decodeEventOptions: dist/options.d.ts#decodeEventOptions
+entryOptions: dist/options.d.ts#entryOptions
+optionsConfig: dist/options.d.ts#optionsConfig
+optionsId: dist/options.d.ts#optionsId
+optionsProblems: dist/options.d.ts#optionsProblems
+optionsSettings: dist/options.d.ts#optionsSettings
+previewOptions: dist/options.d.ts#previewOptions
+promiseText: dist/options.d.ts#promiseText
+promisesOf: dist/options.d.ts#promisesOf
+settingsOf: dist/options.d.ts#settingsOf
+
+## ./host (dist/host.d.ts): names
+
+EventlogHost: dist/host.d.ts#EventlogHost
+EventlogHostOptions: dist/host.d.ts#EventlogHostOptions
+openEventlogHost: dist/host.d.ts#openEventlogHost
+
+## ./follow-client (dist/follow-client.d.ts): names
+
+DEFAULT_FOLLOW_ATTEMPTS: dist/follow-client.d.ts#DEFAULT_FOLLOW_ATTEMPTS
+DEFAULT_FOLLOW_BACKOFF: dist/follow-client.d.ts#DEFAULT_FOLLOW_BACKOFF
+FOLLOW_METHOD: dist/follow-client.d.ts#FOLLOW_METHOD
+FollowClientError: dist/follow-client.d.ts#FollowClientError
+FollowClientItem: dist/follow-client.d.ts#FollowClientItem
+FollowLogOptions: dist/follow-client.d.ts#FollowLogOptions
+FollowRetry: dist/follow-client.d.ts#FollowRetry
+FollowStreamClient: dist/follow-client.d.ts#FollowStreamClient
+followLog: dist/follow-client.d.ts#followLog
 
 ## Declarations
+
+### dist/admission.d.ts#AppendResult
+export type AppendResult = {
+    readonly kind: "added" | "duplicate" | "conflict" | "redacted";
+    readonly id: string;
+    readonly partition: string;
+    readonly sequence: string;
+} | {
+    readonly kind: "refused";
+    readonly id?: string;
+    readonly code: RefusedCode;
+    readonly problem: DecodeError;
+};
+
+### dist/admission.d.ts#Appender
+export interface Appender {
+    readonly producer: string;
+    readonly authtype: string;
+    readonly authid: string;
+    readonly canWrite?: ((workspace: string) => boolean) | undefined;
+}
+
+### dist/admission.d.ts#LOG_FIELDS
+export declare const LOG_FIELDS: readonly (keyof EventEnvelope)[];
+
+### dist/admission.d.ts#MAX_APPEND_EVENTS
+export declare const MAX_APPEND_EVENTS: number;
+
+### dist/admission.d.ts#RefusedCode
+export type RefusedCode =
+"INVALID"
+ | "LOG_FIELD"
+ | "TYPE_UNKNOWN"
+ | "TYPE_MISMATCH"
+ | "DATA_SCHEMA"
+ | "WORKSPACE_DENIED"
+ | "BUDGET"
+ | "PRUNED_RANGE";
+
+### dist/admission.d.ts#sequenceText
+export declare function sequenceText(position: number): string;
+
+### dist/archive.d.ts#ArchiveSource
+export interface ArchiveSource {
+    readonly archivable: Log["archivable"];
+    dropArchived(batch: ArchiveBatch): Awaitable<object>;
+}
+
+### dist/archive.d.ts#ArchiveStore
+export interface ArchiveStore {
+    put(bytes: Uint8Array): Promise<string>;
+}
+
+### dist/archive.d.ts#ArchivedBatch
+export interface ArchivedBatch {
+    readonly type: string;
+    readonly through: string;
+    readonly count: number;
+    readonly blob: string | undefined;
+}
+
+### dist/archive.d.ts#archiveStep
+export declare function archiveStep(log: ArchiveSource, store: ArchiveStore, options?: {
+    readonly limit?: number | undefined;
+}): Promise<readonly ArchivedBatch[]>;
+
+### dist/backend.d.ts#Awaitable
+export type Awaitable<T> = T | Promise<T>;
+
+### dist/backend.d.ts#BackendDeadLetters
+export interface BackendDeadLetters {
+    add(kind: DeadLetterKind, actor: string, letter: DeadLetterInput): Awaitable<void>;
+    list(filter?: {
+        readonly kind?: DeadLetterKind | undefined;
+        readonly actor?: string | undefined;
+        readonly limit?: number | undefined;
+    }): Awaitable<readonly DeadLetter[]>;
+    remove(kind: DeadLetterKind, actor: string, id: string): Awaitable<boolean>;
+    requestRetry(consumer: string, id: string): Awaitable<boolean>;
+}
+
+### dist/backend.d.ts#BackendSupport
+export interface BackendSupport {
+    readonly name: string;
+    readonly durability: readonly SwitchValueId<"durability">[];
+    readonly retention: readonly SwitchValueId<"retention">[];
+}
+
+### dist/backend.d.ts#EventBackend
+export interface EventBackend {
+    readonly id: string;
+    append(events: readonly unknown[], appender: Appender): Awaitable<readonly AppendResult[]>;
+    read(request: ReadRequest): Awaitable<Result<ReadPage, typeof CURSOR_UNKNOWN>>;
+    head(): Awaitable<string>;
+    ack(consumer: string, cursor: string): Awaitable<Result<ConsumerPosition, typeof CURSOR_UNKNOWN>>;
+    positions(): Awaitable<readonly ConsumerPosition[]>;
+    position(consumer: string): Awaitable<ConsumerPosition | undefined>;
+    get(id: string): Awaitable<EventEnvelope | undefined>;
+    readonly deadLetters: BackendDeadLetters;
+    sweep(options?: {
+        readonly limit?: number | undefined;
+    }): Awaitable<SweepReport>;
+    redact(id: string, reason: string): Awaitable<object | undefined>;
+}
+
+### dist/backend.d.ts#MEMORY_SUPPORT
+export declare const MEMORY_SUPPORT: BackendSupport;
+
+### dist/backend.d.ts#REPLICATED_SUPPORT
+export declare const REPLICATED_SUPPORT: BackendSupport;
+
+### dist/backend.d.ts#SQLITE_SUPPORT
+export declare const SQLITE_SUPPORT: BackendSupport;
+
+### dist/backend.d.ts#backendProblems
+export declare function backendProblems(catalog: readonly EventTypeEntry[], support: BackendSupport): readonly string[];
 
 ### dist/catalog.d.ts#EventTypeEntry
 export interface EventTypeEntry {
@@ -146,6 +412,7 @@ export interface EventTypeEntry {
     readonly versions: readonly SchemaVersion[];
     readonly scope: ScopeRule;
     readonly retention: Retention;
+    readonly options?: EventOptions;
     readonly values: readonly string[];
     readonly starts: boolean;
     readonly producers: readonly Producer[];
@@ -190,6 +457,106 @@ export interface ScopeRule {
 
 ### dist/catalog.d.ts#decodeCatalogEntry
 export declare const decodeCatalogEntry: Decoder<EventTypeEntry>;
+
+### dist/conformance.d.ts#AcceptedEvent
+export interface AcceptedEvent {
+    readonly id: string;
+    readonly seq: number;
+    readonly type: string;
+    readonly workspace: string;
+    readonly subject: string;
+    readonly at: number;
+}
+
+### dist/conformance.d.ts#CallFault
+export type CallFault = "before" | "after" | "twice" | {
+    readonly ms: number;
+};
+
+### dist/conformance.d.ts#ConformanceAdapter
+export interface ConformanceAdapter {
+    readonly support: BackendSupport;
+    open(options: {
+        readonly catalog: readonly EventTypeEntry[];
+        readonly now: () => number;
+    }): Awaitable<ConformanceTarget>;
+}
+
+### dist/conformance.d.ts#ConformanceTarget
+export interface ConformanceTarget {
+    readonly backend: () => EventBackend;
+    readonly restart?: (() => Awaitable<void>) | undefined;
+    readonly failover?: (() => Awaitable<void>) | undefined;
+    readonly close: () => Awaitable<void>;
+}
+
+### dist/conformance.d.ts#History
+export interface History {
+    readonly settings: EventSettings;
+    readonly accepted: readonly AcceptedEvent[];
+    readonly calls: readonly WorkCall[];
+    readonly letters: ReadonlyMap<string, ReadonlySet<string>>;
+    readonly log: ReadonlyMap<string, number>;
+    readonly mostWaiting: number;
+    readonly causes: ReadonlySet<LossCause>;
+    readonly trouble: boolean;
+}
+
+### dist/conformance.d.ts#PlanEvent
+export interface PlanEvent {
+    readonly type: number;
+    readonly workspace: number;
+    readonly subject: number;
+}
+
+### dist/conformance.d.ts#PlanStep
+export type PlanStep = {
+    readonly do: "append";
+    readonly events: readonly PlanEvent[];
+}
+ | {
+    readonly do: "work";
+    readonly worker: number;
+    readonly steps: number;
+}
+ | {
+    readonly do: "fail";
+    readonly times: number;
+}
+ | {
+    readonly do: "stop";
+    readonly at: "before" | "after";
+} | {
+    readonly do: "restart";
+} | {
+    readonly do: "failover";
+} | {
+    readonly do: "tick";
+    readonly ms: number;
+};
+
+### dist/conformance.d.ts#SimulationInput
+export interface SimulationInput {
+    readonly adapter: ConformanceAdapter;
+    readonly options: EventOptions;
+    readonly plan: readonly PlanStep[];
+    readonly database: () => SqlConnection;
+    readonly faults?: ((call: number) => CallFault | undefined) | undefined;
+}
+
+### dist/conformance.d.ts#WorkCall
+export interface WorkCall {
+    readonly consumer: string;
+    readonly ids: readonly string[];
+    readonly at: number;
+    readonly wrote: boolean;
+}
+
+### dist/conformance.d.ts#promiseBreaks
+export declare function promiseBreaks(history: History, promises?: EventPromises): readonly string[];
+
+### dist/conformance.d.ts#simulate
+export declare function simulate(input: SimulationInput): Promise<History>;
 
 ### dist/consume.d.ts#ConsumeOptions
 export interface ConsumeOptions {
@@ -432,6 +799,67 @@ export declare const decodeEvent: Decoder<EventEnvelope>;
 ### dist/envelope.d.ts#eventDecoder
 export declare function eventDecoder(options?: EventDecoderOptions): Decoder<EventEnvelope>;
 
+### dist/follow-client.d.ts#DEFAULT_FOLLOW_ATTEMPTS
+export declare const DEFAULT_FOLLOW_ATTEMPTS = 10;
+
+### dist/follow-client.d.ts#DEFAULT_FOLLOW_BACKOFF
+export declare const DEFAULT_FOLLOW_BACKOFF: Backoff;
+
+### dist/follow-client.d.ts#FOLLOW_METHOD
+export declare const FOLLOW_METHOD: {
+    readonly service: "eventlog";
+    readonly operation: "follow";
+};
+
+### dist/follow-client.d.ts#FollowClientError
+export declare class FollowClientError extends Error {
+    readonly name = "FollowClientError";
+    readonly code: string;
+    readonly retryable: boolean;
+    readonly failures: number;
+    constructor(code: string, message: string, retryable: boolean, failures: number);
+}
+
+### dist/follow-client.d.ts#FollowClientItem
+export type FollowClientItem = FollowItem | {
+    readonly kind: "reset";
+    readonly reason: typeof CURSOR_UNKNOWN;
+};
+
+### dist/follow-client.d.ts#FollowLogOptions
+export interface FollowLogOptions {
+    readonly client: FollowStreamClient;
+    readonly topic: Topic;
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly clock?: Clock | undefined;
+    readonly backoff?: Backoff | undefined;
+    readonly maxAttempts?: number | undefined;
+    readonly random?: (() => number) | undefined;
+    readonly onRetry?: ((retry: FollowRetry) => void) | undefined;
+}
+
+### dist/follow-client.d.ts#FollowRetry
+export interface FollowRetry {
+    readonly code: string;
+    readonly failures: number;
+    readonly delayMs: number;
+}
+
+### dist/follow-client.d.ts#FollowStreamClient
+export interface FollowStreamClient {
+    stream<TReq, TRes>(method: {
+        readonly service: string;
+        readonly operation: string;
+    }, payload: TReq, options?: {
+        readonly signal?: AbortSignal | undefined;
+    }): AsyncIterable<TRes>;
+}
+
+### dist/follow-client.d.ts#followLog
+export declare function followLog(options: FollowLogOptions): AsyncGenerator<FollowClientItem, void>;
+
 ### dist/follow-stream.d.ts#FOLLOW_BACKSTOP_MS
 export declare const FOLLOW_BACKSTOP_MS: number;
 
@@ -462,7 +890,7 @@ export type FollowItem = {
 
 ### dist/follow-stream.d.ts#FollowOptions
 export interface FollowOptions {
-    readonly log: Log;
+    readonly log: Pick<EventBackend, "read">;
     readonly doorbell: Doorbell;
     readonly topic: Topic;
     readonly cursor?: string | undefined;
@@ -500,6 +928,24 @@ export type FollowStep = {
 
 ### dist/follow.d.ts#followStep
 export declare function followStep(log: Log, request: FollowRequest): FollowStep;
+
+### dist/host.d.ts#EventlogHost
+export interface EventlogHost {
+    readonly log: Log;
+    readonly doorbell: Doorbell;
+    readonly procedures: readonly AnyProcedure[];
+    readonly module: ProcedureModule;
+}
+
+### dist/host.d.ts#EventlogHostOptions
+export interface EventlogHostOptions extends Omit<LogOptions, "onAppend"> {
+    readonly callerOf: EventlogProceduresOptions["callerOf"];
+    readonly clock?: EventlogProceduresOptions["clock"];
+    readonly onAppend?: (() => void) | undefined;
+}
+
+### dist/host.d.ts#openEventlogHost
+export declare function openEventlogHost(options: EventlogHostOptions): EventlogHost;
 
 ### dist/identity.d.ts#EventFact
 export interface EventFact {
@@ -550,25 +996,11 @@ export declare function eventKey(event: EventEnvelope, key: readonly string[]): 
 ### dist/identity.d.ts#parseEvent
 export declare function parseEvent(text: string, options?: EventDecoderOptions): Result<EventEnvelope, DecodeError>;
 
-### dist/log.d.ts#AppendResult
-export type AppendResult = {
-    readonly kind: "added" | "duplicate" | "conflict" | "redacted";
-    readonly id: string;
-    readonly partition: string;
-    readonly sequence: string;
-} | {
-    readonly kind: "refused";
-    readonly id?: string;
-    readonly code: RefusedCode;
-    readonly problem: DecodeError;
-};
-
-### dist/log.d.ts#Appender
-export interface Appender {
-    readonly producer: string;
-    readonly authtype: string;
-    readonly authid: string;
-    readonly canWrite?: ((workspace: string) => boolean) | undefined;
+### dist/log.d.ts#ArchiveBatch
+export interface ArchiveBatch {
+    readonly type: string;
+    readonly through: string;
+    readonly events: readonly EventEnvelope[];
 }
 
 ### dist/log.d.ts#ConsumerPosition
@@ -586,9 +1018,6 @@ export declare const DEFAULT_DAILY_BYTES: number;
 ### dist/log.d.ts#DEFAULT_READ_EVENTS
 export declare const DEFAULT_READ_EVENTS: number;
 
-### dist/log.d.ts#LOG_FIELDS
-export declare const LOG_FIELDS: readonly (keyof EventEnvelope)[];
-
 ### dist/log.d.ts#Log
 export interface Log {
     readonly id: string;
@@ -603,6 +1032,10 @@ export interface Log {
     sweep(options?: {
         readonly limit?: number | undefined;
     }): SweepReport;
+    archivable(options?: {
+        readonly limit?: number | undefined;
+    }): readonly ArchiveBatch[];
+    dropArchived(batch: ArchiveBatch): PruneRecord;
     prunes(): readonly PruneRecord[];
     redact(id: string, reason: string): Redaction | undefined;
 }
@@ -617,10 +1050,8 @@ export interface LogOptions {
     readonly newLogId?: (() => string) | undefined;
     readonly nested?: Nested | undefined;
     readonly onAppend?: (() => void) | undefined;
+    readonly replicated?: boolean | undefined;
 }
-
-### dist/log.d.ts#MAX_APPEND_EVENTS
-export declare const MAX_APPEND_EVENTS: number;
 
 ### dist/log.d.ts#MAX_READ_EVENTS
 export declare const MAX_READ_EVENTS: number;
@@ -647,21 +1078,14 @@ export interface ReadRequest {
     readonly readable: readonly string[] | "all";
 }
 
-### dist/log.d.ts#RefusedCode
-export type RefusedCode =
-"INVALID"
- | "LOG_FIELD"
- | "TYPE_UNKNOWN"
- | "TYPE_MISMATCH"
- | "DATA_SCHEMA"
- | "WORKSPACE_DENIED"
- | "BUDGET"
- | "PRUNED_RANGE";
+### dist/log.d.ts#SUPERSEDED
+export declare const SUPERSEDED: string;
 
 ### dist/log.d.ts#SweepReport
 export interface SweepReport {
     readonly records: readonly PruneRecord[];
     readonly more: boolean;
+    readonly superseded?: number | undefined;
 }
 
 ### dist/log.d.ts#Topic
@@ -674,9 +1098,6 @@ export interface Topic {
 ### dist/log.d.ts#openLog
 export declare function openLog(options: LogOptions): Log;
 
-### dist/log.d.ts#sequenceText
-export declare function sequenceText(position: number): string;
-
 ### dist/loops.d.ts#DEFAULT_SWEEP_LIMIT
 export declare const DEFAULT_SWEEP_LIMIT: number;
 
@@ -687,13 +1108,212 @@ export interface LogLoopOptions extends Omit<LoopOptions, "name"> {
     readonly timeout?: Quantity | undefined;
 }
 
+### dist/loops.d.ts#archiveLoop
+export declare function archiveLoop(log: ArchiveSource, store: ArchiveStore, options?: LogLoopOptions): Loop;
+
 ### dist/loops.d.ts#outboxLoop
 export declare function outboxLoop(outbox: Outbox, send: SendEvents, options?: LogLoopOptions): Loop;
+
+### dist/loops.d.ts#replicaLoop
+export declare function replicaLoop(log: Pick<ReplicatedLog, "ship">, options?: LogLoopOptions): Loop;
 
 ### dist/loops.d.ts#sweepLoop
 export declare function sweepLoop(log: Log, options?: LogLoopOptions & {
     readonly limit?: number | undefined;
 }): Loop;
+
+### dist/memory-log.d.ts#MemoryLogOptions
+export interface MemoryLogOptions {
+    readonly catalog: readonly EventTypeEntry[];
+    readonly now: () => number;
+    readonly dailyBytes?: ((producer: string) => number) | undefined;
+    readonly newLogId?: (() => string) | undefined;
+    readonly onAppend?: (() => void) | undefined;
+    readonly allowWeaker?: boolean | undefined;
+}
+
+### dist/memory-log.d.ts#openMemoryLog
+export declare function openMemoryLog(options: MemoryLogOptions): EventBackend;
+
+### dist/options.d.ts#DEFAULT_LANE
+export declare const DEFAULT_LANE: number;
+
+### dist/options.d.ts#EntryOptions
+export interface EntryOptions {
+    readonly retention: "keep" | {
+        readonly maxAgeDays: number;
+    };
+    readonly options?: EventOptions | undefined;
+}
+
+### dist/options.d.ts#EventOptions
+export type EventOptions = {
+    readonly [N in SwitchName]?: StageChoice;
+};
+
+### dist/options.d.ts#EventPromises
+export interface EventPromises {
+    readonly loss: readonly LossCause[];
+    readonly duplicates: "none" | "delivery" | "no-effect";
+    readonly order: SwitchValueId<"order">;
+    readonly notBeforeMs: number;
+    readonly notAfterMs: number | undefined;
+    readonly findMs: number;
+}
+
+### dist/options.d.ts#EventSettings
+export interface EventSettings {
+    readonly delivery: SwitchValueId<"delivery">;
+    readonly order: SwitchValueId<"order">;
+    readonly durability: SwitchValueId<"durability">;
+    readonly receive: {
+        readonly mode: SwitchValueId<"receive">;
+        readonly ms: number;
+    };
+    readonly backpressure: {
+        readonly mode: SwitchValueId<"backpressure">;
+        readonly items: number;
+    };
+    readonly retention: {
+        readonly mode: "keep";
+    } | {
+        readonly mode: "latest";
+    } | {
+        readonly mode: "age" | "archive";
+        readonly days: number;
+    } | {
+        readonly mode: "count";
+        readonly events: number;
+    };
+    readonly leaseMs: number | undefined;
+    readonly retry: {
+        readonly tries: number;
+        readonly baseMs: number;
+        readonly capMs: number;
+    };
+    readonly failure: SwitchValueId<"failure">;
+    readonly delayMs: number;
+    readonly expiryMs: number | undefined;
+    readonly lane: number;
+    readonly batch: {
+        readonly events: number;
+        readonly waitMs: number;
+    };
+    readonly versions: SwitchValueId<"versions">;
+}
+
+### dist/options.d.ts#LossCause
+export type LossCause = "process-stop" | "power-cut" | "host-loss" | "consumer-stop" | "failure" | "overflow" | "expiry" | "retention";
+
+### dist/options.d.ts#OPTIONS_SPACE
+export declare const OPTIONS_SPACE: StrategySpace;
+
+### dist/options.d.ts#OPTIONS_SPACE_NAME
+export declare const OPTIONS_SPACE_NAME = "event-options";
+
+### dist/options.d.ts#OptionsPreview
+export type OptionsPreview = {
+    readonly kind: "refused";
+    readonly problems: readonly OptionsProblem[];
+} | {
+    readonly kind: "good";
+    readonly id: string;
+    readonly options: EventOptions;
+    readonly promises: EventPromises;
+    readonly text: readonly string[];
+};
+
+### dist/options.d.ts#OptionsProblem
+export interface OptionsProblem {
+    readonly switches: readonly SwitchName[];
+    readonly text: string;
+}
+
+### dist/options.d.ts#SWITCHES
+export declare const SWITCHES: readonly SwitchInfo[];
+
+### dist/options.d.ts#SWITCH_NAMES
+export declare const SWITCH_NAMES: readonly SwitchName[];
+
+### dist/options.d.ts#SWITCH_RULES
+export declare const SWITCH_RULES: readonly SwitchRule[];
+
+### dist/options.d.ts#SwitchInfo
+export interface SwitchInfo {
+    readonly name: SwitchName;
+    readonly text: string;
+    readonly values: readonly SwitchValue[];
+}
+
+### dist/options.d.ts#SwitchName
+export type SwitchName = keyof SwitchValueIds;
+
+### dist/options.d.ts#SwitchRule
+export interface SwitchRule {
+    readonly constraint: SpaceConstraint;
+    readonly reason: string;
+}
+
+### dist/options.d.ts#SwitchValue
+export interface SwitchValue {
+    readonly id: string;
+    readonly text: string;
+    readonly params?: readonly SpaceParam[];
+}
+
+### dist/options.d.ts#SwitchValueId
+export type SwitchValueId<N extends SwitchName> = SwitchValueIds[N];
+
+### dist/options.d.ts#SwitchValueIds
+export interface SwitchValueIds {
+    readonly delivery: "at-least-once" | "at-most-once" | "effectively-once";
+    readonly order: "workspace" | "none" | "key" | "total";
+    readonly durability: "sync" | "memory" | "file" | "replica";
+    readonly receive: "doorbell" | "poll" | "long-poll" | "stream";
+    readonly backpressure: "credit" | "drop-oldest" | "drop-newest" | "spill";
+    readonly retention: "keep" | "age" | "count" | "latest" | "archive";
+    readonly fanout: "broadcast" | "queue";
+    readonly retry: "backoff" | "none";
+    readonly failure: "dead-letter" | "stop" | "skip";
+    readonly delay: "none" | "after";
+    readonly expiry: "none" | "after";
+    readonly priority: "single" | "lane";
+    readonly batch: "single" | "group";
+    readonly versions: "accepts" | "upcast";
+}
+
+### dist/options.d.ts#compactOptions
+export declare function compactOptions(options: EventOptions): EventOptions;
+
+### dist/options.d.ts#decodeEventOptions
+export declare const decodeEventOptions: Decoder<EventOptions>;
+
+### dist/options.d.ts#entryOptions
+export declare function entryOptions(entry: EntryOptions): EventOptions;
+
+### dist/options.d.ts#optionsConfig
+export declare function optionsConfig(options?: EventOptions): StrategyConfig;
+
+### dist/options.d.ts#optionsId
+export declare function optionsId(options?: EventOptions): string;
+
+### dist/options.d.ts#optionsProblems
+export declare function optionsProblems(options: EventOptions): readonly OptionsProblem[];
+
+### dist/options.d.ts#optionsSettings
+export declare function optionsSettings(options?: EventOptions): EventSettings;
+
+### dist/options.d.ts#previewOptions
+export declare function previewOptions(options: EventOptions): OptionsPreview;
+
+### dist/options.d.ts#promiseText
+export declare function promiseText(promises: EventPromises): readonly string[];
+
+### dist/options.d.ts#promisesOf
+export declare function promisesOf(settings: EventSettings): EventPromises;
+
+### dist/options.d.ts#settingsOf
+export declare function settingsOf(entry: EntryOptions): EventSettings;
 
 ### dist/outbox.d.ts#DEFAULT_OUTBOX_KEEP
 export declare const DEFAULT_OUTBOX_KEEP: number;
@@ -738,6 +1358,13 @@ export type SendEvents = (events: readonly EventEnvelope[]) => readonly AppendRe
 ### dist/outbox.d.ts#openOutbox
 export declare function openOutbox(db: SqlConnection, options?: OutboxOptions): Outbox;
 
+### dist/procedures.d.ts#EventTypeOptions
+export interface EventTypeOptions {
+    readonly type: string;
+    readonly title: string;
+    readonly preview: OptionsPreview;
+}
+
 ### dist/procedures.d.ts#EventlogCaller
 export interface EventlogCaller {
     readonly readable: ReadRequest["readable"];
@@ -748,14 +1375,56 @@ export interface EventlogCaller {
 
 ### dist/procedures.d.ts#EventlogProceduresOptions
 export interface EventlogProceduresOptions {
-    readonly log: Log;
+    readonly log: EventBackend;
     readonly doorbell: Doorbell;
     readonly callerOf: (context: ProcedureContext) => EventlogCaller | Promise<EventlogCaller>;
     readonly clock?: Clock | undefined;
 }
 
+### dist/procedures.d.ts#REPLICA_TIMEOUT_MS
+export declare const REPLICA_TIMEOUT_MS: number;
+
+### dist/procedures.d.ts#ReplicaClient
+export interface ReplicaClient {
+    call<TReq, TRes>(method: {
+        readonly service: string;
+        readonly operation: string;
+    }, payload: TReq, options?: {
+        readonly signal?: AbortSignal | undefined;
+    }): Promise<TRes>;
+}
+
+### dist/procedures.d.ts#SwitchList
+export interface SwitchList {
+    readonly switches: readonly SwitchInfo[];
+    readonly rules: readonly {
+        readonly switches: readonly [SwitchName, SwitchName];
+        readonly values: readonly [string, string];
+        readonly reason: string;
+    }[];
+}
+
+### dist/procedures.d.ts#eventOptionsProcedures
+export declare function eventOptionsProcedures(options: {
+    readonly catalog: readonly EventTypeEntry[];
+}): AnyProcedure[];
+
 ### dist/procedures.d.ts#eventlogProcedures
 export declare function eventlogProcedures(options: EventlogProceduresOptions): AnyProcedure[];
+
+### dist/procedures.d.ts#replicaPort
+export declare function replicaPort(client: ReplicaClient, options?: {
+    readonly timeoutMs?: number | undefined;
+}): ReplicaPort;
+
+### dist/procedures.d.ts#replicaProcedures
+export declare function replicaProcedures(options: {
+    readonly replica: Replica;
+    readonly callerOf: EventlogProceduresOptions["callerOf"];
+}): AnyProcedure[];
+
+### dist/procedures.d.ts#switchList
+export declare function switchList(): SwitchList;
 
 ### dist/processed.d.ts#Processed
 export interface Processed {
@@ -780,6 +1449,200 @@ export interface ProcessedOptions {
 ### dist/processed.d.ts#openProcessed
 export declare function openProcessed(db: SqlConnection, options: ProcessedOptions): Processed;
 
+### dist/replica.d.ts#LetterKey
+export type LetterKey = Pick<DeadLetter, "kind" | "actor" | "id">;
+
+### dist/replica.d.ts#REPLICA_BATCH
+export declare const REPLICA_BATCH: number;
+
+### dist/replica.d.ts#REPLICA_BYTES
+export declare const REPLICA_BYTES: number;
+
+### dist/replica.d.ts#Replica
+export interface Replica extends ReplicaPort {
+    position(): number;
+    epoch(): number;
+    promote(): number;
+    sweep: Log["sweep"];
+}
+
+### dist/replica.d.ts#ReplicaAnswer
+export type ReplicaAnswer = {
+    readonly kind: "applied";
+    readonly position: number;
+}
+ | {
+    readonly kind: "behind";
+    readonly position: number;
+}
+ | {
+    readonly kind: "diverged";
+    readonly position: number;
+}
+ | {
+    readonly kind: "fenced";
+    readonly epoch: number;
+};
+
+### dist/replica.d.ts#ReplicaBatch
+export interface ReplicaBatch {
+    readonly log: string;
+    readonly epoch: number;
+    readonly after: number;
+    readonly afterId?: string | undefined;
+    readonly rows: readonly ReplicaRow[];
+    readonly changes: readonly ReplicaChange[];
+}
+
+### dist/replica.d.ts#ReplicaChange
+export type ReplicaChange = {
+    readonly kind: "letter";
+    readonly letter: DeadLetter;
+} | {
+    readonly kind: "no-letter";
+    readonly letter: LetterKey;
+}
+ | {
+    readonly kind: "letters";
+    readonly keys: readonly LetterKey[];
+} | {
+    readonly kind: "redact";
+    readonly id: string;
+    readonly reason: string;
+} | {
+    readonly kind: "drop";
+    readonly type: string;
+    readonly through: string;
+} | {
+    readonly kind: "ack";
+    readonly consumer: string;
+    readonly position: number;
+};
+
+### dist/replica.d.ts#ReplicaError
+export declare class ReplicaError extends Error {
+    readonly name = "ReplicaError";
+    readonly code: ReplicaErrorCode;
+    readonly retryable: boolean;
+    constructor(code: ReplicaErrorCode, message: string, options?: {
+        readonly cause?: unknown;
+    });
+}
+
+### dist/replica.d.ts#ReplicaErrorCode
+export type ReplicaErrorCode = "REPLICA_UNAVAILABLE" | "REPLICA_DIVERGED" | "FENCED";
+
+### dist/replica.d.ts#ReplicaOptions
+export type ReplicaOptions = Omit<LogOptions, "replicated" | "newLogId" | "nested" | "onAppend">;
+
+### dist/replica.d.ts#ReplicaPort
+export interface ReplicaPort {
+    apply(batch: ReplicaBatch): Awaitable<ReplicaAnswer>;
+}
+
+### dist/replica.d.ts#ReplicaRow
+export interface ReplicaRow {
+    readonly seq: number;
+    readonly stored?: StoredEvent | undefined;
+    readonly stub?: {
+        readonly id: string;
+        readonly type: string;
+        readonly at: string;
+    } | undefined;
+}
+
+### dist/replica.d.ts#ReplicatedLog
+export interface ReplicatedLog extends EventBackend {
+    readonly epoch: number;
+    shipped(): number;
+    ship(): Promise<void>;
+    readonly archivable: Log["archivable"];
+    dropArchived(batch: ArchiveBatch): Promise<PruneRecord>;
+}
+
+### dist/replica.d.ts#ReplicatedLogOptions
+export interface ReplicatedLogOptions extends Omit<LogOptions, "replicated" | "nested"> {
+    readonly replica: ReplicaPort;
+}
+
+### dist/replica.d.ts#openReplica
+export declare function openReplica(options: ReplicaOptions, logId: string): Replica;
+
+### dist/replica.d.ts#openReplicatedLog
+export declare function openReplicatedLog(options: ReplicatedLogOptions): ReplicatedLog;
+
+### dist/subscription.d.ts#DeliveryCounts
+export type DeliveryCounts = Readonly<Record<DeliveryOutcome, number>>;
+
+### dist/subscription.d.ts#RunOptions
+export interface RunOptions {
+    readonly signal: AbortSignal;
+    readonly doorbell?: Doorbell | undefined;
+    readonly clock?: Clock | undefined;
+    readonly follow?: ((cursor: string | undefined, signal: AbortSignal) => AsyncIterable<FollowItem>) | undefined;
+    readonly onStep?: ((report: StepReport) => void) | undefined;
+}
+
+### dist/subscription.d.ts#StepReport
+export interface StepReport {
+    readonly counts: DeliveryCounts;
+    readonly read: number;
+    readonly idle: boolean;
+    readonly stopped: boolean;
+    readonly nextAt: number | undefined;
+    readonly pruned: number;
+}
+
+### dist/subscription.d.ts#Subscription
+export interface Subscription {
+    step(): Promise<StepReport>;
+    drain(): Promise<StepReport>;
+    run(options: RunOptions): Promise<void>;
+    waiting(): number;
+    totals(): DeliveryCounts;
+    resume(how: "retry" | "skip"): number;
+    forget(before: number): number;
+}
+
+### dist/subscription.d.ts#SubscriptionOptions
+export interface SubscriptionOptions {
+    readonly log: EventBackend;
+    readonly catalog: readonly EventTypeEntry[];
+    readonly consumer: string;
+    readonly topic: Topic;
+    readonly readable: ReadRequest["readable"];
+    readonly handle: (events: readonly EventEnvelope[]) => void | Promise<void>;
+    readonly now: () => number;
+    readonly worker?: string | undefined;
+    readonly from?: "start" | "head" | undefined;
+    readonly accepts?: Readonly<Record<string, readonly number[]>> | undefined;
+    readonly upcasters?: Readonly<Record<string, Readonly<Record<number, Upcaster>>>> | undefined;
+    readonly onReset?: "throw" | "start" | undefined;
+    readonly table?: string | undefined;
+}
+
+### dist/subscription.d.ts#Upcaster
+export type Upcaster = (data: JsonValue | undefined) => JsonValue | undefined;
+
+### dist/subscription.d.ts#openSubscription
+export declare function openSubscription(db: SqlConnection, options: SubscriptionOptions): Subscription;
+
+### dist/telemetry.d.ts#DELIVERIES
+export declare const DELIVERIES = "procedures.eventlog.deliveries";
+
+### dist/telemetry.d.ts#DOORBELL_RINGS
+export declare const DOORBELL_RINGS = "procedures.eventlog.doorbell.rings";
+
+### dist/telemetry.d.ts#DeliveryOutcome
+export type DeliveryOutcome =
+"done"
+ | "duplicate"
+ | "retried" | "dead-letter"
+ | "stopped"
+ | "skipped" | "expired"
+ | "dropped"
+ | "gone";
+
 ### dist/telemetry.d.ts#EVENTLOG_ATTRIBUTES
 export declare const EVENTLOG_ATTRIBUTES: {
     readonly outcome: "procedures.eventlog.outcome";
@@ -791,6 +1654,21 @@ export declare const EVENTLOG_ATTRIBUTES: {
 ### dist/telemetry.d.ts#EVENTLOG_SCOPE
 export declare const EVENTLOG_SCOPE = "@procedures/eventlog";
 
+### dist/telemetry.d.ts#FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE
+export declare const FOLLOW_CLIENT_ATTEMPT_ATTRIBUTE = "procedures.eventlog.attempt";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_CALLS
+export declare const FOLLOW_CLIENT_CALLS = "procedures.eventlog.follow.client.calls";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_FAILURE_EVENT
+export declare const FOLLOW_CLIENT_FAILURE_EVENT = "procedures.eventlog.follow.client.failure";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_RETRY_EVENT
+export declare const FOLLOW_CLIENT_RETRY_EVENT = "procedures.eventlog.follow.client.retry";
+
+### dist/telemetry.d.ts#FOLLOW_CLIENT_SPAN
+export declare const FOLLOW_CLIENT_SPAN = "eventlog.follow.client";
+
 ### dist/telemetry.d.ts#FOLLOW_DURATION
 export declare const FOLLOW_DURATION = "procedures.eventlog.follow.duration";
 
@@ -799,6 +1677,9 @@ export declare const FOLLOW_FAILURE_EVENT = "procedures.eventlog.follow.failure"
 
 ### dist/telemetry.d.ts#FOLLOW_SPAN
 export declare const FOLLOW_SPAN = "eventlog.follow";
+
+### dist/telemetry.d.ts#FollowClientOutcome
+export type FollowClientOutcome = "ended" | "retry" | "reset" | "error";
 
 ### dist/telemetry.d.ts#OPERATION_ATTRIBUTE
 export declare const OPERATION_ATTRIBUTE = "procedures.eventlog.operation";
