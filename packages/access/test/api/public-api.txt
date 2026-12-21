@@ -19,8 +19,6 @@ AccessSubject: dist/access.d.ts#AccessSubject
 AccessWriteGuardOptions: dist/admit.d.ts#AccessWriteGuardOptions
 CHANGE_COUNT: dist/people-telemetry.d.ts#CHANGE_COUNT
 CHANGE_DURATION: dist/people-telemetry.d.ts#CHANGE_DURATION
-CHANGE_FAILURE_EVENT: dist/people-telemetry.d.ts#CHANGE_FAILURE_EVENT
-CHANGE_REFUSED_EVENT: dist/people-telemetry.d.ts#CHANGE_REFUSED_EVENT
 CHANGE_SPAN: dist/people-telemetry.d.ts#CHANGE_SPAN
 ChangeErrorCode: dist/people-telemetry.d.ts#ChangeErrorCode
 ChangeOutcome: dist/people-telemetry.d.ts#ChangeOutcome
@@ -275,12 +273,6 @@ export declare const CHANGE_COUNT = "procedures.access.changes";
 
 ### dist/people-telemetry.d.ts#CHANGE_DURATION
 export declare const CHANGE_DURATION = "procedures.access.change.duration";
-
-### dist/people-telemetry.d.ts#CHANGE_FAILURE_EVENT
-export declare const CHANGE_FAILURE_EVENT = "procedures.access.change.failure";
-
-### dist/people-telemetry.d.ts#CHANGE_REFUSED_EVENT
-export declare const CHANGE_REFUSED_EVENT = "procedures.access.change.refused";
 
 ### dist/people-telemetry.d.ts#CHANGE_SPAN
 export declare const CHANGE_SPAN = "access.people.change";

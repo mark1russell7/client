@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   ACCESS_ATTRIBUTES,
   CHANGE_COUNT,
-  CHANGE_REFUSED_EVENT,
+  ACCESS_SCOPE,
   CHANGE_SPAN,
   createPeopleModule,
   PEOPLE_MODULE_NAME,
@@ -185,8 +185,10 @@ describe("the telemetry of a change", () => {
     const span = (await capture.spans()).find((item) => item.name === CHANGE_SPAN);
     expect(span?.status.code).toBe(SpanStatusCode.ERROR);
     expect(span?.attributes).toMatchObject({ [ACCESS_ATTRIBUTES.outcome]: "refused", [ACCESS_ATTRIBUTES.errorType]: "self-raise" });
-    const records = (await capture.logRecords()).filter((record) => record.eventName === CHANGE_REFUSED_EVENT);
+    // The record comes from the diagnostics of otel-ts: the logger of the package, severity WARN, in the context of the span
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === ACCESS_SCOPE);
     expect(records).toHaveLength(1);
+    expect(records[0]?.severityText).toBe("WARN");
     expect(records[0]?.spanContext?.traceId).toBe(span?.spanContext().traceId);
     expect(records[0]?.attributes).toMatchObject({ [ACCESS_ATTRIBUTES.errorType]: "self-raise", [ACCESS_ATTRIBUTES.kind]: "member.set" });
     const points = (await capture.metricPoints()).filter((point) => point.name === CHANGE_COUNT);
@@ -200,6 +202,11 @@ describe("the telemetry of a change", () => {
     await expect(invokePath(["access", "people", "member", "set"], { workspace: "lab", person: "dot", role: "reader" }, { registry })).rejects.toThrow();
     const span = (await capture.spans()).find((item) => item.name === CHANGE_SPAN);
     expect(span?.attributes).toMatchObject({ [ACCESS_ATTRIBUTES.outcome]: "error", [ACCESS_ATTRIBUTES.errorType]: "RangeError" });
-    expect((await capture.logRecords()).map((record) => record.severityText)).toContain("ERROR");
+    // The failure is an error record of otel-ts: its class, its id and the trace link of the span
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === ACCESS_SCOPE);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.severityText).toBe("ERROR");
+    expect(records[0]?.attributes).toMatchObject({ "exception.type": "RangeError", "error.record.id": expect.any(String) });
+    expect(records[0]?.spanContext?.traceId).toBe(span?.spanContext().traceId);
   });
 });

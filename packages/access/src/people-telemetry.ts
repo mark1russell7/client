@@ -6,12 +6,14 @@
  *   procedure call of the host. The read and the write of the store are its children.
  * - Each change is one point of the counter `procedures.access.changes` and of the histogram `procedures.access.change.duration`.
  *   Each point has the kind and the outcome: `applied`, `unchanged`, `refused`, `stale` or `error`.
- * - A refused or stale change is a log record of severity WARN, and a failure is a log record of severity ERROR. Each record is in
- *   the context of the span, so it has the trace link.
- * - No span, point or record holds a person, a workspace or a model. The event of the change holds the actor: it is audit data.
+ * - Each log record goes through `diagnostics(name)` of `@mark1russell7/otel-ts/log`, in the context of the span, so it has the trace link.
+ *   A refused or stale change is a record of severity WARN. A failure is an error record of severity ERROR, with the class and the id of the error.
+ * - No span, point or refusal record holds a person, a workspace or a model. The event of the change holds the actor: it is audit data.
+ *   The error record of a failure holds the redacted text of the error of the store.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Counter, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { metrics, SpanKind, SpanStatusCode, trace, type Counter, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
 import { ServerError } from "@procedures/client/browser";
 import type { ChangeKind, RefusalCode } from "./workspaces/changes.js";
 
@@ -26,12 +28,6 @@ export const CHANGE_COUNT = "procedures.access.changes";
 
 /** The name of the histogram of the durations of the changes. */
 export const CHANGE_DURATION = "procedures.access.change.duration";
-
-/** The event name of the log record of a refused or stale change. */
-export const CHANGE_REFUSED_EVENT = "procedures.access.change.refused";
-
-/** The event name of the log record of a failed change. */
-export const CHANGE_FAILURE_EVENT = "procedures.access.change.failure";
 
 /** The names of the attributes. `error.type` is a name of the semantic conventions. */
 export const ACCESS_ATTRIBUTES = {
@@ -129,14 +125,11 @@ export async function observeChange<T extends { readonly outcome: ChangeOutcome 
       const outcome = !refused ? "error" : error.refusal === "stale" ? "stale" : "refused";
       record(outcome, type);
       span.setStatus({ code: SpanStatusCode.ERROR, message: refused ? error.refusal : type });
-      logs.getLogger(ACCESS_SCOPE).emit({
-        eventName: refused ? CHANGE_REFUSED_EVENT : CHANGE_FAILURE_EVENT,
-        severityNumber: refused ? SeverityNumber.WARN : SeverityNumber.ERROR,
-        severityText: refused ? "WARN" : "ERROR",
-        body: refused ? `A change ${kind} was ${outcome}: ${error.refusal}.` : `A change ${kind} failed: ${type}.`,
-        attributes: { [ACCESS_ATTRIBUTES.kind]: kind, [ACCESS_ATTRIBUTES.outcome]: outcome, [ACCESS_ATTRIBUTES.errorType]: type },
-        context: context.active(),
-      });
+      // The logger comes from the global provider at each record, so a provider that a host registers later gets the records
+      const log = diagnostics(ACCESS_SCOPE);
+      const attributes = { [ACCESS_ATTRIBUTES.kind]: kind, [ACCESS_ATTRIBUTES.outcome]: outcome, [ACCESS_ATTRIBUTES.errorType]: type };
+      if (refused) log.warn(`A change ${kind} was ${outcome}: ${error.refusal}.`, attributes);
+      else log.error(`A change ${kind} failed: ${type}.`, error, attributes);
       throw error;
     } finally {
       span.end();

@@ -260,6 +260,9 @@ importers:
       '@mark1russell7/files':
         specifier: ^0.0.4
         version: 0.0.4
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
