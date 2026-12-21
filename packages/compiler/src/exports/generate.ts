@@ -16,7 +16,7 @@ import ts from "typescript-api";
 import type * as TS from "typescript-api";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
-import { BIGINT_PATTERN, TYPED_ARRAYS } from "./codecs.js";
+import { BIGINT_PATTERN, TYPED_ARRAYS, nonFiniteNumberSchema } from "./codecs.js";
 import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import {
@@ -50,6 +50,11 @@ export interface ExportsOverlay {
    * `{ "Random": "random" }`. It is necessary only when more than one pure function gives the type.
    */
   readonly constructors?: Readonly<Record<string, string>>;
+  /**
+   * True: each number of the manifest has the codec `non-finite`. Then an input and an output hold
+   * `Infinity`, `-Infinity` and `NaN` as the strings of their names. Absent: a number is finite.
+   */
+  readonly nonFinite?: boolean;
 }
 
 /** The overlay of one function. */
@@ -858,7 +863,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (flags & ts.TypeFlags.NumberLiteral) return { const: (type as TS.NumberLiteralType).value };
     if (flags & ts.TypeFlags.BooleanLiteral) return { const: checker.typeToString(type) === "true" };
     if (flags & (ts.TypeFlags.String | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping)) return { type: "string" };
-    if (flags & ts.TypeFlags.Number) return { type: "number" };
+    if (flags & ts.TypeFlags.Number) return numberSchema();
     if (flags & ts.TypeFlags.Boolean) return { type: "boolean" };
     if (flags & ts.TypeFlags.Null) return { type: "null" };
     if (flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)) {
@@ -1013,7 +1018,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     const typedArray = TYPED_ARRAYS.get(name);
     if (codec === "typed-array" && typedArray !== undefined) {
       // A copy of the items, so that no two nodes of a manifest are one object
-      return { type: "array", items: { ...typedArray.items }, [CODEC_KEYWORD]: codec, [TYPED_ARRAY_KEYWORD]: name };
+      // The items of a float type are numbers, so they get the codec `non-finite` of the overlay too
+      const items = typedArray.items["type"] === "number" ? numberSchema() : { ...typedArray.items };
+      return { type: "array", items, [CODEC_KEYWORD]: codec, [TYPED_ARRAY_KEYWORD]: name };
     }
     // Only a reference to the generic type has type arguments, for example Map<string, number>
     if (!((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return undefined;
@@ -1237,6 +1244,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (!(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))) return undefined;
     // An instance of a generic type gets the text of its arguments, for example Confusion_string
     return checker.typeToString(type).replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+
+  /** The schema of a number: with the codec `non-finite` when the overlay sets `nonFinite`. */
+  function numberSchema(): ExportsJsonSchema {
+    return overlay.nonFinite === true ? nonFiniteNumberSchema() : { type: "number" };
   }
 
   function uniqueName(name: string): string {

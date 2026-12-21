@@ -12,7 +12,7 @@
     "functions": 11
   },
   "@mark1russell7/collections/graph": {
-    "procedures": 12,
+    "procedures": 13,
     "functions": 13
   },
   "@mark1russell7/collections/summary-tree": {
@@ -92,7 +92,7 @@
     "functions": 26
   },
   "@mark1russell7/strategy-search": {
-    "procedures": 10,
+    "procedures": 11,
     "functions": 11
   },
   "@mark1russell7/strategy-space": {

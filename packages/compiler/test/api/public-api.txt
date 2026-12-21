@@ -615,6 +615,7 @@ export interface ExportsOverlay {
     readonly fsRoot?: FsRootRules;
     readonly functions?: Readonly<Record<string, ExportsFunctionOverlay>>;
     readonly constructors?: Readonly<Record<string, string>>;
+    readonly nonFinite?: boolean;
 }
 
 ### dist/exports/generate.d.ts#GenerateExportsOptions
@@ -699,7 +700,7 @@ export interface ExportProcedure {
 }
 
 ### dist/exports/types.d.ts#ExportsCodec
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite";
 
 ### dist/exports/types.d.ts#ExportsConstruct
 export interface ExportsConstruct {

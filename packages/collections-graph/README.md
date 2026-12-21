@@ -16,9 +16,9 @@ A host registers the procedures with `createRegistry(collectionsGraphModule)`, o
 
 ## Procedures
 
-The package has 12 procedures in the namespace `collections.graph`, one for each function of the entry but one. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 13 procedures in the namespace `collections.graph`, one for each function of the entry. Each procedure has no effects: it reads nothing and writes nothing.
 
-`stopOrder` has no procedure. Its output can hold `Infinity` in the field `slack` of a visit, and JSON has no form for a number that is not finite. A planned codec gives such a number a JSON form.
+JSON has no number that is not finite. So `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"` in each input and output. For example, with no time windows, the field `slack` of each visit of `stopOrder` is `"Infinity"`. The field `nonFinite` of the overlay in `wrap.json` sets this codec.
 
 - The input is an object with one property for each parameter of the function, by its name. For example, `collections.graph.shortestPath` takes `{ "edges": [{ "from": "a", "to": "b", "weight": 2 }], "from": "a", "to": "b" }`.
 - A `Map` in an output is a list of `[key, value]` entries, and a `Set` is a list.
@@ -47,7 +47,7 @@ const path = await outputValue(output);
 
 ## The functions with no procedure
 
-Only `stopOrder` has no procedure. The manifest gives it as an exemption with the reason `overlay`, and `wraps.unwrapped.json` has its entry.
+Each function of the entry has a procedure. The manifest has no exemption.
 
 ## Update the manifest
 

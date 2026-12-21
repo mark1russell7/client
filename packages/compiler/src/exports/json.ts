@@ -7,10 +7,13 @@
  *
  * The values of the codecs (`./codecs.ts`) get their JSON form. A bigint becomes its decimal
  * string. A `Map` becomes a list of entries, a `Set` becomes a list of values, and a typed array
- * becomes a list of its numbers.
+ * becomes a list of its numbers. A number that is not finite becomes the string `"Infinity"`,
+ * `"-Infinity"` or `"NaN"`.
  */
 export function jsonValue(value: unknown): unknown {
   if (value === undefined) return null;
+  // The codec `non-finite`: "Infinity", "-Infinity" or "NaN". JSON.stringify() gives null for each one
+  if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
   if (typeof value === "bigint") return String(value);
   if (value instanceof Map) return [...value].map(([key, item]) => [jsonValue(key), jsonValue(item)]);
   if (value instanceof Set) return [...value].map(jsonValue);

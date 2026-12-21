@@ -250,6 +250,7 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
 - The overlay is the data that the types cannot tell. It has the effects of the package and of single functions. It also names the functions with no procedure, each with its reason.
 - The field `constructors` of the overlay names the factory of a type, when more than one function gives the type.
+- The field `nonFinite` of the overlay gives each number of the manifest the codec `non-finite`.
 
 Each other function gets an exemption with its reason and the part of the signature that decided:
 
@@ -302,8 +303,9 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 | `bigint` | `bigint` or a bigint literal | A decimal string, for example `"-42"`. It has no plus sign, no point and no leading zero. |
 | `map` | `Map` or `ReadonlyMap` | A list of entries. Each entry is a list of a key and a value. |
 | `set` | `Set` or `ReadonlySet` | A list of the values. |
-| `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, also bytes (`Uint8Array`) | A list of the numbers. The items of an integer type have the range of the type, so bytes are integers from 0 to 255. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
 | `iterable` | `Iterable`, only in an input | A list of the values, or a handle of an iterable class of the package. |
+| `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, also bytes (`Uint8Array`) | A list of the numbers. The items of an integer type have the range of the type, so bytes are integers from 0 to 255. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
+| `non-finite` | `number`, only when the overlay sets `"nonFinite": true` | A finite number stays a number. `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"`, as in the JSON mapping of protobuf. |
 
 ```json
 { "$proc": ["quantity", "convertExact"], "input": { "value": { "n": "3", "d": "2" }, "from": "h", "to": "s" } }
@@ -314,6 +316,8 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 - The loader encodes the output from the value: a `bigint`, a `Map` and a `Set` get their JSON form at each depth.
 - A sub-program gets the JSON form of each argument. The function of the package gets the decoded result.
 - The codec of a constructed input is decoded before its factory makes the value.
+- JSON has no number that is not finite. `JSON.stringify()` gives `null` for each one, and the check of a number refuses each one. The loader encodes such a number as its string in each output. The schema of a number accepts the string only with the codec `non-finite`.
+- The codec `non-finite` is not the default. It makes the schema of each number a union, and the manifests of the wraps of this repository get 35% larger with it (from 1.46 MB to 1.97 MB). Set it for a package whose functions take or give such numbers.
 - An `Iterable` in an output is not JSON, because an iterable can have no end. Thus a sub-program cannot take an `Iterable`.
 - An input of the type `ArrayLike<number>` takes a list, and the loader does not change it.
 - Bytes are a list of integers, not base64 text. A list is approximately 3 times larger. But a base64 text is also a string, so in a union, for example `string | Uint8Array`, the procedure cannot know the member. A list is not a string: the procedure takes the two members.

@@ -2,10 +2,10 @@
  * The codecs of an exports manifest: the JSON form of the values that JSON
  * cannot hold. The keyword `x-procedures-codec` of a schema names the codec (`ExportsCodec`).
  *
- * The loader decodes an input with its schema before the call, so the function gets a `bigint`, a
- * `Map`, a `Set` or a typed array. Bytes are a typed array too. `jsonValue()` encodes an output
- * from the value. The codec is in the manifest, so each face of a procedure (in process, HTTP, MCP,
- * the CLI) reads the same JSON form.
+ * The loader decodes an input with its schema before the call. So the function gets a `bigint`, a
+ * `Map`, a `Set`, a typed array or a number that is not finite. Bytes are a typed array too.
+ * `jsonValue()` encodes an output from the value. The codec is in the manifest, so each face of a
+ * procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
  */
 
 import * as z from "zod";
@@ -16,6 +16,21 @@ type Definitions = ExportsManifest["$defs"];
 
 /** The pattern of the JSON form of a bigint: a decimal integer, with no plus sign and no leading zero. */
 export const BIGINT_PATTERN = "^-?(0|[1-9][0-9]*)$";
+
+/**
+ * The JSON forms of the numbers that are not finite, as in the JSON mapping of protobuf. `String()`
+ * of each such number gives its form. `Number()` of each form gives the number again.
+ */
+export const NON_FINITE_FORMS = ["Infinity", "-Infinity", "NaN"] as const;
+
+/**
+ * This function gives the schema of a number with the codec `non-finite`. The schema accepts a
+ * finite number, or the string form of a number that is not finite. A union of a number and a
+ * string decodes the string `"NaN"` with its first member that accepts it.
+ */
+export function nonFiniteNumberSchema(): ExportsJsonSchema {
+  return { anyOf: [{ type: "number" }, { enum: [...NON_FINITE_FORMS], [CODEC_KEYWORD]: "non-finite" }] };
+}
 
 /** A typed array of numbers with the codec `typed-array`: the schema of its items, and its factory. */
 export interface TypedArrayType {
@@ -94,6 +109,9 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
     if (node === undefined || !reachesCodec(node, defs)) return value;
     const codec = node[CODEC_KEYWORD] as ExportsCodec | undefined;
     if (codec === "bigint") return typeof value === "string" ? BigInt(value) : value;
+    if (codec === "non-finite") return typeof value === "string" ? Number(value) : value;
+    // A number is its own JSON form for each codec, so no member of a union changes it
+    if (typeof value === "number") return value;
     const anyOf = node["anyOf"];
     if (Array.isArray(anyOf)) {
       const member = (anyOf as unknown[]).find((item) => item !== null && typeof item === "object" && accepts(item, value));

@@ -71,9 +71,9 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  *   member of its union. An output stays exempt, because an iterable can have no end.
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
- *   input. Bytes (a `Uint8Array`) are a list of integers from 0 to 255.
+
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite";
 
 /**
  * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name
