@@ -63,8 +63,8 @@ export interface ChangeRequest {
  * - `actor`: the actor is not a person of the model. The guard checks the actor first.
  * - `model`: the model before the change has a problem, or the next model has a problem.
  * - `self-raise`: the actor asks for a higher role for their own membership.
- * - `right`: the actor does not have the right that the change needs.
- * - `step-up`: the request has no recent passkey step-up of the actor, or the actor is not an owner.
+ * - `right`: the actor does not have the right that the change needs. Only an owner has `admin` or `share`.
+ * - `step-up`: the request has no recent passkey step-up of the actor.
  */
 export const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up"] = ["model", "actor", "self-raise", "right", "step-up"];
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
@@ -137,14 +137,16 @@ function sameRights(a: WorkspaceModel, b: WorkspaceModel): boolean {
   return JSON.stringify([a.workspaces.map((workspace) => workspace.members), a.grants]) === JSON.stringify([b.workspaces.map((workspace) => workspace.members), b.grants]);
 }
 
-/** This function gives the reason that a step-up does not hold, or undefined when it holds. */
-function stepUpProblem(model: WorkspaceModel, actor: string, workspace: string, stepUp: StepUp | undefined, now: number): string | undefined {
+/**
+ * This function gives the reason that a step-up does not hold, or undefined when it holds.
+ * The caller checks the right of the actor first. Only an owner has that right, so the role needs no second check here.
+ */
+function stepUpProblem(actor: string, stepUp: StepUp | undefined, now: number): string | undefined {
   if (stepUp === undefined) return "A change of rights needs a passkey step-up. Confirm with a passkey, then send the change again.";
   if (stepUp.method !== "passkey") return `The step-up method "${String(stepUp.method)}" is not a passkey. Confirm with a passkey.`;
   if (stepUp.person !== actor) return "The step-up is of another person. The actor of the change must confirm with their own passkey.";
   if (!Number.isFinite(stepUp.at) || stepUp.at > now + STEP_UP_MAX_SKEW_MS) return "The time of the step-up is after the time of the check. Confirm with a passkey again.";
   if (now - stepUp.at > STEP_UP_MAX_AGE_MS) return `The step-up is older than ${STEP_UP_MAX_AGE_MS / 60_000} minutes. Confirm with a passkey again.`;
-  if (memberships(model, actor).get(workspace) !== "owner") return `Only an owner of "${workspace}" can confirm a change of its rights.`;
   return undefined;
 }
 
@@ -168,7 +170,7 @@ export function checkChange(model: WorkspaceModel, request: ChangeRequest): Chan
   if (!canIn(model, right, workspace, personSubject(actor))) {
     return refuse("right", `The change needs the right "${right}" on "${workspace}". Ask an owner of "${workspace}".`);
   }
-  const stepUp = stepUpProblem(model, actor, workspace, request.stepUp, request.now);
+  const stepUp = stepUpProblem(actor, request.stepUp, request.now);
   if (stepUp !== undefined) return refuse("step-up", stepUp);
   const next = applyChange(model, change);
   const seen = new Set(before);

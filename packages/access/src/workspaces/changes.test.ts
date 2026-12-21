@@ -63,6 +63,14 @@ describe("the guard of a change", () => {
     expect(checkChange(MODEL, asked("ada", { kind: "grant.revoke", from: "lab", to: "shop" }))).toMatchObject({ ok: false, code: "right" });
   });
 
+  // The step-up does not check the role again. Thus this test fails when a role that is not `owner` gets `admin` or `share`.
+  it.each(MEMBER_ROLES)("accepts a confirmed change of a member or a grant only from an owner: %s", (role) => {
+    const model = applyChange(MODEL, { kind: "member.set", workspace: "lab", person: "ben", role });
+    const expected = role === "owner" ? { ok: true } : { ok: false, code: "right" };
+    expect(checkChange(model, asked("ben", { kind: "member.set", workspace: "lab", person: "dot", role: "reader" }))).toMatchObject(expected);
+    expect(checkChange(model, asked("ben", { kind: "grant.set", from: "shop", to: "lab", access: ["read"] }))).toMatchObject(expected);
+  });
+
   it("refuses an actor that is not a person of the model", () => {
     expect(checkChange(MODEL, asked(undefined, { kind: "member.remove", workspace: "lab", person: "cai" }))).toMatchObject({ ok: false, code: "actor" });
     expect(checkChange(MODEL, asked("eve", { kind: "member.remove", workspace: "lab", person: "cai" }))).toMatchObject({ ok: false, code: "actor" });
@@ -225,7 +233,7 @@ describe("the properties of the guard", () => {
     );
   });
 
-  it("gives no actor a higher role of their own, and accepts no change without a step-up", () => {
+  it("gives no actor a higher role of their own, and accepts a change only from an owner with a step-up", () => {
     fc.assert(
       fc.property(steps, (list) => {
         let model = MODEL;
@@ -233,6 +241,7 @@ describe("the properties of the guard", () => {
           const decision = checkChange(model, asked(step.actor, step.change, step.stepUp ? {} : null));
           if (!step.stepUp) expect(decision.ok).toBe(false);
           if (!decision.ok) continue;
+          expect(memberships(model, step.actor).get(decision.workspace)).toBe("owner");
           for (const workspace of model.workspaces) {
             expect(rank(memberships(decision.model, step.actor).get(workspace.id))).toBeLessThanOrEqual(rank(memberships(model, step.actor).get(workspace.id)));
           }
