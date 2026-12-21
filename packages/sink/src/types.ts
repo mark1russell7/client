@@ -1098,3 +1098,243 @@ export const SinkChartEventsOutputSchema: z.ZodType<SinkChartEventsOutput> = z.o
 });
 
 export const SinkNoteOutputSchema: z.ZodType<SinkNoteOutput> = z.object({ id: z.number().int().positive() });
+/** The longest window of a service graph: 24 hours, as in the sink */
+export const MAX_SERVICE_GRAPH_MS: number = 24 * 60 * 60 * 1000;
+
+/** The most tags in one read of the events of the charts, as in the sink. It is the same as `MAX_NOTE_TAGS`. */
+export const MAX_CHART_EVENT_TAGS = 16;
+
+/** The input of `sink.serviceGraph`: a window of at most `MAX_SERVICE_GRAPH_MS`. The limit is the most edges. */
+export type SinkServiceGraphInput = SinkWindowInput;
+
+/** The input of `sink.alerts` */
+export type SinkAlertsInput = SinkPlainInput;
+
+export const SinkServiceGraphInputSchema: z.ZodType<SinkServiceGraphInput, Given<SinkServiceGraphInput>> = z.object({
+  ...windowShape,
+  limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`The most edges of the answer, the most calls first, from 1 to ${MAX_LIMIT} (default: 50)`),
+});
+
+export const SinkAlertsInputSchema: z.ZodType<SinkAlertsInput, Given<SinkAlertsInput>> = plainInput;
+
+/** One service of the service graph */
+export interface ServiceGraphNodeView {
+  readonly service: string;
+  /** The count of the spans of the service that start in the window */
+  readonly spans: number;
+  /** The count of these spans with the status error */
+  readonly errors: number;
+}
+
+/** The calls from one service to another service in the window */
+export interface ServiceGraphEdgeView {
+  /** The service of the parent span */
+  readonly client: string;
+  /** The service of the child span */
+  readonly server: string;
+  readonly calls: number;
+  /** The calls divided by the duration of the window, in calls each second */
+  readonly ratePerS: number;
+  /** The calls with the status error on the child span or on the parent span */
+  readonly errors: number;
+  /** The errors divided by the calls, from 0 to 1 */
+  readonly errorShare: number;
+  readonly p50Ms: number;
+  readonly p95Ms: number;
+  /** The count of the newest calls that give the quantiles */
+  readonly sampled: number;
+}
+
+/** The output of `sink.serviceGraph` */
+export interface SinkServiceGraphOutput {
+  readonly sinceMs: number;
+  /** The end of the window: `until`, or the time of the query */
+  readonly untilMs: number;
+  /** The services, in the order of their names */
+  readonly nodes: readonly ServiceGraphNodeView[];
+  /** The edges, the most calls first */
+  readonly edges: readonly ServiceGraphEdgeView[];
+  /** True when the window has more edges than the limit */
+  readonly truncated: boolean;
+}
+
+/** The states of an alert instance */
+export const ALERT_STATES = ["normal", "pending", "alerting", "recovering", "nodata", "error"] as const;
+
+/** The state of an alert instance */
+export type AlertState = (typeof ALERT_STATES)[number];
+
+/** A label matcher of a silence or of a notification policy */
+export interface AlertLabelMatcherView {
+  readonly label: string;
+  readonly op: "=" | "!=" | "=~" | "!~";
+  readonly value: string;
+}
+
+/** An alert rule of the sink, as data */
+export interface AlertRuleView {
+  readonly id: string;
+  readonly title: string;
+  readonly query: {
+    readonly language: "promql" | "logql";
+    readonly text: string;
+    readonly rangeMs?: number | undefined;
+    readonly stepMs?: number | undefined;
+    readonly savedQuery?: string | undefined;
+  };
+  readonly reduce?: "last" | "min" | "max" | "mean" | "sum" | "count" | undefined;
+  readonly condition: { readonly op: ">" | ">=" | "<" | "<=" | "==" | "!="; readonly threshold: number };
+  readonly pendingMs: number;
+  readonly keepFiringMs?: number | undefined;
+  readonly noData?: "nodata" | "alerting" | "normal" | "keep" | undefined;
+  readonly onError?: "error" | "alerting" | "keep" | undefined;
+  readonly labels?: { readonly [name: string]: string } | undefined;
+  readonly severity?: "extreme" | "severe" | "moderate" | "minor" | "unknown" | undefined;
+}
+
+/** One instance of a rule: its state, its labels, its silences and its contact points */
+export interface AlertInstanceView {
+  readonly instance: string;
+  readonly state: AlertState;
+  /** The time of the start of the state */
+  readonly sinceMs: number;
+  /** The time of the start of the active period, or null when the instance is not active */
+  readonly activeMs: number | null;
+  /** The last value, or null when the last evaluation had no value */
+  readonly value: number | null;
+  /** The error of the last evaluation, when the query cannot run */
+  readonly error?: string | undefined;
+  readonly labels: { readonly [name: string]: string };
+  /** The ids of the silences that stop its notices at the time of the read */
+  readonly silencedBy: readonly string[];
+  readonly contactPoints: readonly string[];
+}
+
+/** One rule and its instances */
+export interface AlertRuleStateView {
+  readonly rule: AlertRuleView;
+  /** The time of the last evaluation, or null before the first one */
+  readonly evaluatedMs: number | null;
+  /** The duration of the last evaluation, in milliseconds, or null before the first one */
+  readonly durationMs: number | null;
+  readonly instances: readonly AlertInstanceView[];
+}
+
+/** A silence and its state at the time of the read */
+export interface AlertSilenceView {
+  readonly id: string;
+  readonly matchers: readonly AlertLabelMatcherView[];
+  readonly startsMs: number;
+  readonly endsMs: number;
+  readonly comment?: string | undefined;
+  /** True when the silence stops notices at the time of the read */
+  readonly active: boolean;
+}
+
+/** A contact point: a named target of notices. Its settings hold no secret. */
+export interface AlertContactPointView {
+  readonly name: string;
+  readonly kind: string;
+  readonly settings?: { readonly [key: string]: string } | undefined;
+}
+
+/** A node of the tree of notification policies */
+export interface AlertPolicyView {
+  readonly matchers?: readonly AlertLabelMatcherView[] | undefined;
+  readonly contactPoint?: string | undefined;
+  readonly repeatIntervalMs?: number | undefined;
+  readonly continue?: boolean | undefined;
+  readonly routes?: readonly AlertPolicyView[] | undefined;
+}
+
+/** The output of `sink.alerts`: the rules with their instances, the silences, the contact points and the policy tree */
+export interface SinkAlertsOutput {
+  readonly rules: readonly AlertRuleStateView[];
+  readonly silences: readonly AlertSilenceView[];
+  readonly contactPoints: readonly AlertContactPointView[];
+  /** The root of the policy tree, or null when the sink has no policy */
+  readonly policy: AlertPolicyView | null;
+}
+
+const graphNode: z.ZodType<ServiceGraphNodeView> = z.object({ service: z.string(), spans: z.number(), errors: z.number() });
+const graphEdge: z.ZodType<ServiceGraphEdgeView> = z.object({
+  client: z.string(),
+  server: z.string(),
+  calls: z.number(),
+  ratePerS: z.number(),
+  errors: z.number(),
+  errorShare: z.number(),
+  p50Ms: z.number(),
+  p95Ms: z.number(),
+  sampled: z.number(),
+});
+
+export const ServiceGraphNodeViewSchema: z.ZodType<ServiceGraphNodeView> = graphNode;
+export const ServiceGraphEdgeViewSchema: z.ZodType<ServiceGraphEdgeView> = graphEdge;
+export const SinkServiceGraphOutputSchema: z.ZodType<SinkServiceGraphOutput> = z.object({
+  sinceMs: z.number().describe("The start of the window, in milliseconds since the epoch"),
+  untilMs: z.number().describe("The end of the window: until, or the time of the query"),
+  nodes: z.array(graphNode).describe("The services, in the order of their names, each with its spans and its errors"),
+  edges: z.array(graphEdge).describe("The calls between two services, the most calls first, each with its rate, its errors and its p50 and p95"),
+  truncated: z.boolean().describe("True when the window has more edges than the limit"),
+});
+
+const labels = z.record(z.string(), z.string());
+const matcher: z.ZodType<AlertLabelMatcherView> = z.object({ label: z.string(), op: z.enum(["=", "!=", "=~", "!~"]), value: z.string() });
+const alertRule: z.ZodType<AlertRuleView> = z.object({
+  id: z.string(),
+  title: z.string(),
+  query: z.object({
+    language: z.enum(["promql", "logql"]),
+    text: z.string(),
+    rangeMs: z.number().optional(),
+    stepMs: z.number().optional(),
+    savedQuery: z.string().optional(),
+  }),
+  reduce: z.enum(["last", "min", "max", "mean", "sum", "count"]).optional(),
+  condition: z.object({ op: z.enum([">", ">=", "<", "<=", "==", "!="]), threshold: z.number() }),
+  pendingMs: z.number(),
+  keepFiringMs: z.number().optional(),
+  noData: z.enum(["nodata", "alerting", "normal", "keep"]).optional(),
+  onError: z.enum(["error", "alerting", "keep"]).optional(),
+  labels: labels.optional(),
+  severity: z.enum(["extreme", "severe", "moderate", "minor", "unknown"]).optional(),
+});
+const alertInstance: z.ZodType<AlertInstanceView> = z.object({
+  instance: z.string(),
+  state: z.enum(ALERT_STATES),
+  sinceMs: z.number(),
+  activeMs: z.number().nullable(),
+  value: z.number().nullable(),
+  error: z.string().optional(),
+  labels,
+  silencedBy: z.array(z.string()),
+  contactPoints: z.array(z.string()),
+});
+const alertPolicy: z.ZodType<AlertPolicyView> = z.lazy(() =>
+  z.object({
+    matchers: z.array(matcher).optional(),
+    contactPoint: z.string().optional(),
+    repeatIntervalMs: z.number().optional(),
+    continue: z.boolean().optional(),
+    routes: z.array(alertPolicy).optional(),
+  }),
+);
+
+export const AlertRuleStateViewSchema: z.ZodType<AlertRuleStateView> = z.object({
+  rule: alertRule,
+  evaluatedMs: z.number().nullable(),
+  durationMs: z.number().nullable(),
+  instances: z.array(alertInstance),
+});
+export const AlertPolicyViewSchema: z.ZodType<AlertPolicyView> = alertPolicy;
+export const SinkAlertsOutputSchema: z.ZodType<SinkAlertsOutput> = z.object({
+  rules: z.array(AlertRuleStateViewSchema).describe("The alert rules, each with the time of its last evaluation and the state of each instance"),
+  silences: z
+    .array(z.object({ id: z.string(), matchers: z.array(matcher), startsMs: z.number(), endsMs: z.number(), comment: z.string().optional(), active: z.boolean() }))
+    .describe("The silences, each with its matchers, its times and active: true when it stops notices now"),
+  contactPoints: z
+    .array(z.object({ name: z.string(), kind: z.string(), settings: labels.optional() }))
+    .describe("The contact points: the named targets of notices, with no secret"),
+  policy: alertPolicy.nullable().describe("The root of the tree of notification policies, or null when the sink has no policy"),
+});

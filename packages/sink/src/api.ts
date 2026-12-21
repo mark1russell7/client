@@ -61,8 +61,13 @@ import {
   MAX_CHART_EVENT_NAMES,
   MAX_NOTE_TAG,
   MAX_NOTE_TAGS,
+  MAX_SERVICE_GRAPH_MS,
+  SinkAlertsOutputSchema,
   SinkChartEventsOutputSchema,
+  SinkServiceGraphOutputSchema,
+  type SinkAlertsOutput,
   type SinkChartEventsOutput,
+  type SinkServiceGraphOutput,
 } from "./types.js";
 
 /** The path of each query route of the sink. Each route takes the method GET. */
@@ -76,6 +81,7 @@ export const SINK_ROUTES = {
   stats: "/api/stats",
   metrics: "/api/metrics",
   slo: "/api/slo",
+  alerts: "/api/alerts",
   logs: "/api/logs",
   links: "/api/links",
   traces: "/api/traces",
@@ -83,6 +89,7 @@ export const SINK_ROUTES = {
   logql: "/api/logql",
   promql: "/api/promql",
   traceShapeRatchet: "/api/trace-shape/ratchet",
+  serviceGraph: "/api/service-graph",
   profiles: "/api/profiles",
   flame: "/api/flame",
   chartEvents: "/api/chart-events",
@@ -92,7 +99,29 @@ export const SINK_ROUTES = {
 export type SinkRoute = keyof typeof SINK_ROUTES;
 
 /** The names of the query routes, in the order of the routes of the sink */
-export const SINK_ROUTE_NAMES: readonly SinkRoute[] = ["slowest", "errors", "services", "trace", "events", "points", "stats", "metrics", "slo", "logs", "links", "traces", "names", "logql", "promql", "traceShapeRatchet", "profiles", "flame", "chartEvents"];
+export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
+  "slowest",
+  "errors",
+  "services",
+  "trace",
+  "events",
+  "points",
+  "stats",
+  "metrics",
+  "slo",
+  "alerts",
+  "logs",
+  "links",
+  "traces",
+  "names",
+  "logql",
+  "promql",
+  "traceShapeRatchet",
+  "serviceGraph",
+  "profiles",
+  "flame",
+  "chartEvents",
+];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
 export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
@@ -138,6 +167,9 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/trace-shape/ratchet": "0.4.16",
   "/api/chart-events": CHART_EVENTS_SINK_VERSION,
   "/api/annotations": CHART_EVENTS_SINK_VERSION,
+  // The routes of the drafts of 12-21. The version is the next PATCH after 0.4.20: check it against the release tag.
+  "/api/service-graph": "0.4.21",
+  "/api/alerts": "0.4.21",
 };
 
 /** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
@@ -150,7 +182,8 @@ const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
 /**
  * The query parameters that the request of each route sends. The sink also examines a window for `stats`, `metrics`,
- * `slo`, `links` and `traceShapeRatchet`, but their answers do not use the window. Thus their requests send no parameter.
+ * `slo`, `alerts`, `links` and `traceShapeRatchet`, but their answers do not use the window. Thus their requests send
+ * no parameter.
  */
 export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } = {
   slowest: WINDOW_PARAMS,
@@ -162,6 +195,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   stats: [],
   metrics: [],
   slo: [],
+  alerts: [],
   logs: [...WINDOW_PARAMS, "severity", "text"],
   links: [],
   traces: [...WINDOW_PARAMS, "name", "minMs", "status"],
@@ -169,6 +203,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
   traceShapeRatchet: [],
+  serviceGraph: WINDOW_PARAMS,
   profiles: WINDOW_PARAMS,
   flame: [...WINDOW_PARAMS, "type", "unit"],
   chartEvents: [...WINDOW_PARAMS, "name", "notes", "tags", "matchAny"],
@@ -187,11 +222,11 @@ export interface SinkWindow {
 }
 
 /** A route with no parameter: the sink gives the same answer for each window */
-export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links" | "traceShapeRatchet";
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet";
 
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
-  | { readonly route: "slowest" | "errors" | "services" | "profiles"; readonly window?: SinkWindow | undefined }
+  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph"; readonly window?: SinkWindow | undefined }
   | { readonly route: "trace"; readonly id: string }
   | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
@@ -241,6 +276,7 @@ export interface SinkAnswers {
   readonly stats: SinkStatsOutput;
   readonly metrics: SinkMetricsOutput;
   readonly slo: SinkSloOutput;
+  readonly alerts: SinkAlertsOutput;
   readonly logs: SinkLogsOutput;
   readonly links: SinkLinksOutput;
   readonly traces: SinkTracesOutput;
@@ -248,6 +284,7 @@ export interface SinkAnswers {
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
   readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
+  readonly serviceGraph: SinkServiceGraphOutput;
   readonly profiles: SinkProfilesOutput;
   readonly flame: SinkFlameOutput;
   readonly chartEvents: SinkChartEventsOutput;
@@ -379,6 +416,13 @@ function paramProblems(query: SinkQuery): string[] {
       if (text !== undefined && (text === "" || text.length > MAX_FLAME_TYPE)) problems.push(`${field} must have 1 to ${MAX_FLAME_TYPE} characters`);
     }
   }
+  if (query.route === "serviceGraph") {
+    const { since, until } = query.window ?? {};
+    // The sink also measures a window with no end, up to the time of the query. This check needs both ends.
+    if (since !== undefined && until !== undefined && until - since > MAX_SERVICE_GRAPH_MS) {
+      problems.push(`the window from since to until must be at most ${MAX_SERVICE_GRAPH_MS / 3_600_000} hours`);
+    }
+  }
   if (query.route === "chartEvents") problems.push(...chartEventProblems(query.names, query.tags));
   return problems;
 }
@@ -439,7 +483,7 @@ function stepProblems(step: number | undefined, window: SinkWindow, maxPoints: n
   return [];
 }
 
-const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "links", "traceShapeRatchet"]);
+const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "alerts", "links", "traceShapeRatchet"]);
 
 /** This function tells if a query has no parameter. */
 function isPlain(query: SinkQuery): query is Extract<SinkQuery, { readonly route: SinkPlainRoute }> {
@@ -456,7 +500,8 @@ function baseOf(baseUrl: string): string {
 /**
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
  * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
- * time, and the type and the unit of a flame graph. The default base URL is `DEFAULT_SINK_URL`.
+ * time, and the type and the unit of a flame graph. It also examines the window of a service graph, and the names and
+ * the tags of a read of the events of the charts. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -513,6 +558,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   stats: (body) => SinkStatsOutputSchema.parse(body),
   metrics: (body) => SinkMetricsOutputSchema.parse(body),
   slo: (body) => ({ budgets: z.array(BudgetViewSchema).parse(body) }),
+  alerts: (body) => SinkAlertsOutputSchema.parse(body),
   logs: (body) => ({ logs: logs.parse(body) }),
   links: (body) => ({ links: z.array(LinkViewSchema).parse(body) }),
   traces: (body) => ({ traces: z.array(TraceViewSchema).parse(body) }),
@@ -520,6 +566,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
   traceShapeRatchet: (body) => SinkTraceShapeRatchetOutputSchema.parse(body),
+  serviceGraph: (body) => SinkServiceGraphOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
   chartEvents: (body) => SinkChartEventsOutputSchema.parse(body),

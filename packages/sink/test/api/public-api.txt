@@ -6,6 +6,17 @@
 
 ## . (dist/index.d.ts): names
 
+ALERT_STATES: dist/types.d.ts#ALERT_STATES
+AlertContactPointView: dist/types.d.ts#AlertContactPointView
+AlertInstanceView: dist/types.d.ts#AlertInstanceView
+AlertLabelMatcherView: dist/types.d.ts#AlertLabelMatcherView
+AlertPolicyView: dist/types.d.ts#AlertPolicyView
+AlertPolicyViewSchema: dist/types.d.ts#AlertPolicyViewSchema
+AlertRuleStateView: dist/types.d.ts#AlertRuleStateView
+AlertRuleStateViewSchema: dist/types.d.ts#AlertRuleStateViewSchema
+AlertRuleView: dist/types.d.ts#AlertRuleView
+AlertSilenceView: dist/types.d.ts#AlertSilenceView
+AlertState: dist/types.d.ts#AlertState
 Attributes: dist/types.d.ts#Attributes
 BudgetView: dist/types.d.ts#BudgetView
 BudgetViewSchema: dist/types.d.ts#BudgetViewSchema
@@ -28,6 +39,7 @@ LogViewSchema: dist/types.d.ts#LogViewSchema
 LogqlLogs: dist/types.d.ts#LogqlLogs
 LogqlSeries: dist/types.d.ts#LogqlSeries
 MAX_CHART_EVENT_NAMES: dist/types.d.ts#MAX_CHART_EVENT_NAMES
+MAX_CHART_EVENT_TAGS: dist/types.d.ts#MAX_CHART_EVENT_TAGS
 MAX_FLAME_TYPE: dist/types.d.ts#MAX_FLAME_TYPE
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
 MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
@@ -37,6 +49,7 @@ MAX_NOTE_TAGS: dist/types.d.ts#MAX_NOTE_TAGS
 MAX_NOTE_TEXT: dist/types.d.ts#MAX_NOTE_TEXT
 MAX_PROMQL_POINTS: dist/types.d.ts#MAX_PROMQL_POINTS
 MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
+MAX_SERVICE_GRAPH_MS: dist/types.d.ts#MAX_SERVICE_GRAPH_MS
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
 MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
 MetricReading: dist/types.d.ts#MetricReading
@@ -75,6 +88,10 @@ SampleView: dist/types.d.ts#SampleView
 SampleViewSchema: dist/types.d.ts#SampleViewSchema
 SeriesView: dist/types.d.ts#SeriesView
 SeriesViewSchema: dist/types.d.ts#SeriesViewSchema
+ServiceGraphEdgeView: dist/types.d.ts#ServiceGraphEdgeView
+ServiceGraphEdgeViewSchema: dist/types.d.ts#ServiceGraphEdgeViewSchema
+ServiceGraphNodeView: dist/types.d.ts#ServiceGraphNodeView
+ServiceGraphNodeViewSchema: dist/types.d.ts#ServiceGraphNodeViewSchema
 ServiceView: dist/types.d.ts#ServiceView
 ServiceViewSchema: dist/types.d.ts#ServiceViewSchema
 ShapeVerdictView: dist/types.d.ts#ShapeVerdictView
@@ -83,6 +100,10 @@ Signal: dist/types.d.ts#Signal
 SignalSize: dist/types.d.ts#SignalSize
 SinkAddNoteInput: dist/types.d.ts#SinkAddNoteInput
 SinkAddNoteInputSchema: dist/types.d.ts#SinkAddNoteInputSchema
+SinkAlertsInput: dist/types.d.ts#SinkAlertsInput
+SinkAlertsInputSchema: dist/types.d.ts#SinkAlertsInputSchema
+SinkAlertsOutput: dist/types.d.ts#SinkAlertsOutput
+SinkAlertsOutputSchema: dist/types.d.ts#SinkAlertsOutputSchema
 SinkAnswerError: dist/api.d.ts#SinkAnswerError
 SinkAnswers: dist/api.d.ts#SinkAnswers
 SinkCallOptions: dist/call.d.ts#SinkCallOptions
@@ -163,6 +184,10 @@ SinkQuery: dist/api.d.ts#SinkQuery
 SinkQueryError: dist/api.d.ts#SinkQueryError
 SinkRequest: dist/api.d.ts#SinkRequest
 SinkRoute: dist/api.d.ts#SinkRoute
+SinkServiceGraphInput: dist/types.d.ts#SinkServiceGraphInput
+SinkServiceGraphInputSchema: dist/types.d.ts#SinkServiceGraphInputSchema
+SinkServiceGraphOutput: dist/types.d.ts#SinkServiceGraphOutput
+SinkServiceGraphOutputSchema: dist/types.d.ts#SinkServiceGraphOutputSchema
 SinkServicesInput: dist/types.d.ts#SinkServicesInput
 SinkServicesInputSchema: dist/types.d.ts#SinkServicesInputSchema
 SinkServicesOutput: dist/types.d.ts#SinkServicesOutput
@@ -214,6 +239,7 @@ readSinkAnswer: dist/api.d.ts#readSinkAnswer
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
 sendToSink: dist/call.d.ts#sendToSink
 sinkAddNote: dist/procedures/sink/notes.d.ts#sinkAddNote
+sinkAlerts: dist/procedures/sink/alerts.d.ts#sinkAlerts
 sinkChangeNote: dist/procedures/sink/notes.d.ts#sinkChangeNote
 sinkChartEvents: dist/procedures/sink/chart-events.d.ts#sinkChartEvents
 sinkDeleteNote: dist/procedures/sink/notes.d.ts#sinkDeleteNote
@@ -232,6 +258,7 @@ sinkPoints: dist/procedures/sink/points.d.ts#sinkPoints
 sinkProfiles: dist/procedures/sink/profiles.d.ts#sinkProfiles
 sinkPromql: dist/procedures/sink/promql.d.ts#sinkPromql
 sinkRequest: dist/api.d.ts#sinkRequest
+sinkServiceGraph: dist/procedures/sink/service-graph.d.ts#sinkServiceGraph
 sinkServices: dist/procedures/sink/services.d.ts#sinkServices
 sinkSlo: dist/procedures/sink/slo.d.ts#sinkSlo
 sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
@@ -296,6 +323,7 @@ export declare const SINK_ROUTES: {
     readonly stats: "/api/stats";
     readonly metrics: "/api/metrics";
     readonly slo: "/api/slo";
+    readonly alerts: "/api/alerts";
     readonly logs: "/api/logs";
     readonly links: "/api/links";
     readonly traces: "/api/traces";
@@ -303,6 +331,7 @@ export declare const SINK_ROUTES: {
     readonly logql: "/api/logql";
     readonly promql: "/api/promql";
     readonly traceShapeRatchet: "/api/trace-shape/ratchet";
+    readonly serviceGraph: "/api/service-graph";
     readonly profiles: "/api/profiles";
     readonly flame: "/api/flame";
     readonly chartEvents: "/api/chart-events";
@@ -341,6 +370,7 @@ export interface SinkAnswers {
     readonly stats: SinkStatsOutput;
     readonly metrics: SinkMetricsOutput;
     readonly slo: SinkSloOutput;
+    readonly alerts: SinkAlertsOutput;
     readonly logs: SinkLogsOutput;
     readonly links: SinkLinksOutput;
     readonly traces: SinkTracesOutput;
@@ -348,6 +378,7 @@ export interface SinkAnswers {
     readonly logql: SinkLogqlOutput;
     readonly promql: SinkPromqlOutput;
     readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
+    readonly serviceGraph: SinkServiceGraphOutput;
     readonly profiles: SinkProfilesOutput;
     readonly flame: SinkFlameOutput;
     readonly chartEvents: SinkChartEventsOutput;
@@ -364,11 +395,11 @@ export declare class SinkInputError extends Error {
 export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
 
 ### dist/api.d.ts#SinkPlainRoute
-export type SinkPlainRoute = "stats" | "metrics" | "slo" | "links" | "traceShapeRatchet";
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet";
 
 ### dist/api.d.ts#SinkQuery
 export type SinkQuery = {
-    readonly route: "slowest" | "errors" | "services" | "profiles";
+    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph";
     readonly window?: SinkWindow | undefined;
 } | {
     readonly route: "trace";
@@ -667,6 +698,9 @@ export declare function writeNote(fetch: SinkWriteFetch, command: SinkNoteComman
     readonly headers?: Readonly<Record<string, string>> | undefined;
 }): Promise<SinkNoteOutput>;
 
+### dist/procedures/sink/alerts.d.ts#sinkAlerts
+export declare function sinkAlerts(input: SinkAlertsInput, context: SinkContext): Promise<SinkAlertsOutput>;
+
 ### dist/procedures/sink/chart-events.d.ts#sinkChartEvents
 export declare function sinkChartEvents(input: SinkChartEventsInput, context: SinkContext): Promise<SinkChartEventsOutput>;
 
@@ -719,6 +753,9 @@ export declare function sinkProfiles(input: SinkProfilesInput, context: SinkCont
 ### dist/procedures/sink/promql.d.ts#sinkPromql
 export declare function sinkPromql(input: SinkPromqlInput, context: SinkContext): Promise<SinkPromqlOutput>;
 
+### dist/procedures/sink/service-graph.d.ts#sinkServiceGraph
+export declare function sinkServiceGraph(input: SinkServiceGraphInput, context: SinkContext): Promise<SinkServiceGraphOutput>;
+
 ### dist/procedures/sink/services.d.ts#sinkServices
 export declare function sinkServices(input: SinkServicesInput, context: SinkContext): Promise<SinkServicesOutput>;
 
@@ -748,6 +785,102 @@ export declare function sinkErrorAttributes(error: unknown): SinkErrorAttributes
 
 ### dist/record.d.ts#sinkErrorRecord
 export declare function sinkErrorRecord(error: unknown, options?: ErrorRecordOptions): ErrorRecord;
+
+### dist/types.d.ts#ALERT_STATES
+export declare const ALERT_STATES: readonly ["normal", "pending", "alerting", "recovering", "nodata", "error"];
+
+### dist/types.d.ts#AlertContactPointView
+export interface AlertContactPointView {
+    readonly name: string;
+    readonly kind: string;
+    readonly settings?: {
+        readonly [key: string]: string;
+    } | undefined;
+}
+
+### dist/types.d.ts#AlertInstanceView
+export interface AlertInstanceView {
+    readonly instance: string;
+    readonly state: AlertState;
+    readonly sinceMs: number;
+    readonly activeMs: number | null;
+    readonly value: number | null;
+    readonly error?: string | undefined;
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly silencedBy: readonly string[];
+    readonly contactPoints: readonly string[];
+}
+
+### dist/types.d.ts#AlertLabelMatcherView
+export interface AlertLabelMatcherView {
+    readonly label: string;
+    readonly op: "=" | "!=" | "=~" | "!~";
+    readonly value: string;
+}
+
+### dist/types.d.ts#AlertPolicyView
+export interface AlertPolicyView {
+    readonly matchers?: readonly AlertLabelMatcherView[] | undefined;
+    readonly contactPoint?: string | undefined;
+    readonly repeatIntervalMs?: number | undefined;
+    readonly continue?: boolean | undefined;
+    readonly routes?: readonly AlertPolicyView[] | undefined;
+}
+
+### dist/types.d.ts#AlertPolicyViewSchema
+export declare const AlertPolicyViewSchema: z.ZodType<AlertPolicyView>;
+
+### dist/types.d.ts#AlertRuleStateView
+export interface AlertRuleStateView {
+    readonly rule: AlertRuleView;
+    readonly evaluatedMs: number | null;
+    readonly durationMs: number | null;
+    readonly instances: readonly AlertInstanceView[];
+}
+
+### dist/types.d.ts#AlertRuleStateViewSchema
+export declare const AlertRuleStateViewSchema: z.ZodType<AlertRuleStateView>;
+
+### dist/types.d.ts#AlertRuleView
+export interface AlertRuleView {
+    readonly id: string;
+    readonly title: string;
+    readonly query: {
+        readonly language: "promql" | "logql";
+        readonly text: string;
+        readonly rangeMs?: number | undefined;
+        readonly stepMs?: number | undefined;
+        readonly savedQuery?: string | undefined;
+    };
+    readonly reduce?: "last" | "min" | "max" | "mean" | "sum" | "count" | undefined;
+    readonly condition: {
+        readonly op: ">" | ">=" | "<" | "<=" | "==" | "!=";
+        readonly threshold: number;
+    };
+    readonly pendingMs: number;
+    readonly keepFiringMs?: number | undefined;
+    readonly noData?: "nodata" | "alerting" | "normal" | "keep" | undefined;
+    readonly onError?: "error" | "alerting" | "keep" | undefined;
+    readonly labels?: {
+        readonly [name: string]: string;
+    } | undefined;
+    readonly severity?: "extreme" | "severe" | "moderate" | "minor" | "unknown" | undefined;
+}
+
+### dist/types.d.ts#AlertSilenceView
+export interface AlertSilenceView {
+    readonly id: string;
+    readonly matchers: readonly AlertLabelMatcherView[];
+    readonly startsMs: number;
+    readonly endsMs: number;
+    readonly comment?: string | undefined;
+    readonly active: boolean;
+}
+
+### dist/types.d.ts#AlertState
+export type AlertState = (typeof ALERT_STATES)[number];
 
 ### dist/types.d.ts#Attributes
 export type Attributes = {
@@ -879,6 +1012,9 @@ export interface LogqlSeries {
 ### dist/types.d.ts#MAX_CHART_EVENT_NAMES
 export declare const MAX_CHART_EVENT_NAMES = 32;
 
+### dist/types.d.ts#MAX_CHART_EVENT_TAGS
+export declare const MAX_CHART_EVENT_TAGS = 16;
+
 ### dist/types.d.ts#MAX_FLAME_TYPE
 export declare const MAX_FLAME_TYPE = 100;
 
@@ -905,6 +1041,9 @@ export declare const MAX_PROMQL_POINTS = 1000;
 
 ### dist/types.d.ts#MAX_PROMQL_QUERY
 export declare const MAX_PROMQL_QUERY = 4096;
+
+### dist/types.d.ts#MAX_SERVICE_GRAPH_MS
+export declare const MAX_SERVICE_GRAPH_MS: number;
 
 ### dist/types.d.ts#MAX_TEXT
 export declare const MAX_TEXT = 200;
@@ -1026,6 +1165,32 @@ export interface SeriesView {
 ### dist/types.d.ts#SeriesViewSchema
 export declare const SeriesViewSchema: z.ZodType<SeriesView>;
 
+### dist/types.d.ts#ServiceGraphEdgeView
+export interface ServiceGraphEdgeView {
+    readonly client: string;
+    readonly server: string;
+    readonly calls: number;
+    readonly ratePerS: number;
+    readonly errors: number;
+    readonly errorShare: number;
+    readonly p50Ms: number;
+    readonly p95Ms: number;
+    readonly sampled: number;
+}
+
+### dist/types.d.ts#ServiceGraphEdgeViewSchema
+export declare const ServiceGraphEdgeViewSchema: z.ZodType<ServiceGraphEdgeView>;
+
+### dist/types.d.ts#ServiceGraphNodeView
+export interface ServiceGraphNodeView {
+    readonly service: string;
+    readonly spans: number;
+    readonly errors: number;
+}
+
+### dist/types.d.ts#ServiceGraphNodeViewSchema
+export declare const ServiceGraphNodeViewSchema: z.ZodType<ServiceGraphNodeView>;
+
 ### dist/types.d.ts#ServiceView
 export interface ServiceView {
     readonly service: string;
@@ -1075,6 +1240,23 @@ export interface SinkAddNoteInput {
 
 ### dist/types.d.ts#SinkAddNoteInputSchema
 export declare const SinkAddNoteInputSchema: z.ZodType<SinkAddNoteInput, Given<SinkAddNoteInput>>;
+
+### dist/types.d.ts#SinkAlertsInput
+export type SinkAlertsInput = SinkPlainInput;
+
+### dist/types.d.ts#SinkAlertsInputSchema
+export declare const SinkAlertsInputSchema: z.ZodType<SinkAlertsInput, Given<SinkAlertsInput>>;
+
+### dist/types.d.ts#SinkAlertsOutput
+export interface SinkAlertsOutput {
+    readonly rules: readonly AlertRuleStateView[];
+    readonly silences: readonly AlertSilenceView[];
+    readonly contactPoints: readonly AlertContactPointView[];
+    readonly policy: AlertPolicyView | null;
+}
+
+### dist/types.d.ts#SinkAlertsOutputSchema
+export declare const SinkAlertsOutputSchema: z.ZodType<SinkAlertsOutput>;
 
 ### dist/types.d.ts#SinkChangeNoteInput
 export interface SinkChangeNoteInput {
@@ -1308,6 +1490,24 @@ export type SinkPromqlOutput = LogqlSeries;
 
 ### dist/types.d.ts#SinkPromqlOutputSchema
 export declare const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput>;
+
+### dist/types.d.ts#SinkServiceGraphInput
+export type SinkServiceGraphInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkServiceGraphInputSchema
+export declare const SinkServiceGraphInputSchema: z.ZodType<SinkServiceGraphInput, Given<SinkServiceGraphInput>>;
+
+### dist/types.d.ts#SinkServiceGraphOutput
+export interface SinkServiceGraphOutput {
+    readonly sinceMs: number;
+    readonly untilMs: number;
+    readonly nodes: readonly ServiceGraphNodeView[];
+    readonly edges: readonly ServiceGraphEdgeView[];
+    readonly truncated: boolean;
+}
+
+### dist/types.d.ts#SinkServiceGraphOutputSchema
+export declare const SinkServiceGraphOutputSchema: z.ZodType<SinkServiceGraphOutput>;
 
 ### dist/types.d.ts#SinkServicesInput
 export type SinkServicesInput = SinkWindowInput;
