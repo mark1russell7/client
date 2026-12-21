@@ -36,23 +36,66 @@ import {
   type WrapProgram,
 } from "./wraps.ts";
 
+/** The wrap packages of the repository, with the functions of each home that have no procedure. */
+function repositoryHomes(): HomeExempt[] {
+  const homes: HomeExempt[] = [];
+  for (const { dir, path } of workspacePackages()) {
+    if (!existsSync(join(path, "wrap.json"))) continue;
+    for (const wrap of wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile)) {
+      const source = readFileSync(join(path, wrap.manifest), "utf8");
+      const json = source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "");
+      const manifest = JSON.parse(json) as { exempt: HomeExempt["exempt"] };
+      homes.push({ dir: `packages/${dir}`, key: coverageKey(wrap), exempt: manifest.exempt });
+    }
+  }
+  return homes;
+}
+
+function readUnwrapped(): UnwrappedList {
+  return JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
+}
+
 describe("the list of the functions with no procedure of the repository", () => {
   it("has an entry for each function with no procedure of the manifests in the repository", () => {
     // The check compares each manifest with the generator after the build. This test reads the
     // manifests of the commit, so it runs with no build.
-    const homes: HomeExempt[] = [];
-    for (const { dir, path } of workspacePackages()) {
-      if (!existsSync(join(path, "wrap.json"))) continue;
-      for (const wrap of wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile)) {
-        const source = readFileSync(join(path, wrap.manifest), "utf8");
-        const json = source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "");
-        const manifest = JSON.parse(json) as { exempt: HomeExempt["exempt"] };
-        homes.push({ dir: `packages/${dir}`, key: coverageKey(wrap), exempt: manifest.exempt });
-      }
-    }
+    const homes = repositoryHomes();
     assert.ok(homes.length > 0);
-    const value = JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
-    assert.deepEqual(unwrappedProblems(value, homes, true), []);
+    assert.deepEqual(unwrappedProblems(readUnwrapped(), homes, true), []);
+  });
+});
+
+describe("the decision of the kind callback", () => {
+  const list = readUnwrapped();
+  const entries = Object.entries(list.homes).flatMap(([home, functions]) =>
+    Object.entries(functions)
+      .filter(([, entry]) => entry.kind === "callback")
+      .map(([name, entry]) => ({ home, name, reason: entry.reason ?? "" })),
+  );
+
+  it("gives the decision in the reason of the kind: no registry of handlers, a sub-program and dag.traverse", () => {
+    const reason = list.kinds["callback"]?.reason ?? "";
+    assert.match(reason, /Decision: the function stays unwrapped for good/);
+    assert.match(reason, /sub-program/);
+    assert.match(reason, /named handler registry/);
+    assert.match(reason, /dag\.traverse/);
+  });
+
+  it("holds only functions that a callback keeps out: the manifest gives function-parameter or input-not-json", () => {
+    const homes = repositoryHomes();
+    assert.ok(entries.length > 0);
+    for (const { home, name } of entries) {
+      const exemption = homes.find(({ key }) => key === home)?.exempt.find((fn) => fn.name === name);
+      assert.ok(exemption !== undefined, `${home} ${name} has no exemption`);
+      assert.match(String(exemption.reason), /^(function-parameter|input-not-json)$/, `${home} ${name}`);
+    }
+  });
+
+  it("names the procedure dag.traverse only while the package of the dag has it", () => {
+    const named = entries.filter(({ reason }) => reason.includes("dag.traverse"));
+    assert.deepEqual(named.map(({ name }) => name).sort(), ["createProcessor", "executeDAG", "executeDAGSequential"]);
+    const source = readFileSync(join(root, "packages", "client-dag", "src", "module.ts"), "utf8");
+    assert.match(source, /\.path\(\["dag", "traverse"\]\)/);
   });
 
   it("has a wrap for each ratchet of wraps.coverage.json", () => {
