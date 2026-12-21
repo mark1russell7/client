@@ -26,6 +26,7 @@ import {
   type MongoDocumentStorageOptions,
   type StoredForm,
 } from "./document-storage.js";
+import { contractIt } from "../../test/contract-it.js";
 import { CHANGE_READ_DIVISOR, DEFAULT_POOL_SIZE } from "./pool-share.js";
 
 /**
@@ -360,7 +361,7 @@ describeCollectionStorageContract(
     createWithQueryPolicy: (policy) => fresh({ queryPolicy: policy }),
     createWithVersions: (versionOf) => fresh({ versionOf }),
   },
-  { describe: withMongo, it },
+  { describe: withMongo, it: contractIt(it) },
 );
 
 describeCollectionStorageContract(
@@ -371,7 +372,7 @@ describeCollectionStorageContract(
     createWithQueryPolicy: (policy) => fresh({ partition: "t1", queryPolicy: policy }),
     createWithVersions: (versionOf) => fresh({ partition: "t1", versionOf }),
   },
-  { describe: withMongo, it },
+  { describe: withMongo, it: contractIt(it) },
 );
 
 // The form of an app, in a partition whose documents have no `scope` field (the filter is $exists: false)
@@ -383,7 +384,7 @@ describeCollectionStorageContract(
     createWithQueryPolicy: (policy) => fresh({ form: appForm, partition: "acme", queryPolicy: policy }),
     createWithVersions: (versionOf) => fresh({ form: appForm, partition: "acme", versionOf }),
   },
-  { describe: withMongo, it },
+  { describe: withMongo, it: contractIt(it) },
 );
 
 withMongo("MongoDocumentStorage with another stored form (CLI-76)", () => {

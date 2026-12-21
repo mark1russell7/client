@@ -400,8 +400,25 @@ jobs:
           MONGO_TEST_TOPOLOGY: ${{ matrix.topology }}
           # The failpoint tests (for example a transaction over its lifetime limit) need the test commands of the replica set
           MONGO_TEST_FAILPOINTS: ${{ matrix.topology == 'replica-set' && '1' || '' }}
+          # The time of each case is on record (a JSON report of each run), so a case near its limit shows before it fails
+          STORAGE_TESTS_REPORT: ${{ runner.temp }}/storage-timing
         # A failpoint is global to the server, so the files that set one run after the others, one at a time.
         run: pnpm --filter @procedures/mongo exec node --import tsx test/storage-tests.ts src/storage
+      - name: The slowest cases of the storage tests (${{ matrix.topology }})
+        if: ${{ always() }}
+        env:
+          REPORTS: ${{ runner.temp }}/storage-timing
+        run: |
+          if [ -d "$REPORTS" ]; then
+            { echo "### The slowest cases of the storage tests (${{ matrix.topology }})"; pnpm --filter @procedures/mongo exec node --import tsx test/slowest-cases.ts "$REPORTS" 15; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: storage-timing-${{ matrix.topology }}
+          path: ${{ runner.temp }}/storage-timing
+          if-no-files-found: ignore
+          retention-days: 30
       # The adapter of a document store on MongoDocumentStorage: the contract tests of @procedures/datastore. The capability
       # list follows the topology, so each topology proves its own list.
       - name: The contract tests of the datastore adapter on MongoDB 7 (${{ matrix.topology }})

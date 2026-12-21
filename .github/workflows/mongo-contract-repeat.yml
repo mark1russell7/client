@@ -1,0 +1,90 @@
+name: MongoDB contract repeat
+
+# The case "clear() deletes every item, and the storage takes new items after it" of the storage contract timed out at
+# 5000 ms in one run of the job of the replica set. The cause was the load of the other 13 files that start with it on one
+# mongod, no step of the case (packages/client-mongo/test/contract-it.ts). This gate holds the fix: the case runs 20 times
+# on a replica set while the other files of that job run in a loop beside it, and it must pass each time. The second step
+# sets a limit of 1 ms and passes only when the gate fails. Only a pull request that changes these files runs the gate,
+# and a dispatch runs it too.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          paths: |
+            packages/client-mongo/src/storage/document-storage.ts
+            packages/client-mongo/src/storage/document-storage.test.ts
+            packages/client-mongo/src/storage/partition-sequence.test.ts
+            packages/client-mongo/test/contract-it.ts
+            packages/client-mongo/test/repeat-gate.sh
+            packages/client-collections/src/testing/storage-contract.ts
+            .github/workflows/mongo-contract-repeat.yml
+
+  repeat:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: Contract case, 20 repeats under load (replica-set)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/start-mongo
+        with:
+          topology: replica-set
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+      - run: pnpm --filter "@procedures/mongo..." build
+      - name: The case passes 20 times under the load of the other files
+        env:
+          MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
+          MONGO_TEST_TOPOLOGY: replica-set
+        run: bash packages/client-mongo/test/repeat-gate.sh 20
+        working-directory: packages/client-mongo
+      - name: The gate fails when the limit of a case is 1 ms
+        env:
+          MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
+          MONGO_TEST_TOPOLOGY: replica-set
+          CONTRACT_CASE_TIMEOUT_MS: "1"
+        run: |
+          if bash test/repeat-gate.sh 2; then
+            echo "The gate passed with a limit of 1 ms, so it holds nothing." >&2
+            exit 1
+          fi
+        working-directory: packages/client-mongo
+
+  mongo-contract-repeat-ok:
+    name: MongoDB contract repeat OK
+    if: ${{ !cancelled() }}
+    needs: [changes, repeat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@c07c57eedd5d2f2583819d19305771d0663e5b47 # main
+        with:
+          needs: ${{ toJSON(needs) }}
