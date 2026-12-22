@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactElement } from "react";
-import { packages, type PackageInfo } from "../data";
+import type { PackageInfo } from "../data";
+import { packages } from "../data/packages";
 import { hasDoc } from "../data/doc-routes";
 import { docHref, href, type Route } from "../lib/router";
 import { Journey } from "../components/Journey";

@@ -21,17 +21,28 @@ Attributes: dist/types.d.ts#Attributes
 BudgetView: dist/types.d.ts#BudgetView
 BudgetViewSchema: dist/types.d.ts#BudgetViewSchema
 CHART_EVENTS_SINK_VERSION: dist/api.d.ts#CHART_EVENTS_SINK_VERSION
+COVERAGE_FLOORS_SINK_VERSION: dist/api.d.ts#COVERAGE_FLOORS_SINK_VERSION
+COVERAGE_KEY: dist/types.d.ts#COVERAGE_KEY
 ChartEventKind: dist/types.d.ts#ChartEventKind
 ChartEventView: dist/types.d.ts#ChartEventView
 ChartEventViewSchema: dist/types.d.ts#ChartEventViewSchema
+CoverageCheckView: dist/types.d.ts#CoverageCheckView
+CoverageFloorReadingView: dist/types.d.ts#CoverageFloorReadingView
+CoverageFloorView: dist/types.d.ts#CoverageFloorView
+CoverageRowView: dist/types.d.ts#CoverageRowView
+CoverageRowViewSchema: dist/types.d.ts#CoverageRowViewSchema
+CoverageSignal: dist/types.d.ts#CoverageSignal
 DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
 DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
 DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
+ExemplarSeriesView: dist/types.d.ts#ExemplarSeriesView
+ExemplarView: dist/types.d.ts#ExemplarView
 FIRST_SINK_VERSION: dist/api.d.ts#FIRST_SINK_VERSION
 FlameNode: dist/types.d.ts#FlameNode
 FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
 HIDDEN_SERVICE: dist/types.d.ts#HIDDEN_SERVICE
 HistogramView: dist/types.d.ts#HistogramView
+KeyCoverageView: dist/types.d.ts#KeyCoverageView
 LinkSignal: dist/types.d.ts#LinkSignal
 LinkView: dist/types.d.ts#LinkView
 LinkViewSchema: dist/types.d.ts#LinkViewSchema
@@ -41,6 +52,8 @@ LogqlLogs: dist/types.d.ts#LogqlLogs
 LogqlSeries: dist/types.d.ts#LogqlSeries
 MAX_CHART_EVENT_NAMES: dist/types.d.ts#MAX_CHART_EVENT_NAMES
 MAX_CHART_EVENT_TAGS: dist/types.d.ts#MAX_CHART_EVENT_TAGS
+MAX_COVERAGE_KEYS: dist/types.d.ts#MAX_COVERAGE_KEYS
+MAX_COVERAGE_KEY_LENGTH: dist/types.d.ts#MAX_COVERAGE_KEY_LENGTH
 MAX_FLAME_TYPE: dist/types.d.ts#MAX_FLAME_TYPE
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
 MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
@@ -50,6 +63,8 @@ MAX_NOTE_TAGS: dist/types.d.ts#MAX_NOTE_TAGS
 MAX_NOTE_TEXT: dist/types.d.ts#MAX_NOTE_TEXT
 MAX_PROMQL_POINTS: dist/types.d.ts#MAX_PROMQL_POINTS
 MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
+MAX_RETIRE_REASON: dist/types.d.ts#MAX_RETIRE_REASON
+MAX_RETIRE_SERVICE: dist/types.d.ts#MAX_RETIRE_SERVICE
 MAX_SERVICE_GRAPH_MS: dist/types.d.ts#MAX_SERVICE_GRAPH_MS
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
 MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
@@ -58,6 +73,8 @@ MAX_TRACEQL_QUERY: dist/types.d.ts#MAX_TRACEQL_QUERY
 MAX_TRACEQL_SPANS: dist/types.d.ts#MAX_TRACEQL_SPANS
 MetricReading: dist/types.d.ts#MetricReading
 MetricReadingSchema: dist/types.d.ts#MetricReadingSchema
+MetricSeriesView: dist/types.d.ts#MetricSeriesView
+MetricSeriesViewSchema: dist/types.d.ts#MetricSeriesViewSchema
 NAME_PATTERN: dist/types.d.ts#NAME_PATTERN
 NAME_SIGNALS: dist/types.d.ts#NAME_SIGNALS
 NOTE_KIND: dist/types.d.ts#NOTE_KIND
@@ -73,6 +90,8 @@ RatchetStepView: dist/types.d.ts#RatchetStepView
 RatchetView: dist/types.d.ts#RatchetView
 RatchetViewSchema: dist/types.d.ts#RatchetViewSchema
 RetentionRule: dist/types.d.ts#RetentionRule
+RetiredServiceView: dist/types.d.ts#RetiredServiceView
+RetiredServiceViewSchema: dist/types.d.ts#RetiredServiceViewSchema
 SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
 SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
@@ -83,6 +102,7 @@ SINK_NOTE_WRITES: dist/notes.d.ts#SINK_NOTE_WRITES
 SINK_NOTE_WRITE_NAMES: dist/notes.d.ts#SINK_NOTE_WRITE_NAMES
 SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
 SINK_REQUEST_DURATION: dist/call.d.ts#SINK_REQUEST_DURATION
+SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
 SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
 SINK_ROUTE_SINCE: dist/api.d.ts#SINK_ROUTE_SINCE
@@ -90,6 +110,8 @@ SINK_TOO_OLD: dist/api.d.ts#SINK_TOO_OLD
 SINK_UPGRADE_STEPS: dist/api.d.ts#SINK_UPGRADE_STEPS
 SampleView: dist/types.d.ts#SampleView
 SampleViewSchema: dist/types.d.ts#SampleViewSchema
+SeriesBudgetView: dist/types.d.ts#SeriesBudgetView
+SeriesOverrunView: dist/types.d.ts#SeriesOverrunView
 SeriesView: dist/types.d.ts#SeriesView
 SeriesViewSchema: dist/types.d.ts#SeriesViewSchema
 ServiceGraphEdgeView: dist/types.d.ts#ServiceGraphEdgeView
@@ -111,6 +133,10 @@ SinkAlertsOutputSchema: dist/types.d.ts#SinkAlertsOutputSchema
 SinkAnswerError: dist/api.d.ts#SinkAnswerError
 SinkAnswers: dist/api.d.ts#SinkAnswers
 SinkCallOptions: dist/call.d.ts#SinkCallOptions
+SinkCardinalityInput: dist/types.d.ts#SinkCardinalityInput
+SinkCardinalityInputSchema: dist/types.d.ts#SinkCardinalityInputSchema
+SinkCardinalityOutput: dist/types.d.ts#SinkCardinalityOutput
+SinkCardinalityOutputSchema: dist/types.d.ts#SinkCardinalityOutputSchema
 SinkChangeNoteInput: dist/types.d.ts#SinkChangeNoteInput
 SinkChangeNoteInputSchema: dist/types.d.ts#SinkChangeNoteInputSchema
 SinkChartEventsInput: dist/types.d.ts#SinkChartEventsInput
@@ -118,6 +144,14 @@ SinkChartEventsInputSchema: dist/types.d.ts#SinkChartEventsInputSchema
 SinkChartEventsOutput: dist/types.d.ts#SinkChartEventsOutput
 SinkChartEventsOutputSchema: dist/types.d.ts#SinkChartEventsOutputSchema
 SinkContext: dist/call.d.ts#SinkContext
+SinkCoverageFloorsInput: dist/types.d.ts#SinkCoverageFloorsInput
+SinkCoverageFloorsInputSchema: dist/types.d.ts#SinkCoverageFloorsInputSchema
+SinkCoverageFloorsOutput: dist/types.d.ts#SinkCoverageFloorsOutput
+SinkCoverageFloorsOutputSchema: dist/types.d.ts#SinkCoverageFloorsOutputSchema
+SinkCoverageInput: dist/types.d.ts#SinkCoverageInput
+SinkCoverageInputSchema: dist/types.d.ts#SinkCoverageInputSchema
+SinkCoverageOutput: dist/types.d.ts#SinkCoverageOutput
+SinkCoverageOutputSchema: dist/types.d.ts#SinkCoverageOutputSchema
 SinkDeleteNoteInput: dist/types.d.ts#SinkDeleteNoteInput
 SinkDeleteNoteInputSchema: dist/types.d.ts#SinkDeleteNoteInputSchema
 SinkErrorAttributes: dist/record.d.ts#SinkErrorAttributes
@@ -130,6 +164,10 @@ SinkEventsInputSchema: dist/types.d.ts#SinkEventsInputSchema
 SinkEventsOutput: dist/types.d.ts#SinkEventsOutput
 SinkEventsOutputSchema: dist/types.d.ts#SinkEventsOutputSchema
 SinkExchange: dist/call.d.ts#SinkExchange
+SinkExemplarsInput: dist/types.d.ts#SinkExemplarsInput
+SinkExemplarsInputSchema: dist/types.d.ts#SinkExemplarsInputSchema
+SinkExemplarsOutput: dist/types.d.ts#SinkExemplarsOutput
+SinkExemplarsOutputSchema: dist/types.d.ts#SinkExemplarsOutputSchema
 SinkFetch: dist/call.d.ts#SinkFetch
 SinkFlameInput: dist/types.d.ts#SinkFlameInput
 SinkFlameInputSchema: dist/types.d.ts#SinkFlameInputSchema
@@ -187,6 +225,16 @@ SinkPromqlOutputSchema: dist/types.d.ts#SinkPromqlOutputSchema
 SinkQuery: dist/api.d.ts#SinkQuery
 SinkQueryError: dist/api.d.ts#SinkQueryError
 SinkRequest: dist/api.d.ts#SinkRequest
+SinkRetire: dist/retire.d.ts#SinkRetire
+SinkRetireRequest: dist/retire.d.ts#SinkRetireRequest
+SinkRetireServiceInput: dist/types.d.ts#SinkRetireServiceInput
+SinkRetireServiceInputSchema: dist/types.d.ts#SinkRetireServiceInputSchema
+SinkRetireServiceOutput: dist/types.d.ts#SinkRetireServiceOutput
+SinkRetireServiceOutputSchema: dist/types.d.ts#SinkRetireServiceOutputSchema
+SinkRetiredServicesInput: dist/types.d.ts#SinkRetiredServicesInput
+SinkRetiredServicesInputSchema: dist/types.d.ts#SinkRetiredServicesInputSchema
+SinkRetiredServicesOutput: dist/types.d.ts#SinkRetiredServicesOutput
+SinkRetiredServicesOutputSchema: dist/types.d.ts#SinkRetiredServicesOutputSchema
 SinkRoute: dist/api.d.ts#SinkRoute
 SinkServiceGraphInput: dist/types.d.ts#SinkServiceGraphInput
 SinkServiceGraphInputSchema: dist/types.d.ts#SinkServiceGraphInputSchema
@@ -247,18 +295,25 @@ isSinkTooOld: dist/api.d.ts#isSinkTooOld
 noteRequest: dist/notes.d.ts#noteRequest
 querySink: dist/call.d.ts#querySink
 readNoteAnswer: dist/notes.d.ts#readNoteAnswer
+readRetireAnswer: dist/retire.d.ts#readRetireAnswer
 readSinkAnswer: dist/api.d.ts#readSinkAnswer
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
+retireRequest: dist/retire.d.ts#retireRequest
+retireService: dist/retire.d.ts#retireService
 sendToSink: dist/call.d.ts#sendToSink
 sinkAddNote: dist/procedures/sink/notes.d.ts#sinkAddNote
 sinkAlerts: dist/procedures/sink/alerts.d.ts#sinkAlerts
+sinkCardinality: dist/procedures/sink/cardinality.d.ts#sinkCardinality
 sinkChangeNote: dist/procedures/sink/notes.d.ts#sinkChangeNote
 sinkChartEvents: dist/procedures/sink/chart-events.d.ts#sinkChartEvents
+sinkCoverage: dist/procedures/sink/coverage.d.ts#sinkCoverage
+sinkCoverageFloors: dist/procedures/sink/coverage-floors.d.ts#sinkCoverageFloors
 sinkDeleteNote: dist/procedures/sink/notes.d.ts#sinkDeleteNote
 sinkErrorAttributes: dist/record.d.ts#sinkErrorAttributes
 sinkErrorRecord: dist/record.d.ts#sinkErrorRecord
 sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
 sinkEvents: dist/procedures/sink/events.d.ts#sinkEvents
+sinkExemplars: dist/procedures/sink/exemplars.d.ts#sinkExemplars
 sinkFlame: dist/procedures/sink/flame.d.ts#sinkFlame
 sinkLinks: dist/procedures/sink/links.d.ts#sinkLinks
 sinkLogql: dist/procedures/sink/logql.d.ts#sinkLogql
@@ -270,6 +325,8 @@ sinkPoints: dist/procedures/sink/points.d.ts#sinkPoints
 sinkProfiles: dist/procedures/sink/profiles.d.ts#sinkProfiles
 sinkPromql: dist/procedures/sink/promql.d.ts#sinkPromql
 sinkRequest: dist/api.d.ts#sinkRequest
+sinkRetireService: dist/procedures/sink/retire-service.d.ts#sinkRetireService
+sinkRetiredServices: dist/procedures/sink/retired-services.d.ts#sinkRetiredServices
 sinkServiceGraph: dist/procedures/sink/service-graph.d.ts#sinkServiceGraph
 sinkServices: dist/procedures/sink/services.d.ts#sinkServices
 sinkSlo: dist/procedures/sink/slo.d.ts#sinkSlo
@@ -289,6 +346,7 @@ writeNote: dist/notes.d.ts#writeNote
 SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
 SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
+SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
 createSinkModule: dist/module.d.ts#createSinkModule
@@ -302,6 +360,7 @@ sinkModule: dist/module.d.ts#sinkModule
 SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
 SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
+SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
 createSinkModule: dist/module.d.ts#createSinkModule
@@ -312,7 +371,10 @@ sinkModule: dist/module.d.ts#sinkModule
 ## Declarations
 
 ### dist/api.d.ts#CHART_EVENTS_SINK_VERSION
-export declare const CHART_EVENTS_SINK_VERSION = "0.4.21";
+export declare const CHART_EVENTS_SINK_VERSION = "0.5.0";
+
+### dist/api.d.ts#COVERAGE_FLOORS_SINK_VERSION
+export declare const COVERAGE_FLOORS_SINK_VERSION = "0.5.1";
 
 ### dist/api.d.ts#FIRST_SINK_VERSION
 export declare const FIRST_SINK_VERSION = "0.1.0";
@@ -349,6 +411,11 @@ export declare const SINK_ROUTES: {
     readonly profiles: "/api/profiles";
     readonly flame: "/api/flame";
     readonly chartEvents: "/api/chart-events";
+    readonly coverage: "/api/coverage";
+    readonly coverageFloors: "/api/coverage/floors";
+    readonly cardinality: "/api/cardinality";
+    readonly exemplars: "/api/exemplars";
+    readonly retiredServices: "/api/trace-shape/retired";
 };
 
 ### dist/api.d.ts#SINK_ROUTE_NAMES
@@ -397,6 +464,11 @@ export interface SinkAnswers {
     readonly profiles: SinkProfilesOutput;
     readonly flame: SinkFlameOutput;
     readonly chartEvents: SinkChartEventsOutput;
+    readonly coverage: SinkCoverageOutput;
+    readonly coverageFloors: SinkCoverageFloorsOutput;
+    readonly cardinality: SinkCardinalityOutput;
+    readonly exemplars: SinkExemplarsOutput;
+    readonly retiredServices: SinkRetiredServicesOutput;
 }
 
 ### dist/api.d.ts#SinkInputError
@@ -407,14 +479,14 @@ export declare class SinkInputError extends Error {
 }
 
 ### dist/api.d.ts#SinkPath
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
 
 ### dist/api.d.ts#SinkPlainRoute
-export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet";
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet" | "coverageFloors" | "retiredServices";
 
 ### dist/api.d.ts#SinkQuery
 export type SinkQuery = {
-    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph";
+    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality";
     readonly window?: SinkWindow | undefined;
 } | {
     readonly route: "trace";
@@ -449,7 +521,7 @@ export type SinkQuery = {
     readonly query: string;
     readonly step?: number | undefined;
 } | {
-    readonly route: "promql";
+    readonly route: "promql" | "exemplars";
     readonly window?: SinkWindow | undefined;
     readonly query: string;
     readonly step?: number | undefined;
@@ -472,6 +544,10 @@ export type SinkQuery = {
     readonly notes?: boolean | undefined;
     readonly tags?: readonly string[] | undefined;
     readonly matchAny?: boolean | undefined;
+} | {
+    readonly route: "coverage";
+    readonly window?: SinkWindow | undefined;
+    readonly keys?: readonly string[] | undefined;
 } | {
     readonly route: SinkPlainRoute;
 };
@@ -619,6 +695,9 @@ export declare const SINK_EFFECTS: Effects;
 ### dist/module.d.ts#SINK_NOTE_EFFECTS
 export declare const SINK_NOTE_EFFECTS: Effects;
 
+### dist/module.d.ts#SINK_RETIRE_EFFECTS
+export declare const SINK_RETIRE_EFFECTS: Effects;
+
 ### dist/module.d.ts#SinkNoteHeaders
 export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
 
@@ -722,14 +801,26 @@ export declare function writeNote(fetch: SinkWriteFetch, command: SinkNoteComman
 ### dist/procedures/sink/alerts.d.ts#sinkAlerts
 export declare function sinkAlerts(input: SinkAlertsInput, context: SinkContext): Promise<SinkAlertsOutput>;
 
+### dist/procedures/sink/cardinality.d.ts#sinkCardinality
+export declare function sinkCardinality(input: SinkCardinalityInput, context: SinkContext): Promise<SinkCardinalityOutput>;
+
 ### dist/procedures/sink/chart-events.d.ts#sinkChartEvents
 export declare function sinkChartEvents(input: SinkChartEventsInput, context: SinkContext): Promise<SinkChartEventsOutput>;
+
+### dist/procedures/sink/coverage-floors.d.ts#sinkCoverageFloors
+export declare function sinkCoverageFloors(input: SinkCoverageFloorsInput, context: SinkContext): Promise<SinkCoverageFloorsOutput>;
+
+### dist/procedures/sink/coverage.d.ts#sinkCoverage
+export declare function sinkCoverage(input: SinkCoverageInput, context: SinkContext): Promise<SinkCoverageOutput>;
 
 ### dist/procedures/sink/errors.d.ts#sinkErrors
 export declare function sinkErrors(input: SinkErrorsInput, context: SinkContext): Promise<SinkErrorsOutput>;
 
 ### dist/procedures/sink/events.d.ts#sinkEvents
 export declare function sinkEvents(input: SinkEventsInput, context: SinkContext): Promise<SinkEventsOutput>;
+
+### dist/procedures/sink/exemplars.d.ts#sinkExemplars
+export declare function sinkExemplars(input: SinkExemplarsInput, context: SinkContext): Promise<SinkExemplarsOutput>;
 
 ### dist/procedures/sink/flame.d.ts#sinkFlame
 export declare function sinkFlame(input: SinkFlameInput, context: SinkContext): Promise<SinkFlameOutput>;
@@ -774,6 +865,15 @@ export declare function sinkProfiles(input: SinkProfilesInput, context: SinkCont
 ### dist/procedures/sink/promql.d.ts#sinkPromql
 export declare function sinkPromql(input: SinkPromqlInput, context: SinkContext): Promise<SinkPromqlOutput>;
 
+### dist/procedures/sink/retire-service.d.ts#sinkRetireService
+export declare function sinkRetireService(input: SinkRetireServiceInput, context: {
+    readonly fetch: SinkWriteFetch;
+    readonly signal?: SinkCallOptions["signal"];
+}): Promise<SinkRetireServiceOutput>;
+
+### dist/procedures/sink/retired-services.d.ts#sinkRetiredServices
+export declare function sinkRetiredServices(input: SinkRetiredServicesInput, context: SinkContext): Promise<SinkRetiredServicesOutput>;
+
 ### dist/procedures/sink/service-graph.d.ts#sinkServiceGraph
 export declare function sinkServiceGraph(input: SinkServiceGraphInput, context: SinkContext): Promise<SinkServiceGraphOutput>;
 
@@ -809,6 +909,29 @@ export declare function sinkErrorAttributes(error: unknown): SinkErrorAttributes
 
 ### dist/record.d.ts#sinkErrorRecord
 export declare function sinkErrorRecord(error: unknown, options?: ErrorRecordOptions): ErrorRecord;
+
+### dist/retire.d.ts#SinkRetire
+export type SinkRetire = Pick<SinkRetireServiceInput, "service" | "reason">;
+
+### dist/retire.d.ts#SinkRetireRequest
+export interface SinkRetireRequest {
+    readonly method: "POST";
+    readonly url: string;
+    readonly headers: {
+        readonly accept: "application/json";
+        readonly "content-type": "application/json";
+    };
+    readonly body: string;
+}
+
+### dist/retire.d.ts#readRetireAnswer
+export declare function readRetireAnswer(status: number, text: string): SinkRetireServiceOutput;
+
+### dist/retire.d.ts#retireRequest
+export declare function retireRequest(retire: SinkRetire, baseUrl?: string): SinkRetireRequest;
+
+### dist/retire.d.ts#retireService
+export declare function retireService(fetch: SinkWriteFetch, retire: SinkRetire, options: SinkCallOptions): Promise<SinkRetireServiceOutput>;
 
 ### dist/types.d.ts#ALERT_STATES
 export declare const ALERT_STATES: readonly ["normal", "pending", "alerting", "recovering", "nodata", "error"];
@@ -933,6 +1056,9 @@ export interface BudgetView {
 ### dist/types.d.ts#BudgetViewSchema
 export declare const BudgetViewSchema: z.ZodType<BudgetView>;
 
+### dist/types.d.ts#COVERAGE_KEY
+export declare const COVERAGE_KEY: RegExp;
+
 ### dist/types.d.ts#ChartEventKind
 export interface ChartEventKind {
     readonly kind: string;
@@ -960,6 +1086,48 @@ export interface ChartEventView {
 ### dist/types.d.ts#ChartEventViewSchema
 export declare const ChartEventViewSchema: z.ZodType<ChartEventView>;
 
+### dist/types.d.ts#CoverageCheckView
+export interface CoverageCheckView {
+    readonly atMs: number;
+    readonly sinceMs: number;
+    readonly readings: readonly CoverageFloorReadingView[];
+    readonly breaks: readonly CoverageFloorReadingView[];
+    readonly overruns: readonly SeriesOverrunView[];
+}
+
+### dist/types.d.ts#CoverageFloorReadingView
+export interface CoverageFloorReadingView {
+    readonly floor: CoverageFloorView;
+    readonly records: number;
+    readonly share: number | null;
+    readonly holds: boolean;
+}
+
+### dist/types.d.ts#CoverageFloorView
+export interface CoverageFloorView {
+    readonly service: string;
+    readonly signal: CoverageSignal;
+    readonly key: string;
+    readonly share: number;
+    readonly better?: "higher" | "lower" | undefined;
+}
+
+### dist/types.d.ts#CoverageRowView
+export interface CoverageRowView {
+    readonly service: string;
+    readonly signal: CoverageSignal;
+    readonly records: number;
+    readonly keys: {
+        readonly [key: string]: KeyCoverageView;
+    };
+}
+
+### dist/types.d.ts#CoverageRowViewSchema
+export declare const CoverageRowViewSchema: z.ZodType<CoverageRowView>;
+
+### dist/types.d.ts#CoverageSignal
+export type CoverageSignal = "spans" | "logs" | "metrics";
+
 ### dist/types.d.ts#DEFAULT_SINK_URL
 export declare const DEFAULT_SINK_URL = "http://127.0.0.1:4328";
 
@@ -968,6 +1136,25 @@ export declare const DEFAULT_TIMEOUT_MS = 10000;
 
 ### dist/types.d.ts#DISTINCT_KEY
 export declare const DISTINCT_KEY: RegExp;
+
+### dist/types.d.ts#ExemplarSeriesView
+export interface ExemplarSeriesView {
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly exemplars: readonly ExemplarView[];
+}
+
+### dist/types.d.ts#ExemplarView
+export interface ExemplarView {
+    readonly timeMs: number;
+    readonly value: number | null;
+    readonly traceId: string;
+    readonly spanId: string | null;
+    readonly attributes: {
+        readonly [key: string]: unknown;
+    };
+}
 
 ### dist/types.d.ts#FlameNode
 export interface FlameNode {
@@ -989,6 +1176,12 @@ export interface HistogramView {
     readonly count: number;
     readonly explicitBounds: readonly number[];
     readonly bucketCounts: readonly number[];
+}
+
+### dist/types.d.ts#KeyCoverageView
+export interface KeyCoverageView {
+    readonly count: number;
+    readonly share: number;
 }
 
 ### dist/types.d.ts#LinkSignal
@@ -1042,6 +1235,12 @@ export declare const MAX_CHART_EVENT_NAMES = 32;
 ### dist/types.d.ts#MAX_CHART_EVENT_TAGS
 export declare const MAX_CHART_EVENT_TAGS = 16;
 
+### dist/types.d.ts#MAX_COVERAGE_KEYS
+export declare const MAX_COVERAGE_KEYS = 20;
+
+### dist/types.d.ts#MAX_COVERAGE_KEY_LENGTH
+export declare const MAX_COVERAGE_KEY_LENGTH = 200;
+
 ### dist/types.d.ts#MAX_FLAME_TYPE
 export declare const MAX_FLAME_TYPE = 100;
 
@@ -1068,6 +1267,12 @@ export declare const MAX_PROMQL_POINTS = 1000;
 
 ### dist/types.d.ts#MAX_PROMQL_QUERY
 export declare const MAX_PROMQL_QUERY = 4096;
+
+### dist/types.d.ts#MAX_RETIRE_REASON
+export declare const MAX_RETIRE_REASON = 1000;
+
+### dist/types.d.ts#MAX_RETIRE_SERVICE
+export declare const MAX_RETIRE_SERVICE = 255;
 
 ### dist/types.d.ts#MAX_SERVICE_GRAPH_MS
 export declare const MAX_SERVICE_GRAPH_MS: number;
@@ -1096,6 +1301,17 @@ export interface MetricReading {
 
 ### dist/types.d.ts#MetricReadingSchema
 export declare const MetricReadingSchema: z.ZodType<MetricReading>;
+
+### dist/types.d.ts#MetricSeriesView
+export interface MetricSeriesView {
+    readonly service: string;
+    readonly metric: string;
+    readonly series: number;
+    readonly points: number;
+}
+
+### dist/types.d.ts#MetricSeriesViewSchema
+export declare const MetricSeriesViewSchema: z.ZodType<MetricSeriesView>;
 
 ### dist/types.d.ts#NAME_PATTERN
 export declare const NAME_PATTERN: RegExp;
@@ -1181,6 +1397,16 @@ export interface RetentionRule {
     readonly maxBytes: number;
 }
 
+### dist/types.d.ts#RetiredServiceView
+export interface RetiredServiceView {
+    readonly service: string;
+    readonly atMs: number;
+    readonly reason: string;
+}
+
+### dist/types.d.ts#RetiredServiceViewSchema
+export declare const RetiredServiceViewSchema: z.ZodType<RetiredServiceView>;
+
 ### dist/types.d.ts#SampleView
 export interface SampleView {
     readonly timeMs: number;
@@ -1189,6 +1415,18 @@ export interface SampleView {
 
 ### dist/types.d.ts#SampleViewSchema
 export declare const SampleViewSchema: z.ZodType<SampleView>;
+
+### dist/types.d.ts#SeriesBudgetView
+export interface SeriesBudgetView {
+    readonly metric?: string | undefined;
+    readonly service?: string | undefined;
+    readonly series: number;
+}
+
+### dist/types.d.ts#SeriesOverrunView
+export interface SeriesOverrunView extends MetricSeriesView {
+    readonly budget: SeriesBudgetView;
+}
 
 ### dist/types.d.ts#SeriesView
 export interface SeriesView {
@@ -1294,6 +1532,20 @@ export interface SinkAlertsOutput {
 ### dist/types.d.ts#SinkAlertsOutputSchema
 export declare const SinkAlertsOutputSchema: z.ZodType<SinkAlertsOutput>;
 
+### dist/types.d.ts#SinkCardinalityInput
+export type SinkCardinalityInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkCardinalityInputSchema
+export declare const SinkCardinalityInputSchema: z.ZodType<SinkCardinalityInput, Given<SinkCardinalityInput>>;
+
+### dist/types.d.ts#SinkCardinalityOutput
+export interface SinkCardinalityOutput {
+    readonly metrics: readonly MetricSeriesView[];
+}
+
+### dist/types.d.ts#SinkCardinalityOutputSchema
+export declare const SinkCardinalityOutputSchema: z.ZodType<SinkCardinalityOutput>;
+
 ### dist/types.d.ts#SinkChangeNoteInput
 export interface SinkChangeNoteInput {
     readonly baseUrl?: string | undefined;
@@ -1328,6 +1580,39 @@ export interface SinkChartEventsOutput {
 
 ### dist/types.d.ts#SinkChartEventsOutputSchema
 export declare const SinkChartEventsOutputSchema: z.ZodType<SinkChartEventsOutput>;
+
+### dist/types.d.ts#SinkCoverageFloorsInput
+export type SinkCoverageFloorsInput = SinkPlainInput;
+
+### dist/types.d.ts#SinkCoverageFloorsInputSchema
+export declare const SinkCoverageFloorsInputSchema: z.ZodType<SinkCoverageFloorsInput, Given<SinkCoverageFloorsInput>>;
+
+### dist/types.d.ts#SinkCoverageFloorsOutput
+export interface SinkCoverageFloorsOutput {
+    readonly floors: readonly CoverageFloorView[];
+    readonly budgets?: readonly SeriesBudgetView[] | undefined;
+    readonly windowMs?: number | undefined;
+    readonly last: CoverageCheckView | null;
+}
+
+### dist/types.d.ts#SinkCoverageFloorsOutputSchema
+export declare const SinkCoverageFloorsOutputSchema: z.ZodType<SinkCoverageFloorsOutput>;
+
+### dist/types.d.ts#SinkCoverageInput
+export interface SinkCoverageInput extends SinkWindowInput {
+    readonly keys?: readonly string[] | undefined;
+}
+
+### dist/types.d.ts#SinkCoverageInputSchema
+export declare const SinkCoverageInputSchema: z.ZodType<SinkCoverageInput, Given<SinkCoverageInput>>;
+
+### dist/types.d.ts#SinkCoverageOutput
+export interface SinkCoverageOutput {
+    readonly coverage: readonly CoverageRowView[];
+}
+
+### dist/types.d.ts#SinkCoverageOutputSchema
+export declare const SinkCoverageOutputSchema: z.ZodType<SinkCoverageOutput>;
 
 ### dist/types.d.ts#SinkDeleteNoteInput
 export interface SinkDeleteNoteInput {
@@ -1370,6 +1655,22 @@ export interface SinkEventsOutput {
 
 ### dist/types.d.ts#SinkEventsOutputSchema
 export declare const SinkEventsOutputSchema: z.ZodType<SinkEventsOutput>;
+
+### dist/types.d.ts#SinkExemplarsInput
+export type SinkExemplarsInput = SinkPromqlInput;
+
+### dist/types.d.ts#SinkExemplarsInputSchema
+export declare const SinkExemplarsInputSchema: z.ZodType<SinkExemplarsInput, Given<SinkExemplarsInput>>;
+
+### dist/types.d.ts#SinkExemplarsOutput
+export interface SinkExemplarsOutput {
+    readonly kind: "exemplars";
+    readonly series: readonly ExemplarSeriesView[];
+    readonly truncated: boolean;
+}
+
+### dist/types.d.ts#SinkExemplarsOutputSchema
+export declare const SinkExemplarsOutputSchema: z.ZodType<SinkExemplarsOutput>;
 
 ### dist/types.d.ts#SinkFlameInput
 export interface SinkFlameInput extends SinkWindowInput {
@@ -1526,6 +1827,35 @@ export type SinkPromqlOutput = LogqlSeries;
 
 ### dist/types.d.ts#SinkPromqlOutputSchema
 export declare const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput>;
+
+### dist/types.d.ts#SinkRetireServiceInput
+export interface SinkRetireServiceInput extends SinkPlainInput {
+    readonly service: string;
+    readonly reason: string;
+}
+
+### dist/types.d.ts#SinkRetireServiceInputSchema
+export declare const SinkRetireServiceInputSchema: z.ZodType<SinkRetireServiceInput, Given<SinkRetireServiceInput>>;
+
+### dist/types.d.ts#SinkRetireServiceOutput
+export type SinkRetireServiceOutput = RetiredServiceView;
+
+### dist/types.d.ts#SinkRetireServiceOutputSchema
+export declare const SinkRetireServiceOutputSchema: z.ZodType<SinkRetireServiceOutput>;
+
+### dist/types.d.ts#SinkRetiredServicesInput
+export type SinkRetiredServicesInput = SinkPlainInput;
+
+### dist/types.d.ts#SinkRetiredServicesInputSchema
+export declare const SinkRetiredServicesInputSchema: z.ZodType<SinkRetiredServicesInput, Given<SinkRetiredServicesInput>>;
+
+### dist/types.d.ts#SinkRetiredServicesOutput
+export interface SinkRetiredServicesOutput {
+    readonly retired: readonly RetiredServiceView[];
+}
+
+### dist/types.d.ts#SinkRetiredServicesOutputSchema
+export declare const SinkRetiredServicesOutputSchema: z.ZodType<SinkRetiredServicesOutput>;
 
 ### dist/types.d.ts#SinkServiceGraphInput
 export type SinkServiceGraphInput = SinkWindowInput;

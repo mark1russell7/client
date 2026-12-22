@@ -74,6 +74,19 @@ import {
   type SinkAlertsOutput,
   type SinkChartEventsOutput,
   type SinkServiceGraphOutput,
+  CoverageRowViewSchema,
+  COVERAGE_KEY,
+  MAX_COVERAGE_KEYS,
+  MAX_COVERAGE_KEY_LENGTH,
+  MetricSeriesViewSchema,
+  RetiredServiceViewSchema,
+  SinkCoverageFloorsOutputSchema,
+  SinkExemplarsOutputSchema,
+  type SinkCardinalityOutput,
+  type SinkCoverageFloorsOutput,
+  type SinkCoverageOutput,
+  type SinkExemplarsOutput,
+  type SinkRetiredServicesOutput,
 } from "./types.js";
 
 /** The path of each query route of the sink. Each route takes the method GET. */
@@ -100,6 +113,11 @@ export const SINK_ROUTES = {
   profiles: "/api/profiles",
   flame: "/api/flame",
   chartEvents: "/api/chart-events",
+  coverage: "/api/coverage",
+  coverageFloors: "/api/coverage/floors",
+  cardinality: "/api/cardinality",
+  exemplars: "/api/exemplars",
+  retiredServices: "/api/trace-shape/retired",
 } as const;
 
 /** The name of a query route */
@@ -129,19 +147,30 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
   "profiles",
   "flame",
   "chartEvents",
+  "coverage",
+  "coverageFloors",
+  "cardinality",
+  "exemplars",
+  "retiredServices",
 ];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
 
 /** The path of the note writes of the sink: `POST /api/annotations`, and `PATCH` and `DELETE` of `/api/annotations/{id}` */
 export const SINK_NOTES_PATH = "/api/annotations";
 
 /**
  * The first version of `@mark1russell7/otel-sink` with the events of the charts: the route `GET /api/chart-events` and
- * the note writes. This version is the next PATCH of the sink after 0.4.20. Examine it at the release of the sink.
+ * the note writes.
  */
-export const CHART_EVENTS_SINK_VERSION = "0.4.21";
+export const CHART_EVENTS_SINK_VERSION = "0.5.0";
+
+/**
+ * The first version of `@mark1russell7/otel-sink` with the floors of the coverage and the count of the series. This
+ * version is the next PATCH of the sink after 0.5.0. Examine it at the release of the sink.
+ */
+export const COVERAGE_FLOORS_SINK_VERSION = "0.5.1";
 
 /** The first version of `@mark1russell7/otel-sink`. Each sink has each route of this version. */
 export const FIRST_SINK_VERSION = "0.1.0";
@@ -175,9 +204,12 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/trace-shape/ratchet": "0.4.16",
   "/api/chart-events": CHART_EVENTS_SINK_VERSION,
   "/api/annotations": CHART_EVENTS_SINK_VERSION,
-  // The routes of the drafts of 12-21. The version is the next PATCH after 0.4.20: check it against the release tag.
-  "/api/service-graph": "0.4.21",
-  "/api/alerts": "0.4.21",
+  "/api/service-graph": "0.5.0",
+  "/api/alerts": "0.5.0",
+  "/api/exemplars": "0.5.0",
+  "/api/trace-shape/retired": "0.5.0",
+  "/api/coverage/floors": COVERAGE_FLOORS_SINK_VERSION,
+  "/api/cardinality": COVERAGE_FLOORS_SINK_VERSION,
   "/api/traceql": "0.4.17",
 };
 
@@ -191,8 +223,8 @@ const WINDOW_PARAMS = ["since", "until", "limit", "service"] as const;
 
 /**
  * The query parameters that the request of each route sends. The sink also examines a window for `stats`, `metrics`,
- * `slo`, `alerts`, `links` and `traceShapeRatchet`, but their answers do not use the window. Thus their requests send
- * no parameter.
+ * `slo`, `alerts`, `links`, `traceShapeRatchet`, `coverageFloors` and `retiredServices`, but their answers do not
+ * use the window. Thus their requests send no parameter.
  */
 export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } = {
   slowest: WINDOW_PARAMS,
@@ -217,6 +249,11 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   profiles: WINDOW_PARAMS,
   flame: [...WINDOW_PARAMS, "type", "unit"],
   chartEvents: [...WINDOW_PARAMS, "name", "notes", "tags", "matchAny"],
+  coverage: [...WINDOW_PARAMS, "keys"],
+  coverageFloors: [],
+  cardinality: WINDOW_PARAMS,
+  exemplars: [...WINDOW_PARAMS, "query", "step", "time"],
+  retiredServices: [],
 };
 
 /** The window of a query. The sink uses its defaults for a field that is not given. */
@@ -232,11 +269,11 @@ export interface SinkWindow {
 }
 
 /** A route with no parameter: the sink gives the same answer for each window */
-export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet";
+export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet" | "coverageFloors" | "retiredServices";
 
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
-  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph"; readonly window?: SinkWindow | undefined }
+  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality"; readonly window?: SinkWindow | undefined }
   | { readonly route: "trace"; readonly id: string }
   | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
@@ -251,7 +288,7 @@ export type SinkQuery =
   | { readonly route: "names"; readonly window?: SinkWindow | undefined; readonly of: NameSignal }
   | { readonly route: "logql"; readonly window?: SinkWindow | undefined; readonly query: string; readonly step?: number | undefined }
   | {
-      readonly route: "promql";
+      readonly route: "promql" | "exemplars";
       readonly window?: SinkWindow | undefined;
       readonly query: string;
       readonly step?: number | undefined;
@@ -273,6 +310,12 @@ export type SinkQuery =
       readonly notes?: boolean | undefined;
       readonly tags?: readonly string[] | undefined;
       readonly matchAny?: boolean | undefined;
+    }
+  | {
+      readonly route: "coverage";
+      readonly window?: SinkWindow | undefined;
+      /** The keys of the measure. The request sends them in one parameter, with a comma between two keys. */
+      readonly keys?: readonly string[] | undefined;
     }
   | { readonly route: SinkPlainRoute };
 
@@ -306,6 +349,11 @@ export interface SinkAnswers {
   readonly profiles: SinkProfilesOutput;
   readonly flame: SinkFlameOutput;
   readonly chartEvents: SinkChartEventsOutput;
+  readonly coverage: SinkCoverageOutput;
+  readonly coverageFloors: SinkCoverageFloorsOutput;
+  readonly cardinality: SinkCardinalityOutput;
+  readonly exemplars: SinkExemplarsOutput;
+  readonly retiredServices: SinkRetiredServicesOutput;
 }
 
 /** The builder throws this error for a bad parameter. Thus no request goes to the sink. */
@@ -428,7 +476,7 @@ function paramProblems(query: SinkQuery): string[] {
   }
   if (query.route === "names" && !(NAME_SIGNALS as readonly string[]).includes(query.of)) problems.push(`of must be one of ${NAME_SIGNALS.join(", ")}`);
   if (query.route === "logql") problems.push(...logqlProblems(query.query, query.step, query.window ?? {}));
-  if (query.route === "promql") problems.push(...promqlProblems(query.query, query.step, query.time, query.window ?? {}));
+  if (query.route === "promql" || query.route === "exemplars") problems.push(...promqlProblems(query.query, query.step, query.time, query.window ?? {}));
   if (query.route === "traceql") problems.push(...traceqlProblems(query.query, query.spans, query.hidden));
   if (query.route === "flame") {
     for (const [field, text] of [["type", query.type], ["unit", query.unit]] as const) {
@@ -443,6 +491,20 @@ function paramProblems(query: SinkQuery): string[] {
     }
   }
   if (query.route === "chartEvents") problems.push(...chartEventProblems(query.names, query.tags));
+  if (query.route === "coverage" && query.keys !== undefined) problems.push(...coverageKeyProblems(query.keys));
+  return problems;
+}
+
+/**
+ * This function gives the problems of the keys of a read of the coverage, with the rules of the sink. The sink splits
+ * the list at a comma, so a key with a comma is a problem.
+ */
+function coverageKeyProblems(keys: readonly string[]): string[] {
+  const problems: string[] = [];
+  if (keys.length < 1 || keys.length > MAX_COVERAGE_KEYS) problems.push(`keys must have from 1 to ${MAX_COVERAGE_KEYS} keys`);
+  if (keys.some((key) => key.length > MAX_COVERAGE_KEY_LENGTH || !COVERAGE_KEY.test(key))) {
+    problems.push(`each key of keys must have from 1 to ${MAX_COVERAGE_KEY_LENGTH} characters, with no comma, double quote, backslash or control character`);
+  }
   return problems;
 }
 
@@ -516,7 +578,16 @@ function stepProblems(step: number | undefined, window: SinkWindow, maxPoints: n
   return [];
 }
 
-const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>(["stats", "metrics", "slo", "alerts", "links", "traceShapeRatchet"]);
+const PLAIN_ROUTES: ReadonlySet<SinkRoute> = new Set<SinkPlainRoute>([
+  "stats",
+  "metrics",
+  "slo",
+  "alerts",
+  "links",
+  "traceShapeRatchet",
+  "coverageFloors",
+  "retiredServices",
+]);
 
 /** This function tells if a query has no parameter. */
 function isPlain(query: SinkQuery): query is Extract<SinkQuery, { readonly route: SinkPlainRoute }> {
@@ -534,7 +605,7 @@ function baseOf(baseUrl: string): string {
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
  * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
  * time, and the type and the unit of a flame graph. It also examines the window of a service graph, and the names and
- * the tags of a read of the events of the charts. It examines a TraceQL query, its span count and its hidden services. The default base URL is `DEFAULT_SINK_URL`.
+ * the tags of a read of the events of the charts. It examines the keys of a read of the coverage, and a TraceQL query, its span count and its hidden services. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -559,9 +630,12 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "names") params.set("of", query.of);
     if (query.route === "logql") params.set("query", query.query);
     if (query.route === "logql" && query.step !== undefined) params.set("step", String(query.step));
-    if (query.route === "promql") params.set("query", query.query);
-    if (query.route === "promql" && query.step !== undefined) params.set("step", String(query.step));
-    if (query.route === "promql" && query.time !== undefined) params.set("time", String(query.time));
+    if (query.route === "promql" || query.route === "exemplars") {
+      params.set("query", query.query);
+      if (query.step !== undefined) params.set("step", String(query.step));
+      if (query.time !== undefined) params.set("time", String(query.time));
+    }
+    if (query.route === "coverage" && query.keys !== undefined) params.set("keys", query.keys.join(","));
     if (query.route === "traceql") params.set("query", query.query);
     if (query.route === "traceql" && query.spans !== undefined) params.set("spans", String(query.spans));
     if (query.route === "traceql" && query.hidden !== undefined && query.hidden.length > 0) params.set("hidden", query.hidden.join(","));
@@ -607,6 +681,11 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
   chartEvents: (body) => SinkChartEventsOutputSchema.parse(body),
+  coverage: (body) => ({ coverage: z.array(CoverageRowViewSchema).parse(body) }),
+  coverageFloors: (body) => SinkCoverageFloorsOutputSchema.parse(body),
+  cardinality: (body) => ({ metrics: z.array(MetricSeriesViewSchema).parse(body) }),
+  exemplars: (body) => SinkExemplarsOutputSchema.parse(body),
+  retiredServices: (body) => ({ retired: z.array(RetiredServiceViewSchema).parse(body) }),
 };
 
 /**

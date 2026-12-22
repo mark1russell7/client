@@ -4,7 +4,17 @@
 
 A comprehensive, transport-agnostic collections framework for TypeScript. Provides unified abstractions for data structures with pluggable storage backends, enabling seamless switching between local and remote storage.
 
-The pure data structures and graphs are in the general package [`@mark1russell7/collections`](https://www.npmjs.com/package/@mark1russell7/collections), which has no runtime dependencies. This package re-exports them and adds storage, overlay and undo.
+The pure data structures and graphs are in the general package [`@mark1russell7/collections`](https://www.npmjs.com/package/@mark1russell7/collections). This package re-exports them and adds storage, overlay and undo.
+
+### Why storage, overlay and undo are in this package
+
+These three parts read and write the query language of the core, from `@procedures/client/query`. The general package cannot depend on the client, because the client depends on the general package. So the three parts stay in this package:
+
+- **Storage** is the contract of an async store, with a patch, a query and a version. The storages of the packages for MongoDB, SQLite and the local copy implement it.
+- **Overlay** applies a patch at each layer, and its patch is a `StoragePatchOperations`.
+- **Undo** makes the inverse of a `StoragePatch` with `applyPatch`.
+
+A part that needs no query language goes to the general package.
 
 ## Architecture Overview
 

@@ -104,7 +104,7 @@ describe("the telemetry of the procedures of the sink routes of 12-21", () => {
 
     it(`gives a span with the status error and the error type of SINK_TOO_OLD when an old sink answers sink.${name} with 404`, async () => {
       const fetch: SinkFetch = async () => ({ status: 404, text: async () => "Not Found" });
-      await expect(call(fetch, name, input)).rejects.toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.21" });
+      await expect(call(fetch, name, input)).rejects.toMatchObject({ code: "SINK_TOO_OLD", needs: "0.5.0" });
 
       const spans = await ownSpans(name);
       expect(spans).toHaveLength(1);

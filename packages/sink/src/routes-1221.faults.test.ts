@@ -189,7 +189,7 @@ describe("the sink client of the routes of 12-21 under a written plan of a sick 
     expect(await failure("alerts")).toMatchObject({ name: "SinkAnswerError", status: 503, message: expect.stringContaining("HTTP 503 for GET /api/alerts") });
     expect(await failure("alerts")).toMatchObject({ name: "SinkAnswerError", status: 200, message: expect.stringContaining("is not JSON") });
     expect(await failure("chartEvents")).toMatchObject({ name: "SinkAnswerError", status: 200, message: expect.stringContaining("has an unknown shape") });
-    expect(await failure("serviceGraph")).toMatchObject({ code: SINK_TOO_OLD, route: "serviceGraph", needs: "0.4.21" });
+    expect(await failure("serviceGraph")).toMatchObject({ code: SINK_TOO_OLD, route: "serviceGraph", needs: "0.5.0" });
     const refused = await failure("serviceGraph");
     expect(refused).toBeInstanceOf(SinkQueryError);
     expect(refused).toMatchObject({ problems: ["the window from since to until must be at most 24 hours"] });
