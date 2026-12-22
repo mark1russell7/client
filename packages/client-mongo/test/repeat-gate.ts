@@ -10,7 +10,6 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const VITEST = ["node_modules/vitest/vitest.mjs", "run"];
@@ -22,7 +21,8 @@ export function loadFiles(folder: string): string[] {
   return readdirSync(folder)
     .filter((name) => name.endsWith(".test.ts"))
     .sort()
-    .map((name) => join(folder, name))
+    // A forward slash on each platform, because CASE_FILES and vitest use it
+    .map((name) => `${folder}/${name}`)
     .filter((file) => !CASE_FILES.includes(file) && !readFileSync(file, "utf8").includes("configureFailPoint"));
 }
 
