@@ -6,6 +6,9 @@
 
 ## . (dist/index.d.ts): names
 
+AccountRepositoriesList: dist/lists.d.ts#AccountRepositoriesList
+AccountRepositoriesOptions: dist/lists.d.ts#AccountRepositoriesOptions
+AccountRepository: dist/lists.d.ts#AccountRepository
 AppPermissionAccess: dist/app-token.d.ts#AppPermissionAccess
 BEHIND_MERGE_DEFAULTS: dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
 BILLING_PERMISSIONS: dist/billing.d.ts#BILLING_PERMISSIONS
@@ -78,18 +81,23 @@ LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
 PullRef: dist/states.d.ts#PullRef
 PullState: dist/states.d.ts#PullState
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
+REST_MOST_PAGES: dist/lists.d.ts#REST_MOST_PAGES
+REST_PAGE_SIZE: dist/lists.d.ts#REST_PAGE_SIZE
+RepositoryOwner: dist/lists.d.ts#RepositoryOwner
 RestAnswer: dist/rest.d.ts#RestAnswer
 RestClient: dist/rest.d.ts#RestClient
 RestClientOptions: dist/rest.d.ts#RestClientOptions
 RestClientState: dist/rest.d.ts#RestClientState
 RestExchange: dist/rest.d.ts#RestExchange
 RestMethod: dist/rest.d.ts#RestMethod
+RestPagesOptions: dist/lists.d.ts#RestPagesOptions
 RestRateError: dist/rest.d.ts#RestRateError
 RestReply: dist/rest.d.ts#RestReply
 RestRequest: dist/rest.d.ts#RestRequest
 RestTransport: dist/rest.d.ts#RestTransport
 STATES_BATCH: dist/states.d.ts#STATES_BATCH
 StatesQuery: dist/states.d.ts#StatesQuery
+accountRepositoriesList: dist/lists.d.ts#accountRepositoriesList
 backstopAction: dist/behind-merge.d.ts#backstopAction
 baseAgeHours: dist/behind-merge.d.ts#baseAgeHours
 behindMerge: dist/behind-merge.d.ts#behindMerge
@@ -107,6 +115,7 @@ extractBillingUsage: dist/billing.d.ts#extractBillingUsage
 extractInstallationId: dist/app-token.d.ts#extractInstallationId
 extractInstallationToken: dist/app-token.d.ts#extractInstallationToken
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
+extractViewerLogin: dist/lists.d.ts#extractViewerLogin
 fileKey: dist/states.d.ts#fileKey
 fileStatesOf: dist/states.d.ts#fileStatesOf
 fileStatesQuery: dist/states.d.ts#fileStatesQuery
@@ -124,15 +133,19 @@ pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
 rateWaitMs: dist/rest.d.ts#rateWaitMs
+readAccountRepositories: dist/lists.d.ts#readAccountRepositories
 readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
+readRestPages: dist/lists.d.ts#readRestPages
+readViewerLogin: dist/lists.d.ts#readViewerLogin
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
 usageAmounts: dist/billing.d.ts#usageAmounts
 usageAmountsBy: dist/billing.d.ts#usageAmountsBy
 usageDay: dist/billing.d.ts#usageDay
+viewerRequest: dist/lists.d.ts#viewerRequest
 
 ## ./time-zone (dist/time-zone.d.ts): names
 
@@ -695,6 +708,69 @@ export declare function rateLimitResources(body: unknown): RateLimitResources;
 
 ### dist/conditional-get.d.ts#readConditionalReply
 export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
+
+### dist/lists.d.ts#AccountRepositoriesList
+export interface AccountRepositoriesList {
+    readonly path: string;
+    readonly query: Readonly<Record<string, string>>;
+}
+
+### dist/lists.d.ts#AccountRepositoriesOptions
+export interface AccountRepositoriesOptions {
+    readonly visibility?: "all" | "public" | "private" | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### dist/lists.d.ts#AccountRepository
+export interface AccountRepository {
+    readonly name: string;
+    readonly fullName: string;
+    readonly private: boolean;
+    readonly archived: boolean;
+    readonly disabled: boolean;
+}
+
+### dist/lists.d.ts#REST_MOST_PAGES
+export declare const REST_MOST_PAGES: number;
+
+### dist/lists.d.ts#REST_PAGE_SIZE
+export declare const REST_PAGE_SIZE: number;
+
+### dist/lists.d.ts#RepositoryOwner
+export type RepositoryOwner = {
+    readonly kind: "viewer";
+} | {
+    readonly kind: "organization";
+    readonly login: string;
+} | {
+    readonly kind: "user";
+    readonly login: string;
+};
+
+### dist/lists.d.ts#RestPagesOptions
+export interface RestPagesOptions {
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly key?: string | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### dist/lists.d.ts#accountRepositoriesList
+export declare function accountRepositoriesList(owner: RepositoryOwner, visibility?: "all" | "public" | "private"): AccountRepositoriesList;
+
+### dist/lists.d.ts#extractViewerLogin
+export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
+
+### dist/lists.d.ts#readAccountRepositories
+export declare function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
+
+### dist/lists.d.ts#readRestPages
+export declare function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
+
+### dist/lists.d.ts#readViewerLogin
+export declare function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined>;
+
+### dist/lists.d.ts#viewerRequest
+export declare function viewerRequest(): RestRequest;
 
 ### dist/module.d.ts#ghModule
 export declare const ghModule: ProcedureModule;

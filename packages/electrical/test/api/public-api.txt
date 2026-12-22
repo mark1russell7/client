@@ -1,0 +1,71 @@
+# The public API of @procedures/electrical
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ELECTRICAL_DURATION_METRIC: dist/telemetry.d.ts#ELECTRICAL_DURATION_METRIC
+ELECTRICAL_FAILURE_EVENT: dist/telemetry.d.ts#ELECTRICAL_FAILURE_EVENT
+ELECTRICAL_SCOPE: dist/telemetry.d.ts#ELECTRICAL_SCOPE
+ElectricalCircuitsInput: dist/module.d.ts#ElectricalCircuitsInput
+ElectricalCircuitsOutput: dist/module.d.ts#ElectricalCircuitsOutput
+electricalCircuits: dist/module.d.ts#electricalCircuits
+electricalModule: dist/module.d.ts#electricalModule
+electricalRoomAddOn: dist/module.d.ts#electricalRoomAddOn
+registerElectricalProcedures: dist/module.d.ts#registerElectricalProcedures
+
+## ./module (dist/module.d.ts): names
+
+ElectricalCircuitsInput: dist/module.d.ts#ElectricalCircuitsInput
+ElectricalCircuitsOutput: dist/module.d.ts#ElectricalCircuitsOutput
+default: dist/module.d.ts#electricalModule
+electricalCircuits: dist/module.d.ts#electricalCircuits
+electricalModule: dist/module.d.ts#electricalModule
+electricalRoomAddOn: dist/module.d.ts#electricalRoomAddOn
+registerElectricalProcedures: dist/module.d.ts#registerElectricalProcedures
+
+## ./register (dist/register.d.ts): names
+
+ElectricalCircuitsInput: dist/module.d.ts#ElectricalCircuitsInput
+ElectricalCircuitsOutput: dist/module.d.ts#ElectricalCircuitsOutput
+electricalCircuits: dist/module.d.ts#electricalCircuits
+electricalModule: dist/module.d.ts#electricalModule
+electricalRoomAddOn: dist/module.d.ts#electricalRoomAddOn
+registerElectricalProcedures: dist/module.d.ts#registerElectricalProcedures
+
+## Declarations
+
+### dist/module.d.ts#ElectricalCircuitsInput
+export interface ElectricalCircuitsInput extends LoadOptions {
+    readonly file: unknown;
+}
+
+### dist/module.d.ts#ElectricalCircuitsOutput
+export interface ElectricalCircuitsOutput {
+    readonly ok: boolean;
+    readonly errors: readonly string[];
+    readonly circuits: readonly CircuitState[];
+}
+
+### dist/module.d.ts#electricalCircuits
+export declare function electricalCircuits(input: ElectricalCircuitsInput): Promise<ElectricalCircuitsOutput>;
+
+### dist/module.d.ts#electricalModule
+export declare const electricalModule: ProcedureModule;
+
+### dist/module.d.ts#electricalRoomAddOn
+export declare function electricalRoomAddOn(options?: LoadOptions): RoomAddOn;
+
+### dist/module.d.ts#registerElectricalProcedures
+export declare function registerElectricalProcedures(registry?: ProcedureRegistry): void;
+
+### dist/telemetry.d.ts#ELECTRICAL_DURATION_METRIC
+export declare const ELECTRICAL_DURATION_METRIC = "electrical.call.duration";
+
+### dist/telemetry.d.ts#ELECTRICAL_FAILURE_EVENT
+export declare const ELECTRICAL_FAILURE_EVENT = "electrical.call.failure";
+
+### dist/telemetry.d.ts#ELECTRICAL_SCOPE
+export declare const ELECTRICAL_SCOPE = "@procedures/electrical";
