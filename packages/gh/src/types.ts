@@ -156,6 +156,39 @@ export interface GhRunDownloadOutput {
   dir: string;
 }
 
+/** A step of the output of gh.run.log. */
+export interface GhRunLogStep {
+  /** The first line of the script, or the action */
+  title: string;
+  /** The time from the first line to the last line, in seconds. Null when the log has no time stamps */
+  seconds: number | null;
+}
+
+/** An output line of gh.run.log. */
+export interface GhRunLogLine {
+  /** The time stamp of GitHub, or null */
+  at: string | null;
+  text: string;
+  /** The place of the step of the line in `steps` */
+  step: number;
+}
+
+export interface GhRunLogInput extends GhCommonInput {
+  /** The id of the job */
+  job: number;
+  /** Only the lines that contain this text */
+  contains?: string | undefined;
+  /** The most lines, from the end of the log (default 200) */
+  limit?: number | undefined;
+}
+export interface GhRunLogOutput {
+  job: number;
+  steps: GhRunLogStep[];
+  lines: GhRunLogLine[];
+  /** The count of the matching lines before the limit */
+  total: number;
+}
+
 /** A value of a field of gh.api. A string goes as `-f`, another value as `-F` (gh converts its type). */
 export type GhApiFieldValue = string | number | boolean | null;
 

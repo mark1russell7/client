@@ -102,7 +102,7 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const gh = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(gh).toHaveLength(16);
+    expect(gh).toHaveLength(17);
     const writesOf: Record<string, string[]> = { "gh.run.download": ["fs"], "gh.api": ["network"], "gh.workflow.run": ["network"] };
     for (const procedure of gh) {
       const key = procedure.path.join(".");
@@ -151,6 +151,29 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
     expect(await call("gh.run.download", { run: 78 })).toEqual({ run: 78, dir: "." });
     expect(calls[1]!.args).toEqual(["run", "download", "78"]);
     await expect(call("gh.run.download", { run: 79 })).rejects.toThrow("no valid artifacts");
+  });
+
+  it("give the steps and the last output lines of a job, without the echo of its scripts", async () => {
+    const log = [
+      "\uFEFF2026-12-01T10:00:00.0000000Z Runner name: 'x'",
+      "2026-12-01T10:00:02.0000000Z ##[group]Run if missing; then echo 'not found'; fi",
+      "2026-12-01T10:00:02.1000000Z if missing; then echo 'not found'; fi",
+      "2026-12-01T10:00:02.2000000Z ##[endgroup]",
+      "2026-12-01T10:00:05.0000000Z found it",
+      "2026-12-01T10:00:06.0000000Z done",
+      "",
+    ].join("\n");
+    const { calls, call } = fake([{ stdout: log }, { stdout: log }, { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }]);
+    expect(await call("gh.run.log", { job: 9, repo: "o/n", contains: "found" })).toEqual({
+      job: 9,
+      steps: [{ title: "Set up job", seconds: 0 }, { title: "if missing; then echo 'not found'; fi", seconds: 4 }],
+      lines: [{ at: "2026-12-01T10:00:05.0000000Z", text: "found it", step: 1 }],
+      total: 1,
+    });
+    expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/actions/jobs/9/logs", "--method", "GET"]);
+    expect(calls[0]!.env).toEqual({ GH_REPO: "o/n" });
+    expect(await call("gh.run.log", { job: 9, limit: 1 })).toMatchObject({ lines: [{ text: "done" }], total: 3 });
+    await expect(call("gh.run.log", { job: 9 })).rejects.toThrow("HTTP 404");
   });
 
   it("call the API with an explicit method, string fields as -f and other fields as -F, and give the parsed JSON", async () => {

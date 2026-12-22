@@ -27,6 +27,7 @@ import { ghIssueCreate } from "./procedures/gh/issue/create.js";
 import { ghIssueComment } from "./procedures/gh/issue/comment.js";
 import { ghWorkflowRun } from "./procedures/gh/workflow/run.js";
 import { ghRunDownload } from "./procedures/gh/run/download.js";
+import { ghRunLog } from "./procedures/gh/run/log.js";
 import { ghApi } from "./procedures/gh/api.js";
 
 /** A read of GitHub: it changes nothing. */
@@ -208,6 +209,27 @@ const procedures: AnyProcedure[] = [
     DOWNLOADS,
     ghRunDownload,
     ["run"],
+  ),
+  gh(
+    ["gh", "run", "log"],
+    "The steps and the output lines of one job of a workflow run, without the echo of each script",
+    z.object({
+      ...common,
+      job: z.number().int().min(1).describe("The id of the job (gh.run.view gives it in jobs)"),
+      contains: z.string().min(1).optional().describe("Only the lines that contain this text"),
+      limit: z.number().int().min(1).max(10_000).optional().describe("The most lines, from the end of the log (default 200)"),
+    }),
+    z.object({
+      job: z.number().describe("The id of the job"),
+      steps: z.array(z.object({ title: z.string().describe("The first line of the script, or the action"), seconds: z.number().nullable().describe("The time from the first line to the last line") })).describe("The steps, in the order of the log"),
+      lines: z
+        .array(z.object({ at: z.string().nullable().describe("The time stamp of GitHub"), text: z.string().describe("The line, with no time stamp and no color code"), step: z.number().describe("The place of its step in steps") }))
+        .describe("The output lines"),
+      total: z.number().describe("The count of the matching lines before the limit"),
+    }),
+    READS,
+    ghRunLog,
+    ["job"],
   ),
   gh(
     ["gh", "api"],
