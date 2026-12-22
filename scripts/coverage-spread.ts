@@ -8,17 +8,17 @@
  * and the spread. It also writes the floors: the lowest value of each metric minus its spread,
  * rounded down to 0.1 (roadmap O88). For a spread of 0, the floor is the lowest value, rounded down.
  *
- *   node scripts/coverage-spread.ts <folder> [--out <file>]
+ *   node scripts/coverage-spread.ts <folder> [--out <output folder>]
  *
  * The script reads each file `coverage-totals.json` below `<folder>`. With `--out`, it writes the
- * floors in the format of `coverage-baseline.json` to that file.
+ * floor of each package to `packages/<folder>/coverage-floor.json` below that folder.
  */
 
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { foldersByName, METRICS, writeFloors, type Metric } from "./lib/coverage-floors.ts";
+import { root } from "./lib/workspace.ts";
 
-const METRICS = ["lines", "statements", "functions", "branches"] as const;
-type Metric = (typeof METRICS)[number];
 /** The totals of one run: for each package, the percent of each metric. */
 type Totals = Record<string, Record<Metric, number> | undefined>;
 const args = process.argv.slice(2);
@@ -28,7 +28,7 @@ const out = ((): string | undefined => {
   return index >= 0 ? args[index + 1] : undefined;
 })();
 if (!folder || folder.startsWith("--")) {
-  console.error("Give the folder with the files coverage-totals.json: node scripts/coverage-spread.ts <folder> [--out <file>]");
+  console.error("Give the folder with the files coverage-totals.json: node scripts/coverage-spread.ts <folder> [--out <output folder>]");
   process.exit(1);
 }
 
@@ -72,4 +72,8 @@ for (const name of names) {
   console.log(`${name}: ${parts.join(", ")}`);
 }
 console.log(`\n${runs.length} runs, ${names.length} packages. The largest spread of a metric: ${largest} points.`);
-if (out) writeFileSync(out, JSON.stringify(floors, null, 2) + "\n");
+if (out) {
+  // A package that left the repository after the runs has no folder, so it gets no floor
+  const folders = foldersByName(root);
+  writeFloors(out, Object.fromEntries(Object.entries(floors).flatMap(([name, floor]) => (folders.has(name) ? [[folders.get(name)!, floor]] : []))));
+}

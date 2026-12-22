@@ -274,7 +274,7 @@ jobs:
       - run: pnpm --filter @procedures/mark test:e2e
 
   # The coverage check of the CI workflow, once for each item of the input `runs` (roadmap O85).
-  # The runs show the spread of the coverage, and the floors of coverage-baseline.json come from
+  # The runs show the spread of the coverage, and the floors of the packages come from
   # them. Only a dispatch with `only` that names coverage starts it: the CI workflow has the check.
   coverage:
     name: Coverage run ${{ matrix.run }}
@@ -350,7 +350,7 @@ jobs:
         with:
           pattern: coverage-totals-*
           path: ${{ runner.temp }}/totals
-      - run: node scripts/coverage-spread.ts "$RUNNER_TEMP/totals" --out "$RUNNER_TEMP/coverage-spread-floors.json" | tee "$RUNNER_TEMP/coverage-spread.txt"
+      - run: node scripts/coverage-spread.ts "$RUNNER_TEMP/totals" --out "$RUNNER_TEMP/coverage-spread-floors" | tee "$RUNNER_TEMP/coverage-spread.txt"
         shell: bash
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -358,5 +358,5 @@ jobs:
           name: coverage-spread
           path: |
             ${{ runner.temp }}/coverage-spread.txt
-            ${{ runner.temp }}/coverage-spread-floors.json
+            ${{ runner.temp }}/coverage-spread-floors
           retention-days: 30

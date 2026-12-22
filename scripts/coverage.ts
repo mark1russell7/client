@@ -3,23 +3,23 @@
  * The coverage ratchet (roadmap R31).
  *
  * This script runs the tests of each package with `@vitest/coverage-v8`, and compares the
- * coverage of each package with its floor in `coverage-baseline.json`. A package below its floor
+ * coverage of each package with its floor in `packages/<folder>/coverage-floor.json`. A package below its floor
  * fails the run. The floors only go up: `--update` raises each floor to the current coverage, and
  * it never lowers one.
  *
  *   node scripts/coverage.ts                    examine each package
  *   node scripts/coverage.ts --update           raise the floors
  *   node scripts/coverage.ts --packages a,b     only these folders of packages/
- *   node scripts/coverage.ts --out <file>       also write the raised floors to this file
+ *   node scripts/coverage.ts --out <folder>     also write the raised floors below this folder
  *   node scripts/coverage.ts --totals <file>    also write the measured totals to this file
  *   node scripts/coverage.ts --reports <dir>    keep the reports of each package in this folder
  *   node scripts/coverage.ts --allow-missing    a package without a floor does not fail
  *
- * The run fails when `coverage-baseline.json` is missing or empty, when it finds no package, when a
- * package with a floor writes no coverage, and when a floor names no package of the run.
+ * The run fails when no package has a floor, when it finds no package, when a package with a floor
+ * writes no coverage, and when a package with a floor is not in the run.
  *
  * CI writes the raised floors with `--out` and uploads them. The floors come from the machines of
- * CI: copy the file of a green run to `coverage-baseline.json` to raise them.
+ * CI: copy the folder `packages` of the artifact of a green run over the repository to raise them.
  *
  * `COVERAGE_CONCURRENCY` sets the number of packages that run at the same time (default 2).
  *
@@ -39,16 +39,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FLOOR_FILE, floorName, METRICS, raisedFloor, readFloors, writeFloors, type Metric, type Totals } from "./lib/coverage-floors.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const BASELINE = join(ROOT, "coverage-baseline.json");
-const METRICS = ["lines", "statements", "functions", "branches"] as const;
-
-/** A metric of the coverage summary of vitest. */
-type Metric = (typeof METRICS)[number];
-
-/** The coverage of a package: the percent of each metric. */
-type Totals = Record<Metric, number>;
 
 /** A package whose test script runs vitest. */
 interface TestedPackage {
@@ -189,10 +182,10 @@ function stop(message: string): never {
   process.exit(1);
 }
 
-// Only --update can start a new file of floors. Without floors, the check examines nothing.
-const baseline = (existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, "utf8")) : {}) as Record<string, Totals>;
+// Only --update can write the first floor. Without floors, the check examines nothing.
+const baseline = readFloors(ROOT);
 if (!update && Object.keys(baseline).length === 0) {
-  stop(`${existsSync(BASELINE) ? "coverage-baseline.json has no floors" : "coverage-baseline.json does not exist"}: the check needs the floor of each package. Start node scripts/coverage.ts --update to write them.`);
+  stop(`No folder of packages/ has a ${FLOOR_FILE}: the check needs the floor of each package. Start node scripts/coverage.ts --update to write them.`);
 }
 const packages = packagesWithTests();
 if (packages.length === 0) {
@@ -217,16 +210,16 @@ for (const result of results) {
     problems.push(`${result.pkg.folder}: ${result.error}\n${result.log.split("\n").slice(-30).join("\n")}`);
     continue;
   }
-  const floor = baseline[result.pkg.name];
+  const floor = baseline[result.pkg.folder];
   if ("skipped" in result) {
     // A floor shows that the package had coverage. Now its tests write no coverage.
-    if (floor) problems.push(`${result.pkg.folder}: ${result.skipped}, but coverage-baseline.json has a floor for ${result.pkg.name}. Find the lost tests, or remove the floor.`);
+    if (floor) problems.push(`${result.pkg.folder}: ${result.skipped}, but ${floorName(result.pkg.folder)} has a floor. Find the lost tests, or remove the floor.`);
     continue;
   }
   if (!floor) {
     if (!update && !allowMissing) {
       problems.push(
-        `${result.pkg.folder}: no floor in coverage-baseline.json. Add the floor of ${result.pkg.name} to coverage-baseline.json in this change: ` +
+        `${result.pkg.folder}: no ${floorName(result.pkg.folder)}. Add the floor of ${result.pkg.name} in this change: ` +
           `start node scripts/coverage.ts --update --packages ${result.pkg.folder}, or copy it from the artifact coverage-floors of CI.`,
       );
     }
@@ -239,29 +232,22 @@ for (const result of results) {
   }
 }
 
-// A floor of a renamed or removed package examines nothing. A run of only some packages does not check it.
+// A floor of a package with no tests in the run examines nothing. A run of only some packages does not check it.
 if (!only) {
-  const names = new Set(packages.map((pkg) => pkg.name));
-  for (const name of Object.keys(baseline).filter((key) => !names.has(key))) {
-    problems.push(`coverage-baseline.json: the floor ${name} names no package of the run. Remove the floor, or rename it to the new name of the package.`);
+  const folders = new Set(packages.map((pkg) => pkg.folder));
+  for (const folder of Object.keys(baseline).filter((key) => !folders.has(key))) {
+    problems.push(`${floorName(folder)}: the package is not in the run, because its test script does not start vitest. Remove the floor, or repair the test script.`);
   }
 }
 
 if (update || out) {
   const next: Record<string, Totals> = { ...baseline };
   for (const result of results) {
-    if (!("totals" in result)) continue;
-    const old: Partial<Totals> = baseline[result.pkg.name] ?? {};
-    // A floor goes up to the current value, rounded down to one decimal, and never goes down
-    next[result.pkg.name] = Object.fromEntries(
-      METRICS.map((metric) => [metric, Math.max(old[metric] ?? 0, Math.floor(result.totals[metric] * 10) / 10)]),
-    ) as Totals;
+    if ("totals" in result) next[result.pkg.folder] = raisedFloor(baseline[result.pkg.folder], result.totals);
   }
-  const sorted = Object.fromEntries(Object.keys(next).sort().map((key) => [key, next[key]]));
-  const text = JSON.stringify(sorted, null, 2) + "\n";
-  if (update) writeFileSync(BASELINE, text);
-  if (out) writeFileSync(out, text);
-  console.log(`${update ? "coverage-baseline.json" : out}: ${Object.keys(sorted).length} packages`);
+  if (update) writeFloors(ROOT, next);
+  if (out) writeFloors(out, next);
+  console.log(`${update ? FLOOR_FILE : out}: ${Object.keys(next).length} packages`);
 }
 
 if (problems.length > 0) {

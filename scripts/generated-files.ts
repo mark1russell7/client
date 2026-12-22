@@ -118,11 +118,10 @@ export const GENERATED_FILES: readonly GeneratedFile[] = [
   },
   {
     kind: "record",
-    path: "coverage-baseline.json",
-    writer: "node scripts/coverage.ts --out <file> (CI), then a copy of the file of a green run",
-    scope: "repository",
+    path: "packages/*/coverage-floor.json",
+    writer: "node scripts/coverage.ts --out <folder> (CI), then a copy of the files of a green run",
+    scope: "package",
     reason: "The coverage floors only go up, so a person reviews each change.",
-    end: "One floor file in the folder of each package.",
   },
 ];
 
