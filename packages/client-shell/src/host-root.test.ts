@@ -60,6 +60,8 @@ describe("the shell procedures under the root of a host", () => {
     expect(Object.fromEntries(shellModule.procedures.map((procedure) => [procedure.path.join("."), rootDecisionOf(procedure).kind]))).toEqual({
       "shell.run": "program",
       "shell.exec": "refused",
+      // A calculation on a text: it has no path, so a root changes nothing
+      "shell.parse": "confined",
       "shell.which": "refused",
       "shell.stream": "program",
     });

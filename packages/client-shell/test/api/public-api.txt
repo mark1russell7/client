@@ -24,6 +24,8 @@ type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
 type CliToolOptions: dist/cli/tool.d.ts#CliToolOptions
 type CliToolOutput: dist/cli/output.d.ts#CliToolOutput
 type CliToolOutputFields: dist/cli/output.d.ts#CliToolOutputFields
+type CommandLineRead: dist/command/parse.d.ts#CommandLineRead
+type CommandLineReason: dist/command/parse.d.ts#CommandLineReason
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
@@ -55,6 +57,9 @@ SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
 type ShellExecInput: dist/types.d.ts#ShellExecInput
 ShellExecInputSchema: dist/types.d.ts#ShellExecInputSchema
 type ShellExecOutput: dist/types.d.ts#ShellExecOutput
+type ShellParseInput: dist/types.d.ts#ShellParseInput
+ShellParseInputSchema: dist/types.d.ts#ShellParseInputSchema
+type ShellParseOutput: dist/types.d.ts#ShellParseOutput
 type ShellRunInput: dist/types.d.ts#ShellRunInput
 ShellRunInputSchema: dist/types.d.ts#ShellRunInputSchema
 type ShellRunOutput: dist/types.d.ts#ShellRunOutput
@@ -91,6 +96,7 @@ programCandidates: dist/cli/search.d.ts#programCandidates
 programError: dist/command/exec.d.ts#programError
 programFilesFolders: dist/cli/search.d.ts#programFilesFolders
 programNotFound: dist/cli/search.d.ts#programNotFound
+readCommandLine: dist/command/parse.d.ts#readCommandLine
 registerShellProcedures: dist/module.d.ts#registerShellProcedures
 requireProgram: dist/cli/search.d.ts#requireProgram
 runCommand: dist/command/run.d.ts#runCommand
@@ -116,6 +122,8 @@ shellModule: dist/module.d.ts#shellModule
 ## ./command (dist/command/index.d.ts): names
 
 COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
+type CommandLineRead: dist/command/parse.d.ts#CommandLineRead
+type CommandLineReason: dist/command/parse.d.ts#CommandLineReason
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
@@ -148,6 +156,7 @@ execProgramSync: dist/command/exec.d.ts#execProgramSync
 killTree: dist/command/tree-kill.d.ts#killTree
 processes: dist/command/processes.d.ts#processes
 programError: dist/command/exec.d.ts#programError
+readCommandLine: dist/command/parse.d.ts#readCommandLine
 runCommand: dist/command/run.d.ts#runCommand
 spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
@@ -485,6 +494,23 @@ export declare function createLineSplitter(options?: LineSplitterOptions): LineS
 ### dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
 export declare const DEFAULT_MAX_OUTPUT_BYTES: number;
 
+### dist/command/parse.d.ts#CommandLineRead
+export type CommandLineRead = {
+    read: true;
+    commands: string[][];
+} | {
+    read: false;
+    reason: CommandLineReason;
+    at: number;
+    message: string;
+};
+
+### dist/command/parse.d.ts#CommandLineReason
+export type CommandLineReason = "expansion" | "glob" | "operator" | "redirect" | "assignment" | "reserved-word" | "comment" | "line-end" | "open-quote" | "escape" | "empty-command" | "character";
+
+### dist/command/parse.d.ts#readCommandLine
+export declare function readCommandLine(line: string): CommandLineRead;
+
 ### dist/command/processes.d.ts#FOLLOW_BUFFER_BYTES
 export declare const FOLLOW_BUFFER_BYTES: number;
 
@@ -772,6 +798,17 @@ export interface ShellExecOutput {
     duration: number;
     signal?: string | undefined;
 }
+
+### dist/types.d.ts#ShellParseInput
+export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
+
+### dist/types.d.ts#ShellParseInputSchema
+export declare const ShellParseInputSchema: z.ZodObject<{
+    command: z.ZodString;
+}>;
+
+### dist/types.d.ts#ShellParseOutput
+export type ShellParseOutput = CommandLineRead;
 
 ### dist/types.d.ts#ShellRunInput
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;

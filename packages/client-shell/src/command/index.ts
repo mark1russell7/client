@@ -25,6 +25,7 @@ export {
   type ProcessFollowItem,
   type FollowOptions,
 } from "./processes.js";
+export { readCommandLine, type CommandLineRead, type CommandLineReason } from "./parse.js";
 export { killTree } from "./tree-kill.js";
 export type { SpawnOptions } from "./spawn.js";
 export { spawnProgram, spawnProgramSync, type ProgramSpawnOptions } from "./spawn.js";

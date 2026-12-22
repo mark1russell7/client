@@ -8,6 +8,7 @@
  * - shell.exec - Execute command string via shell
  * - shell.which - Find command path
  * - shell.stream - Run command with args and stream each output line
+ * - shell.parse - Read a command line into argument lists, with no shell
  *
  * The command helpers (`runCommand`, `streamCommand`, `processes`) are also available without
  * the registration of the procedures, from `@procedures/shell/command`. The runner of the CLI
@@ -36,6 +37,8 @@ export type {
   ShellWhichOutput,
   ShellStreamInput,
   ShellStreamItem,
+  ShellParseInput,
+  ShellParseOutput,
 } from "./types.js";
 
 export {
@@ -43,6 +46,7 @@ export {
   ShellExecInputSchema,
   ShellWhichInputSchema,
   ShellStreamInputSchema,
+  ShellParseInputSchema,
 } from "./types.js";
 
 // Procedures
