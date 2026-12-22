@@ -44,6 +44,7 @@ import { createStdioTransport } from "./stdio.js";
 import { createSseTransport } from "./sse.js";
 import { createHttpTransport, requestCredentialsOf, type McpHttpTransport } from "./http.js";
 import { optionalMs } from "@procedures/client";
+import { createPrinter } from "@mark1russell7/text/print";
 import { createUntrustedEnvelopes, type UntrustedEnvelopes } from "../untrusted.js";
 import { separateUntrusted } from "./untrusted-sites.js";
 import { taskStoreOf, type McpTaskStore } from "../tasks.js";
@@ -845,7 +846,7 @@ export class McpServerTransport implements ServerTransport {
       if (this.logger) this.logger.log("debug", message, { transport: this.name });
       // MUST be stderr: the stdio MCP transport uses stdout for JSON-RPC framing, so any
       // stdout write here corrupts the protocol stream. See documentation/BUGS-2026-07.md (M39/Bug4).
-      else console.error(`[${this.name}] ${message}`);
+      else createPrinter({ out: process.stderr }).line(`[${this.name}] ${message}`);
     }
   }
 

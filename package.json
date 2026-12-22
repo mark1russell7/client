@@ -52,6 +52,10 @@
   },
   "conventions": {
     "rules": {
+      "no-console": {
+        "baseline": 51,
+        "reason": "28 calls are the documented default logger of the core, which has no dependency on a logger. 16 calls print the result of a command, and the printer hides a text with the form of a token. 7 calls are in the site"
+      },
       "no-local-paths": {
         "allow": [
           "newdev",

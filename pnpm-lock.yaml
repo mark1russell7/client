@@ -441,6 +441,9 @@ importers:
       '@better-auth/passkey':
         specifier: ^1.7.10
         version: 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.29(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -1204,6 +1207,9 @@ importers:
       '@mark1russell7/files':
         specifier: ^0.0.4
         version: 0.0.4
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -1247,9 +1253,12 @@ importers:
 
   packages/client-mcp:
     dependencies:
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
       '@mark1russell7/text':
-        specifier: ^0.0.5
-        version: 0.0.5
+        specifier: ^0.0.39
+        version: 0.0.39
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.1
         version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@7.2.0)(zod@4.6.7)
@@ -1265,7 +1274,7 @@ importers:
         version: 2.1.5
       '@mark1russell7/service':
         specifier: ^0.13.7
-        version: 0.13.7(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.1(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
+        version: 0.13.7(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.6(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -1573,6 +1582,9 @@ importers:
 
   packages/client-shell:
     dependencies:
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2777,8 +2789,8 @@ importers:
   packages/impl-mcp-dev:
     dependencies:
       '@mark1russell7/text':
-        specifier: ^0.0.13
-        version: 0.0.13
+        specifier: ^0.0.39
+        version: 0.0.39
       '@procedures/bundle-mcp':
         specifier: workspace:*
         version: link:../bundle-mcp
@@ -3107,6 +3119,9 @@ importers:
       '@mark1russell7/service':
         specifier: ^0.13.7
         version: 0.13.7(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.1(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
+      '@mark1russell7/text':
+        specifier: ^0.0.39
+        version: 0.0.39
       '@procedures/algebra':
         specifier: workspace:*
         version: link:../algebra
@@ -3525,16 +3540,44 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/mcp:
+    dependencies:
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.16(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(vitest@5.1.2)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -4460,6 +4503,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@mark1russell7/text':
+        specifier: ^0.0.39
+        version: 0.0.39
       '@procedures/client':
         specifier: workspace:*
         version: link:../client

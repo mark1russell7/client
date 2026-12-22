@@ -27,12 +27,20 @@ import {
   type ProcedureRegistry,
 } from "@procedures/client";
 import type { RunOptions } from "@mark1russell7/service";
+import { createPrinter } from "@mark1russell7/text/print";
 import { createPeer, peerHostOptions, type Peer, type PeerEndpoint } from "@procedures/peer";
 import peerModule from "@procedures/peer/module";
 import { parseConfig } from "./config.js";
 import { runProcedureHost } from "./host.js";
 import { serverModule } from "./module.js";
 import type { ServerConfig } from "./types.js";
+
+const printer = createPrinter({ out: process.stdout, err: process.stderr });
+
+/** This function writes a line of the server for the person on stdout. */
+function printLine(line: string): void {
+  printer.line(line);
+}
 
 /** A package name and the subpath after it: "@a/b/register" gives ["@a/b", "./register"]. */
 function splitSpec(spec: string): { name: string; subpath: string } {
@@ -233,7 +241,7 @@ async function prepareServer(config: ServerConfig, log: (line: string) => void, 
  */
 export async function startServer(
   config: ServerConfig,
-  log: (line: string) => void = console.log,
+  log: (line: string) => void = printLine,
   options: ServerRunOptions = {}
 ): Promise<RunningServer> {
   const { registry, policy, token, generated, confined } = await prepareServer(config, log, options);
@@ -263,56 +271,56 @@ function probeHostOf(config: ServerConfig): string {
  */
 export async function runServer(argv: string[], options: ServerRunOptions = {}): Promise<void> {
   const config = parseConfig(argv);
-  console.log("Starting procedure server...");
+  printLine("Starting procedure server...");
   if (config.verbose) {
-    console.log("  Procedures:", config.procedures.join(", ") || "(none specified)");
-    console.log("  Transports:", config.transports.map((t) => t.type).join(", "));
+    printLine(`  Procedures: ${config.procedures.join(", ") || "(none specified)"}`);
+    printLine(`  Transports: ${config.transports.map((t) => t.type).join(", ")}`);
   }
 
-  const { registry, policy, token, generated, confined } = await prepareServer(config, console.log, options);
+  const { registry, policy, token, generated, confined } = await prepareServer(config, printLine, options);
   const { host, life, probes } = await runProcedureHost({
     name: "procedure-server",
     mode: "foreground",
     host: peerHostOptions({ id: newPeerId(), transports: config.transports, registry, policy }, "procedures"),
-    log: console.log,
+    log: printLine,
     // --probe-port: the probes answer on a port of their own, on the address of --host (CLI-9, D5)
     ...(config.probePort !== undefined ? { probes: { port: config.probePort, host: probeHostOf(config) } } : {}),
     ...(options.run ? { run: options.run } : {}),
   });
   if (life.state !== "running") {
     // The startup failed: the lifecycle stops the parts that started, and the process exits with 1
-    console.error("Server failed to start:");
-    for (const error of life.errors) console.error(`  ${error}`);
+    printer.warn("Server failed to start:");
+    for (const error of life.errors) printer.warn(`  ${error}`);
     await life.done;
     return;
   }
 
-  console.log("\nServer started!");
-  console.log(`  Server ID: ${host.id}`);
-  console.log(`  Procedures: ${host.server.procedureCount}`);
-  console.log("\nEndpoints:");
+  printLine("\nServer started!");
+  printLine(`  Server ID: ${host.id}`);
+  printLine(`  Procedures: ${host.server.procedureCount}`);
+  printLine("\nEndpoints:");
   for (const endpoint of host.info.endpoints()) {
-    console.log(`  [${endpoint.type}] ${endpoint.address}`);
+    printLine(`  [${endpoint.type}] ${endpoint.address}`);
   }
   for (const base of probes()) {
-    console.log(`  [probes] ${base}/startup, ${base}/readiness, ${base}/liveness (no token)`);
+    printLine(`  [probes] ${base}/startup, ${base}/readiness, ${base}/liveness (no token)`);
   }
   if (token === undefined) {
-    console.log("\nNo token: any program on this computer can call the server.");
+    printLine("\nNo token: any program on this computer can call the server.");
   } else {
-    console.log(`\nToken${generated ? " (random, for this run)" : ""}: ${token}`);
-    console.log("  Send it as 'Authorization: Bearer <token>', or as ?token=<token> for WebSocket.");
+    printLine(`\nToken${generated ? " (random, for this run)" : ""}: ${token}`);
+    printLine("  Send it as 'Authorization: Bearer <token>', or as ?token=<token> for WebSocket.");
   }
   if (config.expose.length > 0) {
-    console.log(`Serves only: ${config.expose.join(", ")}`);
+    printLine(`Serves only: ${config.expose.join(", ")}`);
   }
   const events = config.events ?? [];
-  console.log(events.length > 0 ? `Event topics (events.subscribe): ${events.join(", ")}` : "Event topics: none (--events adds them)");
+  printLine(events.length > 0 ? `Event topics (events.subscribe): ${events.join(", ")}` : "Event topics: none (--events adds them)");
   if (confined !== undefined) {
-    console.log(`File root: ${confined.root} (each procedure refuses a path outside it)`);
-    console.log(`  Refused under the root: ${confined.refused.length} procedures that the root cannot confine`);
+    printLine(`File root: ${confined.root} (each procedure refuses a path outside it)`);
+    printLine(`  Refused under the root: ${confined.refused.length} procedures that the root cannot confine`);
   }
-  console.log("\nPress Ctrl+C to stop the server.");
+  printLine("\nPress Ctrl+C to stop the server.");
   // A signal starts the stop in stages: the stop of the intake, the drain, the close of the
   // listeners and of the storages. A second Ctrl-C exits at once (the profile localDev, D6).
   await life.done;

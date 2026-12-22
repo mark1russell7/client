@@ -64,6 +64,7 @@
   },
   "dependencies": {
     "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/text": "^0.0.39",
     "@procedures/algebra": "workspace:*",
     "@procedures/chaos": "workspace:*",
     "@procedures/cli-kit": "workspace:*",

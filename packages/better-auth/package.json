@@ -67,6 +67,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.10",
+    "@mark1russell7/otel-ts": "^0.16.6",
     "@procedures/client": "workspace:*",
     "@simplewebauthn/browser": "^13.3.0",
     "better-auth": "^1.7.10",

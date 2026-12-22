@@ -15,6 +15,7 @@
 
 import type { ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
 import { OutputCollector } from "./output.js";
 import { endCommand, startChild, startError, type SpawnOptions } from "./spawn.js";
 
@@ -117,12 +118,17 @@ interface Entry {
   done: Promise<void>;
 }
 
-/** This function calls a function of a subscriber. An error of a subscriber does not reach the registry. */
+const log = diagnostics("@procedures/shell");
+
+/**
+ * This function calls a function of a subscriber. An error of a subscriber does not reach the
+ * registry: it is a log record with the error.
+ */
 function notify(run: () => void): void {
   try {
     run();
   } catch (error) {
-    console.error("A subscriber of the process registry failed:", error);
+    log.error("A subscriber of the process registry failed", error);
   }
 }
 

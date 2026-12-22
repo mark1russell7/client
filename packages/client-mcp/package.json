@@ -70,10 +70,11 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/text": "^0.0.39",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@procedures/mcp": "workspace:*",
-    "zod": "^4.6.5",
-    "@mark1russell7/text": "^0.0.5"
+    "zod": "^4.6.5"
   },
   "peerDependencies": {
     "@procedures/client": "workspace:^"

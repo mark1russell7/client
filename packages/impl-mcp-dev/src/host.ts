@@ -47,6 +47,7 @@ import {
 } from "@procedures/mcp-server";
 import { programCheckInterceptor } from "@procedures/compiler";
 import { errorMessage } from "@mark1russell7/text";
+import { createPrinter } from "@mark1russell7/text/print";
 import { createServer } from "node:http";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -308,7 +309,12 @@ export interface RunningDevToolsServer {
 export async function runDevToolsServer(config: McpServerConfig = loadConfig(), run?: RunOptions): Promise<RunningDevToolsServer> {
   // Defense-in-depth for the stdio transport: a stray console.log would corrupt the protocol
   redirectConsoleToStderr();
-  if (config.debug) console.error("[mcp-server] Starting with config:", JSON.stringify(config, null, 2));
+  // Over stdio, stdout carries the protocol: each line for the person goes to stderr
+  const printer = createPrinter({ out: process.stderr });
+  if (config.debug) {
+    const shown = config.http?.token === undefined ? config : { ...config, http: { ...config.http, token: "(set)" } };
+    printer.line(`[mcp-server] Starting with config: ${JSON.stringify(shown, null, 2)}`);
+  }
 
   const host = await createDevToolsHost(config);
   const profile: Profile = config.http ? localDev : ephemeral;
@@ -330,20 +336,20 @@ export async function runDevToolsServer(config: McpServerConfig = loadConfig(), 
 
   const life = await svc.run(run);
   const face = host.mcp.state().faces[0];
-  if (config.debug) console.error(`[mcp-server] Started with ${face?.toolCount ?? 0} tools`);
+  if (config.debug) printer.line(`[mcp-server] Started with ${face?.toolCount ?? 0} tools`);
   // A peer that did not answer gives no tools: the line tells why, so the gap is not silent
   for (const peer of host.peers) {
-    if ("error" in peer) console.error(`[mcp-server] The peer ${peer.name} (${peer.source}) gives no tools until the next start: ${peer.error}`);
-    else if (config.debug) console.error(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures${peer.hidden ? `, and its tools list hides ${peer.hidden}` : ""}`);
+    if ("error" in peer) printer.line(`[mcp-server] The peer ${peer.name} (${peer.source}) gives no tools until the next start: ${peer.error}`);
+    else if (config.debug) printer.line(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures${peer.hidden ? `, and its tools list hides ${peer.hidden}` : ""}`);
   }
-  if (host.pnpmLease !== undefined) console.error(`[mcp-server] The lease ${host.pnpmLease[0]} runs pnpm.install, pnpm.add, pnpm.remove and pnpm.update`);
-  if (host.fsRoot !== undefined) console.error(`[mcp-server] Each tool refuses a path outside ${host.fsRoot}. Refused under the root: ${String(host.refusedUnderRoot)}`);
+  if (host.pnpmLease !== undefined) printer.line(`[mcp-server] The lease ${host.pnpmLease[0]} runs pnpm.install, pnpm.add, pnpm.remove and pnpm.update`);
+  if (host.fsRoot !== undefined) printer.line(`[mcp-server] Each tool refuses a path outside ${host.fsRoot}. Refused under the root: ${String(host.refusedUnderRoot)}`);
   let url: string | undefined;
   const bound = listener?.server.address();
   if (config.http && bound && typeof bound === "object") {
     const shown = bound.address === "0.0.0.0" || bound.address === "::" ? "localhost" : bound.address.includes(":") ? `[${bound.address}]` : bound.address;
     url = `http://${shown}:${bound.port}/mcp`;
-    console.error(`[mcp-server] Streamable HTTP at ${url}${config.http.token ? " (send Authorization: Bearer <token>)" : ""}`);
+    printer.line(`[mcp-server] Streamable HTTP at ${url}${config.http.token ? " (send Authorization: Bearer <token>)" : ""}`);
   }
   return { host, service: svc, life, ...(url ? { url } : {}) };
 }
