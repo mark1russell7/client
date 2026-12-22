@@ -224,13 +224,18 @@ export function rerunCounts(attempts: readonly GateAttempt[]): RerunCount[] {
   });
 }
 
+/** This function gives the level of one case alone: the level of the family over the cases that the gate reads. */
+export function caseLevel(reportOnly: readonly string[] = []): number {
+  return STORE_LEVEL / [...READ_CASES, ...WRITE_CASES].filter((name) => !reportOnly.includes(name)).length;
+}
+
 /**
  * This function gives the smallest limit that passes one case alone, for each case of the gate. Each read uses the level of the family over the cases that the gate reads, which is the strictest level of the correction.
  * So all cases pass together at these limits in the same records. With the level of the whole family on a case alone, a run can read "no read" at its own limits.
  */
 export function caseLimits(jobs: readonly JobRecords[], reportOnly: readonly string[] = []): Record<string, number> {
   const all = [...READ_CASES, ...WRITE_CASES];
-  const level = STORE_LEVEL / all.filter((name) => !reportOnly.includes(name)).length;
+  const level = caseLevel(reportOnly);
   return Object.fromEntries(all.map((name) => [name, searchLeast((limit) => notSlowerVerdict(ofCases(jobs, [name]), { margin: Math.log(limit), looks: STORE_LOOKS, level }).outcome === "pass")]));
 }
 
@@ -243,10 +248,11 @@ export function outcomeAtCaseLimits(jobs: readonly JobRecords[], limits: Readonl
 /**
  * This function gives the smallest slowdown of one case that blocks at the limits, with all cases in the read. It multiplies the head times of the case in same-source records.
  * This reading is arithmetic: it assumes that a fault multiplies each time of the case by one factor. Only a flip proves a slowdown.
+ * The level is the level of the family. For records of one case alone, `caseLevel` gives the strictest level of the correction.
  */
-export function heldSlowdown(jobs: readonly JobRecords[], name: string, limits: Readonly<Record<string, number>>): number {
+export function heldSlowdown(jobs: readonly JobRecords[], name: string, limits: Readonly<Record<string, number>>, level: number = STORE_LEVEL): number {
   const slowed = (factor: number): JobRecords[] => jobs.map((job) => ({ ...job, candidate: job.candidate.map((row) => (row.case === name ? { ...row, b: row.b * factor } : row)) }));
-  return searchLeast((factor) => notSlowerVerdict(slowed(factor), { margin: marginOf(limits), looks: STORE_LOOKS }).blocks.includes(name));
+  return searchLeast((factor) => notSlowerVerdict(slowed(factor), { margin: marginOf(limits), looks: STORE_LOOKS, level }).blocks.includes(name));
 }
 
 /** This function gives the smallest limit that passes the jobs, to a thousandth of a log. A limit comes from the worst of this value over the runs of one source, each with records of the last look. */

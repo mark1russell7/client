@@ -1,0 +1,4 @@
+{
+  "why": "The stored runs of the speed gate of the store with paired write children and one write path in the head and the base: the pull request changed no file of the write path (document-storage.ts, own-writes.ts, storage-hints.ts, connection.ts), except for its comments. So each difference of a pair is noise. The artifact of a run stays 90 days.",
+  "runs": ["42440056337", "42444180998", "42509853530", "42534402455", "42551051540", "42561992403", "43798343902", "43817860587", "43896165382", "43937211483", "43947264190", "50433618382"]
+}

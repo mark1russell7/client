@@ -1,0 +1,64 @@
+name: Spread of the store gate
+
+# The cases one-10, many-1 and part-1 of the speed gate of the store only report, because their spread is too large for
+# the stated slowdown. This workflow reads the stored runs of the gate in packages/client-mongo/bench/gate-spread-runs.json,
+# whose head and base have one write path. For each case it prints the parts of the spread, the slow children, and the slowdown that the
+# gate holds with each measure of a paired child. It starts no bench. It only reports, so it is no gate.
+#
+# A pull request that changes the measure or the list of the runs starts it. A dispatch can read other runs.
+on:
+  pull_request:
+    paths:
+      - packages/client-mongo/bench/gate-spread*
+      - packages/client-mongo/bench/gate-verdict.ts
+      - packages/client-mongo/bench/write-blocks.ts
+      - .github/workflows/store-gate-spread.yml
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: The ids of the CI runs, with spaces between them. Empty takes the list of the file.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  spread:
+    name: The spread of the write cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The step below reads the artifacts of earlier runs
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/store-gate-tools
+      - name: Read the stored runs
+        working-directory: packages/client-mongo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          if [ -n "$RUNS" ]; then read -ra runs <<< "$RUNS"; else mapfile -t runs < <(jq -r '.runs[]' bench/gate-spread-runs.json); fi
+          for run in "${runs[@]}"; do
+            [[ "$run" =~ ^[0-9]+$ ]] || { echo "a run is a number, not $run"; exit 1; }
+            # A run whose artifact is gone is not in the read, and the log names it
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name store-gate-report-attempt-1 --dir "stored/$run" || echo "::warning title=No stored run::The run $run has no artifact"
+          done
+      - name: The spread of each case
+        working-directory: packages/client-mongo
+        run: |
+          node --import tsx bench/gate-spread-report.ts stored/* | tee spread.md
+          cat spread.md >> "$GITHUB_STEP_SUMMARY"
