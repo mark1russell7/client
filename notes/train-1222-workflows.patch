@@ -1,0 +1,460 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 16ba7b724..980ea6853 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -183,7 +183,7 @@ jobs:
+       # Each wrap package has the manifest that the generator gives now from the
+       # types of its home, so each public function of the home has a procedure or an exemption.
+       # The count of the functions with a procedure does not fall below the ratchet in
+-      # wraps.coverage.json. Each function with no procedure names an item in wraps.unwrapped.json.
++      # its wraps.coverage.json. Each function with no procedure names an item in its wraps.unwrapped.json.
+       # The step needs the build of @procedures/compiler. First the tests of
+       # the check and of the script release-train:update, then the check.
+       - name: Check the wraps of the homes
+@@ -201,10 +201,10 @@ jobs:
+         run: |
+           node scripts/wraps.ts generate || echo "The generator ended with an error."
+           mkdir -p "$RUNNER_TEMP/generated-wraps"
+-          git ls-files --modified --others --exclude-standard -- 'packages/*/src/manifest.ts' 'wraps.*.json' | tee "$RUNNER_TEMP/wraps-changed.txt"
+-          xargs -r -a "$RUNNER_TEMP/wraps-changed.txt" cp --parents -t "$RUNNER_TEMP/generated-wraps"
+-          git checkout -- 'packages/*/src/manifest.ts' 'wraps.*.json'
+-          git clean -f -- 'packages/*/src/manifest.ts'
++          git ls-files --modified --others --exclude-standard -- 'packages/*/src/manifest.ts' 'packages/*/src/manifests/*.ts' 'packages/*/wraps.*.json' | tee "$RUNNER_TEMP/wraps-changed.txt"
++          xargs -r -a "$RUNNER_TEMP/wraps-changed.txt" cp --parents -t "$RUNNER_TEMP/generated-wraps" || echo "A file that the generator removed is not in the artifact."
++          git checkout -- 'packages/*/src/manifest.ts' 'packages/*/src/manifests/*.ts' 'packages/*/wraps.*.json'
++          git clean -f -- 'packages/*/src/manifest.ts' 'packages/*/src/manifests/*.ts' 'packages/*/wraps.*.json'
+       - if: ${{ !cancelled() && steps.wraps.outcome == 'failure' }}
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+@@ -336,9 +336,12 @@ jobs:
+         with:
+           version: "0.15.1"
+           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
+-      # Each package against its floor in coverage-baseline.json (roadmap R31). The raised floors
+-      # are an artifact: copy them to coverage-baseline.json to raise the floors. A package without
++      # Each package against its floor in packages/<folder>/coverage-floor.json (roadmap R31). The raised
++      # floors are an artifact: copy its folder packages over the repository to raise them. A package without
+       # a floor fails the step: a pull request that adds a package also adds its floor.
++      - name: The files of the coverage floors
++        if: ${{ !cancelled() }}
++        run: node --test scripts/coverage-floors.test.ts
+       - name: Coverage (the floors only go up)
+         if: ${{ !cancelled() }}
+         timeout-minutes: 30
+@@ -349,12 +352,12 @@ jobs:
+           S3_TEST_ENDPOINT: http://localhost:9000
+           S3_TEST_ACCESS_KEY: test-access
+           S3_TEST_SECRET_KEY: test-secret-key
+-        run: node scripts/coverage.ts --out "$RUNNER_TEMP/coverage-floors.json" --reports "$RUNNER_TEMP/coverage"
++        run: node scripts/coverage.ts --out "$RUNNER_TEMP/coverage-floors" --reports "$RUNNER_TEMP/coverage"
+       - if: always()
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+           name: coverage-floors
+-          path: ${{ runner.temp }}/coverage-floors.json
++          path: ${{ runner.temp }}/coverage-floors
+           retention-days: 30
+       # The reports of each package: coverage-final.json gives the coverage of each function to the
+       # code atlas, which reads the artifact "coverage" of main
+@@ -413,6 +416,37 @@ jobs:
+           pnpm --filter "@procedures/datastore^..." build
+           pnpm --filter @procedures/datastore exec vitest run src/mongo
+ 
++  graph:
++    # The graph adapter of @procedures/datastore against a real graph server: the contract tests, and a path of five steps
++    # against the SQLite adapter. Neo4j Community Edition (GPL 3.0) is a separate program here. No package ships a part of it.
++    name: A graph server (the contract tests of the datastore)
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    services:
++      neo4j:
++        image: neo4j:5.26-community
++        env:
++          NEO4J_AUTH: none
++        ports:
++          - 7474:7474
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          cache: pnpm
++      - run: pnpm install --frozen-lockfile
++      - run: pnpm --filter "@procedures/datastore^..." build
++      - name: Wait for the server
++        run: curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://localhost:7474 > /dev/null
++      - name: The contract tests on Neo4j
++        env:
++          GRAPH_TEST_URL: http://localhost:7474
++        run: pnpm --filter @procedures/datastore exec vitest run src/graph
++
+   # The speed gate of the store (roadmap CLI-94). A pull request that changes the source of the store
+   # compares the reads and the writes of its merge with its base on a real MongoDB, with an A/A beside
+   # them. Two jobs take 12 rounds. A case with no outcome takes 12 more rounds in each job, and then the
+diff --git a/.github/workflows/mongo-contract-repeat.yml b/.github/workflows/mongo-contract-repeat.yml
+index 115c33e36..08295fde1 100644
+--- a/.github/workflows/mongo-contract-repeat.yml
++++ b/.github/workflows/mongo-contract-repeat.yml
+@@ -1,14 +1,25 @@
+ name: MongoDB contract repeat
+ 
+-# The case "clear() deletes every item, and the storage takes new items after it" of the storage contract timed out at
+-# 5000 ms in one run of the job of the replica set. The cause was the load of the other 13 files that start with it on one
+-# mongod, no step of the case (packages/client-mongo/test/contract-it.ts). This gate holds the fix: the case runs 20 times
+-# on a replica set while the other files of that job run in a loop beside it, and it must pass each time. The second step
+-# sets a limit of 1 ms and passes only when the gate fails. Only a pull request that changes these files runs the gate,
+-# and a dispatch runs it too.
++# Two cases of the storage contract timed out at 5000 ms, each in one run of the job of the replica set:
++# "clear() deletes every item, and the storage takes new items after it" and "setBatch() and getBatch()". The cause was the
++# load of the other files that start with them on one mongod, no step of a case (packages/client-mongo/test/contract-it.ts).
++# This gate holds the fix: the cases run 20 times on a replica set while the other files of that job run in a loop beside
++# them. The gate prints the count of the failures of each case, and it passes with 0 failures. The second step sets a limit
++# of 1 ms and passes only when the gate fails. Only a pull request that changes these files runs the gate. A dispatch runs
++# it too, and it can repeat the whole contract.
+ on:
+   pull_request:
+   workflow_dispatch:
++    inputs:
++      cases:
++        description: The cases that timed out, or each case of the contract.
++        type: choice
++        options: [timed-out, all]
++        default: timed-out
++      repeats:
++        description: The number of repeats, a whole number from 1.
++        type: string
++        default: "20"
+ 
+ permissions:
+   contents: read
+@@ -37,13 +48,15 @@ jobs:
+             packages/client-mongo/test/contract-it.ts
+             packages/client-mongo/test/repeat-gate.sh
+             packages/client-mongo/test/repeat-gate.ts
++            packages/client-mongo/test/slowest-cases.ts
++            packages/client-mongo/test/storage-tests.ts
+             packages/client-collections/src/testing/storage-contract.ts
+             .github/workflows/mongo-contract-repeat.yml
+ 
+   repeat:
+     needs: changes
+     if: needs.changes.outputs.match == 'true'
+-    name: Contract case, 20 repeats under load (replica-set)
++    name: Contract cases, repeats under load (replica-set)
+     runs-on: ubuntu-latest
+     timeout-minutes: 30
+     steps:
+@@ -60,11 +73,13 @@ jobs:
+           cache: pnpm
+       - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+       - run: pnpm --filter "@procedures/mongo..." build
+-      - name: The case passes 20 times under the load of the other files
++      - name: The cases pass each time under the load of the other files
+         env:
+           MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
+           MONGO_TEST_TOPOLOGY: replica-set
+-        run: bash test/repeat-gate.sh 20
++          REPEATS: ${{ inputs.repeats || '20' }}
++          CASES: ${{ inputs.cases || 'timed-out' }}
++        run: bash test/repeat-gate.sh "$REPEATS" "$CASES"
+         working-directory: packages/client-mongo
+       - name: The gate fails when the limit of a case is 1 ms
+         env:
+diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
+index ac4eae775..026a01ab1 100644
+--- a/.github/workflows/nightly.yml
++++ b/.github/workflows/nightly.yml
+@@ -37,7 +37,8 @@ defaults:
+ # soak, live, windows, coverage and the coverage spread. So the nightly holds at most 3 runners, the
+ # max-parallel of one matrix (the first rule of the runner budget). A skipped or failed job does
+ # not stop the next job: each job after the first has `!cancelled()` in its condition. On 11-16
+-# the five jobs of the nightly took 17, 2, 21, 2 and 5 minutes, so the chain takes less than an hour.
++# the five jobs of the nightly took 17, 2, 21, 2 and 5 minutes, so that chain took less than an hour. The MongoDB loads of the job bench add
++# approximately 20 minutes.
+ jobs:
+   mutation:
+     name: Mutation tests (Stryker)
+@@ -88,7 +89,8 @@ jobs:
+     needs: lane
+     if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'bench')) }}
+     runs-on: ubuntu-latest
+-    timeout-minutes: 30
++    # The install, the build and the benchmarks, then 30 loads of MongoDB with 20 seconds each
++    timeout-minutes: 60
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -122,6 +124,21 @@ jobs:
+           packages/client-collections/bench/results
+           packages/client-sqlite/bench/results
+           packages/client-store/bench/results
++      # One call of mark with no cache, with a new cache and with a warm cache: the median of 10 processes
++      - name: The compile cache of mark
++        run: >-
++          node scripts/compile-cache.ts --tree . --ref "$GITHUB_SHA" --inputs exec-one-call-setup --repeats 10
++          --mark packages/mark/dist/bin.js --out "$RUNNER_TEMP/compile-cache.json"
++      # The write load of MongoDocumentStorage at the rates of its page, with one counter and with a
++      # counter for each partition. Each load runs in a fresh process, one at a time.
++      - uses: ./.github/actions/start-mongo
++      - name: The write load of MongoDB
++        working-directory: packages/client-mongo
++        env:
++          MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
++        run: |
++          node --import tsx bench/site-run.ts --job 1 --rounds 2 --cap 120 --out "$RUNNER_TEMP/mongo-site/run.json"
++          node --import tsx bench/site-results.ts --counts "$RUNNER_TEMP/mongo-site/run.json.counts.jsonl" --out bench/results
+       # The record of the measured numbers of the site (CLI-124, the format measured/1). The Pages
+       # build downloads the newest record of main and fills the numbers of the docs pages from it.
+       - name: The record of the measured numbers of the site
+@@ -129,12 +146,26 @@ jobs:
+           mkdir -p "$RUNNER_TEMP/measured" &&
+           node packages/site/scripts/measured-record.ts --out "$RUNNER_TEMP/measured/measured-nightly.json"
+           --bench nightly=packages/client-sqlite/bench/results
++          --bench mongo=packages/client-mongo/bench/results
++          --compile-cache mark="$RUNNER_TEMP/compile-cache.json"
+           --engine @procedures/sqlite=packages/client-sqlite
++          --engine @procedures/mongo=packages/client-mongo
++          --engine @procedures/mark=packages/mark
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+           name: measured-nightly
+           path: ${{ runner.temp }}/measured
+           retention-days: 30
++      # The raw counts of the MongoDB loads and the record of the compile cache, also of a failed job
++      - if: always()
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: bench-results-site
++          path: |
++            ${{ runner.temp }}/mongo-site
++            ${{ runner.temp }}/compile-cache.json
++          if-no-files-found: warn
++          retention-days: 30
+       - if: always()
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+@@ -274,7 +305,7 @@ jobs:
+       - run: pnpm --filter @procedures/mark test:e2e
+ 
+   # The coverage check of the CI workflow, once for each item of the input `runs` (roadmap O85).
+-  # The runs show the spread of the coverage, and the floors of coverage-baseline.json come from
++  # The runs show the spread of the coverage, and the floors of the packages come from
+   # them. Only a dispatch with `only` that names coverage starts it: the CI workflow has the check.
+   coverage:
+     name: Coverage run ${{ matrix.run }}
+@@ -350,7 +381,7 @@ jobs:
+         with:
+           pattern: coverage-totals-*
+           path: ${{ runner.temp }}/totals
+-      - run: node scripts/coverage-spread.ts "$RUNNER_TEMP/totals" --out "$RUNNER_TEMP/coverage-spread-floors.json" | tee "$RUNNER_TEMP/coverage-spread.txt"
++      - run: node scripts/coverage-spread.ts "$RUNNER_TEMP/totals" --out "$RUNNER_TEMP/coverage-spread-floors" | tee "$RUNNER_TEMP/coverage-spread.txt"
+         shell: bash
+       - if: always()
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+@@ -358,5 +389,5 @@ jobs:
+           name: coverage-spread
+           path: |
+             ${{ runner.temp }}/coverage-spread.txt
+-            ${{ runner.temp }}/coverage-spread-floors.json
++            ${{ runner.temp }}/coverage-spread-floors
+           retention-days: 30
+diff --git a/.github/workflows/pages.yml b/.github/workflows/pages.yml
+index ef21f35ab..da4214277 100644
+--- a/.github/workflows/pages.yml
++++ b/.github/workflows/pages.yml
+@@ -58,12 +58,20 @@ jobs:
+ 
+   # The strict read of the measured record. The build above deploys without a record, so this job
+   # keeps a missing record red: no nightly run of main yet, a failed nightly, or an expired artifact.
++  # It also fails when a page has a measured block with a number that the record does not have.
+   measured-record:
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions:
+       actions: read
++      contents: read
+     steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 26
+       - name: The newest record of the nightly run of main
+         env:
+           GH_TOKEN: ${{ github.token }}
+@@ -72,3 +80,7 @@ jobs:
+             --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].id // empty')
+           if [ -z "$id" ]; then echo "::error::no artifact measured-nightly of main: the nightly run wrote no record"; exit 1; fi
+           echo "The record of the measured numbers is the artifact $id"
++          mkdir -p "$RUNNER_TEMP/measured"
++          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/measured.zip"
++          unzip -o -q "$RUNNER_TEMP/measured.zip" -d "$RUNNER_TEMP/measured"
++          node packages/site/scripts/measured-check.ts "$RUNNER_TEMP/measured" packages
+diff --git a/.github/workflows/store-gate-spread.yml b/.github/workflows/store-gate-spread.yml
+new file mode 100644
+index 000000000..d7865f8df
+--- /dev/null
++++ b/.github/workflows/store-gate-spread.yml
+@@ -0,0 +1,136 @@
++name: Spread of the store gate
++
++# The write cases of the speed gate of the store need a small spread, or the gate cannot hold their stated slowdown. This
++# workflow compares the store with a copy of itself, so each difference is noise. Each run has 2 jobs of 24 rounds, the
++# last look of the gate. For each case, each measure and each count of the bursts, the report prints the parts of the spread, the slow
++# children, and the slowdown that the gate holds at the limits of these runs. It only reports. A pull request that changes the measure starts it.
++#
++# The runs keep the files of MongoDB on the disk of the runner or in memory. The two tables show what the disk adds.
++# A dispatch can also read stored runs of the gate by their ids. The artifact of a run stays 90 days.
++on:
++  pull_request:
++  workflow_dispatch:
++    inputs:
++      runs:
++        description: The ids of stored CI runs of the gate, with spaces between them. Empty measures the store against itself.
++        type: string
++        default: ""
++
++permissions:
++  contents: read
++
++# A run takes about one hour, so a new push waits for it. The runs of two pushes are two independent reads.
++concurrency:
++  group: ${{ github.workflow }}-${{ github.ref }}
++  cancel-in-progress: false
++
++defaults:
++  run:
++    shell: bash
++
++jobs:
++  changes:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions:
++      contents: read
++      pull-requests: read
++    outputs:
++      match: ${{ steps.changes.outputs.match }}
++    steps:
++      - id: changes
++        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++        with:
++          paths: |
++            packages/client-mongo/bench/gate-run.ts
++            packages/client-mongo/bench/gate-spread.ts
++            packages/client-mongo/bench/gate-spread-report.ts
++            packages/client-mongo/bench/write-blocks.ts
++            packages/client-mongo/bench/write-burst.ts
++            packages/client-mongo/bench/write-paired-arm.ts
++            .github/actions/store-gate-job/**
++            .github/actions/start-mongo/**
++            .github/workflows/store-gate-spread.yml
++
++  measure:
++    needs: changes
++    if: ${{ needs.changes.outputs.match == 'true' && !inputs.runs }}
++    name: The store against itself (${{ matrix.files }}, run ${{ matrix.run }}, job ${{ matrix.job }})
++    runs-on: ubuntu-latest
++    timeout-minutes: 60
++    strategy:
++      fail-fast: false
++      max-parallel: 3
++      matrix:
++        files: [memory, disk]
++        run: [1, 2, 3, 4, 5]
++        job: [1, 2]
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/store-gate-job
++        with:
++          job: ${{ matrix.job }}
++          artifact: store-spread-${{ matrix.files }}-${{ matrix.run }}-${{ matrix.job }}
++          out: ${{ matrix.files }}/run-${{ matrix.run }}/job-${{ matrix.job }}.json
++          cases: one-10,many-1,part-1
++          rounds: "24"
++          bursts: one-10=48,many-1=16,part-1=16
++          same-source: "1"
++          memory-files: ${{ matrix.files == 'memory' && '1' || '' }}
++
++  spread:
++    needs: [changes, measure]
++    if: ${{ !cancelled() && needs.changes.outputs.match == 'true' && (needs.measure.result != 'skipped' || inputs.runs) }}
++    name: The spread of the write cases
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    permissions:
++      contents: read
++      # A dispatch reads the artifacts of earlier runs
++      actions: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/store-gate-tools
++      - name: Read the stored runs
++        if: ${{ inputs.runs }}
++        working-directory: packages/client-mongo
++        env:
++          GH_TOKEN: ${{ github.token }}
++          RUNS: ${{ inputs.runs }}
++        run: |
++          read -ra runs <<< "$RUNS"
++          for run in "${runs[@]}"; do
++            [[ "$run" =~ ^[0-9]+$ ]] || { echo "a run is a number, not $run"; exit 1; }
++            # A run whose artifact is gone is not in the read, and the log names it
++            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name store-gate-report-attempt-1 --dir "stored/disk/$run" || echo "::warning title=No stored run::The run $run has no artifact"
++          done
++      - if: ${{ !inputs.runs }}
++        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++        with:
++          pattern: store-spread-*
++          merge-multiple: true
++          path: packages/client-mongo/stored
++      - name: The spread of each case
++        working-directory: packages/client-mongo
++        run: |
++          for files in stored/*/; do
++            { echo "Files of MongoDB: $(basename "$files")"; echo; node --import tsx bench/gate-spread-report.ts "$files"*; echo; } | tee -a spread.md
++          done
++          cat spread.md >> "$GITHUB_STEP_SUMMARY"
++
++  store-gate-spread-ok:
++    name: Spread of the store gate OK
++    if: ${{ !cancelled() }}
++    needs: [changes, measure, spread]
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions: {}
++    steps:
++      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++        with:
++          needs: ${{ toJSON(needs) }}
++          allow-skip: measure
+diff --git a/.github/workflows/stream-cost.yml b/.github/workflows/stream-cost.yml
+index 6bbb9d629..af2894f85 100644
+--- a/.github/workflows/stream-cost.yml
++++ b/.github/workflows/stream-cost.yml
+@@ -75,7 +75,7 @@ on:
+           - after
+         default: before
+       mongo_delay_ms:
+-        description: The time that each request to MongoDB waits, for a read of a remote server. The value 0 adds no wait.
++        description: The time that each request to MongoDB waits, for a read of a remote server, for example 0.5, 1.6 or 20. The value 0 adds no wait.
+         type: string
+         default: "0"
+       case:
+@@ -131,7 +131,7 @@ jobs:
+           WRITES_IN_FLIGHT: ${{ inputs.writes_in_flight }}
+         run: |
+           [[ -z "$WRITES_IN_FLIGHT" || "$WRITES_IN_FLIGHT" =~ ^([1-9][0-9]{0,3}|Infinity)$ ]] || { echo "writes_in_flight must be empty, a number from 1 to 9999, or Infinity, not $WRITES_IN_FLIGHT"; exit 1; }
+-          [[ "$DELAY" =~ ^[0-9]{1,3}$ ]] || { echo "mongo_delay_ms must be a number from 0 to 999, not $DELAY"; exit 1; }
++          [[ "$DELAY" =~ ^[0-9]{1,3}(\.[0-9]{1,3})?$ ]] || { echo "mongo_delay_ms must be a number from 0 to 999.999, not $DELAY"; exit 1; }
+           [[ "$RUNS" =~ ^[1-9]$ ]] || { echo "runs must be a number from 1 to 9, not $RUNS"; exit 1; }
+           [[ "$ROUNDS" =~ ^[1-9][0-9]?$ ]] || { echo "rounds must be a number from 1 to 99, not $ROUNDS"; exit 1; }
+           [[ "$CAP" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "cap_seconds must be a number from 1 to 999, not $CAP"; exit 1; }
