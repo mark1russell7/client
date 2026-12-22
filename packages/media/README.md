@@ -168,9 +168,25 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 - `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
 
+### The id of a file, with no large read
+
+The document needs the id of each file before the upload. `mediaIdOf(read, options)` of the same entry gives it. The helper reads the file in parts of 512 KiB, so it holds one part and not the file.
+
+```ts
+import { mediaIdOf } from "@procedures/media/upload";
+
+const id = await mediaIdOf(
+  async ({ start, end }) => new Uint8Array(await file.slice(start, end).arrayBuffer()),
+  { size: file.size, signal, onProgress: (hashed) => show(hashed / file.size) },
+);
+```
+
+- `crypto.subtle.digest` of a browser takes the whole file at once. Use it only for a small file.
+- `chunkBytes` sets the size of a part, from 1 byte to 4 MiB. A part with a wrong number of bytes causes a `RangeError`.
+
 ## Limits of this version
 
-- The core has no hash. The caller gives the SHA-256 of each file. The store checks it.
+- The core entry has no hash. The caller gives the SHA-256 of each file, for example from `mediaIdOf`. The store checks it.
 - Backup has no resumable write. Until it has one, the store keeps the parts of a file as refs, and gives them to `putChunks` after the check of the hash.
 - A lock in the process keeps the parallel chunks of one file. Two processes on one store do not share it.
 - The root entry and `./module` have no Node.js import, so a browser can use them. The browser check of the repository holds this (`client.browser` in `package.json`). Only `./store` imports backup.

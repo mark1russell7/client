@@ -138,10 +138,12 @@ mediaStore: dist/store.d.ts#mediaStore
 
 ## ./upload (dist/upload.d.ts): names
 
+DEFAULT_HASH_CHUNK_BYTES: dist/media-id.d.ts#DEFAULT_HASH_CHUNK_BYTES
 DEFAULT_UPLOAD_BACKOFF: dist/upload.d.ts#DEFAULT_UPLOAD_BACKOFF
 DEFAULT_UPLOAD_CHUNK_BYTES: dist/upload.d.ts#DEFAULT_UPLOAD_CHUNK_BYTES
 MediaBytesOf: dist/upload.d.ts#MediaBytesOf
 MediaCall: dist/upload.d.ts#MediaCall
+type MediaIdOptions: dist/media-id.d.ts#MediaIdOptions
 MediaUploadError: dist/upload.d.ts#MediaUploadError
 MediaUploadErrorCode: dist/upload.d.ts#MediaUploadErrorCode
 MediaUploadProgress: dist/upload.d.ts#MediaUploadProgress
@@ -150,6 +152,7 @@ MediaUploadSignal: dist/upload.d.ts#MediaUploadSignal
 UploadMediaOptions: dist/upload.d.ts#UploadMediaOptions
 createOwnerToken: dist/media-store.d.ts#createOwnerToken
 isRetryableUploadError: dist/upload.d.ts#isRetryableUploadError
+mediaIdOf: dist/media-id.d.ts#mediaIdOf
 uploadMedia: dist/upload.d.ts#uploadMedia
 
 ## Declarations
@@ -232,6 +235,23 @@ export declare function isMediaType(text: unknown): text is string;
 
 ### dist/document.d.ts#isMediaUrl
 export declare function isMediaUrl(text: unknown): text is string;
+
+### dist/media-id.d.ts#DEFAULT_HASH_CHUNK_BYTES
+export declare const DEFAULT_HASH_CHUNK_BYTES: number;
+
+### dist/media-id.d.ts#MediaIdOptions
+export interface MediaIdOptions {
+    readonly size: number;
+    readonly chunkBytes?: number | undefined;
+    readonly signal?: {
+        readonly aborted: boolean;
+        readonly reason?: unknown;
+    } | undefined;
+    readonly onProgress?: ((hashed: number) => void) | undefined;
+}
+
+### dist/media-id.d.ts#mediaIdOf
+export declare function mediaIdOf(read: (range: ByteRange) => Uint8Array | Promise<Uint8Array>, options: MediaIdOptions): Promise<string>;
 
 ### dist/media-store.d.ts#HostMediaStore
 export interface HostMediaStore extends ManagedMediaStore {
@@ -398,22 +418,22 @@ export interface ByteRange {
 }
 
 ### dist/ranges.d.ts#addRange
-export declare function addRange(ranges: readonly ByteRange[], range: ByteRange): ByteRange[];
+export declare function addRange(set: readonly ByteRange[], range: ByteRange): ByteRange[];
 
 ### dist/ranges.d.ts#isByteRange
 export declare function isByteRange(value: unknown): value is ByteRange;
 
 ### dist/ranges.d.ts#missingRanges
-export declare function missingRanges(size: number, ranges: readonly ByteRange[]): ByteRange[];
+export declare function missingRanges(size: number, set: readonly ByteRange[]): ByteRange[];
 
 ### dist/ranges.d.ts#normalizeRanges
-export declare function normalizeRanges(ranges: readonly ByteRange[]): ByteRange[];
+export declare function normalizeRanges(set: readonly ByteRange[]): ByteRange[];
 
 ### dist/ranges.d.ts#planChunks
 export declare function planChunks(size: number, chunkSize: number, received?: readonly ByteRange[]): ByteRange[];
 
 ### dist/ranges.d.ts#rangeBytes
-export declare function rangeBytes(ranges: readonly ByteRange[]): number;
+export declare function rangeBytes(set: readonly ByteRange[]): number;
 
 ### dist/ref-read.d.ts#MediaHolder
 export type MediaHolder = (id: string, context: ProcedureContext) => unknown;
