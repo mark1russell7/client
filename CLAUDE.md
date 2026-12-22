@@ -58,6 +58,7 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
 - Start `pnpm build` after a change. Dependent packages read the types from `dist/`.
 - Use `pnpm --filter <package-name> <script>` for one package.
 - Before a commit, start `pnpm build`, `pnpm test` and `pnpm typecheck`.
+- `pnpm test` gives all the packages together one vitest worker for each core (`scripts/test.ts`). A package sets no worker count of its own.
 - To change the configuration of a package, use `cue-config` in its folder. Do not edit `tsconfig.json` manually.
 - A script reads its flags with `readCommandLine()` of `scripts/lib/command-line.ts`. `pnpm check:command-lines` fails when a program searches its `argv` for a flag.
 
