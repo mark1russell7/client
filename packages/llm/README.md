@@ -44,6 +44,27 @@ The key comes from an environment variable. The default variable is `ANTHROPIC_A
 - An error message does not contain the key.
 - The procedures send the request with `fetch`, not through `http.request`. The input of a nested call is visible to the interceptors and to the traces of the host, and the key is in a header.
 
+## A host with no API key
+
+A host in a cloud can prove its identity with a token of that cloud. The Anthropic API calls this [workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation). The entry `@procedures/llm/federation` exchanges the identity token for an access token with a short life. The host then keeps no secret.
+
+```ts
+import { createLlmModule } from "@procedures/llm/module";
+import { federatedCredential, federationRuleFromEnv, googleIdentityToken } from "@procedures/llm/federation";
+
+const rule = federationRuleFromEnv(process.env);
+if (rule === undefined) throw new Error("no federation rule");
+const credential = federatedCredential({ ...rule, identityToken: googleIdentityToken() });
+const registry = createRegistry(createLlmModule({ credential }));
+```
+
+- `federationRuleFromEnv` reads the ids of the rule from the standard variables. These are `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`.
+- `googleIdentityToken` asks the metadata server of a Google Cloud machine. For another cloud, give your own `identityToken` function.
+- The API accepts an identity token one time, so each exchange gets a new one. The calls that wait at one time share one exchange.
+- The credential keeps an access token until one minute before its end. After an answer 401, it gets a new token one time.
+- Each exchange gives a span `llm.token.exchange` and a point of the histogram `llm.token.exchange.duration`. No attribute and no error message holds a token.
+- `llm.embed` does not use the credential, because it sends its requests to a different API.
+
 ## Streaming
 
 `llm.stream` sends the request with `"stream": true` and reads the server-sent events of the answer. `sseEvents` of `@procedures/http` parses the event stream. Each item has a `type`:
@@ -248,6 +269,7 @@ const registry = createRegistry(createLlmModule({ apiKeyEnv: "WORK_ANTHROPIC_KEY
 | Option | Meaning |
 |---|---|
 | `apiKeyEnv` | The environment variable of the key. The default is `ANTHROPIC_API_KEY`. |
+| `credential` | The source of access tokens, in place of an API key. The entry `/federation` makes one. |
 | `defaultModel` | The model of an input without `model`. The default is `claude-sonnet-5-5`. |
 | `baseUrl` | The base URL of the API. The default is `https://api.anthropic.com`. |
 | `fallback` | The default of the `fallback` input. The default is `true`. |
@@ -320,8 +342,8 @@ The run spans have the attributes of the semantic conventions of generative AI. 
 
 | Error | Code | Cause |
 |---|---|---|
-| `LlmError` | `NO_API_KEY` | The variable of the key has no value. |
-| `LlmError` | `API_ERROR` | The API answered with an error status, or a stream sent an `error` event. `status` has the status. `retryable` is true for 408, 409, 429 and 5xx. |
+| `LlmError` | `NO_API_KEY` | The variable of the key has no value, or a federation rule has no organization. |
+| `LlmError` | `API_ERROR` | The API or the token exchange answered with an error status, or a stream sent an `error` event. `status` has the status. `retryable` is true for 408, 409, 429 and 5xx. |
 | `LlmError` | `CONNECTION` | The connection failed, or a stream ended before `message_stop`. `retryable` is true. |
 | `LlmError` | `BAD_RESPONSE` | The answer of the API is not a message or an event stream. |
 | `LlmError` | `REFUSAL` | A safety classifier declined the request. |

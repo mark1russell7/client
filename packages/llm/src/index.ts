@@ -14,6 +14,7 @@ export {
   FALLBACK_BETA,
   type EnvSource,
   type FetchFunction,
+  type LlmCredential,
   type LlmSettings,
 } from "./anthropic.js";
 export { LlmError, type LlmErrorCode, type LlmErrorOptions } from "./errors.js";

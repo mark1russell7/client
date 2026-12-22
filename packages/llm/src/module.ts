@@ -28,7 +28,7 @@ import {
 import { llmComplete } from "./procedures/llm/complete.js";
 import { llmStructured, MAX_RETRIES } from "./procedures/llm/structured.js";
 import { llmStream } from "./procedures/llm/stream.js";
-import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmSettings } from "./anthropic.js";
+import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmCredential, type LlmSettings } from "./anthropic.js";
 import { embeddingSettings, llmEmbed, MAX_BATCH, MAX_TEXTS, type EmbeddingOptions, type EmbeddingSettings, type LlmEmbedInput, type LlmEmbedOutput } from "./embeddings.js";
 import { MAX_REQUEST_RETRIES } from "./retry.js";
 import { fetchStep, type FetchStepKind } from "./local/fetch-step.js";
@@ -385,6 +385,8 @@ export default llmModule;
 export interface LlmModuleOptions {
   /** The environment variable of the API key. The default is `ANTHROPIC_API_KEY`. */
   readonly apiKeyEnv?: string | undefined;
+  /** The source of access tokens, in place of an API key. `federatedCredential()` of the entry `./federation` makes one. */
+  readonly credential?: LlmCredential | undefined;
   /** The model of an input without `model`. The default is `claude-sonnet-5-5`. */
   readonly defaultModel?: string | undefined;
   /** The base URL of the API. The default is `https://api.anthropic.com`. */
@@ -428,6 +430,7 @@ export function createLlmModule(options: LlmModuleOptions = {}): ProcedureModule
   const env = options.env;
   const settings: LlmSettings = {
     apiKeyEnv,
+    credential: options.credential,
     env: env === undefined ? DEFAULT_LLM_SETTINGS.env : typeof env === "function" ? env : () => env,
     fetch: options.fetch ?? DEFAULT_LLM_SETTINGS.fetch,
     baseUrl,
