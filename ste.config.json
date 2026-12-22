@@ -45,6 +45,7 @@
     "packages/notify/src/testing/index.ts",
     "packages/notify/src/twilio-common.ts",
     "packages/notify/src/twilio-serverless.ts",
+    "packages/notify/src/twilio-sync.ts",
     "packages/http/README.md",
     "packages/json/README.md",
     "packages/llm/README.md",
