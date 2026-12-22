@@ -55,6 +55,16 @@ function repoOf(owner: string, name: string): string | undefined {
   return /^\.*$/.test(owner) || /^\.*$/.test(bare) ? undefined : `${owner}/${bare}`.toLowerCase();
 }
 
+/**
+ * This function takes the marks of a sentence off the end of a URL. It is a loop: the pattern `[.:!?*]+$` starts again at each mark
+ * of a long row of marks, so its time grows with the square of the row.
+ */
+function withoutEndMarks(url: string): string {
+  let end = url.length;
+  while (end > 0 && ".:!?*".includes(url.charAt(end - 1))) end -= 1;
+  return url.slice(0, end);
+}
+
 /** This function gives the ref of a repository and digits, or undefined when one of them is not correct. */
 function refOf(owner: string, name: string, digits: string): PullRef | undefined {
   const repo = repoOf(owner, name);
@@ -107,7 +117,7 @@ export function findPullRefs(text: string, options: FindPullRefsOptions = {}): P
   for (const match of text.matchAll(PLACES)) {
     const { url, owner, name, named, plain } = match.groups!;
     let ref: PullTextRef | undefined;
-    if (url !== undefined) ref = parsePullRef(url.replace(/[.:!?*]+$/, ""));
+    if (url !== undefined) ref = parsePullRef(withoutEndMarks(url));
     else if (name !== undefined) {
       // With no owner, a name starts with a letter: `2#12` is a number in a table more often than a repository.
       const ownerName = owner ?? (/^[A-Za-z]/.test(name) ? options.owner : undefined);

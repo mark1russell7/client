@@ -139,7 +139,8 @@ describe("findPullRefs", () => {
   it("reads a long text with no ref in linear time", () => {
     // A pattern that starts again at each character does 10^10 steps on this text, and the test then passes its time limit.
     for (const part of ["a", "a/", "a.", "#", "github.com/"]) expect(findPullRefs(part.repeat(100_000), { repo: "o/n", owner: "o" })).toEqual([]);
-  });
+    expect(findPullRefs(`https://github.com/${"!".repeat(300_000)}a`)).toEqual([]);
+  }, 2_000);
 });
 
 describe("gh.pr.ref", () => {
