@@ -70,6 +70,9 @@ const DECLARED: Record<string, Effects> = {
   "git.worktree.remove": DELETES,
   "git.merge.abort": DELETES,
   "git.rebase.abort": DELETES,
+  "git.tree.write": ADDS,
+  "git.tree.commit": { reads: ["fs"], writes: ["fs"], destructive: false },
+  "git.ref.update": { reads: ["fs"], writes: ["fs"], idempotent: true },
   "git.reset": { reads: ["fs"], writes: ["fs"], destructive: true },
   "git.restore": { reads: ["fs"], writes: ["fs", "process"], destructive: true, idempotent: true },
   "git.merge": { reads: ["fs"], writes: ["fs", "process"], idempotent: true },
@@ -94,6 +97,8 @@ function snapshot(): Record<string, string> {
   visit(base);
   // The refs (refs/stash too), the index, HEAD and the configuration (remotes, upstreams)
   result["#refs"] = git(repo, "for-each-ref", "--format=%(refname) %(objectname)");
+  // The objects too: a tree or a commit that no ref names
+  result["#objects"] = git(repo, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)");
   result["#index"] = git(repo, "ls-files", "--stage");
   result["#head"] = readFileSync(join(repo, ".git", "HEAD"), "utf8");
   result["#config"] = readFileSync(join(repo, ".git", "config"), "utf8");
@@ -194,6 +199,12 @@ function effectsInput(key: string): Record<string, unknown> {
       return { cwd: repo, name: "effects" };
     case "git.branch.delete":
       return { cwd: repo, name: "topic", force: true };
+    case "git.tree.write":
+      return { cwd: repo, base: "HEAD", entries: [{ path: "tree.txt", content: "tree\n" }] };
+    case "git.tree.commit":
+      return { cwd: repo, tree: "HEAD", parents: ["HEAD"], message: "effects" };
+    case "git.ref.update":
+      return { cwd: repo, ref: "refs/heads/effects", hash: "topic", old: null };
     case "git.reset":
       return { cwd: repo, mode: "hard" };
     case "git.restore":
