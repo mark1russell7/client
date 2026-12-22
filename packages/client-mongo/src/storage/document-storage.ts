@@ -100,6 +100,9 @@
  * `_seq` between the test and the write. The guard of such a document is `{ _seq: { $exists:
  * false } }`, so it does not see that writer. On a replica set, the test and the write are one
  * transaction, and this case does not occur.
+ *
+ * The option `versionField` gives the version (`_seq` as text) as a field of each item that a read
+ * gives, so the item and its version come from one read. The preconditions then test `_seq`.
  */
 
 import { randomUUID } from "node:crypto";
@@ -279,6 +282,21 @@ export interface MongoDocumentStorageOptions<T = unknown> {
    * the sequence number of the last write.
    */
   versionOf?: ((item: T) => string | undefined) | undefined;
+  /**
+   * The name of a field that holds the version of an item, for example `_version`. Each read gives an
+   * item with this field: the sequence number of its last write, as text, or `0` for a document
+   * without a write through the storage. So the item and its version come from one read.
+   *
+   * - The field is read only. A write leaves out the field of its item, and the stored document does not have it.
+   * - The answer of `patch` has the version of that patch.
+   * - `set`, `delete` and `setBatch` take an expected version, and they test it against the sequence number.
+   * - The version is the one of `versionOf(id)` and of `versionOfStored()`.
+   * - An item that is not a plain object has no field. Its version is still the one of `versionOf(id)`.
+   * - `aggregate()` and `decodeStoredDocument()` read the stored documents, so they do not give the field.
+   * - Do not give `versionOf` too: two versions of one item are a `TypeError`. The name of a field of
+   *   the storage, of a partition field or of `_id` is also a `TypeError`.
+   */
+  versionField?: string | undefined;
   /**
    * The stored form (roadmap CLI-76): the stored `_id`, its inverse, the partition fields and the
    * partition of a document. The default `DEFAULT_STORED_FORM` writes the documents of 0.34.0.
@@ -906,8 +924,10 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
   private readonly partitionEntries: ReadonlyArray<readonly [string, unknown]>;
   /** The values of the partition fields that are not fields of the storage, by name. */
   private readonly partitionValues: ReadonlyMap<string, unknown>;
-  /** The fields that only the storage writes: its fields and the partition fields. */
+  /** The fields that only the storage writes: its fields, the partition fields and the version field. */
   private readonly reserved: ReadonlySet<string>;
+  /** The field of an item that has its version, or undefined without the option. */
+  private readonly versionField: string | undefined;
   private indexes: Promise<void> | undefined;
   /** True after this storage wrote (or found) the floor document of its partition (roadmap O66). A failed write leaves it false. */
   private floorNoted = false;
@@ -973,7 +993,15 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     }
     this.partitionEntries = Object.entries(fields);
     this.partitionValues = new Map(this.partitionEntries.filter(([name]) => !STORAGE_FIELDS.has(name)));
-    this.reserved = new Set([...STORAGE_FIELDS, ...Object.keys(fields)]);
+    const versionField = options.versionField;
+    if (versionField !== undefined) {
+      if (options.versionOf) throw new TypeError("Give versionField or versionOf, not the two: an item has one version");
+      if (typeof versionField !== "string" || versionField === "" || versionField === "_id" || versionField === "__proto__" || versionField.startsWith("$") || versionField.includes(".") || STORAGE_FIELDS.has(versionField) || Object.hasOwn(fields, versionField)) {
+        throw new TypeError(`versionField cannot be ${JSON.stringify(versionField)}`);
+      }
+    }
+    this.versionField = versionField;
+    this.reserved = new Set([...STORAGE_FIELDS, ...Object.keys(fields), ...(versionField === undefined ? [] : [versionField])]);
     this.options = options;
     this.collectionName = options.collection;
     this.partition = options.partition;
@@ -1083,7 +1111,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
       if (flat.kept.length > 0) doc[KEEP_PART] = flat.kept;
       for (const [key, field] of flat.fields) put(doc, key, field);
     } else {
-      doc[JSON_FIELD] = JSON.stringify(value);
+      doc[JSON_FIELD] = JSON.stringify(this.withoutVersion(value));
     }
     return doc;
   }
@@ -1101,7 +1129,8 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     const flat: FlatItem = { keepsId: "_id" in value, kept: [], fields: [] };
     const problems: string[] = [];
     for (const [key, field] of Object.entries(value)) {
-      if (key === "_id") continue;
+      // The version field is read only: the storage gives it at each read
+      if (key === "_id" || key === this.versionField) continue;
       if (key.startsWith("$") || key === "__proto__" || STORAGE_FIELDS.has(key)) return undefined;
       if (this.partitionValues.has(key)) {
         // The partition field restores it on read; another value would put the document in another partition
@@ -1120,7 +1149,24 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
   private decode(doc: Document, known?: string): [string, T] | undefined {
     const id = this.idOfDoc(doc) ?? known;
     if (id === undefined) return undefined;
-    return [id, itemOf(doc, id, this.partitionEntries, false) as T];
+    return [id, this.withVersion(itemOf(doc, id, this.partitionEntries, false), seqVersion(doc)) as T];
+  }
+
+  /** The item with its version in the version field. Without the option, and for an item that is not a plain object, it is the item. */
+  private withVersion(item: unknown, version: string): unknown {
+    if (this.versionField !== undefined && isPlainObject(item)) item[this.versionField] = version;
+    return item;
+  }
+
+  /** The item without the version field: the form that the storage writes. */
+  private withoutVersion(item: unknown): unknown {
+    if (this.versionField === undefined || !isPlainObject(item) || !(this.versionField in item)) return item;
+    return Object.fromEntries(Object.entries(item).filter(([key]) => key !== this.versionField));
+  }
+
+  /** The function that gives the version of the current item of a stored document, or undefined for a storage without versions. */
+  private versionReader(doc: Document | undefined): ((item: T) => string | undefined) | undefined {
+    return this.versionField === undefined ? this.options.versionOf : () => (doc ? seqVersion(doc) : undefined);
   }
 
   /** The entries of stored documents, in their order. A document that does not tell its id is left out. */
@@ -1767,9 +1813,11 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
       const doc = await collection.findOne(this.liveFilter({ _id: this.storedId(id) }));
       if (!doc) return undefined;
       const next = applyPatch(this.decode(doc, id)![1], fields) as T;
+      let version = 0;
       // The encoding is checked before a number of the sequence goes
       this.flatOf(id, next);
       await this.withNumbers(db, collection, 1, async (first, session) => {
+        version = first;
         const write = (): Promise<unknown> =>
           collection.replaceOne(this.writeFilter(id), this.encode(id, next, first, this.placeOf(doc)), { upsert: true, ...(session ? { session } : {}) });
         try {
@@ -1780,7 +1828,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
           await write();
         }
       });
-      return next;
+      return this.withVersion(next, String(version)) as T;
     });
   }
 
@@ -2144,11 +2192,11 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
 
   /**
    * The preconditions of a write (roadmap CLI-16), after a check of their ids. A storage without
-   * `versionOf` throws a `TypeError` before the write starts.
+   * `versionOf` and without `versionField` throws a `TypeError` before the write starts.
    */
   private preconditions(expected: ReadonlyArray<readonly [string, string | null]>): ReadonlyArray<readonly [string, string | null]> {
     if (expected.length === 0) return expected;
-    if (!this.options.versionOf) throw preconditionNotSupported(`The MongoDocumentStorage of the collection ${this.collectionName}`);
+    if (!this.options.versionOf && this.versionField === undefined) throw preconditionNotSupported(`The MongoDocumentStorage of the collection ${this.collectionName}`);
     for (const [id] of expected) this.storedId(id);
     return expected;
   }
@@ -2179,12 +2227,12 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
    */
   private async checkVersions(collection: Collection<Stored>, expected: ReadonlyArray<readonly [string, string | null]>, session?: ClientSession): Promise<Map<string, Document>> {
     const guards = new Map<string, Document>();
-    if (expected.length === 0 || !this.options.versionOf) return guards;
-    const versionOf = this.options.versionOf;
+    if (expected.length === 0) return guards;
     const docs = await this.currentDocs(collection, expected.map(([id]) => id), session);
     const conflicts: VersionConflict[] = [];
     for (const [id, version] of expected) {
-      const conflict = versionConflict(id, version, this.currentOf(docs.get(id)), versionOf);
+      const doc = docs.get(id);
+      const conflict = versionConflict(id, version, this.currentOf(doc), this.versionReader(doc)!);
       if (conflict) conflicts.push(conflict);
     }
     if (conflicts.length > 0) throw new VersionConflictError(conflicts);
@@ -2202,10 +2250,10 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
    * It has the current item of each id of the preconditions.
    */
   private async lateConflict(collection: Collection<Stored>, expected: ReadonlyArray<readonly [string, string | null]>): Promise<VersionConflictError> {
-    const versionOf = this.options.versionOf!;
     const docs = await this.currentDocs(collection, expected.map(([id]) => id));
     const conflicts = expected.map(([id, version]): VersionConflict => {
       const current = this.currentOf(docs.get(id));
+      const versionOf = this.versionReader(docs.get(id))!;
       const conflict = versionConflict(id, version, current, versionOf);
       if (conflict) return conflict;
       // The current item has the expected version again, after a write of another writer

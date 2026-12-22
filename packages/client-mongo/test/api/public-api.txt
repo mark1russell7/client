@@ -808,6 +808,7 @@ export interface MongoDocumentStorageOptions<T = unknown> {
     client?: (() => MongoClient | Promise<MongoClient>) | undefined;
     transactions?: "auto" | "never" | undefined;
     versionOf?: ((item: T) => string | undefined) | undefined;
+    versionField?: string | undefined;
     form?: StoredForm | undefined;
 }
 
