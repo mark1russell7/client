@@ -38,11 +38,13 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-3 functions of the library have no procedure. The manifest gives each with its reason:
+One function of the library has no procedure. The manifest gives it with its reason:
 
-| Functions | Reason | The cause |
+| Function | Reason | The cause |
 | --- | --- | --- |
-| `filter`, `tryCatch`, `tryCatchAsync` | `overload` | The function has 2 signatures. A procedure has one input schema. |
+| `tryCatchAsync` | `overload` | It needs a function that gives a promise. A sub-program gives its value at once, so `optional.tryCatch` covers it. |
+
+Two functions have two signatures, and the file `wrap.json` names the signature of their procedure. The predicate of `optional.filter` gives a boolean. The error of `optional.tryCatch` is a record with the name, the message, the code and the cause, and it has no stack.
 
 ## Update the manifest
 

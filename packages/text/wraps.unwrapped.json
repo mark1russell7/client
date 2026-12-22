@@ -3,13 +3,8 @@
     "@mark1russell7/text/english": {
       "countOf": {
         "kind": "other-entry",
-        "reason": "The root entry covers it: the procedure text.countOf."
-      }
-    },
-    "@mark1russell7/text/lines": {
-      "textLines": {
-        "kind": "iterator-output",
-        "reason": "It gives an AsyncGenerator of the lines of a stream."
+        "procedure": "text.countOf",
+        "reason": "The root entry exports the same function."
       }
     },
     "@mark1russell7/text/print": {
@@ -18,28 +13,16 @@
         "reason": "It gives a Printer: an object with the methods line, table and status."
       }
     },
-    "@mark1russell7/text/redact": {
-      "findSecretShapes": {
-        "kind": "object-input",
-        "reason": "Its parameter shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
-      },
-      "findSecretShapesInValue": {
-        "kind": "object-input",
-        "reason": "Its parameter shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
-      },
-      "redactSecretShapes": {
-        "kind": "object-input",
-        "reason": "Its option shapes is a list of shapes, and the pattern of a shape is a RegExp, an object with methods."
-      }
-    },
     "@mark1russell7/text/search": {
       "searchKey": {
         "kind": "other-entry",
-        "reason": "The root entry covers it: the procedure text.searchKey."
+        "procedure": "text.searchKey",
+        "reason": "The root entry exports the same function."
       },
       "wordSearch": {
         "kind": "other-entry",
-        "reason": "The root entry covers it: the procedure text.wordSearch."
+        "procedure": "text.wordSearch",
+        "reason": "The root entry exports the same function."
       }
     },
     "@mark1russell7/text/vector": {

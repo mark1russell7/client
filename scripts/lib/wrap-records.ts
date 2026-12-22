@@ -50,35 +50,35 @@ export function recordName(dir: string, file: string): string {
 }
 
 /** This function gives the JSON value of a file, or `undefined` when the file does not exist. */
-export function readRecord(file: string): unknown {
+export function readRecordFile(file: string): unknown {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as unknown) : undefined;
 }
 
 /** The object in a field of a record, or an empty object. */
-function fieldOf<T>(record: unknown, field: string): Record<string, T> {
+function objectField<T>(record: unknown, field: string): Record<string, T> {
   const value = (record as Record<string, unknown> | undefined)?.[field];
   return value !== null && typeof value === "object" ? { ...(value as Record<string, T>) } : {};
 }
 
 /** This function gives the shared decisions of the repository in the folder `root`. */
 export function readKinds<Kind>(root: string): SharedKinds<Kind> {
-  const record = readRecord(join(root, KINDS_FILE));
-  return { unwrapped: fieldOf<Kind>(record, "unwrapped"), entries: fieldOf<Kind>(record, "entries") };
+  const record = readRecordFile(join(root, KINDS_FILE));
+  return { unwrapped: objectField<Kind>(record, "unwrapped"), entries: objectField<Kind>(record, "entries") };
 }
 
 /** This function gives the ratchet of a package: one count for each entry of its wrap. */
 export function readCoverage<Count>(path: string): Record<string, Count> {
-  return { ...((readRecord(join(path, COVERAGE_FILE)) as Record<string, Count> | undefined) ?? {}) };
+  return { ...((readRecordFile(join(path, COVERAGE_FILE)) as Record<string, Count> | undefined) ?? {}) };
 }
 
 /** This function gives the field `homes` of a list of a package. */
 export function readHomes<Entry>(path: string, file: string): Record<string, Keyed<Entry>> {
-  return fieldOf<Keyed<Entry>>(readRecord(join(path, file)), "homes");
+  return objectField<Keyed<Entry>>(readRecordFile(join(path, file)), "homes");
 }
 
 /** This function gives the programs of a package. */
 export function readPrograms<Program>(path: string): Program[] {
-  const record = readRecord(join(path, PROGRAMS_FILE)) as { readonly programs?: readonly Program[] } | undefined;
+  const record = readRecordFile(join(path, PROGRAMS_FILE)) as { readonly programs?: readonly Program[] } | undefined;
   return [...(record?.programs ?? [])];
 }
 
@@ -150,6 +150,49 @@ export function kindProblems(kinds: Keyed<{ readonly item?: unknown; readonly re
     }
   }
   return problems;
+}
+
+/** What has the procedure that covers a function: a manifest of the wraps, or the source of the wrap package. */
+export type CoveredBy = "manifest" | "source";
+
+/** The proofs of `coveringProblems()`: each tells if a procedure exists. */
+export type CoveringProofs = Readonly<Record<CoveredBy, (procedure: string) => boolean>>;
+
+/**
+ * This function gives the problems of the entries that name a covering procedure. A kind with the field
+ * `coveredBy` tells that another procedure covers its functions. Each entry of the kind then names that
+ * procedure, and the proof of the kind finds it. An entry of another kind names no procedure.
+ */
+export function coveringProblems(
+  file: string,
+  homes: Keyed<Keyed<{ readonly kind?: string; readonly procedure?: string }>>,
+  kinds: Keyed<{ readonly coveredBy?: CoveredBy }>,
+  proofs: CoveringProofs,
+): string[] {
+  const problems: string[] = [];
+  for (const [home, entries] of Object.entries(homes)) {
+    for (const [name, { kind, procedure }] of Object.entries(entries)) {
+      const by = kind === undefined ? undefined : kinds[kind]?.coveredBy;
+      const at = `${file}: the entry ${home} ${name}`;
+      if (by === undefined) {
+        if (procedure !== undefined) problems.push(`${at} names the procedure ${procedure}, and no procedure covers a function of its kind. Remove the field procedure`);
+      } else if (procedure === undefined) problems.push(`${at} has the kind ${kind} and names no procedure. Add the field procedure`);
+      else if (!proofs[by](procedure)) {
+        const where = by === "manifest" ? "no manifest of the wraps has it" : "the source of the package does not have it";
+        problems.push(`${at} names the procedure ${procedure}, and ${where}`);
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * This function tells if a source text has a hand-written procedure: the last name of its path is a string
+ * literal in it. A test of the package proves that the module has the procedure.
+ */
+export function namesProcedure(sources: readonly string[], procedure: string): boolean {
+  const literal = JSON.stringify(procedure.slice(procedure.lastIndexOf(".") + 1));
+  return sources.some((source) => source.includes(literal));
 }
 
 /** This function gives the kinds that the entries of the homes name. */

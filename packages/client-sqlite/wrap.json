@@ -102,6 +102,48 @@
         "fsRoot": {
           "refuse": "Its option folder names a folder that a root cannot confine, and the files move into it."
         }
+      },
+      "sqliteFault": {
+        "effects": {
+          "reads": [],
+          "writes": [],
+          "idempotent": true
+        },
+        "errors": [
+          "error"
+        ]
+      },
+      "listRecoveries": {
+        "fsRoot": {
+          "refuse": "Its option folder names a folder that a root cannot confine, and it reads the records in that folder."
+        }
+      },
+      "ensureProjection": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "destructive": true,
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "It does the SQL text of its input, and that SQL can attach a file outside the root."
+        }
+      },
+      "transaction": {
+        "exempt": "transaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database. The hand-written procedure sqlite.transaction does a list of SQL statements in one transaction."
+      },
+      "readTransaction": {
+        "exempt": "readTransaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database."
+      },
+      "syncedTransaction": {
+        "exempt": "syncedTransaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database."
+      },
+      "openOrQuarantine": {
+        "exempt": "openOrQuarantine takes the function that opens the database. A sub-program gives JSON, so it cannot give a connection."
       }
     }
   }

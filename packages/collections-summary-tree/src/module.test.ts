@@ -55,6 +55,7 @@ async function both(handles: HandleScope, leaves: readonly number[]): Promise<{ 
 /** The checks of a handle against the tree of the home: the leaves, the size, the height and the summary. */
 async function expectSame(handles: HandleScope, ref: HandleRef, tree: home.SummaryTreeRecord<number, number>): Promise<void> {
   expect(await call(handles, "toArray", { tree: ref })).toEqual(home.toArray(tree));
+  expect(await call(handles, "leaves", { tree: ref })).toEqual([...home.leaves(tree)]);
   expect(await call(handles, "size", { tree: ref })).toBe(home.size(tree));
   expect(await call(handles, "isEmpty", { tree: ref })).toBe(home.isEmpty(tree));
   expect(await call(handles, "height", { tree: ref })).toBe(home.height(tree));
@@ -206,10 +207,10 @@ describe("@procedures/collections-summary-tree", () => {
     await expect(invokePath(["collections", "summaryTree", "of"], { spec: SUM, leaves: [1] }, { registry })).rejects.toMatchObject({ code: "NOT_ACCEPTABLE" });
   });
 
-  it("has a procedure for each function but splitAt, split and leaves, with the effects on the scope", () => {
+  it("has a procedure for each function but splitAt and split, with the effects on the scope", () => {
     expect(collectionsSummaryTreeManifest.entry).toBe("./summary-tree");
-    expect(collectionsSummaryTreeManifest.exempt.map(({ name }) => name).sort()).toEqual(["leaves", "split", "splitAt"]);
-    expect(collectionsSummaryTreeManifest.procedures).toHaveLength(18);
+    expect(collectionsSummaryTreeManifest.exempt.map(({ name }) => name).sort()).toEqual(["split", "splitAt"]);
+    expect(collectionsSummaryTreeManifest.procedures).toHaveLength(19);
     const effects = Object.fromEntries(collectionsSummaryTreeManifest.procedures.map((procedure) => [procedure.name, procedure.effects]));
     expect(effects["of"]).toEqual({ reads: [], writes: ["handles"] });
     expect(effects["size"]).toEqual({ reads: ["handles"], writes: [] });

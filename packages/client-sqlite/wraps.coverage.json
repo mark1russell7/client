@@ -1,7 +1,7 @@
 {
   "@mark1russell7/sqlite": {
-    "procedures": 10,
+    "procedures": 13,
     "functions": 26,
-    "undescribed": 0
+    "undescribed": 2
   }
 }

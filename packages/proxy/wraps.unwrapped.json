@@ -22,8 +22,8 @@
         "reason": "The result is two framers with the method push."
       },
       "startFaultProxy": {
-        "kind": "callback",
-        "reason": "It needs the function framers, which makes the framers of each connection."
+        "kind": "object-output",
+        "reason": "The result is a proxy with the method close. It also needs framers, a function that makes the framers of each connection."
       },
       "tcpFramers": {
         "kind": "object-output",

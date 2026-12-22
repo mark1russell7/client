@@ -9,21 +9,14 @@
         "kind": "object-input",
         "reason": "It needs a connection with the method prepare."
       },
-      "ensureProjection": {
-        "kind": "callback",
-        "reason": "It needs options.check, a function of the database."
-      },
       "eventLog": {
         "kind": "callback",
         "reason": "It needs a parse schema with a validate function."
       },
-      "listRecoveries": {
-        "kind": "error-value",
-        "reason": "Its result holds the Error of each fault."
-      },
       "migrate": {
-        "kind": "callback",
-        "reason": "It needs migrations, functions of the database."
+        "kind": "hand-written",
+        "procedure": "sqlite.migrate",
+        "reason": "Its migrations are SQL texts, because the migrations of the function are functions of the database."
       },
       "openCheckedEventLog": {
         "kind": "object-output",
@@ -34,12 +27,12 @@
         "reason": "It gives an event log with the method close."
       },
       "openOrQuarantine": {
-        "kind": "error-value",
-        "reason": "Its result holds the Error of each fault. It also needs open, a function of the path."
+        "kind": "callback",
+        "reason": "It needs open, a function that gives a connection. The procedures sqlite.openDatabase and sqlite.quarantine do the two steps."
       },
       "readTransaction": {
-        "item": "optional-function-options",
-        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+        "kind": "callback",
+        "reason": "Its body reads the database. A sub-program takes no connection, so its transaction does nothing."
       },
       "salvageEventLog": {
         "kind": "object-input",
@@ -49,17 +42,14 @@
         "kind": "object-input",
         "reason": "It needs a sql.js database with the method exec."
       },
-      "sqliteFault": {
-        "kind": "error-value",
-        "reason": "Its result holds the Error."
-      },
       "syncedTransaction": {
-        "item": "optional-function-options",
-        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+        "kind": "callback",
+        "reason": "Its body writes to the database. A sub-program takes no connection, so its transaction does nothing."
       },
       "transaction": {
-        "item": "optional-function-options",
-        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+        "kind": "hand-written",
+        "procedure": "sqlite.transaction",
+        "reason": "It does a list of SQL statements in one transaction, because a sub-program as the body takes no connection."
       },
       "wasmConnection": {
         "kind": "object-input",

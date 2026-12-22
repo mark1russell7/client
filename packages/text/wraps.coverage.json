@@ -40,7 +40,7 @@
     "undescribed": 0
   },
   "@mark1russell7/text/lines": {
-    "procedures": 0,
+    "procedures": 1,
     "functions": 1,
     "undescribed": 0
   },
@@ -75,7 +75,7 @@
     "undescribed": 0
   },
   "@mark1russell7/text/redact": {
-    "procedures": 2,
+    "procedures": 5,
     "functions": 5,
     "undescribed": 0
   },

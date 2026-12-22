@@ -515,10 +515,13 @@ const { logs } = await client.exec(
 
 ## The generated procedures
 
-The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 9 of the 26 functions. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
+The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 13 of the 26 functions. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
 
 - `sqlite.openDatabase` opens a database and gives a handle, for example `{ "handle": "h_..." }`. The handle is in the scope of the caller.
 - The other 8 procedures take the handle in the input `db`: `sqlite.userVersion`, `sqlite.schemaVersion`, `sqlite.tableColumns`, `sqlite.addMissingColumns`, `sqlite.checkIntegrity`, `sqlite.checkpoint`, `sqlite.snapshot` and `sqlite.clearDatabase`.
+- `sqlite.ensureProjection` makes a projection again when its version or its source changes. It takes the handle `db` and the SQL text of the projection. It takes no `options.check`.
+- `sqlite.quarantine` and `sqlite.listRecoveries` work on the files of a broken database, with no handle.
+- `sqlite.sqliteFault` gives the kind and the action of an error. The error is a record with its `message` and its `code` or `errcode`.
 - `handle.list` gives the open handles of the caller. `handle.close` closes a handle and its database. The end of the scope closes each database that is open.
 - The procedures refuse the handle of a different caller.
 - Under the root of a host, a relative `path` starts at the root. The host refuses a path outside the root. `:memory:` is not a path.
@@ -539,11 +542,12 @@ await handles.end(); // This closes the database.
 
 ### The functions with no procedure
 
-16 functions have no procedure. The manifest gives the reason for each function:
+13 functions have no procedure. The manifest gives the reason for each function:
 
-- A parameter is a function, for example the migrations of `migrate` and the callback of `transaction`. A JSON input cannot give a function.
+- A parameter is a function, for example the migrations of `migrate`. A JSON input cannot give a function.
+- The body of `transaction`, `readTransaction` and `syncedTransaction` works on the database. A sub-program takes no connection, so it can do no work there.
 - An input is not JSON, for example a connection of a different engine (`sqlJsConnection`, `wasmConnection`).
-- The output is not JSON, for example the `Error` of `sqliteFault`.
+- The output is an object with methods, for example the log of `openEventLog`.
 
 The procedures `sqlite.transaction` and `sqlite.migrate` above do the work of two of these functions.
 

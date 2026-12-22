@@ -23,16 +23,28 @@ describe("@procedures/optional", () => {
     expect(await call("flatMap", { o: home.none, f })).toEqual(home.none);
   });
 
-  it("names the overloads as exemptions", () => {
-    expect(optionalManifest.exempt.map((exemption) => [exemption.name, exemption.reason])).toEqual([
-      ["filter", "overload"],
-      ["tryCatch", "overload"],
-      ["tryCatchAsync", "overload"],
-    ]);
+  it("keeps a value with a predicate as a sub-program", async () => {
+    const p = { $proc: ["optional", "isSome"], input: { o: { $ref: "v" } }, $when: "$never" };
+    for (const inner of [home.some(1), home.none]) {
+      expect(await call("filter", { o: home.some(inner), p })).toEqual(home.filter(home.some(inner), (v) => home.isSome(v)));
+    }
+  });
+
+  it("gives the value or the error of a sub-program, and the error is a record", async () => {
+    const f = (value: unknown) => ({ $proc: ["optional", "unwrap"], input: { o: { $literal: value } }, $when: "$never" });
+    expect(await call("tryCatch", { f: f(home.some(3)) })).toEqual(home.ok(3));
+    const failed = await call<{ tag: string; error: Record<string, unknown> }>("tryCatch", { f: f(null) });
+    expect(failed.tag).toBe("err");
+    expect(failed.error).toMatchObject({ name: expect.any(String), message: expect.any(String) });
+    expect(failed.error).not.toHaveProperty("stack");
+  });
+
+  it("exempts only the function of a promise", () => {
+    expect(optionalManifest.exempt.map((exemption) => [exemption.name, exemption.reason])).toEqual([["tryCatchAsync", "overload"]]);
   });
 
   it("has a procedure with no effect for each function of the home", () => {
-    expect(optionalManifest.procedures).toHaveLength(20);
+    expect(optionalManifest.procedures).toHaveLength(22);
     for (const procedure of optionalManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
   });
 });

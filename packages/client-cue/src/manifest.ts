@@ -539,6 +539,51 @@ export const manifest: ExportsManifest = {
       "fsRoot": {}
     },
     {
+      "name": "resolveFeatures",
+      "path": [
+        "cue",
+        "resolveFeatures"
+      ],
+      "description": "This function gives the requested features and all the features that they need (a flood fill). `onUnknown` gets each requested name that is not an own key of `manifest.features`, for example `constructor` or `toString` of the prototype.",
+      "params": [
+        "requested",
+        "manifest",
+        "onUnknown"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "requested": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "manifest": {
+            "$ref": "#/$defs/FeaturesManifest"
+          }
+        },
+        "required": [
+          "requested",
+          "manifest"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "omitted": [
+        "onUnknown"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "tsconfigPresetOf",
       "path": [
         "cue",
@@ -613,13 +658,7 @@ export const manifest: ExportsManifest = {
       }
     }
   ],
-  "exempt": [
-    {
-      "name": "resolveFeatures",
-      "reason": "function-parameter",
-      "detail": "onUnknown: (feature: string) => void"
-    }
-  ],
+  "exempt": [],
   "others": {
     "classes": [],
     "values": 3,

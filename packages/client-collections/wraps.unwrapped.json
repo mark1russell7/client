@@ -10,24 +10,24 @@
         "reason": "It needs target, an object with methods, and a Set of method names and symbols."
       },
       "bounded": {
-        "kind": "callback",
-        "reason": "Its option onOverflow is a function of the item that does not fit."
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a collection with methods."
       },
       "boundedDeque": {
-        "kind": "callback",
-        "reason": "Its option onOverflow is a function of the item that does not fit."
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a deque with methods."
       },
       "boundedList": {
-        "kind": "callback",
-        "reason": "Its option onOverflow is a function of the item that does not fit."
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a list with methods."
       },
       "boundedMap": {
         "kind": "object-input",
         "reason": "Its option clock is an object with the method now."
       },
       "boundedQueue": {
-        "kind": "callback",
-        "reason": "Its option onOverflow is a function of the item that does not fit."
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a queue with methods."
       },
       "buildList": {
         "kind": "callback",
@@ -41,25 +41,9 @@
         "kind": "callback",
         "reason": "It needs layers: each layer is a function of a collection."
       },
-      "chunk": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the chunks."
-      },
       "compose": {
         "kind": "callback",
         "reason": "It needs layers: each layer is a function of a collection."
-      },
-      "concat": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items of each iterable."
-      },
-      "distinct": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the distinct items."
-      },
-      "distinctConsecutive": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items with no equal neighbor."
       },
       "emptyList": {
         "kind": "object-output",
@@ -76,10 +60,6 @@
       "enhanceMethod": {
         "kind": "callback",
         "reason": "It needs enhancer, a function that wraps a method."
-      },
-      "enumerate": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the pairs of an index and an item."
       },
       "evented": {
         "kind": "object-output",
@@ -101,22 +81,6 @@
         "kind": "object-output",
         "reason": "It gives a layer: a function of next, a queue with the method offer. The layer gives a queue with methods."
       },
-      "filter": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items that pass the predicate."
-      },
-      "flatMap": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items of each mapped iterable."
-      },
-      "flatten": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items of each nested iterable."
-      },
-      "hasCapability": {
-        "kind": "symbol-input",
-        "reason": "Its capability is a property key, and a property key can be a symbol."
-      },
       "immutableListOf": {
         "kind": "object-output",
         "reason": "It gives an immutable list: an object with the method set."
@@ -129,17 +93,9 @@
         "kind": "callback",
         "reason": "It needs interceptor, a function of each call of a method."
       },
-      "lruCache": {
-        "kind": "callback",
-        "reason": "It needs onEvict, a function of each entry that the cache removes."
-      },
       "lruMap": {
-        "kind": "callback",
-        "reason": "Its option onEvict is a function of each entry that the map removes."
-      },
-      "map": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the mapped items."
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with methods."
       },
       "nCopies": {
         "kind": "object-output",
@@ -162,16 +118,12 @@
         "reason": "It gives a layer: a function of next, a queue with the method peek. The layer gives a queue with methods."
       },
       "removalSource": {
-        "kind": "callback",
-        "reason": "It needs below, a function of each removal."
+        "kind": "object-output",
+        "reason": "It gives a source of removals: an object with the method on."
       },
       "removalsOf": {
         "kind": "object-output",
         "reason": "It gives a source of removals: an object with the method on."
-      },
-      "reverse": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items in reverse order."
       },
       "rwLock": {
         "kind": "object-output",
@@ -193,10 +145,6 @@
         "kind": "object-output",
         "reason": "It gives a layer: a function of next, a queue with the method offer. The layer gives a queue with methods."
       },
-      "scan": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the running values."
-      },
       "semaphore": {
         "kind": "object-output",
         "reason": "It gives a semaphore: an object with the method acquire."
@@ -209,57 +157,22 @@
         "kind": "object-output",
         "reason": "It gives an immutable map of one entry: an object with the method set."
       },
-      "skip": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items after the first n."
-      },
-      "skipWhile": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items from the first item that fails the predicate."
-      },
-      "sort": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the sorted items."
-      },
       "summaryTree": {
         "kind": "other-entry",
-        "reason": "The package of the entry ./summary-tree covers it: collections.summaryTree.of makes a tree."
-      },
-      "take": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the first n items."
-      },
-      "takeWhile": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the items before the first item that fails the predicate."
+        "procedure": "collections.summaryTree.of",
+        "reason": "The package of the entry ./summary-tree wraps the tree as a handle."
       },
       "tap": {
         "kind": "callback",
         "reason": "It needs fn, a function of each value."
-      },
-      "toMap": {
-        "kind": "overload",
-        "reason": "It has two signatures."
-      },
-      "ttlCache": {
-        "kind": "callback",
-        "reason": "Its option onExpire is a function of each entry that expires."
       },
       "ttlCollection": {
         "kind": "object-input",
         "reason": "Its option clock is an object with the method now."
       },
       "ttlMap": {
-        "kind": "callback",
-        "reason": "Its option onExpire is a function of each entry that expires."
-      },
-      "window": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the windows."
-      },
-      "zip": {
-        "kind": "iterator-output",
-        "reason": "It gives a Generator of the tuples of the items at each index."
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with methods."
       }
     }
   }

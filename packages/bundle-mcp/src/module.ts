@@ -121,8 +121,10 @@ export const mcpNamespaces: readonly string[] = [
  *   change data in bulk, and `sqlite.migrate` and `sqlite.backup` change or copy the database
  *   file (roadmap R44);
  * - `sqlite.clearDatabase` drops each table of a database, `sqlite.snapshot` replaces the file
- *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder. The other
- *   generated procedures of `@mark1russell7/sqlite` are tools;
+ *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder.
+ *   `sqlite.ensureProjection` drops the tables of a projection with an old version;
+ * - `sqlite.listRecoveries` and `sqlite.sqliteFault` read only. They stay out until a separate change adds them to the
+ *   pins of the tool list. The other generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
  *   (roadmap 3.2). The bundle does not import that package, so the MCP server does not have them.
  *   The names stay here: if a host adds the package, they stay out of the tools. They work only on
@@ -154,6 +156,9 @@ export const mcpExclude: readonly string[] = [
   "sqlite.clearDatabase",
   "sqlite.snapshot",
   "sqlite.quarantine",
+  "sqlite.ensureProjection",
+  "sqlite.listRecoveries",
+  "sqlite.sqliteFault",
   "mongo.documents.bulk",
   "mongo.watch",
   "vitest.watch",

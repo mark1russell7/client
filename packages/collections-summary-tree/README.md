@@ -16,13 +16,14 @@ A host registers the procedures with `createRegistry(collectionsSummaryTreeModul
 
 ## Procedures
 
-The package has 18 procedures in the namespace `collections.summaryTree`, one for each function of the entry but three.
+The package has 19 procedures in the namespace `collections.summaryTree`, one for each function of the entry but two.
 
 - A tree holds the functions of its spec, so it is not JSON. The procedure `of` keeps the tree in the handle scope of the caller and gives a handle: `{ "handle": "<id>" }`. The kind of the handle is `@mark1russell7/collections#SummaryTreeRecord`.
 - The other procedures take the handle in the property `tree`. A procedure that changes a tree gives a new handle, and the first tree does not change. `handle.list` gives the open trees, and `handle.close` closes one.
 - A call with no handle scope fails with `NOT_ACCEPTABLE`. An MCP session, a WebSocket connection and a scope in the process keep handles.
 - The functions of the spec are sub-programs: one call of a pure procedure, as data. For example, `monoid.combine` can call `rational.add`, so each summary is an exact fraction.
 - `concat`, `insert` and `splice` take a list of leaves or a handle of a tree. Two trees join only when they have the same spec. Each call of `of` makes a new spec, so a tree joins a tree that comes from it, for example its slice.
+- `leaves` gives a list of the leaves. A tree with more than 100,000 leaves is an error.
 - A result that is undefined in the function is `null` in JSON. An example is the result of `at` at an index that is not in the tree.
 
 `collectionsSummaryTreeManifest` gives the names, the schemas and the effects of each procedure. `of` writes the handle scope. The other procedures read it, and the changes also write it.
@@ -56,9 +57,8 @@ await handles.end();
 ## The functions with no procedure
 
 - `splitAt` and `split` give a pair of trees. The generator makes a handle only of a tree at the top of a result. `slice` gives each part as a handle.
-- `leaves` gives a generator of the leaves. `toArray` gives the same leaves as a list.
 
-Each of the three has an entry in `wraps.unwrapped.json`.
+Each of the two has an entry in `wraps.unwrapped.json`.
 
 ## Update the manifest
 

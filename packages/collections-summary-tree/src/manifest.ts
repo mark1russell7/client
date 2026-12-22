@@ -696,6 +696,66 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "leaves",
+      "path": [
+        "collections",
+        "summaryTree",
+        "leaves"
+      ],
+      "description": "This function gives the leaves in their order.",
+      "params": [
+        "tree"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "tree": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#SummaryTreeRecord. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": "@mark1russell7/collections#SummaryTreeRecord"
+              },
+              {
+                "$ref": "#/$defs/SummaryTreeRecord_Leaf_Summary"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tree"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "Leaf",
+        "Summary"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "locate",
       "path": [
         "collections",
@@ -1613,11 +1673,6 @@ export const manifest: ExportsManifest = {
     }
   ],
   "exempt": [
-    {
-      "name": "leaves",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
     {
       "name": "split",
       "reason": "output-not-json",

@@ -1,17 +1,9 @@
 {
   "homes": {
     "@mark1russell7/optional": {
-      "filter": {
-        "kind": "overload",
-        "reason": "It has two signatures."
-      },
-      "tryCatch": {
-        "kind": "overload",
-        "reason": "It has two signatures."
-      },
       "tryCatchAsync": {
-        "kind": "overload",
-        "reason": "It has two signatures."
+        "kind": "callback",
+        "reason": "It needs a function that gives a promise. A sub-program gives its value at once, and the procedure of tryCatch covers it."
       }
     }
   }

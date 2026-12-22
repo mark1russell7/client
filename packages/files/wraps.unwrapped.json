@@ -18,8 +18,8 @@
         "reason": "It needs the rules of compileIgnore, and each rule holds a RegExp."
       },
       "walk": {
-        "kind": "iterator-output",
-        "reason": "It gives one entry at a time."
+        "kind": "object-output",
+        "reason": "Each entry of the walk holds a Stats object with methods. The procedure files.findEntries gives the entries as data."
       }
     }
   }

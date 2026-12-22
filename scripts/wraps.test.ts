@@ -27,7 +27,9 @@ import {
   ENTRIES_FILE,
   entriesOwners,
   foreignKeyProblems,
+  coveringProblems,
   kindProblems,
+  namesProcedure,
   PROGRAMS_FILE,
   readCoverage,
   readHomes,
@@ -118,13 +120,13 @@ describe("the decision of the kind callback", () => {
     assert.match(reason, /dag\.traverse/);
   });
 
-  it("holds only functions that a callback keeps out: the manifest gives function-parameter or input-not-json", () => {
+  it("holds only functions that a callback keeps out: the manifest gives an input, the overlay or an overload as the reason", () => {
     const homes = repositoryHomes();
     assert.ok(entries.length > 0);
     for (const { home, name } of entries) {
       const exemption = homes.find(({ key }) => key === home)?.exempt.find((fn) => fn.name === name);
       assert.ok(exemption !== undefined, `${home} ${name} has no exemption`);
-      assert.match(String(exemption.reason), /^(function-parameter|input-not-json)$/, `${home} ${name}`);
+      assert.match(String(exemption.reason), /^(function-parameter|input-not-json|overlay|overload)$/, `${home} ${name}`);
     }
   });
 
@@ -212,6 +214,31 @@ describe("the files of the records", () => {
       "wraps.kinds.json: the kind blank has no reason",
       'wraps.kinds.json: the kind blank has the item "Bad Item", which is not an item id',
     ]);
+  });
+});
+
+describe("coveringProblems", () => {
+  const kinds = { other: { coveredBy: "manifest" }, hand: { coveredBy: "source" }, callback: {} } as const;
+  const sources = ['.path(["geo", "geohash"])', 'parser("parseLatLon", parseLatLon)'];
+  const proofs = { manifest: (name: string) => name === "text.countOf", source: (name: string) => namesProcedure(sources, name) };
+  const problemsOf = (entry: { kind?: string; procedure?: string }): string[] => coveringProblems("list.json", { "@scope/home": { fn: entry } }, kinds, proofs);
+
+  it("gives no problem when the procedure of each entry exists", () => {
+    assert.deepEqual(problemsOf({ kind: "other", procedure: "text.countOf" }), []);
+    assert.deepEqual(problemsOf({ kind: "hand", procedure: "geo.geohash" }), []);
+    assert.deepEqual(problemsOf({ kind: "hand", procedure: "geo.parseLatLon" }), []);
+    assert.deepEqual(problemsOf({ kind: "callback" }), []);
+    assert.deepEqual(problemsOf({}), []);
+  });
+
+  it("gives a problem for a procedure that does not exist", () => {
+    assert.deepEqual(problemsOf({ kind: "other", procedure: "text.gone" }), ["list.json: the entry @scope/home fn names the procedure text.gone, and no manifest of the wraps has it"]);
+    assert.deepEqual(problemsOf({ kind: "hand", procedure: "geo.gone" }), ["list.json: the entry @scope/home fn names the procedure geo.gone, and the source of the package does not have it"]);
+  });
+
+  it("gives a problem for an entry of a covered kind with no procedure, and for a procedure of another kind", () => {
+    assert.deepEqual(problemsOf({ kind: "hand" }), ["list.json: the entry @scope/home fn has the kind hand and names no procedure. Add the field procedure"]);
+    assert.match(problemsOf({ kind: "callback", procedure: "a.b" })[0]!, /names the procedure a\.b, and no procedure covers a function of its kind/);
   });
 });
 

@@ -24,6 +24,10 @@
  * with no entry, for an entry with no item or no reason, and for a stale entry: an entry of a
  * function that has a procedure now or that the home does not export.
  *
+ * A kind with the field `coveredBy` tells that another procedure covers its functions. Each entry of the kind
+ * then names that procedure in the field `procedure`. The check fails when the procedure does not exist: in no
+ * manifest of the wraps (`manifest`), or not in the hand-written source of the package (`source`).
+ *
  * A wrap with `"pure": true` in its `wrap.json` has more checks (the gate of kind 1):
  *
  * - Each of its procedures has no effect: it reads nothing and writes nothing.
@@ -52,7 +56,7 @@
  * Run: node scripts/wraps.ts generate|check [--package <folder>]
  */
 
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -82,10 +86,12 @@ import {
 import { root, workspacePackages } from "./lib/workspace.ts";
 import {
   COVERAGE_FILE,
+  coveringProblems,
   ENTRIES_FILE,
   entriesOwners,
   foreignKeyProblems,
   kindProblems,
+  namesProcedure,
   PROGRAMS_FILE,
   readCoverage,
   readHomes,
@@ -97,6 +103,7 @@ import {
   writeCoverage,
   writeHomes,
   writePrograms,
+  type CoveredBy,
   type RecordOwner,
 } from "./lib/wrap-records.ts";
 
@@ -415,7 +422,7 @@ function homeDirOf(pkg: WrapPackage): string {
 }
 
 /** The manifest of a wrap now: the fields that the script reads, and the schemas of the outputs. */
-function manifestOf(pkg: WrapPackage): Manifest & Parameters<typeof undescribedOutputFields>[0] {
+function manifestOf(pkg: WrapPackage): Manifest & Parameters<typeof undescribedOutputFields>[0] & { readonly procedures: readonly { readonly path: readonly string[] }[] } {
   return wrapManifest(compilerWrapOf(pkg)) as Manifest & ReturnType<typeof wrapManifest>;
 }
 
@@ -480,6 +487,15 @@ async function runPrograms(wraps: readonly PureWrap[], programs: readonly WrapPr
   return runs;
 }
 
+/** The texts of the hand-written source files of a package: no test and no manifest. */
+function sourcesOf(path: string, manifests: readonly string[]): string[] {
+  const generated = new Set(manifests.map((file) => join(path, file)));
+  return readdirSync(join(path, "src"), { recursive: true, encoding: "utf8" })
+    .map((file) => join(path, "src", file))
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !generated.has(file))
+    .map((file) => readFileSync(file, "utf8"));
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const command = argv[0];
   const at = argv.indexOf("--package");
@@ -491,12 +507,14 @@ async function main(argv: readonly string[]): Promise<number> {
   const packages = wrapPackages(only);
   const owners = ownersOf(packages);
   const ratchets = new Map(owners.map(({ dir, path }) => [dir, readCoverage<Coverage>(path)]));
-  const kinds = readKinds<KindDecision>(root);
+  const kinds = readKinds<KindDecision & { readonly coveredBy?: CoveredBy }>(root);
   const problems: string[] = [];
   const pure: PureWrap[] = [];
   const homes: HomeExempt[] = [];
+  const paths = new Set<string>();
   for (const pkg of packages) {
     const manifest = manifestOf(pkg);
+    for (const { path } of manifest.procedures) paths.add(path.join("."));
     if (pkg.wrap.pure === true) pure.push({ pkg, manifest });
     const file = join(pkg.path, pkg.wrap.manifest);
     const source = manifestSource(manifest);
@@ -596,6 +614,14 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     problems.push(...unwrappedProblems({ kinds: kinds.unwrapped, homes: list }, own, false, { file: recordName(dir, UNWRAPPED_FILE), command: GENERATE_COMMAND }));
     lists.push(list);
+    const sources = sourcesOf(path, packages.filter((pkg) => pkg.dir === dir).map(({ wrap }) => wrap.manifest));
+    problems.push(
+      ...coveringProblems(recordName(dir, UNWRAPPED_FILE), list, kinds.unwrapped, {
+        // The wrap of another package can have the procedure, so the check of one package does not look for it
+        manifest: (procedure) => only !== undefined || paths.has(procedure),
+        source: (procedure) => namesProcedure(sources, procedure),
+      }),
+    );
   }
   if (only === undefined) problems.push(...kindProblems(kinds.unwrapped, usedKindsOf(lists), ITEM_ID));
   for (const problem of problems) console.error(problem);

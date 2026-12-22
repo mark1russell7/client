@@ -2,8 +2,8 @@
   "homes": {
     "@mark1russell7/service": {
       "consoleLogger": {
-        "kind": "callback",
-        "reason": "It needs the methods of a console, which its option gives."
+        "kind": "object-output",
+        "reason": "The result is a logger with the method log."
       },
       "embeddedProcess": {
         "kind": "object-output",
@@ -14,8 +14,8 @@
         "reason": "It needs the function ping."
       },
       "keyedLimiter": {
-        "kind": "overload",
-        "reason": "It has two signatures."
+        "kind": "object-output",
+        "reason": "The result is a limiter with methods. The procedure service.quotaStep decides one request as data."
       },
       "keyedQuota": {
         "kind": "object-input",
@@ -41,13 +41,9 @@
         "kind": "callback",
         "reason": "It needs a source function that gives the next job."
       },
-      "quotaStep": {
-        "kind": "overload",
-        "reason": "It has two signatures."
-      },
       "retrier": {
-        "kind": "object-input",
-        "reason": "It needs a clock with the method now."
+        "kind": "object-output",
+        "reason": "The result is a retrier with the method schedule."
       },
       "retry": {
         "kind": "callback",
@@ -58,16 +54,16 @@
         "reason": "The result is a service builder with methods."
       },
       "takeQuotas": {
-        "kind": "overload",
-        "reason": "It has two signatures."
+        "kind": "object-input",
+        "reason": "It needs quotas with the method take."
       },
       "unrefClock": {
-        "kind": "overload",
-        "reason": "It has two signatures."
+        "kind": "object-output",
+        "reason": "The result is a clock with the method now."
       },
       "watchdog": {
-        "kind": "callback",
-        "reason": "It needs a trace function."
+        "kind": "object-output",
+        "reason": "The result is a watchdog with the method stop."
       },
       "workerLoop": {
         "kind": "callback",

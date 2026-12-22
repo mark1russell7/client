@@ -30,7 +30,7 @@ The other procedures are the functions of the root entry of [`@mark1russell7/cue
 
 `cue.readFeatures` and `cue.presetFeatures` read `features.json` of the installed package. They name no path of the call, so they work under the root of a host. Each other generated procedure has no effects. `cueManifest` of the entry `@procedures/cue/module` gives the names, the schemas and the effects of each generated procedure.
 
-`resolveFeatures` has no procedure. Its callback `onUnknown` gives no value, so a sub-program cannot give it. Use `cue.presetFeatures`.
+`cue.resolveFeatures` takes no `onUnknown`, because that callback gives no value. So it leaves out an unknown feature and tells nothing.
 
 After an update of `@mark1russell7/cue`, start `node scripts/wraps.ts generate --package client-cue` from the root of the repository. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls.
 

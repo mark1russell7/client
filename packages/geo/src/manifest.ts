@@ -5655,7 +5655,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "simplifyRegionsSteps",
       "reason": "output-not-json",
-      "detail": "Generator"
+      "detail": "Generator with the value Region[] at its end"
     }
   ],
   "others": {
