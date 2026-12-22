@@ -245,6 +245,21 @@ const getUserProcedure = defineProcedure({
 registerProcedures([getUserProcedure]);
 ```
 
+A host can load many procedures and call few of them. `lazySchema` builds a schema at its first use, and not at the load of the module:
+
+```typescript
+import { defineProcedure, lazySchema } from "@procedures/client";
+
+const listUsersProcedure = defineProcedure({
+  path: ["users", "list"],
+  input: lazySchema(() => z.object({ team: z.string() })),
+  output: lazySchema(() => z.array(z.string())),
+  handler: ({ team }) => db.users.listByTeam(team),
+});
+```
+
+The first validation or description of the procedure builds the schema one time. `builtSchema(schema)` gives the built schema to a library that reads its identity.
+
 ### Procedures of a package in the same process
 
 `callerOf(...modules)` gives a function that runs the procedures of the modules. It makes the registry of the modules at the first call, and it does not use the global registry. Each call gives one value: the output, or the last item of a stream.

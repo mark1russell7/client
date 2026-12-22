@@ -13,6 +13,7 @@ import {
   handleScopeOf,
   InvocationError,
   isHandleRef,
+  lazySchema,
   type AnyProcedure,
   type Effects,
   type HandleRef,
@@ -121,9 +122,15 @@ interface Bound {
   readonly makers: readonly (Maker | undefined)[];
 }
 
+/** The schema of a value from its JSON Schema and the definitions of the manifest. The first use builds it. */
+function schemaOf(schema: ExportsJsonSchema, defs: ExportsManifest["$defs"]): z.ZodType {
+  return lazySchema(() => z.fromJSONSchema(withDefinitions(schema, defs) as never) as z.ZodType);
+}
+
 function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() => Promise<ExportsFunctions>), defs: ExportsManifest["$defs"]): AnyProcedure {
-  const input = z.fromJSONSchema(withDefinitions(procedure.input, defs) as never);
-  const output = z.fromJSONSchema(withDefinitions(procedure.output, defs) as never);
+  // A host loads each function of a package and calls few of them, so the first use builds a schema
+  const input = schemaOf(procedure.input, defs);
+  const output = schemaOf(procedure.output, defs);
   const programs = reachesProgram(procedure.input, defs);
   // The function, and the function that makes the value of each parameter with a constructed input
   const bind = (functions: ExportsFunctions): Bound => ({
@@ -201,7 +208,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   const operatorInput = operatorInputSchema(procedure.input, handleInputs);
   const operatorEffects = handleInputs.length === 0 ? procedure.effects : withoutHandleReads(procedure.effects);
   if (eager !== undefined && !programs && operatorInput !== undefined && handleOutput === undefined && procedure.async !== true && isPure(operatorEffects)) {
-    const listInput = operatorInput === procedure.input ? input : z.fromJSONSchema(withDefinitions(operatorInput, defs) as never);
+    const listInput = operatorInput === procedure.input ? input : schemaOf(operatorInput, defs);
     registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record)) });
   }
   return defined;

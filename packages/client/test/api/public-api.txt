@@ -474,6 +474,7 @@ asVersionConflictError: dist/procedures/collection/precondition.d.ts#asVersionCo
 assertValidPath: dist/procedures/registry.d.ts#assertValidPath
 bearerOf: dist/server/request-auth.d.ts#bearerOf
 buildResponse: dist/client/call-types.d.ts#buildResponse
+builtSchema: dist/procedures/lazy-schema.d.ts#builtSchema
 callMatches: dist/procedures/policy.d.ts#callMatches
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
@@ -624,6 +625,7 @@ jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
 lastResortError: dist/server/last-resort.d.ts#lastResortError
+lazySchema: dist/procedures/lazy-schema.d.ts#lazySchema
 leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 liveTopic: dist/events/live-state.d.ts#liveTopic
@@ -1223,6 +1225,7 @@ asVersionConflictError: dist/procedures/collection/precondition.d.ts#asVersionCo
 assertValidPath: dist/procedures/registry.d.ts#assertValidPath
 bearerOf: dist/server/request-auth.d.ts#bearerOf
 buildResponse: dist/client/call-types.d.ts#buildResponse
+builtSchema: dist/procedures/lazy-schema.d.ts#builtSchema
 callMatches: dist/procedures/policy.d.ts#callMatches
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
@@ -1367,6 +1370,7 @@ jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
 lastResortError: dist/server/last-resort.d.ts#lastResortError
+lazySchema: dist/procedures/lazy-schema.d.ts#lazySchema
 leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 liveTopic: dist/events/live-state.d.ts#liveTopic
@@ -2011,6 +2015,7 @@ anySchema: dist/procedures/core/schemas.d.ts#anySchema
 applyPatch: dist/procedures/collection/query.d.ts#applyPatch
 asVersionConflictError: dist/procedures/collection/precondition.d.ts#asVersionConflictError
 assertValidPath: dist/procedures/registry.d.ts#assertValidPath
+builtSchema: dist/procedures/lazy-schema.d.ts#builtSchema
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
@@ -2110,6 +2115,7 @@ jobModelOf: dist/procedures/job.d.ts#jobModelOf
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
+lazySchema: dist/procedures/lazy-schema.d.ts#lazySchema
 leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
@@ -5856,6 +5862,12 @@ export declare function jobModelOf(procedure: {
 ### dist/procedures/job.d.ts#leasedCommand
 export declare function leasedCommand(lease: readonly [string, ...string[]] | undefined, command: string, args: readonly string[]): JobCommand;
 
+### dist/procedures/lazy-schema.d.ts#builtSchema
+export declare function builtSchema<S>(schema: S): S;
+
+### dist/procedures/lazy-schema.d.ts#lazySchema
+export declare function lazySchema<S extends object>(build: () => S): S;
+
 ### dist/procedures/manifest.d.ts#CliDescription
 export interface CliDescription {
     readonly args?: readonly string[] | undefined;
@@ -6542,13 +6554,13 @@ export declare function describeIssues(issues: ReadonlyArray<StandardSchemaV1.Is
 export declare function isStandardSchema(value: unknown): value is StandardSchemaV1;
 
 ### dist/procedures/schema.d.ts#jsonSchemaOf
-export declare function jsonSchemaOf(schema: ProcedureSchema | undefined, options?: {
+export declare function jsonSchemaOf(given: ProcedureSchema | undefined, options?: {
     io?: "input" | "output";
     target?: JsonSchemaTarget;
 }): JsonSchema | undefined;
 
 ### dist/procedures/schema.d.ts#validateSchema
-export declare function validateSchema<T>(schema: ProcedureSchema<T>, value: unknown): SchemaResult<T> | Promise<SchemaResult<T>>;
+export declare function validateSchema<T>(given: ProcedureSchema<T>, value: unknown): SchemaResult<T> | Promise<SchemaResult<T>>;
 
 ### dist/procedures/schema.d.ts#validateSchemaAsync
 export declare function validateSchemaAsync<T>(schema: ProcedureSchema<T>, value: unknown): Promise<SchemaResult<T>>;
