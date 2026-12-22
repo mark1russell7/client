@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/sink?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/sink)
 
-The HTTP queries of the OTLP sink `@mark1russell7/otel-sink` as procedures. The sink keeps spans, logs and metric points on one computer. It listens on `http://127.0.0.1:4328`. The query procedures read it, and they change nothing. Three note procedures write the notes of persons on the time charts.
+The HTTP queries of the OTLP sink `@mark1russell7/otel-sink` as procedures. The sink keeps spans, logs and metric points on one computer. It listens on `http://127.0.0.1:4328`. The query procedures read it, and they change nothing. Three note procedures write the notes of persons on the time charts. One procedure retires a service from the checks of the shape of the traces.
 
 ## Install
 
@@ -40,6 +40,11 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.chartEvents` | `GET /api/chart-events` | The events of the time charts of a window, the newest first: the event records of the logs and the notes of persons, with the count of each kind. |
 | `sink.alerts` | `GET /api/alerts` | The alert rules of the sink with the state of each instance, the silences, the contact points and the policy tree. |
 | `sink.serviceGraph` | `GET /api/service-graph` | The services of a window, and the calls between two services. Each edge has its calls, rate, errors, p50 and p95. |
+| `sink.coverage` | `GET /api/coverage` | The count and the share of the records with each attribute key, for each service and signal of a window. |
+| `sink.coverageFloors` | `GET /api/coverage/floors` | The floors of the coverage, the budgets of the series and the newest check, with its breaks and overruns. |
+| `sink.cardinality` | `GET /api/cardinality` | The count of the series and the points of each metric of a window, the most series first. |
+| `sink.exemplars` | `GET /api/exemplars` | The exemplars of the series that a PromQL query reads. Each exemplar has its time, its value, its trace and its span. |
+| `sink.retiredServices` | `GET /api/trace-shape/retired` | The services that a person retired from the checks of the shape of the traces. |
 
 The window has four optional fields:
 
@@ -85,7 +90,7 @@ The procedure `sink.flame` also takes `type` and `unit`: the type and the unit o
 
 `sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.
 
-The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.alerts`, `sink.links` and `sink.traceShapeRatchet` take no window.
+The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.alerts`, `sink.links`, `sink.traceShapeRatchet`, `sink.coverageFloors` and `sink.retiredServices` take no window.
 
 The sink checks the shape of the traces each day, and keeps the readings of each check. `sink.traceShapeRatchet` gives `runs` (the count of the checks), `lastMs` (the time of the newest check, or null), `verdicts` and `losses`. Each verdict has a service, a measure, its unit, its direction of gain (`better`) and the `ratchet` of its readings. The ratchet has the newest `value`, the `level`, the `band`, the `limit` and the `state`: `gain`, `hold`, `loss` or `too-few`.
 
@@ -95,7 +100,7 @@ A newer sink also gives `silentRuns`, `longestGap` and `quiet`. A quiet verdict 
 
 ## The alerts and the service graph
 
-The procedures `sink.alerts` and `sink.serviceGraph` read two routes that come after otel-sink 0.4.20. An older sink answers them with a `404`, and the procedure gives `SINK_TOO_OLD`.
+The procedures `sink.alerts` and `sink.serviceGraph` read two routes that come with otel-sink 0.5.0. An older sink answers them with a `404`, and the procedure gives `SINK_TOO_OLD`.
 
 - `sink.alerts` takes no window. Each rule has its query, its condition, the time of its last evaluation and its instances. Each instance has its `state`, its `value`, its labels, its silences (`silencedBy`) and its contact points. A sink with no alert rules gives empty lists and the policy `null`.
 - `sink.serviceGraph` takes a window of at most 24 hours. The procedure refuses a longer window with `since` and `until` before the request. `limit` is the most edges, the most calls first. `truncated` is true when the window has more edges.
@@ -104,7 +109,7 @@ These two procedures read only. They are not MCP tools of `@procedures/bundle-mc
 
 ## The events of the charts and the notes
 
-A chart shows each event as a mark at its time, or as a region from its time to its end. An event is an event record of the logs (a deploy, a restart, a CI run or an alert) or a note of a person. The sink has these routes from otel-sink `0.4.21`.
+A chart shows each event as a mark at its time, or as a region from its time to its end. An event is an event record of the logs (a deploy, a restart, a CI run or an alert) or a note of a person. The sink has these routes from otel-sink `0.5.0`.
 
 `sink.chartEvents` takes the window and these optional fields:
 
@@ -145,6 +150,23 @@ A refusal of a note write gives a `SinkNoteError` with one of these codes:
 
 `sink.chartEvents` and the note procedures are not MCP tools of `@procedures/bundle-mcp`.
 
+## The coverage, the series and the exemplars
+
+- `sink.coverage` takes the window and `keys`: the attribute keys of the measure, at most 20. The key `trace_id` is the trace id of a record. The default is the common context keys and `trace_id`. `coverage` has one row for each service and signal. A row has the count of its `records`, and the `count` and the `share` of each key.
+- `sink.coverageFloors` gives the gate of the sink. A floor is the least share of the records that must carry a key. `last` is the newest check, or null before the first check. A gate fails when `last.breaks` or `last.overruns` is not empty.
+- `sink.cardinality` takes the window. `metrics` has the count of the `series` and the `points` of each metric of each service.
+- `sink.exemplars` takes the input of `sink.promql`. An exemplar of a histogram is on the bucket series of its value. The `spanId` can be null.
+
+The floors and the series need an otel-sink after 0.5.0. The exemplars need 0.5.0, and the coverage needs 0.4.11.
+
+## The retire of a service
+
+A service that a person stops on purpose gives no more traces, so the checks of the shape report a loss. `sink.retireService` tells the sink that the stop is good. It takes the `service` and a `reason` of at most 1000 characters. It sends `POST /api/trace-shape/retired` through `writeFetch`, and gives the record with the time of the sink. A later span brings the service back.
+
+Its effects are `writes: ["network"]`, `idempotent: false` and `destructive: false`. A second call adds a second record. `sink.retiredServices` gives the records. A `404` gives `SINK_TOO_OLD`: these routes come with otel-sink 0.5.0.
+
+The procedures of these two sections are not MCP tools of `@procedures/bundle-mcp`.
+
 ## Common fields
 
 Each procedure also takes `baseUrl` (the default is `http://127.0.0.1:4328`) and `timeoutMs` (the default is 10000).
@@ -168,7 +190,7 @@ mark sink events 'alerts.uptime.*' --distinct alerts.window
 
 The HTTP call has two pure parts, and the fetch is a parameter:
 
-- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. Before any call, it refuses a bad trace id, window, name, key, severity, text, duration, status, signal, query, step, time or base URL. The error is a `SinkInputError`.
+- `sinkRequest(query, baseUrl)` gives the URL and the headers of a query. Before any call, it refuses a bad trace id, window, name, key, severity, text, duration, status, signal, query, step, time, coverage key or base URL. The error is a `SinkInputError`.
 - `readSinkAnswer(route, status, text)` gives the typed body of an answer. A `400` with problems gives a `SinkQueryError`. Another status, a body that is not JSON, or a body of an unknown shape gives a `SinkAnswerError`.
 
 ```ts

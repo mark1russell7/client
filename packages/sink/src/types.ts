@@ -1458,3 +1458,260 @@ export const SinkAlertsOutputSchema: z.ZodType<SinkAlertsOutput> = z.object({
     .describe("The contact points: the named targets of notices, with no secret"),
   policy: alertPolicy.nullable().describe("The root of the tree of notification policies, or null when the sink has no policy"),
 });
+
+/** The most keys of one read of the coverage, as in the sink */
+export const MAX_COVERAGE_KEYS = 20;
+
+/** The most characters of one key of a read of the coverage, as in the sink */
+export const MAX_COVERAGE_KEY_LENGTH = 200;
+
+/** A key of a read of the coverage: no double quote, backslash or control character as in the sink, and no comma */
+export const COVERAGE_KEY: RegExp = /^[^"\\,\u0000-\u001f]+$/;
+
+/** The most characters of the name of a service that `sink.retireService` takes, as in the sink */
+export const MAX_RETIRE_SERVICE = 255;
+
+/** The most characters of the reason of `sink.retireService`, as in the sink */
+export const MAX_RETIRE_REASON = 1000;
+
+/** The input of `sink.coverage`: a window and the keys of the measure */
+export interface SinkCoverageInput extends SinkWindowInput {
+  /**
+   * The attribute keys of the measure, and `trace_id` for the trace id of a record, at most `MAX_COVERAGE_KEYS`. The
+   * default of the sink is the common context keys and `trace_id`.
+   */
+  readonly keys?: readonly string[] | undefined;
+}
+
+/** The input of `sink.coverageFloors` */
+export type SinkCoverageFloorsInput = SinkPlainInput;
+
+/** The input of `sink.cardinality`: a window. The limit is the most metrics. */
+export type SinkCardinalityInput = SinkWindowInput;
+
+/** The input of `sink.exemplars`: the input of `sink.promql` */
+export type SinkExemplarsInput = SinkPromqlInput;
+
+/** The input of `sink.retiredServices` */
+export type SinkRetiredServicesInput = SinkPlainInput;
+
+/** The input of `sink.retireService`: the service that stops, and the reason for a person who reads the list */
+export interface SinkRetireServiceInput extends SinkPlainInput {
+  readonly service: string;
+  readonly reason: string;
+}
+
+/** The coverage of one key in the records of one service and one signal */
+export interface KeyCoverageView {
+  /** The count of the records that carry the key */
+  readonly count: number;
+  /** The count divided by the count of the records, from 0 to 1 */
+  readonly share: number;
+}
+
+/** A signal of the coverage */
+export type CoverageSignal = "spans" | "logs" | "metrics";
+
+/** The coverage of the keys in the records of one service and one signal */
+export interface CoverageRowView {
+  readonly service: string;
+  readonly signal: CoverageSignal;
+  /** The count of the records of the service and the signal in the window */
+  readonly records: number;
+  /** The coverage of each key. A row of the metrics has no entry for `trace_id`. */
+  readonly keys: { readonly [key: string]: KeyCoverageView };
+}
+
+/** The output of `sink.coverage` */
+export interface SinkCoverageOutput {
+  readonly coverage: readonly CoverageRowView[];
+}
+
+/** One floor of the coverage: the least share of the records of a service and a signal that must carry the key */
+export interface CoverageFloorView {
+  readonly service: string;
+  readonly signal: CoverageSignal;
+  readonly key: string;
+  /** The least share, or the most share when `better` is `lower`, from 0 to 1 */
+  readonly share: number;
+  /** The good direction of the share. The default is `higher`. */
+  readonly better?: "higher" | "lower" | undefined;
+}
+
+/** The most series of a metric in the window of a check */
+export interface SeriesBudgetView {
+  /** The name of the metric. With no name, the budget holds for each metric with no budget of its own. */
+  readonly metric?: string | undefined;
+  /** The name of the service. With no name, the budget holds for each service with no budget of its own. */
+  readonly service?: string | undefined;
+  readonly series: number;
+}
+
+/** The reading of one floor in the window of a check */
+export interface CoverageFloorReadingView {
+  readonly floor: CoverageFloorView;
+  readonly records: number;
+  /** The share of the records with the key, or null when the window has no record of the service and the signal */
+  readonly share: number | null;
+  /** False when the share is worse than the floor, or when the window has no record */
+  readonly holds: boolean;
+}
+
+/** The count of the series and the points of one metric of one service */
+export interface MetricSeriesView {
+  readonly service: string;
+  readonly metric: string;
+  /** The count of the different sets of attributes. A histogram has one series, not one for each bucket. */
+  readonly series: number;
+  readonly points: number;
+}
+
+/** A metric with more series than its budget */
+export interface SeriesOverrunView extends MetricSeriesView {
+  readonly budget: SeriesBudgetView;
+}
+
+/** One check of the coverage */
+export interface CoverageCheckView {
+  /** The end of the window: the time of the check, in milliseconds since the epoch */
+  readonly atMs: number;
+  /** The start of the window, in milliseconds since the epoch */
+  readonly sinceMs: number;
+  /** The reading of each floor, in the order of the floors */
+  readonly readings: readonly CoverageFloorReadingView[];
+  /** The readings that do not hold. A gate fails when this list is not empty. */
+  readonly breaks: readonly CoverageFloorReadingView[];
+  /** The metrics with more series than their budget. A gate also fails when this list is not empty. */
+  readonly overruns: readonly SeriesOverrunView[];
+}
+
+/** The output of `sink.coverageFloors`: the gate of the coverage, and its newest check */
+export interface SinkCoverageFloorsOutput {
+  readonly floors: readonly CoverageFloorView[];
+  readonly budgets?: readonly SeriesBudgetView[] | undefined;
+  /** The length of the window of a check, in milliseconds */
+  readonly windowMs?: number | undefined;
+  /** The newest check, or null before the first check */
+  readonly last: CoverageCheckView | null;
+}
+
+/** The output of `sink.cardinality`: the metrics, the most series first */
+export interface SinkCardinalityOutput {
+  readonly metrics: readonly MetricSeriesView[];
+}
+
+/** A sample measurement of a metric point, with the span that was active at the measurement */
+export interface ExemplarView {
+  readonly timeMs: number;
+  /** The measured value, or null when the sender gave none */
+  readonly value: number | null;
+  readonly traceId: string;
+  readonly spanId: string | null;
+  /** The attributes of the measurement that are not on the point */
+  readonly attributes: { readonly [key: string]: unknown };
+}
+
+/** One series with exemplars */
+export interface ExemplarSeriesView {
+  readonly labels: { readonly [name: string]: string };
+  readonly exemplars: readonly ExemplarView[];
+}
+
+/** The output of `sink.exemplars`: the series with exemplars, in the order of the text of their labels */
+export interface SinkExemplarsOutput {
+  readonly kind: "exemplars";
+  readonly series: readonly ExemplarSeriesView[];
+  /** True when the window has more series or more exemplars than the answer */
+  readonly truncated: boolean;
+}
+
+/** One retire record: a service that a person stopped on purpose */
+export interface RetiredServiceView {
+  readonly service: string;
+  /** The time of the retire, in milliseconds since the epoch */
+  readonly atMs: number;
+  readonly reason: string;
+}
+
+/** The output of `sink.retiredServices` */
+export interface SinkRetiredServicesOutput {
+  readonly retired: readonly RetiredServiceView[];
+}
+
+/** The output of `sink.retireService`: the new record */
+export type SinkRetireServiceOutput = RetiredServiceView;
+
+export const SinkCoverageInputSchema: z.ZodType<SinkCoverageInput, Given<SinkCoverageInput>> = z.object({
+  ...windowShape,
+  limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`The most services of each signal, from 1 to ${MAX_LIMIT} (default: 50)`),
+  keys: z
+    .array(z.string().max(MAX_COVERAGE_KEY_LENGTH).regex(COVERAGE_KEY, "The key must have no comma, double quote, backslash or control character"))
+    .min(1)
+    .max(MAX_COVERAGE_KEYS)
+    .optional()
+    .describe(`The attribute keys of the measure, at most ${MAX_COVERAGE_KEYS}, and trace_id for the trace id of a record (default: the common context keys and trace_id)`),
+});
+export const SinkCoverageFloorsInputSchema: z.ZodType<SinkCoverageFloorsInput, Given<SinkCoverageFloorsInput>> = plainInput;
+export const SinkCardinalityInputSchema: z.ZodType<SinkCardinalityInput, Given<SinkCardinalityInput>> = z.object({
+  ...windowShape,
+  limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`The most metrics of the answer, the most series first, from 1 to ${MAX_LIMIT} (default: 50)`),
+});
+export const SinkExemplarsInputSchema: z.ZodType<SinkExemplarsInput, Given<SinkExemplarsInput>> = SinkPromqlInputSchema;
+export const SinkRetiredServicesInputSchema: z.ZodType<SinkRetiredServicesInput, Given<SinkRetiredServicesInput>> = plainInput;
+
+const notOnlySpaces = (text: string): boolean => text.trim() !== "";
+export const SinkRetireServiceInputSchema: z.ZodType<SinkRetireServiceInput, Given<SinkRetireServiceInput>> = z.object({
+  baseUrl,
+  service: z.string().min(1).max(MAX_RETIRE_SERVICE).refine(notOnlySpaces, "The service must not be only spaces").describe("The name of the service that stops, as in the traces"),
+  reason: z.string().min(1).max(MAX_RETIRE_REASON).refine(notOnlySpaces, "The reason must not be only spaces").describe(`Why the service stops, from 1 to ${MAX_RETIRE_REASON} characters`),
+  timeoutMs,
+});
+
+const coverageSignal = z.enum(["spans", "logs", "metrics"]);
+export const CoverageRowViewSchema: z.ZodType<CoverageRowView> = z.object({
+  service: z.string(),
+  signal: coverageSignal,
+  records: z.number(),
+  keys: z.record(z.string(), z.object({ count: z.number(), share: z.number() })),
+});
+export const SinkCoverageOutputSchema: z.ZodType<SinkCoverageOutput> = z.object({
+  coverage: z.array(CoverageRowViewSchema).describe("One row for each service and signal: the count of the records, and the count and the share of the records with each key"),
+});
+
+const metricSeries = { service: z.string(), metric: z.string(), series: z.number(), points: z.number() };
+export const MetricSeriesViewSchema: z.ZodType<MetricSeriesView> = z.object(metricSeries);
+export const SinkCardinalityOutputSchema: z.ZodType<SinkCardinalityOutput> = z.object({
+  metrics: z.array(MetricSeriesViewSchema).describe("The metrics of each service, the most series first, each with the count of its series and its points"),
+});
+
+const seriesBudget: z.ZodType<SeriesBudgetView> = z.object({ metric: z.string().optional(), service: z.string().optional(), series: z.number() });
+const coverageFloor: z.ZodType<CoverageFloorView> = z.object({
+  service: z.string(),
+  signal: coverageSignal,
+  key: z.string(),
+  share: z.number(),
+  better: z.enum(["higher", "lower"]).optional(),
+});
+const floorReadings = z.array(z.object({ floor: coverageFloor, records: z.number(), share: z.number().nullable(), holds: z.boolean() }));
+export const SinkCoverageFloorsOutputSchema: z.ZodType<SinkCoverageFloorsOutput> = z.object({
+  floors: z.array(coverageFloor).describe("The floors: the least share of the records of a service and a signal that must carry a key"),
+  budgets: z.array(seriesBudget).optional().describe("The most series of the metrics"),
+  windowMs: z.number().optional().describe("The length of the window of a check, in milliseconds"),
+  last: z
+    .object({ atMs: z.number(), sinceMs: z.number(), readings: floorReadings, breaks: floorReadings, overruns: z.array(z.object({ ...metricSeries, budget: seriesBudget })) })
+    .nullable()
+    .describe("The newest check with its readings, its breaks and its overruns, or null before the first check"),
+});
+
+const exemplar: z.ZodType<ExemplarView> = z.object({ timeMs: z.number(), value: z.number().nullable(), traceId: z.string(), spanId: z.string().nullable(), attributes });
+export const SinkExemplarsOutputSchema: z.ZodType<SinkExemplarsOutput> = z.object({
+  kind: z.literal("exemplars"),
+  series: z.array(z.object({ labels, exemplars: z.array(exemplar) })).describe("The series with exemplars, each exemplar with its time, its value, its trace and its span"),
+  truncated: z.boolean().describe("True when the window has more series or more exemplars than the answer"),
+});
+
+export const RetiredServiceViewSchema: z.ZodType<RetiredServiceView> = z.object({ service: z.string(), atMs: z.number(), reason: z.string() });
+export const SinkRetiredServicesOutputSchema: z.ZodType<SinkRetiredServicesOutput> = z.object({
+  retired: z.array(RetiredServiceViewSchema).describe("The retire records, each with its service, its time and its reason"),
+});
+export const SinkRetireServiceOutputSchema: z.ZodType<SinkRetireServiceOutput> = RetiredServiceViewSchema;

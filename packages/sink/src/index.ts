@@ -6,3 +6,4 @@ export * from "./call.js";
 export * from "./record.js";
 export * from "./procedures/sink/index.js";
 export * from "./notes.js";
+export * from "./retire.js";
