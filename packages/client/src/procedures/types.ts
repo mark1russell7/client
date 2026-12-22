@@ -117,8 +117,31 @@ export interface ProcedureMetadata {
    */
   fsRoot?: FsRootRules | undefined;
 
+  /**
+   * The resource model of a procedure that starts a heavy command, for example an install. A host with
+   * `jobLeaseInterceptor` runs the commands of the procedure under a lease of the memory of the computer. Without that
+   * interceptor, the model changes nothing.
+   */
+  job?: JobModel | undefined;
+
   /** Custom metadata fields */
   [key: string]: unknown;
+}
+
+/** The kind of a job, for example `test`. Jobs of one kind use the memory in a similar way. */
+export type JobKind = "install" | "test" | "typecheck" | "build" | "lint" | "browser" | "other";
+
+/** The resource model of a procedure (`metadata.job`). It is data, so a registry can list it. */
+export interface JobModel {
+  /** The kind of the job. */
+  readonly kind: JobKind;
+  /**
+   * The names of the inputs that change the memory or the run time of the job, for example `["frozen"]`. Do not name an
+   * input that can hold a secret: the broker of the leases keeps the values.
+   */
+  readonly inputs?: readonly string[] | undefined;
+  /** The name of the input that selects packages of a workspace, for example `filter`. */
+  readonly filter?: string | undefined;
 }
 
 /**

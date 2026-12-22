@@ -44,6 +44,14 @@ export const procedureMetadataFields: z.ZodType<Record<string, unknown>> = z.loo
     })
     .optional()
     .describe("The rules of the procedure under a root of the files"),
+  job: z
+    .looseObject({
+      kind: z.enum(["install", "test", "typecheck", "build", "lint", "browser", "other"]),
+      inputs: nameList.optional(),
+      filter: z.string().optional(),
+    })
+    .optional()
+    .describe("The resource model of a procedure that starts a heavy command"),
 });
 
 /** The type that each typed field needs, in words, by the name of the field. */
@@ -57,6 +65,7 @@ const FIELD_TYPES: Readonly<Record<string, string>> = {
   effects: "an object: reads and writes are lists of strings, idempotent and destructive are booleans",
   stream: "an object: unbounded is a boolean",
   fsRoot: "an object: cwd and refuse are strings, paths, names, required and values are lists of strings, program is a boolean",
+  job: "an object: kind is a kind of a job, inputs is a list of strings, filter is a string",
 };
 
 /** One typed field of metadata with a wrong type. */

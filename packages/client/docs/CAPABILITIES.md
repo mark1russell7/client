@@ -77,6 +77,40 @@ Under a root, the handler of a procedure with rules gets the root in `ctx.fsRoot
 
 A procedure without `metadata.fsRoot` gets a decision from its effects. The host refuses it when its effects are not known, name `fs`, or write `process`. The rules and the table of the procedures are in [CAPABILITIES-2026-10.md](../../documentation/CAPABILITIES-2026-10.md#the-root-of-the-files-roadmap-r33).
 
+## Declare the job of a procedure
+
+An install, a test run or an image build needs much memory. A procedure that starts such a command declares its resource model in `metadata.job`:
+
+```ts
+.meta({
+  effects: { reads: ["fs", "network"], writes: ["fs", "process"] },
+  job: { kind: "install", inputs: ["packages", "dev", "frozen"], filter: "filter" },
+})
+```
+
+| Field | Meaning |
+|---|---|
+| `kind` | The kind of the job: `install`, `test`, `typecheck`, `build`, `lint`, `browser` or `other` |
+| `inputs` | The inputs that change the memory or the run time. Do not name an input that can hold a secret. |
+| `filter` | The input that selects packages of a workspace |
+
+The model is data, and it changes nothing alone. A host puts the leases on with an interceptor:
+
+```ts
+import { headroomLease, jobLeaseInterceptor } from "@procedures/client";
+
+const server = new ProcedureServer({ interceptors: [jobLeaseInterceptor({ lease: headroomLease() })] });
+```
+
+- `jobCallOf(procedure, input)` gives the typed call: the procedure, the kind, the filter and the named inputs. The broker of the leases keeps the past peaks of each call, so nobody reads a command line.
+- `headroomLease()` starts the command with [headroom](https://github.com/mark1russell7/headroom). It predicts the memory, waits for room, runs the command and records the peak. Another broker needs only a function from the call to the first words of a command.
+- The lease goes to the commands of `defineCliTool()` and to `vitest.run`. A nested call gets the lease of its own model, or none.
+- A request cannot set a lease: the key of the metadata starts with `__`, and each transport removes it.
+- The time limit of a call includes the wait for the lease.
+- The active span gets the attributes `procedure.job.kind` and `procedure.job.leased`. The span and the duration of a command under a lease have `procedure.cli.leased`.
+
+These procedures have a model: `pnpm.install`, `pnpm.add`, `pnpm.remove`, `pnpm.update`, `vitest.run`, `vitest.coverage` and `docker.build`.
+
 ## Give a host a capability
 
 The host makes the capability from its authentication: a token, a session cookie, the user of a local CLI. The input, the metadata and an unauthenticated header do not give it.

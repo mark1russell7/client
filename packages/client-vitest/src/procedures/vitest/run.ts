@@ -9,6 +9,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { jobLeaseOf, leasedCommand } from "@procedures/client";
 import { cliArg } from "@procedures/shell/cli";
 import { runCommand } from "@procedures/shell/command";
 import type { VitestCoverageInput, VitestRunInput, VitestRunOutput } from "../../types.js";
@@ -89,8 +90,10 @@ export async function vitestRun(
 
   const started = Date.now();
   // No shell: test patterns cannot inject commands. The signal kills vitest and its workers.
-  const run = await runCommand(process.execPath, {
-    args,
+  // The lease of the job, when the host has one, runs the command.
+  const { command, args: words } = leasedCommand(jobLeaseOf(ctx.metadata), process.execPath, args);
+  const run = await runCommand(command, {
+    args: words,
     cwd,
     signal: ctx.signal,
     maxOutputBytes: OUTPUT_LIMIT,

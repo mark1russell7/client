@@ -350,6 +350,7 @@ export declare const CLI_TOOL_ATTRIBUTES: {
     readonly exitCode: "process.exit.code";
     readonly errorType: "error.type";
     readonly operation: "procedure.cli.operation";
+    readonly leased: "procedure.cli.leased";
 };
 
 ### dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
@@ -399,7 +400,7 @@ export interface CliTool {
 }
 
 ### dist/cli/tool.d.ts#CliToolContext
-export type CliToolContext = Pick<ProcedureContext, "client">;
+export type CliToolContext = Pick<ProcedureContext, "client"> & Partial<Pick<ProcedureContext, "metadata">>;
 
 ### dist/cli/tool.d.ts#CliToolError
 export declare class CliToolError extends Error {

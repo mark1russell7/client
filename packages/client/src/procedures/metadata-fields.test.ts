@@ -18,6 +18,7 @@ describe("metadataFieldProblems and metadataFieldRefusal", () => {
     [{ description: "Add one", tags: ["math"], title: "Add", deprecated: false, deprecationMessage: "Use add2" }],
     [{ effects: { reads: [], writes: ["fs"], idempotent: true, destructive: false } }],
     [{ stream: { unbounded: true }, untrusted: ["body"], fsRoot: { cwd: "cwd", paths: ["path"], refuse: "no root" } }],
+    [{ job: { kind: "install", inputs: ["frozen"], filter: "filter" } }],
     [{ description: undefined, tags: undefined }],
     [{ note: 7, custom: { any: ["value"] } }],
   ])("accepts the metadata %j", (metadata) => {
@@ -35,6 +36,7 @@ describe("metadataFieldProblems and metadataFieldRefusal", () => {
     [{ stream: true }, "metadata.stream", "metadata.stream", "an object: unbounded is a boolean"],
     [{ untrusted: "body" }, "metadata.untrusted", "metadata.untrusted", "a list of strings"],
     [{ fsRoot: { paths: "path" } }, "metadata.fsRoot.paths", "metadata.fsRoot", "an object: cwd and refuse are strings, paths, names, required and values are lists of strings, program is a boolean"],
+    [{ job: { kind: "film" } }, "metadata.job.kind", "metadata.job", "an object: kind is a kind of a job, inputs is a list of strings, filter is a string"],
     ["text", "metadata", "metadata", "an object"],
   ])("refuses the metadata %j at %s", (metadata, field, typedField, needs) => {
     expect(metadataFieldProblems(metadata)).toEqual([{ field, typedField, needs, message: expect.any(String) }]);

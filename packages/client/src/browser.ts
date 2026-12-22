@@ -475,6 +475,10 @@ export {
   checkEffects,
 } from "./procedures/capability.js";
 export { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects, INFERRED_EFFECTS_METADATA_KEY, inferredEffectsOf, effectsValue } from "./procedures/effects.js";
+// The resource model of a procedure and the leases of its commands
+export { JOB_ATTRIBUTES, JOB_KINDS, JOB_LEASE_METADATA_KEY, checkJobLease, headroomLease, jobCallOf, jobLeaseInterceptor, jobLeaseOf, jobModelOf, leasedCommand } from "./procedures/job.js";
+export type { HeadroomLeaseOptions, JobCall, JobCallValue, JobCommand, JobLeaseOptions } from "./procedures/job.js";
+export type { JobKind, JobModel } from "./procedures/types.js";
 // The clock of the timers, and the state machines as data (roadmap R35)
 export { realClock } from "./clock.js";
 export type { Cancel, Clock } from "./clock.js";
