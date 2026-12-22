@@ -76,6 +76,7 @@
     "@procedures/collections-testing": "workspace:*",
     "@procedures/files": "workspace:*",
     "@procedures/fs": "workspace:*",
+    "@procedures/highways": "workspace:*",
     "@procedures/ireko": "workspace:*",
     "@procedures/layout-contract": "workspace:*",
     "@procedures/lib": "workspace:*",

@@ -124,6 +124,7 @@
     "@procedures/client": "workspace:*",
     "@procedures/coeval": "workspace:*",
     "@procedures/files": "workspace:*",
+    "@procedures/highways": "workspace:*",
     "@procedures/ireko": "workspace:*",
     "@procedures/layout-contract": "workspace:*",
     "@procedures/market": "workspace:*",
