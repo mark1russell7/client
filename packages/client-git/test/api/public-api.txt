@@ -38,6 +38,7 @@ gitPush: dist/procedures/git/push.d.ts#gitPush
 gitRebase: dist/procedures/git/rebase.d.ts#gitRebase
 gitRebaseAbort: dist/procedures/git/rebase/abort.d.ts#gitRebaseAbort
 gitRebaseContinue: dist/procedures/git/rebase/continue.d.ts#gitRebaseContinue
+gitRefUpdate: dist/procedures/git/ref/update.d.ts#gitRefUpdate
 gitRemote: dist/procedures/git/remote.d.ts#gitRemote
 gitRemoteSet: dist/procedures/git/remote.d.ts#gitRemoteSet
 gitReset: dist/procedures/git/reset.d.ts#gitReset
@@ -55,6 +56,8 @@ gitStatus: dist/procedures/git/status.d.ts#gitStatus
 gitTagAdd: dist/procedures/git/tag/add.d.ts#gitTagAdd
 gitTagDelete: dist/procedures/git/tag/delete.d.ts#gitTagDelete
 gitTagList: dist/procedures/git/tag/list.d.ts#gitTagList
+gitTreeCommit: dist/procedures/git/tree/commit.d.ts#gitTreeCommit
+gitTreeWrite: dist/procedures/git/tree/write.d.ts#gitTreeWrite
 gitTry: dist/procedures/git/run.d.ts#gitTry
 gitWorktreeAdd: dist/procedures/git/worktree/add.d.ts#gitWorktreeAdd
 gitWorktreeList: dist/procedures/git/worktree/list.d.ts#gitWorktreeList
@@ -215,6 +218,9 @@ export declare function gitRebaseAbort(input: GitRebaseAbortInput, ctx?: GitCont
 ### dist/procedures/git/rebase/continue.d.ts#gitRebaseContinue
 export declare function gitRebaseContinue(input: GitRebaseContinueInput, ctx?: GitContext): Promise<GitRebaseContinueOutput>;
 
+### dist/procedures/git/ref/update.d.ts#gitRefUpdate
+export declare function gitRefUpdate(input: GitRefUpdateInput, ctx?: GitContext): Promise<GitRefUpdateOutput>;
+
 ### dist/procedures/git/remote.d.ts#gitRemote
 export declare function gitRemote(input: GitRemoteInput, ctx?: GitContext): Promise<GitRemoteOutput>;
 
@@ -303,6 +309,12 @@ export declare function gitTagDelete(input: GitTagDeleteInput, ctx?: GitContext)
 
 ### dist/procedures/git/tag/list.d.ts#gitTagList
 export declare function gitTagList(input: GitTagListInput, ctx?: GitContext): Promise<GitTagListOutput>;
+
+### dist/procedures/git/tree/commit.d.ts#gitTreeCommit
+export declare function gitTreeCommit(input: GitTreeCommitInput, ctx?: GitContext): Promise<GitTreeCommitOutput>;
+
+### dist/procedures/git/tree/write.d.ts#gitTreeWrite
+export declare function gitTreeWrite(input: GitTreeWriteInput, ctx?: GitContext): Promise<GitTreeWriteOutput>;
 
 ### dist/procedures/git/worktree/add.d.ts#gitWorktreeAdd
 export declare function gitWorktreeAdd(input: GitWorktreeAddInput, ctx?: GitContext): Promise<GitWorktreeAddOutput>;
