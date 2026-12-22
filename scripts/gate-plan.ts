@@ -9,7 +9,9 @@
 //      bundle is not an input: a type or an export that the gate does not use. A file that only exports from
 //      other files is an input when one of them is, because it chooses the code.
 //   3. A bench names more files in its text, for example the child that it starts. They are entries too.
-//   4. A change of the lock file is an input when it changes a package that the bundle imports.
+//   4. A deleted program of the folder of the gate is an input, because a text can still name it. With a deleted
+//      file that an import still names, the build fails.
+//   5. A change of the lock file is an input when it changes a package that the bundle imports.
 //
 // The gate starts when the pull request changes an input. Start it on the merge commit of a pull
 // request: node scripts/gate-plan.ts. It compares HEAD with its first parent. Each gate that starts
@@ -195,10 +197,20 @@ export function reasonOf(gate: Gate, inputs: GateInputs, changed: readonly strin
   return name === undefined ? undefined : `${name} in ${LOCKFILE}`;
 }
 
+/** The deleted programs of the folder of a gate, without its source: an import of a deleted source file fails the build. */
+function deletedPrograms(gate: Gate, changed: readonly string[], cwd: string): string[] {
+  return changed.filter((path) => path.startsWith(`${gate.folder}/`) && !path.startsWith(`${gate.folder}/src/`) && /\.(?:tsx?|sh)$/.test(path) && !isFile(join(cwd, path)));
+}
+
 /** This function gives the reason of each gate for the change from a base to a head. */
 export async function planOf(changed: readonly string[], locked: ReadonlySet<string>, gates: readonly Gate[] = GATES, cwd: string = root): Promise<Map<string, string | undefined>> {
   const workspace = workspacePackages();
-  return new Map(await Promise.all(gates.map(async (gate) => [gate.id, reasonOf(gate, await inputsOf(gate, cwd, workspace), changed, locked)] as const)));
+  const plan = gates.map(async (gate) => {
+    const { files, packages } = await inputsOf(gate, cwd, workspace);
+    const inputs = { files: new Set([...files, ...deletedPrograms(gate, changed, cwd)]), packages };
+    return [gate.id, reasonOf(gate, inputs, changed, locked)] as const;
+  });
+  return new Map(await Promise.all(plan));
 }
 
 if (import.meta.main) {

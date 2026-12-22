@@ -52,6 +52,11 @@ describe("the gates that a change starts", () => {
     assert.deepEqual(await started(["pnpm-lock.yaml"], new Set(["left-pad"])), []);
   });
 
+  it("starts a gate when a program of its folder is gone, because a text can still name it", async () => {
+    assert.deepEqual(await started(["packages/workflow/bench/gone-arm.ts"]), ["workflow-speed"]);
+    assert.deepEqual(await started(["packages/workflow/bench/gone.md", "packages/workflow/src/gone.ts"]), []);
+  });
+
   it("fails for a gate whose workflow names no program", async () => {
     await assert.rejects(inputsOf({ id: "security", folder: "packages/client" }), /names no program/);
   });
