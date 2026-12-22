@@ -1,9 +1,9 @@
 /**
  * One child of `freshRun` for the tenant load bench: `--arm <arm> --case <case> --job <n> --counts <file>`.
  *
- * The child starts the writers of the case in their own processes, gives them one start time and joins their
+ * The child starts the writers of the case in their own processes and gives them one start time. It joins their
  * completions into the measure of one open-loop run. It reads the counters of the server over the load and the
- * grace, adds one line to the file of the counts, and prints the p99 as the time of `freshRun`.
+ * grace, and adds one line to the file of the counts. It prints the p99 as the time of `freshRun`.
  *
  * With `MONGO_CONTAINER`, the child puts that container on its processors for the case. A case with `-apart` needs it.
  * MongoDB keeps the sizes of its thread pools from its start, because the change comes after that start.
@@ -20,7 +20,7 @@ import { parseArgs } from "node:util";
 import { latencyQuantile, measureLoad, scheduleHeld, type Completion } from "@mark1russell7/rigor-chaos";
 import { median, quantile } from "@mark1russell7/rigor-statistics";
 import { MongoClient } from "mongodb";
-import { ALL_CORES, BURST_AT_MS, BURST_TENANT, DRIVER_LIMIT_MS, GRACE_MS, MONGO_CORES, TENANT_ARMS, WINDOW_MS, WRITER_CORES, firstLoadOf, parseTenantCase, tenantOf, writesInFlightOf, type CoreShare, type DiskRead, type JournalRead, type TenantArm, type TenantCount } from "./tenant-cases.js";
+import { ALL_CORES, BURST_AT_MS, BURST_TENANT, DRIVER_LIMIT_MS, GRACE_MS, MONGO_CORES, TENANT_ARMS, WINDOW_MS, WRITER_CORES, firstLoadOf, parseTenantCase, tenantOf, writesInFlightOf, type CoreShare, type DiskRead, type JournalRead, type SecondRead, type TenantArm, type TenantCount } from "./tenant-cases.js";
 import { planOf } from "./tenant-plan.js";
 import { sampleOf, serverRead, totalsOf, type ServerRead, type ServerSample } from "./tenant-server.js";
 import { spreadOf } from "./tenant-spread.js";
@@ -44,6 +44,11 @@ interface WriterResult {
   readonly errors: Readonly<Record<string, number>>;
   readonly writerBusy: number;
   readonly warmMs: number;
+  readonly secondBefore: SecondRead;
+  readonly burstSecond: SecondRead;
+  readonly secondAfter: SecondRead;
+  readonly worstLateMs: number;
+  readonly worstLateAtMs: number;
 }
 
 const container = process.env["MONGO_CONTAINER"];
@@ -76,13 +81,14 @@ const writers = Array.from({ length: kase.processes }, (_, me) => {
 });
 
 const admin = await MongoClient.connect(url);
-const serverCounts = async (): Promise<{ started: number; aborted: number; committed: number; open: number }> => {
+const serverCounts = async (): Promise<{ started: number; aborted: number; committed: number; open: number; conflicts: number }> => {
   const status = await admin.db("admin").command({ serverStatus: 1 });
   return {
     started: Number(status["transactions"]?.["totalStarted"] ?? 0),
     aborted: Number(status["transactions"]?.["totalAborted"] ?? 0),
     committed: Number(status["transactions"]?.["totalCommitted"] ?? 0),
     open: Number(status["transactions"]?.["currentOpen"] ?? 0),
+    conflicts: Number(status["metrics"]?.["operation"]?.["writeConflicts"] ?? 0),
   };
 };
 
@@ -208,7 +214,26 @@ const inLoad = (async (): Promise<{ cores: CoreShare[] | null; disk: DiskRead | 
   return { cores, disk, journal, server: serverRead(totalsFrom, totalsTo, samples) };
 })();
 
+// One sample each second of the largest list of numbers in progress in a counter document. A form with no queue has a cost for each number in this list.
+let pendingPeak = 0;
+let counterBytesPeak = 0;
+const sampler = setInterval(() => {
+  // The arm `partition` has a counter document for each partition and no such list, so this read of all of them adds only load to its gate.
+  if (arm === "partition") return;
+  admin
+    .db(database)
+    .collection("__storage_counters")
+    .aggregate<{ pending: number; bytes: number }>([{ $project: { pending: { $size: { $ifNull: ["$pending", []] } }, bytes: { $bsonSize: "$$ROOT" } } }, { $group: { _id: null, pending: { $max: "$pending" }, bytes: { $max: "$bytes" } } }])
+    .next()
+    .then((sample) => {
+      pendingPeak = Math.max(pendingPeak, sample?.pending ?? 0);
+      counterBytesPeak = Math.max(counterBytesPeak, sample?.bytes ?? 0);
+    })
+    .catch(() => undefined);
+}, 1000);
+
 const results = await Promise.all(writers.map((writer) => writer.result));
+clearInterval(sampler);
 const { cores, disk, journal, server } = await inLoad;
 const after = await serverCounts();
 
@@ -235,6 +260,15 @@ const othersValues = plan.times.flatMap((planned, index) => {
   return [done === null ? Math.max(0, end - planned) : done - planned];
 });
 const othersP99 = quantile(othersValues, 0.99, "nearest-rank");
+// The same writes from their send, so the wait before the send and the wait after it read apart.
+const sentByIndex = new Map(completions.map((entry) => [entry.index, entry.sent]));
+const othersFromSent = plan.times.flatMap((planned, index) => {
+  if (firstLoadOf(kase, index, planned)) return [];
+  if (kase.burst && tenantOf(kase, index, planned) === BURST_TENANT) return [];
+  const done = doneByIndex.get(index) ?? null;
+  const sent = sentByIndex.get(index);
+  return done === null || sent === undefined ? [] : [done - sent];
+});
 
 // The spread over the keys and the processes (roadmap CLI-96): a first load and the tenant of the burst are not keys of the plan.
 const spread = spreadOf(
@@ -277,6 +311,7 @@ const line: TenantCount = {
   p95Ms: latencyQuantile(measure, 0.95),
   p99Ms,
   othersP99Ms: othersP99,
+  othersFromSentP99Ms: othersFromSent.length === 0 ? 0 : quantile(othersFromSent, 0.99, "nearest-rank"),
   drift,
   driverHeld: driver.held,
   driverWorstMs: driver.worst,
@@ -286,11 +321,28 @@ const line: TenantCount = {
   transactionsCommitted: after.committed - before.committed,
   transactionsOpen: after.open,
   ...(WRITES_IN_FLIGHT === undefined ? {} : { writesInFlight: Number.isFinite(WRITES_IN_FLIGHT) ? WRITES_IN_FLIGHT : ("Infinity" as const) }),
+  serverWriteConflicts: after.conflicts - before.conflicts,
+  pendingPeak,
+  counterBytesPeak,
   cores,
   disk,
   journal,
   writerBusy: results.map((result) => Number(result.writerBusy.toFixed(3))),
   warmMs: results.map((result) => Math.round(result.warmMs)),
+  beforeBusy: results.map((result) => Number(result.secondBefore.busy.toFixed(3))),
+  beforeLoopP99Ms: results.map((result) => Number(result.secondBefore.loopP99Ms.toFixed(1))),
+  burstBusy: results.map((result) => Number(result.burstSecond.busy.toFixed(3))),
+  burstLoopP99Ms: results.map((result) => Number(result.burstSecond.loopP99Ms.toFixed(1))),
+  burstLoopMaxMs: results.map((result) => Number(result.burstSecond.loopMaxMs.toFixed(1))),
+  connectionsMade: results.map((result) => result.burstSecond.connectionsMade),
+  checkoutWaitingPeak: results.map((result) => result.burstSecond.checkoutWaitingPeak),
+  burstSends: results.map((result) => result.burstSecond.sends),
+  burstCommands: results.map((result) => result.burstSecond.commands),
+  burstCommandP50Ms: results.map((result) => Number(result.burstSecond.commandP50Ms.toFixed(1))),
+  burstCommandP99Ms: results.map((result) => Number(result.burstSecond.commandP99Ms.toFixed(1))),
+  afterLoopP99Ms: results.map((result) => Number(result.secondAfter.loopP99Ms.toFixed(1))),
+  worstLateMs: results.map((result) => Number(result.worstLateMs.toFixed(1))),
+  worstLateAtMs: results.map((result) => Math.round(result.worstLateAtMs)),
   errors: Object.fromEntries(
     results.flatMap((result) => Object.entries(result.errors)).reduce((all, [kind, count]) => all.set(kind, (all.get(kind) ?? 0) + count), new Map<string, number>())
   ),
