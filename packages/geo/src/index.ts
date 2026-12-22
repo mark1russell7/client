@@ -17,5 +17,17 @@ export * from "./address.js";
 export * from "./zcta.js";
 export * from "./population.js";
 // The hazard feeds: the operation documents, the records of their outputs and their error
-export { HazardFeedError, NWS_ALERTS_OPERATION, NWS_ATTRIBUTION, USGS_ATTRIBUTION, USGS_EARTHQUAKES_OPERATION, type Earthquake, type WeatherAlert } from "./hazards.js";
+export {
+  HazardFeedError,
+  IPAWS_ARCHIVE_OPERATION,
+  IPAWS_ATTRIBUTION,
+  NWS_ALERTS_OPERATION,
+  NWS_ATTRIBUTION,
+  USGS_ATTRIBUTION,
+  USGS_EARTHQUAKES_OPERATION,
+  type ArchivedAlert,
+  type ArchivedAlertInfo,
+  type Earthquake,
+  type WeatherAlert,
+} from "./hazards.js";
 export * from "./types.js";
