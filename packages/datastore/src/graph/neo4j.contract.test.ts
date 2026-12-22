@@ -37,9 +37,19 @@ describe.runIf(live)("the graph adapter on a real server", () => {
       fc.asyncProperty(pathRows, async (rows) => {
         paths += await comparePaths(await create(), rows);
       }),
-      { seed: seedOf("datastore: a path of five steps on a server gives the rows of SQLite"), numRuns: 20 },
+      {
+        seed: seedOf("datastore: a path of five steps on a server gives the rows of SQLite"),
+        numRuns: 20,
+        // 20 random cases can hold only a few paths, so the first case has 60 paths by itself.
+        examples: [[{
+          tasks: Array.from({ length: 6 }, () => ({ owner: "p0", helper: "p1" })),
+          pairs: [["p1", "g0"], ["p2", "g0"], ["p1", "g1"], ["p2", "g1"]],
+          notes: ["p1", "p1", "p2", "p2", "p2"],
+        }]],
+      },
     );
-    expect(paths).toBeGreaterThan(20);
+    // A test with no path proves nothing.
+    expect(paths).toBeGreaterThanOrEqual(60);
   });
 
   it("keeps the data of a link on its edge, also after a drop and an undo", async () => {
