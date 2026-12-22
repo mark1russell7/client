@@ -13,4 +13,5 @@ export { ghIssueCreate } from "./issue/create.js";
 export { ghIssueComment } from "./issue/comment.js";
 export { ghWorkflowRun } from "./workflow/run.js";
 export { ghRunDownload } from "./run/download.js";
+export { ghRunLog } from "./run/log.js";
 export { ghApi } from "./api.js";

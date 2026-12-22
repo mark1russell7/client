@@ -42,6 +42,11 @@
       "import": "./dist/states.js",
       "default": "./dist/states.js"
     },
+    "./job-log": {
+      "types": "./dist/job-log.d.ts",
+      "import": "./dist/job-log.js",
+      "default": "./dist/job-log.js"
+    },
     "./conditional-get": {
       "types": "./dist/conditional-get.d.ts",
       "import": "./dist/conditional-get.js",

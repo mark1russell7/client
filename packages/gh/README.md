@@ -22,6 +22,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.view` | One workflow run with its jobs | reads |
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
 | `gh.run.download` | Download the artifacts of a run: names, patterns, folder | writes `fs` |
+| `gh.run.log` | The steps and the output lines of one job, without the echo of each script: job, contains, limit | reads |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
@@ -228,6 +229,27 @@ for (const batch of inBatches(pulls)) {
   for (const [key, state] of pullStatesOf(answer, keys)) states.set(key, state);
 }
 ```
+
+### The log of a job
+
+The entry `@procedures/gh/job-log` reads the log of a job of GitHub Actions. It has pure functions only, and it imports no other module.
+
+GitHub prints the script of each run step in the log, in a group that starts with `##[group]Run `. Those lines are the source of the step, not its output. A search in the full log finds the text of each `echo` command, also when the command did not run.
+
+- `jobLogLines(log)` gives each line with its time stamp and its text. The text has no time stamp and no color code.
+- `outputLines(lines)` gives the lines with no echo of a script. A group with no end keeps its lines.
+- `firstOutput(lines, pattern)` gives the first output line that matches a pattern.
+- `jobLogGroups(lines)` gives each group: its title, its first line and its last line.
+- `jobLogSteps(lines)` gives the span of each step: its title, its lines and its seconds.
+- `stampOf(line)` and `logLineText(line)` read one line.
+
+```typescript
+import { firstOutput, jobLogLines } from "@procedures/gh/job-log";
+
+const pushed = firstOutput(jobLogLines(log), /^Pushed (\S+)/)?.match[1];
+```
+
+The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. `gh.run.view` gives the ids of the jobs.
 
 ## Use
 

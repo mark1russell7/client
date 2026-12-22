@@ -13,3 +13,5 @@ export * from "./behind-merge.js";
 export * from "./time-zone.js";
 // The states of many pull requests, files and commits: pure GraphQL query builders and readers, with no process
 export * from "./states.js";
+// The log of a job of GitHub Actions: its time stamps, groups, echoes and step spans, as pure readers
+export * from "./job-log.js";
