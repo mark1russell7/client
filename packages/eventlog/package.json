@@ -93,7 +93,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/optional": "^1.8.0",
     "@mark1russell7/rigor-generators": "^0.2.9",
     "@mark1russell7/sqlite": "^0.10.1",
     "@mark1russell7/strategy-space": "^0.1.2",

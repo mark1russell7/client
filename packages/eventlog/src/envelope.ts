@@ -10,11 +10,22 @@
  */
 
 import { err, ok } from "@mark1russell7/optional";
-import { decodeFields, decodeOneOf, decoderOf, isPlainObject, readTime, type DecodeError, type Decoder } from "@mark1russell7/optional/read";
-import { TEXT_PATTERN, decodeAbsentOr, decodeCount, decodeExactText, decodePattern, present, problem } from "./read.js";
+import {
+  decodeAbsentOr,
+  decodeError,
+  decodeFields,
+  decodeOneOf,
+  decodePattern,
+  decoderOf,
+  jsonDecoder,
+  readTime,
+  type DecodeError,
+  type Decoder,
+  type JsonValue,
+} from "@mark1russell7/optional/read";
+import { TEXT_PATTERN, decodeCount, decodeExactText, present } from "./read.js";
 
-/** A value of JSON: `null`, a boolean, a finite number, a text, a list or a record of such values. */
-export type JsonValue = null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+export type { JsonValue } from "@mark1russell7/optional/read";
 
 /** The version of CloudEvents of each event. */
 export const SPEC_VERSION: "1.0" = "1.0";
@@ -124,34 +135,10 @@ function utf8Bytes(text: string): number {
   return new Utf8Encoder().encode(text).length;
 }
 
-/**
- * This function finds the first node of a value that is not a JSON value. `path` is the path of `value`, and `depth` is
- * the count of the lists and the records around it. The function changes `path` only during its own call.
- */
-function jsonProblem(value: unknown, path: (string | number)[], depth: number): DecodeError | undefined {
-  if (value === null || typeof value === "boolean") return undefined;
-  if (typeof value === "string") return value.isWellFormed() ? undefined : problem([...path], "a text with no lone surrogate", value);
-  if (typeof value === "number") return Number.isFinite(value) ? undefined : problem([...path], "a finite number", value);
-  if (!Array.isArray(value) && !isPlainObject(value)) return problem([...path], "a JSON value", value);
-  if (depth >= MAX_DATA_DEPTH) return problem([...path], `${MAX_DATA_DEPTH} levels or less of lists and records`, value);
-  // A list gives each index, also the index of a hole. A record gives its own keys. The cast reads the two in the same way.
-  const fields = value as Readonly<Record<string | number, unknown>>;
-  const keys: readonly (string | number)[] = Array.isArray(value) ? Array.from(value.keys()) : Object.keys(fields);
-  for (const key of keys) {
-    path.push(key);
-    const bad = typeof key === "string" && !key.isWellFormed() ? problem([...path], "a key with no lone surrogate", key) : jsonProblem(fields[key], path, depth + 1);
-    path.pop();
-    if (bad !== undefined) return bad;
-  }
-  return undefined;
-}
+const decodeJsonData: Decoder<JsonValue> = jsonDecoder({ maxDepth: MAX_DATA_DEPTH });
 
 /** This decoder gives the data of an event: a JSON value that is not `null`. */
-const decodeData: Decoder<JsonValue> = (value) => {
-  if (value === null) return err(problem([], "a JSON value that is not null", value));
-  const bad = jsonProblem(value, [], 0);
-  return bad === undefined ? ok(value as JsonValue) : err(bad);
-};
+const decodeData: Decoder<JsonValue> = (value) => (value === null ? err(decodeError([], "a JSON value that is not null", value)) : decodeJsonData(value));
 
 /** This decoder gives a time of RFC 3339 in UTC with milliseconds. It refuses a day that its month does not have. */
 const decodeUtcTime: Decoder<string> = decoderOf((value) => {
@@ -199,16 +186,16 @@ const decodeEnvelopeFields = decodeFields(ENVELOPE_SHAPE, { unknown: "refuse" })
 
 /** This function finds the first broken rule between the fields of an event. Each field alone is good. */
 function ruleProblem(event: EventEnvelope, appendTime: number | undefined): DecodeError | undefined {
-  if (event.partitionkey !== event.workspace) return problem(["partitionkey"], "the text of workspace", event.partitionkey);
-  if (event.data !== undefined && event.dataref !== undefined) return problem(["dataref"], "no dataref in an event with data", event.dataref);
-  if (event.tracestate !== undefined && event.traceparent === undefined) return problem(["tracestate"], "no tracestate in an event with no traceparent", event.tracestate);
-  if (event.authid !== undefined && event.authtype === undefined) return problem(["authid"], "no authid in an event with no authtype", event.authid);
-  if (event.data !== undefined && utf8Bytes(JSON.stringify(event.data)) > MAX_DATA_BYTES) return problem(["data"], `data of ${MAX_DATA_BYTES} bytes or less`, event.data);
+  if (event.partitionkey !== event.workspace) return decodeError(["partitionkey"], "the text of workspace", event.partitionkey);
+  if (event.data !== undefined && event.dataref !== undefined) return decodeError(["dataref"], "no dataref in an event with data", event.dataref);
+  if (event.tracestate !== undefined && event.traceparent === undefined) return decodeError(["tracestate"], "no tracestate in an event with no traceparent", event.tracestate);
+  if (event.authid !== undefined && event.authtype === undefined) return decodeError(["authid"], "no authid in an event with no authtype", event.authid);
+  if (event.data !== undefined && utf8Bytes(JSON.stringify(event.data)) > MAX_DATA_BYTES) return decodeError(["data"], `data of ${MAX_DATA_BYTES} bytes or less`, event.data);
   const time = Date.parse(event.time);
   // The log sets `recordedtime` to the time of the append. Thus a stored event keeps the rule of the append.
-  if (event.recordedtime !== undefined && time - Date.parse(event.recordedtime) > MAX_TIME_AHEAD_MS) return problem(["time"], "a time of 5 minutes or less after recordedtime", event.time);
+  if (event.recordedtime !== undefined && time - Date.parse(event.recordedtime) > MAX_TIME_AHEAD_MS) return decodeError(["time"], "a time of 5 minutes or less after recordedtime", event.time);
   // The compare is false for a value that is not a number. Thus a bad append time refuses the event.
-  if (appendTime !== undefined && !(time - appendTime <= MAX_TIME_AHEAD_MS)) return problem(["time"], "a time of 5 minutes or less after the append time", event.time);
+  if (appendTime !== undefined && !(time - appendTime <= MAX_TIME_AHEAD_MS)) return decodeError(["time"], "a time of 5 minutes or less after the append time", event.time);
   return undefined;
 }
 
