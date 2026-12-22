@@ -5,7 +5,8 @@ name: Page speed
 # A dispatch with slow: 20 is the flip test: it makes the page of 50 blocks slower, and the gate must fail.
 
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   schedule:
     - cron: "4 4 * * *"
   workflow_dispatch:
@@ -19,30 +20,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: page-speed-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/pages/**
-            packages/client/src/procedures/**
-            .github/workflows/page-speed.yml
-
   bench:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: page speed (job ${{ matrix.job }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -97,16 +79,3 @@ jobs:
       - name: The growth gate and the budget
         working-directory: packages/pages
         run: node --import tsx bench/page-gate.ts --jobs bench-out
-
-  page-speed-ok:
-    name: Page speed OK
-    if: ${{ !cancelled() }}
-    needs: [changes, bench, gate]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          gate: speed
