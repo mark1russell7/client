@@ -12,8 +12,8 @@
  * - `sitemap.xml` and `llms.txt`.
  *
  * `SITE_URL` sets the absolute URL of the site. `SITE_PRERENDER=0` builds without Chromium (no page HTML and no
- * images). `SITE_PRERENDER=1` makes Chromium necessary. Without the variable, the build prerenders when Chromium
- * starts, and warns when it does not.
+ * images). `SITE_PRERENDER=1` makes Chromium necessary, and the site config of CI sets it. Without the variable, a build on a
+ * computer prerenders when Chromium starts, and warns when it does not. A build in CI does not prerender (`prerenderDefault`).
  */
 
 import { readFile } from "node:fs/promises";
@@ -38,6 +38,7 @@ import { LOADING_SELECTOR } from "../lib/readiness";
 import { LIBRARY_NAME, REPOSITORY_URL, SITE_NAME, SITE_TAGLINE, SITE_URL, registerDocDescriptions, staticPages } from "../lib/seo";
 import { llmsTxt } from "./llms";
 import { ogCard, ogImageAlt, ogImageHtml } from "./og-image";
+import { prerenderDefault } from "./prerender-default";
 
 /** The fields of `packages/client/package.json` that the site reads. */
 export interface LibraryPackage {
@@ -113,7 +114,7 @@ export const STATIC_SITE: StaticSiteOptions = {
   name: "client-site:static-site",
   pages: sitePages,
   launch: launchChromium,
-  prerenderFallback: "auto",
+  prerenderFallback: prerenderDefault(process.env),
   prerender: {
     loadingSelector: LOADING_SELECTOR,
     // A page with another title than its route stops the build.
