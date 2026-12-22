@@ -53,7 +53,7 @@
       "parts": {
         "catalog": ["src/catalog/**/*.ts", "src/move/**/*.ts"],
         "contract": ["src/contract/**/*.ts", "src/*.ts"],
-        "adapters": ["src/file-cell/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/sqlite/**/*.ts", "src/testing/**/*.ts"]
+        "adapters": ["src/eventlog/**/*.ts", "src/file-cell/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/sqlite/**/*.ts", "src/testing/**/*.ts"]
       }
     },
     "apps": {
