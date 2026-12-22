@@ -9,11 +9,18 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkFreshness, cronLines, DATA_STAMP_SCHEMA, parseDataStamps } from "@mark1russell7/site-pages";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fillMeasured, formatMs, joinStamps, MEASURED_LIMITS, readMeasured, stampOfPage } from "../../scripts/measured.ts";
-import { MEASURED_SCHEMA, type MeasuredRecord } from "../../scripts/measured-record.ts";
+import { keysOfMarkdown } from "../../scripts/measured-blocks.ts";
+import { keysOfPackages, missingKeys } from "../../scripts/measured-check.ts";
+import { fillMeasured, formatMs, formatNumber, joinStamps, MEASURED_LIMITS, readMeasured, stampOfPage } from "../../scripts/measured.ts";
+import { COMPILE_CACHE_KEYS, MEASURED_SCHEMA, type MeasuredRecord } from "../../scripts/measured-record.ts";
 
 const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 const WORKFLOW = ".github/workflows/nightly.yml";
+// The list of the MongoDB numbers is a file of another package with no imports. A static import leaves the root folder of this package.
+const { SITE_NUMBERS, siteNumberName } = (await import(new URL("../../../client-mongo/bench/site-numbers.ts", import.meta.url).href)) as {
+  readonly SITE_NUMBERS: readonly unknown[];
+  readonly siteNumberName: (number: unknown) => string;
+};
 
 function record(id: string, numbers: Record<string, number>, workflow = WORKFLOW): MeasuredRecord {
   return {
@@ -49,6 +56,13 @@ describe("formatMs", () => {
   });
 });
 
+describe("formatNumber", () => {
+  it("gives a time with its unit, and a rate as a whole number with no unit", () => {
+    expect(formatNumber({ value: 20.06, unit: "ms", stat: "p99", samples: 2, source: "a.json" })).toBe("20.1 ms");
+    expect(formatNumber({ value: 1412.4, unit: "per-second", stat: "rate", samples: 2, source: "a.json" })).toBe("1,412");
+  });
+});
+
 describe("fillMeasured", () => {
   it("gives the text for GitHub and npm when the build has no records", () => {
     const filled = fillMeasured(README, undefined, "packages/a");
@@ -71,8 +85,17 @@ describe("fillMeasured", () => {
     expect(filled.runs).toHaveLength(1);
   });
 
-  it("throws on a key that no record has", () => {
-    expect(() => fillMeasured(README, [record("7", { "nightly.read": 1 })], "packages/a")).toThrow(/no record has the number nightly.write/);
+  it("gives the text for GitHub and npm and names the keys when no record has a key of the block", () => {
+    const filled = fillMeasured(README, [record("7", { "nightly.read": 1 })], "packages/a");
+    expect(filled.markdown).toBe("# A package\n\nThe site shows the times.\n\nThe end.\n");
+    expect(filled.runs).toEqual([]);
+    expect(filled.missing).toEqual(["nightly.write"]);
+    expect(fillMeasured(README, undefined, "packages/a").missing).toEqual([]);
+  });
+
+  it("throws when the records have only a part of the keys of a block", () => {
+    const two = README.replace("| Write | {nightly.write} |", "| Write | {nightly.write} |\n| Read | {nightly.read} |");
+    expect(() => fillMeasured(two, [record("7", { "nightly.read": 1 })], "packages/a")).toThrow(/no record has the number nightly.write/);
   });
 
   it("throws when the numbers of one block come from two runs", () => {
@@ -133,8 +156,10 @@ describe("stampOfPage and joinStamps", () => {
     expect(() => joinStamps(faulty, [])).toThrow(/the data stamps have faults/);
   });
 
-  it("throws on a page with a fixed stamp and measured numbers", () => {
-    expect(() => joinStamps(fixed, [stampOfPage("docs/packages/b/index.html", [run])])).toThrow(/a fixed stamp and measured numbers/);
+  it("gives a page with measured numbers its measured stamp in place of its fixed stamp", () => {
+    const joined = joinStamps(fixed, [stampOfPage("docs/packages/b/index.html", [run])]);
+    expect(joined.pages.map((stamp) => stamp.runs.map((item) => item.id))).toEqual([["7"]]);
+    expect(joined.pages[0]!.limit?.days).toBe(3);
   });
 
   it("gives a stamp that the freshness gate passes when the run is new, and fails when it is older than the limit", () => {
@@ -146,6 +171,57 @@ describe("stampOfPage and joinStamps", () => {
     expect(fresh.notRun).toEqual([]);
     const stale = checkFreshness(stamps, { now: "2026-11-12T00:00:00Z", times, schedules });
     expect(stale.faults.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the measured pages of the repository", () => {
+  const nightly = readFileSync(join(REPO, WORKFLOW), "utf8");
+  // The keys that the job bench of the nightly workflow writes: the files of the sqlite bench, the arms of the
+  // compile cache, and the numbers of the MongoDB load
+  const written = new Set([
+    ...[...readFileSync(join(REPO, "packages/client-sqlite/bench/storage.bench.ts"), "utf8").matchAll(/\bresult\("([a-z0-9-]+)"\)/g)].map((match) => `nightly.${match[1]}`),
+    ...Object.values(COMPILE_CACHE_KEYS).map((name) => `mark.${name}`),
+    ...SITE_NUMBERS.map((number) => `mongo.${siteNumberName(number)}`),
+  ]);
+
+  it("are the pages of sqlite, mark and mongo, and each key is a number of the nightly run", () => {
+    const pages = keysOfPackages(join(REPO, "packages"));
+    expect([...pages.keys()]).toEqual(["client-mongo", "client-sqlite", "mark"]);
+    for (const [name, keys] of pages) for (const key of keys) expect(written, `${name}: ${key}`).toContain(key);
+  });
+
+  it("have their benchmarks and their versions in the record step of the nightly run", () => {
+    for (const part of ["--bench nightly=packages/client-sqlite/bench/results", "--bench mongo=packages/client-mongo/bench/results", '--compile-cache mark="$RUNNER_TEMP/compile-cache.json"', "--engine @procedures/sqlite=packages/client-sqlite", "--engine @procedures/mongo=packages/client-mongo", "--engine @procedures/mark=packages/mark"]) {
+      expect(nightly).toContain(part);
+    }
+  });
+
+  it("fill from one record with each key, and name its run and the version of the package", () => {
+    const full: MeasuredRecord = { ...record("7", Object.fromEntries([...written].map((key) => [key, 5]))), engines: { "@procedures/sqlite": "1.0.0", "@procedures/mongo": "2.0.0", "@procedures/mark": "3.0.0" } };
+    for (const name of keysOfPackages(join(REPO, "packages")).keys()) {
+      const filled = fillMeasured(readFileSync(join(REPO, "packages", name, "README.md"), "utf8"), [full], name);
+      expect(filled.runs.map((run) => run.id), name).toEqual(["7"]);
+      expect(filled.missing, name).toEqual([]);
+    }
+  });
+});
+
+describe("missingKeys", () => {
+  it("names the README and the key that no record has, and gives nothing when the records have each key", () => {
+    const root = mkdtempSync(join(tmpdir(), "measured-check-"));
+    try {
+      mkdirSync(join(root, "packages", "a"), { recursive: true });
+      mkdirSync(join(root, "packages", "b"));
+      mkdirSync(join(root, "records"));
+      writeFileSync(join(root, "packages", "a", "README.md"), README);
+      writeFileSync(join(root, "records", "one.json"), JSON.stringify(record("7", { "nightly.read": 1 })));
+      expect(keysOfMarkdown(README)).toEqual(["nightly.write"]);
+      expect(missingKeys(join(root, "records"), join(root, "packages"))).toEqual(["packages/a/README.md: no record has the number nightly.write"]);
+      writeFileSync(join(root, "records", "one.json"), JSON.stringify(record("7", { "nightly.write": 1 })));
+      expect(missingKeys(join(root, "records"), join(root, "packages"))).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

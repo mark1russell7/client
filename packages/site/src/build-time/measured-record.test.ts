@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main, MEASURED_SCHEMA, mergeRecords, numberOfBenchResult, numbersOfFolder, runOfEnvironment, type MeasuredRecord } from "../../scripts/measured-record.ts";
+import { main, MEASURED_SCHEMA, mergeRecords, numberOfBenchResult, numbersOfCompileCache, numbersOfFolder, runOfEnvironment, type MeasuredRecord } from "../../scripts/measured-record.ts";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const WORKFLOW = ".github/workflows/nightly.yml";
@@ -37,6 +37,22 @@ describe("measured-record", () => {
     assert.throws(() => numberOfBenchResult(result(Number.NaN), "a.json"), /no latency.p50/);
     assert.throws(() => numberOfBenchResult(result(1, 0), "a.json"), /no latency.samplesCount/);
     assert.throws(() => numberOfBenchResult({}, "a.json"), /no latency.p50/);
+  });
+
+  it("gives the value of a result with the field measured, and refuses a unit that is not of its statistic", () => {
+    assert.deepEqual(numberOfBenchResult({ measured: { value: 412, unit: "per-second", stat: "rate", samples: 2 } }, "a.json"), { value: 412, unit: "per-second", stat: "rate", samples: 2, source: "a.json" });
+    assert.throws(() => numberOfBenchResult({ measured: { value: 412, unit: "ms", stat: "rate", samples: 2 } }, "a.json"), /the statistic rate has no unit ms/);
+    assert.throws(() => numberOfBenchResult({ measured: { value: 1, unit: "ms", stat: "mean", samples: 2 } }, "a.json"), /the statistic mean has no unit/);
+    assert.throws(() => numberOfBenchResult({ measured: { value: null, unit: "ms", stat: "p99", samples: 2 } }, "a.json"), /no measured.value/);
+    assert.throws(() => numberOfBenchResult({ measured: { value: 1, unit: "ms", stat: "p99", samples: 0 } }, "a.json"), /no measured.samples/);
+  });
+
+  it("gives the times of one mark call from a record of the compile cache, and refuses a record with no such time", () => {
+    const cache = { format: "compile-cache/1", repeats: 10, wall: { rows: [{ medianMs: { main: 1000, "main~aa": 1001, cold: 1170, warm: 750 } }] } };
+    const numbers = numbersOfCompileCache("mark", cache, "c.json");
+    assert.deepEqual(Object.entries(numbers).map(([key, { value, samples }]) => [key, value, samples]), [["mark.no-cache", 1000, 10], ["mark.first", 1170, 10], ["mark.warm", 750, 10]]);
+    assert.throws(() => numbersOfCompileCache("mark", { ...cache, format: "other/1" }, "c.json"), /not compile-cache\/1/);
+    assert.throws(() => numbersOfCompileCache("mark", { format: "compile-cache/1", repeats: 10 }, "c.json"), /with --mark/);
   });
 
   it("gives a key for each JSON file of a folder, and refuses a folder with no result", () => {
@@ -81,6 +97,13 @@ describe("measured-record", () => {
     writeFileSync(other, JSON.stringify({ ...record, numbers: { "mark.call": record.numbers["sqlite.write-1000"] } }));
     const merged = main(["--out", join(root, "m.json"), "--merge", out, other], ENV, NOW);
     assert.deepEqual(Object.keys(merged.numbers), ["sqlite.read-10000", "sqlite.write-1000", "mark.call"]);
+  });
+
+  it("joins a results folder and a compile cache record, and refuses one key from two results", () => {
+    writeFileSync(join(root, "cache.json"), JSON.stringify({ format: "compile-cache/1", repeats: 4, wall: { rows: [{ medianMs: { main: 3, cold: 4, warm: 2 } }] } }));
+    const args = ["--out", join(root, "c.json"), "--bench", `sqlite=${join(root, "results")}`, "--compile-cache", `mark=${join(root, "cache.json")}`];
+    assert.deepEqual(Object.keys(main(args, ENV, NOW).numbers), ["sqlite.read-10000", "sqlite.write-1000", "mark.no-cache", "mark.first", "mark.warm"]);
+    assert.throws(() => main([...args, "--bench", `sqlite=${join(root, "results")}`], ENV, NOW), /two results give the key sqlite.read-10000/);
   });
 
   it("refuses a command line with no output, no bench, a bad pair or a wrong package", () => {

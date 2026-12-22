@@ -37,7 +37,8 @@ defaults:
 # soak, live, windows, coverage and the coverage spread. So the nightly holds at most 3 runners, the
 # max-parallel of one matrix (the first rule of the runner budget). A skipped or failed job does
 # not stop the next job: each job after the first has `!cancelled()` in its condition. On 11-16
-# the five jobs of the nightly took 17, 2, 21, 2 and 5 minutes, so the chain takes less than an hour.
+# the five jobs of the nightly took 17, 2, 21, 2 and 5 minutes, so that chain took less than an hour. The MongoDB loads of the job bench add
+# approximately 20 minutes.
 jobs:
   mutation:
     name: Mutation tests (Stryker)
@@ -88,7 +89,8 @@ jobs:
     needs: lane
     if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'bench')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The install, the build and the benchmarks, then 30 loads of MongoDB with 20 seconds each
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,6 +124,21 @@ jobs:
           packages/client-collections/bench/results
           packages/client-sqlite/bench/results
           packages/client-store/bench/results
+      # One call of mark with no cache, with a new cache and with a warm cache: the median of 10 processes
+      - name: The compile cache of mark
+        run: >-
+          node scripts/compile-cache.ts --tree . --ref "$GITHUB_SHA" --inputs exec-one-call-setup --repeats 10
+          --mark packages/mark/dist/bin.js --out "$RUNNER_TEMP/compile-cache.json"
+      # The write load of MongoDocumentStorage at the rates of its page, with one counter and with a
+      # counter for each partition. Each load runs in a fresh process, one at a time.
+      - uses: ./.github/actions/start-mongo
+      - name: The write load of MongoDB
+        working-directory: packages/client-mongo
+        env:
+          MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
+        run: |
+          node --import tsx bench/site-run.ts --job 1 --rounds 2 --cap 120 --out "$RUNNER_TEMP/mongo-site/run.json"
+          node --import tsx bench/site-results.ts --counts "$RUNNER_TEMP/mongo-site/run.json.counts.jsonl" --out bench/results
       # The record of the measured numbers of the site (CLI-124, the format measured/1). The Pages
       # build downloads the newest record of main and fills the numbers of the docs pages from it.
       - name: The record of the measured numbers of the site
@@ -129,11 +146,25 @@ jobs:
           mkdir -p "$RUNNER_TEMP/measured" &&
           node packages/site/scripts/measured-record.ts --out "$RUNNER_TEMP/measured/measured-nightly.json"
           --bench nightly=packages/client-sqlite/bench/results
+          --bench mongo=packages/client-mongo/bench/results
+          --compile-cache mark="$RUNNER_TEMP/compile-cache.json"
           --engine @procedures/sqlite=packages/client-sqlite
+          --engine @procedures/mongo=packages/client-mongo
+          --engine @procedures/mark=packages/mark
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: measured-nightly
           path: ${{ runner.temp }}/measured
+          retention-days: 30
+      # The raw counts of the MongoDB loads and the record of the compile cache, also of a failed job
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-results-site
+          path: |
+            ${{ runner.temp }}/mongo-site
+            ${{ runner.temp }}/compile-cache.json
+          if-no-files-found: warn
           retention-days: 30
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

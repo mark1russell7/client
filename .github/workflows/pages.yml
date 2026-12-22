@@ -58,12 +58,20 @@ jobs:
 
   # The strict read of the measured record. The build above deploys without a record, so this job
   # keeps a missing record red: no nightly run of main yet, a failed nightly, or an expired artifact.
+  # It also fails when a page has a measured block with a number that the record does not have.
   measured-record:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
       - name: The newest record of the nightly run of main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,3 +80,7 @@ jobs:
             --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].id // empty')
           if [ -z "$id" ]; then echo "::error::no artifact measured-nightly of main: the nightly run wrote no record"; exit 1; fi
           echo "The record of the measured numbers is the artifact $id"
+          mkdir -p "$RUNNER_TEMP/measured"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/measured.zip"
+          unzip -o -q "$RUNNER_TEMP/measured.zip" -d "$RUNNER_TEMP/measured"
+          node packages/site/scripts/measured-check.ts "$RUNNER_TEMP/measured" packages

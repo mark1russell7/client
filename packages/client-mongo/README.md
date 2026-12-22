@@ -681,8 +681,8 @@ server.usePartitions("notes", { storageOf: (partition) => notes.forPartition(par
 - **A counter for each partition.** With `sequence: "partition"`, the writes of two partitions share no document, so they do not wait for each other. The numbers of two partitions can be equal. A store reads only its partition, so the numbers stay in order in each partition.
   - Give the same `sequence` to each store of a collection, and to the storage of a view target. A store refuses a collection that has the other sequence, with a clear error.
   - Use the option only for a new collection. A store with the option refuses a collection with numbers on its counter of the collection. Thus a live collection gains nothing. Its move is a step with all processes stopped.
-  - One partition keeps the limit of one collection with the default: approximately 400 writes a second. The stated limit of a partition is 200 writes a second.
-  - The gain is for the other partitions. One tenant wrote a burst in the CI tests of CLI-96. The p99 of the writes of the other tenants went from 316 to 758 ms to 12 to 51 ms.
+  - One partition keeps the limit of one collection with the default. The stated limit of a partition is 200 writes a second.
+  - The gain is for the other partitions: a burst of one tenant does not hold the writes of the other tenants. The measured numbers of the two forms are below, at the stated write limit.
 - **Several writers.** On a replica set, a write takes its numbers and writes in one transaction. On a single server, a watermark keeps the log exact. Each write keeps its numbers pending until it ends, and a version stops below the lowest pending number. A write that ends after its lease moves its documents to new numbers.
 - **The cases that stay on a single server.** A process that stops between a late write and the move of its documents leaves that change below the watermark. A reader that passed those numbers does not get the change. And a precondition (`expectedVersion`) of a document without `_seq` has the guard `{ _seq: { $exists: false } }`: a writer outside the storage between the test and the write is not seen. On a replica set, the test and the write are one transaction, and these cases do not occur.
 - **The partitions.** An id cannot have the character U+001F, and each write filter has the partition. A write cannot change a document of another partition.
@@ -714,19 +714,24 @@ const notes = new MongoDocumentStorage<Note>({
 });
 ```
 - **The tests.** The storage passes the `CollectionStorage` contract on MongoDB 7 in CI. Set `MONGO_TEST_URL` to start them locally.
-- **The stated write limit.** Plan for at most 200 writes a second on one collection, over all its processes. The limit is provisional: it comes from one 4-core CI runner and from a guess of the load of a tenant.
+- **The stated write limit.** Plan for at most 200 writes a second on one collection, over all its processes. The limit is provisional: it comes from a study of 2026-11-05 on a 4-core CI runner and from a guess of the load of a tenant. Runs of the study: [the rungs](https://github.com/mark1russell7/client/actions/runs/41956238365), [the ceiling](https://github.com/mark1russell7/client/actions/runs/41966001438).
 
-| Writes a second on one collection | Processes | p99 of a write | Reading |
+<!-- measured
+The nightly load bench (`bench/site-run.ts`) measures this store. A process is one writer, and each number is the median of the loads of 20 seconds that kept their schedule. The p99 of a write counts from its planned time:
+
+| Writes a second | Processes | The p99 with one counter | The p99 with `sequence: "partition"` |
 |---|---|---|---|
-| 200 | 1 | 12 ms | clean |
-| 200 | 2 | 27.8 ms | clean |
-| 200 | 4 | 39.5 ms | clean |
-| 400 | 2 | 414.8 ms | no margin |
-| 800 and 1,200 | 2 | over 1,000 ms | the rate stops near 412 |
+| 200 | 1 | {mongo.200-p1-store-p99} | {mongo.200-p1-partition-p99} |
+| 200 | 2 | {mongo.200-p2-store-p99} | {mongo.200-p2-partition-p99} |
+| 200 | 4 | {mongo.200-p4-store-p99} | {mongo.200-p4-partition-p99} |
+| 400 | 2 | {mongo.400-p2-store-p99} | {mongo.400-p2-partition-p99} |
 
-  The same runner writes 799 a second over 100 collections with a p99 of 37.5 ms, so the limit comes from the one collection. Runs: [the rungs](https://github.com/mark1russell7/client/actions/runs/41956238365), [the ceiling](https://github.com/mark1russell7/client/actions/runs/41966001438).
+With a plan of 800 writes a second from 2 processes, one counter gave {mongo.800-p2-store-rate} writes a second. A counter for each partition gave {mongo.800-p2-partition-rate}.
 
-  The study of 2026-11-05 measured the code of the commits `5c55c327` and `ca514219` (`@procedures/mongo` 0.47.2). The numbers and the limit are of that code. A later version can give different numbers.
+The numbers come from [the nightly run of {run.date}]({run.url}), on the code of commit `{run.commit}` (`@procedures/mongo` {engine:@procedures/mongo}), with MongoDB 7 and Node.js 26 on one Linux runner. The site takes them from the newest nightly run, and its build fails when they are more than {run.limit} days old.
+-->
+The nightly load bench (`bench/site-run.ts`) measures this store at 200, 400 and 800 writes a second. [The page of this package on the site](https://mark1russell7.github.io/client/docs/packages/client-mongo/) shows the numbers of the newest nightly run, with its date and its commit.
+<!-- /measured -->
 
 ### Change hints from the change stream: `watchStorageChanges`
 
