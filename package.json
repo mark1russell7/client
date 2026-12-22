@@ -16,7 +16,8 @@
     "check:api": "api-report check",
     "check:packages": "node scripts/check-packages.ts",
     "check:boundaries": "depcruise --config .dependency-cruiser.ts \"packages/*/src\"",
-    "check:paths-and-writes": "node scripts/check-paths-and-writes.ts",
+    "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines",
+    "check:command-lines": "node --test scripts/check-command-lines.test.ts && node scripts/check-command-lines.ts",
     "check:conventions": "conventions check",
     "release-train:update": "node scripts/release-train-update.ts",
     "release:bootstrap": "node scripts/npm-bootstrap.ts"

@@ -16,19 +16,18 @@
 
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readCommandLine } from "./lib/command-line.ts";
 
 const METRICS = ["lines", "statements", "functions", "branches"] as const;
 type Metric = (typeof METRICS)[number];
 /** The totals of one run: for each package, the percent of each metric. */
 type Totals = Record<string, Record<Metric, number> | undefined>;
-const args = process.argv.slice(2);
-const folder = args[0];
-const out = ((): string | undefined => {
-  const index = args.indexOf("--out");
-  return index >= 0 ? args[index + 1] : undefined;
-})();
-if (!folder || folder.startsWith("--")) {
-  console.error("Give the folder with the files coverage-totals.json: node scripts/coverage-spread.ts <folder> [--out <file>]");
+const USAGE = "node scripts/coverage-spread.ts <folder> [--out <file>]";
+const line = readCommandLine(process.argv.slice(2), { values: ["out"], positionals: 1 }, USAGE);
+const [folder] = line.positionals;
+const out = line.value("out");
+if (!folder) {
+  console.error(`Give the folder with the files coverage-totals.json: ${USAGE}`);
   process.exit(1);
 }
 

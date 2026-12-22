@@ -65,6 +65,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bootstrapLeastSquares, bootstrapMedianRatio, leastSquares, type Interval } from "@mark1russell7/rigor-statistics";
+import { readCommandLine } from "./lib/command-line.ts";
 import { runnerContext } from "./bench-context.ts";
 import { bandOf, roundRatios, type Band } from "./bench-paired.ts";
 import { aaId, measureIsolated, quantileOf, type PairedInput, type PairedReport } from "./lib/paired-time.ts";
@@ -726,35 +727,36 @@ async function measure(tree: string, rounds: number): Promise<PairedReport> {
   });
 }
 
-const optionOf = (argv: readonly string[], name: string): string | undefined => {
-  const at = argv.indexOf(name);
-  return at === -1 ? undefined : argv[at + 1];
-};
+const USAGE = `node scripts/server-request.ts --tree <folder> [--ref <sha>] [--rounds <n>] --out <file.json>
+       node scripts/server-request.ts --tree <folder> [--ref <sha>] --profile <case-a>,<case-b> [--profile-calls <n>] [--profile-warmup <n>] [--profile-kind cpu|heap] --profile-out <folder>`;
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(SELF)) {
-  const argv = process.argv.slice(2);
-  const treeArg = optionOf(argv, "--tree");
+  const line = readCommandLine(
+    process.argv.slice(2),
+    { values: ["tree", "ref", "rounds", "out", "sample", "input", "warmup", "profile", "profile-calls", "profile-warmup", "profile-kind", "profile-out", "profile-file"], switches: ["serve"] },
+    USAGE,
+  );
+  const treeArg = line.value("tree");
   if (treeArg === undefined) {
-    console.error("Usage: node scripts/server-request.ts --tree <folder> [--ref <sha>] [--rounds <n>] --out <file.json>");
-    console.error("       node scripts/server-request.ts --tree <folder> [--ref <sha>] --profile <case-a>,<case-b> [--profile-calls <n>] [--profile-warmup <n>] [--profile-kind cpu|heap] --profile-out <folder>");
+    console.error(`Usage: ${USAGE}`);
     process.exit(2);
   }
   const tree = resolve(treeArg);
-  const sampleArm = optionOf(argv, "--sample");
-  const profileArg = optionOf(argv, "--profile");
-  if (argv.includes("--serve")) {
-    await serve(tree, optionOf(argv, "--profile-file"), optionOf(argv, "--profile-kind") === "heap" ? "heap" : "cpu");
+  const sampleArm = line.value("sample");
+  const profileArg = line.value("profile");
+  if (line.on("serve")) {
+    await serve(tree, line.value("profile-file"), line.value("profile-kind") === "heap" ? "heap" : "cpu");
   } else if (profileArg !== undefined) {
-    const outArg = optionOf(argv, "--profile-out");
+    const outArg = line.value("profile-out");
     let options: ProfileOptions;
     try {
       if (outArg === undefined) throw new Error("The option --profile-out is missing.");
-      options = profileOptionsOf(profileArg, optionOf(argv, "--profile-warmup"), optionOf(argv, "--profile-calls"), optionOf(argv, "--profile-kind"));
+      options = profileOptionsOf(profileArg, line.value("profile-warmup"), line.value("profile-calls"), line.value("profile-kind"));
     } catch (error) {
       console.error((error as Error).message);
       process.exit(2);
     }
-    const record = await profile(tree, options, outArg!, optionOf(argv, "--ref") ?? tree);
+    const record = await profile(tree, options, outArg!, line.value("ref") ?? tree);
     if (record.format === HEAP_PROFILE_FORMAT) {
       const { a, b, totalExcessBytes, functions, groups } = record.analysis;
       for (const t of [a, b]) console.log(`${t.id}: ${t.functions} functions with bytes, ${Math.round(t.perCallBytes)} bytes per call`);
@@ -777,28 +779,28 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
       }
     }
   } else if (sampleArm !== undefined) {
-    const id = optionOf(argv, "--input");
+    const id = line.value("input");
     if (!(ARMS as readonly string[]).includes(sampleArm) || id === undefined || !(id in REQUESTS)) {
       console.error(`The sample needs an arm (${ARMS.join(", ")}) and an input (${Object.keys(REQUESTS).join(", ")}).`);
       process.exit(2);
     }
-    await sample(tree, sampleArm as ArmId, id as RequestId, Number(optionOf(argv, "--warmup") ?? String(WARMUP_PASSES)));
+    await sample(tree, sampleArm as ArmId, id as RequestId, Number(line.value("warmup") ?? String(WARMUP_PASSES)));
   } else {
-    const out = optionOf(argv, "--out");
+    const out = line.value("out");
     if (out === undefined) {
       console.error("The option --out is missing.");
       process.exit(2);
     }
-    const rounds = Number(optionOf(argv, "--rounds") ?? String(MIN_ROUNDS));
+    const rounds = Number(line.value("rounds") ?? String(MIN_ROUNDS));
     if (!Number.isInteger(rounds) || rounds < MIN_ROUNDS) {
-      console.error(`The rounds are a whole number of ${MIN_ROUNDS} or more, not "${optionOf(argv, "--rounds")}".`);
+      console.error(`The rounds are a whole number of ${MIN_ROUNDS} or more, not "${line.value("rounds")}".`);
       process.exit(2);
     }
     const bytes = await measureBytes(tree);
     for (const [id, b] of Object.entries(bytes)) console.log(`${id}: input ${b.bytesIn} bytes, result ${b.bytesOut} bytes`);
     const report = await measure(tree, rounds);
     const record = recordOf(report, bytes, {
-      refs: { head: optionOf(argv, "--ref") ?? tree },
+      refs: { head: line.value("ref") ?? tree },
       node: process.version,
       run: runOf(),
       runner: runnerContext(),

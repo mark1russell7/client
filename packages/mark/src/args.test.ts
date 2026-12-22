@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { parseCommandLine, parseLeadingGlobals } from "./args.js";
+import { parseCommandLine, parseLeadingGlobals, wantsStack } from "./args.js";
 import { convertValue } from "./parse.js";
 import { testProcedures } from "../test/procedures.js";
 import * as z from "zod";
@@ -261,5 +261,15 @@ describe("a procedure that is also a group (CLI-75)", () => {
     expect(read.input).toEqual({ path: "notes.txt" });
     expect(parseCommandLine(["fs", "read"], fs).path).toEqual(["fs", "read"]);
     expect(parseCommandLine(["fs"], fs).path).toEqual(["fs"]);
+  });
+});
+
+describe("wantsStack", () => {
+  it("is true for each form of the flag, before and after the command", () => {
+    for (const argv of [["--verbose"], ["--verbose=true", "fs", "read"], ["fs", "read", "--unknown", "x", "--verbose"], ["fs", "-V"], ["-iV"]]) expect(wantsStack(argv), argv.join(" ")).toBe(true);
+  });
+
+  it("is false for no flag, for --verbose=false and for the text after --", () => {
+    for (const argv of [[], ["fs", "read"], ["--verbose=false"], ["shell", "run", "--", "--verbose"]]) expect(wantsStack(argv), argv.join(" ")).toBe(false);
   });
 });

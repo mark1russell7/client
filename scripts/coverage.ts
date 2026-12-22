@@ -39,6 +39,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readCommandLine } from "./lib/command-line.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BASELINE = join(ROOT, "coverage-baseline.json");
@@ -67,30 +68,23 @@ type Result =
   | { readonly pkg: TestedPackage; readonly skipped: string }
   | { readonly pkg: TestedPackage; readonly totals: Totals };
 
-const args = process.argv.slice(2);
-const update = args.includes("--update");
-const allowMissing = args.includes("--allow-missing");
-const out = (() => {
-  const index = args.indexOf("--out");
-  return index >= 0 ? args[index + 1] : undefined;
-})();
+const line = readCommandLine(
+  process.argv.slice(2),
+  { values: ["out", "totals", "reports", "packages"], switches: ["update", "allow-missing"] },
+  "node scripts/coverage.ts [--update] [--allow-missing] [--packages <folder>,<folder>] [--out <file>] [--totals <file>] [--reports <folder>]",
+);
+const update = line.on("update");
+const allowMissing = line.on("allow-missing");
+const out = line.value("out");
 // The measured totals of each package, not rounded: the coverage job of the nightly compares them
 // across runs (roadmap O85)
-const totalsOut = (() => {
-  const index = args.indexOf("--totals");
-  return index >= 0 ? args[index + 1] : undefined;
-})();
+const totalsOut = line.value("totals");
 // The reports of each package, kept for the function report of the code atlas: a folder for each
 // package with coverage-summary.json and coverage-final.json. Without the option, a temporary folder
 // holds them, and the script removes it.
-const reportsOut = (() => {
-  const index = args.indexOf("--reports");
-  return index >= 0 ? args[index + 1] : undefined;
-})();
-const only = (() => {
-  const index = args.indexOf("--packages");
-  return index >= 0 && args[index + 1] ? new Set(args[index + 1].split(",")) : undefined;
-})();
+const reportsOut = line.value("reports");
+const packagesArg = line.value("packages");
+const only = packagesArg ? new Set(packagesArg.split(",")) : undefined;
 const concurrency = Math.max(1, Number(process.env.COVERAGE_CONCURRENCY ?? 2));
 
 /**

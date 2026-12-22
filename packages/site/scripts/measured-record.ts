@@ -16,6 +16,7 @@
 import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 /** The name of the record format. */
 export const MEASURED_SCHEMA = "measured/1";
@@ -122,33 +123,33 @@ export function readRecord(file: string): MeasuredRecord {
   return record;
 }
 
-/** This function gives the pairs `<name>=<value>` of each use of a flag. */
-function pairsOf(argv: readonly string[], flag: string): Array<[string, string]> {
-  const pairs: Array<[string, string]> = [];
-  argv.forEach((arg, index) => {
-    if (arg !== flag) return;
-    const value = argv[index + 1] ?? "";
+/** This function gives the pairs `<name>=<value>` of the values of a flag. */
+function pairsOf(flag: string, values: readonly string[] = []): Array<[string, string]> {
+  return values.map((value) => {
     const split = value.indexOf("=");
     if (split < 1) throw new Error(`${flag} needs <name>=<value>, not "${value}"`);
-    pairs.push([value.slice(0, split), value.slice(split + 1)]);
+    return [value.slice(0, split), value.slice(split + 1)];
   });
-  return pairs;
 }
 
 /** This function runs the command line. */
 export function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, now = new Date()): MeasuredRecord {
-  const outAt = argv.indexOf("--out");
-  const out = outAt >= 0 ? argv[outAt + 1] : undefined;
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    options: { out: { type: "string" }, merge: { type: "boolean" }, bench: { type: "string", multiple: true }, engine: { type: "string", multiple: true } },
+    allowPositionals: true,
+  });
+  const { out } = values;
   if (!out) throw new Error("--out <file> is necessary");
-  const mergeAt = argv.indexOf("--merge");
+  if (!values.merge && positionals.length > 0) throw new Error(`only --merge takes files, not "${positionals.join(" ")}"`);
   let record: MeasuredRecord;
-  if (mergeAt >= 0) {
-    record = mergeRecords(argv.slice(mergeAt + 1).filter((arg) => !arg.startsWith("--")).map(readRecord));
+  if (values.merge) {
+    record = mergeRecords(positionals.map(readRecord));
   } else {
-    const numbers = Object.assign({}, ...pairsOf(argv, "--bench").map(([prefix, folder]) => numbersOfFolder(prefix, folder))) as Record<string, MeasuredNumber>;
+    const numbers = Object.assign({}, ...pairsOf("--bench", values.bench).map(([prefix, folder]) => numbersOfFolder(prefix, folder))) as Record<string, MeasuredNumber>;
     if (Object.keys(numbers).length === 0) throw new Error("give at least one --bench <prefix>=<folder>");
     const engines = Object.fromEntries(
-      pairsOf(argv, "--engine").map(([name, folder]) => {
+      pairsOf("--engine", values.engine).map(([name, folder]) => {
         const pkg = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { name?: string; version?: string };
         if (pkg.name !== name || !pkg.version) throw new Error(`${folder}/package.json is not the package ${name}`);
         return [name, pkg.version];

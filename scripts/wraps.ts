@@ -75,6 +75,7 @@ import {
   type UnwrappedList,
   type WrapFile,
 } from "../packages/compiler/dist/wraps.js";
+import { readCommandLine } from "./lib/command-line.ts";
 import { root, workspacePackages } from "./lib/workspace.ts";
 
 /** The command of this script that writes the manifests, as the header of each manifest names it. */
@@ -465,14 +466,20 @@ async function runPrograms(wraps: readonly PureWrap[], programs: readonly WrapPr
 }
 
 async function main(argv: readonly string[]): Promise<number> {
-  const command = argv[0];
-  const at = argv.indexOf("--package");
-  const only = at >= 0 ? argv[at + 1] : undefined;
+  const usage = "node scripts/wraps.ts generate|check [--package <folder>]";
+  const line = readCommandLine(argv, { values: ["package"], positionals: 1 }, usage);
+  const [command] = line.positionals;
+  const only = line.value("package");
   if (command !== "generate" && command !== "check") {
-    console.error("Usage: node scripts/wraps.ts generate|check [--package <folder>]");
+    console.error(`Usage: ${usage}`);
     return 2;
   }
   const packages = wrapPackages(only);
+  if (packages.length === 0) {
+    // Without this rule, a wrong folder name passes the check
+    console.error(only === undefined ? "No package has a wrap." : `packages/${only}: the package does not exist, or it has no wrap.`);
+    return 2;
+  }
   const ratchet = readRatchet();
   const unwrapped = readUnwrapped();
   const entries = readEntries();

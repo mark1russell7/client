@@ -59,6 +59,7 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
 - Use `pnpm --filter <package-name> <script>` for one package.
 - Before a commit, start `pnpm build`, `pnpm test` and `pnpm typecheck`.
 - To change the configuration of a package, use `cue-config` in its folder. Do not edit `tsconfig.json` manually.
+- A script reads its flags with `readCommandLine()` of `scripts/lib/command-line.ts`. `pnpm check:command-lines` fails when a program searches its `argv` for a flag.
 
 ## New procedures and packages
 

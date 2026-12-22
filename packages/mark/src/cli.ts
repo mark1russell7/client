@@ -22,7 +22,7 @@ import { connectCliServer } from "./client-mode.js";
 import type { ColdCommand, CommandRun } from "./command.js";
 import { autoWarm, autoWarmConfig, autoWarmSteps, parseIdleTimeout, type AutoWarmConfig } from "./auto-warm.js";
 import { startRepl } from "./repl.js";
-import { findChildren, findProcedure, parseCommandLine, parseLeadingGlobals } from "./args.js";
+import { findChildren, findProcedure, parseCommandLine, parseLeadingGlobals, wantsStack } from "./args.js";
 import { groupHelp, rootHelp, validationMessage } from "@procedures/cli-kit";
 import { failureOf } from "./failure.js";
 import { traceCarrierMetadata } from "./trace-carrier.js";
@@ -847,7 +847,7 @@ export async function main(argv: readonly string[], options: RunCliOptions = {})
     await run([...argv], options);
   } catch (error) {
     print.error(error instanceof Error ? error.message : String(error));
-    if ((argv.includes("--verbose") || argv.includes("-V")) && error instanceof Error && error.stack) {
+    if (wantsStack(argv) && error instanceof Error && error.stack) {
       print.muted(error.stack);
     }
     process.exitCode = 1;

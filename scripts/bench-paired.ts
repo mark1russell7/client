@@ -34,6 +34,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readCommandLine } from "./lib/command-line.ts";
 import { runnerContext } from "./bench-context.ts";
 import { WORKLOADS } from "./bench-paired-child.ts";
 import { aaId, measureIsolated, quantileOf, type PairedInput } from "./lib/paired-time.ts";
@@ -360,14 +361,6 @@ export function verdictsOf(records: readonly RunRecord[], budget: number, runs: 
   };
 }
 
-/** This function gives the value of an option of the command line, or the fallback. */
-function optionOf(argv: readonly string[], name: string): string | undefined;
-function optionOf(argv: readonly string[], name: string, fallback: string): string;
-function optionOf(argv: readonly string[], name: string, fallback?: string): string | undefined {
-  const at = argv.indexOf(name);
-  return at >= 0 ? argv[at + 1] : fallback;
-}
-
 /** This function gives the JSON files of a folder and its subfolders. */
 function jsonFiles(folder: string): string[] {
   if (!existsSync(folder)) return [];
@@ -387,16 +380,18 @@ function emit(out: string | undefined, value: unknown, markdown: string): void {
 
 /** The command `run`: one paired run of the base and the head. */
 async function runCommand(argv: readonly string[]): Promise<void> {
-  const baseDir = optionOf(argv, "--base");
-  const headDir = optionOf(argv, "--head");
+  const usage = "node scripts/bench-paired.ts run --base <folder> --head <folder> [--base-ref <sha>] [--head-ref <sha>] [--sample <n>] [--only <ids>] [--repeats 10] [--warmup 2] [--budget 0.1] [--out <file>]";
+  const line = readCommandLine(argv, { values: ["base", "head", "base-ref", "head-ref", "sample", "only", "repeats", "warmup", "budget", "out"] }, usage);
+  const baseDir = line.value("base");
+  const headDir = line.value("head");
   if (baseDir === undefined || headDir === undefined) {
-    console.error("Usage: node scripts/bench-paired.ts run --base <folder> --head <folder> [--repeats 10] [--warmup 2] [--budget 0.1] [--out <file>]");
+    console.error(`Usage: ${usage}`);
     process.exit(2);
   }
-  const repeats = Number(optionOf(argv, "--repeats", "10"));
-  const warmup = Number(optionOf(argv, "--warmup", "2"));
-  const budget = Number(optionOf(argv, "--budget", String(DEFAULT_BUDGET)));
-  const only = optionOf(argv, "--only")?.split(",").filter(Boolean);
+  const repeats = Number(line.value("repeats") ?? "10");
+  const warmup = Number(line.value("warmup") ?? "2");
+  const budget = Number(line.value("budget") ?? String(DEFAULT_BUDGET));
+  const only = line.value("only")?.split(",").filter(Boolean);
   const child = fileURLToPath(new URL("./bench-paired-child.ts", import.meta.url));
   const listOf = async (dir: string): Promise<string[]> => {
     const { execFileSync } = await import("node:child_process");
@@ -434,13 +429,13 @@ async function runCommand(argv: readonly string[]): Promise<void> {
   const analysis = report.inputs.map((input) => analyzeInput(input, budget));
   // A probe that gives no number fails the run (the 10-30 rule: gates and probes fail closed)
   const broken = analysis.filter((a) => !Number.isFinite(a.ratio) || !Number.isFinite(a.aa.ratio));
-  const sample = optionOf(argv, "--sample", "1");
+  const sample = line.value("sample") ?? "1";
   const runId = process.env.GITHUB_RUN_ID;
   const attempt = process.env.GITHUB_RUN_ATTEMPT;
   const record = {
     schema: RUN_SCHEMA,
     direction: DIRECTION,
-    refs: { base: optionOf(argv, "--base-ref", baseDir), head: optionOf(argv, "--head-ref", headDir) },
+    refs: { base: line.value("base-ref") ?? baseDir, head: line.value("head-ref") ?? headDir },
     run: {
       id: runId,
       attempt,
@@ -466,7 +461,7 @@ async function runCommand(argv: readonly string[]): Promise<void> {
     analysis,
     report,
   };
-  emit(optionOf(argv, "--out"), record, runMarkdown(record));
+  emit(line.value("out"), record, runMarkdown(record));
   if (broken.length > 0) {
     console.error(`The run gave no ratio for ${broken.map((a) => a.id).join(", ")}.`);
     process.exit(1);
@@ -475,11 +470,8 @@ async function runCommand(argv: readonly string[]): Promise<void> {
 
 /** The command `aggregate`: the verdicts of the records of all runs. */
 function aggregateCommand(argv: readonly string[]): void {
-  const folders: string[] = [];
-  for (let at = 0; at < argv.length; at++) {
-    if (argv[at].startsWith("--")) at++;
-    else folders.push(argv[at]);
-  }
+  const line = readCommandLine(argv, { values: ["budget", "runs", "out"], positionals: Number.POSITIVE_INFINITY }, "node scripts/bench-paired.ts aggregate <folder>... [--runs 5] [--budget 0.1] [--out <file>]");
+  const folders = line.positionals;
   const records = folders
     .flatMap(jsonFiles)
     .map((file): unknown => JSON.parse(readFileSync(file, "utf8")))
@@ -488,10 +480,10 @@ function aggregateCommand(argv: readonly string[]): void {
     console.error(`${folders.join(", ") || "(no folder)"}: no record of schema ${RUN_SCHEMA}. Each paired run writes one.`);
     process.exit(1);
   }
-  const budget = Number(optionOf(argv, "--budget", String(records[0].budget ?? DEFAULT_BUDGET)));
-  const runs = Number(optionOf(argv, "--runs", String(DEFAULT_RUNS)));
+  const budget = Number(line.value("budget") ?? String(records[0].budget ?? DEFAULT_BUDGET));
+  const runs = Number(line.value("runs") ?? String(DEFAULT_RUNS));
   const verdicts = verdictsOf(records, budget, runs);
-  emit(optionOf(argv, "--out"), verdicts, verdictMarkdown(verdicts));
+  emit(line.value("out"), verdicts, verdictMarkdown(verdicts));
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
