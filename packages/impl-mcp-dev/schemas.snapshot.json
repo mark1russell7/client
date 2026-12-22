@@ -3631,6 +3631,7 @@
         "type": "string",
         "enum": [
           "FULL",
+          "NOOP",
           "PASSIVE",
           "RESTART",
           "TRUNCATE"
@@ -3704,6 +3705,10 @@
             "type": "number",
             "description": "This value is the time in milliseconds that a statement waits for the lock of a different connection. The default is 0: then the statement fails at once with \"database is locked\"."
           },
+          "autocheckpointPages": {
+            "type": "number",
+            "description": "This value is the pragma `wal_autocheckpoint`: the number of pages in the log that starts a checkpoint at the end of a commit. The default is the default of SQLite, 1000. The value 0 turns the automatic checkpoint off. `setAutocheckpoint` changes it later."
+          },
           "makeFolder": {
             "type": "boolean",
             "description": "This value makes the folder of the file when the folder is not there. The default is false."
@@ -3713,8 +3718,8 @@
             "description": "This value is the mode of the folders that `makeFolder` makes, for example `0o700`."
           }
         },
-        "additionalProperties": {},
-        "description": "The pragmas and the folder."
+        "additionalProperties": false,
+        "description": "The pragmas and the folder. The procedure does not take options.trace: it is not JSON."
       }
     },
     "required": [

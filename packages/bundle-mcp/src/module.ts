@@ -123,7 +123,9 @@ export const mcpNamespaces: readonly string[] = [
  * - `sqlite.clearDatabase` drops each table of a database, `sqlite.snapshot` replaces the file
  *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder.
  *   `sqlite.ensureProjection` drops the tables of a projection with an old version;
- * - `sqlite.listRecoveries` and `sqlite.sqliteFault` read only. They stay out until a separate change adds them to the
+ * - `sqlite.listRecoveries`, `sqlite.sqliteFault`, `sqlite.checkIntegrityInBackground`,
+ *   `sqlite.hasNoopCheckpoint` and `sqlite.statementFacts` read only, and `sqlite.setAutocheckpoint`
+ *   changes one setting of an open connection. They stay out until a separate change adds them to the
  *   pins of the tool list. The other generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
  *   (roadmap 3.2). The bundle does not import that package, so the MCP server does not have them.
@@ -159,6 +161,10 @@ export const mcpExclude: readonly string[] = [
   "sqlite.ensureProjection",
   "sqlite.listRecoveries",
   "sqlite.sqliteFault",
+  "sqlite.checkIntegrityInBackground",
+  "sqlite.hasNoopCheckpoint",
+  "sqlite.setAutocheckpoint",
+  "sqlite.statementFacts",
   "mongo.documents.bulk",
   "mongo.watch",
   "vitest.watch",
