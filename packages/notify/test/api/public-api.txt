@@ -434,6 +434,18 @@ SmtpClientLike: dist/email-smtp.d.ts#SmtpClientLike
 SmtpConnection: dist/email-smtp.d.ts#SmtpConnection
 smtpTransport: dist/email-smtp.d.ts#smtpTransport
 
+## ./alert-delivery (dist/alert-delivery.d.ts): names
+
+AlertCall: dist/alert-delivery.d.ts#AlertCall
+AlertContactPoint: dist/alert-delivery.d.ts#AlertContactPoint
+AlertDeliveryContext: dist/alert-delivery.d.ts#AlertDeliveryContext
+AlertNotice: dist/alert-delivery.d.ts#AlertNotice
+AlertNoticeSeverity: dist/alert-delivery.d.ts#AlertNoticeSeverity
+alertCallsOf: dist/alert-delivery.d.ts#alertCallsOf
+alertTagOf: dist/alert-delivery.d.ts#alertTagOf
+default: dist/alert-delivery.d.ts#deliverAlert
+deliverAlert: dist/alert-delivery.d.ts#deliverAlert
+
 ## ./testing (dist/testing/index.d.ts): names
 
 PushoverApiOptions: dist/testing/index.d.ts#PushoverApiOptions
@@ -458,6 +470,56 @@ notifyModule: dist/module.d.ts#notifyModule
 registerNotifyProcedures: dist/module.d.ts#registerNotifyProcedures
 
 ## Declarations
+
+### dist/alert-delivery.d.ts#AlertCall
+export interface AlertCall {
+    readonly path: readonly string[];
+    readonly input: {
+        readonly [field: string]: unknown;
+    };
+}
+
+### dist/alert-delivery.d.ts#AlertContactPoint
+export interface AlertContactPoint {
+    readonly name: string;
+    readonly kind: string;
+    readonly settings?: {
+        readonly [key: string]: string;
+    } | undefined;
+}
+
+### dist/alert-delivery.d.ts#AlertDeliveryContext
+export interface AlertDeliveryContext {
+    readonly contactPoint: AlertContactPoint;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/alert-delivery.d.ts#AlertNotice
+export interface AlertNotice {
+    readonly atMs: number;
+    readonly rule: string;
+    readonly instance: string;
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly cap: {
+        readonly msgType: "alert" | "update" | "cancel";
+        readonly severity: AlertNoticeSeverity;
+        readonly headline: string;
+    };
+}
+
+### dist/alert-delivery.d.ts#AlertNoticeSeverity
+export type AlertNoticeSeverity = "extreme" | "severe" | "moderate" | "minor" | "unknown";
+
+### dist/alert-delivery.d.ts#alertCallsOf
+export declare function alertCallsOf(notice: AlertNotice, contactPoint: AlertContactPoint): AlertCall[];
+
+### dist/alert-delivery.d.ts#alertTagOf
+export declare function alertTagOf(notice: Pick<AlertNotice, "rule" | "instance">): string;
+
+### dist/alert-delivery.d.ts#deliverAlert
+export declare function deliverAlert(notice: AlertNotice, { contactPoint, signal }: AlertDeliveryContext): Promise<void>;
 
 ### dist/email-procedures.d.ts#SMTP_PASSWORD_ENV
 export declare const SMTP_PASSWORD_ENV: RegExp;
