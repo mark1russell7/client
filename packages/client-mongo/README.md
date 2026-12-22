@@ -845,6 +845,7 @@ const totals = await db.collection("orderTotals").find(viewFilter(view)).toArray
 ```
 
 - A change of a source starts a pass of its partition after the burst (`debounce`). A pass computes only the views whose sources changed, in the order of their dependencies. A view whose result changed makes its target dirty, so the views that read it are in the same pass.
+- All partitions share the places of the passes: at most 32, and at most one third of the pool. A view is slow when its last run took more than 1 s. The passes of a partition with a slow view use at most half of the places, so the other partitions do not wait for them. The first slow run of a view uses a normal place. The order of the passes of one partition does not change.
 - A run reads the result in groups of 1000. Each stored row keeps the hash of its content (`_viewHash`), so a row that did not change writes nothing.
 - The rows of a view are a generation (`_viewGen`), and the status of the view names the current one. A reader of a target filters with `viewFilter(view)`, so it reads one whole generation. A plain query can see two generations.
 - A run writes in one transaction: the changed rows of the current generation, and the removal of the rows that the result does not have. A reader does not see a part of a run.

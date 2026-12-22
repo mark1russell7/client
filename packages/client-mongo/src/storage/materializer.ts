@@ -60,10 +60,10 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { BSON, ObjectId, type AnyBulkWriteOperation, type ChangeStream, type ClientSession, type Collection, type Db, type Document } from "mongodb";
-import { semaphore, type Semaphore } from "@mark1russell7/collections";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { collectionChangeTopic, ms, optionalMs, realClock, writeLog, type Cancel, type Clock, type CollectionChangeEvent, type Duration, type LogFields, type Logger } from "@procedures/client";
 import { DEFAULT_STORED_FORM, DOCUMENT_STORAGE_FIELDS, MongoDocumentStorage, TOMBSTONE_FIELD, storageWriteTarget, type StorageWriteTarget, type StoredForm } from "./document-storage.js";
+import { PassSlots } from "./pass-slots.js";
 import { scopePipeline } from "./pipeline-scope.js";
 import { poolShare } from "./pool-share.js";
 import type { StorageHintPublisher } from "./storage-hints.js";
@@ -523,8 +523,8 @@ export class ViewMaterializer {
   private readonly timers = new Map<string, Cancel>();
   /** The time of the last change of each partition with a timer: the end of the wait of the pass. */
   private readonly lastChange = new Map<string, number>();
-  /** The passes that run at one time. A burst that reaches each partition does not fill the pool. */
-  private passes: Semaphore = semaphore(MOST_PASSES);
+  /** The passes that run at one time. A burst that reaches each partition does not fill the pool, and the slow partitions leave places for the others. */
+  private passes = new PassSlots(MOST_PASSES);
   /** The timers of the streams that open again, and of the ends of the grace times. */
   private readonly retries = new Set<Cancel>();
   private readonly clock: Clock;
@@ -676,7 +676,7 @@ export class ViewMaterializer {
     this.stopped = false;
     this.intake = true;
     this.db = await this.options.db();
-    this.passes = semaphore(passLimit(this.db));
+    this.passes = new PassSlots(passLimit(this.db));
     // The stream of the views opens before the read of the views: a change between the two reaches both (roadmap O63)
     await this.watchViews();
     const count = await this.resync();
@@ -904,6 +904,7 @@ export class ViewMaterializer {
     this.unwatch(view);
     this.running.delete(key);
     this.storageClaims.delete(key);
+    this.passes.forget(view.partition, view.view._id);
   }
 
   /**
@@ -1128,7 +1129,7 @@ export class ViewMaterializer {
       this.timers.delete(partition);
       this.lastChange.delete(partition);
       if (!this.intake) return;
-      void this.serial(partition, () => this.passes.run(() => this.pass(partition))).catch((error: unknown) =>
+      void this.serial(partition, () => this.passes.run(partition, () => this.pass(partition))).catch((error: unknown) =>
         this.log("error", "The pass failed", { partition, error }, `the pass of ${partition} failed: ${String((error as Error)?.message ?? error)}`)
       );
     });
@@ -1207,7 +1208,7 @@ export class ViewMaterializer {
   /** This method runs a view, and writes its status. A failed view does not make its target dirty. */
   private async runAndWriteStatus(view: MaterializedView, partition: string): Promise<{ changed: boolean }> {
     try {
-      const changed = await this.run(view, partition);
+      const changed = await this.timed(view, partition);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
       return { changed };
     } catch (error) {
@@ -1221,6 +1222,20 @@ export class ViewMaterializer {
       this.log("error", "The view failed", { view: view._id, partition, error }, `${view._id}: ${message}`);
       await this.writeStatus(view, partition, { state: "errored", lastError: message, at: Date.now() });
       return { changed: false };
+    }
+  }
+
+  /** This method runs a view, and notes its time: a pass of a partition with a slow view takes one of the slow places. A run that fails has a time too. */
+  private async timed(view: MaterializedView, partition: string): Promise<boolean> {
+    const began = this.clock.now();
+    try {
+      return await this.run(view, partition);
+    } finally {
+      const runMs = this.clock.now() - began;
+      // A change of the view document during the run replaced this view: the time of the old pipeline tells nothing about the new one
+      if (this.running.get(this.keyOf(partition, view._id))?.view === view && this.passes.note(partition, view._id, runMs)) {
+        this.log("info", "The view is slow: its partition waits for a slow place", { view: view._id, partition, runMs }, `${view._id}: a run took ${String(Math.round(runMs))} ms: the passes of ${partition} wait for a slow place`);
+      }
     }
   }
 
