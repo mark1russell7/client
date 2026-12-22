@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { addRange, base64Size, decodeBase64, encodeBase64, missingRanges, normalizeRanges, planChunks, rangeBytes, type ByteRange } from "./index.js";
+import { isIntegerRange } from "@mark1russell7/collections";
+import { addRange, base64Size, decodeBase64, encodeBase64, isByteRange, missingRanges, normalizeRanges, planChunks, rangeBytes, type ByteRange } from "./index.js";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -92,6 +93,20 @@ describe("byte ranges", () => {
       }),
       RUNS,
     );
+  });
+
+  it("keeps the rule of bytes on the shared range set: no function accepts a byte before 0", () => {
+    const before: ByteRange = { start: -1, end: 2 };
+    expect(isIntegerRange(before)).toBe(true);
+    expect(isByteRange(before)).toBe(false);
+    for (const value of [null, 3, {}, { start: 0 }, { start: 0.5, end: 1 }, { start: 2, end: 1 }]) expect(isByteRange(value)).toBe(false);
+    expect(() => normalizeRanges([before])).toThrow("not a byte range");
+    expect(() => addRange([], before)).toThrow("not a byte range");
+    expect(() => rangeBytes([before])).toThrow("not a byte range");
+    expect(() => missingRanges(10, [before])).toThrow("not a byte range");
+    expect(() => planChunks(10, 4, [before])).toThrow("not a byte range");
+    expect(() => missingRanges(-1, [])).toThrow("not a safe integer of 0 or more");
+    expect(() => planChunks(-1, 4)).toThrow("not a safe integer of 0 or more");
   });
 
   it("refuses a bad range, size or chunk size", () => {

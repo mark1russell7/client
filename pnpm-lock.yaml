@@ -1610,6 +1610,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -1976,6 +1979,12 @@ importers:
       '@mark1russell7/coeval':
         specifier: ^0.38.1
         version: 0.38.3(zod@4.6.7)
+      '@mark1russell7/files':
+        specifier: ^0.0.13
+        version: 0.0.13
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@procedures/cli-kit':
         specifier: workspace:*
         version: link:../cli-kit
@@ -1995,6 +2004,21 @@ importers:
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
@@ -3286,6 +3310,9 @@ importers:
       '@mark1russell7/backup':
         specifier: ^0.1.0
         version: 0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
+      '@mark1russell7/collections':
+        specifier: ^0.12.6
+        version: 0.12.6(55c56c64a1ac552cef68584c993eb321)
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.7.0

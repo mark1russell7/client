@@ -106,6 +106,21 @@ describe("measured-record", () => {
     assert.throws(() => main([...args, "--bench", `sqlite=${join(root, "results")}`], ENV, NOW), /two results give the key sqlite.read-10000/);
   });
 
+  it("reads the form --flag=value as the form --flag value, and the output after the files of --merge", () => {
+    const bench = `sqlite=${join(root, "results")}`;
+    const engine = `@scope/engine=${join(root, "pkg")}`;
+    const words = main(["--out", join(root, "words.json"), "--bench", bench, "--engine", engine], ENV, NOW);
+    const equals = main([`--out=${join(root, "equals.json")}`, `--bench=${bench}`, `--engine=${engine}`], ENV, NOW);
+    assert.deepEqual(equals, words);
+    assert.deepEqual(JSON.parse(readFileSync(join(root, "equals.json"), "utf8")), words);
+    assert.deepEqual(main(["--merge", join(root, "words.json"), "--out", join(root, "last.json")], ENV, NOW), words);
+  });
+
+  it("refuses an unknown flag, and a file without --merge", () => {
+    assert.throws(() => main(["--out", join(root, "x.json"), "--benhc", "a=b"], ENV, NOW), /'--benhc'/);
+    assert.throws(() => main(["--out", join(root, "x.json"), "a.json"], ENV, NOW), /only --merge takes files, not "a.json"/);
+  });
+
   it("refuses a command line with no output, no bench, a bad pair or a wrong package", () => {
     assert.throws(() => main(["--bench", "a=b"], ENV, NOW), /--out <file> is necessary/);
     assert.throws(() => main(["--out", join(root, "x.json")], ENV, NOW), /at least one --bench/);

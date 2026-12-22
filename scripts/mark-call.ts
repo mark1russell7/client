@@ -27,9 +27,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readCommandLine } from "./lib/command-line.ts";
 import { runnerContext } from "./bench-context.ts";
 import { analyzeInput, runMarkdown, type Analysis } from "./bench-paired.ts";
-import { MARK_CALL, optionOf, startMark } from "./compile-cache.ts";
+import { MARK_CALL, startMark } from "./compile-cache.ts";
 import { measureIsolated, quantileOf, type PairedReport } from "./lib/paired-time.ts";
 import { groupOf, keyOf, selfTimesOf, type CpuProfile } from "./setup-profile.ts";
 
@@ -397,17 +398,19 @@ async function packagesOnce(tree: string, bin: string, env: Readonly<Record<stri
 const filesUnder = (dir: string): number => (existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length : 0);
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const argv = process.argv.slice(2);
-  const [baseArg, headArg, out] = [optionOf(argv, "--base"), optionOf(argv, "--head"), optionOf(argv, "--out")];
+  const usage =
+    "node scripts/mark-call.ts --base <folder> --head <folder> [--base-ref <sha>] [--head-ref <sha>] [--repeats <n>] [--profile-repeats <n>] [--budget <share>] --out <file.json>";
+  const line = readCommandLine(process.argv.slice(2), { values: ["base", "head", "base-ref", "head-ref", "repeats", "profile-repeats", "budget", "out"] }, usage);
+  const [baseArg, headArg, out] = [line.value("base"), line.value("head"), line.value("out")];
   if (baseArg === undefined || headArg === undefined || out === undefined) {
-    console.error("Usage: node scripts/mark-call.ts --base <folder> --head <folder> [--base-ref <sha>] [--head-ref <sha>] [--repeats <n>] [--profile-repeats <n>] [--budget <share>] --out <file.json>");
+    console.error(`Usage: ${usage}`);
     process.exit(2);
   }
   const trees: Record<Side, string> = { base: realpathSync(resolve(baseArg)), head: realpathSync(resolve(headArg)) };
   const bins: Record<Side, string> = { base: join(trees.base, "packages", "mark", "dist", "bin.js"), head: join(trees.head, "packages", "mark", "dist", "bin.js") };
-  const repeats = Number(optionOf(argv, "--repeats") ?? "20");
-  const profileRepeats = Number(optionOf(argv, "--profile-repeats") ?? "10");
-  const budget = Number(optionOf(argv, "--budget") ?? "0.1");
+  const repeats = Number(line.value("repeats") ?? "20");
+  const profileRepeats = Number(line.value("profile-repeats") ?? "10");
+  const budget = Number(line.value("budget") ?? "0.1");
   const work = mkdtempSync(join(tmpdir(), "mark-call-"));
   try {
     const envs = Object.fromEntries(
@@ -467,7 +470,7 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
     const runId = process.env.GITHUB_RUN_ID;
     const record: MarkCallRecord = {
       schema: SCHEMA,
-      refs: { base: optionOf(argv, "--base-ref") ?? trees.base, head: optionOf(argv, "--head-ref") ?? trees.head },
+      refs: { base: line.value("base-ref") ?? trees.base, head: line.value("head-ref") ?? trees.head },
       node: process.version,
       run: {
         label: runId ? `${runId}/${process.env.GITHUB_RUN_ATTEMPT ?? 1}` : "local",

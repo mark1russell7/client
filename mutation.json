@@ -5,7 +5,7 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/bin/**"],
       "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
       "parts": {
-        "wraps": ["src/exports/**/*.ts", "src/wraps.ts", "src/wraps-cli.ts"],
+        "wraps": ["src/exports/**/*.ts", "src/wraps.ts", "src/wraps-cli.ts", "src/wraps-module.ts"],
         "codegen": [
           "src/api.ts",
           "src/codegen-closure.ts",

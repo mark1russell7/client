@@ -141,12 +141,21 @@ describe("frameRefusal properties", () => {
     frameRefusal({ "content-security-policy": csp, "x-frame-options": options, ...more }, { ancestor: at, page: PAGE });
   const parameters = { seed: 0x0f4a3e, numRuns: 2000 };
 
+  // An ancestor and a policy that refuses it. The policy comes from the sources that do not allow the ancestor, so the
+  // property drops no case. A filter of random policies drops 3 of 4 cases.
+  const refusal = ancestor.chain((at) => {
+    const closed = SOURCES.filter((source) => decide([`frame-ancestors ${source}`], undefined, at).refused);
+    return fc.tuple(fc.constant(at), fc.subarray(closed).map((sources) => `frame-ancestors ${sources.join(" ")}`));
+  });
+
   it("keeps a refusal by a policy when more policies come", () => {
     fc.assert(
-      fc.property(policies, policies, xfo, ancestor, (first, added, options, at) => {
-        fc.pre(decide(first, options, at).by === "csp");
-        const decision = decide([...first, ...added], options, at);
-        expect([decision.refused, decision.by]).toEqual([true, "csp"]);
+      fc.property(refusal, policies, policies, xfo, ([at, refusing], before, added, options) => {
+        for (const csp of [[refusing], [...before, refusing, ...added]]) {
+          const decision = decide(csp, options, at);
+          if (!decision.refused || decision.by !== "csp") return false;
+        }
+        return true;
       }),
       parameters,
     );

@@ -9,20 +9,25 @@ import { shellRun } from "./procedures/shell/run.js";
 import { shellExec } from "./procedures/shell/exec.js";
 import { shellWhich } from "./procedures/shell/which.js";
 import { shellStream } from "./procedures/shell/stream.js";
+import { readCommandLine } from "./command/parse.js";
 import {
   ShellRunInputSchema,
   ShellExecInputSchema,
   ShellWhichInputSchema,
   ShellStreamInputSchema,
+  ShellParseInputSchema,
   type ShellRunInput,
   type ShellRunOutput,
   type ShellExecInput,
   type ShellExecOutput,
   type ShellWhichInput,
   type ShellWhichOutput,
+  type ShellParseInput,
+  type ShellParseOutput,
   ShellRunOutputSchema,
   ShellExecOutputSchema,
   ShellWhichOutputSchema,
+  ShellParseOutputSchema,
   ShellStreamItemSchema,
 } from "./types.js";
 
@@ -105,11 +110,28 @@ const shellStreamProcedure = createProcedure()
   .handler(shellStream)
   .build();
 
+const shellParseProcedure = createProcedure()
+  .path(["shell", "parse"])
+  .input(ShellParseInputSchema)
+  .output(ShellParseOutputSchema)
+  .meta({
+    description: "Read a POSIX command line into the argument list of each command, without a shell. A form with no exact reading gives a reason and no words",
+    args: ["command"],
+    shorts: {},
+    output: "json",
+    // A calculation on the text: no program starts and no file is read
+    effects: { reads: [], writes: [] },
+    fsRoot: {},
+  })
+  .handler(async (input: ShellParseInput): Promise<ShellParseOutput> => readCommandLine(input.command))
+  .build();
+
 const shellPackage: PackageDefinition = definePackage("@procedures/shell", [
     shellRunProcedure,
     shellExecProcedure,
     shellWhichProcedure,
     shellStreamProcedure,
+    shellParseProcedure,
   ]);
 
 /**

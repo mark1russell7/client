@@ -23,6 +23,7 @@ import { createOwnerToken, isOwnerToken, MAX_READ_BYTES } from "./media-store.js
 import { planChunks, type ByteRange } from "./ranges.js";
 import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
 
+export { DEFAULT_HASH_CHUNK_BYTES, mediaIdOf, type MediaIdOptions } from "./media-id.js";
 export { createOwnerToken } from "./media-store.js";
 
 /** This function starts a procedure by its path with an input, and gives its output. It throws the error of the call. */

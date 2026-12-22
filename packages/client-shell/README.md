@@ -22,6 +22,7 @@ npm install @procedures/shell
   - [shell.run](#shellrun)
   - [shell.exec](#shellexec)
   - [shell.which](#shellwhich)
+  - [shell.parse](#shellparse)
 - [Use Cases](#use-cases)
 - [Cross-Platform Notes](#cross-platform-notes)
 - [Integration](#integration)
@@ -38,6 +39,7 @@ npm install @procedures/shell
 - **shell.exec** - Execute command strings via shell (supports pipes, redirects)
 - **shell.which** - Find command paths cross-platform
 - **shell.stream** - Run a command with arguments, and give each output line while it runs
+- **shell.parse** - Read a command line into argument lists, with no shell
 
 This package is the **foundation** for all CLI wrapper packages.
 
@@ -250,6 +252,7 @@ console.log(result.stdout);
 | `shell.run` | Spawn process with arguments (no shell) |
 | `shell.exec` | Execute command string through shell |
 | `shell.which` | Find full path to a command |
+| `shell.parse` | Read a command line into argument lists |
 
 ---
 
@@ -345,6 +348,43 @@ const { path, found } = await client.exec(["shell", "which"], {
 });
 // { path: "/usr/local/bin/node", found: true }
 ```
+
+---
+
+### shell.parse
+
+Read a POSIX command line, for example a script of a `package.json`, into the argument list of each command. No program starts.
+
+```typescript
+const line = await client.exec(["shell", "parse"], {
+  command: "tsc -b && node 'my script.js'",
+});
+// { read: true, commands: [["tsc", "-b"], ["node", "my script.js"]] }
+```
+
+The procedure reads plain words, quoted words, a backslash before a character, and lists with `&&`. Each other form can have more than one reading. For such a form, the result has the position and the reason, and no words:
+
+```typescript
+await client.exec(["shell", "parse"], { command: "echo $HOME" });
+// { read: false, reason: "expansion", at: 5, message: "The shell expands this character: …" }
+```
+
+| `reason` | The form |
+|----------|----------|
+| `expansion` | `$`, a backquote, `~` or a brace outside quotes, and `$` or a backquote in double quotes |
+| `glob` | `*`, `?` or `[` |
+| `operator` | `;`, a single `&`, a pipe, `(` or `)` |
+| `redirect` | `<` or `>` |
+| `assignment` | A first word with `=`, for example `A=1 node x.js` |
+| `reserved-word` | A first word such as `if`, `!` or `time` |
+| `comment` | A word that starts with `#` |
+| `line-end` | A line end outside quotes |
+| `open-quote` | A quote with no end |
+| `escape` | A backslash at a line end or at the end |
+| `empty-command` | An empty line, or `&&` with no command on one side |
+| `character` | A control character or half of a surrogate pair |
+
+The function `readCommandLine` of `@procedures/shell/command` gives the same result without a client.
 
 ---
 

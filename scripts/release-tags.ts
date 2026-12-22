@@ -16,16 +16,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readCommandLine } from "./lib/command-line.ts";
 import { changelogSection, publicPackages, root } from "./lib/workspace.ts";
 
-const args = process.argv.slice(2);
-const option = (name: string): string | undefined => {
-  const at = args.indexOf(name);
-  return at === -1 ? undefined : args[at + 1];
-};
-const dryRun = args.includes("--dry-run");
-const commit = option("--commit");
-const latest = option("--latest") ?? "@procedures/client";
+const line = readCommandLine(process.argv.slice(2), { values: ["commit", "latest"], switches: ["dry-run"] }, "node scripts/release-tags.ts --commit <sha> [--latest <name>] [--dry-run]");
+const dryRun = line.on("dry-run");
+const commit = line.value("commit");
+const latest = line.value("latest") ?? "@procedures/client";
 if (!commit) {
   console.error("Give the commit of the versions: --commit <sha>");
   process.exit(1);

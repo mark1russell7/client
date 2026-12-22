@@ -8,7 +8,7 @@ import { describe, it, expect, afterEach, beforeAll, afterAll, vi } from "vitest
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { run } from "./cli.js";
+import { main, run } from "./cli.js";
 
 let base: string;
 let root: string;
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 /** The exit code and the printed lines of a run. */
-async function runOf(argv: string[]): Promise<{ exitCode: number; output: string }> {
+async function runOf(argv: string[], start: (argv: string[]) => Promise<void> = run): Promise<{ exitCode: number; output: string }> {
   process.exitCode = 0;
   const lines: string[] = [];
   const keep = (...args: unknown[]): void => {
@@ -44,7 +44,7 @@ async function runOf(argv: string[]): Promise<{ exitCode: number; output: string
     lines.push(String(chunk));
     return true;
   });
-  await run(argv);
+  await start(argv);
   return { exitCode: Number(process.exitCode ?? 0), output: lines.join("\n") };
 }
 
@@ -98,4 +98,25 @@ describe("run: --fs-root", () => {
     expect(outside.exitCode).toBe(1);
     expect(outside.output).toContain("outside the root");
   }, 120000);
+});
+
+describe("main(): an error that escapes the run", () => {
+  it("is one line with exit code 1, and --verbose adds the stack", async () => {
+    const short = await runOf(["--server", "--port", "80a"], main);
+    expect(short.exitCode).toBe(1);
+    expect(short.output).toMatch(/Invalid port/);
+    expect(short.output).not.toMatch(/\n\s+at /);
+
+    const long = await runOf(["--verbose", "--server", "--port", "80a"], main);
+    expect(long.exitCode).toBe(1);
+    expect(long.output).toMatch(/Invalid port[^]*\n\s+at /);
+  });
+
+  it("refuses a command after --server and -i, before a mode starts", async () => {
+    for (const [flag, text] of [["--server", "--server takes no command: fs read"], ["-i", "-i takes no command: fs read"]] as const) {
+      const { exitCode, output } = await runOf([flag, "fs", "read"]);
+      expect(exitCode).toBe(1);
+      expect(output).toContain(text);
+    }
+  });
 });
