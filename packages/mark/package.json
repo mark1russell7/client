@@ -95,6 +95,7 @@
     "@procedures/proxy": "workspace:*",
     "@procedures/quantity": "workspace:*",
     "@procedures/rational": "workspace:*",
+    "@procedures/render-dsl": "workspace:*",
     "@procedures/server": "workspace:*",
     "@procedures/service": "workspace:*",
     "@procedures/shell": "workspace:*",

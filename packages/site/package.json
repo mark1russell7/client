@@ -138,6 +138,7 @@
     "@procedures/proxy": "workspace:*",
     "@procedures/quantity": "workspace:*",
     "@procedures/rational": "workspace:*",
+    "@procedures/render-dsl": "workspace:*",
     "@procedures/service": "workspace:*",
     "@procedures/store": "workspace:*",
     "@procedures/testkit": "workspace:*",

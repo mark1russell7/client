@@ -3283,6 +3283,9 @@ importers:
       '@procedures/rational':
         specifier: workspace:*
         version: link:../rational
+      '@procedures/render-dsl':
+        specifier: workspace:*
+        version: link:../render-dsl
       '@procedures/server':
         specifier: workspace:*
         version: link:../server
@@ -4487,6 +4490,64 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/render-dsl:
+    dependencies:
+      '@mark1russell7/coeval':
+        specifier: ^0.39.7
+        version: 0.39.7(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/render-dsl':
+        specifier: ^0.7.1
+        version: 0.7.1(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/restic:
     dependencies:
       '@procedures/client':
@@ -4921,6 +4982,9 @@ importers:
       '@procedures/rational':
         specifier: workspace:*
         version: link:../rational
+      '@procedures/render-dsl':
+        specifier: workspace:*
+        version: link:../render-dsl
       '@procedures/service':
         specifier: workspace:*
         version: link:../service
@@ -7509,6 +7573,14 @@ packages:
 
   '@mark1russell7/render-context-pool@0.2.1':
     resolution: {integrity: sha512-8gsZS7snRdYBiCkljouZP9hmGt88UXc4d2A5MOJw5QNr7sUqz5kppUi71W7dTHT5cmyVupOPXSpIw6ddZtKqVA==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/render-dsl@0.7.1':
+    resolution: {integrity: sha512-QMkZhq53Nl0weScwT8wb83n+2rQCtfTSJAAgYrRBRtdyIBAT2YrhfMoDuh/5y36qKLMdNlIKtO0exXmHz+nlmg==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/render-optional@0.1.1':
+    resolution: {integrity: sha512-Nx9y2bM6680kfDz61I2Jz4EdItJI+PMlDfkea2yQUXN8JqedJ2eRTjcNn+SwUdSBDlOAYJ4aEDw+MBi8A1iJwg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/render-page@0.1.1':
@@ -12310,6 +12382,38 @@ snapshots:
       - async-browser-context
       - page-lifecycle-tracker
       - zod
+
+  '@mark1russell7/render-dsl@0.7.1(55c56c64a1ac552cef68584c993eb321)':
+    dependencies:
+      '@mark1russell7/coeval': 0.39.7(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/render-optional': 0.1.1
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
+  '@mark1russell7/render-optional@0.1.1': {}
 
   '@mark1russell7/render-page@0.1.1(55c56c64a1ac552cef68584c993eb321)':
     dependencies:
