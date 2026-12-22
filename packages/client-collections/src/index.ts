@@ -16,6 +16,7 @@
 export * from "./storage/index.js";
 export * from "./overlay/index.js";
 export * from "./undo/index.js";
+export { valuesEqual } from "./values.js";
 
 // The lists, sets, maps, queues, behaviors, channels and lazy operations are in the general package.
 export {

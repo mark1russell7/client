@@ -35,7 +35,25 @@ export declare const VALUE_FIELD = "__value";
 export declare function documentCodec<T>(valueField?: string): SignalDbItemCodec<T>;
 
 ### dist/storage.d.ts#SignalDbCollection
-export type SignalDbCollection = Collection<any, any, any, any>;
+export interface SignalDbCollection {
+    readonly name: string;
+    isReady(): Promise<void> | boolean;
+    ready?(): Promise<void>;
+    find(selector: any, options: any): {
+        fetch(): any;
+        count(): any;
+    };
+    findOne(selector: any, options: any): any;
+    insert(item: any): any;
+    replaceOne(selector: any, replacement: any, options?: any): number | Promise<number>;
+    removeOne(selector: any): number | Promise<number>;
+    removeMany(selector: any): number | Promise<number>;
+    batch(callback: () => any): any;
+    emit(event: any, ...args: any[]): any;
+    listenerCount(event: any): number;
+    on(event: any, listener: any): any;
+    off(event: any, listener: any): any;
+}
 
 ### dist/storage.d.ts#SignalDbStorage
 export declare class SignalDbStorage<T> implements CollectionStorage<T> {
