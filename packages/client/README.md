@@ -187,6 +187,8 @@ The depth of a call has these metrics too:
 | `procedures.call.deadline_hits` | counter, `{call}` | the timeout and the admission | call that a deadline ended |
 | `procedures.client.call.retries` | counter, `{try}` | `Client` | try after the first try of a call |
 | `procedures.client.queue.duration` | histogram, `s` | the rate limit middleware | call that waited in its queue |
+| `procedures.server.idempotency.hits` | counter, `{call}` | `ProcedureServer` with a `tracingInterceptor` | repeat of a keyed call that got the first result |
+| `procedures.server.idempotency.store_failures` | counter, `{operation}` | `ProcedureServer` with a `tracingInterceptor` | operation of the idempotency store that failed |
 
 - The part of the interceptors and the validation of a call is `rpc.server.call.duration` less `procedures.server.handler.duration`.
 - A stream gives no point of the handler time: the reader sets the pace of its items.
@@ -194,25 +196,8 @@ The depth of a call has these metrics too:
 - A reason that is not a short name becomes `_OTHER`. A refusal that goes up through its callers counts one time.
 - A refusal and a deadline hit have `procedures.call.nested`: true for a nested call.
 - A wait in a queue has `procedures.queue.name`: `rate_limit`.
-
-The depth of a call has these metrics too:
-
-| Metric | Kind and unit | Who records it | One point for each |
-| --- | --- | --- | --- |
-| `procedures.server.call.depth` | histogram, `{call}` | `tracingInterceptor` of a host | call that the host serves: the depth of its deepest nested call |
-| `procedures.server.call.nested` | histogram, `{call}` | `tracingInterceptor` of a host | call that the host serves: the number of its nested calls |
-| `procedures.server.handler.duration` | histogram, `s` | the invocation | call of the host with a value: the time of its handler |
-| `procedures.call.refusals` | counter, `{call}` | the invocation and `tracingInterceptor` | refused call |
-| `procedures.call.deadline_hits` | counter, `{call}` | the timeout and the admission | call that a deadline ended |
-| `procedures.client.call.retries` | counter, `{try}` | `Client` | try after the first try of a call |
-| `procedures.client.queue.duration` | histogram, `s` | the rate limit middleware | call that waited in its queue |
-
-- The part of the interceptors and the validation of a call is `rpc.server.call.duration` less `procedures.server.handler.duration`.
-- A stream gives no point of the handler time: the reader sets the pace of its items.
-- A refusal has `procedures.refusal.reason`: the reason of a `FORBIDDEN` error, or `not-exposed` and `not-declared` of the call policy.
-- A reason that is not a short name becomes `_OTHER`. A refusal that goes up through its callers counts one time.
-- A refusal and a deadline hit have `procedures.call.nested`: true for a nested call.
-- A wait in a queue has `procedures.queue.name`: `rate_limit`.
+- A hit has `procedures.idempotency.source`: `memory`, or `store` after a restart. Its span has an event with the name of the counter.
+- A failure of the store has `procedures.idempotency.operation`: `get`, `set` or `delete`.
 
 ### 5. Related Packages
 

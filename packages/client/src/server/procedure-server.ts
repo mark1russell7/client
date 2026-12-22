@@ -14,9 +14,9 @@ import { HandlerNotFoundError, type Admission, type AmbientCredentials, type Cre
 import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
-import { context as otelContext, type Context } from "@opentelemetry/api";
-import { callerContext, servedCallContext, withCallSlot, type CallSlot } from "../tracing/otel.js";
-import { OTHER_METHOD, recordServedCall } from "../tracing/call-metrics.js";
+import { context as otelContext, SpanKind, trace, type Context } from "@opentelemetry/api";
+import { callerContext, endApiSpan, recordCallSpan, rpcAttributes, servedCallContext, startApiSpan, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { IDEMPOTENCY_HITS, IDEMPOTENCY_SOURCE, OTHER_METHOD, recordIdempotencyHit, recordIdempotencyStoreFailure, recordServedCall } from "../tracing/call-metrics.js";
 import { makesApiSpans } from "../procedures/interceptors.js";
 import type {
   AnyProcedure,
@@ -31,7 +31,7 @@ import { InvocationError, closableUnread, invokeProcedure, releasedAtEnd, type A
 import type { Capability, ClearanceOrder, ProcedureContext, ResourcesOf } from "../procedures/types.js";
 import type { CollectionPartitions } from "../procedures/collection/partition.js";
 import { TIMEOUT_METADATA_KEY, effectsOf, joinNarrowing, narrowCapability } from "../procedures/capability.js";
-import { IdempotencyCache, idempotencyKeyOf, isRepeatable, type IdempotencyOptions } from "../procedures/idempotency.js";
+import { IdempotencyCache, idempotencyKeyOf, isRepeatable, type IdempotencyForm, type IdempotencyOptions } from "../procedures/idempotency.js";
 import { optionalMs, type Duration } from "../duration.js";
 import type { CollectionStorage } from "../procedures/collection/storage.js";
 import { TIMER_DEFAULTS } from "../timers.js";
@@ -164,7 +164,8 @@ export interface ProcedureServerOptions extends ServerOptions {
    * The results of keyed calls (roadmap R1). A call to a procedure that is not repeatable, with
    * an idempotency key in its metadata, runs one time: a later try with the same key gets the
    * same result. The results of each principal are apart: a call of another principal with the
-   * same key runs. `false` turns this off. The default keeps 1000 results for 10 minutes.
+   * same key runs. `false` turns this off. The default keeps 1000 results for 10 minutes, in the
+   * memory of the process. With the option `store`, a try after a restart gets the result too.
    */
   idempotency?: IdempotencyOptions | false | undefined;
 
@@ -375,8 +376,9 @@ type LimitAdmission =
  * The items of the stream of a keyed call. When the stream ends with a retryable error, `forget`
  * runs before the error goes on: the next try with the key then runs again, as after a retryable
  * error response (CLI-68). The flag is the flag of the in-band end on each face (`retryableOf`).
+ * `settle` runs at each other end, but not when the reader stops the stream early.
  */
-async function* forgottenAtRetryableEnd<T>(items: AsyncIterable<T>, forget: () => void): AsyncGenerator<T, void, undefined> {
+async function* keyedStream<T>(items: AsyncIterable<T>, forget: () => void | Promise<void>, settle: () => void | Promise<void>): AsyncGenerator<T, void, undefined> {
   let count = 0;
   try {
     for await (const item of items) {
@@ -384,9 +386,24 @@ async function* forgottenAtRetryableEnd<T>(items: AsyncIterable<T>, forget: () =
       yield item;
     }
   } catch (error) {
-    if (retryableOf(error, count)) forget();
+    await (retryableOf(error, count) ? forget() : settle());
     throw error;
   }
+  await settle();
+}
+
+/** The response to a repeat of a keyed call that gave a stream. */
+function duplicateStream(id: string): ServerResponse<unknown> {
+  return {
+    id,
+    status: {
+      type: "error",
+      code: "DUPLICATE",
+      message: "A call with this idempotency key gave a stream, and a stream cannot be given again",
+      retryable: false,
+    },
+    metadata: {},
+  };
 }
 
 /** The request of credentials without a call: `admits()`, `identify()` and `admission()` give it to the checks of each call. */
@@ -585,7 +602,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       resources: options.resources,
       admitItem: options.admitItem,
     };
-    this.idempotency = options.idempotency === false ? undefined : new IdempotencyCache(options.idempotency ?? {});
+    this.idempotency = options.idempotency === false ? undefined : new IdempotencyCache(options.idempotency ?? {}, this.keptForm(options.logger));
     this.token = options.token;
     this.principalOf = options.principalOf;
     this.authenticate = options.authenticate;
@@ -1026,11 +1043,11 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     return this.tracked(() => {
       const idempotencyKey = this.idempotency ? idempotencyKeyOf(request.metadata) : undefined;
       // The key of the cache has the principal: another caller with the same key does not get the
-      // result of this call (audit s21). The JSON of the principal has no NUL character.
+      // result of this call (audit s21). The JSON text keeps the three parts apart.
       const principal = request.principal ? JSON.stringify([request.principal.via, request.principal.id]) : "";
       return idempotencyKey === undefined || isRepeatable(effectsOf(procedure))
         ? this.run(procedure, request, joinSignals(request.signal, this.lifetime.signal), start)
-        : this.runKeyed(procedure, request, `${key}\u0000${principal}\u0000${idempotencyKey}`, start);
+        : this.runKeyed(procedure, request, JSON.stringify([key, principal, idempotencyKey]), start);
     }, admission.release);
   }
 
@@ -1310,7 +1327,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * stream until its last item, as on the path without a key.
    */
   private async runKeyed(procedure: AnyProcedure, request: ServerRequest<unknown>, cacheKey: string, start: number): Promise<ServerResponse<unknown>> {
-    const { result, first } = this.idempotency!.run(
+    const { result, first, restored } = this.idempotency!.run(
       cacheKey,
       async () => {
         const detached = new AbortController();
@@ -1337,37 +1354,73 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       (response) => !(response.status.type === "error" && response.status.retryable),
     );
     if (first) {
+      const response = await result;
+      // The store had the result of a run before a restart: this call is a repeat
+      if (restored()) return this.repeated(procedure, request, result, "store", start);
+      if (!response.stream) return response;
       // A stream that ends with a retryable error lets the next try run again too. Thus the retry
       // of a stream that fails before its first item runs the procedure again (CLI-68).
-      const forget = (): void => this.idempotency!.forget(cacheKey, result);
-      return result.then((response) =>
-        response.stream ? { ...response, stream: closableUnread(forgottenAtRetryableEnd(response.stream, forget), response.stream) } : response,
-      );
+      const forget = (): void | Promise<void> => this.idempotency!.forget(cacheKey, result);
+      // The store gets the answer to a repeat at the end of the stream. A stop of the server cuts the stream.
+      const settle = (): void | Promise<void> => (this.lifetime.signal.aborted ? undefined : this.idempotency!.settle(cacheKey, result, duplicateStream(request.id)));
+      return { ...response, stream: closableUnread(keyedStream(response.stream, forget, settle), response.stream) };
     }
-    // A repeat gets the result of the first run, with no invocation: it records its own point
+    return this.repeated(procedure, request, result, "memory", start);
+  }
+
+  /**
+   * The answer to a repeat of a keyed call: the result of the first run, with no invocation. So
+   * the repeat records its own point and its own `SERVER` span. The span has the event of the hit.
+   */
+  private async repeated(
+    procedure: AnyProcedure,
+    request: ServerRequest<unknown>,
+    result: Promise<ServerResponse<unknown>>,
+    source: "memory" | "store",
+    start: number,
+  ): Promise<ServerResponse<unknown>> {
     const key = pathToKey(procedure.path);
-    const response = await untilAborted(result, request.signal);
-    if (response === undefined) {
-      const aborted = errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request);
-      this.recordUninvoked(key, start, aborted.status);
-      return aborted;
+    const caller = this.recordsCalls ? this.openCall(request) : undefined;
+    const span = caller && startApiSpan(key, SpanKind.SERVER, caller, rpcAttributes(key));
+    const active = caller && span ? trace.setSpan(caller, span) : caller;
+    if (active && span) recordCallSpan(active);
+    /** This function records the answer. A wait that the caller stopped is not a hit. */
+    const answer = (response: ServerResponse<unknown>, hit: boolean): ServerResponse<unknown> => {
+      const { status } = response;
+      this.recordUninvoked(key, start, status);
+      if (hit && active) {
+        recordIdempotencyHit(key, source, active);
+        span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
+      }
+      if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined, SpanKind.SERVER);
+      return response;
+    };
+    let response: ServerResponse<unknown> | undefined;
+    try {
+      response = await untilAborted(result, request.signal);
+    } catch (error) {
+      if (span) endApiSpan(span, error, SpanKind.SERVER);
+      throw error;
     }
-    if (response.stream) {
-      const duplicate: ServerResponse<unknown> = {
-        id: request.id,
-        status: {
-          type: "error",
-          code: "DUPLICATE",
-          message: "A call with this idempotency key gave a stream, and a stream cannot be given again",
-          retryable: false,
-        },
-        metadata: {},
-      };
-      this.recordUninvoked(key, start, duplicate.status);
-      return duplicate;
-    }
-    this.recordUninvoked(key, start, response.status);
-    return { ...response, id: request.id };
+    if (response === undefined) return answer(errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request), false);
+    return answer(response.stream ? duplicateStream(request.id) : { ...response, id: request.id }, true);
+  }
+
+  /**
+   * How the store of the keyed calls keeps a response: the JSON text that a network caller gets.
+   * A stream has no text before its end (`runKeyed`). An error after the stop of the server started
+   * can be a cut of the run, so it stays out of the store and the next call with the key runs again.
+   */
+  private keptForm(logger: ProcedureServerOptions["logger"]): IdempotencyForm<ServerResponse<unknown>> {
+    return {
+      toText: (response) => (response.stream || (response.status.type === "error" && this.lifetime.signal.aborted) ? undefined : JSON.stringify(response)),
+      fromText: (text) => JSON.parse(text) as ServerResponse<unknown>,
+      onStoreFailure: (operation, error) => {
+        const message = `The idempotency store failed at ${operation}: ${error instanceof Error ? error.message : String(error)}. The call continues without the store.`;
+        writeLog(logger, "warn", message, { operation }, `[ProcedureServer] ${message}`);
+        if (this.recordsCalls) recordIdempotencyStoreFailure(operation, otelContext.active());
+      },
+    };
   }
 
   /**

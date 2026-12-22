@@ -162,6 +162,27 @@ A failed try has one of three outcomes. The retry middleware uses the outcome an
 - A keyed call continues when its caller goes away, so that the next try can get its result. Only its deadline and the stop of the server end it.
 - `new ProcedureServer({ idempotency: false })` turns this off. The default keeps 1000 results for 10 minutes.
 
+### The results after a restart
+
+The results are in the memory of the process, so a restart loses them. The option `store` keeps them in a store too. `@procedures/sqlite/idempotency` has a store in a table of SQLite:
+
+```ts
+import { openDatabase } from "@mark1russell7/sqlite";
+import { ProcedureServer } from "@procedures/client";
+import { sqliteIdempotencyStore } from "@procedures/sqlite/idempotency";
+
+const db = openDatabase("./data/host.db");
+const server = new ProcedureServer({ registry, idempotency: { store: sqliteIdempotencyStore(db) } });
+```
+
+- The key is the same: the path, the principal and the idempotency key. The time to live is the same too, and it starts at the end of the first run.
+- The store keeps the JSON text of a result. Give it the protection of that data.
+- A run that a crash or a stop cuts leaves no result. After the restart, the next try runs the procedure again.
+- A stream goes into the store at its end. After that, a repeat gets `DUPLICATE`, also after a restart.
+- A store that fails does not fail the call. The server writes a warning, counts the failure and continues with its memory.
+- A store is not a lock. Two hosts that run at the same time can each run a call with one key.
+- Another store implements the three functions of `IdempotencyStore`: `get`, `set` and `delete`.
+
 ## Errors and explanations
 
 | Code | Reason | HTTP |

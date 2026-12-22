@@ -348,6 +348,7 @@ An error of a handler with a code of its own keeps that code on each face, for a
 - The retry middleware of the client retries only while no item reached the reader. Thus it sends a stream again when the first item is a retryable error.
 - After the first item, the flag only tells the application.
 - For a keyed call to a procedure that is not idempotent, the server keeps the response of the first try. A retryable end of its stream removes that response, as a retryable error response does. Thus the next try with the key starts the procedure again.
+- A server with an idempotency store keeps that response after a restart too, for the same time.
 - Without NDJSON, the server reads the stream and gives its last item as JSON. An error of the stream before its first item gets the flag of its code, and after an item false.
 - This rule agrees with the rule of a cut (CLI-48): the flag is false when the call can have had its effect.
 

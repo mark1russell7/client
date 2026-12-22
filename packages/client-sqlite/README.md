@@ -657,6 +657,27 @@ const users = new HybridStorage(remote, {
 });
 ```
 
+## The store of keyed calls
+
+A `ProcedureServer` keeps the result of a call with an idempotency key, so a retry does not do a write two times. `sqliteIdempotencyStore` keeps these results in a table. Thus a retry to a host after a restart gets the first result too.
+
+```ts
+import { openDatabase } from "@mark1russell7/sqlite";
+import { ProcedureServer } from "@procedures/client";
+import { sqliteIdempotencyStore } from "@procedures/sqlite/idempotency";
+
+const db = openDatabase("./data/host.db");
+const store = sqliteIdempotencyStore(db, { table: "idempotency_keys", maxEntries: 1000 });
+const server = new ProcedureServer({ registry, idempotency: { store } });
+```
+
+- The two options have these values as their defaults. The table can be in the database file of the host.
+- Each write is one transaction. It also removes the expired results, and the results above `maxEntries`.
+- The caller opens the database. Close it after the stop of the server.
+- The table has the output of each keyed call as text. Give the file the protection of that data.
+
+[CAPABILITIES.md](../client/docs/CAPABILITIES.md) tells which results the server keeps.
+
 ## Usage Examples
 
 ### Basic Database Operations
@@ -844,6 +865,7 @@ client-sqlite/
 │   ├── module.ts             # The procedures as data, and the sqlite.query, sqlite.execute and logs.* handlers
 │   ├── register.ts           # The ./register entry: registers the module
 │   ├── storage.ts            # SqliteStorage, the collection storage (the ./storage entry)
+│   ├── idempotency.ts        # sqliteIdempotencyStore, the store of keyed calls (the ./idempotency entry)
 │   ├── engines.ts            # The engine of SqliteStorage: node:sqlite through @mark1russell7/sqlite
 │   ├── load.ts               # The load of @mark1russell7/sqlite
 │   ├── procedures/db/        # sqlite.tables, sqlite.schema, sqlite.transaction, sqlite.migrate, sqlite.backup
