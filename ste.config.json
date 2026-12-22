@@ -164,6 +164,12 @@
     "packages/testkit/README.md",
     "packages/testkit/src/module.ts",
     "packages/service/README.md",
+    "packages/boundaries/README.md",
+    "packages/boundaries/src/module.ts",
+    "packages/api-report/README.md",
+    "packages/api-report/src/module.ts",
+    "packages/ste-lint/README.md",
+    "packages/ste-lint/src/module.ts",
     "packages/service/src/module.ts"
   ],
   "ignore": [
