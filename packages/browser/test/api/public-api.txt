@@ -68,9 +68,8 @@ chromiumBuilds: dist/launch.d.ts#chromiumBuilds
 diskFileAccess: dist/profiles.d.ts#diskFileAccess
 findBookmarkFiles: dist/profiles.d.ts#findBookmarkFiles
 findBrowser: dist/browser.d.ts#findBrowser
-isImageFile: dist/screenshot-format.d.ts#isImageFile
 findBrowsers: dist/browser.d.ts#findBrowsers
-isImageFile: dist/screenshot.d.ts#isImageFile
+isImageFile: dist/screenshot-format.d.ts#isImageFile
 isPdfFile: dist/pdf.d.ts#isPdfFile
 launchChromium: dist/launch.d.ts#launchChromium
 openBrowserSession: dist/session.d.ts#openBrowserSession
