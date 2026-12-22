@@ -64,6 +64,7 @@
   },
   "dependencies": {
     "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/text": "^0.0.39",
     "@procedures/algebra": "workspace:*",
     "@procedures/chaos": "workspace:*",
     "@procedures/cli-kit": "workspace:*",
@@ -129,6 +130,8 @@
     "@procedures/datastore": "workspace:*",
     "@procedures/docker": "workspace:*",
     "@procedures/env": "workspace:*",
+    "@procedures/kube": "workspace:*",
+    "@procedures/linux-net": "workspace:*",
     "@procedures/etcdctl": "workspace:*",
     "@procedures/eventlog": "workspace:*",
     "@procedures/exif": "workspace:*",

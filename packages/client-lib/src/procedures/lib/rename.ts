@@ -24,6 +24,10 @@ import { Project, SyntaxKind } from "ts-morph";
 import type { ProcedureContext } from "@procedures/client";
 import type { LibRenameInput, LibRenameOutput, RenameChange } from "../../types.js";
 import { resolveWorkspaceRoot } from "../../workspace.js";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+
+/** The progress of a rename: log records in the trace of the call. */
+const log = diagnostics("@procedures/lib");
 
 interface FsGlobOutput { pattern: string; matches: string[]; }
 interface FsGlobInput { pattern: string; cwd: string; absolute: boolean; ignore: string[]; }
@@ -291,23 +295,22 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
     };
   }
 
-  console.error(`[lib.rename] ${dryRun ? "[DRY RUN] " : ""}Renaming "${oldName}" → "${newName}"`);
-  console.error(`[lib.rename] Scanning ${resolvedRoot}...`);
+  const facts = { "package.name.old": oldName, "package.name.new": newName, "rename.dry_run": dryRun === true };
+  log.info("The rename of a package started", facts);
 
   // Find all package.json files
   const packageJsonFiles = await findPackageJsonFiles(resolvedRoot, ctx);
-  console.error(`[lib.rename] Found ${packageJsonFiles.length} package.json files`);
 
   // Find all TypeScript files
   const tsFiles = await findTypeScriptFiles(resolvedRoot, ctx);
-  console.error(`[lib.rename] Found ${tsFiles.length} TypeScript files`);
+  log.debug("The rename found its files", { ...facts, "rename.manifests": packageJsonFiles.length, "rename.sources": tsFiles.length });
 
   // 1. Update package.json name field (find the package being renamed)
   for (const pkgPath of packageJsonFiles) {
     const change = await updatePackageJsonName(pkgPath, oldName, newName, dryRun, ctx);
     if (change) {
       changes.push(change);
-      console.error(`[lib.rename] ${dryRun ? "Would update" : "Updated"} package name: ${pkgPath}`);
+      log.debug("The rename changed the name of a package", { ...facts, "file.path": pkgPath });
     }
   }
 
@@ -316,9 +319,7 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
     const depChanges = await updatePackageJsonDependencies(pkgPath, oldName, newName, dryRun, ctx);
     changes.push(...depChanges);
     if (depChanges.length > 0) {
-      console.error(
-        `[lib.rename] ${dryRun ? "Would update" : "Updated"} ${depChanges.length} dependencies in: ${pkgPath}`
-      );
+      log.debug("The rename changed the dependencies of a package", { ...facts, "file.path": pkgPath, "rename.changes": depChanges.length });
     }
   }
 
@@ -327,9 +328,7 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
     const importChanges = updateTypeScriptImports(tsFiles, oldName, newName, dryRun);
     changes.push(...importChanges);
     if (importChanges.length > 0) {
-      console.error(
-        `[lib.rename] ${dryRun ? "Would update" : "Updated"} ${importChanges.length} TypeScript imports`
-      );
+      log.debug("The rename changed the imports of the sources", { ...facts, "rename.changes": importChanges.length });
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
@@ -344,7 +343,12 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
     total: changes.length,
   };
 
-  console.error(`[lib.rename] Summary: ${summary.packageNames} package names, ${summary.dependencies} dependencies, ${summary.imports} imports`);
+  log.info("The rename of a package ended", {
+    ...facts,
+    "rename.package_names": summary.packageNames,
+    "rename.dependencies": summary.dependencies,
+    "rename.imports": summary.imports,
+  });
 
   return {
     success: errors.length === 0,

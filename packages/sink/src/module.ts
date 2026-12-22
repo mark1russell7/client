@@ -38,6 +38,7 @@ import { sinkSlowest } from "./procedures/sink/slowest.js";
 import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
 import { sinkTraces } from "./procedures/sink/traces.js";
+import { sinkTraceShape } from "./procedures/sink/trace-shape.js";
 import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
 import { sinkServiceGraph } from "./procedures/sink/service-graph.js";
 import { sinkAlerts } from "./procedures/sink/alerts.js";
@@ -84,6 +85,8 @@ import {
   SinkStatsOutputSchema,
   SinkTraceInputSchema,
   SinkTraceOutputSchema,
+  SinkTraceShapeInputSchema,
+  SinkTraceShapeOutputSchema,
   SinkTraceShapeRatchetInputSchema,
   SinkTraceShapeRatchetOutputSchema,
   type SinkErrorsInput,
@@ -122,6 +125,8 @@ import {
   type SinkStatsOutput,
   type SinkTraceInput,
   type SinkTraceOutput,
+  type SinkTraceShapeInput,
+  type SinkTraceShapeOutput,
   type SinkTraceShapeRatchetInput,
   type SinkTraceShapeRatchetOutput,
   SinkChartEventsInputSchema,
@@ -418,6 +423,19 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkTraceqlInput, ctx?: ProcedureContext): Promise<SinkTraceqlOutput> => sinkTraceql(input, context(ctx)))
     .build();
 
+  const traceShape = createProcedure()
+    .path(["sink", "traceShape"])
+    .input(SinkTraceShapeInputSchema)
+    .output(SinkTraceShapeOutputSchema)
+    .meta({
+      description:
+        "Give the shape of the traces of each service of a window from the OTLP sink: the spans of each trace, the deep traces, the traces across services, the spans with a lost parent, the spans with the semantic conventions, and the strings with the shape of a token",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkTraceShapeInput, ctx?: ProcedureContext): Promise<SinkTraceShapeOutput> => sinkTraceShape(input, context(ctx)))
+    .build();
+
   const traceShapeRatchet = createProcedure()
     .path(["sink", "traceShapeRatchet"])
     .input(SinkTraceShapeRatchetInputSchema)
@@ -633,6 +651,7 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     logql,
     promql,
     traceql,
+    traceShape,
     traceShapeRatchet,
     serviceGraph,
     profiles,

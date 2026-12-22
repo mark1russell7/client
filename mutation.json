@@ -5,7 +5,8 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/bin/**"],
       "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
       "parts": {
-        "wraps": ["src/exports/**/*.ts", "src/wraps.ts", "src/wraps-cli.ts", "src/wraps-module.ts"],
+        "generate": ["src/exports/generate.ts"],
+        "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
         "codegen": [
           "src/api.ts",
           "src/codegen-closure.ts",
@@ -48,7 +49,12 @@
     },
     "datastore": {
       "dir": "packages/datastore",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"],
+      "parts": {
+        "catalog": ["src/catalog/**/*.ts", "src/move/**/*.ts"],
+        "contract": ["src/contract/**/*.ts", "src/*.ts"],
+        "adapters": ["src/eventlog/**/*.ts", "src/file-cell/**/*.ts", "src/graph/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/sqlite/**/*.ts", "src/testing/**/*.ts"]
+      }
     },
     "apps": {
       "dir": "packages/apps",

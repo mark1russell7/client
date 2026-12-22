@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { allProcedures } from "./all-procedures";
 import { procedures } from "./index";
 import { loadProcedure } from "./schemas";
 
@@ -13,6 +14,12 @@ describe("the procedure schemas", () => {
     for (const procedure of procedures) {
       expect(Object.keys(procedure), procedure.key).not.toContain("input");
       expect(Object.keys(procedure), procedure.key).not.toContain("output");
+    }
+  });
+
+  it("have a description only when the Composer or the page of the MCP tools shows it", () => {
+    for (const procedure of procedures) {
+      expect(procedure.description !== undefined, procedure.key).toBe(procedure.browser || procedure.mcp);
     }
   });
 
@@ -28,7 +35,7 @@ describe("the procedure schemas", () => {
 
   it("hold the start of each description, and the page of a procedure loads all of it", async () => {
     let shortened = 0;
-    for (const procedure of procedures) {
+    for (const procedure of allProcedures) {
       expect(procedure.description.length, procedure.key).toBeLessThanOrEqual(120);
       const loaded = await loadProcedure(procedure.key);
       const full = (loaded?.description ?? "").replace(/\s+/g, " ").trim();

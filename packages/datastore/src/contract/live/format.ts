@@ -8,6 +8,8 @@
  * - `caught-up` tells that the session sent each change up to its position.
  * - `beat` tells that the session is alive. It has the position of the last change that the session sent.
  * - `reset` tells the reader to drop its rows. A snapshot follows it.
+ * - A store can lose its log and start a new one. Then the same position is a different change. So a snapshot can name its
+ *   log, and the reader gives that name back with its position.
  */
 
 import * as z from "zod";
@@ -28,13 +30,17 @@ export const LIVE_RESET_REASONS = ["too-old", "ahead", "query-changed"] as const
  * The reason of a `reset`.
  *
  * - `too-old`: the server does not keep the changes after the position of the reader.
- * - `ahead`: the position of the reader is after the last change of the server. The positions of the server started again.
+ * - `ahead`: the position of the reader is after the last change of the server, or it is a position of another log. The
+ *   positions of the server started again.
  * - `query-changed`: the query or its rights changed, so the old rows do not apply.
  */
 export type LiveResetReason = (typeof LIVE_RESET_REASONS)[number];
 
 /** A position or a version: a whole number from 0. */
 const PositionSchema = z.number().int().min(0).describe("A position: the number of a change of the store");
+
+/** The name of a log of changes. */
+const LogSchema = z.string().min(1).max(200).describe("The name of the log of the position, from the last snapshot");
 
 /** One row of a live query: its id, its version and its cells. */
 export const LiveRowSchema: z.ZodType<LiveRow> = z.object({ id: z.string(), version: PositionSchema, values: z.record(z.string(), z.unknown()) });
@@ -59,7 +65,7 @@ export interface LiveOut {
 
 /** The schema of each message of the format. */
 export const LiveMessageSchema: z.ZodType<LiveMessage> = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("snapshot"), position: PositionSchema, rows: z.array(LiveRowSchema) }),
+  z.object({ type: z.literal("snapshot"), position: PositionSchema, log: LogSchema.optional(), rows: z.array(LiveRowSchema) }),
   z.object({ type: z.literal("changes"), from: PositionSchema, position: PositionSchema, rows: z.array(LiveRowSchema), out: z.array(LiveOutSchema) }),
   z.object({ type: z.literal("caught-up"), position: PositionSchema }),
   z.object({ type: z.literal("beat"), position: PositionSchema }),
@@ -70,6 +76,8 @@ export const LiveMessageSchema: z.ZodType<LiveMessage> = z.discriminatedUnion("t
 export interface LiveSnapshot {
   readonly type: "snapshot";
   readonly position: number;
+  /** The name of the log of the position. It is absent for a source with no name. */
+  readonly log?: string | undefined;
   readonly rows: readonly LiveRow[];
 }
 
@@ -106,12 +114,15 @@ export type LiveMessage = LiveSnapshot | LiveChanges | LiveCaughtUp | LiveBeat |
 /** The input of a live read: the position of the reader, and the longest wait for a change in ms. */
 export const LiveReadInputSchema: z.ZodType<LiveReadInput> = z.object({
   since: PositionSchema.optional(),
+  log: LogSchema.optional(),
   waitMs: z.number().int().min(0).max(60_000).optional(),
 });
 
 /** The input of a live read. With no `since`, the answer starts with a snapshot. With `waitMs`, the read is a long poll. */
 export interface LiveReadInput {
   readonly since?: number | undefined;
+  /** The log of the last snapshot of the reader. A position of another log gives a reset. */
+  readonly log?: string | undefined;
   readonly waitMs?: number | undefined;
 }
 
@@ -124,11 +135,13 @@ export interface LiveReadOutput {
 }
 
 /** The input of a live watch: the position of the reader. With no `since`, the stream starts with a snapshot. */
-export const LiveWatchInputSchema: z.ZodType<LiveWatchInput> = z.object({ since: PositionSchema.optional() });
+export const LiveWatchInputSchema: z.ZodType<LiveWatchInput> = z.object({ since: PositionSchema.optional(), log: LogSchema.optional() });
 
 /** The input of a live watch. */
 export interface LiveWatchInput {
   readonly since?: number | undefined;
+  /** The log of the last snapshot of the reader. A position of another log gives a reset. */
+  readonly log?: string | undefined;
 }
 
 /** The abort signal of a session: the part of an `AbortSignal` that the live queries use. */

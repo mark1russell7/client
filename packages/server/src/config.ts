@@ -4,6 +4,7 @@
  * Parses command line arguments for the server.
  */
 
+import { createPrinter } from "@mark1russell7/text/print";
 import type { ServerConfig, TransportConfig } from "./types.js";
 
 const TRANSPORT_TYPES = ["http", "websocket", "local"] as const;
@@ -217,7 +218,7 @@ export function parseConfig(argv: string[]): ServerConfig {
 }
 
 function printHelp(): void {
-  console.log(`
+  createPrinter({ out: process.stdout }).line(`
 procedure-server - General procedure server
 
 USAGE:

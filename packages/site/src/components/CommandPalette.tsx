@@ -6,7 +6,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
-import { packages, procedures } from "../data";
+import { allProcedures } from "../data/all-procedures";
+import { packages } from "../data/packages";
 import { examples } from "../lib/examples";
 import { encodeProgram } from "../lib/program";
 import { docHref, href, navigate } from "../lib/router";
@@ -119,7 +120,7 @@ function commands(onDone: (message: string) => void): Command[] {
       run: () => go(href("composer", undefined, { example: example.id })),
     });
   }
-  for (const procedure of procedures) {
+  for (const procedure of allProcedures) {
     list.push({
       id: `procedure:${procedure.key}`,
       kind: "procedure",

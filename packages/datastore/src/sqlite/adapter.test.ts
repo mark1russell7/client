@@ -1,12 +1,13 @@
 /** The tests of the edges of the SQLite adapter: tables that it does not know, a file of a different program and a bad change. */
 
+import { MAX_QUERY_ROWS } from "@mark1russell7/coeval/query";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/index.js";
-import { CONTRACT_CATALOG, row } from "../testing/fixtures.js";
+import { CONTRACT_CATALOG, PEOPLE, row } from "../testing/fixtures.js";
 import { sqliteAdapter } from "./index.js";
 
 let folder: string;
@@ -46,6 +47,16 @@ describe("the SQLite adapter", () => {
     await adapter.close();
   });
 
+  it("keeps a cell with no column when a new delete rule copies the table", async () => {
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG, path: file });
+    const odd = { id: "t1", values: { s_title: "Paint", s_points: 2, other: { deep: [1] } } };
+    await adapter.write([{ type: "set", collection: "s-tasks", id: "t1", row: odd }]);
+    const after: Catalog = { ...CONTRACT_CATALOG, links: CONTRACT_CATALOG.links.map((link) => (link.left.name === "owned" ? { ...link, onDelete: "clear" } : link)) };
+    await adapter.reshape!({ before: CONTRACT_CATALOG, after });
+    expect(await adapter.collection("s-tasks").getAll()).toEqual([odd]);
+    await adapter.close();
+  });
+
   it("copies the rows of a table of a different program into a STRICT table", async () => {
     const db = openDatabase(file);
     db.exec('CREATE TABLE "s-people" ("_id" TEXT PRIMARY KEY, "s_name" TEXT, "s_extra" TEXT)');
@@ -63,6 +74,24 @@ describe("the SQLite adapter", () => {
     await adapter.write(["b1", "b2"].map((id) => ({ type: "set" as const, collection: "s-badges", id, row: row(id, { person: "p1" }) })));
     await expect(adapter.reshape!({ before: withBadgeLink("one-to-many"), after: withBadgeLink("one-to-one") })).rejects.toMatchObject({ code: "BAD_ROWS" });
     expect((await adapter.collection("s-badges").getAll()).map(({ id }) => id)).toEqual(["b1", "b2"]);
+    await adapter.close();
+  });
+
+  it("stops at one row more than the most rows of a plan, and keeps a smaller limit of the query", async () => {
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+    for (const row of PEOPLE) await adapter.write([{ type: "set", collection: "s-people", id: row.id, row }]);
+    const query = { format: "query/1", from: { table: "people" }, order: [{ column: "people._id" }], select: [{ column: "people._id", as: "id" }] } as const;
+    const tables = { people: { collection: "s-people", columns: {} } };
+    const idsOf = async (plan: { limit?: number; maxRows?: number }) =>
+      (await adapter.run!({ query: { ...query, ...(plan.limit === undefined ? {} : { limit: plan.limit }) }, tables, maxRows: plan.maxRows })).map(({ id }) => id);
+    const all = PEOPLE.map(({ id }) => id);
+    expect(all.length).toBeGreaterThan(3);
+    expect(await idsOf({})).toEqual(all);
+    expect(await idsOf({ maxRows: 2 })).toEqual(all.slice(0, 3));
+    expect(await idsOf({ maxRows: 2, limit: 1 })).toEqual(all.slice(0, 1));
+    expect(await idsOf({ maxRows: 1, limit: 3 })).toEqual(all.slice(0, 2));
+    expect(await idsOf({ maxRows: MAX_QUERY_ROWS, limit: 1 })).toEqual(all.slice(0, 1));
+    expect(await idsOf({ maxRows: MAX_QUERY_ROWS })).toEqual(all);
     await adapter.close();
   });
 

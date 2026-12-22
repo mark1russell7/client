@@ -391,6 +391,7 @@ export interface CliRunOptions {
     cwd?: string | undefined;
     timeout?: number | undefined;
     env?: Record<string, string> | undefined;
+    stdin?: string | undefined;
 }
 
 ### dist/cli/tool.d.ts#CliShellInput
@@ -400,6 +401,7 @@ export interface CliShellInput {
     cwd?: string;
     timeout?: number;
     env?: Record<string, string>;
+    stdin?: string;
 }
 
 ### dist/cli/tool.d.ts#CliTool
@@ -847,6 +849,7 @@ export declare const ShellRunInputSchema: z.ZodObject<{
     env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     timeout: z.ZodOptional<z.ZodNumber>;
     encoding: z.ZodDefault<z.ZodString>;
+    stdin: z.ZodOptional<z.ZodString>;
 }>;
 
 ### dist/types.d.ts#ShellRunOutput

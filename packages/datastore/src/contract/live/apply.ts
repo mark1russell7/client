@@ -31,6 +31,8 @@ export interface LiveState {
   floor: number;
   /** The position up to which the reader has each change, or `NO_POSITION`. */
   position: number;
+  /** The log of the latest snapshot. It is `undefined` when the snapshot names no log. */
+  log: string | undefined;
   /** The position of the latest `caught-up` or `beat`, or `NO_POSITION`. */
   head: number;
   /** The ranges of the changes after a gap, as pairs of `from` and `position`. */
@@ -52,7 +54,7 @@ export interface LiveApplied {
 
 /** This function gives a new state with no rows. */
 export function emptyLiveState(): LiveState {
-  return { entries: new Map(), floor: NO_POSITION, position: NO_POSITION, head: NO_POSITION, early: [] };
+  return { entries: new Map(), floor: NO_POSITION, position: NO_POSITION, log: undefined, head: NO_POSITION, early: [] };
 }
 
 /** This function gives the rows of a state, in the order of their ids. */
@@ -104,6 +106,7 @@ export function applyLiveMessage(state: LiveState, message: LiveMessage): LiveAp
       state.entries.clear();
       state.floor = NO_POSITION;
       state.position = NO_POSITION;
+      state.log = undefined;
       state.head = NO_POSITION;
       state.early.length = 0;
       return { changed, stale: 0, behind: false };
@@ -126,6 +129,7 @@ export function applyLiveMessage(state: LiveState, message: LiveMessage): LiveAp
         }
       }
       state.floor = message.position;
+      state.log = message.log;
       if (state.position === NO_POSITION) state.position = message.position;
       advance(state, state.position, message.position);
       return { changed, stale, behind: false };

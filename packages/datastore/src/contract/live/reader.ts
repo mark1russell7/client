@@ -28,8 +28,11 @@ export type LiveStrategyName = (typeof LIVE_STRATEGIES)[number];
 export interface LiveStrategy {
   /** The name of the strategy in the telemetry. */
   readonly name: string;
-  /** This method opens one session from `since` and gives its messages. It ends at the abort, and it throws at an error of the transport. */
-  open(since: number | undefined, signal: LiveSignal): AsyncIterable<LiveMessage>;
+  /**
+   * This method opens one session from `since` and gives its messages. It ends at the abort, and it throws at an error of
+   * the transport. `log` is the log of the last snapshot of the reader.
+   */
+  open(since: number | undefined, signal: LiveSignal, log?: string): AsyncIterable<LiveMessage>;
 }
 
 /** The parts of a client that the strategies use. A `Client` of `@procedures/client` has them. */
@@ -67,8 +70,8 @@ export function streamStrategy(caller: LiveCaller, path: readonly string[], name
   const method = pathToMethod([...path, "watch"]);
   return {
     name,
-    async *open(since, signal) {
-      for await (const data of caller.stream<LiveWatchInput, unknown>(method, since === undefined ? {} : { since }, { signal })) {
+    async *open(since, signal, log) {
+      for await (const data of caller.stream<LiveWatchInput, unknown>(method, since === undefined ? {} : { since, ...(log === undefined ? {} : { log }) }, { signal })) {
         if (signal.aborted) return;
         yield checked(data);
       }
@@ -90,15 +93,17 @@ function readStrategy(caller: LiveCaller, path: readonly string[], name: string,
   const method = pathToMethod([...path, "read"]);
   return {
     name,
-    async *open(since, signal) {
+    async *open(since, signal, log) {
       let from = since;
+      let name = log;
       while (!signal.aborted) {
-        const input: LiveReadInput = { ...(from === undefined ? {} : { since: from }), ...(waitMs > 0 && from !== undefined ? { waitMs } : {}) };
+        const input: LiveReadInput = { ...(from === undefined ? {} : { since: from }), ...(from === undefined || name === undefined ? {} : { log: name }), ...(waitMs > 0 && from !== undefined ? { waitMs } : {}) };
         const answer = await caller.call<LiveReadInput, LiveReadOutput>(method, input, { signal });
         if (signal.aborted) return;
         for (const data of answer.messages) {
           const message = checked(data);
           if (message.type === "caught-up") from = message.position;
+          if (message.type === "snapshot") name = message.log;
           yield message;
         }
         if (everyMs > 0) await pause(clock, everyMs, signal);
@@ -210,7 +215,7 @@ export function readLiveQuery(strategy: LiveStrategy, options: LiveReaderOptions
       };
       try {
         watchIdle();
-        for await (const message of untilAbort(strategy.open(liveSince(state), session.signal), session.signal)) {
+        for await (const message of untilAbort(strategy.open(liveSince(state), session.signal, state.log), session.signal)) {
           watchIdle();
           countLiveMessage("client", message.type);
           const applied = applyLiveMessage(state, message);

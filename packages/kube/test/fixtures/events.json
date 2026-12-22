@@ -1,0 +1,50 @@
+{
+ "apiVersion": "v1",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Event",
+   "metadata": {
+    "name": "web.1",
+    "namespace": "shop",
+    "creationTimestamp": "2026-12-02T10:01:00Z"
+   },
+   "type": "Warning",
+   "reason": "BackOff",
+   "message": "Back-off restarting failed container",
+   "count": 12,
+   "lastTimestamp": "2026-12-02T10:30:00Z",
+   "involvedObject": {
+    "kind": "Pod",
+    "name": "web-7d9c-abcde",
+    "namespace": "shop"
+   }
+  },
+  {
+   "apiVersion": "events.k8s.io/v1",
+   "kind": "Event",
+   "metadata": {
+    "name": "waits.1",
+    "namespace": "shop",
+    "creationTimestamp": "2026-12-02T10:05:00Z"
+   },
+   "type": "Normal",
+   "reason": "Scheduled",
+   "note": "Successfully assigned",
+   "eventTime": "2026-12-02T10:05:00.000000Z",
+   "series": {
+    "count": 4,
+    "lastObservedTime": "2026-12-02T10:31:00.000000Z"
+   },
+   "regarding": {
+    "kind": "Pod",
+    "name": "waits",
+    "namespace": "shop"
+   }
+  }
+ ],
+ "kind": "List",
+ "metadata": {
+  "resourceVersion": ""
+ }
+}
