@@ -33,6 +33,7 @@ type HandlerReference: dist/storage/types.d.ts#HandlerReference
 type HybridMode: dist/storage/hybrid.d.ts#HybridMode
 HybridStorage: dist/storage/hybrid.d.ts#HybridStorage
 type HybridStorageOptions: dist/storage/hybrid.d.ts#HybridStorageOptions
+type JoinHintsOptions: dist/storage/hint-window.d.ts#JoinHintsOptions
 type LocalCopyStorage: dist/storage/hybrid.d.ts#LocalCopyStorage
 MemoryProgramStore: dist/program-store/memory.d.ts#MemoryProgramStore
 MemoryQueueStore: dist/storage/queue.d.ts#MemoryQueueStore
@@ -72,6 +73,7 @@ type RemoteChangeListener: dist/storage/feed.d.ts#RemoteChangeListener
 type RemoteChanges: dist/storage/feed.d.ts#RemoteChanges
 type SerializeOptions: dist/storage/serialization.d.ts#SerializeOptions
 type SerializedProcedure: dist/storage/types.d.ts#SerializedProcedure
+type StorageKeyMap: dist/storage/key-map.d.ts#StorageKeyMap
 type StoredProgram: dist/program-store/types.d.ts#StoredProgram
 type SyncConflict: dist/storage/types.d.ts#SyncConflict
 type SyncDirection: dist/storage/types.d.ts#SyncDirection
@@ -119,6 +121,10 @@ getProcedureKey: dist/storage/serialization.d.ts#getProcedureKey
 getProcedureStore: dist/storage/synced-registry.d.ts#getProcedureStore
 getProgramStore: dist/program-store/attach.d.ts#getProgramStore
 getSerializedKey: dist/storage/serialization.d.ts#getSerializedKey
+joinHints: dist/storage/hint-window.d.ts#joinHints
+joinedHint: dist/storage/hint-window.d.ts#joinedHint
+mapStorageKeys: dist/storage/key-map.d.ts#mapStorageKeys
+prefixKeyMap: dist/storage/key-map.d.ts#prefixKeyMap
 procedureLoadProcedure: dist/program-store/procedures.d.ts#procedureLoadProcedure
 procedureRegisterProcedure: dist/storage/procedures.d.ts#procedureRegisterProcedure
 procedureRemoteProcedure: dist/program-store/procedures.d.ts#procedureRemoteProcedure
@@ -206,6 +212,7 @@ IndexedDbQueueStore: dist/indexeddb/queue-store.d.ts#IndexedDbQueueStore
 IndexedDbStorage: dist/indexeddb/document-storage.d.ts#IndexedDbStorage
 type IndexedDbStorageOptions: dist/indexeddb/document-storage.d.ts#IndexedDbStorageOptions
 IndexedDbSyncStateStore: dist/indexeddb/sync-state-store.d.ts#IndexedDbSyncStateStore
+type JoinHintsOptions: dist/storage/hint-window.d.ts#JoinHintsOptions
 type LocalCopyStorage: dist/storage/hybrid.d.ts#LocalCopyStorage
 MemoryProgramStore: dist/program-store/memory.d.ts#MemoryProgramStore
 MemoryQueueStore: dist/storage/queue.d.ts#MemoryQueueStore
@@ -230,6 +237,7 @@ type RemoteChangeFeed: dist/storage/feed.d.ts#RemoteChangeFeed
 type RemoteChangeHint: dist/storage/feed.d.ts#RemoteChangeHint
 type RemoteChangeListener: dist/storage/feed.d.ts#RemoteChangeListener
 type RemoteChanges: dist/storage/feed.d.ts#RemoteChanges
+type StorageKeyMap: dist/storage/key-map.d.ts#StorageKeyMap
 type StoredProgram: dist/program-store/types.d.ts#StoredProgram
 type SyncError: dist/storage/types.d.ts#SyncError
 type SyncState: dist/storage/sync-state.d.ts#SyncState
@@ -253,6 +261,10 @@ type TabSnapshotOptions: dist/storage/tab-coordinator.d.ts#TabSnapshotOptions
 artifactDbId: dist/storage/artifact-db.d.ts#artifactDbId
 artifactDbSegment: dist/storage/artifact-db.d.ts#artifactDbSegment
 hasIndexedDb: dist/indexeddb/idb.d.ts#hasIndexedDb
+joinHints: dist/storage/hint-window.d.ts#joinHints
+joinedHint: dist/storage/hint-window.d.ts#joinedHint
+mapStorageKeys: dist/storage/key-map.d.ts#mapStorageKeys
+prefixKeyMap: dist/storage/key-map.d.ts#prefixKeyMap
 
 ## Declarations
 
@@ -769,6 +781,18 @@ export declare class FileQueueStore implements QueueStore {
     clear(): Promise<void>;
 }
 
+### dist/storage/hint-window.d.ts#JoinHintsOptions
+export interface JoinHintsOptions {
+    readonly window: Duration;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/storage/hint-window.d.ts#joinHints
+export declare function joinHints<T>(feed: RemoteChangeFeed<T>, options: JoinHintsOptions): RemoteChangeFeed<T>;
+
+### dist/storage/hint-window.d.ts#joinedHint
+export declare function joinedHint(first: RemoteChangeHint, second: RemoteChangeHint): RemoteChangeHint;
+
 ### dist/storage/hybrid.d.ts#ConflictError
 export declare class ConflictError extends Error {
     readonly ids: string[];
@@ -966,6 +990,18 @@ export declare class SyncStateError extends Error {
     readonly code = "SYNC_STATE";
     constructor(action: "load" | "write", cause: unknown);
 }
+
+### dist/storage/key-map.d.ts#StorageKeyMap
+export interface StorageKeyMap {
+    readonly toKey: (id: string) => string;
+    readonly toId: (key: string) => string;
+}
+
+### dist/storage/key-map.d.ts#mapStorageKeys
+export declare function mapStorageKeys<T>(inner: LocalCopyStorage<T>, map: StorageKeyMap): LocalCopyStorage<T>;
+
+### dist/storage/key-map.d.ts#prefixKeyMap
+export declare function prefixKeyMap(prefix: string): StorageKeyMap;
 
 ### dist/storage/procedures.d.ts#procedureRegisterProcedure
 export declare const procedureRegisterProcedure: AnyProcedure;
