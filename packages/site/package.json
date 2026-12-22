@@ -123,6 +123,7 @@
     "@procedures/chaos": "workspace:*",
     "@procedures/client": "workspace:*",
     "@procedures/coeval": "workspace:*",
+    "@procedures/crawler": "workspace:*",
     "@procedures/files": "workspace:*",
     "@procedures/highways": "workspace:*",
     "@procedures/ireko": "workspace:*",

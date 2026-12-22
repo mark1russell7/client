@@ -82,6 +82,8 @@
     "packages/strategy-space/README.md",
     "packages/strategy-space/src/module.ts",
     "packages/stack-setup/README.md",
+    "packages/crawler/README.md",
+    "packages/crawler/src/module.ts",
     "packages/render-dsl/README.md",
     "packages/render-dsl/src/module.ts",
     "packages/highways/README.md",

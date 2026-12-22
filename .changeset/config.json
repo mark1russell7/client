@@ -109,6 +109,7 @@
       "@procedures/service",
       "@procedures/room-view",
       "@procedures/electrical",
+      "@procedures/crawler",
       "@procedures/render-dsl",
       "@procedures/highways",
       "@procedures/packing",

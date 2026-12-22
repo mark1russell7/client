@@ -74,6 +74,7 @@
     "@procedures/collections-graph": "workspace:*",
     "@procedures/collections-summary-tree": "workspace:*",
     "@procedures/collections-testing": "workspace:*",
+    "@procedures/crawler": "workspace:*",
     "@procedures/files": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/highways": "workspace:*",
