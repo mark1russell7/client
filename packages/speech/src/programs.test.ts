@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { programCandidates } from "@procedures/shell/cli";
 import { whisperArgs } from "./engine.js";
-import { modelCandidates, modelFileName, requireModel, SpeechModelMissingError, WHISPER_CLI } from "./programs.js";
+import { findModel, findSpeechEngine, modelCandidates, modelFileName, requireModel, SpeechModelMissingError, WHISPER_CLI } from "./programs.js";
+import { createSpeechRunner } from "./run.js";
 
 describe("WHISPER_CLI", () => {
   it("examines WHISPER_CPP_DIR, the Program Files folders, the local programs, then the PATH on Windows", () => {
@@ -55,6 +56,53 @@ describe("the model search", () => {
     expect(error).toBeInstanceOf(SpeechModelMissingError);
     expect(error).toMatchObject({ code: "SPEECH_MODEL_MISSING", model: "tiny", searched: ["/a/ggml-tiny.bin", "/b/ggml-tiny.bin"] });
     expect((error as Error).message).toContain("examined 2 paths");
+  });
+});
+
+describe("findSpeechEngine", () => {
+  /** This function gives the options of a Linux host with these files. */
+  const host = (files: readonly string[], env: Readonly<Record<string, string>> = { PATH: "/usr/bin" }) => ({
+    platform: "linux" as const,
+    env,
+    exists: (path: string) => files.includes(path),
+  });
+
+  it("gives the paths of the engine and the model", () => {
+    const files = ["/usr/bin/whisper-cli", "/usr/bin/models/ggml-base.bin", "/srv/ggml-base.bin"];
+    expect(findSpeechEngine("base", host(files))).toEqual({ program: "/usr/bin/whisper-cli", model: "/usr/bin/models/ggml-base.bin" });
+    expect(findSpeechEngine("ggml-base.bin", { ...host(files), modelFolders: ["/srv"] })).toEqual({ program: "/usr/bin/whisper-cli", model: "/srv/ggml-base.bin" });
+  });
+
+  it("gives undefined with no engine or no model", () => {
+    expect(findSpeechEngine("base", host([]))).toBeUndefined();
+    expect(findSpeechEngine("base", { ...host(["/srv/ggml-base.bin"]), modelFolders: ["/srv"] })).toBeUndefined();
+    expect(findSpeechEngine("base", host(["/usr/bin/whisper-cli"]))).toBeUndefined();
+    expect(findModel("base", host(["/usr/bin/whisper-cli"]))).toBeUndefined();
+  });
+
+  it("gives undefined for a path of an option or a variable that has no file", () => {
+    const files = ["/srv/ggml-base.bin", "/opt/whisper-cli"];
+    const options = { ...host(files, { WHISPER_CLI_EXE: "/gone/whisper-cli" }), modelFolders: ["/srv"] };
+    expect(findSpeechEngine("base", options)).toBeUndefined();
+    expect(findSpeechEngine("base", { ...options, executable: "/opt/whisper-cli" })).toEqual({ program: "/opt/whisper-cli", model: "/srv/ggml-base.bin" });
+    expect(findSpeechEngine("base", { ...options, executable: "/gone/too" })).toBeUndefined();
+  });
+
+  it("gives the same two files that a run of the runner starts", async () => {
+    const options = { ...host(["/usr/bin/whisper-cli", "/srv/ggml-tiny.bin", "/usr/bin/models/ggml-tiny.bin"]), modelFolders: ["/srv"] };
+    const started: { command: string; args: string[] }[] = [];
+    const client = {
+      call: async (_path: readonly string[], input: { command: string; args: string[] }) => {
+        started.push(input);
+        return { exitCode: 3, stdout: "", stderr: "stop", success: false };
+      },
+    };
+    await expect(createSpeechRunner(options).transcribe({ file: "/a.wav", model: { name: "tiny" }, timeout: 1000 }, { client } as never)).rejects.toThrow("exit code 3");
+    const found = findSpeechEngine("tiny", options);
+    expect(found).toBeDefined();
+    expect(started).toHaveLength(1);
+    expect(started[0]?.command).toBe(found?.program);
+    expect(started[0]?.args.slice(0, 2)).toEqual(["-m", found?.model]);
   });
 });
 
