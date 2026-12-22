@@ -47,6 +47,11 @@
       "import": "./dist/twilio-serverless.js",
       "default": "./dist/twilio-serverless.js"
     },
+    "./twilio-sync": {
+      "types": "./dist/twilio-sync.d.ts",
+      "import": "./dist/twilio-sync.js",
+      "default": "./dist/twilio-sync.js"
+    },
     "./webhook": {
       "types": "./dist/webhook.d.ts",
       "import": "./dist/webhook.js",
@@ -134,6 +139,7 @@
       "./pushover",
       "./twilio",
       "./twilio-serverless",
+      "./twilio-sync",
       "./webhook",
       "./email"
     ],
