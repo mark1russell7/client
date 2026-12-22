@@ -92,3 +92,6 @@ export {
   type SqliteEngineName,
   type SqliteStorageOptions,
 } from "./storage.js";
+
+// The store of the results of keyed calls. The entry @procedures/sqlite/idempotency has it alone.
+export { sqliteIdempotencyStore, type SqliteIdempotencyStoreOptions } from "./idempotency.js";

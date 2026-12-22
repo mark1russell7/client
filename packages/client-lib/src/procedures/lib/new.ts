@@ -9,7 +9,9 @@
  * procedures to the module, and they compile.
  * Uses fs.* and shell.* procedures via ctx.client.call() for all operations.
  *
- * After it, run `pnpm install` and `pnpm build` in the workspace root.
+ * The new package joins the fixed group of changesets, and the devDependencies of the packages that
+ * list each package (`mark` and the site). After it, do the steps that `operations` prints: the
+ * install and the build, and later the coverage floor, which needs the tests of the package.
  */
 
 import { dirname, join } from "node:path";
@@ -24,6 +26,35 @@ interface FsGlobOutput {
 
 /** A new package joins the fixed group of changesets that holds this package. */
 const GROUP_PACKAGE = "@procedures/client";
+
+/**
+ * The packages that list each package of the workspace in their devDependencies. A test of `mark`
+ * and the data script of the site fail when one is missing.
+ */
+export const LISTING_PACKAGES: readonly string[] = ["@procedures/mark", "@procedures/site"];
+
+/**
+ * This function gives a manifest with a workspace package in its devDependencies. The name goes
+ * before the first later name, so a sorted list stays sorted. It gives undefined when the manifest
+ * already has the package as a dependency.
+ */
+export function withDevDependency(manifest: Record<string, unknown>, packageName: string): Record<string, unknown> | undefined {
+  const dependencies = manifest["dependencies"] as Record<string, string> | undefined;
+  const entries = Object.entries((manifest["devDependencies"] ?? {}) as Record<string, string>);
+  if (dependencies?.[packageName] !== undefined || entries.some(([name]) => name === packageName)) return undefined;
+  const later = entries.findIndex(([name]) => name > packageName);
+  entries.splice(later < 0 ? entries.length : later, 0, [packageName, "workspace:*"]);
+  return { ...manifest, devDependencies: Object.fromEntries(entries) };
+}
+
+/** The steps after `lib.new`, in their order. A person does them, because each one needs the code of the package. */
+function nextSteps(name: string, packageName: string, rootPath: string): string[] {
+  return [
+    `Created ${packageName}. Next: run pnpm install and pnpm build in ${rootPath}`,
+    `Then write its tests, and measure its coverage floor: node scripts/coverage.ts --update --packages ${name}`,
+    "The catalogs PACKAGES.md and PROCEDURES.md come from the build, and git does not keep them. To read them: node packages/documentation/scripts/generate-packages.ts and node packages/documentation/scripts/generate-procedures.ts",
+  ];
+}
 
 /** The fixed groups of a changeset config, with the new package in the group of `GROUP_PACKAGE`. */
 export interface JoinedGroups {
@@ -77,12 +108,32 @@ export function publishFieldsOf(groupManifest: Record<string, unknown>, folder: 
   return fields;
 }
 
+/** One package of the workspace: the path and the data of its package.json. */
+interface WorkspaceManifest {
+  readonly path: string;
+  readonly manifest: Record<string, unknown>;
+}
+
+/** This function reads the package.json of each package of the workspace. */
+async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<WorkspaceManifest[]> {
+  const { matches } = await ctx.client.call<{ pattern: string; cwd: string; absolute: boolean }, FsGlobOutput>(
+    ["fs", "glob"],
+    { pattern: "packages/*/package.json", cwd: rootPath, absolute: true }
+  );
+  const manifests: WorkspaceManifest[] = [];
+  for (const path of matches) {
+    const { data } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path });
+    manifests.push({ path, manifest: (data ?? {}) as Record<string, unknown> });
+  }
+  return manifests;
+}
+
 /**
  * This function reads the fixed group of the client. The packages of a fixed group share one
  * version, so the version of `GROUP_PACKAGE` is the version of the group. A release can change
  * the version after the start of a package, so the merge of the package checks it again.
  */
-async function groupOf(rootPath: string, packageName: string, ctx: ProcedureContext): Promise<Group | undefined> {
+async function groupOf(rootPath: string, packageName: string, manifests: readonly WorkspaceManifest[], ctx: ProcedureContext): Promise<Group | undefined> {
   const configPath = join(rootPath, ".changeset", "config.json");
   const { exists } = await ctx.client.call<{ path: string }, { exists: boolean }>(["fs", "exists"], { path: configPath });
   if (!exists) return undefined;
@@ -90,14 +141,9 @@ async function groupOf(rootPath: string, packageName: string, ctx: ProcedureCont
   const config = (data ?? {}) as Record<string, unknown>;
   const joined = joinGroup(config["fixed"], packageName);
   if (joined === undefined) return undefined;
-  const { matches } = await ctx.client.call<{ pattern: string; cwd: string; absolute: boolean }, FsGlobOutput>(
-    ["fs", "glob"],
-    { pattern: "packages/*/package.json", cwd: rootPath, absolute: true }
-  );
-  for (const path of matches) {
-    const { data: manifest } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path });
-    const { name, version } = (manifest ?? {}) as { name?: unknown; version?: unknown };
-    if (name === GROUP_PACKAGE && typeof version === "string") return { configPath, config, joined, version, manifest: (manifest ?? {}) as Record<string, unknown>, folder: dirname(path) };
+  for (const { path, manifest } of manifests) {
+    const { name, version } = manifest;
+    if (name === GROUP_PACKAGE && typeof version === "string") return { configPath, config, joined, version, manifest, folder: dirname(path) };
   }
   return undefined;
 }
@@ -274,6 +320,7 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
         "Would run cue-config generate",
         `Would set the package name to ${packageName}, the exports, the files without the build info of tsc, client.procedures and the client dependency`,
         `Would add ${packageName} to the fixed group of ${GROUP_PACKAGE} in .changeset/config.json, at the version of the group`,
+        `Would add ${packageName} to the devDependencies of ${LISTING_PACKAGES.join(" and ")}`,
         "Then run pnpm install and pnpm build in the workspace root",
       ],
       errors: [],
@@ -338,7 +385,8 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
 
     // Step 4: the new package joins the fixed group of the client, at the version of the group.
     // Before, it kept the version of cue (0.1.0), and the package check failed on two versions.
-    const group = await groupOf(rootPath, packageName, ctx);
+    const manifests = await manifestsOf(rootPath, ctx);
+    const group = await groupOf(rootPath, packageName, manifests, ctx);
     if (group !== undefined) {
       pkgJson["version"] = group.version;
       operations.push(`Setting the version to ${group.version}, the version of the fixed group of ${GROUP_PACKAGE}`);
@@ -364,7 +412,19 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
         { path: group.configPath, content: JSON.stringify({ ...group.config, fixed: group.joined.fixed }, null, 2) + "\n" }
       );
     }
-    operations.push(`Created ${packageName}. Next: run pnpm install and pnpm build in ${rootPath}`);
+
+    // Step 5: the packages that list each package get the new one, so the first CI run finds it
+    for (const { path, manifest } of manifests) {
+      const listing = LISTING_PACKAGES.find((name) => name === manifest["name"]);
+      const changed = listing === undefined ? undefined : withDevDependency(manifest, packageName);
+      if (changed === undefined) continue;
+      operations.push(`Adding ${packageName} to the devDependencies of ${listing}`);
+      await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
+        ["fs", "write"],
+        { path, content: JSON.stringify(changed, null, 2) + "\n" }
+      );
+    }
+    operations.push(...nextSteps(input.name, packageName, rootPath));
   } catch (error) {
     errors.push(error instanceof Error ? error.message : String(error));
   }

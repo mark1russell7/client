@@ -9,6 +9,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
+| `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
@@ -279,6 +280,58 @@ The two lists are different in three lines. Each of the three needs a replica se
 
 The core checks a link before the transaction. Thus a write of a different program between the check and the commit can break a link.
 
+## A graph
+
+```ts
+import { openDatastore } from "@procedures/datastore/contract";
+import { graphAdapter, sqliteGraph } from "@procedures/datastore/graph";
+
+const adapter = await graphAdapter({ catalog, store: sqliteGraph({ path: "garden-graph.db" }) });
+const store = openDatastore({ catalog, adapter });
+
+// The teams of each person, and then the other people of these teams.
+const paths = await adapter.path({
+  from: ["ada"],
+  steps: [
+    { link: "lnk-teams00000", toward: "right" },
+    { link: "lnk-teams00000", toward: "left" },
+  ],
+});
+```
+
+`graphAdapter` keeps each row in a graph.
+
+| In the catalog | In the graph |
+| --- | --- |
+| A table | A label. |
+| A row | A node. Its cells are the properties. |
+| A cell of a `ref` column | An edge from the row to the row that the cell names. |
+| A row of a join table | An edge from the left row to the right row. The other cells are its properties, so the edge has the data of the link. |
+
+- `path` follows links from row to row, 64 steps at most. A step names a link by its id, and the side that it goes to.
+- The options `min` and `max` of a step repeat a link of a table to itself. Thus one question finds each level of a tree.
+- A path can use a row or an edge more than one time, as the joins of a query can.
+- A question with more than `maxPaths` paths gives the refusal `TOO_MANY_ROWS`.
+- The store refuses a commit that leaves an edge with no node at an end.
+- A drop of a link changes its edges to properties, and an undo changes them back. A rename writes no row.
+
+`GRAPH_CAPABILITIES` gives its list. The core does the steps of a query, and the store does the commit, the versions and the feed. The line `path` has the level `none`, because a `query/1` document has no step for a path. The method `path` is on the adapter.
+
+### The store of the graph
+
+A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary.
+
+A graph server is only a check of the interface. The contract tests have a store for Neo4j Community Edition 5.26, through its HTTP API. The package does not ship this store.
+
+| Server | License | Decision |
+| --- | --- | --- |
+| Neo4j Community Edition | GPL 3.0 | It is the server of the tests. The tests start it as a separate program, and the package has no part of it. |
+| Memgraph | Business Source License 1.1 | It is not an open-source license. |
+| FalkorDB | Server Side Public License 1.0 | It is not an open-source license. |
+| Kuzu | MIT | Its repository is an archive, so it gets no corrections. |
+
+Set `GRAPH_TEST_URL` to the address of a server to start these tests, for example `http://localhost:7474`. The server must permit a call with no password.
+
 ## A live query
 
 A live query keeps the rows of a query current for a reader. The messages have the format `live-query/1`, and each transport sends the same messages.
@@ -440,7 +493,7 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain` and `change`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain`, `change` and `path`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 

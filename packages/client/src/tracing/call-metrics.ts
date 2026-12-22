@@ -68,6 +68,18 @@ export const CLIENT_RETRIES = "procedures.client.call.retries";
 /** The name of the histogram of the wait of a call in a queue of a client before its send, in seconds */
 export const CLIENT_QUEUE_DURATION = "procedures.client.queue.duration";
 
+/** The name of the counter of the repeats of keyed calls that got the result of the first run, with no run of their own */
+export const IDEMPOTENCY_HITS = "procedures.server.idempotency.hits";
+
+/** The name of the counter of the operations of an idempotency store that failed. The call of such an operation continues. */
+export const IDEMPOTENCY_STORE_FAILURES = "procedures.server.idempotency.store_failures";
+
+/** The attribute of the place of the result of a repeat: `memory` or `store` */
+export const IDEMPOTENCY_SOURCE = "procedures.idempotency.source";
+
+/** The attribute of an operation of an idempotency store: `get`, `set` or `delete` */
+export const IDEMPOTENCY_OPERATION = "procedures.idempotency.operation";
+
 /** The attribute of the reason of a refusal: `depth`, `clearance`, `effects-exceeded` and so on */
 export const REFUSAL_REASON = "procedures.refusal.reason";
 
@@ -92,6 +104,8 @@ const INSTRUMENTS: Readonly<Record<string, { kind: "histogram" | "counter"; unit
   [CALL_NESTED]: { kind: "histogram", unit: "{call}", description: "The number of nested calls of a served call.", buckets: COUNT_BUCKETS },
   [CALL_REFUSALS]: { kind: "counter", unit: "{call}", description: "The calls that a capability, a policy or a rule refused, by reason." },
   [CALL_DEADLINE_HITS]: { kind: "counter", unit: "{call}", description: "The calls that a timeout or the deadline of a capability ended." },
+  [IDEMPOTENCY_HITS]: { kind: "counter", unit: "{call}", description: "The repeats of keyed calls." },
+  [IDEMPOTENCY_STORE_FAILURES]: { kind: "counter", unit: "{operation}", description: "The failures of the idempotency store." },
   [CLIENT_RETRIES]: { kind: "counter", unit: "{try}", description: "The tries of a client after the first try of a call." },
 };
 
@@ -181,6 +195,16 @@ export function recordDeadlineHit(method: string, depth: number, error: object, 
   if (counted.has(error)) return;
   counted.add(error);
   instrument(CALL_DEADLINE_HITS).record(1, { ...rpcAttributes(method), [NESTED_CALL]: depth > 0 }, from);
+}
+
+/** This function counts one repeat of a keyed call of `method`. `source` is the place of its result. */
+export function recordIdempotencyHit(method: string, source: "memory" | "store", from: Context): void {
+  instrument(IDEMPOTENCY_HITS).record(1, { ...rpcAttributes(method), [IDEMPOTENCY_SOURCE]: source }, from);
+}
+
+/** This function counts one operation of an idempotency store that failed. */
+export function recordIdempotencyStoreFailure(operation: "get" | "set" | "delete", from: Context): void {
+  instrument(IDEMPOTENCY_STORE_FAILURES).record(1, { [SPAN_ATTRIBUTES.rpcSystemName]: RPC_SYSTEM_NAME, [IDEMPOTENCY_OPERATION]: operation }, from);
 }
 
 /** This function records the deepest nested level and the number of nested calls of one served call of `method`. */

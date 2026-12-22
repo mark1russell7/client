@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { runChecks, type RuleResult } from "@mark1russell7/conventions";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { libModule } from "../../module.js";
-import { joinGroup, publishFieldsOf } from "./new.js";
+import { joinGroup, publishFieldsOf, withDevDependency } from "./new.js";
 import type { LibNewOutput } from "../../types.js";
 
 const root = mkdtempSync(join(tmpdir(), "client-lib-new-"));
@@ -52,11 +52,17 @@ function check(): RuleResult {
 
 /** This function starts lib.new with the field `files` of a cue version, and gives the path of the new manifest. */
 async function libNew(name: string, cueFiles: string[]): Promise<string> {
+  await libNewResult(name, cueFiles);
+  return join(root, "packages", name, "package.json");
+}
+
+/** This function starts lib.new, and gives its answer. */
+async function libNewResult(name: string, cueFiles: string[]): Promise<LibNewOutput> {
   writeFileSync(join(root, "cue-files.json"), JSON.stringify(cueFiles));
   const result = await outputValue(await invokePath<LibNewOutput>(["lib", "new"], { name, rootPath: root }, { registry }));
   expect(result.errors).toEqual([]);
   expect(result.success).toBe(true);
-  return join(root, "packages", name, "package.json");
+  return result;
 }
 
 function manifestOf(path: string): Record<string, unknown> {
@@ -127,6 +133,47 @@ describe("lib.new", () => {
     for (const entry of Object.values(manifest["exports"] as Record<string, Record<string, string>>)) expect(entry["default"]).toBe(entry["import"]);
     rmSync(join(root, ".changeset"), { recursive: true, force: true });
     rmSync(join(root, "packages", "client"), { recursive: true, force: true });
+  });
+
+  it("adds the package to the devDependencies of mark and the site, and prints the command of the coverage floor", async () => {
+    const lists = {
+      mark: { name: "@procedures/mark", dependencies: { "@procedures/client": "workspace:*" }, devDependencies: { "@procedures/dag": "workspace:*", "@procedures/docker": "workspace:*", vitest: "^5.0.3" } },
+      site: { name: "@procedures/site", private: true, scripts: { build: "astro build" }, devDependencies: { "@procedures/access": "workspace:*" } },
+      other: { name: "@procedures/other", devDependencies: { vitest: "^5.0.3" } },
+    };
+    for (const [folder, manifest] of Object.entries(lists)) {
+      mkdirSync(join(root, "packages", folder));
+      writeFileSync(join(root, "packages", folder, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    }
+
+    const { operations } = await libNewResult("datalog", ["dist", "src"]);
+
+    // The name goes to its place in the sorted list, and the other fields do not change
+    expect(readFileSync(join(root, "packages", "mark", "package.json"), "utf8")).toBe(
+      `${JSON.stringify({ ...lists.mark, devDependencies: { "@procedures/dag": "workspace:*", "@procedures/datalog": "workspace:*", "@procedures/docker": "workspace:*", vitest: "^5.0.3" } }, null, 2)}\n`,
+    );
+    expect(readFileSync(join(root, "packages", "site", "package.json"), "utf8")).toBe(
+      `${JSON.stringify({ ...lists.site, devDependencies: { "@procedures/access": "workspace:*", "@procedures/datalog": "workspace:*" } }, null, 2)}\n`,
+    );
+    expect(manifestOf(join(root, "packages", "other", "package.json"))).toEqual(lists.other);
+
+    expect(operations).toContainEqual(expect.stringContaining("node scripts/coverage.ts --update --packages datalog"));
+    expect(operations).toContainEqual(expect.stringContaining("node packages/documentation/scripts/generate-packages.ts"));
+    for (const folder of [...Object.keys(lists), "datalog"]) rmSync(join(root, "packages", folder), { recursive: true, force: true });
+  });
+});
+
+describe("withDevDependency", () => {
+  it("adds the first and the last name of a list, and makes the list when there is none", () => {
+    const list = { devDependencies: { b: "1" } };
+    expect(Object.keys(withDevDependency(list, "a")!["devDependencies"] as object)).toEqual(["a", "b"]);
+    expect(Object.keys(withDevDependency(list, "c")!["devDependencies"] as object)).toEqual(["b", "c"]);
+    expect(withDevDependency({}, "a")).toEqual({ devDependencies: { a: "workspace:*" } });
+  });
+
+  it("gives undefined for a package that is already a dependency", () => {
+    expect(withDevDependency({ dependencies: { a: "workspace:*" } }, "a")).toBeUndefined();
+    expect(withDevDependency({ devDependencies: { a: "workspace:*" } }, "a")).toBeUndefined();
   });
 });
 

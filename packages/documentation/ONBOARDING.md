@@ -93,7 +93,9 @@ pnpm build
 
 The command makes `packages/my-package` with the `cue-config` files, `src/register.ts`, `src/types.ts`, the `client.procedures` field and a `workspace:*` dependency on `client`.
 
-The site depends on each package that registers procedures. Thus, add the new package to the `devDependencies` of `packages/site`. The site build fails with a message that gives the package to add.
+`mark` and the site depend on each package that registers procedures. The command adds the new package to the `devDependencies` of `packages/mark` and `packages/site`. The CI of a package that is not in the two lists fails, with a message that gives the package to add.
+
+After the package has tests, start `node scripts/coverage.ts --update --packages my-package`. It writes the coverage floor of the package to `coverage-baseline.json`.
 
 To change the configuration of a package, use `cue-config` in its folder. For example, `npx cue-config add node`, then `npx cue-config generate`.
 

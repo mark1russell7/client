@@ -19,6 +19,7 @@ import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection, StorePlan, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
+import { refusalOf } from "./refusals.js";
 import { decodeRow, encodeRow, ID_COLUMN, literal, META_TABLE, quoted, REST_COLUMN, sqlTables, type SqlTable } from "./tables.js";
 
 export { decodeRow, encodeRow, ID_COLUMN, META_TABLE, REST_COLUMN, sqlTables, type SqlColumn, type SqlIndex, type SqlTable } from "./tables.js";
@@ -69,10 +70,6 @@ export interface SqliteAdapterOptions {
 /** The temporary table where the triggers note each changed row. */
 const FEED_TABLE = "_datastore_feed";
 
-/** The extended codes of SQLite for a broken foreign key and for a broken unique index. */
-const FOREIGN_KEY_CODE = 787;
-const UNIQUE_CODE = 2067;
-
 /** The connection of the adapter: the part of `DatabaseSync` that it uses. */
 type Connection = ReturnType<typeof openDatabase>;
 
@@ -84,14 +81,6 @@ interface FeedNote {
   readonly collection: string;
   readonly id: string;
   readonly kind: "set" | "delete";
-}
-
-/** This function gives the error of a broken rule of SQLite as a refusal, or the error itself. */
-function refusalOf(error: unknown): unknown {
-  const code = (error as { errcode?: unknown } | null)?.errcode;
-  if (code === FOREIGN_KEY_CODE) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a link points to a missing row, or a delete leaves a link to a missing row");
-  if (code === UNIQUE_CODE) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a value of a unique link or pair is in the table two times");
-  return error;
 }
 
 /** The tables of the file and the work that makes the file follow a catalog. */

@@ -171,7 +171,11 @@ IDEMPOTENCY_KEY_METADATA: dist/procedures/idempotency.d.ts#IDEMPOTENCY_KEY_METAD
 type IEventBus: dist/events/types.d.ts#EventBus
 INFERRED_EFFECTS_METADATA_KEY: dist/procedures/effects.d.ts#INFERRED_EFFECTS_METADATA_KEY
 IdempotencyCache: dist/procedures/idempotency.d.ts#IdempotencyCache
+type IdempotencyFailureReport: dist/procedures/idempotency.d.ts#IdempotencyFailureReport
 type IdempotencyOptions: dist/procedures/idempotency.d.ts#IdempotencyOptions
+type IdempotencyResults: dist/procedures/idempotency.d.ts#IdempotencyResults
+type IdempotencyStore: dist/procedures/idempotency-store.d.ts#IdempotencyStore
+type IdempotencyStoreOperation: dist/procedures/idempotency-store.d.ts#IdempotencyStoreOperation
 type InferProcedureInput: dist/procedures/types.d.ts#InferProcedureInput
 type InferProcedureMetadata: dist/procedures/types.d.ts#InferProcedureMetadata
 type InferProcedureOutput: dist/procedures/types.d.ts#InferProcedureOutput
@@ -197,6 +201,8 @@ type JobModel: dist/procedures/types.d.ts#JobModel
 type JsonSchema: dist/procedures/schema.d.ts#JsonSchema
 type JsonSchemaSource: dist/procedures/schema.d.ts#JsonSchemaSource
 type JsonSchemaTarget: dist/procedures/schema.d.ts#JsonSchemaTarget
+type KeptResult: dist/procedures/idempotency-store.d.ts#KeptResult
+type KeyedRun: dist/procedures/idempotency.d.ts#KeyedRun
 LITERAL_KEY: dist/procedures/ref.d.ts#LITERAL_KEY
 LIVE_LEAVE_PATH: dist/events/live-state.d.ts#LIVE_LEAVE_PATH
 LIVE_SET_PATH: dist/events/live-state.d.ts#LIVE_SET_PATH
@@ -523,6 +529,7 @@ desugarControlValue: dist/procedures/program.d.ts#desugarControlValue
 desugarInput: dist/procedures/program.d.ts#desugarInput
 desugarProgram: dist/procedures/program.d.ts#desugarProgram
 documentAt: dist/procedures/program.d.ts#documentAt
+durableResults: dist/procedures/idempotency-store.d.ts#durableResults
 effectsIn: dist/procedures/idempotency.d.ts#effectsIn
 effectsOf: dist/procedures/capability.d.ts#effectsOf
 effectsValue: dist/procedures/effects.d.ts#effectsValue
@@ -912,7 +919,11 @@ IDEMPOTENCY_KEY_METADATA: dist/procedures/idempotency.d.ts#IDEMPOTENCY_KEY_METAD
 type IEventBus: dist/events/types.d.ts#EventBus
 INFERRED_EFFECTS_METADATA_KEY: dist/procedures/effects.d.ts#INFERRED_EFFECTS_METADATA_KEY
 IdempotencyCache: dist/procedures/idempotency.d.ts#IdempotencyCache
+type IdempotencyFailureReport: dist/procedures/idempotency.d.ts#IdempotencyFailureReport
 type IdempotencyOptions: dist/procedures/idempotency.d.ts#IdempotencyOptions
+type IdempotencyResults: dist/procedures/idempotency.d.ts#IdempotencyResults
+type IdempotencyStore: dist/procedures/idempotency-store.d.ts#IdempotencyStore
+type IdempotencyStoreOperation: dist/procedures/idempotency-store.d.ts#IdempotencyStoreOperation
 type InferProcedureInput: dist/procedures/types.d.ts#InferProcedureInput
 type InferProcedureMetadata: dist/procedures/types.d.ts#InferProcedureMetadata
 type InferProcedureOutput: dist/procedures/types.d.ts#InferProcedureOutput
@@ -938,6 +949,8 @@ type JobModel: dist/procedures/types.d.ts#JobModel
 type JsonSchema: dist/procedures/schema.d.ts#JsonSchema
 type JsonSchemaSource: dist/procedures/schema.d.ts#JsonSchemaSource
 type JsonSchemaTarget: dist/procedures/schema.d.ts#JsonSchemaTarget
+type KeptResult: dist/procedures/idempotency-store.d.ts#KeptResult
+type KeyedRun: dist/procedures/idempotency.d.ts#KeyedRun
 LITERAL_KEY: dist/procedures/ref.d.ts#LITERAL_KEY
 LIVE_LEAVE_PATH: dist/events/live-state.d.ts#LIVE_LEAVE_PATH
 LIVE_SET_PATH: dist/events/live-state.d.ts#LIVE_SET_PATH
@@ -1261,6 +1274,7 @@ desugarControlValue: dist/procedures/program.d.ts#desugarControlValue
 desugarInput: dist/procedures/program.d.ts#desugarInput
 desugarProgram: dist/procedures/program.d.ts#desugarProgram
 documentAt: dist/procedures/program.d.ts#documentAt
+durableResults: dist/procedures/idempotency-store.d.ts#durableResults
 effectsIn: dist/procedures/idempotency.d.ts#effectsIn
 effectsOf: dist/procedures/capability.d.ts#effectsOf
 effectsValue: dist/procedures/effects.d.ts#effectsValue
@@ -1832,7 +1846,11 @@ type HydrationEvent: dist/procedures/ref.d.ts#HydrationEvent
 IDEMPOTENCY_KEY_METADATA: dist/procedures/idempotency.d.ts#IDEMPOTENCY_KEY_METADATA
 INFERRED_EFFECTS_METADATA_KEY: dist/procedures/effects.d.ts#INFERRED_EFFECTS_METADATA_KEY
 IdempotencyCache: dist/procedures/idempotency.d.ts#IdempotencyCache
+type IdempotencyFailureReport: dist/procedures/idempotency.d.ts#IdempotencyFailureReport
 type IdempotencyOptions: dist/procedures/idempotency.d.ts#IdempotencyOptions
+type IdempotencyResults: dist/procedures/idempotency.d.ts#IdempotencyResults
+type IdempotencyStore: dist/procedures/idempotency-store.d.ts#IdempotencyStore
+type IdempotencyStoreOperation: dist/procedures/idempotency-store.d.ts#IdempotencyStoreOperation
 type InferProcedureInput: dist/procedures/types.d.ts#InferProcedureInput
 type InferProcedureMetadata: dist/procedures/types.d.ts#InferProcedureMetadata
 type InferProcedureOutput: dist/procedures/types.d.ts#InferProcedureOutput
@@ -1850,6 +1868,8 @@ type JobModel: dist/procedures/types.d.ts#JobModel
 type JsonSchema: dist/procedures/schema.d.ts#JsonSchema
 type JsonSchemaSource: dist/procedures/schema.d.ts#JsonSchemaSource
 type JsonSchemaTarget: dist/procedures/schema.d.ts#JsonSchemaTarget
+type KeptResult: dist/procedures/idempotency-store.d.ts#KeptResult
+type KeyedRun: dist/procedures/idempotency.d.ts#KeyedRun
 LITERAL_KEY: dist/procedures/ref.d.ts#LITERAL_KEY
 type LazyRegistryOptions: dist/procedures/module.d.ts#LazyRegistryOptions
 MANIFEST_FORMAT: dist/procedures/manifest.d.ts#MANIFEST_FORMAT
@@ -2027,6 +2047,7 @@ desugarControlValue: dist/procedures/program.d.ts#desugarControlValue
 desugarInput: dist/procedures/program.d.ts#desugarInput
 desugarProgram: dist/procedures/program.d.ts#desugarProgram
 documentAt: dist/procedures/program.d.ts#documentAt
+durableResults: dist/procedures/idempotency-store.d.ts#durableResults
 effectsIn: dist/procedures/idempotency.d.ts#effectsIn
 effectsOf: dist/procedures/capability.d.ts#effectsOf
 effectsValue: dist/procedures/effects.d.ts#effectsValue
@@ -5511,18 +5532,41 @@ export declare function toolHintOverrideRefusal(procedure: AnyProcedure): string
 ### dist/procedures/hints.d.ts#toolHintsOf
 export declare function toolHintsOf(procedure: AnyProcedure): ToolHints;
 
+### dist/procedures/idempotency-store.d.ts#IdempotencyStore
+export interface IdempotencyStore {
+    get(key: string): KeptResult | undefined | Promise<KeptResult | undefined>;
+    set(key: string, result: KeptResult, expiresAt: number): void | Promise<void>;
+    delete(key: string): void | Promise<void>;
+}
+
+### dist/procedures/idempotency-store.d.ts#IdempotencyStoreOperation
+export type IdempotencyStoreOperation = "get" | "set" | "delete";
+
+### dist/procedures/idempotency-store.d.ts#KeptResult
+export interface KeptResult {
+    readonly text: string;
+    readonly settledAt: number;
+}
+
+### dist/procedures/idempotency-store.d.ts#durableResults
+export declare function durableResults(store: IdempotencyStore): IdempotencyResults;
+
 ### dist/procedures/idempotency.d.ts#IDEMPOTENCY_KEY_METADATA
 export declare const IDEMPOTENCY_KEY_METADATA = "idempotency-key";
 
 ### dist/procedures/idempotency.d.ts#IdempotencyCache
 export declare class IdempotencyCache<T> {
-    constructor(options?: IdempotencyOptions);
+    constructor(options?: IdempotencyOptions, report?: IdempotencyFailureReport);
     get size(): number;
-    run(key: string, run: () => Promise<T>, keep: (result: T) => boolean): {
-        result: Promise<T>;
-        first: boolean;
-    };
-    forget(key: string, result: Promise<T>): void;
+    run(key: string, run: () => Promise<T>, keep: (result: T) => boolean | "memory"): KeyedRun<T>;
+    forget(key: string, result: Promise<T>): void | Promise<void>;
+    settle(key: string, result: Promise<T>, value: T): Promise<void>;
+}
+
+### dist/procedures/idempotency.d.ts#IdempotencyFailureReport
+export interface IdempotencyFailureReport {
+    log(message: string, fields: Readonly<Record<string, unknown>>): void;
+    readonly metrics: boolean;
 }
 
 ### dist/procedures/idempotency.d.ts#IdempotencyOptions
@@ -5530,6 +5574,24 @@ export interface IdempotencyOptions {
     readonly ttl?: Duration;
     readonly maxEntries?: number;
     readonly now?: () => number;
+    readonly store?: IdempotencyResults | undefined;
+}
+
+### dist/procedures/idempotency.d.ts#IdempotencyResults
+export interface IdempotencyResults {
+    read(key: string, after: number, report?: IdempotencyFailureReport): Promise<{
+        readonly value: unknown;
+        readonly settledAt: number;
+    } | undefined>;
+    write(key: string, value: unknown, settledAt: number, expiresAt: number, report?: IdempotencyFailureReport): Promise<void>;
+    remove(key: string, report?: IdempotencyFailureReport): Promise<void>;
+}
+
+### dist/procedures/idempotency.d.ts#KeyedRun
+export interface KeyedRun<T> {
+    readonly result: Promise<T>;
+    readonly first: boolean;
+    restored(): boolean;
 }
 
 ### dist/procedures/idempotency.d.ts#MAX_IDEMPOTENCY_KEY_LENGTH
