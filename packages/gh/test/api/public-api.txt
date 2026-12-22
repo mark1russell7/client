@@ -26,8 +26,11 @@ BillingUsageItem: dist/billing.d.ts#BillingUsageItem
 BillingUsagePeriod: dist/billing.d.ts#BillingUsagePeriod
 COMPARE_FILES_MAX: dist/behind-merge.d.ts#COMPARE_FILES_MAX
 ChildEnv: dist/time-zone.d.ts#ChildEnv
+CommitAddress: dist/late-reads.d.ts#CommitAddress
 CommitCi: dist/behind-merge.d.ts#CommitCi
 CommitPlace: dist/states.d.ts#CommitPlace
+CommitPull: dist/late-reads.d.ts#CommitPull
+CommitPullsRead: dist/late-reads.d.ts#CommitPullsRead
 FileRef: dist/states.d.ts#FileRef
 GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
@@ -37,6 +40,8 @@ GhApiFieldValue: dist/types.d.ts#GhApiFieldValue
 GhApiInput: dist/types.d.ts#GhApiInput
 GhApiMethod: dist/types.d.ts#GhApiMethod
 GhApiOutput: dist/types.d.ts#GhApiOutput
+GhCommitPullsInput: dist/types.d.ts#GhCommitPullsInput
+GhCommitPullsOutput: dist/types.d.ts#GhCommitPullsOutput
 GhCommonInput: dist/types.d.ts#GhCommonInput
 GhCreatedOutput: dist/types.d.ts#GhCreatedOutput
 GhIssueCommentInput: dist/types.d.ts#GhIssueCommentInput
@@ -48,6 +53,7 @@ GhIssueListOutput: dist/types.d.ts#GhIssueListOutput
 GhIssueViewInput: dist/types.d.ts#GhIssueViewInput
 GhIssueViewOutput: dist/types.d.ts#GhIssueViewOutput
 GhItemOutput: dist/types.d.ts#GhItemOutput
+GhLateReadInput: dist/types.d.ts#GhLateReadInput
 GhListOutput: dist/types.d.ts#GhListOutput
 GhPrChecksInput: dist/types.d.ts#GhPrChecksInput
 GhPrChecksOutput: dist/types.d.ts#GhPrChecksOutput
@@ -55,6 +61,8 @@ GhPrCreateInput: dist/types.d.ts#GhPrCreateInput
 GhPrCreateOutput: dist/types.d.ts#GhPrCreateOutput
 GhPrListInput: dist/types.d.ts#GhPrListInput
 GhPrListOutput: dist/types.d.ts#GhPrListOutput
+GhPrMergeableInput: dist/types.d.ts#GhPrMergeableInput
+GhPrMergeableOutput: dist/types.d.ts#GhPrMergeableOutput
 GhPrViewInput: dist/types.d.ts#GhPrViewInput
 GhPrViewOutput: dist/types.d.ts#GhPrViewOutput
 GhReleaseListInput: dist/types.d.ts#GhReleaseListInput
@@ -81,7 +89,14 @@ InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
 JobLogGroup: dist/job-log.d.ts#JobLogGroup
 JobLogLine: dist/job-log.d.ts#JobLogLine
 JobLogStep: dist/job-log.d.ts#JobLogStep
+LATE_READ_DEFAULTS: dist/late-reads.d.ts#LATE_READ_DEFAULTS
 LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
+LateGet: dist/late-reads.d.ts#LateGet
+LateReadIo: dist/late-reads.d.ts#LateReadIo
+LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
+MergeableRead: dist/late-reads.d.ts#MergeableRead
+MergeableState: dist/late-reads.d.ts#MergeableState
+PullAddress: dist/late-reads.d.ts#PullAddress
 PullRef: dist/states.d.ts#PullRef
 PullState: dist/states.d.ts#PullState
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
@@ -130,6 +145,7 @@ jobLogGroups: dist/job-log.d.ts#jobLogGroups
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
 logLineText: dist/job-log.d.ts#logLineText
+lateRead: dist/late-reads.d.ts#lateRead
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
 outputLines: dist/job-log.d.ts#outputLines
@@ -139,6 +155,8 @@ pullStatesQuery: dist/states.d.ts#pullStatesQuery
 rateWaitMs: dist/rest.d.ts#rateWaitMs
 readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
+readCommitPulls: dist/late-reads.d.ts#readCommitPulls
+readMergeable: dist/late-reads.d.ts#readMergeable
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
@@ -771,6 +789,78 @@ export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
 
 ### dist/job-log.d.ts#stampOf
 export declare function stampOf(line: string): string | null;
+### dist/late-reads.d.ts#CommitAddress
+export interface CommitAddress {
+    readonly repoPath: string;
+    readonly sha: string;
+}
+
+### dist/late-reads.d.ts#CommitPull
+export interface CommitPull {
+    readonly number: number;
+    readonly state: string | null;
+    readonly mergedAt: string | null;
+    readonly base: string | null;
+    readonly url: string | null;
+}
+
+### dist/late-reads.d.ts#CommitPullsRead
+export interface CommitPullsRead {
+    readonly state: "found" | "unknown";
+    readonly pulls: readonly CommitPull[];
+    readonly reads: number;
+}
+
+### dist/late-reads.d.ts#LATE_READ_DEFAULTS
+export declare const LATE_READ_DEFAULTS: LateReadPolicy;
+
+### dist/late-reads.d.ts#LateGet
+export type LateGet = (path: string) => Promise<{
+    readonly ok: boolean;
+    readonly data: unknown;
+}>;
+
+### dist/late-reads.d.ts#LateReadIo
+export interface LateReadIo {
+    readonly get: LateGet;
+    readonly clock: Clock;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/late-reads.d.ts#LateReadPolicy
+export interface LateReadPolicy {
+    readonly reads: number;
+    readonly backoff: Backoff;
+}
+
+### dist/late-reads.d.ts#MergeableRead
+export interface MergeableRead {
+    readonly state: MergeableState;
+    readonly head: string | null;
+    readonly testMerge: string | null;
+    readonly reads: number;
+}
+
+### dist/late-reads.d.ts#MergeableState
+export type MergeableState = "mergeable" | "conflict" | "closed" | "unknown";
+
+### dist/late-reads.d.ts#PullAddress
+export interface PullAddress {
+    readonly repoPath: string;
+    readonly number: number;
+}
+
+### dist/late-reads.d.ts#lateRead
+export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>): Promise<{
+    readonly value: T | undefined;
+    readonly reads: number;
+}>;
+
+### dist/late-reads.d.ts#readCommitPulls
+export declare function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead>;
+
+### dist/late-reads.d.ts#readMergeable
+export declare function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead>;
 
 ### dist/module.d.ts#ghModule
 export declare const ghModule: ProcedureModule;
@@ -972,6 +1062,19 @@ export interface GhApiOutput {
     data: unknown;
 }
 
+### dist/types.d.ts#GhCommitPullsInput
+export interface GhCommitPullsInput extends GhLateReadInput {
+    sha: string;
+}
+
+### dist/types.d.ts#GhCommitPullsOutput
+export interface GhCommitPullsOutput {
+    sha: string;
+    state: CommitPullsRead["state"];
+    pulls: CommitPull[];
+    reads: number;
+}
+
 ### dist/types.d.ts#GhCommonInput
 export interface GhCommonInput {
     repo?: string | undefined;
@@ -1028,6 +1131,12 @@ export interface GhItemOutput {
     item: Record<string, unknown>;
 }
 
+### dist/types.d.ts#GhLateReadInput
+export interface GhLateReadInput extends GhCommonInput {
+    reads?: number | undefined;
+    waitMs?: number | undefined;
+}
+
 ### dist/types.d.ts#GhListOutput
 export interface GhListOutput {
     items: Array<Record<string, unknown>>;
@@ -1065,6 +1174,16 @@ export interface GhPrListInput extends GhCommonInput {
 
 ### dist/types.d.ts#GhPrListOutput
 export type GhPrListOutput = GhListOutput;
+
+### dist/types.d.ts#GhPrMergeableInput
+export interface GhPrMergeableInput extends GhLateReadInput {
+    pr: number;
+}
+
+### dist/types.d.ts#GhPrMergeableOutput
+export interface GhPrMergeableOutput extends MergeableRead {
+    pr: number;
+}
 
 ### dist/types.d.ts#GhPrViewInput
 export interface GhPrViewInput extends GhCommonInput {

@@ -5,6 +5,8 @@
  * `module.ts`: an exported schema needs a written type (isolatedDeclarations).
  */
 
+import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
+
 /** The fields of each gh procedure. */
 export interface GhCommonInput {
   /** The repository as owner/name (default: the repository of the folder) */
@@ -187,6 +189,35 @@ export interface GhRunLogOutput {
   lines: GhRunLogLine[];
   /** The count of the matching lines before the limit */
   total: number;
+}
+
+/** The common input of a procedure that reads again until GitHub has an answer. */
+export interface GhLateReadInput extends GhCommonInput {
+  /** The most reads (default 5) */
+  reads?: number | undefined;
+  /** The wait between two reads, in milliseconds (default 10,000) */
+  waitMs?: number | undefined;
+}
+
+export interface GhPrMergeableInput extends GhLateReadInput {
+  /** The number of the pull request */
+  pr: number;
+}
+export interface GhPrMergeableOutput extends MergeableRead {
+  pr: number;
+}
+
+export interface GhCommitPullsInput extends GhLateReadInput {
+  /** The SHA of the commit */
+  sha: string;
+}
+export interface GhCommitPullsOutput {
+  sha: string;
+  /** `unknown`: GitHub listed no pull request in the reads */
+  state: CommitPullsRead["state"];
+  pulls: CommitPull[];
+  /** The reads that the procedure made */
+  reads: number;
 }
 
 /** A value of a field of gh.api. A string goes as `-f`, another value as `-F` (gh converts its type). */

@@ -18,6 +18,8 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.view` | One pull request | reads |
 | `gh.pr.checks` | The checks of a pull request | reads |
 | `gh.pr.create` | Open a pull request | writes |
+| `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
+| `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
 | `gh.run.view` | One workflow run with its jobs | reads |
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
@@ -190,6 +192,26 @@ The caller reads the checks of the head first. Then the rule merges only when ea
 - `behindMerge` is the pure rule. `behindMergeNoRead` gives the decisions that need no read.
 - `backstopAction` gives the action after such a merge, from the CI of the merge commit and of its first parent.
 - A red merge commit on a green parent gets the action `revert`. A red parent did not come from the merge.
+
+### The reads that GitHub answers late
+
+GitHub computes some answers in the background. The first read of `mergeable` is `null`, and the pull requests of a new commit are an empty list. Neither value is an answer.
+
+```typescript
+import { LATE_READ_DEFAULTS, readCommitPulls, readMergeable } from "@procedures/gh";
+
+const io = { get, clock: realClock, signal };
+const { state } = await readMergeable(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", number: 42 });
+const { pulls } = await readCommitPulls(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", sha: mergeSha });
+```
+
+- `readMergeable` gives `mergeable`, `conflict`, `closed` or `unknown`. It also gives the head and the test merge commit.
+- `unknown` tells that GitHub gave no answer in the reads. Do not use it as a conflict.
+- A merged or closed pull request gives `closed` at the first read, because GitHub computes no state for it.
+- `readCommitPulls` gives `found` or `unknown`. A commit with no pull request also gives `unknown`, after the last read.
+- The policy has the count of the reads and the backoff. The default is 5 reads with 10 seconds between them.
+- The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait. `lateRead` is the same loop for a read of your own.
+- The procedures `gh.pr.mergeable` and `gh.commit.pulls` read through `gh api`. A failed command stops them at once with its error.
 
 ### The time zone of gh on Windows
 

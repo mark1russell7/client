@@ -9,6 +9,8 @@ export * from "./billing.js";
 export * from "./app-token.js";
 // The merge rule of a pull request that is behind its base branch, and the action after the merge
 export * from "./behind-merge.js";
+// The reads that GitHub answers late: the mergeable state of a pull request and the pull requests of a commit
+export * from "./late-reads.js";
 // The time zone of a gh child process: on Windows, a TZ stops the starts of tzutil
 export * from "./time-zone.js";
 // The states of many pull requests, files and commits: pure GraphQL query builders and readers, with no process
