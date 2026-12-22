@@ -100,3 +100,13 @@ describe("the output of a command", () => {
     expect(parseClusters("No kind clusters found.\n")).toEqual([]);
   });
 });
+
+describe("a long line that is no object", () => {
+  // A pattern with two ways to split the line takes a time that grows with the square of the length: here it takes a minute.
+  it("is refused in one pass by parseApplied and parseNames", () => {
+    const line = "!/".repeat(200_000);
+    expect(parseApplied(line)).toEqual([]);
+    expect(parseNames(`${line} x`)).toEqual([]);
+    expect(parseNames("/web\npod/\npod/web\na/b/c")).toEqual(["pod/web", "a/b/c"]);
+  }, 5_000);
+});

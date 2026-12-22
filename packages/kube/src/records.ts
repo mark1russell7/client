@@ -223,14 +223,14 @@ export interface AppliedRecord {
 /** This function reads the lines of `kubectl apply`. A line of a warning is no object. */
 export function parseApplied(stdout: string): AppliedRecord[] {
   return stdout.split("\n").flatMap((line) => {
-    const match = /^(\S+\/\S+) (created|configured|unchanged|serverside-applied)(?: \(server dry run\))?\r?$/.exec(line);
+    const match = /^([^\s/]+\/\S+) (created|configured|unchanged|serverside-applied)(?: \(server dry run\))?\r?$/.exec(line);
     return match === null ? [] : [{ object: match[1]!, action: match[2] as AppliedRecord["action"] }];
   });
 }
 
 /** This function reads an output of `--output=name`: one object on each line. */
 export function parseNames(stdout: string): string[] {
-  return stdout.split("\n").map((line) => line.trim()).filter((line) => /^\S+\/\S+$/.test(line));
+  return stdout.split("\n").map((line) => line.trim()).filter((line) => /^[^\s/]+\/\S+$/.test(line));
 }
 
 /** This function reads `kubectl version --output=json`. The server is absent when the command asked only for the client. */

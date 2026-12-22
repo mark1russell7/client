@@ -169,3 +169,14 @@ describe("the argument lists, for each input", () => {
     );
   });
 });
+
+describe("a long line of iptables", () => {
+  // A pattern with two ways to split the line takes a time that grows with the square of the length.
+  it("is read in one pass, with and without words after the chain", () => {
+    expect(parseTable(`-A ${"!".repeat(400_000)}\u2028x`).rules).toEqual([]);
+    expect(parseTable("-N LAB\n-P INPUT ACCEPT\n-A LAB\n-A LAB -j DROP")).toEqual({
+      chains: [{ name: "LAB" }, { name: "INPUT", policy: "ACCEPT" }],
+      rules: [{ chain: "LAB", rule: "" }, { chain: "LAB", rule: "-j DROP" }],
+    });
+  }, 5_000);
+});

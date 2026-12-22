@@ -64,7 +64,7 @@ export interface TableRecord {
 export function parseTable(stdout: string): TableRecord {
   const table: TableRecord = { chains: [], rules: [] };
   for (const line of stdout.split("\n")) {
-    const [, option, name = "", rest = ""] = /^-([PNA]) (\S+) ?(.*)$/.exec(line.trim()) ?? [];
+    const [, option, name = "", rest = ""] = /^-([PNA]) (\S+)(?: (.*))?$/.exec(line.trim()) ?? [];
     if (option === "P") table.chains.push({ name, policy: rest.split(" ")[0] });
     else if (option === "N") table.chains.push({ name });
     else if (option === "A") table.rules.push({ chain: name, rule: rest });
