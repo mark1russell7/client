@@ -142,6 +142,24 @@ const cost = items === undefined ? undefined : netAmountByProduct(items).get("ac
 - A builder throws a `RangeError` for a text that is not a valid login of GitHub, or for a period that is not valid. Thus a request stays on its endpoint.
 - GitHub gives the usage report only to an account on the enhanced billing platform.
 
+### The lists
+
+```typescript
+import { createRestClient, readAccountRepositories, readRestPages, readViewerLogin } from "@procedures/gh";
+
+const github = createRestClient({ token });
+const login = await readViewerLogin(github, signal);
+const mine = await readAccountRepositories(github, { kind: "viewer" }, { visibility: "private" }, signal);
+const secrets = await readRestPages(github, "/repos/octo/app/actions/secrets", { key: "secrets" }, signal);
+```
+
+- `readRestPages` gives the items of all the pages of a list, with 100 items in each page. `key` names the list in the body.
+- `readAccountRepositories` gives the repositories of the user of the token, of an organization or of a user.
+- GitHub gives only the public repositories of a user by the login. For your private repositories, use the kind `viewer`.
+- `readViewerLogin` gives the login of the user of the token.
+- A read gives `undefined` for a list that it cannot read to its end. It does not give a part of a list.
+- A list has at most 30 pages. `mostPages` changes this count.
+
 ### The installation tokens of a GitHub App
 
 A GitHub App gets a token for one installation with a JWT. The token is good for one hour. It can use only the repositories and the permissions of its request.
