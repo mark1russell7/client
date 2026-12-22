@@ -53,7 +53,7 @@ export const FULL_SERVER_SETTINGS = [
 ] as const;
 
 /** The text of `procedures-mcp --help`. */
-export const LEAN_SERVER_HELP = [
+export const LEAN_SERVER_HELP: string = [
   "procedures-mcp: an MCP server over stdio for the procedures of your bundles.",
   "",
   "Settings, from the environment:",
