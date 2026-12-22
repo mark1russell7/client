@@ -25,6 +25,7 @@ import { sinkEvents } from "./procedures/sink/events.js";
 import { sinkLinks } from "./procedures/sink/links.js";
 import { sinkLogql } from "./procedures/sink/logql.js";
 import { sinkLogs } from "./procedures/sink/logs.js";
+import { sinkLogsPage } from "./procedures/sink/logs-page.js";
 import { sinkMetrics } from "./procedures/sink/metrics.js";
 import { sinkNames } from "./procedures/sink/names.js";
 import { sinkPoints } from "./procedures/sink/points.js";
@@ -39,6 +40,7 @@ import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
 import { sinkStitchedTrace } from "./procedures/sink/stitched-trace.js";
 import { sinkTraces } from "./procedures/sink/traces.js";
+import { sinkTracesPage } from "./procedures/sink/traces-page.js";
 import { sinkTraceShape } from "./procedures/sink/trace-shape.js";
 import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
 import { sinkServiceGraph } from "./procedures/sink/service-graph.js";
@@ -68,6 +70,8 @@ import {
   SinkFlameOutputSchema,
   SinkLogsInputSchema,
   SinkLogsOutputSchema,
+  SinkLogsPageInputSchema,
+  SinkLogsPageOutputSchema,
   SinkSloInputSchema,
   SinkSloOutputSchema,
   SinkMetricsInputSchema,
@@ -78,6 +82,8 @@ import {
   SinkNamesOutputSchema,
   SinkTracesInputSchema,
   SinkTracesOutputSchema,
+  SinkTracesPageInputSchema,
+  SinkTracesPageOutputSchema,
   SinkServicesInputSchema,
   SinkServicesOutputSchema,
   SinkSlowestInputSchema,
@@ -110,6 +116,8 @@ import {
   type SinkFlameOutput,
   type SinkLogsInput,
   type SinkLogsOutput,
+  type SinkLogsPageInput,
+  type SinkLogsPageOutput,
   type SinkSloInput,
   type SinkSloOutput,
   type SinkMetricsInput,
@@ -120,6 +128,8 @@ import {
   type SinkNamesOutput,
   type SinkTracesInput,
   type SinkTracesOutput,
+  type SinkTracesPageInput,
+  type SinkTracesPageOutput,
   type SinkServicesInput,
   type SinkServicesOutput,
   type SinkSlowestInput,
@@ -366,6 +376,19 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkMetricsInput, ctx?: ProcedureContext): Promise<SinkMetricsOutput> => sinkMetrics(input, context(ctx)))
     .build();
 
+  const logsPage = createProcedure()
+    .path(["sink", "logsPage"])
+    .input(SinkLogsPageInputSchema)
+    .output(SinkLogsPageOutputSchema)
+    .meta({
+      description:
+        "Give one page of the log records of a window in the OTLP sink, the newest first, with the count of all the matches and the cursor of the next page",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkLogsPageInput, ctx?: ProcedureContext): Promise<SinkLogsPageOutput> => sinkLogsPage(input, context(ctx)))
+    .build();
+
   const links = createProcedure()
     .path(["sink", "links"])
     .input(SinkLinksInputSchema)
@@ -389,6 +412,19 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
       effects: SINK_EFFECTS,
     })
     .handler(async (input: SinkTracesInput, ctx?: ProcedureContext): Promise<SinkTracesOutput> => sinkTraces(input, context(ctx)))
+    .build();
+
+  const tracesPage = createProcedure()
+    .path(["sink", "tracesPage"])
+    .input(SinkTracesPageInputSchema)
+    .output(SinkTracesPageOutputSchema)
+    .meta({
+      description:
+        "Give one page of a search of the traces of a window in the OTLP sink, the newest first, with the count of all the matches and the cursor of the next page",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkTracesPageInput, ctx?: ProcedureContext): Promise<SinkTracesPageOutput> => sinkTracesPage(input, context(ctx)))
     .build();
 
   const names = createProcedure()
@@ -665,8 +701,10 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     slo,
     alerts,
     logs,
+    logsPage,
     links,
     traces,
+    tracesPage,
     names,
     logql,
     promql,

@@ -35,8 +35,10 @@ const SINK_QUERY_ROUTES = [
   "GET /api/slo",
   "GET /api/alerts",
   "GET /api/logs",
+  "GET /api/logs/page",
   "GET /api/links",
   "GET /api/traces",
+  "GET /api/traces/page",
   "GET /api/names",
   "GET /api/logql",
   "GET /api/promql",
@@ -356,8 +358,10 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slo: [budget],
   alerts,
   logs: [event, log],
+  logsPage: { logs: [event, log], total: 5, next: "1764000000000000000-0-42" },
   links: [linkRow],
   traces: [traceRow],
+  tracesPage: { traces: [traceRow], total: 1, next: null },
   names: [nameRow],
   logql: logqlLogs,
   promql: promqlRange,
@@ -385,6 +389,8 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "points") return { route, window, name: "nodejs.*" };
   if (route === "logs") return { route, window, severity: 9, text: "card declined" };
   if (route === "traces") return { route, window, name: "POST *", minMs: 250, status: 2 };
+  if (route === "logsPage") return { route, window, severity: 9, text: "card declined", cursor: "1764000000000000000-1-7" };
+  if (route === "tracesPage") return { route, window, name: "POST *", minMs: 250, status: 2, cursor: "1764000000000000000-7" };
   if (route === "names") return { route, window, of: "spans" };
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };

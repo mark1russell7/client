@@ -3,11 +3,11 @@
 [![npm version](https://img.shields.io/npm/v/@procedures/git.svg)](https://www.npmjs.com/package/@procedures/git)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 41 more git commands exposed as type-safe procedures.
+> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 46 more git commands exposed as type-safe procedures.
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 46 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 50 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>46 Procedures] --> B[Repository State<br/>6 procedures]
+    A[client-git<br/>50 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>5 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches<br/>19 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs<br/>22 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -956,6 +956,31 @@ const { lines } = await client.exec(["git", "blame"], { path: "src/index.ts", st
 const { value: branch } = await client.exec(["git", "revParse"], { abbrevRef: true });
 ```
 
+### Commits with no index and no working tree
+
+These procedures make a commit from data. They do not read or change the index, the working tree or `HEAD`. A host uses them to commit its own files while other work is staged. No hook runs, except the hook `reference-transaction`.
+
+| Procedure | Input | Output | Effects |
+|---|---|---|---|
+| `git.tree.write` | `base`, `entries`: `path` with `content`, `hash` or `remove`, and `mode` | `tree`, `baseTree`, `changed` | writes, not destructive, idempotent |
+| `git.tree.commit` | `tree`, `parents`, `message` | `hash`, `tree`, `parents` | writes, not destructive |
+| `git.ref.update` | `ref` (full name), `hash`, `old` (null: the ref must not exist), `message` | `ref`, `updated`, `hash` | writes, idempotent |
+
+- `git.ref.update` moves the ref only when it still has the value `old`. Another value is a result, not an error. Then `updated` is `false`, and `hash` is the value of the ref.
+- After `updated: false`, make the tree and the commit again on the new value.
+- A path of an entry starts at the top of the repository, also when `cwd` is a folder below it.
+- When the ref is the current branch, the index and the working tree keep their files. Then `git.status` shows the difference.
+
+```typescript
+const ref = "refs/heads/main";
+const { value: old } = await client.exec(["git", "revParse"], { ref });
+const { tree, changed } = await client.exec(["git", "tree", "write"], { base: old, entries: [{ path: "notes/a.json", content: "{}\n" }] });
+if (changed) {
+  const { hash } = await client.exec(["git", "tree", "commit"], { tree, parents: [old], message: "Add a note" });
+  const { updated } = await client.exec(["git", "ref", "update"], { ref, hash, old });
+}
+```
+
 ## Complete Procedure List
 
 | Category | Procedure | Description |
@@ -985,6 +1010,9 @@ const { value: branch } = await client.exec(["git", "revParse"], { abbrevRef: tr
 | | `git.worktree.remove` | Remove a working tree |
 | **Undo** | `git.reset` | Move `HEAD`, reset the index or the working tree |
 | | `git.restore` | Restore files |
+| **Trees and Refs** | `git.tree.write` | Write a tree from a base tree and changed files |
+| | `git.tree.commit` | Make a commit of a tree |
+| | `git.ref.update` | Move a ref that has the expected value |
 | **Staging & Commits** | `git.add` | Stage files |
 | | `git.commit` | Create commit |
 | | `git.checkout` | Checkout branch/files |
