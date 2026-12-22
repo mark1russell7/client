@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(vexModule)`, or with `impor
 
 ## Procedures
 
-| Entry of the library | Namespace | Procedures |
+| Entry of the library | Namespace | Generated procedures |
 | --- | --- | --- |
 | `.` | `vex` | 85 |
 | `./query` | `vex.query` | 8 |

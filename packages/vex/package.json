@@ -32,6 +32,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./domains": {
+      "types": "./dist/domains.d.ts",
+      "import": "./dist/domains.js",
+      "default": "./dist/domains.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",

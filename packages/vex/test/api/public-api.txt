@@ -11,6 +11,13 @@ vexManifest: dist/manifest.d.ts#manifest
 vexModule: dist/module.d.ts#vexModule
 vexQueryManifest: dist/manifests/query.d.ts#manifest
 
+## ./domains (dist/domains.d.ts): names
+
+DEFAULT_DOMAINS: dist/domains.d.ts#DEFAULT_DOMAINS
+DOMAIN_NAMES: dist/domains.d.ts#DOMAIN_NAMES
+DomainName: dist/domains.d.ts#DomainName
+domainsOf: dist/domains.d.ts#domainsOf
+
 ## ./module (dist/module.d.ts): names
 
 default: dist/module.d.ts#vexModule
@@ -27,6 +34,18 @@ vexModule: dist/module.d.ts#vexModule
 vexQueryManifest: dist/manifests/query.d.ts#manifest
 
 ## Declarations
+
+### dist/domains.d.ts#DEFAULT_DOMAINS
+export declare const DEFAULT_DOMAINS: readonly DomainName[];
+
+### dist/domains.d.ts#DOMAIN_NAMES
+export declare const DOMAIN_NAMES: readonly ["Num", "Bool", "Text", "Json"];
+
+### dist/domains.d.ts#DomainName
+export type DomainName = (typeof DOMAIN_NAMES)[number];
+
+### dist/domains.d.ts#domainsOf
+export declare function domainsOf(names?: readonly DomainName[]): AnyDomain[];
 
 ### dist/manifest.d.ts#manifest
 export declare const manifest: ExportsManifest;

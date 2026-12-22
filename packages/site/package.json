@@ -136,6 +136,7 @@
     "@procedures/store": "workspace:*",
     "@procedures/testkit": "workspace:*",
     "@procedures/vex": "workspace:*",
+    "@procedures/vex-compiler": "workspace:*",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

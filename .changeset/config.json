@@ -109,6 +109,7 @@
       "@procedures/service",
       "@procedures/room-view",
       "@procedures/electrical",
+      "@procedures/vex-compiler",
       "@procedures/vex"
     ]
   ],
