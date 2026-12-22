@@ -1,0 +1,207 @@
+{
+  "home": "@mark1russell7/conventions",
+  "entry": ".",
+  "namespace": [
+    "conventions"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "readJsonc": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "file"
+          ]
+        }
+      },
+      "readOverlay": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "file"
+          ]
+        }
+      },
+      "hasFile": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "cwd": "dir",
+          "names": [
+            "file"
+          ]
+        }
+      },
+      "licenseFileOf": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "dir"
+          ]
+        }
+      },
+      "readConfig": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "root"
+          ]
+        }
+      },
+      "workspaceGlobs": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "root"
+          ]
+        }
+      },
+      "globFolders": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "packageFolders": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "isServerPackage": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "the folder is a field of its input, so the root cannot examine it"
+        }
+      },
+      "repositoryIsPublic": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "the file is a field of its input, so the root cannot examine it"
+        }
+      },
+      "runChecks": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock",
+            "env"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "runFix": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock",
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "runGitShow": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "root"
+          ]
+        }
+      },
+      "runGit": {
+        "exempt": "It starts git with each argument of its input. An option of git can start another program, so a client of a host must not have it."
+      },
+      "githubFetch": {
+        "exempt": "It downloads each address of its input, and an address can name a private host of the network of the host."
+      },
+      "npmLookup": {
+        "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
+      }
+    }
+  }
+}

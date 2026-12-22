@@ -1,0 +1,105 @@
+{
+  "home": "@mark1russell7/rigor-bench",
+  "entry": ".",
+  "namespace": [
+    "bench"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "readHoldAcceptances": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "dir"
+          ]
+        }
+      },
+      "timeArm": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "timeArmRounds": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "timeRounds": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "writeGateLine": {
+        "effects": {
+          "reads": [
+            "env"
+          ],
+          "writes": [
+            "fs",
+            "process"
+          ]
+        },
+        "fsRoot": {
+          "refuse": "the file is a field of its input, and its default is a variable of the host"
+        }
+      },
+      "writeGateRecord": {
+        "effects": {
+          "reads": [
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "dir"
+          ],
+          "required": [
+            "dir"
+          ]
+        }
+      },
+      "writeGateVerdict": {
+        "effects": {
+          "reads": [
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ]
+        },
+        "fsRoot": {
+          "paths": [
+            "file"
+          ],
+          "required": [
+            "file"
+          ]
+        }
+      }
+    }
+  }
+}

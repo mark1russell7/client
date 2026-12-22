@@ -124,7 +124,10 @@
       "@procedures/ireko",
       "@procedures/typeset",
       "@procedures/vex-compiler",
-      "@procedures/vex"
+      "@procedures/vex",
+      "@procedures/conventions",
+      "@procedures/site-pages",
+      "@procedures/bench"
     ]
   ],
   "linked": [],
