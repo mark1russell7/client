@@ -1058,6 +1058,11 @@ class EchoLedger {
     return false;
   }
 
+  /** This method drops the versions of an id: a read of the remote told its value. */
+  forget(id: string): void {
+    this.entries.delete(id);
+  }
+
   /** The versions of an id that did not expire. */
   private live(id: string, now: number): EchoEntry[] {
     const list = this.entries.get(id);
@@ -1270,6 +1275,12 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private captured: StorageChangeEvent<T>[] | undefined = [];
   /** With `versionOf`: the versions of the own writes that wait for their echo */
   private readonly echoes: EchoLedger | undefined;
+  /**
+   * The ids with a stale echo whose newer echo did not come yet. The newer echo can stay away: a late copy of an older
+   * write can reach the remote after the newer write, and a delete of an item that is not there changes nothing. A pull
+   * then reads these ids, because its cursor is after the change of the stale echo.
+   */
+  private readonly unsettled = new Set<string>();
   /** The store of the sync state, and the state of its writes */
   private readonly stateStore: SyncStateStore | undefined;
   private stateReset = true;
@@ -1497,8 +1508,10 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   }
 
   /**
-   * This method records a captured change as a local write: a sync that runs keeps its value, and
-   * the version of the local item is known.
+   * This method records a captured change as a local write: a sync that runs keeps its value. The
+   * version of the local item is not known. The change can come late, for example from another tab
+   * of a shared copy, and a sync can write over it before that. Thus the pull of the echo of the
+   * change reads the local item one time, and it puts the value back.
    */
   private noteCaptured(op: QueuedOperation): void {
     if (op.type === "clear") {
@@ -1508,17 +1521,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       return;
     }
     const data = op.data as OperationData<T>;
-    const sets = op.type === "set" ? [[data.id, data.value] as [string, T]] : op.type === "setBatch" ? data.items : [];
-    const deletes = op.type === "delete" ? [data.id] : op.type === "deleteBatch" ? data.ids : [];
-    for (const [id, value] of sets) {
-      this.bump(id);
-      // A local write of the storage that runs now makes the version unknown
-      const version = this.localWrites.has(id) ? undefined : this.recordedVersion(value);
-      this.localWrites.delete(id);
-      if (version === undefined) this.localVersions.delete(id);
-      else this.localVersions.set(id, version);
-    }
-    for (const id of deletes) {
+    const ids = op.type === "setBatch" ? data.items.map(([id]) => id) : op.type === "deleteBatch" ? data.ids : [data.id];
+    for (const id of ids) {
       this.bump(id);
       this.localWrites.delete(id);
       this.localVersions.delete(id);
@@ -2878,6 +2882,38 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       throw error;
     }
     await this.applyChanges(changes, (id) => this.changedSince(mark, id));
+    await this.settleStale();
+  }
+
+  /**
+   * This method reads the ids with a stale echo whose newer own write is not in the queue. The remote answered that
+   * write already, so the value of the remote is not older than it. The rules of a pull then decide.
+   */
+  private async settleStale(): Promise<void> {
+    const ids = [...this.unsettled].filter((id) => !this.hasPendingOp(id) && !this.waitsForRemote(id));
+    if (ids.length === 0) return;
+    const mark = this.writeSeq;
+    const items = await this.remote.getBatch(ids);
+    const changedLocally = (id: string): boolean => this.changedSince(mark, id);
+    const conflicts: string[] = [];
+    for (const id of ids) {
+      // The newer local write goes to the remote, and the next pull reads the id again
+      if (changedLocally(id)) continue;
+      this.unsettled.delete(id);
+      this.echoes?.forget(id);
+      const item = items.get(id);
+      if (item === undefined) await this.pullDelete(id, changedLocally, conflicts);
+      else await this.pullItem(id, item, changedLocally, conflicts);
+    }
+    if (conflicts.length > 0) throw new ConflictError(conflicts);
+  }
+
+  /** True when a remote change of an id is a stale echo. The storage keeps the id until the newer echo comes. */
+  private isStaleEcho(id: string, version: string | null): boolean {
+    const stale = this.echoes?.isStale(id, version) ?? false;
+    if (stale) this.unsettled.add(id);
+    else this.unsettled.delete(id);
+    return stale;
   }
 
   /**
@@ -2950,7 +2986,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     // The echo of an older own write: a newer own write of the id, or its delete (a tombstone),
     // waits for its echo (roadmap CLI-21)
     const print = this.echoes ? this.echoPrint(item) : undefined;
-    if (print !== undefined && this.echoes?.isStale(id, print)) return false;
+    if (print !== undefined && this.isStaleEcho(id, print)) return false;
     // An own write of the id waits for the remote: the remote value can be older (roadmap CLI-21)
     if (this.deferIfInFlight(id, item)) return false;
     const knownVersion = remoteVersion === undefined ? undefined : this.localVersions.get(id);
@@ -2967,7 +3003,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         this.noteBaseValue(id, remoteVersion, item);
         return false;
       }
-      const localItem = await this.readLocal(id);
+      const queued = this.queuedValue(id);
+      const localItem = queued ? queued.value : await this.readLocal(id);
       if (changedLocally(id)) return false;
       if (localItem !== undefined && this.versionOfItem(localItem) === remoteVersion) {
         this.bases.set(id, remoteVersion);
@@ -3017,7 +3054,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private async pullDelete(id: string, changedLocally: (id: string) => boolean, conflicts: string[]): Promise<boolean> {
     if (changedLocally(id)) return false;
     // The echo of an older own delete: a newer own write of the id waits for its echo (roadmap CLI-21)
-    if (this.echoes?.isStale(id, null)) return false;
+    if (this.isStaleEcho(id, null)) return false;
     // An own write of the id waits for the remote: the remote delete can be older (roadmap CLI-21)
     if (this.deferIfInFlight(id, undefined)) return false;
     if (!this.hasPendingOp(id)) {
@@ -3029,7 +3066,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     // item only if the last sync saw a version of it.
     const base = this.bases.get(id);
     if (!this.options.versionOf || base === undefined || base === null) return false;
-    const localItem = await this.readLocal(id);
+    const queued = this.queuedValue(id);
+    const localItem = queued ? queued.value : await this.readLocal(id);
     if (changedLocally(id)) return false;
     if (localItem === undefined) {
       // Both sides deleted the item
@@ -3932,6 +3970,19 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   }
 
   /**
+   * The value of the last queued write of an id: `undefined` for a delete and a clear. The method gives undefined when
+   * no queued write changes the id. A conflict reads this value, not the local item: a sync can write over the item of a
+   * captured write before the storage gets the write, for example in a copy that the tabs share.
+   */
+  private queuedValue(id: string): { readonly value: T | undefined } | undefined {
+    const last = this.offlineOps.findLast((op) => {
+      const ids = idsOf(op);
+      return ids.includes(id) || ids.includes("*");
+    });
+    return last && { value: this.writtenValue(last, id)?.value };
+  }
+
+  /**
    * This method applies the conflicts of a push that the remote refused (`VERSION_CONFLICT`). Each
    * conflict goes to `conflictResolution`, as a conflict of a pull does:
    *
@@ -3969,7 +4020,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
           if (echo) echoes.add(id);
           continue;
         }
-        const localItem = await this.readLocal(id);
+        const queued = this.queuedValue(id);
+        const localItem = queued ? queued.value : await this.readLocal(id);
         if (await this.resolvePending(id, localItem, remoteItem, remoteVersion, ids, "push")) queueChanged = true;
         continue;
       }
@@ -4000,7 +4052,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     this.stats.conflicts++;
     switch (this.options.conflictResolution) {
       case "remote": {
-        const value = await this.readLocal(id);
+        const queued = this.queuedValue(id);
+        const value = queued ? queued.value : await this.readLocal(id);
         if (!this.dropQueued(id)) break;
         await this.localDelete(id, this.syncOrigin);
         this.bases.set(id, null);
