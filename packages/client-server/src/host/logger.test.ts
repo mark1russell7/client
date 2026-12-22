@@ -1,7 +1,7 @@
 /**
  * The logger of the host (roadmap CLI-87).
  *
- * - Without a logger, the lines of the faces go to the console as before.
+ * - Without a logger, the lines of the faces go to the console as before. They are also log records (`log-records.test.ts`).
  * - With `logger`, the server, each face and each transport write to it, and the console gets no call.
  * - `onError` of the server gets the logger of the host.
  */
@@ -52,7 +52,8 @@ describe("the logger of a host (CLI-87)", () => {
   it("leaves the lines of the faces on the console as before without a logger", () => {
     const [, log] = spyConsole();
     const host = hostOf();
-    expect(host.server.logger).toBeUndefined();
+    // The logger of the log records keeps the console
+    expect(host.server.logger?.keepsConsole).toBe(true);
     expect(log.mock.calls).toEqual([["[websocket] WebSocket server listening on /ws"]]);
   });
 

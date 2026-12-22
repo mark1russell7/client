@@ -322,3 +322,32 @@ export function servedCallContext(from: Context, enduser: string | undefined, ne
   if (!usable(baggage.getEntry(CALL_CONTEXT_KEYS.enduserId)?.value) && usable(enduser)) next = next.setEntry(CALL_CONTEXT_KEYS.enduserId, { value: enduser });
   return next === baggage ? from : propagation.setBaggage(from, next);
 }
+
+/** The context of a call that a host serves, for the log lines after the call. The SERVER span replaces it at its start. */
+export interface CallSlot {
+  active: Context;
+  /** True after the SERVER span of the call started. A later root invocation in the handler does not replace it. */
+  hasSpan: boolean;
+}
+
+/** This key holds the slot of the served call in its context. */
+const CALL_SLOT: symbol = createContextKey("@procedures/client call slot");
+
+/**
+ * This function gives the context of a served call with its slot. A failure of the call goes to the
+ * log after the handler and its span ended. The slot keeps the context of the span for that line.
+ */
+export function withCallSlot(from: Context): { readonly context: Context; readonly slot: CallSlot } {
+  const slot: CallSlot = { active: from, hasSpan: false };
+  const context = from.setValue(CALL_SLOT, slot);
+  slot.active = context;
+  return { context, slot };
+}
+
+/** This function records `active`, the context of the SERVER span, in the slot of its call. Outside a served call, it does nothing. */
+export function recordCallSpan(active: Context): void {
+  const slot = active.getValue(CALL_SLOT) as CallSlot | undefined;
+  if (slot === undefined || slot.hasSpan) return;
+  slot.active = active;
+  slot.hasSpan = true;
+}

@@ -9,12 +9,15 @@ import { Server, type ServerOptions } from "./server.js";
 import { errorResponse } from "./error-response.js";
 
 export { errorResponse };
+import type { Status } from "../client/types.js";
 import { HandlerNotFoundError, type Admission, type AmbientCredentials, type Credentials, type Method, type Principal, type PrincipalOf, type RequestIdentity, type ServerHandler, type ServerRequest, type ServerResponse } from "./types.js";
 import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
-import { context as otelContext } from "@opentelemetry/api";
-import { callerContext, servedCallContext } from "../tracing/otel.js";
+import { context as otelContext, type Context } from "@opentelemetry/api";
+import { callerContext, servedCallContext, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { OTHER_METHOD, recordServedCall } from "../tracing/call-metrics.js";
+import { makesApiSpans } from "../procedures/interceptors.js";
 import type {
   AnyProcedure,
   ProcedurePath,
@@ -505,6 +508,11 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
   private readonly strictCalls: boolean;
   private readonly maxDepth: number | undefined;
   private readonly interceptors: readonly Interceptor[];
+  /**
+   * True when an interceptor makes the signals of the API: each call of the server is then one point
+   * of `rpc.server.call.duration`, also a call that the server refuses before its invocation.
+   */
+  private readonly recordsCalls: boolean;
   /** The capability options of the requests (CAPABILITIES-2026-10). */
   private readonly capabilityOptions: Pick<ProcedureServerOptions, "capability" | "clearanceOrder" | "resources" | "admitItem">;
   /** The results of keyed calls, or undefined when the option turns them off (R1). */
@@ -531,6 +539,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * token of the server, or a request with the admission of such a request.
    */
   private readonly trustedCallers = new WeakSet<ServerRequest<unknown>>();
+  /** The context of the call of each request, for the log lines after the call: the trace, the SERVER span and the keys. */
+  private readonly callSlots = new WeakMap<ServerRequest<unknown>, CallSlot>();
   /**
    * The admissions of this server (CLI-2b): the identity of each object of admitted credentials
    * that `admission()` gave. Only this server adds an entry, so a request cannot claim one.
@@ -568,6 +578,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     }
     this.maxDepth = options.maxDepth;
     this.interceptors = options.interceptors ?? [];
+    this.recordsCalls = this.interceptors.some(makesApiSpans);
     this.capabilityOptions = {
       capability: options.capability,
       clearanceOrder: options.clearanceOrder,
@@ -956,6 +967,21 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * finds no handler here.
    */
   protected override findLateHandler(method: Method, request: ServerRequest<unknown>): Promise<ServerHandler | null> | null {
+    const start = performance.now();
+    const late = this.lateHandler(method, request, start);
+    // The server finds no handler: the call gets NOT_FOUND, and its point has the method _OTHER
+    if (late === null) {
+      this.recordUninvoked(OTHER_METHOD, start, { type: "error", code: "NOT_FOUND", message: new HandlerNotFoundError(method).message });
+      return null;
+    }
+    return late.then((handler) => {
+      if (handler === null) this.recordUninvoked(OTHER_METHOD, start, { type: "error", code: "NOT_FOUND", message: new HandlerNotFoundError(method).message });
+      return handler;
+    });
+  }
+
+  /** The handler of `findLateHandler()`: a procedure of a lazy registry, or null. */
+  private lateHandler(method: Method, request: ServerRequest<unknown>, start: number): Promise<ServerHandler | null> | null {
     if (!this.servesRegistry || !this.procedureRegistry.lazy) return null;
     const path = methodToPath(method);
     // A path outside the expose rule of the face loads nothing, as findHandler() gives it no handler
@@ -967,7 +993,11 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       // Only an admitted request loads packages (audit 2026-11-08). Before, a caller with no
       // credentials loaded packages, and got the load errors of the packages.
       const refusal = await this.admit(request);
-      if (refusal) return () => Promise.resolve(refusal);
+      if (refusal) {
+        // The path is not known before the load, so the point has the method _OTHER
+        this.recordUninvoked(OTHER_METHOD, start, refusal.status);
+        return () => Promise.resolve(refusal);
+      }
       await this.procedureRegistry.resolve(path);
       return this.findHandler(method, request);
     })();
@@ -978,24 +1008,40 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * time for its key (R1).
    */
   private async invoke(procedure: AnyProcedure, request: ServerRequest<unknown>): Promise<ServerResponse<unknown>> {
+    const start = performance.now();
+    const key = pathToKey(procedure.path);
     const admission = await this.admitCall(procedure, request);
-    if (admission.refusal) return admission.refusal;
+    if (admission.refusal) {
+      this.recordUninvoked(key, start, admission.refusal.status);
+      return admission.refusal;
+    }
     // An alwaysOn pin is outside each expose rule, also the rule of the principal
-    const pin = this.pinnedProcedures.get(pathToKey(procedure.path));
+    const pin = this.pinnedProcedures.get(key);
     const hidden = pin?.alwaysOn === true && pin.procedure === procedure ? undefined : this.hiddenFrom(request, procedure.path, request.method);
     if (hidden) {
       await admission.release?.();
+      this.recordUninvoked(key, start, hidden.status);
       return hidden;
     }
     return this.tracked(() => {
-      const key = this.idempotency ? idempotencyKeyOf(request.metadata) : undefined;
+      const idempotencyKey = this.idempotency ? idempotencyKeyOf(request.metadata) : undefined;
       // The key of the cache has the principal: another caller with the same key does not get the
       // result of this call (audit s21). The JSON of the principal has no NUL character.
       const principal = request.principal ? JSON.stringify([request.principal.via, request.principal.id]) : "";
-      return key === undefined || isRepeatable(effectsOf(procedure))
-        ? this.run(procedure, request, joinSignals(request.signal, this.lifetime.signal))
-        : this.runKeyed(procedure, request, `${pathToKey(procedure.path)}\u0000${principal}\u0000${key}`);
+      return idempotencyKey === undefined || isRepeatable(effectsOf(procedure))
+        ? this.run(procedure, request, joinSignals(request.signal, this.lifetime.signal), start)
+        : this.runKeyed(procedure, request, `${key}\u0000${principal}\u0000${idempotencyKey}`, start);
     }, admission.release);
+  }
+
+  /**
+   * This method records one point of `rpc.server.call.duration` for a call with no invocation. A
+   * refusal at the door and a repeat of a keyed call are such calls. The interceptors do not see them. `method` is the key of the procedure, or `_OTHER` for an unknown path.
+   */
+  private recordUninvoked(method: string, start: number, status: Status | Pick<Extract<Status, { type: "error" }>, "type" | "code" | "message">): void {
+    if (!this.recordsCalls) return;
+    const error = status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined;
+    recordServedCall(method, performance.now() - start, error, otelContext.active());
   }
 
   /** The expose rule of the principal of a request, or undefined when the server has none. */
@@ -1263,7 +1309,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * still stops with its caller, because nobody can read it again. The stop of the server ends a
    * stream until its last item, as on the path without a key.
    */
-  private async runKeyed(procedure: AnyProcedure, request: ServerRequest<unknown>, cacheKey: string): Promise<ServerResponse<unknown>> {
+  private async runKeyed(procedure: AnyProcedure, request: ServerRequest<unknown>, cacheKey: string, start: number): Promise<ServerResponse<unknown>> {
     const { result, first } = this.idempotency!.run(
       cacheKey,
       async () => {
@@ -1276,7 +1322,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         this.lifetime.signal.addEventListener("abort", stopRun, { once: true });
         let response: ServerResponse<unknown> | undefined;
         try {
-          response = await this.run(procedure, request, detached.signal);
+          response = await this.run(procedure, request, detached.signal, start);
         } finally {
           // A response without a stream is done. A stream keeps the link until its end.
           if (!response?.stream) unlink();
@@ -1298,10 +1344,16 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         response.stream ? { ...response, stream: closableUnread(forgottenAtRetryableEnd(response.stream, forget), response.stream) } : response,
       );
     }
+    // A repeat gets the result of the first run, with no invocation: it records its own point
+    const key = pathToKey(procedure.path);
     const response = await untilAborted(result, request.signal);
-    if (response === undefined) return errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request);
+    if (response === undefined) {
+      const aborted = errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request);
+      this.recordUninvoked(key, start, aborted.status);
+      return aborted;
+    }
     if (response.stream) {
-      return {
+      const duplicate: ServerResponse<unknown> = {
         id: request.id,
         status: {
           type: "error",
@@ -1311,7 +1363,10 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         },
         metadata: {},
       };
+      this.recordUninvoked(key, start, duplicate.status);
+      return duplicate;
     }
+    this.recordUninvoked(key, start, response.status);
     return { ...response, id: request.id };
   }
 
@@ -1351,8 +1406,24 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     }
   }
 
-  /** Run a procedure for a request with a signal. */
-  private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined): Promise<ServerResponse<unknown>> {
+  /** This method makes the context of the call of `request`, and keeps its slot for the log lines after the call. */
+  private openCall(request: ServerRequest<unknown>): Context {
+    const { context, slot } = withCallSlot(servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request)), enduserOf(request.principal)));
+    this.callSlots.set(request, slot);
+    return context;
+  }
+
+  /**
+   * The context of the log lines about `request`: the context of its SERVER span, with the
+   * `request.id` and the `enduser.id` of the call. A request that was refused before its call
+   * gets the trace of its caller and a `request.id` of its own.
+   */
+  protected override contextOfCall(request: ServerRequest<unknown>): Context {
+    return this.callSlots.get(request)?.active ?? this.openCall(request);
+  }
+
+  /** Run a procedure for a request with a signal. `start` is the time at which the server got the call. */
+  private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined, start: number): Promise<ServerResponse<unknown>> {
     // The call uses the storages that it takes until its end: the end of a stream, for a stream
     const { repository, release } = this.callRepository();
     let streams = false;
@@ -1365,12 +1436,14 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         capability = this.capabilityOf(request);
       } catch (error) {
         const message = `The server cannot narrow the capability of the request: ${error instanceof Error ? error.message : String(error)}`;
-        return errorResponse(request.id, Object.assign(new Error(message), { code: "INTERNAL_ERROR" }), request);
+        const refusal = errorResponse(request.id, Object.assign(new Error(message), { code: "INTERNAL_ERROR" }), request);
+        this.recordUninvoked(pathToKey(procedure.path), start, refusal.status);
+        return refusal;
       }
       // The handler runs in the context of its caller (C10): its trace always, its baggage only
       // when the caller is trusted. The context also has the request.id of the call and the
       // enduser.id of its principal, so each span and log record of the call carries them.
-      const caller = servedCallContext(callerContext(request.metadata, this.trustsCaller(request)), enduserOf(request.principal));
+      const caller = this.openCall(request);
       const output = await otelContext.with(caller, () => invokeProcedure(procedure, request.payload, {
         registry: this.procedureRegistry,
         metadata: request.metadata,

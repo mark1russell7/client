@@ -166,6 +166,7 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
 
   // 4. The upgrade steps.
   const steps = new Set<string>();
+  const complete = new Set<string>(); // The keys of the steps that go from one version to the next one.
   manifest.lifecycle.upgrades.forEach((upgrade, u) => {
     const at: AppPath = ["lifecycle", "upgrades", u];
     const shape = shapes.get(upgrade.shape);
@@ -179,13 +180,14 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
     const key = `${upgrade.shape}@${upgrade.from}`; // A name has no "@", so the key is unique.
     if (steps.has(key)) problems.push(problem("duplicate", at, `Two steps move the shape "${upgrade.shape}" from the version ${upgrade.from}.`));
     steps.add(key);
+    if (upgrade.to === upgrade.from + 1) complete.add(key);
   });
   manifest.shapes.forEach((shape, s) => {
     if (shape.stored !== true) return;
-    for (let to = 2; to <= shape.version; to += 1) {
-      const found = manifest.lifecycle.upgrades.some((upgrade) => upgrade.shape === shape.name && upgrade.from === to - 1 && upgrade.to === to);
-      if (!found) problems.push(problem("missing-upgrade", ["shapes", s, "version"], `The stored shape "${shape.name}" has no step from the version ${to - 1} to ${to}.`));
-    }
+    // One problem for each shape, with the first missing step. The search stops there, so its time grows with the steps, not with the version.
+    let from = 1;
+    while (from < shape.version && complete.has(`${shape.name}@${from}`)) from += 1;
+    if (from < shape.version) problems.push(problem("missing-upgrade", ["shapes", s, "version"], `The stored shape "${shape.name}" has the version ${shape.version}, but no step from the version ${from} to ${from + 1}.`));
   });
 
   // 2 and 5. The dependencies and their cycles.

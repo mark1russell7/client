@@ -50,6 +50,10 @@
       "dir": "packages/datastore",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"]
     },
+    "apps": {
+      "dir": "packages/apps",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+    },
     "pages": {
       "dir": "packages/pages",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],

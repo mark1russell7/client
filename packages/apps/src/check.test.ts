@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { checkApp, describeApp, type AppNode } from "./check.js";
 import { APP_RIGHTS } from "./families.js";
 import { POWERS, POWER_NAMES, WAITING_POWERS, powersOfShape } from "./powers.js";
-import { FIELD_TYPES, SHAPE_KINDS } from "./schema.js";
+import { FIELD_TYPES, SHAPE_KINDS, SHAPE_VERSION_LIMIT } from "./schema.js";
 import type { AppCheck, AppField, AppManifest, AppPowers, AppShape, PowerName, ShapeKind } from "./types.js";
 
 /** The number of runs of each property. */
@@ -141,6 +141,23 @@ describe("checkApp: one problem at a time", () => {
   it("refuses a line with no name, and the powers as a list", () => {
     expect(found(checkApp(notesWith((copy) => (copy["needs"].powers.pages = [])), { apps: [TAGS] }))).toEqual(["schema /needs/powers/pages"]);
     expect(found(checkApp(notesWith((copy) => (copy["needs"].powers = ["pages"])), { apps: [TAGS] }))).toEqual(["schema /needs/powers"]);
+  });
+
+  it("gives one problem for each stored shape with missing steps, and names the first missing step", () => {
+    const missing = (version: number, steps: readonly number[]) =>
+      checkApp(
+        notesWith((copy) => {
+          copy["shapes"][0].version = version;
+          copy["shapes"][1].version = 2;
+          copy["lifecycle"].upgrades = steps.map((from) => ({ shape: "note", from, to: from + 1, step: "notes.moveV1" }));
+        }),
+        { apps: [TAGS] },
+      ).problems.map((problem) => `${problem.code} ${problem.pointer} ${/from the version .*$/.exec(problem.message)?.[0]}`);
+    const tag = "missing-upgrade /shapes/1/version from the version 1 to 2.";
+    expect(missing(SHAPE_VERSION_LIMIT, [])).toEqual(["missing-upgrade /shapes/0/version from the version 1 to 2.", tag]);
+    expect(missing(5, [4, 1, 3])).toEqual(["missing-upgrade /shapes/0/version from the version 2 to 3.", tag]);
+    expect(missing(5, [4, 2, 1, 3])).toEqual([tag]);
+    expect(checkApp(notesWith((copy) => (copy["shapes"][0].version = 100_000_000)), { apps: [TAGS] }).problems.map((problem) => `${problem.code} ${problem.pointer}`)).toEqual(["schema /shapes/0/version"]);
   });
 
   it("finds a missing upgrade step, a step that skips a version, a step past its shape and a second step", () => {
