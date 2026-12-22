@@ -1,5 +1,5 @@
 /**
- * The objectives of a burst of change reads, from the counts of the read benches (roadmap CLI-91).
+ * The objectives of a burst of change reads, from the counts of the read benches.
  *
  * - In round trips: the p95 of a query of the same pool in the burst, over the round trip. The share of the pool controls it
  *   when the connections wait on the network.
