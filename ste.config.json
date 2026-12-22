@@ -45,6 +45,7 @@
     "packages/notify/src/testing/index.ts",
     "packages/notify/src/twilio-common.ts",
     "packages/notify/src/twilio-serverless.ts",
+    "packages/notify/src/twilio-sync.ts",
     "packages/http/README.md",
     "packages/json/README.md",
     "packages/llm/README.md",
@@ -167,6 +168,12 @@
     "packages/testkit/README.md",
     "packages/testkit/src/module.ts",
     "packages/service/README.md",
+    "packages/boundaries/README.md",
+    "packages/boundaries/src/module.ts",
+    "packages/api-report/README.md",
+    "packages/api-report/src/module.ts",
+    "packages/ste-lint/README.md",
+    "packages/ste-lint/src/module.ts",
     "packages/service/src/module.ts"
   ],
   "ignore": [

@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { allProcedures as procedures } from "./all-procedures";
-import { packages } from "./packages";
+import { allProcedures } from "./all-procedures";
+import { packages, procedures } from "./index";
 import { browserProcedures, categoryOfKey, composerProcedures } from "./composer";
 
 const nameOf = (dir: string): string | undefined => packages.find((pkg) => pkg.dir === dir)?.name;
@@ -18,7 +18,7 @@ describe("the procedures of the Composer", () => {
   });
 
   it("have each other procedure of the catalog after a load, with the name of its package", async () => {
-    const others = procedures.filter((procedure) => !procedure.browser);
+    const others = allProcedures.filter((procedure) => !procedure.browser);
     expect(others.length).toBeGreaterThan(0);
     expect(composerProcedures.state("git.status")).toBe("pending");
     expect(categoryOfKey("git.status")).toBe("other");

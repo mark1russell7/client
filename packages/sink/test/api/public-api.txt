@@ -35,6 +35,8 @@ CoverageSignal: dist/types.d.ts#CoverageSignal
 DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
 DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
 DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
+EventView: dist/types.d.ts#EventView
+EventViewSchema: dist/types.d.ts#EventViewSchema
 ExemplarSeriesView: dist/types.d.ts#ExemplarSeriesView
 ExemplarView: dist/types.d.ts#ExemplarView
 FIRST_SINK_VERSION: dist/api.d.ts#FIRST_SINK_VERSION
@@ -42,6 +44,9 @@ FlameNode: dist/types.d.ts#FlameNode
 FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
 HIDDEN_SERVICE: dist/types.d.ts#HIDDEN_SERVICE
 HistogramView: dist/types.d.ts#HistogramView
+JunctionEndView: dist/types.d.ts#JunctionEndView
+JunctionView: dist/types.d.ts#JunctionView
+JunctionViewSchema: dist/types.d.ts#JunctionViewSchema
 KeyCoverageView: dist/types.d.ts#KeyCoverageView
 LinkSignal: dist/types.d.ts#LinkSignal
 LinkView: dist/types.d.ts#LinkView
@@ -258,6 +263,10 @@ SinkStatsInput: dist/types.d.ts#SinkStatsInput
 SinkStatsInputSchema: dist/types.d.ts#SinkStatsInputSchema
 SinkStatsOutput: dist/types.d.ts#SinkStatsOutput
 SinkStatsOutputSchema: dist/types.d.ts#SinkStatsOutputSchema
+SinkStitchedTraceInput: dist/types.d.ts#SinkStitchedTraceInput
+SinkStitchedTraceInputSchema: dist/types.d.ts#SinkStitchedTraceInputSchema
+SinkStitchedTraceOutput: dist/types.d.ts#SinkStitchedTraceOutput
+SinkStitchedTraceOutputSchema: dist/types.d.ts#SinkStitchedTraceOutputSchema
 SinkTooOldError: dist/api.d.ts#SinkTooOldError
 SinkTraceInput: dist/types.d.ts#SinkTraceInput
 SinkTraceInputSchema: dist/types.d.ts#SinkTraceInputSchema
@@ -284,6 +293,8 @@ SinkWindowInput: dist/types.d.ts#SinkWindowInput
 SinkWriteFetch: dist/call.d.ts#SinkWriteFetch
 SpanView: dist/types.d.ts#SpanView
 SpanViewSchema: dist/types.d.ts#SpanViewSchema
+StitchedTraceView: dist/types.d.ts#StitchedTraceView
+StitchedTraceViewSchema: dist/types.d.ts#StitchedTraceViewSchema
 TRACE_ID_INPUT: dist/types.d.ts#TRACE_ID_INPUT
 TraceShapeView: dist/types.d.ts#TraceShapeView
 TraceShapeViewSchema: dist/types.d.ts#TraceShapeViewSchema
@@ -340,6 +351,7 @@ sinkServices: dist/procedures/sink/services.d.ts#sinkServices
 sinkSlo: dist/procedures/sink/slo.d.ts#sinkSlo
 sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
 sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
+sinkStitchedTrace: dist/procedures/sink/stitched-trace.d.ts#sinkStitchedTrace
 sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
 sinkTraceShape: dist/procedures/sink/trace-shape.d.ts#sinkTraceShape
 sinkTraceShapeRatchet: dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
@@ -402,6 +414,7 @@ export declare const SINK_ROUTES: {
     readonly errors: "/api/errors";
     readonly services: "/api/services";
     readonly trace: "/api/trace";
+    readonly stitchedTrace: "/api/trace/stitched";
     readonly events: "/api/events";
     readonly points: "/api/points";
     readonly stats: "/api/stats";
@@ -456,6 +469,7 @@ export interface SinkAnswers {
     readonly errors: SinkErrorsOutput;
     readonly services: SinkServicesOutput;
     readonly trace: SinkTraceOutput;
+    readonly stitchedTrace: SinkStitchedTraceOutput;
     readonly events: SinkEventsOutput;
     readonly points: SinkPointsOutput;
     readonly stats: SinkStatsOutput;
@@ -497,16 +511,21 @@ export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | 
 
 ### dist/api.d.ts#SinkQuery
 export type SinkQuery = {
-    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "traceShape" | "cardinality";
+    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality" | "traceShape";
     readonly window?: SinkWindow | undefined;
 } | {
     readonly route: "trace";
     readonly id: string;
 } | {
+    readonly route: "stitchedTrace";
+    readonly id: string;
+    readonly hidden?: readonly string[] | undefined;
+} | {
     readonly route: "events";
     readonly window?: SinkWindow | undefined;
     readonly name: string;
     readonly distinct?: string | undefined;
+    readonly order?: string | undefined;
 } | {
     readonly route: "points";
     readonly window?: SinkWindow | undefined;
@@ -900,6 +919,9 @@ export declare function sinkSlowest(input: SinkSlowestInput, context: SinkContex
 ### dist/procedures/sink/stats.d.ts#sinkStats
 export declare function sinkStats(input: SinkStatsInput, context: SinkContext): Promise<SinkStatsOutput>;
 
+### dist/procedures/sink/stitched-trace.d.ts#sinkStitchedTrace
+export declare function sinkStitchedTrace(input: SinkStitchedTraceInput, context: SinkContext): Promise<SinkStitchedTraceOutput>;
+
 ### dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
 export declare function sinkTraceShapeRatchet(input: SinkTraceShapeRatchetInput, context: SinkContext): Promise<SinkTraceShapeRatchetOutput>;
 
@@ -1151,6 +1173,14 @@ export declare const DEFAULT_TIMEOUT_MS = 10000;
 ### dist/types.d.ts#DISTINCT_KEY
 export declare const DISTINCT_KEY: RegExp;
 
+### dist/types.d.ts#EventView
+export interface EventView extends LogView {
+    readonly rank?: number | undefined;
+}
+
+### dist/types.d.ts#EventViewSchema
+export declare const EventViewSchema: z.ZodType<EventView>;
+
 ### dist/types.d.ts#ExemplarSeriesView
 export interface ExemplarSeriesView {
     readonly labels: {
@@ -1191,6 +1221,24 @@ export interface HistogramView {
     readonly explicitBounds: readonly number[];
     readonly bucketCounts: readonly number[];
 }
+
+### dist/types.d.ts#JunctionEndView
+export interface JunctionEndView {
+    readonly traceId: string;
+    readonly spanId: string;
+}
+
+### dist/types.d.ts#JunctionView
+export interface JunctionView {
+    readonly from: JunctionEndView;
+    readonly to: JunctionEndView;
+    readonly shape: "junction" | "link";
+    readonly sides: "forward" | "back" | "both";
+    readonly state: "open" | "repeat" | "closed" | "missing" | "cut";
+}
+
+### dist/types.d.ts#JunctionViewSchema
+export declare const JunctionViewSchema: z.ZodType<JunctionView>;
 
 ### dist/types.d.ts#KeyCoverageView
 export interface KeyCoverageView {
@@ -1486,6 +1534,8 @@ export interface ServiceView {
     readonly failed: number;
     readonly errorRate: number;
     readonly slowestMs: number;
+    readonly lastMs?: number | undefined;
+    readonly newestMs?: number | undefined;
 }
 
 ### dist/types.d.ts#ServiceViewSchema
@@ -1666,6 +1716,7 @@ export declare const SinkErrorsOutputSchema: z.ZodType<SinkErrorsOutput>;
 export interface SinkEventsInput extends SinkWindowInput {
     readonly name: string;
     readonly distinct?: string | undefined;
+    readonly order?: string | undefined;
 }
 
 ### dist/types.d.ts#SinkEventsInputSchema
@@ -1673,7 +1724,7 @@ export declare const SinkEventsInputSchema: z.ZodType<SinkEventsInput, Given<Sin
 
 ### dist/types.d.ts#SinkEventsOutput
 export interface SinkEventsOutput {
-    readonly events: readonly LogView[];
+    readonly events: readonly EventView[];
 }
 
 ### dist/types.d.ts#SinkEventsOutputSchema
@@ -1963,6 +2014,25 @@ export interface SinkStatsOutput {
 ### dist/types.d.ts#SinkStatsOutputSchema
 export declare const SinkStatsOutputSchema: z.ZodType<SinkStatsOutput>;
 
+### dist/types.d.ts#SinkStitchedTraceInput
+export interface SinkStitchedTraceInput extends SinkTraceInput {
+    readonly hidden?: readonly string[] | undefined;
+}
+
+### dist/types.d.ts#SinkStitchedTraceInputSchema
+export declare const SinkStitchedTraceInputSchema: z.ZodType<SinkStitchedTraceInput, Given<SinkStitchedTraceInput>>;
+
+### dist/types.d.ts#SinkStitchedTraceOutput
+export interface SinkStitchedTraceOutput {
+    readonly traces: readonly StitchedTraceView[];
+    readonly junctions: readonly JunctionView[];
+    readonly callers: readonly JunctionView[];
+    readonly truncated: boolean;
+}
+
+### dist/types.d.ts#SinkStitchedTraceOutputSchema
+export declare const SinkStitchedTraceOutputSchema: z.ZodType<SinkStitchedTraceOutput>;
+
 ### dist/types.d.ts#SinkTraceInput
 export interface SinkTraceInput {
     readonly baseUrl?: string | undefined;
@@ -2080,6 +2150,18 @@ export interface SpanView {
 
 ### dist/types.d.ts#SpanViewSchema
 export declare const SpanViewSchema: z.ZodType<SpanView>;
+
+### dist/types.d.ts#StitchedTraceView
+export interface StitchedTraceView {
+    readonly traceId: string;
+    readonly depth: number;
+    readonly spans: readonly SpanView[];
+    readonly logs: readonly LogView[];
+    readonly truncated: boolean;
+}
+
+### dist/types.d.ts#StitchedTraceViewSchema
+export declare const StitchedTraceViewSchema: z.ZodType<StitchedTraceView>;
 
 ### dist/types.d.ts#TRACE_ID_INPUT
 export declare const TRACE_ID_INPUT: RegExp;

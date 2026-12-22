@@ -5,11 +5,12 @@
  *   branches give the union. A call that does not declare its effects, or whose program the
  *   compiler cannot see, makes the effects unknown: the check fails closed.
  * - `must` is the lower bound: the effects of each run in which no call fails. A sequence gives
- *   the union. Two branches give the condition and the intersection of the branches. A part
- *   that can start zero times (a later operand of `and`, the `fn` of `map`) gives nothing.
+ *   the union. Two branches give the condition and what the branches have in common: two origins
+ *   of the network have `network` in common. A part that can start zero times (a later operand of
+ *   `and`, the `fn` of `map`) gives nothing.
  */
 
-import { isDestructive, isReadOnly, type Effects, type ProcedureEntry, type ProcedurePath } from "@procedures/client/browser";
+import { coversResource, isDestructive, isReadOnly, joinResource, type Effects, type ProcedureEntry, type ProcedurePath } from "@procedures/client/browser";
 import type { CallNode, DynamicNode, IRNode, ItemsSpec, Pointer } from "./ir.js";
 import type { ProcedureFacts } from "./facts.js";
 
@@ -83,10 +84,14 @@ export function optional(part: EffectSummary): EffectSummary {
 
 /** The effects of one of two parts. */
 export function either(a: EffectSummary, b: EffectSummary): EffectSummary {
-  const intersect = (x: ReadonlySet<string>, y: ReadonlySet<string>): ReadonlySet<string> => new Set([...x].filter((name) => y.has(name)));
+  const common = (x: ReadonlySet<string>, y: ReadonlySet<string>): ReadonlySet<string> => {
+    const joins = [...x].flatMap((one) => [...y].map((other) => joinResource(one, other))).filter((name) => name !== undefined);
+    // A wide name says nothing more when a part of it is also common
+    return new Set(joins.filter((name) => !joins.some((other) => other !== name && coversResource(name, other))));
+  };
   return {
     may: sequence(a, b).may,
-    must: { reads: intersect(a.must.reads, b.must.reads), writes: intersect(a.must.writes, b.must.writes) },
+    must: { reads: common(a.must.reads, b.must.reads), writes: common(a.must.writes, b.must.writes) },
   };
 }
 

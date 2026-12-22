@@ -36,21 +36,22 @@ import {
 } from "@procedures/client";
 import {
   createMcpHost,
+  isModuleFile,
+  loadModuleFile,
   mergeContent,
   mergeInstructions,
   mergeSurfaces,
+  namespacesOf,
   redirectConsoleToStderr,
+  type BundleModuleExports,
   type BundleSurfaceModule,
   type McpHost,
   type McpHostFaces,
   type McpToolContentHook,
 } from "@procedures/mcp-server";
 import { programCheckInterceptor } from "@procedures/compiler";
-import { errorMessage } from "@mark1russell7/text";
 import { createPrinter } from "@mark1russell7/text/print";
 import { createServer } from "node:http";
-import { isAbsolute, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { ephemeral, localDev, service, type Lifecycle, type Profile, type RunOptions, type ServiceBuilder } from "@mark1russell7/service";
 import { httpTransport, type HttpKnobs, type HttpTransport } from "@mark1russell7/service/http";
 import { loadConfig, type McpServerConfig } from "./config.js";
@@ -58,15 +59,7 @@ import { noPnpmGlobalInterceptor } from "./no-global.js";
 import { loadPeers, type PeerState } from "./peers.js";
 import { ms, seconds } from "@procedures/client";
 
-/** The exports of a bundle's `module` entry: its module and the lists of its tools. */
-interface BundleModuleExports extends BundleSurfaceModule {
-  default?: ProcedureModule;
-  /**
-   * The modules that the host gives to `createRegistry()` before the bundles, for example a module
-   * with the host policy of `@procedures/http`. They replace the modules of the bundles with their names.
-   */
-  mcpHostModules?: readonly ProcedureModule[];
-}
+export { isModuleFile, loadModuleFile, moduleFileUrl } from "@procedures/mcp-server";
 
 /** The modules and the tool lists of some bundles. */
 export interface LoadedBundles {
@@ -77,45 +70,6 @@ export interface LoadedBundles {
    * bundle and serves the global registry, as the server did before explicit registries.
    */
   global: boolean;
-}
-
-/**
- * This function tells if an entry of `MCP_BUNDLES` names a module file. A module file is a `file:`
- * URL, an absolute path, or a path that starts with `./` or `../`. Each other entry names a bundle package.
- */
-export function isModuleFile(bundle: string): boolean {
-  return bundle.startsWith("file:") || isAbsolute(bundle) || /^\.\.?[\\/]/.test(bundle);
-}
-
-/** This function gives the URL of a module file. A relative path starts from `cwd`. */
-export function moduleFileUrl(bundle: string, cwd: string = process.cwd()): string {
-  return bundle.startsWith("file:") ? bundle : pathToFileURL(resolve(cwd, bundle)).href;
-}
-
-/** The first segment of each path of the own procedures of a module, not of its `requires`. */
-function namespacesOf(module: ProcedureModule): string[] {
-  return [...new Set(module.procedures.map((procedure) => procedure.path[0]).filter((name): name is string => name !== undefined))].sort();
-}
-
-/**
- * This function loads a module file of `MCP_BUNDLES`: a file outside this package, for example
- * the module of the tools of another repository. Its default export is the module. Its
- * `mcpNamespaces` give its tools. Without them, its tools are the namespaces of its own
- * procedures, so the modules in its `requires` add no tool. A file that does not load stops the
- * host: the global registry cannot serve a file.
- */
-export async function loadModuleFile(bundle: string, cwd: string = process.cwd()): Promise<BundleModuleExports & { default: ProcedureModule }> {
-  let exports: BundleModuleExports;
-  try {
-    exports = (await import(moduleFileUrl(bundle, cwd))) as BundleModuleExports;
-  } catch (error) {
-    throw new Error(`MCP_BUNDLES: the module file ${bundle} did not load: ${errorMessage(error)}`, { cause: error });
-  }
-  const module = exports.default;
-  if (typeof module !== "object" || module === null || !Array.isArray(module.procedures)) {
-    throw new Error(`MCP_BUNDLES: the module file ${bundle} has no default export with a list of procedures`);
-  }
-  return { ...exports, default: module, mcpNamespaces: exports.mcpNamespaces ?? namespacesOf(module) };
 }
 
 /** This function loads the module entry of each bundle and each module file (it registers nothing). */

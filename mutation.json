@@ -9,6 +9,7 @@
         "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
         "codegen": [
           "src/api.ts",
+          "src/api-effects.ts",
           "src/codegen-closure.ts",
           "src/codegen-text.ts",
           "src/diagnostics.ts",

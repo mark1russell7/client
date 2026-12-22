@@ -68,7 +68,9 @@ jobs:
       # The packages of the paired bench (@procedures/client and @procedures/collections), and mark
       # The measure loads rigor-bench, a devDependency of the root
       - name: Install the root of the checkout
-        run: pnpm install --frozen-lockfile --filter mark1russell7-monorepo
+        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter mark1russell7-monorepo
       - name: Install and build each tree
         run: |
           for tree in base head; do

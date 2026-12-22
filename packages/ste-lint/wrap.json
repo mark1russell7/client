@@ -1,0 +1,54 @@
+{
+  "home": "@mark1russell7/ste-lint",
+  "entry": ".",
+  "namespace": [
+    "steLint"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "findConfigFile": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "it searches the parent folders, which can be outside the root"
+        }
+      },
+      "loadConfig": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "loadDictionary": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "path"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -94,6 +94,15 @@ export interface LogView {
   readonly eventName?: string | null | undefined;
 }
 
+/** An event record in the answer of `sink.events` */
+export interface EventView extends LogView {
+  /**
+   * The number that puts the event in its place, only with `order`: the value of that attribute. A sink with no `order`
+   * gives no `rank`, and its answer has the order of the time.
+   */
+  readonly rank?: number | undefined;
+}
+
 /** The count and the buckets of a histogram point */
 export interface HistogramView {
   readonly count: number;
@@ -169,6 +178,10 @@ export interface ServiceView {
   /** The fraction of the spans with the status error */
   readonly errorRate: number;
   readonly slowestMs: number;
+  /** The end of the newest span of the window. An older sink gives no such time. */
+  readonly lastMs?: number | undefined;
+  /** The newest time of a span, a log record or a metric point of the service, also after the window. An older sink gives no such time. */
+  readonly newestMs?: number | undefined;
 }
 
 /** A trace in the answer of a trace search */
@@ -266,6 +279,54 @@ export interface SinkTraceOutput {
   readonly logs: readonly LogView[];
 }
 
+/** One end of a junction: a span of a trace */
+export interface JunctionEndView {
+  readonly traceId: string;
+  readonly spanId: string;
+}
+
+/** A junction between two traces of a stitched trace */
+export interface JunctionView {
+  /** The span of the caller: the stub */
+  readonly from: JunctionEndView;
+  /** The span that continues the work in the other trace: the root */
+  readonly to: JunctionEndView;
+  /** `junction` for the two spans of a junction, `link` for a plain link of a root span */
+  readonly shape: "junction" | "link";
+  /** The side that wrote a link: `forward` from the caller, `back` from the root, or `both` */
+  readonly sides: "forward" | "back" | "both";
+  /**
+   * `open`: the trace is in the answer. `repeat`: it is in the answer under an earlier junction. `closed`: the caller sees no
+   * span of it. `missing`: the store has no span of it. `cut`: a limit stopped the read.
+   */
+  readonly state: "open" | "repeat" | "closed" | "missing" | "cut";
+}
+
+/** One trace of a stitched trace */
+export interface StitchedTraceView {
+  readonly traceId: string;
+  /** The count of the junctions between the trace of the query and this trace: 0 for the trace of the query */
+  readonly depth: number;
+  /** The spans that the caller sees, in the order of their starts */
+  readonly spans: readonly SpanView[];
+  /** The log records that the caller sees, in the order of their times */
+  readonly logs: readonly LogView[];
+  /** True when the trace has more spans than `spans` */
+  readonly truncated: boolean;
+}
+
+/** The output of `sink.stitchedTrace`: one trace with each trace that continues its work */
+export interface SinkStitchedTraceOutput {
+  /** The trace of the query, then the traces under it by their depth */
+  readonly traces: readonly StitchedTraceView[];
+  /** The junctions from the traces of the answer */
+  readonly junctions: readonly JunctionView[];
+  /** The junctions into the trace of the query */
+  readonly callers: readonly JunctionView[];
+  /** True when a limit of the sink stopped the read */
+  readonly truncated: boolean;
+}
+
 /** The output of `sink.stats`: the size of each signal, the size of the file and the retention rules */
 export interface SinkStatsOutput {
   readonly sizes: { readonly [signal in Signal]: SignalSize };
@@ -273,9 +334,9 @@ export interface SinkStatsOutput {
   readonly rules: { readonly [signal in Signal]: RetentionRule };
 }
 
-/** The output of `sink.events`: the event records whose name matches, the newest first */
+/** The output of `sink.events`: the event records whose name matches, the newest first, or the largest `rank` first with `order` */
 export interface SinkEventsOutput {
-  readonly events: readonly LogView[];
+  readonly events: readonly EventView[];
 }
 
 /** The output of `sink.points`: the metric points whose name matches, the newest first */
@@ -540,6 +601,15 @@ export interface SinkTraceInput {
   readonly timeoutMs: number;
 }
 
+/** The input of `sink.stitchedTrace` */
+export interface SinkStitchedTraceInput extends SinkTraceInput {
+  /**
+   * The services that the caller must not see, from the access rule of the caller. The answer has no span and no log
+   * record of them. Each service has no comma.
+   */
+  readonly hidden?: readonly string[] | undefined;
+}
+
 /** The input of `sink.stats` */
 export interface SinkStatsInput {
   readonly baseUrl?: string | undefined;
@@ -552,6 +622,8 @@ export interface SinkEventsInput extends SinkWindowInput {
   readonly name: string;
   /** An attribute key. With it, the answer has only the newest event of each event name and each value of the key. */
   readonly distinct?: string | undefined;
+  /** An attribute key. With it, the events with the largest numbers of the key come first, each with its number in `rank`. */
+  readonly order?: string | undefined;
 }
 
 /** The input of `sink.points`: a window and the metric names */
@@ -676,6 +748,20 @@ export const SinkTraceInputSchema: z.ZodType<SinkTraceInput, Given<SinkTraceInpu
   timeoutMs,
 });
 
+const hiddenServices = (effect: string) =>
+  z
+    .array(z.string().regex(HIDDEN_SERVICE, "Each hidden service must have one character or more, and no comma"))
+    .max(MAX_TRACEQL_HIDDEN)
+    .optional()
+    .describe(`The services that the caller must not see, from its access rule: ${effect}, at most ${MAX_TRACEQL_HIDDEN} (default: none)`);
+
+export const SinkStitchedTraceInputSchema: z.ZodType<SinkStitchedTraceInput, Given<SinkStitchedTraceInput>> = z.object({
+  baseUrl,
+  id: z.string().regex(TRACE_ID_INPUT, "The id must be a trace id of 32 hex digits").describe("The trace id: 32 hex digits"),
+  hidden: hiddenServices("the answer has no span and no log record of them"),
+  timeoutMs,
+});
+
 export const SinkStatsInputSchema: z.ZodType<SinkStatsInput, Given<SinkStatsInput>> = z.object({ baseUrl, timeoutMs });
 
 const namePattern = (kind: string) =>
@@ -692,6 +778,11 @@ export const SinkEventsInputSchema: z.ZodType<SinkEventsInput, Given<SinkEventsI
     .regex(DISTINCT_KEY, "The key must have no double quote")
     .optional()
     .describe("An attribute key: only the newest event of each name and each value of the key"),
+  order: z
+    .string()
+    .regex(DISTINCT_KEY, "The key must have no double quote")
+    .optional()
+    .describe("An attribute key: the events with the largest numbers of the key first, each with its number in rank (default: the newest first)"),
 });
 
 export const SinkPointsInputSchema: z.ZodType<SinkPointsInput, Given<SinkPointsInput>> = z.object({
@@ -769,11 +860,7 @@ export const SinkTraceqlInputSchema: z.ZodType<SinkTraceqlInput, Given<SinkTrace
     .max(MAX_TRACEQL_SPANS)
     .optional()
     .describe(`The most spans of the span set of each trace in the answer, from 1 to ${MAX_TRACEQL_SPANS} (default: 3)`),
-  hidden: z
-    .array(z.string().regex(HIDDEN_SERVICE, "Each hidden service must have one character or more, and no comma"))
-    .max(MAX_TRACEQL_HIDDEN)
-    .optional()
-    .describe(`The services that the caller must not see, from its access rule: the query does not see their spans, at most ${MAX_TRACEQL_HIDDEN} (default: none)`),
+  hidden: hiddenServices("the query does not see their spans"),
 });
 
 export const SinkProfilesInputSchema: z.ZodType<SinkProfilesInput, Given<SinkProfilesInput>> = z.object(windowShape);
@@ -818,7 +905,7 @@ const span: z.ZodType<SpanView> = z.object({
   attributes,
 });
 
-const log: z.ZodType<LogView> = z.object({
+const logFields = {
   timeMs: z.number(),
   service: z.string(),
   severity: z.number().nullable(),
@@ -827,7 +914,9 @@ const log: z.ZodType<LogView> = z.object({
   spanId: z.string().nullable(),
   attributes,
   eventName: z.string().nullable().optional(),
-});
+};
+const log: z.ZodType<LogView> = z.object(logFields);
+const eventView: z.ZodType<EventView> = z.object({ ...logFields, rank: z.number().optional() });
 
 const histogram: z.ZodType<HistogramView> = z.object({
   count: z.number(),
@@ -878,6 +967,8 @@ const serviceView: z.ZodType<ServiceView> = z.object({
   failed: z.number(),
   errorRate: z.number(),
   slowestMs: z.number(),
+  lastMs: z.number().optional(),
+  newestMs: z.number().optional(),
 });
 
 const traceView: z.ZodType<TraceView> = z.object({
@@ -898,6 +989,7 @@ const retentionRule = z.object({ maxAgeMs: z.number(), maxBytes: z.number() });
 
 export const SpanViewSchema: z.ZodType<SpanView> = span;
 export const LogViewSchema: z.ZodType<LogView> = log;
+export const EventViewSchema: z.ZodType<EventView> = eventView;
 export const ServiceViewSchema: z.ZodType<ServiceView> = serviceView;
 
 const spans = z.array(span);
@@ -911,12 +1003,32 @@ export const SinkErrorsOutputSchema: z.ZodType<SinkErrorsOutput> = z.object({
   logs: logs.describe("The error logs of the window (severity 17 or more), the newest first"),
 });
 export const SinkServicesOutputSchema: z.ZodType<SinkServicesOutput> = z.object({
-  services: z.array(serviceView).describe("Each service of the window, with its span count, its failed spans, its error rate and its slowest span"),
+  services: z.array(serviceView).describe("Each service of the window, with its span count, its failed spans, its error rate and its slowest span. A newer sink also gives the end of the newest span and the newest time of all signals"),
 });
 export const SinkTraceOutputSchema: z.ZodType<SinkTraceOutput> = z.object({
   spans: spans.describe("The spans of the trace, in the order of their start times"),
   logs: logs.describe("The logs of the trace, in the order of their times"),
 });
+
+const junctionEnd: z.ZodType<JunctionEndView> = z.object({ traceId: z.string(), spanId: z.string() });
+const junction: z.ZodType<JunctionView> = z.object({
+  from: junctionEnd,
+  to: junctionEnd,
+  shape: z.enum(["junction", "link"]),
+  sides: z.enum(["forward", "back", "both"]),
+  state: z.enum(["open", "repeat", "closed", "missing", "cut"]),
+});
+const stitchedTrace: z.ZodType<StitchedTraceView> = z.object({ traceId: z.string(), depth: z.number(), spans, logs, truncated: z.boolean() });
+
+export const JunctionViewSchema: z.ZodType<JunctionView> = junction;
+export const StitchedTraceViewSchema: z.ZodType<StitchedTraceView> = stitchedTrace;
+export const SinkStitchedTraceOutputSchema: z.ZodType<SinkStitchedTraceOutput> = z.object({
+  traces: z.array(stitchedTrace).describe("The trace of the query, then each trace that continues its work, by the depth. Each trace has its spans and its logs"),
+  junctions: z.array(junction).describe("The junctions from the traces of the answer, each from the stub of the caller to the root of the next trace, with its state"),
+  callers: z.array(junction).describe("The junctions into the trace of the query, from the traces of its callers"),
+  truncated: z.boolean().describe("True when a limit of the sink stopped the read"),
+});
+
 export const SinkStatsOutputSchema: z.ZodType<SinkStatsOutput> = z.object({
   sizes: z.object({ spans: signalSize, logs: signalSize, points: signalSize }).describe("The rows and bytes of each signal: spans, logs and metric points"),
   fileBytes: z.number().describe("The size of the database file of the sink, in bytes"),
@@ -929,7 +1041,7 @@ export const MetricReadingSchema: z.ZodType<MetricReading> = reading;
 export const LinkViewSchema: z.ZodType<LinkView> = link;
 
 export const SinkEventsOutputSchema: z.ZodType<SinkEventsOutput> = z.object({
-  events: logs.describe("The event records whose name matches, the newest first"),
+  events: z.array(eventView).describe("The event records whose name matches, the newest first. With order, the largest rank comes first"),
 });
 export const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput> = z.object({
   points: z.array(point).describe("The metric points whose name matches, the newest first"),

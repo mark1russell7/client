@@ -2453,37 +2453,6 @@
             },
             "additionalProperties": {}
           },
-          "job": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "install",
-                  "test",
-                  "typecheck",
-                  "build",
-                  "lint",
-                  "browser",
-                  "other"
-                ]
-              },
-              "filter": {
-                "type": "string"
-              },
-              "inputs": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "kind"
-            ],
-            "additionalProperties": {},
-            "description": "The resource model of a procedure that starts a heavy command"
-          },
           "untrusted": {
             "description": "The output fields that hold text from outside the host",
             "type": "array",
@@ -2529,6 +2498,37 @@
                 "type": "boolean"
               }
             },
+            "additionalProperties": {}
+          },
+          "job": {
+            "description": "The resource model of a procedure that starts a heavy command",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "install",
+                  "test",
+                  "typecheck",
+                  "build",
+                  "lint",
+                  "browser",
+                  "other"
+                ]
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "filter": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
             "additionalProperties": {}
           }
         },
@@ -3025,6 +3025,11 @@
       },
       "distinct": {
         "description": "An attribute key: only the newest event of each name and each value of the key",
+        "type": "string",
+        "pattern": "^[^\"]+$"
+      },
+      "order": {
+        "description": "An attribute key: the events with the largest numbers of the key first, each with its number in rank (default: the newest first)",
         "type": "string",
         "pattern": "^[^\"]+$"
       }

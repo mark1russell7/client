@@ -1,0 +1,87 @@
+name: MCP cold start
+
+# The time from the start of npx to the answer of tools/list, with an empty npm cache, for the bin
+# procedures-mcp of @procedures/mcp-server. The gate is the worst of five runs plus their spread,
+# and it must be below 15 seconds: half of the start limit of Claude Code. Refer to
+# scripts/mcp-cold-start.ts. The record of each system is an artifact.
+#
+# Ubuntu holds the gate: its worst run takes about 7 seconds. Windows takes 84 to 94 seconds on the
+# same tarballs, over the start limit, because npx writes the files of each dependency there. So
+# Windows is a report with a warning until the bin is one bundled file with no dependency to
+# install. Then remove --report-only.
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-cold-start-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          paths: |
+            packages/client-mcp/**
+            scripts/mcp-cold-start.ts
+            .github/workflows/mcp-cold-start.yml
+
+  cold-start:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: Cold start (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install the packages
+        run: pnpm install --frozen-lockfile
+      - name: Build the server and its dependencies
+        run: pnpm --filter "@procedures/mcp-server..." run build
+      - name: Pack the workspace packages of the server
+        run: pnpm --filter "@procedures/mcp-server" --filter "@procedures/mcp" --filter "@procedures/client" -r exec pnpm pack --pack-destination "${{ github.workspace }}/tarballs"
+      - name: Measure the cold start
+        run: node scripts/mcp-cold-start.ts --tarballs tarballs --out mcp-cold-start.json ${{ matrix.os == 'windows-latest' && '--report-only' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mcp-cold-start-${{ matrix.os }}
+          path: mcp-cold-start.json
+
+  mcp-cold-start-ok:
+    name: MCP cold start OK
+    if: ${{ !cancelled() }}
+    needs: [changes, cold-start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: speed

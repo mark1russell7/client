@@ -41,9 +41,9 @@ function callerOf(module: ProcedureModule) {
   const registry = createRegistry(module);
   const handles = new HandleScope();
   onTestFinished(async () => void (await handles.end()));
-  const call = async (name: string, input: object): Promise<Record<string, any>> => {
+  const call = async (name: string, input: object, signal?: AbortSignal): Promise<Record<string, any>> => {
     const path = ["crawler", name];
-    return (await outputValue(await invokePath(path, input, { registry, handles, interceptors: [tracingInterceptor({ onSpan: () => undefined })] }), path)) as Record<string, any>;
+    return (await outputValue(await invokePath(path, input, { registry, handles, signal, interceptors: [tracingInterceptor({ onSpan: () => undefined })] }), path)) as Record<string, any>;
   };
   return { call, handles };
 }
@@ -201,7 +201,46 @@ describe("crawler.crawl and crawler.discover", () => {
   });
 });
 
+it("gives the signal of the call to the crawler", async () => {
+  const controller = new AbortController();
+  let aborted: boolean | undefined;
+  const { call } = callerOf(
+    createCrawlerModule({
+      open: (options) => {
+        const crawler = openCrawler(options);
+        const fetch: typeof crawler.fetch = async (_url, given) => {
+          controller.abort();
+          aborted = given?.signal?.aborted;
+          throw new Error("The test stops here");
+        };
+        return Object.assign(Object.create(crawler) as typeof crawler, { fetch, close: () => crawler.close() });
+      },
+    }),
+  );
+  const crawler = await call("open", { dir: await folder(), contact: "ops@example.org" });
+  await expect(call("fetch", { crawler, url: "https://example.org/" }, controller.signal)).rejects.toThrow();
+  expect(aborted).toBe(true);
+});
+
 describe("the telemetry of a crawler", () => {
+  it("gives the outcome as the error type of a request that got no answer", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const { call, crawler, at, server } = await site({ "/hours": [page("Opening hours", LONG)] });
+      await call("fetch", { crawler, url: at("/hours") });
+      await server.close();
+      await call("fetch", { crawler, url: at("/late") }).catch(() => undefined);
+      const span = (await capture.spans()).filter((one) => one.instrumentationScope.name === "@procedures/crawler").at(-1)!;
+      expect(span.name).toBe("GET /late");
+      expect(span.attributes["http.response.status_code"]).toBe(0);
+      expect(span.attributes["error.type"]).toBe(span.attributes["crawler.outcome"]);
+      expect(span.status.code).toBe(SpanStatusCode.ERROR);
+    } finally {
+      unregister();
+    }
+  });
+
   it("gives a client span for each request below the span of the call, with no query and no text of the page", async () => {
     const manager = new AsyncLocalStorageContextManager().enable();
     context.setGlobalContextManager(manager);

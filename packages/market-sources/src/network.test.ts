@@ -166,4 +166,23 @@ describe("the telemetry of a request", () => {
       await capture.shutdown();
     }
   });
+
+  it("gives the error type _OTHER for a thrown value that is no error, and does not give its text", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const { call } = host([
+        () => {
+          throw "a private text";
+        },
+      ]);
+      await expect(call("azurePrices", { filter })).rejects.toBeDefined();
+      const [span] = (await capture.spans()).filter((one) => one.instrumentationScope.name === "@procedures/market-sources");
+      expect(span!.attributes).toMatchObject({ "error.type": "_OTHER" });
+      expect(JSON.stringify([span!.name, span!.attributes, span!.events, span!.status])).not.toContain("a private text");
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  });
 });

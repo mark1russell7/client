@@ -67,7 +67,7 @@ const routeProcedure: AnyProcedure = createProcedure()
   .output(RouteOutputSchema)
   .meta({ description: "Route the edges of a graph around its boxes with the strategy of a key", output: "json", effects: EFFECTS })
   .handler(async ({ graph, strategy, options }: z.infer<typeof RouteInputSchema>) => {
-    const router = routerOf(strategy ?? DEFAULT_KEY);
+    const router = routerOf(strategy);
     const issues = checkOptions(router, options ?? {});
     if (issues.length > 0) throw new RangeError(issues.map(({ message }) => message).join(" "));
     return asRouter(router, options ?? {}).route(graph as unknown as Graph) as unknown as z.infer<typeof RouteOutputSchema>;
@@ -104,7 +104,8 @@ const strategiesProcedure: AnyProcedure = createProcedure()
   .meta({ description: "List the strategies of the edge routing with their options and their default values", output: "json", effects: EFFECTS })
   .handler(async (filter: z.infer<typeof StrategiesInputSchema>) => {
     const steps = filter.step === undefined ? STEPS : [filter.step];
-    const strategies = steps.flatMap((one) => (KEYED_STRATEGIES[one] ?? []) as readonly AnyStrategy[]);
+    // The type of the registry lets a step have no list. The registry of the library has a list for each step.
+    const strategies = steps.flatMap((one) => KEYED_STRATEGIES[one] as readonly AnyStrategy[]);
     return {
       strategies: strategies.map((strategy) => ({
         key: keyOfStrategy(strategy),

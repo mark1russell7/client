@@ -488,6 +488,7 @@ if (built.ok) {
 - The message and the code of an error answer come from terms of the error envelope. The retry rule gives the wait from the header `Retry-After`.
 - A success body that is not JSON, or does not fit the response schema, gives a failure of the kind `server`. Each field has a decoder: `text`, `integer`, `count`, `number`, `bool`, `date` or `any`.
 - `apiOperationIssues(operation)` gives the problems of the structure of a document. Both functions throw for a document with a problem.
+- `apiOperationEffects(operation)`, from the root entry, gives the effects of a procedure that sends the request. The origin is a literal of the document, so the effect names it: `network:api.example.com`. A host can then permit one API and refuse each other origin.
 
 ## The procedures
 
