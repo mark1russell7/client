@@ -86,6 +86,7 @@
     "@procedures/optional-read": "workspace:*",
     "@procedures/optional-schema": "workspace:*",
     "@procedures/package-id": "workspace:*",
+    "@procedures/packing": "workspace:*",
     "@procedures/peer": "workspace:*",
     "@procedures/pnpm": "workspace:*",
     "@procedures/predicates": "workspace:*",

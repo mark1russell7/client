@@ -132,6 +132,7 @@
     "@procedures/optional-read": "workspace:*",
     "@procedures/optional-schema": "workspace:*",
     "@procedures/package-id": "workspace:*",
+    "@procedures/packing": "workspace:*",
     "@procedures/predicates": "workspace:*",
     "@procedures/proxy": "workspace:*",
     "@procedures/quantity": "workspace:*",
