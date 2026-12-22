@@ -3289,6 +3289,9 @@ importers:
       '@mark1russell7/backup':
         specifier: ^0.1.0
         version: 0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
+      '@mark1russell7/collections':
+        specifier: ^0.12.6
+        version: 0.12.6(55c56c64a1ac552cef68584c993eb321)
       '@mark1russell7/optional':
         specifier: ^1.5.0
         version: 1.7.0
