@@ -32,11 +32,18 @@ export const LOAD_DURATION_METRIC = "llm.model.load.duration";
 /** The histogram of the time of each run of a model, from the semantic conventions of generative AI. */
 export const OPERATION_DURATION_METRIC = "gen_ai.client.operation.duration";
 
+/** The span of the exchange of an identity token for an access token of the API. */
+export const TOKEN_EXCHANGE_SPAN = "llm.token.exchange";
+
+/** The histogram of the time of an exchange of an identity token, with the read of the identity token. */
+export const TOKEN_EXCHANGE_DURATION_METRIC = "llm.token.exchange.duration";
+
 /** The description of each histogram. */
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
   [KEEP_DURATION_METRIC]: "The time to give a kept model file, from the device or from the network",
   [LOAD_DURATION_METRIC]: "The time to load a model file into llama.cpp",
   [OPERATION_DURATION_METRIC]: "The time of a run of a local model",
+  [TOKEN_EXCHANGE_DURATION_METRIC]: "The time to exchange an identity token for an access token of the API",
 };
 
 /** This function gives the `error.type` of an error: the code of a `LocalModelError` or an `LlmError`, the name of an `Error`, or `_OTHER`. */
