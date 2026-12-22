@@ -8,7 +8,8 @@
  * loop. An NDJSON stream does not go through this module: each line must arrive at once.
  */
 
-import { brotliCompress, constants, gzip } from "node:zlib";
+/** The range of the brotli quality (RFC 7932), the same numbers as in the constants of `node:zlib`. */
+const BROTLI_QUALITY = { low: 0, high: 11 } as const;
 
 /** A content coding that the handler can send. */
 export type ContentCoding = "br" | "gzip";
@@ -78,7 +79,7 @@ export function compressionPolicyOf(option: boolean | CompressionOptions | undef
   return {
     minBytes,
     codings: [...new Set(codings)],
-    brotliQuality: integerIn("brotliQuality", given.brotliQuality, constants.BROTLI_MIN_QUALITY, constants.BROTLI_MAX_QUALITY, 4),
+    brotliQuality: integerIn("brotliQuality", given.brotliQuality, BROTLI_QUALITY.low, BROTLI_QUALITY.high, 4),
     gzipLevel: integerIn("gzipLevel", given.gzipLevel, 1, 9, 6),
   };
 }
@@ -142,7 +143,9 @@ export function contentCodingOf(header: string | readonly string[] | undefined, 
  * This function compresses a body with a coding. The work operates on the thread pool of libuv, so the
  * event loop continues while a large body is compressed.
  */
-export function compressBody(body: Buffer, coding: ContentCoding, policy: Pick<CompressionPolicy, "brotliQuality" | "gzipLevel">): Promise<Buffer> {
+export async function compressBody(body: Buffer, coding: ContentCoding, policy: Pick<CompressionPolicy, "brotliQuality" | "gzipLevel">): Promise<Buffer> {
+  // The import is at the call: the module of the handler then loads no Node module (CLI-3)
+  const { brotliCompress, constants, gzip } = await import("node:zlib");
   return new Promise<Buffer>((resolve, reject) => {
     const done = (error: Error | null, out: Buffer): void => (error ? reject(error) : resolve(out));
     if (coding === "br") {

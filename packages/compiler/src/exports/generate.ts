@@ -178,6 +178,24 @@ const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly 
   ["AsyncGenerator", { isAsync: true, gives: true }],
 ]);
 
+/** The parsed files of the TypeScript library and of `@types`, by path. Each manifest reads the same files with the same options, so one parse is enough. */
+const libraryFiles = new Map<string, TS.SourceFile | undefined>();
+
+/** This function gives a host that parses each library file one time for all manifests of the process. */
+function hostOf(compilerOptions: TS.CompilerOptions): TS.CompilerHost {
+  const host = ts.createCompilerHost(compilerOptions, true);
+  const read = host.getSourceFile.bind(host);
+  host.getSourceFile = (fileName, languageVersion, onError, fresh) => {
+    if (!/\/node_modules\/(?:typescript\/lib|@types\/node)\//.test(fileName)) return read(fileName, languageVersion, onError, fresh);
+    const known = libraryFiles.get(fileName);
+    if (known !== undefined) return known;
+    const file = read(fileName, languageVersion, onError, fresh);
+    libraryFiles.set(fileName, file);
+    return file;
+  };
+  return host;
+}
+
 /**
  * This function reads the entry declaration file of a package and gives its exports manifest.
  * The order of the procedures and of the exemptions is the order of the names, so the output is
@@ -199,7 +217,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   const absolute = ts.sys.resolvePath(options.declarations);
   const resolved = (ts.sys.realpath?.(absolute) ?? absolute).split("\\").join("/");
   // The folder of the declarations is the current folder, so the type roots are the folders above it
-  const host = ts.createCompilerHost(compilerOptions, true);
+  const host = hostOf(compilerOptions);
   const folder = resolved.slice(0, resolved.lastIndexOf("/"));
   host.getCurrentDirectory = () => folder;
   const program = ts.createProgram({ rootNames: [resolved], options: compilerOptions, host });

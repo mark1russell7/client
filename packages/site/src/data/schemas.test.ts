@@ -24,8 +24,8 @@ describe("the procedure schemas", () => {
   });
 
   it("load for each procedure from the module of its package", async () => {
-    for (const procedure of procedures) {
-      const loaded = await loadProcedure(procedure.key);
+    const all = await Promise.all(procedures.map(async (procedure) => ({ procedure, loaded: await loadProcedure(procedure.key) })));
+    for (const { procedure, loaded } of all) {
       expect(loaded?.key, procedure.key).toBe(procedure.key);
       expect(loaded?.package, procedure.key).toBe(procedure.package);
       expect(typeof loaded?.input, procedure.key).toBe("object");

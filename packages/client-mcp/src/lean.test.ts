@@ -11,7 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { fakeProcess } from "@mark1russell7/service/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createLeanHost, FULL_SERVER_SETTINGS, leanConfig, runLeanServer, type LeanServerConfig } from "./lean.js";
+import { createLeanHost, FULL_SERVER_SETTINGS, LEAN_SERVER_HELP, leanConfig, runLeanServer, type LeanServerConfig } from "./lean.js";
 import { loadBundleModule } from "./module-file.js";
 
 const module = (name: string, writes: string): string => `
@@ -53,6 +53,11 @@ afterAll(() => {
 describe("the configuration of the lean server", () => {
   it("has no default bundle: with no entry, the start is an error that names the variable", () => {
     for (const MCP_BUNDLES of [undefined, "", " , "]) expect(() => leanConfig({ MCP_BUNDLES })).toThrow(/MCP_BUNDLES names no bundle/);
+  });
+
+  it("has each setting in the text of --help", () => {
+    const settings = ["MCP_BUNDLES", "MCP_LISTING", "MCP_READ_ONLY", "MCP_TOOL_TIMEOUT_MS", "MCP_SERVER_NAME", "MCP_SERVER_VERSION", "MCP_DEBUG"];
+    expect(LEAN_SERVER_HELP.match(/MCP_[A-Z_]+/g)).toEqual(settings);
   });
 
   it("reads the bundles, the name, the listing, the time limit and the read-only rule", () => {
