@@ -43,6 +43,9 @@
       "default": "./dist/register.js"
     }
   },
+  "bin": {
+    "procedures-mcp": "./dist/bin.js"
+  },
   "files": [
     "dist",
     "!dist/.tsbuildinfo",
@@ -73,6 +76,7 @@
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@procedures/mcp": "workspace:*",
     "zod": "^4.6.5",
+    "@mark1russell7/service": "^0.13.7",
     "@mark1russell7/text": "^0.0.5"
   },
   "peerDependencies": {
@@ -83,7 +87,6 @@
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
-    "@procedures/client": "workspace:*",
-    "@mark1russell7/service": "^0.13.7"
+    "@procedures/client": "workspace:*"
   }
 }

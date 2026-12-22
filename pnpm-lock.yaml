@@ -1247,6 +1247,9 @@ importers:
 
   packages/client-mcp:
     dependencies:
+      '@mark1russell7/service':
+        specifier: ^0.13.7
+        version: 0.13.7(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.1(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
       '@mark1russell7/text':
         specifier: ^0.0.5
         version: 0.0.5
@@ -1263,9 +1266,6 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
-      '@mark1russell7/service':
-        specifier: ^0.13.7
-        version: 0.13.7(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.1(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(ws@8.23.1)(zod@4.6.7)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client

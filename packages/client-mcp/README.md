@@ -14,6 +14,7 @@
 
 - [Install](#install)
 - [Start a host](#start-a-host)
+- [The lean server](#the-lean-server)
 - [The faces](#the-faces)
 - [A host under the runner](#a-host-under-the-runner)
 - [Questions to the person](#questions-to-the-person)
@@ -95,6 +96,36 @@ The host does not build the options of `ProcedureServer` by hand. `hostPolicy()`
 Strict calls are the safe default of an MCP host. A procedure of code without `metadata.calls` can use only the tools of the host in its nested calls. Thus a tool cannot reach a procedure that the host does not expose. A procedure with `metadata.calls` can also use the procedures that it declares.
 
 To turn strict calls off, give `policy: { strictCalls: false }`. Turn them off only for a host whose tools you trust with each procedure of the registry.
+
+## The lean server
+
+The bin `procedures-mcp` serves the procedures of your bundles over stdio. It has no bundle of its own, so npx installs only this package and your bundle.
+
+```json
+{
+  "mcpServers": {
+    "my-tools": {
+      "command": "npx",
+      "args": ["-y", "-p", "@procedures/mcp-server", "-p", "@procedures/client", "-p", "my-tools", "procedures-mcp"],
+      "env": { "MCP_BUNDLES": "my-tools" }
+    }
+  }
+}
+```
+
+| Variable | Default | Function |
+|---|---|---|
+| `MCP_BUNDLES` | none, and it is necessary | The bundles, with a comma between them. A bundle is a package with a `module` entry, or the path of a module file. |
+| `MCP_SERVER_NAME` | `procedures-mcp` | The name of the server in the handshake. |
+| `MCP_SERVER_VERSION` | `1.0.0` | The version of the server in the handshake. |
+| `MCP_READ_ONLY` | `false` | With `true`, the tools are only the procedures that change nothing. |
+| `MCP_LISTING` | each tool | With `search`, the server lists the search tools in place of each tool. |
+| `MCP_TOOL_TIMEOUT_MS` | the default of the full server | The time limit of each call. `0` is no limit. |
+| `MCP_DEBUG` | `false` | With `true`, debug lines go to stderr. |
+
+- The default export of a bundle is its `ProcedureModule`. Its `mcpNamespaces` give its tools. Without them, its own namespaces are its tools.
+- Node.js 22 or later loads a module file. A module file in TypeScript needs a version of Node.js that removes the types.
+- The settings of `@procedures/mcp-dev-tools` that need more packages, for example `MCP_FS_ROOT` and `MCP_PEERS`, stop the start. Start that server for them.
 
 ## The faces
 
