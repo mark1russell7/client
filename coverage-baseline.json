@@ -377,6 +377,12 @@
     "functions": 100,
     "branches": 100
   },
+  "@procedures/stack-setup": {
+    "lines": 100,
+    "statements": 100,
+    "functions": 100,
+    "branches": 100
+  },
   "@procedures/vex-domains": {
     "lines": 100,
     "statements": 100,
