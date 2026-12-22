@@ -98,6 +98,7 @@
       "@procedures/vex-domains-quantity",
       "@procedures/strategy-search",
       "@procedures/strategy-space",
+      "@procedures/stack-setup",
       "@procedures/files",
       "@procedures/chaos",
       "@procedures/package-id",

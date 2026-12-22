@@ -77,6 +77,8 @@
     "packages/strategy-search/src/stream.ts",
     "packages/strategy-space/README.md",
     "packages/strategy-space/src/module.ts",
+    "packages/stack-setup/README.md",
+    "packages/stack-setup/src/module.ts",
     "packages/quantity/README.md",
     "packages/quantity/src/module.ts",
     "packages/algebra/README.md",

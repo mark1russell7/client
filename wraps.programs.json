@@ -997,6 +997,85 @@
         }
       },
       "result": true
+    },
+    {
+      "name": "content-hash-of-a-setup-order",
+      "description": "The content hash of the setup order of a host. stack-setup puts the profile of the host before the profile of the program that needs it, and generators gives the hash of the order. A changed hash shows a changed order.",
+      "program": {
+        "$proc": [
+          "generators",
+          "canonicalHash"
+        ],
+        "input": {
+          "value": {
+            "$proc": [
+              "stack",
+              "setup",
+              "profileOrder"
+            ],
+            "input": {
+              "layer": {
+                "schema": "setup/1",
+                "profiles": [
+                  {
+                    "name": "app",
+                    "part": "app",
+                    "hosts": [
+                      "host-a"
+                    ],
+                    "steps": [
+                      {
+                        "kind": "file",
+                        "id": "env",
+                        "path": "/etc/app/env",
+                        "text": "MODE=live\n",
+                        "mode": "644"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "base",
+                    "part": "host-a",
+                    "hosts": [
+                      "host-a"
+                    ],
+                    "steps": [
+                      {
+                        "kind": "package",
+                        "id": "packages",
+                        "manager": "apt",
+                        "names": [
+                          "curl"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "stack": {
+                "schema": "stack/1",
+                "parts": [
+                  {
+                    "id": "host-a",
+                    "kind": "host",
+                    "name": "The host"
+                  },
+                  {
+                    "id": "app",
+                    "kind": "service",
+                    "name": "The program",
+                    "needs": [
+                      "host-a"
+                    ]
+                  }
+                ]
+              },
+              "host": "host-a"
+            }
+          }
+        }
+      },
+      "result": "3c6f6364a5e8749678eb1fb1b58071a22259acdd0affcec09e6109351f0dfab6"
     }
   ]
 }

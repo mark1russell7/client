@@ -1,0 +1,27 @@
+{
+  "home": "@mark1russell7/stack-setup",
+  "entry": ".",
+  "namespace": [
+    "stack",
+    "setup"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  },
+  "entries": [
+    {
+      "entry": "./schema",
+      "namespace": [
+        "stack",
+        "setup",
+        "schema"
+      ],
+      "manifest": "src/manifests/schema.ts"
+    }
+  ],
+  "pure": true
+}

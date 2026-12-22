@@ -114,6 +114,16 @@
     "functions": 26,
     "undescribed": 0
   },
+  "@mark1russell7/stack-setup": {
+    "procedures": 28,
+    "functions": 28,
+    "undescribed": 0
+  },
+  "@mark1russell7/stack-setup/schema": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
   "@mark1russell7/strategy-search": {
     "procedures": 11,
     "functions": 11,

@@ -7,6 +7,10 @@
     "not-wrapped-yet": {
       "item": "wrap-home-entries",
       "reason": "The entry has no wrap package and no other decision yet. The item wraps it or replaces the decision of the entry with its reason."
+    },
+    "object-output": {
+      "item": "object-outputs",
+      "reason": "The functions of the entry give an object with methods. JSON cannot carry its methods."
     }
   },
   "homes": {
@@ -290,6 +294,12 @@
       "./warning": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      }
+    },
+    "@mark1russell7/stack-setup": {
+      "./add-on": {
+        "kind": "object-output",
+        "reason": "Its one function setupAddOn gives the add-on of the setup layer: an object with the functions that parse, join and check the layer."
       }
     }
   }
