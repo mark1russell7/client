@@ -115,6 +115,7 @@
   "dependencies": {
     "@cfworker/json-schema": "^4.1.6",
     "@mark1russell7/coeval": "^0.38.1",
+    "@mark1russell7/files": "^0.0.13",
     "@procedures/cli-kit": "workspace:*",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"

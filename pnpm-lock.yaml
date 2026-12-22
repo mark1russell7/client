@@ -1955,6 +1955,9 @@ importers:
       '@mark1russell7/coeval':
         specifier: ^0.38.1
         version: 0.38.3(zod@4.6.7)
+      '@mark1russell7/files':
+        specifier: ^0.0.13
+        version: 0.0.13
       '@procedures/cli-kit':
         specifier: workspace:*
         version: link:../cli-kit
