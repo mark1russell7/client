@@ -124,10 +124,10 @@ describe("addToRegistration", () => {
     expect(result).toEqual({ error: 'defineModule gets "demoProcedures", and this file does not declare "demoProcedures" as an array' });
   });
 
-  it("gives an error for a list that a function makes", () => {
+  it("gives an error for a list that a function of another file makes", () => {
     const source = LITERAL.replace("[aProcedure], [shellModule]", "demoProcedures(DEFAULT_SETTINGS)");
     expect(addToRegistration(source, "bProcedure")).toEqual({
-      error: 'defineModule gets "demoProcedures(DEFAULT_SETTINGS)", which is not an array or a variable of this file',
+      error: 'defineModule gets "demoProcedures(DEFAULT_SETTINGS)", and this file does not declare the function "demoProcedures"',
     });
   });
 

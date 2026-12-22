@@ -223,8 +223,9 @@ export { userCreate } from "./create.js";
    - an array literal: `defineModule("@procedures/demo", [userCreateProcedure])`
    - a variable that `src/module.ts` declares as an array: `const procedures = [userCreateProcedure]`
    - a spread of such a variable: `defineModule("@procedures/demo", [...procedures])`. The item goes into the array of the variable.
+   - the call of a function that `src/module.ts` declares: `defineModule("@procedures/demo", createDemoProcedures(options))`. The item goes into the array that the function returns.
 
-   The definition goes before the list that uses it. When the list comes from another file or from a function, `procedure.new` fails and writes nothing. A package of the old kind, without `src/module.ts`, gets the procedure in the `registerProcedures([...])` array of `src/register.ts`:
+   The definition goes before the list that uses it. A function must have one `return`, with an array literal. The new procedure does not get the options of the function. When the list comes from another file, `procedure.new` fails and writes nothing. The error names the function. A package of the old kind, without `src/module.ts`, gets the procedure in the `registerProcedures([...])` array of `src/register.ts`:
 ```typescript
 import { createProcedure, registerProcedures, typed } from "@procedures/client";
 import { userCreate } from "./procedures/user/create.js";

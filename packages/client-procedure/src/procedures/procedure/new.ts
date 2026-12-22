@@ -9,9 +9,9 @@
  * - the handler names its unused input `_input` (noUnusedParameters);
  * - types.ts is created, or gets `import * as z from "zod"`, when it needs it;
  * - the registration goes into the list that defineModule or definePackage gets in
- *   src/module.ts: an array literal, or the array of a variable that module.ts declares. A
- *   package of the old kind, without module.ts, gets it in the registerProcedures([...]) array
- *   of src/register.ts.
+ *   src/module.ts: an array literal, the array of a variable that module.ts declares, or the array
+ *   that a function of module.ts returns. A package of the old kind, without module.ts, gets it in
+ *   the registerProcedures([...]) array of src/register.ts.
  * A name whose path, file, types or registration exists already is an error, and nothing is
  * written. Before, "a.b.c" and "a.c" wrote the same file, and existing types were reused silently.
  * A module whose list procedure.new cannot find is an error too, and nothing is written.
@@ -258,7 +258,7 @@ function codeMask(source: string): boolean[] {
   return mask;
 }
 
-/** The index of the bracket that closes the bracket at `open` (strings and comments are skipped) */
+/** The index of the bracket that closes the bracket at `open`, of any kind (strings and comments are skipped) */
 function closingBracket(source: string, open: number): number {
   let depth = 0;
   for (let i = open; i < source.length; i++) {
@@ -268,8 +268,8 @@ function closingBracket(source: string, open: number): number {
       continue;
     }
     const ch = source[i];
-    if (ch === "[") depth++;
-    else if (ch === "]" && --depth === 0) return i;
+    if (ch === "[" || ch === "(" || ch === "{") depth++;
+    else if ((ch === "]" || ch === ")" || ch === "}") && --depth === 0) return i;
   }
   return -1;
 }
@@ -356,6 +356,143 @@ function arrayDeclaration(source: string, name: string, mask: boolean[]): { stat
   return undefined;
 }
 
+/** The index of the first character of code at or after `index`: it skips spaces and comments */
+function nextCode(source: string, index: number): number {
+  let i = index;
+  while (i < source.length) {
+    if (/\s/.test(source[i]!)) i++;
+    else if (source[i] === "/" && (source[i + 1] === "/" || source[i + 1] === "*")) i = skipNonCode(source, i);
+    else return i;
+  }
+  return i;
+}
+
+/** The text of the code before `index`, without the spaces at its end: the last 40 characters */
+function codeBefore(source: string, index: number): string {
+  return source.slice(Math.max(0, index - 200), index).trimEnd().slice(-40);
+}
+
+/** The index of the "{" of a function body, after the ")" of its parameters. It skips the return type, also `{ a: b }`. */
+function bodyStart(source: string, afterParameters: number): number {
+  for (let i = afterParameters; i < source.length; i++) {
+    const skip = skipNonCode(source, i);
+    if (skip !== i) {
+      i = skip - 1;
+      continue;
+    }
+    const ch = source[i]!;
+    if (ch === ";") return -1;
+    if (ch === "(" || ch === "[" || (ch === "{" && /[:|&<,]$/.test(codeBefore(source, i)))) {
+      const close = closingBracket(source, i);
+      if (close === -1) return -1;
+      i = close;
+    } else if (ch === "{") {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/** The body of the function `name` that the source declares: `function name(` or `const name = (...) =>` */
+function functionBody(source: string, name: string, mask: boolean[]): { statement: number; body: number } | undefined {
+  const escaped = name.replace(/[/\\^$*+?.()|[\]{}]/g, "\\$&");
+  const pattern = new RegExp(`(?<![\\w$.])(?:function\\s+${escaped}\\s*(?:<[^()]*>)?\\s*\\(|(?:const|let|var)\\s+${escaped}\\s*=\\s*(?:async\\s*)?\\()`, "g");
+  for (const match of source.matchAll(pattern)) {
+    if (!mask[match.index]) continue;
+    const close = closingBracket(source, match.index + match[0].length - 1);
+    if (close === -1) continue;
+    const statement = statementStart(source, match.index);
+    if (match[0].startsWith("function")) {
+      const body = bodyStart(source, close + 1);
+      if (body !== -1) return { statement, body };
+      continue;
+    }
+    const arrow = /^[^={};]*=>/.exec(source.slice(close + 1));
+    if (arrow) return { statement, body: nextCode(source, close + 1 + arrow[0].length) };
+  }
+  return undefined;
+}
+
+/** True when the "{" at `open` starts a block of a statement (`if`, `else`, `try`), and not a function or an object */
+function isStatementBlock(source: string, open: number): boolean {
+  const before = codeBefore(source, open);
+  if (/\b(?:else|try|do|finally)$/.test(before)) return true;
+  if (!before.endsWith(")")) return false;
+  // Find the "(" of the condition: the word before it tells the statement
+  let depth = 0;
+  for (let i = source.lastIndexOf(")", open); i >= 0; i--) {
+    if (source[i] === ")") depth++;
+    else if (source[i] === "(" && --depth === 0) return /\b(?:if|for|while|switch|catch|with)$/.test(codeBefore(source, i));
+  }
+  return false;
+}
+
+/** The start of the value of each `return` of the function whose "{" is at `body`. A nested function does not count. */
+function returnValues(source: string, body: number): number[] {
+  const values: number[] = [];
+  const end = closingBracket(source, body);
+  for (let i = body + 1; i < end; i++) {
+    const skip = skipNonCode(source, i);
+    if (skip !== i) {
+      i = skip - 1;
+      continue;
+    }
+    const ch = source[i]!;
+    if (ch === "(" || ch === "[" || (ch === "{" && !isStatementBlock(source, i))) {
+      const close = closingBracket(source, i);
+      if (close === -1) return values;
+      i = close;
+    } else if (/^return\b/.test(source.slice(i, i + 7)) && !/[\w$.]/.test(source[i - 1]!)) {
+      values.push(nextCode(source, i + "return".length));
+      i += "return".length - 1;
+    }
+  }
+  return values;
+}
+
+/** The start of the statement outside each function that has the first use of `name` in code */
+function firstUse(source: string, name: string, mask: boolean[]): number {
+  const escaped = name.replace(/[/\\^$*+?.()|[\]{}]/g, "\\$&");
+  const use = [...source.matchAll(new RegExp(`(?<![\\w$.])${escaped}(?![\\w$])`, "g"))].find((match) => mask[match.index])?.index ?? 0;
+  let start = use;
+  for (let i = 0; i <= use; i++) {
+    const skip = skipNonCode(source, i);
+    if (skip !== i) {
+      i = skip - 1;
+      continue;
+    }
+    if ((i === 0 || source[i - 1] === "\n") && /[A-Za-z_$]/.test(source[i]!)) start = i;
+    if (source[i] === "(" || source[i] === "[" || source[i] === "{") {
+      const close = closingBracket(source, i);
+      if (close === -1 || close > use) break;
+      i = close;
+    }
+  }
+  return statementStart(source, start + 1);
+}
+
+/**
+ * The array that the function `name` of this file returns. The function must have one `return`, and
+ * its value must be an array literal: with two, one of the lists would not get the procedure.
+ */
+function returnedArray(source: string, name: string, mask: boolean[]): { open: number; before: number } | { error: string } {
+  const declared = functionBody(source, name, mask);
+  if (!declared) {
+    return { error: `this file does not declare the function "${name}"` };
+  }
+  const values = source[declared.body] === "{" ? returnValues(source, declared.body) : [declared.body];
+  if (values.length > 1) {
+    return { error: `the function "${name}" has ${values.length} returns, and procedure.new cannot choose one` };
+  }
+  const open = values[0];
+  const close = open !== undefined && source[open] === "[" ? closingBracket(source, open) : -1;
+  // After the array: the end of the statement, a cast, or a method that gets each item, as `.map(fn)`
+  if (open === undefined || close === -1 || !/^\s*(?:;|\}|$|as\b|satisfies\b|\.\s*[A-Za-z_$][\w$]*\s*\()/.test(source.slice(close + 1))) {
+    return { error: `the function "${name}" does not return an array literal` };
+  }
+  return { open, before: Math.min(declared.statement, firstUse(source, name, mask)) };
+}
+
 /** The argument of each call that holds the procedures */
 const LIST_ARGUMENT: Readonly<Record<string, number>> = { defineModule: 1, definePackage: 1, registerProcedures: 0, registerAll: 0 };
 
@@ -376,8 +513,9 @@ function shortText(text: string): string {
  * Add an item to the list of procedures of the first defineModule("name", list),
  * definePackage("name", list), registerProcedures(list) or registerAll(list) call. The list is an
  * array literal, an array literal with a method call (`[...].map(fn)`, the git and pnpm packages),
- * the variable of an array that this file declares, or `[...variable]`. Gives the reason as an
- * error when the source has no such list. Before, the item went into the first array after the
+ * the variable of an array that this file declares, `[...variable]`, or the call of a function of
+ * this file that returns an array literal (`createSinkProcedures(options)`, the sink package). Gives
+ * the reason as an error when the source has no such list. Before, the item went into the first array after the
  * call, also when that array was the argument of `registerModules` (the ics and geo packages).
  */
 export function addToRegistration(source: string, item: string): RegistrationEdit | { error: string } {
@@ -406,6 +544,7 @@ export function addToRegistration(source: string, item: string): RegistrationEdi
   const callStatement = anchor && anchor.index <= call.index ? anchor.index : statementStart(source, call.index);
 
   let target: { open: number; before: number } | undefined;
+  const called = /^([A-Za-z_$][\w$]*)\s*\(/.exec(text);
   const close = text.startsWith("[") ? closingBracket(source, list.start) : -1;
   if (close !== -1 && close === list.end - 1) {
     // [...variable]: the item goes into the array of the variable, when this file declares it
@@ -421,8 +560,14 @@ export function addToRegistration(source: string, item: string): RegistrationEdi
   } else if (close !== -1 && close < list.end && /^\s*\.\s*[A-Za-z_$][\w$]*\s*\(/.test(source.slice(close + 1, list.end))) {
     // [...].map(fn): the item goes into the array, so that the method gets it as each other item
     target = { open: list.start, before: callStatement };
+  } else if (called && closingBracket(source, list.start + called[0].length - 1) === list.end - 1) {
+    const returned = returnedArray(source, called[1]!, mask);
+    if ("error" in returned) {
+      return { error: `${fn} gets "${shortText(text)}", and ${returned.error}` };
+    }
+    target = returned;
   } else {
-    return { error: `${fn} gets "${shortText(text)}", which is not an array or a variable of this file` };
+    return { error: `${fn} gets "${shortText(text)}", which is not an array, a variable or a function call of this file` };
   }
 
   const updated = insertItem(source, target.open, item);
