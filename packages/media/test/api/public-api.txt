@@ -418,22 +418,22 @@ export interface ByteRange {
 }
 
 ### dist/ranges.d.ts#addRange
-export declare function addRange(set: readonly ByteRange[], range: ByteRange): ByteRange[];
+export declare function addRange(ranges: readonly ByteRange[], range: ByteRange): ByteRange[];
 
 ### dist/ranges.d.ts#isByteRange
 export declare function isByteRange(value: unknown): value is ByteRange;
 
 ### dist/ranges.d.ts#missingRanges
-export declare function missingRanges(size: number, set: readonly ByteRange[]): ByteRange[];
+export declare function missingRanges(size: number, ranges: readonly ByteRange[]): ByteRange[];
 
 ### dist/ranges.d.ts#normalizeRanges
-export declare function normalizeRanges(set: readonly ByteRange[]): ByteRange[];
+export declare function normalizeRanges(ranges: readonly ByteRange[]): ByteRange[];
 
 ### dist/ranges.d.ts#planChunks
 export declare function planChunks(size: number, chunkSize: number, received?: readonly ByteRange[]): ByteRange[];
 
 ### dist/ranges.d.ts#rangeBytes
-export declare function rangeBytes(set: readonly ByteRange[]): number;
+export declare function rangeBytes(ranges: readonly ByteRange[]): number;
 
 ### dist/ref-read.d.ts#MediaHolder
 export type MediaHolder = (id: string, context: ProcedureContext) => unknown;

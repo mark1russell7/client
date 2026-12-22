@@ -8,7 +8,7 @@
  * The set is the range set of integers of `@mark1russell7/collections`. This file adds the rule of bytes: no byte is before 0.
  */
 
-import * as ranges from "@mark1russell7/collections";
+import * as integers from "@mark1russell7/collections";
 
 /** A half-open range of bytes: from `start` to `end - 1`. */
 export interface ByteRange {
@@ -18,7 +18,7 @@ export interface ByteRange {
 
 /** This function tells if a value is a range with two safe integers and `0 <= start <= end`. */
 export function isByteRange(value: unknown): value is ByteRange {
-  return ranges.isIntegerRange(value) && value.start >= 0;
+  return integers.isIntegerRange(value) && value.start >= 0;
 }
 
 /** This function gives the list again. It throws a `RangeError` when a range of the list is not a byte range. */
@@ -38,23 +38,23 @@ function fileRange(size: number): ByteRange {
 }
 
 /** This function gives the normal form of a list of ranges. The ranges that touch or overlap become one range. */
-export function normalizeRanges(set: readonly ByteRange[]): ByteRange[] {
-  return ranges.normalizeRanges(byteRanges(set));
+export function normalizeRanges(ranges: readonly ByteRange[]): ByteRange[] {
+  return integers.normalizeRanges(byteRanges(ranges));
 }
 
 /** This function adds one range to a range set, and gives the normal form. */
-export function addRange(set: readonly ByteRange[], range: ByteRange): ByteRange[] {
-  return normalizeRanges([...set, range]);
+export function addRange(ranges: readonly ByteRange[], range: ByteRange): ByteRange[] {
+  return normalizeRanges([...ranges, range]);
 }
 
 /** This function gives the number of bytes in a range set. An overlap counts once. */
-export function rangeBytes(set: readonly ByteRange[]): number {
-  return ranges.rangeLength(byteRanges(set));
+export function rangeBytes(ranges: readonly ByteRange[]): number {
+  return integers.rangeLength(byteRanges(ranges));
 }
 
 /** This function gives the ranges of `0` to `size` that are not in the range set. A byte at `size` or after is ignored. */
-export function missingRanges(size: number, set: readonly ByteRange[]): ByteRange[] {
-  return ranges.missingRanges(fileRange(size), byteRanges(set));
+export function missingRanges(size: number, ranges: readonly ByteRange[]): ByteRange[] {
+  return integers.missingRanges(fileRange(size), byteRanges(ranges));
 }
 
 /**
@@ -62,5 +62,5 @@ export function missingRanges(size: number, set: readonly ByteRange[]): ByteRang
  * `chunkSize`, so a chunk after a cut has the same bounds as before the cut. Each chunk has `chunkSize` bytes or fewer.
  */
 export function planChunks(size: number, chunkSize: number, received: readonly ByteRange[] = []): ByteRange[] {
-  return ranges.planChunks(fileRange(size), chunkSize, byteRanges(received));
+  return integers.planChunks(fileRange(size), chunkSize, byteRanges(received));
 }

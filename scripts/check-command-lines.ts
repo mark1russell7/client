@@ -1,4 +1,4 @@
-// A program does not search its own argv for a flag (roadmap CLI-145).
+// A program does not search its own argv for a flag.
 //
 // `argv.indexOf("--out")` with the next word ignores the form `--out=file`, and it ignores an
 // unknown flag. So a wrong command line starts the program with its defaults. A parser refuses it:
