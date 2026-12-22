@@ -1053,7 +1053,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   /**
    * True for a named union with no `undefined` member that a value of the union can hold again. The walk
    * reads the properties, the items and the index types. A generic type can grow at each level, so the
-   * walk has a limit: past it, the answer is false, and `schemaOf()` fails closed at its own limit.
+   * walk has a limit. Past the limit the answer is false, and `schemaOf()` fails closed at its own limit.
    */
   function holdsItself(union: TS.UnionType): boolean {
     const known = selfHolding.get(union);
@@ -1309,6 +1309,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       }
       if (property.name.startsWith("__@")) throw new NotJson(`an object with a symbol key`, false);
       const propertyType = checker.getTypeOfSymbol(property);
+      // A field such as `weight?: undefined` tells the members of a union apart. It holds no JSON value
+      if ((property.flags & ts.SymbolFlags.Optional) !== 0 && propertyType.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Never)) continue;
       let schema: ExportsJsonSchema;
       try {
         // A property has the same schema in an input and in an output, so a definition serves both

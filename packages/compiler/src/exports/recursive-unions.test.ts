@@ -33,7 +33,7 @@ describe("generateExportsManifest on unions that hold themselves", () => {
   it("gives a procedure for each function, and one definition for the recursive union", () => {
     const manifest = manifestOf();
     expect(manifest.exempt).toEqual([]);
-    expect(manifest.procedures.map((procedure) => procedure.name)).toEqual(["countNumbers", "firstLeaf", "termOf"]);
+    expect(manifest.procedures.map((procedure) => procedure.name)).toEqual(["countNumbers", "firstLeaf", "firstNode", "termOf"]);
     expect(manifest.$defs["Term"]).toMatchObject({ anyOf: [ref("Num"), ref("Sum")] });
   }, GENERATE_TIMEOUT);
 
@@ -53,6 +53,16 @@ describe("generateExportsManifest on unions that hold themselves", () => {
     const source = inputOf("countNumbers")["source"] as { anyOf: unknown[] };
     expect(source.anyOf).toHaveLength(2);
     expect(source.anyOf).toEqual(expect.arrayContaining([ref("Paper"), ref("Term")]));
+  }, GENERATE_TIMEOUT);
+
+  it("leaves out an optional field that is only undefined, in an input and in an output", () => {
+    // The compiler decides the order of the members
+    const members = (manifestOf().$defs["TreeNode"]!["anyOf"] as { properties: object; required: string[] }[]).toSorted((a, b) => b.required.join().localeCompare(a.required.join()));
+    expect(members).toEqual([
+      { type: "object", properties: { id: { type: "string" }, weight: { type: "number" } }, required: ["id", "weight"] },
+      { type: "object", properties: { id: { type: "string" }, children: { type: "array", items: ref("TreeNode") } }, required: ["id", "children"] },
+    ]);
+    expect(manifestOf().procedures.find((procedure) => procedure.name === "firstNode")!.output).toEqual(ref("TreeNode"));
   }, GENERATE_TIMEOUT);
 
   it("gives the members of a named union that does not hold itself, as before", () => {

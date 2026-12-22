@@ -34,6 +34,12 @@ export interface Note {
 /** A named union that does not hold itself. */
 export type Leaf = Num | Note;
 
+/** A node with a weight, or a node with children. The field that is only `undefined` tells the two apart. */
+export type TreeNode = { id: string; weight: number; children?: undefined } | { id: string; children: TreeNode[]; weight?: never };
+
+/** Gives the first node of a tree. */
+export declare function firstNode(node: TreeNode): TreeNode;
+
 /** Gives the count of the numbers of a term or of a paper. */
 export declare function countNumbers(source: Paper | Term, limit?: Term): number;
 
