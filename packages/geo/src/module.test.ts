@@ -1,6 +1,7 @@
 import * as home from "@mark1russell7/geo";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { describe, expect, it } from "vitest";
+import unwrapped from "../wraps.unwrapped.json" with { type: "json" };
 import { createGeoModule, geoHomeProcedures, geoManifest, geoModule } from "./module.js";
 
 const registry = createRegistry(geoModule);
@@ -17,6 +18,15 @@ const NOT_JSON: Readonly<Record<string, { readonly why: string; readonly jsonFor
 
 const boston = { lat: 42.3601, lon: -71.0589 };
 const newYork = { lat: 40.7128, lon: -74.006 };
+
+describe("the functions of the home that a hand-written procedure covers", () => {
+  it("have the procedure that the list of the functions names", () => {
+    const named = Object.values(unwrapped.homes["@mark1russell7/geo"]).flatMap((entry) => ("procedure" in entry ? [entry.procedure] : []));
+    expect(named.length).toBeGreaterThan(0);
+    const paths = geoModule.procedures.map((procedure) => procedure.path.join("."));
+    expect(paths).toEqual(expect.arrayContaining(named));
+  });
+});
 
 describe("the generated procedures of @procedures/geo", () => {
   it("gives the same value as the function of the home", async () => {

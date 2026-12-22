@@ -18,6 +18,25 @@ export interface FileRef {
   readonly path: string;
 }
 
+/** A commit of a pull request, as `pullCommitsOf` reads it. */
+export interface PullCommit {
+  /** The full commit id. */
+  readonly oid: string;
+  /** The count of the parents. A merge commit has 2 or more. */
+  readonly parents: number;
+  /** The committer time, in ISO 8601. A cherry-pick and a rebase give a new committer time. */
+  readonly committedAt: string;
+  /** The name of the author, and the login when GitHub knows the account. Each one is null when GitHub gives none. */
+  readonly author: { readonly name: string | null; readonly login: string | null };
+}
+
+/** The commits of a pull request. When `total` is more than the length of `commits`, the query did not read the oldest commits. */
+export interface PullCommits {
+  readonly total: number;
+  /** The commits in the order of GitHub. The last one is the head. The order is not the order of the times. */
+  readonly commits: readonly PullCommit[];
+}
+
 /** The state of a pull request: merged, open, closed, or missing (GitHub does not find it). Null when the read failed. */
 export type PullState = "merged" | "open" | "closed" | "missing" | null;
 
@@ -78,12 +97,31 @@ function aliasQuery<T extends { readonly repo: string }>(items: readonly T[], le
   return { query: `query { ${parts.join(" ")} }`, keys };
 }
 
-/** This function gives the query of the states of some pull requests. A number that is not a whole number of 1 or more is refused. */
-export function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery {
+/** This function refuses a number of a pull request that is not a whole number of 1 or more. */
+function checkNumbers(pulls: readonly PullRef[]): void {
   for (const p of pulls) {
     if (!Number.isSafeInteger(p.number) || p.number < 1) throw new RangeError(`a pull request number must be a whole number of 1 or more, not ${p.number}`);
   }
+}
+
+/** This function gives the query of the states of some pull requests. A number that is not a whole number of 1 or more is refused. */
+export function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery {
+  checkNumbers(pulls);
   return aliasQuery(pulls, "p", (p) => `pullRequest(number: ${p.number}) { state }`, pullKey);
+}
+
+/** The most commits that GitHub gives for one pull request in one query. */
+export const PULL_COMMITS_MAX = 100;
+
+/**
+ * This function gives the query of the newest commits of some pull requests: the last `last` commits of each one, 1 to
+ * `PULL_COMMITS_MAX` (the default).
+ */
+export function pullCommitsQuery(pulls: readonly PullRef[], last: number = PULL_COMMITS_MAX): StatesQuery {
+  checkNumbers(pulls);
+  if (!Number.isSafeInteger(last) || last < 1 || last > PULL_COMMITS_MAX) throw new RangeError(`the count of the commits must be a whole number from 1 to ${PULL_COMMITS_MAX}, not ${last}`);
+  const commit = "oid committedDate parents { totalCount } author { name user { login } }";
+  return aliasQuery(pulls, "p", (p) => `pullRequest(number: ${p.number}) { commits(last: ${last}) { totalCount nodes { commit { ${commit} } } } }`, pullKey);
 }
 
 /** This function gives the query of some paths on the default branch (`HEAD:<path>`). */
@@ -118,6 +156,86 @@ export function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>)
     out.set(key, state === "MERGED" ? "merged" : state === "OPEN" ? "open" : state === "CLOSED" ? "closed" : "missing");
   }
   return out;
+}
+
+/** This function gives a value as a record. A value of a different type gives an empty record. */
+function fieldsOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+/** This function reads one node of the commits of a pull request. A node with a missing field gives undefined. */
+function pullCommitOf(node: unknown): PullCommit | undefined {
+  const commit = fieldsOf(fieldsOf(node)["commit"]);
+  const { oid, committedDate } = commit;
+  const parents = fieldsOf(commit["parents"])["totalCount"];
+  if (typeof oid !== "string" || typeof parents !== "number" || typeof committedDate !== "string" || Number.isNaN(Date.parse(committedDate))) return undefined;
+  const author = fieldsOf(commit["author"]);
+  const login = fieldsOf(author["user"])["login"];
+  return {
+    oid,
+    parents,
+    committedAt: committedDate,
+    author: { name: typeof author["name"] === "string" ? author["name"] : null, login: typeof login === "string" ? login : null },
+  };
+}
+
+/**
+ * This function reads the answer of `pullCommitsQuery`, by the key of each pull request. A pull request or a repository
+ * that GitHub does not find is `missing`. With no data, or with a commit that does not have its fields, the value is null:
+ * a list with a hole looks like a full list to the caller.
+ */
+export function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullCommits | "missing" | null> {
+  const data = dataOf(answer);
+  const out = new Map<string, PullCommits | "missing" | null>();
+  for (const [alias, key] of keys) {
+    if (!data) {
+      out.set(key, null);
+      continue;
+    }
+    // path-check: the alias is the GraphQL selection r<i>.p<j>, not a procedure path.
+    const [r, p] = alias.split(".") as [string, string];
+    const pull = data[r]?.[p];
+    if (pull == null) {
+      out.set(key, "missing");
+      continue;
+    }
+    const { totalCount, nodes } = fieldsOf(fieldsOf(pull)["commits"]);
+    const commits = Array.isArray(nodes) ? nodes.map(pullCommitOf) : [undefined];
+    const whole = commits.every((c) => c !== undefined);
+    out.set(key, whole && typeof totalCount === "number" ? { total: totalCount, commits } : null);
+  }
+  return out;
+}
+
+/**
+ * This function reads the newest commits of some pull requests. `send` sends the text of one query to `/graphql` and gives
+ * the parsed answer. The function sends one query for each `STATES_BATCH` pull requests, one after the other.
+ */
+export async function readPullCommits(
+  pulls: readonly PullRef[],
+  send: (query: string) => Promise<unknown>,
+  last: number = PULL_COMMITS_MAX,
+): Promise<Map<string, PullCommits | "missing" | null>> {
+  const out = new Map<string, PullCommits | "missing" | null>();
+  for (const batch of inBatches(pulls)) {
+    const { query, keys } = pullCommitsQuery(batch, last);
+    for (const [key, commits] of pullCommitsOf(await send(query), keys)) out.set(key, commits);
+  }
+  return out;
+}
+
+/**
+ * This function gives the commit with the latest committer time, or undefined for no commit. The last commit of the list
+ * can be older, for example after a cherry-pick. With `merges: false`, a merge commit does not count: an update of the
+ * branch from its base is not new work of the author.
+ */
+export function newestCommit(commits: readonly PullCommit[], options: { readonly merges?: boolean } = {}): PullCommit | undefined {
+  let newest: PullCommit | undefined;
+  for (const commit of commits) {
+    if (options.merges === false && commit.parents > 1) continue;
+    if (newest === undefined || Date.parse(commit.committedAt) >= Date.parse(newest.committedAt)) newest = commit;
+  }
+  return newest;
 }
 
 /**

@@ -6,6 +6,7 @@
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { VersionConflictError, versionConflicts, type VersionConflict } from "@procedures/client/query";
 import { InMemoryStorage, StorageListeners } from "@procedures/collections";
+import { changesOfBatch } from "../batch-changes.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
 import { copyOf } from "../copy.js";
@@ -77,7 +78,6 @@ export function memoryAdapter({ versionOf = canonicalHash }: MemoryAdapterOption
         if (conflicts.length > 0) throw new VersionConflictError(conflicts);
         // A row that has no copy throws here, before the first write.
         const writes = copyOf(batch);
-        const tag = origin === undefined ? {} : { origin };
         // Each storage writes before its promise, so no read is between two writes of the batch.
         const done = await Promise.all(
           writes.map(async (write): Promise<boolean> => {
@@ -89,12 +89,7 @@ export function memoryAdapter({ versionOf = canonicalHash }: MemoryAdapterOption
             return (await size) > 0;
           }),
         );
-        const changes = writes.flatMap((write, index): StoreChange[] => {
-          if (!done[index]) return [];
-          const { collection } = write;
-          if (write.type === "set") return [{ type: "set", collection, id: write.id, value: write.row, ...tag }];
-          return [write.type === "delete" ? { type: "delete", collection, id: write.id, ...tag } : { type: "clear", collection, ...tag }];
-        });
+        const changes = changesOfBatch(writes, done, origin);
         if (changes.length > 0) listeners.emit(changes);
         return done;
       }),

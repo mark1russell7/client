@@ -79,6 +79,7 @@
       "@procedures/algebra",
       "@procedures/optional",
       "@procedures/optional-read",
+      "@procedures/optional-schema",
       "@procedures/collections-graph",
       "@procedures/collections-summary-tree",
       "@procedures/collections-testing",
@@ -98,13 +99,16 @@
       "@procedures/vex-domains-quantity",
       "@procedures/strategy-search",
       "@procedures/strategy-space",
+      "@procedures/stack-setup",
       "@procedures/files",
       "@procedures/chaos",
       "@procedures/package-id",
       "@procedures/market",
       "@procedures/proxy",
       "@procedures/testkit",
-      "@procedures/service"
+      "@procedures/service",
+      "@procedures/room-view",
+      "@procedures/electrical"
     ]
   ],
   "linked": [],

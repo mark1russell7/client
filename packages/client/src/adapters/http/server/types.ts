@@ -11,6 +11,7 @@ import type { BrowserGuardOptions } from "../../../server/browser-guard.js";
 import type { Clock } from "../../../clock.js";
 import type { Duration } from "../../../duration.js";
 import type { Logger } from "../../../logger.js";
+import type { CallScopeOptions } from "../../../server/call-handles.js";
 import type { Addressing } from "./addressing.js";
 import type { HandlerBatchOptions } from "./batch.js";
 import type { UrlStrategyRequest } from "./strategies.js";
@@ -70,6 +71,13 @@ export interface HttpServerTransportOptions extends BrowserGuardOptions {
    * @default true: `{ maxCalls: 64, concurrency: 8 }`
    */
   batch?: boolean | HandlerBatchOptions;
+
+  /**
+   * The handle scope of each call. The end of the call closes each object that is still open.
+   * `false` gives no scope: a procedure with handles then gets `NOT_ACCEPTABLE`.
+   * @default {}
+   */
+  handles?: CallScopeOptions["handles"] | false;
 
   /**
    * Base path for RPC endpoints.

@@ -1,4 +1,5 @@
 import { applyPatch, isPatchOperations, patchProblems, type StoragePatch, type StoragePatchOperations } from "@procedures/client/query";
+import { valuesEqual } from "../values.js";
 
 const INDEX = /^(?:0|[1-9][0-9]*)$/;
 
@@ -33,15 +34,6 @@ function valueAt(value: unknown, path: readonly string[]): { found: boolean; val
 /** This function sets a key as an own property, also the key `__proto__`. */
 function define(target: Record<string, unknown>, key: string, value: unknown): void {
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
-}
-
-/** True when two JSON values are equal. The order of the keys of an object does not count. */
-function equal(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((item, i) => equal(item, b[i]));
-  if (!isObject(a) || !isObject(b)) return false;
-  const keys = definedKeys(a);
-  return keys.length === definedKeys(b).length && keys.every((key) => b[key] !== undefined && equal(a[key], b[key]));
 }
 
 /** The paths that a patch touches. */
@@ -115,7 +107,7 @@ export function inversePatch(before: unknown, patch: StoragePatch): StoragePatch
   const inverse = isPatchOperations(patch) ? inverseOfOperations(before, patch) : inverseOfMerge(before, patch);
   if (inverse === undefined || patchProblems(inverse).length > 0) return undefined;
   try {
-    return equal(applyPatch(after, inverse), before) ? inverse : undefined;
+    return valuesEqual(applyPatch(after, inverse), before) ? inverse : undefined;
   } catch {
     return undefined;
   }

@@ -13,6 +13,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readCommandLine } from "./lib/command-line.ts";
 import { GENERAL_PACKAGES, root, run, workspacePackages } from "./lib/workspace.ts";
 
 /** The fields of a `package.json` that the script changes. */
@@ -21,11 +22,11 @@ const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "peerDependencies"
 /** A `package.json` as the script reads it. The other fields stay as they are. */
 type DependencyManifest = Partial<Record<(typeof DEPENDENCY_FIELDS)[number], Record<string, string>>>;
 
-const args = new Set(process.argv.slice(2));
-const dryRun = args.has("--dry-run");
+const line = readCommandLine(process.argv.slice(2), { switches: ["dry-run", "force", "no-install"] }, "node scripts/use-npm-general-packages.ts [--dry-run] [--force] [--no-install]");
+const dryRun = line.on("dry-run");
 
 // 1. The versions are on npm
-if (!args.has("--force")) {
+if (!line.on("force")) {
   for (const [name, range] of Object.entries(GENERAL_PACKAGES)) {
     let published = "";
     try {
@@ -84,7 +85,7 @@ if (!dryRun && kept.length !== lines.length) writeFileSync(workspaceFile, kept.j
 console.log(`${changed} package.json files ${dryRun ? "would change" : "changed"}.`);
 
 // 4. The lockfile
-if (!dryRun && !args.has("--no-install") && changed > 0) {
+if (!dryRun && !line.on("no-install") && changed > 0) {
   run("pnpm", ["install"], root);
   console.log("pnpm install wrote the lockfile. Start pnpm build and node scripts/check-packages.ts.");
 }

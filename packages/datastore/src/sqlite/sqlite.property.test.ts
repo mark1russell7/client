@@ -1,7 +1,7 @@
 /**
- * The property of the SQLite adapter: SQLite and the memory adapter give the same rows. The two stores have the same
- * catalog, the same writes and the same queries. The catalogs are random good catalogs. The writes can break a rule, and then the two
- * stores must refuse them both. The seeds come from `rigor-generators`, so each run checks the same cases.
+ * The property of the SQLite adapter and the graph adapter: each one gives the same rows as the memory adapter. The stores have the same
+ * catalog, the same writes and the same queries. The catalogs are random good catalogs. The writes can break a rule, and then each
+ * store must refuse them. The seeds come from `rigor-generators`, so each run checks the same cases.
  */
 
 import { seedOf } from "@mark1russell7/rigor-generators";
@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { isLive, REF_TYPE, type Catalog } from "../catalog/records.js";
 import { openDatastore, type Datastore, type DatastoreRow } from "../contract/index.js";
 import { schemaOf, type TableView } from "../contract/schema.js";
+import { graphAdapter, sqliteGraph } from "../graph/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { fullCatalogs } from "../../test/arbitraries.js";
 import { sqliteAdapter } from "./index.js";
@@ -124,25 +125,28 @@ async function contents(store: Datastore, catalog: Catalog): Promise<unknown[]> 
   return Promise.all(tablesOf(catalog).map(async ({ record }) => (await store.collection(record.id).getAll()).sort((a, b) => (a.id < b.id ? -1 : 1))));
 }
 
-describe("the SQLite adapter and the memory adapter", () => {
+describe("the SQLite adapter, the graph adapter and the memory adapter", () => {
   it("give the same outcome of each write, the same rows and the same result of each query", async () => {
     const cases = fullCatalogs.filter((catalog) => tablesOf(catalog).length > 0 && catalog.columns.some(isLive));
     await fc.assert(
       fc.asyncProperty(cases, steps, queries, async (catalog, plan, picks) => {
-        const stores = [openDatastore({ catalog, adapter: memoryAdapter() }), openDatastore({ catalog, adapter: sqliteAdapter({ catalog }) })] as const;
+        const stores = [openDatastore({ catalog, adapter: memoryAdapter() }), openDatastore({ catalog, adapter: sqliteAdapter({ catalog }) }), openDatastore({ catalog, adapter: await graphAdapter({ catalog, store: sqliteGraph() }) })] as const;
         try {
           for (const step of plan) {
-            const [memory, sqlite] = await Promise.all(stores.map((store) => stepOn(store, catalog, step)));
-            expect(sqlite, `the outcome of ${JSON.stringify(step)}`).toBe(memory);
+            const [memory, sqlite, graph] = await Promise.all(stores.map((store) => stepOn(store, catalog, step)));
+            expect([sqlite, graph], `the outcome of ${JSON.stringify(step)}`).toEqual([memory, memory]);
           }
-          const [memoryRows, sqliteRows] = await Promise.all(stores.map((store) => contents(store, catalog)));
+          const [memoryRows, sqliteRows, graphRows] = await Promise.all(stores.map((store) => contents(store, catalog)));
           expect(sqliteRows).toEqual(memoryRows);
+          expect(graphRows).toEqual(memoryRows);
           for (const one of picks) {
             const query = queryOf(catalog, one);
             if (query === undefined) continue;
-            const [memory, sqlite] = await Promise.all(stores.map((store) => store.query(query)));
-            if (!memory!.ok || !sqlite!.ok) throw new Error(`the query ${JSON.stringify(query)} gave problems: ${JSON.stringify([memory, sqlite])}`);
-            expect(sortedRows(query, sqlite!.rows), `the rows of ${JSON.stringify(query)}`).toEqual(sortedRows(query, memory!.rows));
+            const [memory, ...others] = await Promise.all(stores.map((store) => store.query(query)));
+            for (const other of others) {
+              if (!memory!.ok || !other.ok) throw new Error(`the query ${JSON.stringify(query)} gave problems: ${JSON.stringify([memory, other])}`);
+              expect(sortedRows(query, other.rows), `the rows of ${JSON.stringify(query)}`).toEqual(sortedRows(query, memory!.rows));
+            }
           }
         } finally {
           await Promise.all(stores.map((store) => store.close()));

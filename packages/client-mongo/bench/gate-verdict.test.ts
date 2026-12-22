@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { JobRecords, PairedTime } from "@mark1russell7/rigor-bench";
 import { readFileSync } from "node:fs";
-import { BLOCK_EXIT, NO_READ_EXIT, READ_CASES, WRITE_CASES, caseClaim, caseLimits, heldSlowdown, joinJobs, outcomeAtCaseLimits, overStated, passingLimit, rerunCounts, shortOfLastLook, storeGate, type GateLimit } from "./gate-verdict.js";
+import { BLOCK_EXIT, NO_READ_EXIT, READ_CASES, WRITE_CASES, caseClaim, caseLimits, heldSlowdown, joinJobs, outcomeAtCaseLimits, overStated, passingLimit, rerunCounts, shortOfLastLook, slowRounds, storeGate, type GateLimit } from "./gate-verdict.js";
 
 const CASES = [...READ_CASES, ...WRITE_CASES];
 const LIMIT = 1.1;
@@ -148,6 +148,20 @@ describe("limits per case", () => {
     const jobs = [jobOf("1", ratio), jobOf("2", ratio)];
     expect(storeGate(jobs, INPUT).verdict.blocks).toEqual(["part-1"]);
     expect(storeGate(jobs, { ...INPUT, limits: { ...everyCase(LIMIT), "part-1": 1.25 } }).outcome).toBe("pass");
+  });
+});
+
+describe("slowRounds", () => {
+  it("counts the rounds that the sign test drops, with their size and with the A/A pair taken out", () => {
+    const loud = jobOf("1", (name, round) => (name === "one-10" ? (round === 3 ? 3 : round === 5 ? 1.5 : 1) : 1));
+    const quiet = jobOf("2", same);
+    const read = slowRounds([loud, quiet]).find((entry) => entry.case === "one-10")!;
+    expect(read).toMatchObject({ rounds: 24, slow: 2 });
+    expect(read.ratios[0]).toBeCloseTo(3, 10);
+    expect(read.ratios[1]).toBeCloseTo(1.5, 10);
+    // The same slowness on both pairs of a round is the runner, not the head
+    const both: JobRecords = { ...loud, aa: loud.candidate };
+    expect(slowRounds([both]).every((entry) => entry.slow === 0)).toBe(true);
   });
 });
 

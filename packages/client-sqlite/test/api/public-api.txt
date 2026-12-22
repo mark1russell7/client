@@ -38,6 +38,7 @@ type LogsStoreOutput: dist/types.d.ts#LogsStoreOutput
 MEMORY_PATH: dist/engines.d.ts#MEMORY_PATH
 type SqliteEngine: dist/engines.d.ts#SqliteEngine
 type SqliteEngineName: dist/engines.d.ts#SqliteEngineName
+type SqliteIdempotencyStoreOptions: dist/idempotency.d.ts#SqliteIdempotencyStoreOptions
 SqliteStorage: dist/storage.d.ts#SqliteStorage
 type SqliteStorageOptions: dist/storage.d.ts#SqliteStorageOptions
 checkTableName: dist/storage.d.ts#checkTableName
@@ -48,6 +49,7 @@ dbTables: dist/procedures/db/tables.d.ts#dbTables
 dbTransaction: dist/procedures/db/transaction.d.ts#dbTransaction
 isNodeSqliteAvailable: dist/engines.d.ts#isNodeSqliteAvailable
 registerSqliteProcedures: dist/module.d.ts#registerSqliteProcedures
+sqliteIdempotencyStore: dist/idempotency.d.ts#sqliteIdempotencyStore
 
 ## ./module (dist/module.d.ts): names
 
@@ -74,6 +76,11 @@ SqliteStorageOptions: dist/storage.d.ts#SqliteStorageOptions
 checkTableName: dist/storage.d.ts#checkTableName
 isNodeSqliteAvailable: dist/engines.d.ts#isNodeSqliteAvailable
 
+## ./idempotency (dist/idempotency.d.ts): names
+
+SqliteIdempotencyStoreOptions: dist/idempotency.d.ts#SqliteIdempotencyStoreOptions
+sqliteIdempotencyStore: dist/idempotency.d.ts#sqliteIdempotencyStore
+
 ## Declarations
 
 ### dist/engines.d.ts#MEMORY_PATH
@@ -87,6 +94,15 @@ export type SqliteEngineName = "node";
 
 ### dist/engines.d.ts#isNodeSqliteAvailable
 export declare function isNodeSqliteAvailable(): Promise<boolean>;
+
+### dist/idempotency.d.ts#SqliteIdempotencyStoreOptions
+export interface SqliteIdempotencyStoreOptions {
+    readonly table?: string | undefined;
+    readonly maxEntries?: number | undefined;
+}
+
+### dist/idempotency.d.ts#sqliteIdempotencyStore
+export declare function sqliteIdempotencyStore(db: SqlConnection, options?: SqliteIdempotencyStoreOptions): IdempotencyStore;
 
 ### dist/manifest.d.ts#manifest
 export declare const manifest: ExportsManifest;

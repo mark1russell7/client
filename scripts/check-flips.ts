@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { readCommandLine } from "./lib/command-line.ts";
 
 /** The bytes that a size fault adds over its budget. */
 export const MARGIN = 2048;
@@ -263,11 +264,12 @@ function sizeFlips(): Flip[] {
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const [kind, ...rest] = process.argv.slice(2);
-  const outAt = rest.indexOf("--out");
-  const out = outAt >= 0 ? rest[outAt + 1] : undefined;
+  const USAGE = "node scripts/check-flips.ts (coverage | size | live-close) [--out <file>]";
+  const line = readCommandLine(process.argv.slice(2), { values: ["out"], positionals: 1 }, USAGE);
+  const [kind] = line.positionals;
+  const out = line.value("out");
   if (kind !== "coverage" && kind !== "size" && kind !== "live-close") {
-    console.error("Usage: node scripts/check-flips.ts (coverage | size | live-close) [--out <file>]");
+    console.error(`Usage: ${USAGE}`);
     process.exit(2);
   }
   const workflow = readFileSync(join(".github", "workflows", "ci.yml"), "utf8");

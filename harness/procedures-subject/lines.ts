@@ -10,6 +10,7 @@
 // the one copy of ws that the package uses.
 
 import { existsSync, readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 
 /** This function gives the time now, in nanoseconds on CLOCK_MONOTONIC. */
 export const now = (): bigint => process.hrtime.bigint();
@@ -49,18 +50,27 @@ export interface CommandLine {
 }
 
 /**
- * This function reads the command line: positional arguments first, then `--name value` pairs.
- * A setting that the caller must give and does not is a failure: the program has no default.
+ * This function reads the command line: positional arguments, and the flags that `usage` names. Each flag takes a
+ * value, as `--name value` or `--name=value`. A flag that `usage` does not name is a failure, and so is a setting that
+ * the caller must give and does not: the program has no default.
  */
 export const commandLine = (usage: string, positional = 0): CommandLine => {
-  const argv = process.argv.slice(2);
-  const flag = (name: string): string | undefined => {
-    const at = argv.indexOf(name);
-    return at === -1 ? undefined : argv[at + 1];
-  };
   const fail: (why: string) => never = (why) => {
     emit("fail", { why: `${why}. Usage: ${usage}` });
     process.exit(1);
+  };
+  const names = new Set([...usage.matchAll(/--([a-z][a-z-]*)/g)].map((match) => match[1]!));
+  const parsed = (() => {
+    try {
+      return parseArgs({ args: process.argv.slice(2), options: Object.fromEntries([...names].map((name) => [name, { type: "string" as const }])), allowPositionals: true });
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : String(error));
+    }
+  })();
+  const values = parsed.values as Readonly<Record<string, string | undefined>>;
+  const flag = (name: string): string | undefined => {
+    if (!names.has(name.slice(2))) fail(`the usage does not name ${name}`);
+    return values[name.slice(2)];
   };
   const required = (name: string): string => {
     const value = flag(name);
@@ -77,8 +87,8 @@ export const commandLine = (usage: string, positional = 0): CommandLine => {
     if (value !== "on" && value !== "off") fail(`${name} is on or off`);
     return value === "on";
   };
-  const args = argv.slice(0, positional);
-  if (args.length < positional || args.some((arg) => arg.startsWith("--"))) fail("the positional arguments are missing");
+  const args = parsed.positionals;
+  if (args.length !== positional) fail(`the program takes ${positional} positional arguments, not ${args.length}`);
   return { args, flag, required, number, toggle, fail };
 };
 

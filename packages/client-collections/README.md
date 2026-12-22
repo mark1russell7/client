@@ -84,7 +84,9 @@ The functions of the root entry of `@mark1russell7/collections` are procedures i
 - The integer range sets: `normalizeRanges`, `unionRanges`, `intersectRanges`, `subtractRanges`, `addRange`, `removeRange`, `rangeLength`, `missingRanges` and `planChunks`.
 - The hashes and the compare functions, for example `hashString` and `numberCompare`.
 - A class of the home is a handle kind. For example, `range` gives a handle of an `ArrayList`. `joining` gives a handle of a `Collector`, and `collect` takes it.
-- An iterable input takes a JSON array. It does not take a handle of a list yet.
+- The functions of a lazy sequence, for example `map`, `filter`, `take`, `chunk`, `window` and `zip`. Each one gives a list of its items. A sequence with more than 100,000 items is an error.
+- `toMap` takes a key extractor and a value extractor. `ttlCache` and `lruCache` give a cache, and they take no callback of an expired or a removed entry.
+- An iterable input takes a JSON array or a handle of a list.
 
 A host registers the procedures with `createRegistry(collectionsModule)` from `@procedures/collections/module`, or with `import "@procedures/collections/register"` for the global registry. The package root registers nothing.
 

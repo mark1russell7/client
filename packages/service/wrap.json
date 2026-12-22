@@ -26,6 +26,9 @@
             "log"
           ]
         }
+      },
+      "quotaStep": {
+        "signature": 1
       }
     }
   }

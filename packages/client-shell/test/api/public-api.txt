@@ -24,8 +24,12 @@ type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
 type CliToolOptions: dist/cli/tool.d.ts#CliToolOptions
 type CliToolOutput: dist/cli/output.d.ts#CliToolOutput
 type CliToolOutputFields: dist/cli/output.d.ts#CliToolOutputFields
+type CommandEnd: dist/command/trace.d.ts#CommandEnd
+type CommandLineRead: dist/command/parse.d.ts#CommandLineRead
+type CommandLineReason: dist/command/parse.d.ts#CommandLineReason
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
+type CommandSpan: dist/command/trace.d.ts#CommandSpan
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
 DEFAULT_MAX_LINE_LENGTH: dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
 DEFAULT_MAX_OUTPUT_BYTES: dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
@@ -55,6 +59,9 @@ SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
 type ShellExecInput: dist/types.d.ts#ShellExecInput
 ShellExecInputSchema: dist/types.d.ts#ShellExecInputSchema
 type ShellExecOutput: dist/types.d.ts#ShellExecOutput
+type ShellParseInput: dist/types.d.ts#ShellParseInput
+ShellParseInputSchema: dist/types.d.ts#ShellParseInputSchema
+type ShellParseOutput: dist/types.d.ts#ShellParseOutput
 type ShellRunInput: dist/types.d.ts#ShellRunInput
 ShellRunInputSchema: dist/types.d.ts#ShellRunInputSchema
 type ShellRunOutput: dist/types.d.ts#ShellRunOutput
@@ -91,6 +98,7 @@ programCandidates: dist/cli/search.d.ts#programCandidates
 programError: dist/command/exec.d.ts#programError
 programFilesFolders: dist/cli/search.d.ts#programFilesFolders
 programNotFound: dist/cli/search.d.ts#programNotFound
+readCommandLine: dist/command/parse.d.ts#readCommandLine
 registerShellProcedures: dist/module.d.ts#registerShellProcedures
 requireProgram: dist/cli/search.d.ts#requireProgram
 runCommand: dist/command/run.d.ts#runCommand
@@ -100,6 +108,7 @@ shellStream: dist/procedures/shell/stream.d.ts#shellStream
 shellWhich: dist/procedures/shell/which.d.ts#shellWhich
 spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
+startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
 
 ## ./module (dist/module.d.ts): names
@@ -116,8 +125,12 @@ shellModule: dist/module.d.ts#shellModule
 ## ./command (dist/command/index.d.ts): names
 
 COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
+type CommandEnd: dist/command/trace.d.ts#CommandEnd
+type CommandLineRead: dist/command/parse.d.ts#CommandLineRead
+type CommandLineReason: dist/command/parse.d.ts#CommandLineReason
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
+type CommandSpan: dist/command/trace.d.ts#CommandSpan
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
 DEFAULT_MAX_LINE_LENGTH: dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
 DEFAULT_MAX_OUTPUT_BYTES: dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
@@ -148,9 +161,11 @@ execProgramSync: dist/command/exec.d.ts#execProgramSync
 killTree: dist/command/tree-kill.d.ts#killTree
 processes: dist/command/processes.d.ts#processes
 programError: dist/command/exec.d.ts#programError
+readCommandLine: dist/command/parse.d.ts#readCommandLine
 runCommand: dist/command/run.d.ts#runCommand
 spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
+startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
 
 ## ./cli (dist/cli/index.d.ts): names
@@ -486,6 +501,23 @@ export declare function createLineSplitter(options?: LineSplitterOptions): LineS
 ### dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
 export declare const DEFAULT_MAX_OUTPUT_BYTES: number;
 
+### dist/command/parse.d.ts#CommandLineRead
+export type CommandLineRead = {
+    read: true;
+    commands: string[][];
+} | {
+    read: false;
+    reason: CommandLineReason;
+    at: number;
+    message: string;
+};
+
+### dist/command/parse.d.ts#CommandLineReason
+export type CommandLineReason = "expansion" | "glob" | "operator" | "redirect" | "assignment" | "reserved-word" | "comment" | "line-end" | "open-quote" | "escape" | "empty-command" | "character";
+
+### dist/command/parse.d.ts#readCommandLine
+export declare function readCommandLine(line: string): CommandLineRead;
+
 ### dist/command/processes.d.ts#FOLLOW_BUFFER_BYTES
 export declare const FOLLOW_BUFFER_BYTES: number;
 
@@ -673,6 +705,22 @@ export declare const COMMAND_SPAN_ATTRIBUTES: {
     readonly errorType: "error.type";
 };
 
+### dist/command/trace.d.ts#CommandEnd
+export interface CommandEnd {
+    readonly code: number | null;
+    readonly signal?: string | null | undefined;
+    readonly timedOut?: boolean | undefined;
+    readonly aborted?: boolean | undefined;
+    readonly startError?: unknown;
+}
+
+### dist/command/trace.d.ts#CommandSpan
+export interface CommandSpan {
+    readonly env: Readonly<Record<string, string>>;
+    started(pid: number | undefined): void;
+    end(end: CommandEnd): void;
+}
+
 ### dist/command/trace.d.ts#SHELL_TRACER_NAME
 export declare const SHELL_TRACER_NAME = "@procedures/shell";
 
@@ -681,6 +729,9 @@ export declare const TRACE_ENV: {
     readonly traceparent: "TRACEPARENT";
     readonly tracestate: "TRACESTATE";
 };
+
+### dist/command/trace.d.ts#startCommandSpan
+export declare function startCommandSpan(command: string): CommandSpan;
 
 ### dist/command/tree-kill.d.ts#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;
@@ -773,6 +824,17 @@ export interface ShellExecOutput {
     duration: number;
     signal?: string | undefined;
 }
+
+### dist/types.d.ts#ShellParseInput
+export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
+
+### dist/types.d.ts#ShellParseInputSchema
+export declare const ShellParseInputSchema: z.ZodObject<{
+    command: z.ZodString;
+}>;
+
+### dist/types.d.ts#ShellParseOutput
+export type ShellParseOutput = CommandLineRead;
 
 ### dist/types.d.ts#ShellRunInput
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;

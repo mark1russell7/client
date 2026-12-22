@@ -1,0 +1,41 @@
+# The public API of @procedures/stack-setup
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+registerStackSetupProcedures: dist/module.d.ts#registerStackSetupProcedures
+stackSetupManifest: dist/manifest.d.ts#manifest
+stackSetupModule: dist/module.d.ts#stackSetupModule
+stackSetupSchemaManifest: dist/manifests/schema.d.ts#manifest
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#stackSetupModule
+registerStackSetupProcedures: dist/module.d.ts#registerStackSetupProcedures
+stackSetupManifest: dist/manifest.d.ts#manifest
+stackSetupModule: dist/module.d.ts#stackSetupModule
+stackSetupSchemaManifest: dist/manifests/schema.d.ts#manifest
+
+## ./register (dist/register.d.ts): names
+
+registerStackSetupProcedures: dist/module.d.ts#registerStackSetupProcedures
+stackSetupManifest: dist/manifest.d.ts#manifest
+stackSetupModule: dist/module.d.ts#stackSetupModule
+stackSetupSchemaManifest: dist/manifests/schema.d.ts#manifest
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/schema.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#registerStackSetupProcedures
+export declare function registerStackSetupProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#stackSetupModule
+export declare const stackSetupModule: ProcedureModule;

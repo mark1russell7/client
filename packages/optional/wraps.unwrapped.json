@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/optional": {
+      "tryCatchAsync": {
+        "kind": "callback",
+        "reason": "It needs a function that gives a promise. A sub-program gives its value at once, and the procedure of tryCatch covers it."
+      }
+    }
+  }
+}

@@ -18,19 +18,36 @@ inputs:
     description: The cases of this look, separated by commas. The first look has all cases when this is empty.
     default: ""
 
+  rounds:
+    description: The rounds of this look.
+    default: "12"
+  bursts:
+    description: The bursts of each source of a pair in the paired children of a case, for example one-10=48. A case with no count takes the count of the gate.
+    default: ""
+  same-source:
+    description: The value 1 compares the store with a copy of itself, so each difference is noise.
+    default: ""
+  memory-files:
+    description: The value 1 keeps the files of MongoDB in memory, so no disk of the runner is in the path.
+    default: ""
+
 runs:
   using: composite
   steps:
     - uses: ./.github/actions/start-mongo
+      with:
+        memory-files: ${{ inputs.memory-files }}
     - uses: ./.github/actions/store-gate-tools
     - shell: bash
       run: pnpm --filter "@procedures/mongo^..." run build
     # HEAD is the merge of the pull request, and its first parent is the base of that merge
     - name: Write the arm before
       shell: bash
+      env:
+        BASE: ${{ inputs.same-source == '1' && 'HEAD' || 'HEAD^1' }}
       run: |
         mkdir packages/client-mongo/base
-        git archive HEAD^1 packages/client-mongo/src | tar -x --strip-components=2 -C packages/client-mongo/base
+        git archive "$BASE" packages/client-mongo/src | tar -x --strip-components=2 -C packages/client-mongo/base
     - name: Compare the store with its base
       shell: bash
       working-directory: packages/client-mongo
@@ -40,10 +57,13 @@ runs:
         FROM: ${{ inputs.from }}
         CASES: ${{ inputs.cases }}
         OUT: ${{ inputs.out }}
+        ROUNDS: ${{ inputs.rounds }}
+        BURSTS: ${{ inputs.bursts }}
       run: |
         chosen=()
-        if [ -n "$CASES" ]; then chosen=(--cases "$CASES"); fi
-        node --import tsx bench/gate-run.ts --job "$JOB" --rounds 12 --cap 120 --from "$FROM" "${chosen[@]}" --out "bench-out/$OUT"
+        if [ -n "$CASES" ]; then chosen+=(--cases "$CASES"); fi
+        if [ -n "$BURSTS" ]; then chosen+=(--bursts "$BURSTS"); fi
+        node --import tsx bench/gate-run.ts --job "$JOB" --rounds "$ROUNDS" --cap 120 --from "$FROM" "${chosen[@]}" --out "bench-out/$OUT"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always()
       with:

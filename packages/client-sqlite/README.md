@@ -515,12 +515,24 @@ const { logs } = await client.exec(
 
 ## The generated procedures
 
-The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 9 of the 26 functions. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
+The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 13 of the 26 functions. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
 
 - `sqlite.openDatabase` opens a database and gives a handle, for example `{ "handle": "h_..." }`. The handle is in the scope of the caller.
 - The other 8 procedures take the handle in the input `db`: `sqlite.userVersion`, `sqlite.schemaVersion`, `sqlite.tableColumns`, `sqlite.addMissingColumns`, `sqlite.checkIntegrity`, `sqlite.checkpoint`, `sqlite.snapshot` and `sqlite.clearDatabase`.
+- `sqlite.ensureProjection` makes a projection again when its version or its source changes. It takes the handle `db` and the SQL text of the projection. It takes no `options.check`.
+- `sqlite.quarantine` and `sqlite.listRecoveries` work on the files of a broken database, with no handle.
+- `sqlite.sqliteFault` gives the kind and the action of an error. The error is a record with its `message` and its `code` or `errcode`.
 - `handle.list` gives the open handles of the caller. `handle.close` closes a handle and its database. The end of the scope closes each database that is open.
 - The procedures refuse the handle of a different caller.
+- Over HTTP and in `mark`, a handle is open until the end of its call. Open and use the database in one chain:
+
+```bash
+mark client chain --steps '[
+  { "$proc": ["sqlite", "openDatabase"], "input": { "path": "./app.db" }, "$name": "db" },
+  { "$proc": ["sqlite", "tableColumns"], "input": { "db": { "$ref": "db" }, "table": "logs" } }
+]'
+```
+
 - Under the root of a host, a relative `path` starts at the root. The host refuses a path outside the root. `:memory:` is not a path.
 - The first call loads `@mark1russell7/sqlite`, as the other procedures do.
 
@@ -539,11 +551,12 @@ await handles.end(); // This closes the database.
 
 ### The functions with no procedure
 
-16 functions have no procedure. The manifest gives the reason for each function:
+13 functions have no procedure. The manifest gives the reason for each function:
 
-- A parameter is a function, for example the migrations of `migrate` and the callback of `transaction`. A JSON input cannot give a function.
+- A parameter is a function, for example the migrations of `migrate`. A JSON input cannot give a function.
+- The body of `transaction`, `readTransaction` and `syncedTransaction` works on the database. A sub-program takes no connection, so it can do no work there.
 - An input is not JSON, for example a connection of a different engine (`sqlJsConnection`, `wasmConnection`).
-- The output is not JSON, for example the `Error` of `sqliteFault`.
+- The output is an object with methods, for example the log of `openEventLog`.
 
 The procedures `sqlite.transaction` and `sqlite.migrate` above do the work of two of these functions.
 
@@ -656,6 +669,27 @@ const users = new HybridStorage(remote, {
   queueStore: new FileQueueStore("./users.queue.jsonl"),
 });
 ```
+
+## The store of keyed calls
+
+A `ProcedureServer` keeps the result of a call with an idempotency key, so a retry does not do a write two times. `sqliteIdempotencyStore` keeps these results in a table. Thus a retry to a host after a restart gets the first result too.
+
+```ts
+import { openDatabase } from "@mark1russell7/sqlite";
+import { ProcedureServer, durableResults } from "@procedures/client";
+import { sqliteIdempotencyStore } from "@procedures/sqlite/idempotency";
+
+const db = openDatabase("./data/host.db");
+const store = sqliteIdempotencyStore(db, { table: "idempotency_keys", maxEntries: 1000 });
+const server = new ProcedureServer({ registry, idempotency: { store: durableResults(store) } });
+```
+
+- The two options have these values as their defaults. The table can be in the database file of the host.
+- Each write is one transaction. It also removes the expired results, and the results above `maxEntries`.
+- The caller opens the database. Close it after the stop of the server.
+- The table has the output of each keyed call as text. Give the file the protection of that data.
+
+[CAPABILITIES.md](../client/docs/CAPABILITIES.md) tells which results the server keeps.
 
 ## Usage Examples
 
@@ -844,6 +878,7 @@ client-sqlite/
 │   ├── module.ts             # The procedures as data, and the sqlite.query, sqlite.execute and logs.* handlers
 │   ├── register.ts           # The ./register entry: registers the module
 │   ├── storage.ts            # SqliteStorage, the collection storage (the ./storage entry)
+│   ├── idempotency.ts        # sqliteIdempotencyStore, the store of keyed calls (the ./idempotency entry)
 │   ├── engines.ts            # The engine of SqliteStorage: node:sqlite through @mark1russell7/sqlite
 │   ├── load.ts               # The load of @mark1russell7/sqlite
 │   ├── procedures/db/        # sqlite.tables, sqlite.schema, sqlite.transaction, sqlite.migrate, sqlite.backup

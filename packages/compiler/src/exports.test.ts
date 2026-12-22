@@ -116,7 +116,7 @@ describe("generateExportsManifest", () => {
     expect(manifest.procedures.map((procedure) => procedure.name)).toEqual([
       "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter",
       "dateOf", "deal", "definite", "depth", "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "instantOf",
-      "keptLater", "keys", "kindOf", "known", "latestOf", "lengthOf", "listOf", "lookup", "maybeCounter", "maybeRoll", "millisecondsOf", "minus", "norm", "nothing",
+      "keptLater", "keys", "kindOf", "known", "latestOf", "lengthOf", "listOf", "lookup", "maybeCounter", "maybeRoll", "millisecondsOf", "minus", "naturals", "norm", "nothing",
       "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale", "sideOf", "sizeOf", "sizes", "sortBy", "squares",
       "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
     ]);
@@ -131,7 +131,7 @@ describe("generateExportsManifest", () => {
       ["curried", "function-parameter"],
       ["deck", "output-not-json"],
       ["deeper", "output-not-json"],
-      ["die", "input-not-json"],
+      ["die", "output-not-json"],
       ["each", "function-parameter"],
       ["either", "input-not-json"],
       ["fail", "output-not-json"],
@@ -143,7 +143,6 @@ describe("generateExportsManifest", () => {
       ["later", "function-parameter"],
       ["lock", "input-not-json"],
       ["measure", "input-not-json"],
-      ["naturals", "output-not-json"],
       ["opens", "input-not-json"],
       ["parse", "overload"],
       ["shadow", "output-not-json"],
@@ -588,7 +587,6 @@ describe("sub-programs", () => {
 
   it("names the property that is not JSON in the detail of an exemption", () => {
     expect(manifest.exempt.find((exemption) => exemption.name === "sourceOf")?.detail).toBe("values: Iterable");
-    expect(manifest.exempt.find((exemption) => exemption.name === "naturals")?.detail).toBe("Iterable");
   });
 
   it("takes a call with no $when outside a program, as an MCP tool gets it", async () => {
@@ -743,11 +741,11 @@ describe("codecs", () => {
     await expect(client.exec(["fixture", "keys"], { map: [["a"]] })).rejects.toThrow();
   });
 
-  it("takes a list for an iterable input, and refuses an iterable output", async () => {
+  it("takes a list for an iterable input, and refuses an iterable inside an output", async () => {
     expect(await client.exec(["fixture", "sumOf"], { values: [1, 2, 3] })).toBe(6);
     expect(await client.exec(["fixture", "drain"], { source: { values: [1, 2] } })).toBe(3);
     const detail = (name: string) => manifest.exempt.find((exemption) => exemption.name === name)?.detail;
-    expect(detail("naturals")).toBe("Iterable");
+    expect(await client.exec(["fixture", "naturals"], { limit: 3 })).toEqual([0, 1, 2]);
     expect(detail("sourceOf")).toBe("values: Iterable");
     expect(detail("feed")).toBe("fn: (values: Iterable<number>) => number");
   });

@@ -1,0 +1,82 @@
+{
+  "homes": {
+    "@mark1russell7/rigor-testkit": {
+      "./arbitrary": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./behavior": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./child": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./fakes": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./git-fixture": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./http": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./metamorphic": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./model": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./otel": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./otlp": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./process-starts": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./propagation": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./rigs": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./stop": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./stop-point": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./test-cpu": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./test-cpu/setup": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./tls": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./xmpp": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      }
+    }
+  }
+}

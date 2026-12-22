@@ -1,0 +1,74 @@
+{
+  "homes": {
+    "@mark1russell7/service": {
+      "consoleLogger": {
+        "kind": "object-output",
+        "reason": "The result is a logger with the method log."
+      },
+      "embeddedProcess": {
+        "kind": "object-output",
+        "reason": "The result is a process with a promise and methods."
+      },
+      "heartbeat": {
+        "kind": "callback",
+        "reason": "It needs the function ping."
+      },
+      "keyedLimiter": {
+        "kind": "object-output",
+        "reason": "The result is a limiter with methods. The procedure service.quotaStep decides one request as data."
+      },
+      "keyedQuota": {
+        "kind": "object-input",
+        "reason": "It needs a store with the method change."
+      },
+      "memoryQuotaStore": {
+        "kind": "object-output",
+        "reason": "The result is a store with methods."
+      },
+      "memoryStore": {
+        "kind": "object-output",
+        "reason": "The result is a store with methods."
+      },
+      "platformClock": {
+        "kind": "object-output",
+        "reason": "The result is a clock with the method now."
+      },
+      "processPortOf": {
+        "kind": "callback",
+        "reason": "It needs the function find, which gives the process of the host."
+      },
+      "queueDrain": {
+        "kind": "callback",
+        "reason": "It needs a source function that gives the next job."
+      },
+      "retrier": {
+        "kind": "object-output",
+        "reason": "The result is a retrier with the method schedule."
+      },
+      "retry": {
+        "kind": "callback",
+        "reason": "It needs the function run, which it starts again."
+      },
+      "service": {
+        "kind": "object-output",
+        "reason": "The result is a service builder with methods."
+      },
+      "takeQuotas": {
+        "kind": "object-input",
+        "reason": "It needs quotas with the method take."
+      },
+      "unrefClock": {
+        "kind": "object-output",
+        "reason": "The result is a clock with the method now."
+      },
+      "watchdog": {
+        "kind": "object-output",
+        "reason": "The result is a watchdog with the method stop."
+      },
+      "workerLoop": {
+        "kind": "callback",
+        "reason": "It needs the functions of a worker."
+      }
+    }
+  }
+}

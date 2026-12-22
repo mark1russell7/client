@@ -187,6 +187,8 @@ The depth of a call has these metrics too:
 | `procedures.call.deadline_hits` | counter, `{call}` | the timeout and the admission | call that a deadline ended |
 | `procedures.client.call.retries` | counter, `{try}` | `Client` | try after the first try of a call |
 | `procedures.client.queue.duration` | histogram, `s` | the rate limit middleware | call that waited in its queue |
+| `procedures.server.idempotency.hits` | counter, `{call}` | `ProcedureServer` with a `tracingInterceptor` | repeat of a keyed call that got the first result |
+| `procedures.server.idempotency.store_failures` | counter, `{operation}` | `ProcedureServer` with a `tracingInterceptor` | operation of the idempotency store that failed |
 
 - The part of the interceptors and the validation of a call is `rpc.server.call.duration` less `procedures.server.handler.duration`.
 - A stream gives no point of the handler time: the reader sets the pace of its items.
@@ -194,25 +196,8 @@ The depth of a call has these metrics too:
 - A reason that is not a short name becomes `_OTHER`. A refusal that goes up through its callers counts one time.
 - A refusal and a deadline hit have `procedures.call.nested`: true for a nested call.
 - A wait in a queue has `procedures.queue.name`: `rate_limit`.
-
-The depth of a call has these metrics too:
-
-| Metric | Kind and unit | Who records it | One point for each |
-| --- | --- | --- | --- |
-| `procedures.server.call.depth` | histogram, `{call}` | `tracingInterceptor` of a host | call that the host serves: the depth of its deepest nested call |
-| `procedures.server.call.nested` | histogram, `{call}` | `tracingInterceptor` of a host | call that the host serves: the number of its nested calls |
-| `procedures.server.handler.duration` | histogram, `s` | the invocation | call of the host with a value: the time of its handler |
-| `procedures.call.refusals` | counter, `{call}` | the invocation and `tracingInterceptor` | refused call |
-| `procedures.call.deadline_hits` | counter, `{call}` | the timeout and the admission | call that a deadline ended |
-| `procedures.client.call.retries` | counter, `{try}` | `Client` | try after the first try of a call |
-| `procedures.client.queue.duration` | histogram, `s` | the rate limit middleware | call that waited in its queue |
-
-- The part of the interceptors and the validation of a call is `rpc.server.call.duration` less `procedures.server.handler.duration`.
-- A stream gives no point of the handler time: the reader sets the pace of its items.
-- A refusal has `procedures.refusal.reason`: the reason of a `FORBIDDEN` error, or `not-exposed` and `not-declared` of the call policy.
-- A reason that is not a short name becomes `_OTHER`. A refusal that goes up through its callers counts one time.
-- A refusal and a deadline hit have `procedures.call.nested`: true for a nested call.
-- A wait in a queue has `procedures.queue.name`: `rate_limit`.
+- A hit has `procedures.idempotency.source`: `memory`, or `store` after a restart. Its span has an event with the name of the counter.
+- A failure of the store has `procedures.idempotency.operation`: `get`, `set` or `delete`.
 
 ### 5. Related Packages
 
@@ -329,7 +314,10 @@ const registry = createRegistry({ name: "db", procedures: [open, query], require
 - `handleModule` adds `handle.list` and `handle.close`. `handle.list` gives the open objects of the caller. `handle.close` closes one.
 - The scope closes an object with the `close` option of the open. Without it, the scope uses `Symbol.asyncDispose`, `Symbol.dispose` or a `close()` method.
 - The option `handles` of the MCP transport and of `WebSocketServerTransport` sets `maxHandles` (64 by default) and `idleMs`. An object that no call used for `idleMs` closes.
-- The HTTP face keeps no handles: each request has no owner after its answer. A call of a procedure with handles over HTTP gets `NOT_ACCEPTABLE`.
+- The HTTP face gives each call a scope of its own, also each call of a batch. The end of the call closes each object that is still open, before the answer. A stream keeps its objects until its end. Thus a program opens, uses and closes an object in one `client.chain`.
+- A handle of an earlier HTTP call is not open. The option `handles` of `procedureHandler` and of `HttpServerTransport` sets `maxHandles` and `idleMs`, and `handles: false` gives no scope.
+- A command of `mark` is one call, with one scope. `client.exec(program, input, { handles })` gives a scope to each local call of a program.
+- `handleInCallScope(handler, request, { transport })` gives the same scope to a face of your own. An object that does not close gives a log record with the level `error`.
 - `handleSchema(kind)` gives the JSON Schema of a handle. Its keyword `x-procedures-handle` gives the kind of the object.
 - The errors have the codes of the protocol. `VALIDATION_ERROR` is for a handle that is not open. `RATE_LIMITED` is for a full scope. `NOT_ACCEPTABLE` is for a face that keeps no handles.
 - A peer does not forward `handle.*`. The handles of a host stay in the host.

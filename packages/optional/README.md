@@ -38,11 +38,13 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-3 functions of the library have no procedure. The manifest gives each with its reason:
+One function of the library has no procedure. The manifest gives it with its reason:
 
-| Functions | Reason | The cause |
+| Function | Reason | The cause |
 | --- | --- | --- |
-| `filter`, `tryCatch`, `tryCatchAsync` | `overload` | The function has 2 signatures. A procedure has one input schema. |
+| `tryCatchAsync` | `overload` | It needs a function that gives a promise. A sub-program gives its value at once, so `optional.tryCatch` covers it. |
+
+Two functions have two signatures, and the file `wrap.json` names the signature of their procedure. The predicate of `optional.filter` gives a boolean. The error of `optional.tryCatch` is a record with the name, the message, the code and the cause, and it has no stack.
 
 ## Update the manifest
 
@@ -62,9 +64,9 @@ The wrap is pure: its `wrap.json` has `"pure": true`. So `node scripts/wraps.ts 
 
 - Each procedure has no effects.
 - The field `client.browser` lists `.`, `./module` and `./register`.
-- A program of `wraps.programs.json` uses a procedure of the wrap.
+- A program of a `wraps.programs.json` uses a procedure of the wrap. The file can be in a different wrap package.
 
-The programs of `wraps.programs.json`, at the root of the repository, use the procedures of the pure wraps, also across libraries. The check starts each program two times. The two results must be equal, and equal to the recorded result.
+The programs of the files `wraps.programs.json` use the procedures of the pure wraps, also across libraries. A program is in the package of its root call. The check starts each program two times. The two results must be equal, and equal to the recorded result.
 
 ## License
 

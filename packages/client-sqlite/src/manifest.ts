@@ -115,6 +115,21 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "Projected": {
+      "type": "object",
+      "properties": {
+        "rebuilt": {
+          "type": "boolean"
+        },
+        "from": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "rebuilt",
+        "from"
+      ]
+    },
     "QuarantineOptions": {
       "type": "object",
       "properties": {
@@ -154,6 +169,146 @@ export const manifest: ExportsManifest = {
         "files"
       ]
     },
+    "RecoveryCause": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "fault"
+            },
+            "fault": {
+              "$ref": "#/$defs/SqliteFault"
+            }
+          },
+          "required": [
+            "kind",
+            "fault"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "integrity"
+            },
+            "integrity": {
+              "$ref": "#/$defs/Integrity"
+            }
+          },
+          "required": [
+            "kind",
+            "integrity"
+          ]
+        }
+      ]
+    },
+    "RecoveryEntry": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "no-read"
+            },
+            "id": {
+              "type": "string"
+            },
+            "folder": {
+              "type": "string"
+            },
+            "problem": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "folder",
+            "problem"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "orphan-journal"
+            },
+            "id": {
+              "type": "string"
+            },
+            "folder": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "folder",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "recovered"
+            },
+            "id": {
+              "type": "string"
+            },
+            "folder": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "cause": {
+              "$ref": "#/$defs/RecoveryCause"
+            },
+            "salvage": {
+              "$ref": "#/$defs/SalvageCounts"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "folder",
+            "at",
+            "cause",
+            "salvage"
+          ]
+        }
+      ]
+    },
+    "SalvageCounts": {
+      "type": "object",
+      "properties": {
+        "kept": {
+          "type": "number",
+          "description": "This value is the count of events that the new log got from the broken file."
+        },
+        "lost": {
+          "type": "number",
+          "description": "This value is the count of positions of the broken log that the salvage could not read or parse."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "This value has the text of each problem of the salvage. A file that is not readable gives a problem and no count."
+        }
+      },
+      "required": [
+        "kept",
+        "lost",
+        "problems"
+      ]
+    },
     "Snapshot": {
       "type": "object",
       "properties": {
@@ -169,6 +324,113 @@ export const manifest: ExportsManifest = {
       "required": [
         "path",
         "bytes"
+      ]
+    },
+    "SqliteFault": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/SqliteFaultKind"
+        },
+        "action": {
+          "$ref": "#/$defs/SqliteFaultAction"
+        },
+        "code": {
+          "type": "number",
+          "description": "This value is the primary result code of SQLite, for example 5 for `SQLITE_BUSY`."
+        },
+        "extendedCode": {
+          "type": "number",
+          "description": "This value is the extended result code of SQLite, for example 1555 for `SQLITE_CONSTRAINT_PRIMARYKEY`."
+        },
+        "message": {
+          "type": "string",
+          "description": "This value is the message of the error."
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The name of the class of the error, for example TypeError."
+            },
+            "message": {
+              "type": "string"
+            },
+            "code": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "The code of the error, for example ENOENT."
+            },
+            "errno": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "The number of the error of the system."
+            },
+            "errcode": {
+              "type": "number",
+              "description": "The extended result code of SQLite."
+            },
+            "cause": {
+              "description": "The cause: a record of the same form for an error, or a text, a number or a boolean."
+            }
+          },
+          "required": [
+            "name",
+            "message"
+          ],
+          "x-procedures-codec": "error",
+          "description": "This value is the error of SQLite. It can be the cause of the error that the caller got."
+        }
+      },
+      "required": [
+        "kind",
+        "action",
+        "code",
+        "extendedCode",
+        "message",
+        "error"
+      ]
+    },
+    "SqliteFaultAction": {
+      "enum": [
+        "bug",
+        "operator",
+        "quarantine",
+        "retry"
+      ]
+    },
+    "SqliteFaultKind": {
+      "enum": [
+        "aborted",
+        "authorization",
+        "busy",
+        "cannot-open",
+        "constraint",
+        "corrupt",
+        "full",
+        "internal",
+        "interrupted",
+        "io",
+        "locked",
+        "mismatch",
+        "misuse",
+        "no-lfs",
+        "no-memory",
+        "not-a-database",
+        "not-found",
+        "other",
+        "permission",
+        "protocol",
+        "range",
+        "read-only",
+        "schema",
+        "sql",
+        "too-big"
       ]
     }
   },
@@ -417,6 +679,149 @@ export const manifest: ExportsManifest = {
       "fsRoot": {}
     },
     {
+      "name": "ensureProjection",
+      "path": [
+        "sqlite",
+        "ensureProjection"
+      ],
+      "description": "This function makes the schema of a projection when the file does not have it, and gives true when the projection opened empty.",
+      "params": [
+        "db",
+        "schema",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "db": {
+            "type": "object",
+            "description": "The connection. A handle of a node:sqlite#DatabaseSync. The procedure that opens it gives it, and handle.close closes it.",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of the handle. The procedure that opens the object gives it."
+              }
+            },
+            "required": [
+              "handle"
+            ],
+            "additionalProperties": false,
+            "x-procedures-handle": "node:sqlite#DatabaseSync"
+          },
+          "schema": {
+            "type": "string",
+            "description": "The schema of the projection: SQL statements, or a function that makes the tables. The procedure does not take the members of the type that are not JSON: (db: D) => void."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number",
+                "description": "This value is the schema version of the projection: a whole number of 1 or more. A change of the schema needs a new version."
+              },
+              "part": {
+                "type": "string",
+                "description": "This value is the name of a part of the file. The part keeps its version in the table `schema_versions`. Without a part, the projection owns the whole file and its `user_version`."
+              },
+              "tables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "This value lists the tables of the part. A part needs it, because a rebuild removes only these tables."
+              }
+            },
+            "required": [
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "The version, the part and its tables, and the check of a file. The procedure does not take options.check: it is not JSON."
+          }
+        },
+        "required": [
+          "db",
+          "schema",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Projected"
+      },
+      "generics": [
+        "D"
+      ],
+      "omitted": [
+        "options.check"
+      ],
+      "effects": {
+        "reads": [
+          "fs",
+          "handles"
+        ],
+        "writes": [
+          "fs"
+        ],
+        "destructive": true,
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "It does the SQL text of its input, and that SQL can attach a file outside the root."
+      }
+    },
+    {
+      "name": "listRecoveries",
+      "path": [
+        "sqlite",
+        "listRecoveries"
+      ],
+      "description": "This function gives each recovery of `openCheckedEventLog` for a path, from the records in its quarantine folders. A caller can report each recovery at each start, with `id` as the id of the report. In a grow-only log, a second report of the same recovery changes nothing.",
+      "params": [
+        "path",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path of the database file."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "folder": {
+                "type": "string",
+                "description": "This value is the folder of the quarantine folders. It must be on the volume of the file. The default is the folder of the file."
+              }
+            },
+            "description": "The folder of the quarantine folders, when it is not the folder of the path."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RecoveryEntry"
+        }
+      },
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "Its option folder names a folder that a root cannot confine, and it reads the records in that folder."
+      }
+    },
+    {
       "name": "openDatabase",
       "path": [
         "sqlite",
@@ -640,6 +1045,81 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "sqliteFault",
+      "path": [
+        "sqlite",
+        "sqliteFault"
+      ],
+      "description": "This function gives the fault of SQLite in an error, or `undefined` when the error has none.",
+      "params": [
+        "error"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name of the class of the error, for example TypeError."
+              },
+              "message": {
+                "type": "string"
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "The code of the error, for example ENOENT."
+              },
+              "errno": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "The number of the error of the system."
+              },
+              "errcode": {
+                "type": "number",
+                "description": "The extended result code of SQLite."
+              },
+              "cause": {
+                "description": "The cause: a record of the same form for an error, or a text, a number or a boolean."
+              }
+            },
+            "required": [
+              "name",
+              "message"
+            ],
+            "x-procedures-codec": "error",
+            "description": "The error that the caller got."
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SqliteFault"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {}
+    },
+    {
       "name": "tableColumns",
       "path": [
         "sqlite",
@@ -757,19 +1237,9 @@ export const manifest: ExportsManifest = {
       "detail": "db: an object with the method prepare"
     },
     {
-      "name": "ensureProjection",
-      "reason": "function-parameter",
-      "detail": "options.check: (db: D) => boolean"
-    },
-    {
       "name": "eventLog",
       "reason": "function-parameter",
       "detail": "options.parse.~standard.validate: (value: unknown) => StandardResult<E> | Promise<StandardResult<E>>"
-    },
-    {
-      "name": "listRecoveries",
-      "reason": "output-not-json",
-      "detail": "cause.fault.error: Error"
     },
     {
       "name": "migrate",
@@ -788,13 +1258,13 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "openOrQuarantine",
-      "reason": "output-not-json",
-      "detail": "fault.error: Error"
+      "reason": "overlay",
+      "detail": "openOrQuarantine takes the function that opens the database. A sub-program gives JSON, so it cannot give a connection."
     },
     {
       "name": "readTransaction",
-      "reason": "function-parameter",
-      "detail": "options.onRollbackError: (error: unknown) => void"
+      "reason": "overlay",
+      "detail": "readTransaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database."
     },
     {
       "name": "salvageEventLog",
@@ -807,19 +1277,14 @@ export const manifest: ExportsManifest = {
       "detail": "db: an object with the method exec"
     },
     {
-      "name": "sqliteFault",
-      "reason": "output-not-json",
-      "detail": "error: Error"
-    },
-    {
       "name": "syncedTransaction",
-      "reason": "function-parameter",
-      "detail": "options.onRollbackError: (error: unknown) => void"
+      "reason": "overlay",
+      "detail": "syncedTransaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database."
     },
     {
       "name": "transaction",
-      "reason": "function-parameter",
-      "detail": "options.onRollbackError: (error: unknown) => void"
+      "reason": "overlay",
+      "detail": "transaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database. The hand-written procedure sqlite.transaction does a list of SQL statements in one transaction."
     },
     {
       "name": "wasmConnection",

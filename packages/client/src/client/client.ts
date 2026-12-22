@@ -110,6 +110,7 @@ import {
   type HydrationEvent,
 } from "../procedures/ref.js";
 import { runProgram } from "../procedures/program.js";
+import type { HandleScope } from "../procedures/handles.js";
 import { fromEnvelopeProgram, isEnvelopeProgram, type EnvelopeProgram } from "../procedures/envelope.js";
 
 /** Each element of each array item: the stream form of an `outputMode: "batch"` procedure. */
@@ -173,6 +174,8 @@ interface CallerContext {
   onRef?: ((event: HydrationEvent) => void) | undefined;
   /** The capability of the caller: the nested calls get it, or a narrower one. */
   capability?: Capability | undefined;
+  /** The handle scope of the program (`exec(ref, input, { handles })`). The nested calls get the same scope. */
+  handles?: HandleScope | undefined;
 }
 
 /** The options of `exec()` and `execStream()`. */
@@ -194,14 +197,21 @@ export interface ExecOptions {
    * program, local or remote (CLI-30).
    */
   metadata?: Record<string, unknown> | undefined;
+  /**
+   * The handle scope of the program (`ctx.handles`). Each local call of the program gets it, so a
+   * step can use an object that an earlier step opened. The caller ends the scope. A remote call does
+   * not get it: the face of the remote host has its own scopes.
+   */
+  handles?: HandleScope | undefined;
 }
 
-/** The caller context of `exec()` and `execStream()`: the observer, the signal and the metadata. */
+/** The caller context of `exec()` and `execStream()`: the observer, the signal, the metadata and the handle scope. */
 function callerOf(options: ExecOptions): CallerContext {
   const caller: CallerContext = {};
   if (options.onRef) caller.onRef = options.onRef;
   if (options.signal) caller.signal = options.signal;
   if (options.metadata) caller.metadata = options.metadata;
+  if (options.handles) caller.handles = options.handles;
   return caller;
 }
 
@@ -666,6 +676,7 @@ export class Client<TContext = {}> {
         signal: invocation.signal,
         parent: invocation,
         onRef: caller.onRef,
+        handles: caller.handles,
         capability: options?.narrow
           ? narrowCapability(invocation.capability, options.narrow, self.clearanceOrder)
           : invocation.capability,
@@ -686,6 +697,7 @@ export class Client<TContext = {}> {
       interceptors: this.interceptors,
       parent: caller.parent,
       onRef: caller.onRef,
+      handles: caller.handles,
       capability: caller.capability ?? this.capability,
       clearanceOrder: this.clearanceOrder,
       maxDepth: this.maxDepth,

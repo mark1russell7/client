@@ -1,7 +1,10 @@
 export { ghPrList } from "./pr/list.js";
 export { ghPrView } from "./pr/view.js";
 export { ghPrChecks } from "./pr/checks.js";
+export { ghPrCommits } from "./pr/commits.js";
 export { ghPrCreate } from "./pr/create.js";
+export { ghPrMergeable } from "./pr/mergeable.js";
+export { ghCommitPulls } from "./commit/pulls.js";
 export { ghRunList } from "./run/list.js";
 export { ghRunView } from "./run/view.js";
 export { ghRunRerun } from "./run/rerun.js";
@@ -13,4 +16,5 @@ export { ghIssueCreate } from "./issue/create.js";
 export { ghIssueComment } from "./issue/comment.js";
 export { ghWorkflowRun } from "./workflow/run.js";
 export { ghRunDownload } from "./run/download.js";
+export { ghRunLog } from "./run/log.js";
 export { ghApi } from "./api.js";

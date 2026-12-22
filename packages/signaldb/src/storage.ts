@@ -7,15 +7,24 @@
  * the `HybridStorage` owns the sync: the queue, the sync state and the remote.
  *
  * The rules:
- * - Each operation waits for the load of the persistence of the collection (`isReady()`). A failed
- *   load does not stop the storage: the collection then keeps its items in memory, as SignalDB does.
- * - A write of SignalDB is synchronous. Each write of the storage reads, tests and writes in one
+ * - The storage operates with SignalDB 1 and with SignalDB 2. In SignalDB 1, a write is synchronous.
+ *   In SignalDB 2, a write gives a promise. The item is in memory at once. The event of the change
+ *   comes after the persistence has the item.
+ * - Each operation waits for the load of the persistence of the collection (`isReady()` of SignalDB 1,
+ *   `ready()` of SignalDB 2). A failed load does not stop the storage: the collection then keeps its
+ *   items in memory, as SignalDB does.
+ * - SignalDB 1 can lose a write that the app makes during the last read of the first load. The
+ *   storage writes such an item again after the load. SignalDB 2.0.1 keeps these writes itself.
+ * - The writes of the storage run one at a time. Each write reads, tests and writes in one
  *   synchronous step. Thus two writes do not mix, and a patch and a precondition are atomic.
+ * - A collection of SignalDB 2 with a validator is an exception. SignalDB waits for a read of the item
+ *   before the write. A write of the app can come between.
  * - A write of several items is one `batch()` of the collection: the indexes and the cursors update
  *   one time. The validators of the collection examine each item before the first write. Thus an
  *   item that a validator refuses changes nothing.
- * - Each write takes a copy of its value, and each read gives a new copy. A cursor of SignalDB gives
- *   copies (`structuredClone`) of the items, and the storage reads only through cursors.
+ * - Each write takes a copy of its value, and each read gives a new copy. A cursor of SignalDB 1 gives
+ *   copies (`structuredClone`) of the items. A cursor of SignalDB 2 gives the items themselves, so the
+ *   storage copies them.
  * - `observe()` gives the batches of the writes of the storage, with their origins. It also gives
  *   each change that the app makes directly on the collection: one batch for each change, with no
  *   origin. Thus a `HybridStorage` with `capture: "observe"` sends the writes of the app.
@@ -37,7 +46,6 @@
  *   storage knows.
  */
 
-import type { Collection } from "@signaldb/core";
 import type {
   CollectionStorage,
   StorageBatchWriteOptions,
@@ -65,12 +73,32 @@ import {
   type StorageSelector,
 } from "@procedures/client/query";
 import { documentCodec, isPlainObject, type SignalDbItem, type SignalDbItemCodec } from "./codec.js";
+import { LoadGuard } from "./load-guard.js";
+import { WriteFlight, type FlightStep } from "./write-flight.js";
 
 /**
- * A SignalDB collection of any item type. The storage reads the items as they are in memory, so the
- * collection must not have a `transform`.
+ * A SignalDB collection of any item type, of SignalDB 1 or SignalDB 2. The type has the members that
+ * the storage uses, so a `Collection` of the two versions fits. The storage reads the items as they are
+ * in memory, so the collection must not have a `transform`.
  */
-export type SignalDbCollection = Collection<any, any, any, any>;
+export interface SignalDbCollection {
+  readonly name: string;
+  /** SignalDB 1: the promise of the load. SignalDB 2: true after the load. */
+  isReady(): Promise<void> | boolean;
+  /** SignalDB 2: the promise of the load. SignalDB 1 does not have it. */
+  ready?(): Promise<void>;
+  find(selector: any, options: any): { fetch(): any; count(): any };
+  findOne(selector: any, options: any): any;
+  insert(item: any): any;
+  replaceOne(selector: any, replacement: any, options?: any): number | Promise<number>;
+  removeOne(selector: any): number | Promise<number>;
+  removeMany(selector: any): number | Promise<number>;
+  batch(callback: () => any): any;
+  emit(event: any, ...args: any[]): any;
+  listenerCount(event: any): number;
+  on(event: any, listener: any): any;
+  off(event: any, listener: any): any;
+}
 
 /** The options of a `SignalDbStorage`. */
 export interface SignalDbStorageOptions<T = unknown> {
@@ -157,10 +185,16 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
   private readonly onObserverError: ListenerErrorHandler;
   /** The observers of `observe()` */
   private readonly observers: StorageListeners<StorageChangeBatch<T>>;
+  /** True for a collection of SignalDB 2: its writes give promises, and its cursors give the items themselves */
+  private readonly second: boolean;
   /** The load of the persistence of the collection. A failed load also resolves. */
   private readonly ready: Promise<void>;
-  /** True while a write of this storage runs: its events are not changes of the app */
-  private writing = false;
+  /** The guard of the writes of the app during the first load, for SignalDB 1 */
+  private readonly guard: LoadGuard | undefined;
+  /** The write of this storage that runs: its events are not changes of the app */
+  private flight: WriteFlight<T> | undefined;
+  /** The end of the last write that has a turn. Without it, no write runs. */
+  private turn: Promise<void> | undefined;
   /** True while the storage listens to the events of the collection */
   private listening = false;
   private closed = false;
@@ -179,10 +213,18 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     this.versionOf = options.versionOf;
     this.onObserverError = options.onObserverError ?? reportListenerError;
     this.observers = new StorageListeners<StorageChangeBatch<T>>(this.onObserverError);
-    // The collection still operates in memory after a failed load: the app gets `persistence.error`
-    this.ready = collection.isReady().then(
-      () => undefined,
-      () => undefined,
+    this.second = typeof collection.ready === "function";
+    this.guard = this.second ? undefined : new LoadGuard(collection);
+    // The collection still operates in memory after a failed load: the app gets the error of the persistence
+    this.ready = Promise.resolve(collection.ready ? collection.ready() : collection.isReady()).then(
+      () => {
+        try {
+          this.guard?.restore();
+        } catch (error) {
+          this.onObserverError(error);
+        }
+      },
+      () => this.guard?.stop(),
     );
   }
 
@@ -281,10 +323,9 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     checkId(id);
     const expected = this.preconditions(options?.expectedVersion === undefined ? [] : [[id, options.expectedVersion]]);
     const write = this.prepare(id, value);
-    await this.whenReady();
-    this.write(options?.origin, (changes) => {
+    await this.write(options?.origin, () => {
       this.checkVersions(expected);
-      this.put(write, changes);
+      return [this.putStep(write)];
     });
   }
 
@@ -292,24 +333,17 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     this.checkOpen();
     checkId(id);
     const expected = this.preconditions(options?.expectedVersion === undefined ? [] : [[id, options.expectedVersion]]);
-    await this.whenReady();
-    return this.write(options?.origin, (changes) => {
+    const changed = await this.write(options?.origin, () => {
       this.checkVersions(expected);
-      return this.remove(id, changes);
+      return [this.removeStep(id)];
     });
+    return changed > 0;
   }
 
   /** This method deletes each item of the collection in one batch. A collection with items gives one `clear` change. */
   async clear(options?: StorageWriteOptions): Promise<void> {
     this.checkOpen();
-    await this.whenReady();
-    this.write(options?.origin, (changes) => {
-      let removed = 0;
-      this.batch(() => {
-        removed = this.collection.removeMany({});
-      });
-      if (removed > 0) changes.push({ type: "clear" });
-    });
+    await this.write(options?.origin, () => [{ change: { type: "clear" }, run: () => this.collection.removeMany({}) }], true);
   }
 
   /**
@@ -324,15 +358,17 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     if (problem !== undefined) throw new TypeError(`The patch of ${JSON.stringify(id)} is not correct: ${problem}`);
     // A copy: a change of the fields during the wait does not change the patch
     const own = structuredClone(fields);
-    await this.whenReady();
-    return this.write(options?.origin, (changes) => {
+    let next: T | undefined;
+    await this.write(options?.origin, () => {
       const current = this.current(id);
-      if (!current.found) return undefined;
-      const next = applyPatch(current.value, own) as unknown as T;
-      this.put({ id, value: next, item: this.itemOf(id, next) }, changes);
-      // The collection keeps `next`: the caller gets its own copy
-      return structuredClone(next);
+      if (!current.found) return [];
+      const value = applyPatch(current.value, own) as unknown as T;
+      const step = this.putStep({ id, value, item: this.itemOf(id, value) });
+      // The collection keeps `value`: the caller gets its own copy
+      next = structuredClone(value);
+      return [step];
     });
+    return next;
   }
 
   //
@@ -349,15 +385,16 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     const expected = this.preconditions(options?.expectedVersions ?? []);
     const writes = items.map(([id, value]) => this.prepare(id, value));
     if (writes.length === 0 && expected.length === 0) return;
-    await this.whenReady();
-    this.write(options?.origin, (changes) => {
-      this.checkVersions(expected);
-      // The validators of the app refuse an item before the first write, so a refusal changes nothing
-      if (writes.length > 1) for (const { item } of writes) this.collection.emit("validate", item);
-      this.batch(() => {
-        for (const write of writes) this.put(write, changes);
-      });
-    });
+    await this.write(
+      options?.origin,
+      () => {
+        this.checkVersions(expected);
+        // The validators of the app refuse an item before the first write, so a refusal changes nothing
+        if (writes.length > 1) for (const { id, item } of writes) this.validate(id, item);
+        return writes.map((write) => this.putStep(write));
+      },
+      true,
+    );
   }
 
   /** This method deletes several items in one batch of the collection. */
@@ -365,14 +402,7 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     this.checkOpen();
     for (const id of ids) checkId(id);
     if (ids.length === 0) return 0;
-    await this.whenReady();
-    return this.write(options?.origin, (changes) => {
-      let deleted = 0;
-      this.batch(() => {
-        for (const id of new Set(ids)) if (this.remove(id, changes)) deleted++;
-      });
-      return deleted;
-    });
+    return this.write(options?.origin, () => [...new Set(ids)].map((id) => this.removeStep(id)), true);
   }
 
   async getBatch(ids: string[]): Promise<Map<string, T>> {
@@ -398,6 +428,7 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.guard?.stop();
     this.observers.clear();
     this.unlisten();
   }
@@ -429,7 +460,7 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
   /** The id and the value of an item that a cursor gave. An item without a string id throws. */
   private entryOf(raw: unknown, index: number): [string, T] {
     if (!isPlainObject(raw) || typeof raw["id"] !== "string") throw this.problem(`an item without a string id (item ${index + 1})`);
-    return [raw["id"], this.codec.fromItem(raw as SignalDbItem)];
+    return [raw["id"], this.codec.fromItem((this.second ? structuredClone(raw) : raw) as SignalDbItem)];
   }
 
   /** The current value of an id: a copy. */
@@ -454,51 +485,82 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
     return { id, value: copy, item: this.itemOf(id, copy) };
   }
 
-  /** This method writes an item. An existing id keeps its place in the order of the entries. */
-  private put(write: Prepared<T>, changes: Array<StorageChangeEvent<T>>): void {
-    this.collection.replaceOne({ id: write.id }, write.item, { upsert: true });
-    changes.push({ type: "set", id: write.id, value: write.value });
+  /** The step that writes an item. An existing id keeps its place in the order of the entries. */
+  private putStep({ id, value, item }: Prepared<T>): FlightStep<T> {
+    return {
+      change: { type: "set", id, value },
+      item,
+      run: () => {
+        if (!this.second) return this.collection.replaceOne({ id }, item, { upsert: true });
+        // An upsert of SignalDB 2 waits before its insert. An insert has the item in memory at once.
+        return this.collection.find({ id }, READ).count() > 0 ? this.collection.replaceOne({ id }, item) : this.collection.insert(item);
+      },
+    };
   }
 
-  /** This method deletes the item of an id. True when the item existed. */
-  private remove(id: string, changes: Array<StorageChangeEvent<T>>): boolean {
-    if (this.collection.removeOne({ id }) === 0) return false;
-    changes.push({ type: "delete", id });
-    return true;
+  /** The step that deletes the item of an id. An id with no item gives no change. */
+  private removeStep(id: string): FlightStep<T> {
+    return { change: { type: "delete", id }, run: () => this.collection.removeOne({ id }) };
+  }
+
+  /** This method gives an item to the validators of the collection, as SignalDB does before a write. A refusal throws. */
+  private validate(id: string, item: SignalDbItem): void {
+    this.collection.emit("validate", item);
+    if (this.collection.listenerCount("validate.insert") + this.collection.listenerCount("validate.replace") === 0) return;
+    const previous: unknown = this.collection.findOne({ id }, READ);
+    if (previous === undefined) this.collection.emit("validate.insert", structuredClone(item));
+    else this.collection.emit("validate.replace", structuredClone(item), structuredClone(previous));
   }
 
   /**
-   * One write of the storage: `body` reads, tests and writes in one synchronous step. The events of
-   * the collection during the step are not changes of the app. The observers get the changes of the
-   * step after it, also when it fails after a change, with copies of the values.
+   * One write of the storage. `plan` reads and tests, and gives the steps. The steps start in the same
+   * synchronous step as the plan, and the writes run one at a time.
+   *
+   * - With SignalDB 1, the write and its batch for the observers are also in that synchronous step.
+   * - With SignalDB 2, the write waits for the persistence. Then the observers get the batch.
+   * - The observers get the changes of the steps that ended well, also when a different step fails.
+   *
+   * @returns The number of steps that changed the collection
    */
-  private write<R>(origin: string | undefined, body: (changes: Array<StorageChangeEvent<T>>) => R): R {
-    const changes: Array<StorageChangeEvent<T>> = [];
-    this.writing = true;
+  private async write(origin: string | undefined, plan: () => ReadonlyArray<FlightStep<T>>, bulk = false): Promise<number> {
+    await this.whenReady();
+    const before = this.turn;
+    let end!: () => void;
+    const own = new Promise<void>((resolve) => (end = resolve));
+    this.turn = own;
     try {
-      return body(changes);
-    } finally {
-      this.writing = false;
-      if (changes.length > 0 && this.observers.size > 0) {
-        this.observers.emit(changes.map((change) => withOrigin(change.type === "set" ? { ...change, value: structuredClone(change.value) } : change, origin)));
+      if (before) {
+        await before;
+        this.checkOpen();
       }
+      const steps = plan();
+      if (steps.length === 0) return 0;
+      const flight = new WriteFlight<T>(steps);
+      this.flight = flight;
+      try {
+        const ended: unknown = bulk ? this.collection.batch(() => flight.start()) : flight.start();
+        // No wait for a synchronous collection: the batch of the observers comes before a next write of the app
+        if (flight.waits) await Promise.all([flight.settled(), ended]);
+      } finally {
+        this.flight = undefined;
+        this.tell(flight, origin);
+      }
+      flight.check();
+      return flight.changes().length;
+    } finally {
+      end();
+      if (this.turn === own) this.turn = undefined;
     }
   }
 
-  /**
-   * One batch of the collection. `Collection.batch()` of SignalDB does not end its batch when the
-   * callback throws, so the error leaves the batch first, and the batch ends.
-   */
-  private batch(body: () => void): void {
-    let failure: { readonly error: unknown } | undefined;
-    this.collection.batch(() => {
-      try {
-        body();
-      } catch (error) {
-        failure = { error };
-      }
-    });
-    if (failure) throw failure.error;
+  /** The observers get one batch with the changes of the write. Then they get the changes of the app that waited for it. */
+  private tell(flight: WriteFlight<T>, origin: string | undefined): void {
+    if (this.observers.size === 0) return;
+    const changes = flight.changes();
+    if (changes.length > 0) {
+      this.observers.emit(changes.map((change) => withOrigin(change.type === "set" ? { ...change, value: structuredClone(change.value) } : change, origin)));
+    }
+    for (const change of flight.held) this.observers.emit([change]);
   }
 
   /**
@@ -551,7 +613,8 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
    * `onObserverError`.
    */
   private appChange(type: "set" | "delete", item: unknown): void {
-    if (this.writing || this.closed || this.observers.size === 0) return;
+    if (this.closed || this.observers.size === 0 || this.guard?.restoring) return;
+    if (this.flight?.owns(type, item)) return;
     let change: StorageChangeEvent<T>;
     try {
       const raw: unknown = structuredClone(item);
@@ -561,6 +624,6 @@ export class SignalDbStorage<T> implements CollectionStorage<T> {
       this.onObserverError(error);
       return;
     }
-    this.observers.emit([change]);
+    if (!this.flight?.hold(change)) this.observers.emit([change]);
   }
 }

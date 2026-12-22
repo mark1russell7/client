@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(serviceModule)`, or with `i
 
 ## Procedures
 
-The package has 51 procedures in the namespace `service`.
+The package has 52 procedures in the namespace `service`.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
@@ -29,32 +29,33 @@ Most procedures have no effects. These procedures have one:
 | `backoffDelay` | It draws a random number when the call gives no `random`. |
 | `logEvents` | It writes a record to the console. |
 
+`service.quotaStep` decides one step of a quota as data. The caller keeps the record of the quota and gives it to the next call.
+
 The package wraps the root entry of the library only.
 
 `serviceManifest` gives the names, the schemas and the effects of each procedure.
 
 ## The functions with no procedure
 
-18 functions of the library have no procedure. The manifest gives each one with its reason:
+17 functions of the library have no procedure. The manifest gives each one with its reason:
 
 | Function | Reason | The cause |
 | --- | --- | --- |
 | `consoleLogger` | `function-parameter` | It needs the methods of a console, which its option gives. |
 | `embeddedProcess` | `output-not-json` | The result is a process with a promise and methods. |
 | `heartbeat` | `function-parameter` | It needs the function `ping`. |
-| `keyedLimiter` | `overload` | It has two signatures. |
+| `keyedLimiter` | `overload` | It has two signatures, and the result is a limiter with methods. |
 | `keyedQuota` | `input-not-json` | It needs a store with the method `change`. |
 | `memoryQuotaStore` | `output-not-json` | The result is a store with methods. |
 | `memoryStore` | `output-not-json` | The result is a store with methods. |
 | `platformClock` | `output-not-json` | The result is a clock with the method `now`. |
 | `processPortOf` | `function-parameter` | It needs the function `find`, which gives the process of the host. |
 | `queueDrain` | `function-parameter` | It needs a source function that gives the next job. |
-| `quotaStep` | `overload` | It has two signatures. |
 | `retrier` | `input-not-json` | It needs a clock with the method `now`. |
 | `retry` | `function-parameter` | It needs the function `run`, which it starts again. |
 | `service` | `output-not-json` | The result is a service builder with methods. |
-| `takeQuotas` | `overload` | It has two signatures. |
-| `unrefClock` | `overload` | It has two signatures. |
+| `takeQuotas` | `overload` | It has two signatures, and it needs quotas with the method `take`. |
+| `unrefClock` | `overload` | It has two signatures, and the result is a clock with the method `now`. |
 | `watchdog` | `function-parameter` | It needs a trace function. |
 | `workerLoop` | `function-parameter` | It needs the functions of a worker. |
 

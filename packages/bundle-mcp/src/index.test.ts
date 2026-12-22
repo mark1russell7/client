@@ -139,12 +139,12 @@ describe("bundle-mcp", () => {
     expect(undescribed).toEqual([]);
   });
 
-  it("exposes the handles and the generated sqlite procedures, not the two that destroy data", () => {
+  it("exposes the handles and the generated sqlite procedures, not the ones that destroy data", () => {
     expect(mcpNamespaces).toContain("handle");
     for (const key of ["handle.list", "handle.close", "sqlite.openDatabase", "sqlite.tableColumns"]) {
       expect(PROCEDURE_REGISTRY.get(key.split("."))?.handler, key).toBeDefined();
       expect(mcpExclude, key).not.toContain(key);
     }
-    expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.clearDatabase", "sqlite.snapshot"]));
+    expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.clearDatabase", "sqlite.snapshot", "sqlite.ensureProjection", "sqlite.quarantine"]));
   });
 });

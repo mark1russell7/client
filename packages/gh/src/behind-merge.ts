@@ -10,13 +10,14 @@
  * - The first parent of the test merge commit of GitHub is the current head of the base branch.
  *
  * The caller reads the checks of the head before the rule. GitHub computes `mergeable` in the background, so a null is
- * no answer. The reader reads it again, `mergeableReads` times, with the waits of `mergeableBackoff` on a clock.
+ * no answer. `readMergeable` reads it again, `mergeableReads` times, with the waits of `mergeableBackoff` on a clock.
  * After a merge, `backstopAction` gives the action from the CI of the merge commit and of its first parent.
  */
 
-import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
+import type { Backoff } from "@mark1russell7/service/backoff";
 import type { Clock } from "@mark1russell7/service/clock";
 import { fieldOf, numberOf, recordOf, textOf } from "@mark1russell7/optional/read";
+import { readMergeable } from "./late-reads.js";
 import type { RestClient } from "./rest.js";
 
 /** The policy of the merge of a pull request that is behind its base branch. */
@@ -123,7 +124,7 @@ export function behindMerge(policy: BehindMergePolicy, f: BehindMergeFacts): Beh
     return refused("blocked-file", `the commits behind change ${blocked.slice(0, 5).join(", ")}${more}`, blocked.slice(0, 5));
   }
   if (f.mergeable === undefined) return null;
-  if (f.mergeable === null) return refused("mergeable-unknown", `GitHub did not give the mergeable state in ${policy.mergeableReads} reads (mergeable unknown)`);
+  if (f.mergeable === null) return refused("mergeable-unknown", `GitHub did not give the mergeable state in at most ${policy.mergeableReads} reads (mergeable unknown)`);
   if (!f.mergeable) return refused("not-mergeable", "GitHub cannot merge the branch");
   if (f.testMergeCurrent === undefined) return null;
   if (f.testMergeCurrent === null) return refused("test-merge-no-read", "GitHub gave no test merge commit to read");
@@ -227,12 +228,6 @@ function filesOf(body: unknown): string[] | null {
   return names;
 }
 
-function wait(clock: Clock, ms: number): Promise<void> {
-  return new Promise<void>((done) => {
-    clock.after(ms, done);
-  });
-}
-
 /** This function reads the facts of the rule in order, and it gives the decision. It stops at the first fact that stops the merge. */
 export async function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict> {
   const early = behindMergeNoRead(policy, t);
@@ -247,21 +242,11 @@ export async function readBehindMerge(policy: BehindMergePolicy, io: BehindMerge
   };
   let v = behindMerge(policy, read);
   if (v) return v;
-  let testMerge: string | undefined;
-  read.mergeable = null;
-  for (let i = 0; i < policy.mergeableReads; i++) {
-    if (i > 0) await wait(io.clock, backoffDelay(policy.mergeableBackoff, i));
-    const pull = await io.get(`${t.repoPath}/pulls/${t.number}`);
-    const mergeable = pull.ok ? fieldOf(pull.data, "mergeable") : undefined;
-    if (typeof mergeable === "boolean") {
-      read.mergeable = mergeable;
-      testMerge = textOf(pull.data, "merge_commit_sha");
-      break;
-    }
-  }
+  const { state, testMerge } = await readMergeable({ reads: policy.mergeableReads, backoff: policy.mergeableBackoff }, io, t);
+  read.mergeable = state === "mergeable" ? true : state === "conflict" ? false : null;
   v = behindMerge(policy, read);
   if (v) return v;
-  if (testMerge === undefined || t.mainHead === null) {
+  if (testMerge === null || t.mainHead === null) {
     read.testMergeCurrent = null;
   } else {
     const commit = await io.get(`${t.repoPath}/commits/${testMerge}`);

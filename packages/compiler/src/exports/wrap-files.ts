@@ -4,6 +4,7 @@
  * of TypeScript, as the generator does, so the package needs no types of Node.js.
  */
 
+import { withEndSlash } from "@mark1russell7/files/url-path";
 import ts from "typescript-api";
 import { generateExportsManifest } from "./generate.js";
 import type { ExportsManifest } from "./types.js";
@@ -36,7 +37,7 @@ export interface WrapPackage {
 export interface WrapFilesOptions {
   /** The folder of the package in the messages. The default is the folder. */
   readonly label?: string;
-  /** The list file. The default is `wraps.unwrapped.json` in the folder of the package. */
+  /** The list file. The messages name it with this path. The default is `wraps.unwrapped.json` in the folder of the package. */
   readonly list?: string;
   /** The command that writes the files again, in the messages and in the header of the manifest. */
   readonly command?: string;
@@ -52,15 +53,9 @@ export interface WrapWrite {
   readonly coverage: Coverage;
 }
 
-/** The folder with no end slash. A loop, not a regular expression: a trimmed `+$` pattern is slow on a long run of slashes. */
-function joinPath(folder: string, file: string): string {
-  let end = folder.length;
-  while (end > 0 && (folder[end - 1] === "/" || folder[end - 1] === "\\")) end -= 1;
-  return `${folder.slice(0, end)}/${file}`;
-}
-
-function baseName(file: string): string {
-  return file.slice(Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")) + 1);
+/** The path of a file in a folder. The home reads `/` as the only separator, because a `\` is a part of a name on Linux. */
+function fileIn(folder: string, file: string): string {
+  return withEndSlash(folder) + file;
 }
 
 function readJson(file: string): Record<string, unknown> {
@@ -71,11 +66,11 @@ function readJson(file: string): Record<string, unknown> {
 
 /** This function reads the files `wrap.json` and `package.json` of the package in a folder. */
 export function readWrapPackage(dir: string): WrapPackage {
-  const wrap = readJson(joinPath(dir, "wrap.json")) as unknown as WrapFile;
+  const wrap = readJson(fileIn(dir, "wrap.json")) as unknown as WrapFile;
   if (typeof wrap.home !== "string" || !Array.isArray(wrap.namespace) || typeof wrap.manifest !== "string") {
-    throw new Error(`${joinPath(dir, "wrap.json")} needs the fields home, namespace and manifest`);
+    throw new Error(`${fileIn(dir, "wrap.json")} needs the fields home, namespace and manifest`);
   }
-  return { dir, wrap, packageJson: readJson(joinPath(dir, "package.json")) };
+  return { dir, wrap, packageJson: readJson(fileIn(dir, "package.json")) };
 }
 
 /** True when the package wraps its own source: its home is its own name. */
@@ -85,7 +80,7 @@ export function wrapsItself(pkg: WrapPackage): boolean {
 
 /** The folder of the home of a wrap: the package itself, or the home in its `node_modules`. */
 export function homeDirOf(pkg: WrapPackage): string {
-  return wrapsItself(pkg) ? pkg.dir : joinPath(pkg.dir, ["node_modules", ...pkg.wrap.home.split("/")].join("/"));
+  return wrapsItself(pkg) ? pkg.dir : fileIn(pkg.dir, ["node_modules", ...pkg.wrap.home.split("/")].join("/"));
 }
 
 /** The wraps of a package, one for each entry of its `wrap.json`. They come from `wrapEntriesOf()`. */
@@ -103,13 +98,13 @@ function entryPackagesOf(pkg: WrapPackage): WrapPackage[] {
 export function wrapManifest(pkg: WrapPackage): ExportsManifest {
   const self = wrapsItself(pkg);
   const homeDir = homeDirOf(pkg);
-  const homeJson = self ? pkg.packageJson : readJson(joinPath(homeDir, "package.json"));
+  const homeJson = self ? pkg.packageJson : readJson(fileIn(homeDir, "package.json"));
   const entry = pkg.wrap.entry ?? ".";
   const types = typesFileOf(homeJson, entry);
   if (types === undefined) throw new Error(`${pkg.dir}: ${pkg.wrap.home} has no file of types for the entry ${entry}`);
   const version = homeJson["version"];
   return generateExportsManifest({
-    declarations: joinPath(homeDir, types.replace(/^\.\//, "")),
+    declarations: fileIn(homeDir, types.replace(/^\.\//, "")),
     package: pkg.wrap.home,
     ...(!self && typeof version === "string" ? { version } : {}),
     entry,
@@ -118,9 +113,10 @@ export function wrapManifest(pkg: WrapPackage): ExportsManifest {
   });
 }
 
-function listOf(pkg: WrapPackage, options: WrapFilesOptions): { file: string; list: UnwrappedList } {
-  const file = options.list ?? joinPath(pkg.dir, UNWRAPPED_FILE);
-  return { file, list: parseUnwrapped(ts.sys.readFile(file)) };
+/** The list of a wrap: its path, its name in the messages and its content. A list of `options.list` has its path as its name. */
+function listOf(pkg: WrapPackage, options: WrapFilesOptions): { file: string; name: string; list: UnwrappedList } {
+  const file = options.list ?? fileIn(pkg.dir, UNWRAPPED_FILE);
+  return { file, name: options.list ?? UNWRAPPED_FILE, list: parseUnwrapped(ts.sys.readFile(file)) };
 }
 
 function homeOf(pkg: WrapPackage, manifest: ExportsManifest, label: string): HomeExempt {
@@ -144,14 +140,14 @@ export function checkWrap(dir: string, options: WrapFilesOptions = {}): string[]
   const homes: HomeExempt[] = [];
   for (const each of entryPackagesOf(pkg)) {
     const manifest = wrapManifest(each);
-    const current = ts.sys.readFile(joinPath(dir, each.wrap.manifest))?.replace(/\r\n/g, "\n");
+    const current = ts.sys.readFile(fileIn(dir, each.wrap.manifest))?.replace(/\r\n/g, "\n");
     if (current !== manifestSource(manifest, command)) {
       problems.push(`${label}: ${each.wrap.manifest} is not the manifest of ${coverageKey(each.wrap)} now. Start ${command}`);
     }
     homes.push(homeOf(each, manifest, label));
   }
-  const { file, list } = listOf(pkg, options);
-  problems.push(...unwrappedProblems(list, homes, true, { file: baseName(file), command }));
+  const { name, list } = listOf(pkg, options);
+  problems.push(...unwrappedProblems(list, homes, true, { file: name, command }));
   return problems;
 }
 
@@ -167,17 +163,17 @@ export function writeWrap(dir: string, options: WrapFilesOptions = {}): WrapWrit
   const coverage = { procedures: 0, functions: 0 };
   for (const each of entryPackagesOf(pkg)) {
     const manifest = wrapManifest(each);
-    ts.sys.writeFile(joinPath(dir, each.wrap.manifest), manifestSource(manifest, command));
+    ts.sys.writeFile(fileIn(dir, each.wrap.manifest), manifestSource(manifest, command));
     homes.push(homeOf(each, manifest, label));
     const now = coverageOf(manifest);
     coverage.procedures += now.procedures;
     coverage.functions += now.functions;
   }
-  const { file, list } = listOf(pkg, options);
+  const { file, name, list } = listOf(pkg, options);
   const pruned = prunedUnwrapped(list, homes, true);
   if (pruned.removed.length > 0) ts.sys.writeFile(file, `${JSON.stringify(pruned.list, null, 2)}\n`);
   return {
-    problems: unwrappedProblems(pruned.list, homes, true, { file: baseName(file), command }),
+    problems: unwrappedProblems(pruned.list, homes, true, { file: name, command }),
     removed: pruned.removed,
     coverage,
   };

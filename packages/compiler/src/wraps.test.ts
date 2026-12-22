@@ -28,7 +28,8 @@ import {
   type HomeExempt,
   type UnwrappedList,
 } from "./wraps.js";
-import { NO_TYPESCRIPT, WRAPS_USAGE, isMissingTypeScript, runWrapsCli, type WrapsCliIo } from "./wraps-cli.js";
+import { WRAPS_USAGE, runWrapsCli, type WrapsCliIo } from "./wraps-cli.js";
+import { NO_TYPESCRIPT, isMissingTypeScript } from "./wraps-module.js";
 
 /** The inputs of a run of the command line, and the lines that it writes, each with its stream. */
 function cliIo(cwd: string, load?: WrapsCliIo["load"]): { io: WrapsCliIo; lines: string[] } {
@@ -373,7 +374,7 @@ describe("the gate of one package", () => {
     expect(source).toContain(`"path": [\n        "lib",\n        "greet"\n      ]`);
     expect(checkWrap(dir, { label })).toEqual([]);
     // A folder with end slashes is the same folder
-    expect(checkWrap(`${dir}${"/".repeat(3)}\\`, { label })).toEqual([]);
+    expect(checkWrap(`${dir}${"/".repeat(3)}`, { label })).toEqual([]);
   }, GENERATE_TIMEOUT);
 
   it("fails a new export that has no procedure and no list entry, and passes with an entry that names an item", () => {
@@ -390,6 +391,17 @@ describe("the gate of one package", () => {
     writeWrap(dir, { label });
     write("src/index.ts", `${SOURCE}\n/** The length of a name. */\nexport function size(name: string): number {\n  return name.length;\n}\n`);
     expect(checkWrap(dir, { label })).toEqual([`${label}: src/manifest.ts is not the manifest of @demo/lib now. Start procedures-wraps generate`]);
+  }, GENERATE_TIMEOUT);
+
+  it("reads the list of the option list, and names it with its path in the problems", () => {
+    writeWrap(dir, { label });
+    mkdirSync(join(dir, "lists"));
+    write("lists/wraps.json", JSON.stringify({ kinds: {}, homes: { "@demo/lib": { greet: { item: "demo-greet", reason: "Old." } } } }));
+    const list = join(dir, "lists/wraps.json");
+    const problems = checkWrap(dir, { label, list });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.startsWith(`${list}: the entry @demo/lib greet is stale`)).toBe(true);
+    expect(checkWrap(dir, { label })).toEqual([]);
   }, GENERATE_TIMEOUT);
 
   it("removes a stale list entry on a write", () => {

@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/datastore",
   "version": "0.73.0",
-  "description": "The catalog of a datastore as data, the contract of a store adapter with its capability list, a memory adapter, the adapters of SQLite and MongoDB, the contract tests, the move from schema documents, and the procedures datastore.*.",
+  "description": "The catalog of a datastore as data, the contract of a store adapter with its capability list, a memory adapter, the adapters of SQLite, MongoDB and a graph, the contract tests, the move from schema documents, and the procedures datastore.*.",
   "keywords": [
     "datastore",
     "catalog",
@@ -47,6 +47,11 @@
       "types": "./dist/file-cell/index.d.ts",
       "import": "./dist/file-cell/index.js",
       "default": "./dist/file-cell/index.js"
+    },
+    "./graph": {
+      "types": "./dist/graph/index.d.ts",
+      "import": "./dist/graph/index.js",
+      "default": "./dist/graph/index.js"
     },
     "./memory": {
       "types": "./dist/memory/index.d.ts",

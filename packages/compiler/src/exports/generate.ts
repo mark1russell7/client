@@ -16,7 +16,7 @@ import ts from "typescript-api";
 import type * as TS from "typescript-api";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
-import { BIGINT_PATTERN, TYPED_ARRAYS, nonFiniteNumberSchema } from "./codecs.js";
+import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, TYPED_ARRAYS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
 import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import {
@@ -65,6 +65,16 @@ export interface ExportsFunctionOverlay {
   readonly fsRoot?: FsRootRules;
   /** The reason why this function has no procedure. */
   readonly exempt?: string;
+  /**
+   * The index of the signature that the procedure has, for a function with two or more signatures.
+   * The first signature of the declarations has the index 0. Absent: such a function is exempt.
+   */
+  readonly signature?: number;
+  /**
+   * The parameters of the type `unknown` that take an error. Each one gets the codec `error`, so the
+   * function gets an `Error` and not a plain object.
+   */
+  readonly errors?: readonly string[];
 }
 
 /** The options of `generateExportsManifest()`. */
@@ -147,8 +157,22 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
   ["Date", "date"],
+  ["Error", "error"],
   // Bytes (a Uint8Array) are a typed array too: a list of integers from 0 to 255
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
+]);
+
+/**
+ * The global types of a lazy sequence. At the top of an output, the procedure gives the list of the
+ * items, up to a limit. The second type argument of a generator is the value at its end.
+ */
+const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly gives: boolean }> = new Map([
+  ["Iterable", { isAsync: false, gives: false }],
+  ["IterableIterator", { isAsync: false, gives: false }],
+  ["Generator", { isAsync: false, gives: true }],
+  ["AsyncIterable", { isAsync: true, gives: false }],
+  ["AsyncIterableIterator", { isAsync: true, gives: false }],
+  ["AsyncGenerator", { isAsync: true, gives: true }],
 ]);
 
 /**
@@ -220,7 +244,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       continue;
     }
     const type = checker.getTypeOfSymbolAtLocation(symbol, source);
-    const signatures = type.getCallSignatures();
+    const signatures = signaturesOf(name, type);
     if (signatures.length === 0) {
       values++;
       continue;
@@ -264,7 +288,24 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     others: { classes, values, types },
   };
 
+  /**
+   * The call signatures of an export. When the overlay names one signature of a function, that
+   * signature is the only one. It throws when the function does not have the signature.
+   */
+  function signaturesOf(name: string, type: TS.Type): readonly TS.Signature[] {
+    const all = type.getCallSignatures();
+    const index = overlay.functions?.[name]?.signature;
+    if (index === undefined) return all;
+    const chosen = all[index];
+    if (chosen === undefined || all.length < 2) {
+      throw new Error(`The overlay of ${name} names the signature ${index}, but the function has ${all.length} signature${all.length === 1 ? "" : "s"}`);
+    }
+    return [chosen];
+  }
+
   function procedureOf(name: string, symbol: TS.Symbol, signature: TS.Signature): ExportProcedure | ExportExemption {
+    const errors = new Set(overlay.functions?.[name]?.errors ?? []);
+    const omitted: string[] = [];
     const generics = (signature.getTypeParameters() ?? []).map((parameter) => parameter.symbol.name);
     const params: string[] = [];
     const secondCall: string[] = [];
@@ -294,13 +335,19 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         isAsync = true;
       }
     }
+    if (errors.size > 0) throw new Error(`The overlay of ${name} names the errors ${[...errors].join(", ")}, but the function has no parameters with these names`);
     let output: ExportsJsonSchema;
     // A record handle is a handle in the scope of the caller
     const record = recordHandleSchemaOf(returnType, true);
     if (record !== undefined) output = record;
     else {
       try {
-        output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
+        // A lazy sequence at the top is the list of its items. The loader reads them, up to the limit
+        const iterated = iteratedType(returnType);
+        if (iterated !== undefined) {
+          output = { type: "array", items: schemaOf(iterated.items, true), maxItems: MAX_ITERATED_ITEMS, [CODEC_KEYWORD]: "iterated" };
+          isAsync ||= iterated.isAsync;
+        } else output = returnType.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined) ? { type: "null" } : schemaOf(returnType, true);
       } catch (error) {
         if (!(error instanceof NotJson)) throw error;
         // An instance of a class is a handle in the scope of the caller
@@ -316,7 +363,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     const iterableAt = iterablePath(output);
     if (iterableAt !== undefined) return { name, reason: "output-not-json", detail: secondDetail(given, iterableAt ? `${iterableAt}: Iterable` : "Iterable") };
 
-    const own = firstParagraph(text(symbol.getDocumentationComment(checker)));
+    // The doc comment of a function with two or more signatures joins the comments of all of them
+    const chosen = overlay.functions?.[name]?.signature !== undefined ? text(signature.getDocumentationComment(checker)) : "";
+    const own = firstParagraph(chosen !== "" ? chosen : text(symbol.getDocumentationComment(checker)));
     const second =
       given === undefined
         ? ""
@@ -335,6 +384,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       output,
       ...(isAsync ? { async: true as const } : {}),
       ...(generics.length ? { generics } : {}),
+      ...(omitted.length ? { omitted } : {}),
     };
 
     /**
@@ -365,9 +415,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         return { name, reason: "output-not-json", detail: `the parameter ${parameterName}, which has the name of a parameter of the function` };
       }
       const parameterType = checker.getTypeOfSymbolAtLocation(parameter, parameterDeclaration);
+      const optional = checker.isOptionalParameter(parameterDeclaration) || parameterDeclaration.dotDotDotToken !== undefined;
       let schema: ExportsJsonSchema;
       let narrowed = false;
       try {
+        // The overlay names a parameter that takes an error: its type tells only `unknown`
+        if (errors.delete(parameterName)) {
+          if (!(parameterType.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any))) {
+            throw new Error(`The overlay of ${name} names the error ${parameterName}, but its type is ${checker.typeToString(parameterType)}, not unknown`);
+          }
+          properties[parameterName] = { ...errorSchema(), ...(parameterText(parameter) ? { description: parameterText(parameter) } : {}) };
+          into.push(parameterName);
+          if (!optional) required.push(parameterName);
+          return undefined;
+        }
         // A record handle, also a member of a union, takes its record from the scope of the caller.
         // In an input, the JSON form of the record has a sub-program for each function
         const record = recordInputSchema(parameterType);
@@ -388,11 +449,23 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // Else a union takes its members that are JSON, for example the number of `number | Date`
         const made = (constructed !== undefined && !("problem" in constructed)) || (constructed === undefined && handleOrAccepted !== undefined);
         const members = made ? undefined : jsonMembersSchema(parameterType);
+        // Else an options object takes its other properties: the call never gives the optional property that is not JSON
+        const partial = made || members !== undefined ? undefined : withoutOptional(parameterType);
         if (constructed !== undefined && !("problem" in constructed)) schema = constructed;
         else if (constructed === undefined && handleOrAccepted !== undefined) schema = handleOrAccepted;
         else if (members !== undefined) {
           schema = members;
           narrowed = true;
+        } else if (partial !== undefined) {
+          const names = partial.omitted.map((property) => `${parameterName}.${property}`);
+          omitted.push(...names);
+          schema = { ...partial.schema, description: `The procedure does not take ${names.join(", ")}: ${names.length === 1 ? "it is" : "they are"} not JSON.` };
+          narrowed = true;
+        } else if (optional && !second && parameterDeclaration.dotDotDotToken === undefined && constructed === undefined) {
+          // Else the call leaves an optional parameter out. Its place in `params` stays, for the parameters after it
+          omitted.push(parameterName);
+          into.push(parameterName);
+          return undefined;
         } else {
           const problem = constructed !== undefined ? `. ${constructed.problem}` : "";
           return {
@@ -408,7 +481,6 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       properties[parameterName] = description ? { ...schema, description } : schema;
       if (parameterDeclaration.dotDotDotToken) rest = parameterName;
       else into.push(parameterName);
-      const optional = checker.isOptionalParameter(parameterDeclaration) || parameterDeclaration.dotDotDotToken !== undefined;
       if (!optional) required.push(parameterName);
       return undefined;
     }
@@ -430,6 +502,21 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     return given === undefined ? detail : `the result of the function that it gives: ${detail}`;
   }
 
+  /**
+   * The type of the items of a lazy sequence, or undefined for another type. A generator with a value
+   * at its end fails closed, because a list of the items loses that value.
+   */
+  function iteratedType(type: TS.Type): { readonly items: TS.Type; readonly isAsync: boolean } | undefined {
+    const symbol = type.getSymbol();
+    const kind = symbol === undefined || !isGlobal(symbol) ? undefined : ITERATED_TYPES.get(symbol.name);
+    if (kind === undefined || !((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)) return undefined;
+    const [items, end] = checker.getTypeArguments(type as TS.TypeReference);
+    if (items === undefined) return undefined;
+    const nothing = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void | ts.TypeFlags.Undefined;
+    if (kind.gives && end !== undefined && !(end.flags & nothing)) throw new NotJson(`${symbol!.name} with the value ${checker.typeToString(end)} at its end`, false);
+    return { items, isAsync: kind.isAsync };
+  }
+
   function promisedType(type: TS.Type): TS.Type | undefined {
     const symbol = type.getSymbol();
     if (symbol?.name !== "Promise" && symbol?.name !== "PromiseLike") return undefined;
@@ -446,7 +533,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     for (const exported of all) {
       const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
       if (!symbol.declarations?.length || !(symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
-      const signatures = checker.getTypeOfSymbolAtLocation(symbol, source!).getCallSignatures();
+      const signatures = signaturesOf(exported.name, checker.getTypeOfSymbolAtLocation(symbol, source!));
       if (signatures.length !== 1 || signatures[0]!.getTypeParameters()?.length) continue;
       if (!isPure(overlay.functions?.[exported.name]?.effects ?? overlay.effects)) continue;
       const made = signatures[0]!.getReturnType();
@@ -587,7 +674,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
       if (!symbol.declarations?.length || !(symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
       if (overlay.functions?.[exported.name]?.exempt !== undefined) continue;
-      const signatures = checker.getTypeOfSymbolAtLocation(symbol, source!).getCallSignatures();
+      const signatures = signaturesOf(exported.name, checker.getTypeOfSymbolAtLocation(symbol, source!));
       if (signatures.length !== 1) continue;
       const signature = signatures[0]!;
       const returned = signature.getReturnType();
@@ -621,7 +708,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
       if (!symbol.declarations?.length || !(symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
       if (overlay.functions?.[exported.name]?.exempt !== undefined) continue;
-      const signatures = checker.getTypeOfSymbolAtLocation(symbol, source!).getCallSignatures();
+      const signatures = signaturesOf(exported.name, checker.getTypeOfSymbolAtLocation(symbol, source!));
       if (signatures.length !== 1) continue;
       const signature = signatures[0]!;
       const returned = signature.getReturnType();
@@ -959,7 +1046,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * Only a parameter gets this schema: a definition serves the outputs too, and there a member that is not
    * JSON can be the value. The function gives undefined for another type, and when only `undefined` stays.
    */
-  function jsonMembersSchema(type: TS.Type): ExportsJsonSchema | undefined {
+  function jsonMembersSchema(of: TS.Type): ExportsJsonSchema | undefined {
+    // A type parameter takes the members of its constraint, for example the names of `K extends keyof any`
+    const type = of.isTypeParameter() ? (checker.getBaseConstraintOfType(of) ?? of) : of;
     if (!type.isUnion()) return undefined;
     const kept: TS.Type[] = [];
     const dropped: string[] = [];
@@ -982,6 +1071,31 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (dropped.length === 0 || kept.every((member) => member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) return undefined;
     const names = [...new Set(dropped)].sort();
     return { ...membersSchema(kept, false), description: `The procedure does not take the members of the type that are not JSON: ${names.join(", ")}.` };
+  }
+
+  /**
+   * The schema of an options object without its optional properties that are not JSON. Examples are a
+   * function that a sub-program cannot give, and a clock. The result has the names of these properties.
+   * It is undefined when a necessary property is not JSON, and for a type that is not one plain object.
+   * The schema stays inline, because the definition of the type serves other functions too. It
+   * refuses other properties, so a caller that gives such a property gets an error.
+   */
+  function withoutOptional(type: TS.Type): { readonly schema: ExportsJsonSchema; readonly omitted: readonly string[] } | undefined {
+    const members = (type.isUnion() ? type.types : [type]).filter((member) => !(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)));
+    const [made] = members;
+    if (made === undefined || members.length !== 1 || !(made.flags & ts.TypeFlags.Object)) return undefined;
+    if (made.getCallSignatures().length > 0 || made.getConstructSignatures().length > 0) return undefined;
+    if (checker.isArrayType(made) || checker.isTupleType(made) || checker.getIndexInfosOfType(made).length > 0) return undefined;
+    const symbol = made.getSymbol();
+    if (symbol !== undefined && (isGlobal(symbol) || symbol.flags & ts.SymbolFlags.Class)) return undefined;
+    const left: string[] = [];
+    try {
+      const schema = plainObjectSchema(made, left);
+      return left.length === 0 ? undefined : { schema: { ...schema, additionalProperties: false }, omitted: left };
+    } catch (error) {
+      if (error instanceof NotJson) return undefined;
+      throw error;
+    }
   }
 
   function membersSchema(all: readonly TS.Type[], output: boolean): ExportsJsonSchema {
@@ -1016,6 +1130,12 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     const codec = symbol && isGlobal(symbol) ? codecSchema(symbol.name, type, output) : undefined;
     if (codec !== undefined) return codec;
     if (symbol && NOT_JSON_GLOBALS.has(symbol.name) && isGlobal(symbol)) throw new NotJson(symbol.name, false);
+    // A mapped type over a type parameter of an array, for example { [K in keyof T]: Iterable<T[K]> },
+    // is the list of its constraint
+    if ((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Mapped) {
+      const apparent = checker.getApparentType(type);
+      if (apparent !== type && (checker.isArrayType(apparent) || checker.isTupleType(apparent))) return schemaOf(apparent, output);
+    }
     if (checker.isTupleType(type)) {
       const reference = type as TS.TupleTypeReference;
       const elements = checker.getTypeArguments(reference).map((element) => schemaOf(element, output));
@@ -1055,6 +1175,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (codec === "iterable" && output) throw new NotJson(name, false);
     // A Date is its text: ISO 8601 with a time and an offset. The type has no type arguments.
     if (codec === "date") return { type: "string", format: "date-time", [CODEC_KEYWORD]: codec };
+    // An Error is a record of its name, its message, its codes and its cause, with no stack
+    if (codec === "error") return errorSchema();
     const typedArray = TYPED_ARRAYS.get(name);
     if (codec === "typed-array" && typedArray !== undefined) {
       // A copy of the items, so that no two nodes of a manifest are one object
@@ -1110,11 +1232,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     return { $ref: `#/$defs/${key}` };
   }
 
-  function plainObjectSchema(type: TS.Type): ExportsJsonSchema {
+  /**
+   * The schema of an object from its properties. With `omitted`, an optional property that is not JSON
+   * is not in the schema, and the list gets its name. Without it, such a property fails closed.
+   */
+  function plainObjectSchema(type: TS.Type, omitted?: string[]): ExportsJsonSchema {
     const properties: Record<string, ExportsJsonSchema> = {};
     const required: string[] = [];
     for (const property of checker.getPropertiesOfType(type)) {
       const declaration = property.valueDeclaration ?? property.declarations?.[0];
+      const canOmit = omitted !== undefined && (property.flags & ts.SymbolFlags.Optional) !== 0;
+      if (canOmit && declaration && (ts.isMethodSignature(declaration) || ts.isMethodDeclaration(declaration))) {
+        omitted.push(property.name);
+        continue;
+      }
       if (declaration && (ts.isMethodSignature(declaration) || ts.isMethodDeclaration(declaration))) {
         throw new NotJson(`an object with the method ${property.name}`, false);
       }
@@ -1125,6 +1256,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // A property has the same schema in an input and in an output, so a definition serves both
         schema = schemaOf(propertyType, false);
       } catch (error) {
+        if (canOmit && error instanceof NotJson) {
+          omitted.push(property.name);
+          continue;
+        }
         throw error instanceof NotJson ? error.inside(property.name) : error;
       }
       const description = firstParagraph(text(property.getDocumentationComment(checker)));

@@ -31,6 +31,7 @@ import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFile
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readCommandLine } from "./lib/command-line.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -265,22 +266,18 @@ function profileOnce(tree: string, input: string, cache?: string): Repeat {
   }
 }
 
-const optionOf = (argv: readonly string[], name: string): string | undefined => {
-  const at = argv.indexOf(name);
-  return at === -1 ? undefined : argv[at + 1];
-};
-
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const argv = process.argv.slice(2);
-  const [baseArg, headArg, out] = [optionOf(argv, "--base"), optionOf(argv, "--head"), optionOf(argv, "--out")];
+  const usage = "node scripts/setup-profile.ts --base <folder> --head <folder> [--base-ref <sha>] [--head-ref <sha>] [--inputs <ids>] [--repeats <n>] [--head-cache <folder>] --out <file.json>";
+  const line = readCommandLine(process.argv.slice(2), { values: ["base", "head", "base-ref", "head-ref", "inputs", "repeats", "head-cache", "out"] }, usage);
+  const [baseArg, headArg, out] = [line.value("base"), line.value("head"), line.value("out")];
   if (baseArg === undefined || headArg === undefined || out === undefined) {
-    console.error("Usage: node scripts/setup-profile.ts --base <folder> --head <folder> [--inputs <ids>] [--repeats <n>] [--head-cache <folder>] --out <file.json>");
+    console.error(`Usage: ${usage}`);
     process.exit(2);
   }
   const trees = { base: resolve(baseArg), head: resolve(headArg) };
-  const inputs = (optionOf(argv, "--inputs") ?? SETUP_INPUTS.join(",")).split(",").filter((s) => s !== "");
-  const repeats = Number(optionOf(argv, "--repeats") ?? "10");
-  const headCacheArg = optionOf(argv, "--head-cache");
+  const inputs = (line.value("inputs") ?? SETUP_INPUTS.join(",")).split(",").filter((s) => s !== "");
+  const repeats = Number(line.value("repeats") ?? "10");
+  const headCacheArg = line.value("head-cache");
   const cache = { base: undefined, head: headCacheArg === undefined ? undefined : resolve(headCacheArg) };
   const result: Record<string, InputRecord> = {};
   for (const input of inputs) {
@@ -299,8 +296,8 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
   const record = {
     format: "setup-profile/2",
     node: process.version,
-    base: { ref: optionOf(argv, "--base-ref") ?? trees.base },
-    head: { ref: optionOf(argv, "--head-ref") ?? trees.head, ...(cache.head === undefined ? {} : { compileCache: "warm" }) },
+    base: { ref: line.value("base-ref") ?? trees.base },
+    head: { ref: line.value("head-ref") ?? trees.head, ...(cache.head === undefined ? {} : { compileCache: "warm" }) },
     repeats,
     inputs: result,
   };

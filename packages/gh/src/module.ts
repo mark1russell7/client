@@ -15,7 +15,11 @@ import shellModule from "@procedures/shell/module";
 import { ghPrList } from "./procedures/gh/pr/list.js";
 import { ghPrView } from "./procedures/gh/pr/view.js";
 import { ghPrChecks } from "./procedures/gh/pr/checks.js";
+import { ghPrCommits } from "./procedures/gh/pr/commits.js";
+import { PULL_COMMITS_MAX } from "./states.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
+import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
+import { ghCommitPulls } from "./procedures/gh/commit/pulls.js";
 import { ghRunList } from "./procedures/gh/run/list.js";
 import { ghRunView } from "./procedures/gh/run/view.js";
 import { ghRunRerun } from "./procedures/gh/run/rerun.js";
@@ -27,6 +31,7 @@ import { ghIssueCreate } from "./procedures/gh/issue/create.js";
 import { ghIssueComment } from "./procedures/gh/issue/comment.js";
 import { ghWorkflowRun } from "./procedures/gh/workflow/run.js";
 import { ghRunDownload } from "./procedures/gh/run/download.js";
+import { ghRunLog } from "./procedures/gh/run/log.js";
 import { ghApi } from "./procedures/gh/api.js";
 
 /** A read of GitHub: it changes nothing. */
@@ -58,6 +63,13 @@ const common = {
   cwd: z.string().optional().describe("The folder where gh runs"),
   timeoutMs: z.number().int().min(1).optional().describe("The time limit of the command, in milliseconds"),
 };
+/** The input of a read that GitHub answers late: the most reads and the wait between them. */
+const late = {
+  ...common,
+  reads: z.number().int().min(1).max(60).optional().describe("The most reads (default 5)"),
+  waitMs: z.number().int().min(0).max(600_000).optional().describe("The wait between two reads, in milliseconds (default 10000)"),
+};
+const reads = z.number().describe("The reads that the procedure made");
 const limit = z.number().int().min(1).max(1000).optional().describe("The most items (default 30)");
 const list = z.object({ items: z.array(z.record(z.string(), z.unknown())).describe("The JSON objects that gh gives") });
 const item = z.object({ item: z.record(z.string(), z.unknown()).describe("The JSON object that gh gives") });
@@ -102,6 +114,34 @@ const procedures: AnyProcedure[] = [
   gh(["gh", "pr", "view"], "One pull request", z.object({ ...common, pr: z.string().min(1).describe("The number, the branch or the URL of the pull request") }), item, READS, ghPrView, ["pr"]),
   gh(["gh", "pr", "checks"], "The checks of a pull request", z.object({ ...common, pr: z.string().min(1).describe("The number, the branch or the URL of the pull request") }), list, READS, ghPrChecks, ["pr"]),
   gh(
+    ["gh", "pr", "commits"],
+    "The newest commits of a pull request: the id, the count of parents, the committer time and the author of each one",
+    z.object({
+      ...common,
+      repo: common.repo.unwrap().describe("The repository as owner/name"),
+      pr: z.number().int().min(1).describe("The number of the pull request"),
+      last: z.number().int().min(1).max(PULL_COMMITS_MAX).optional().describe(`The most commits, the newest ones (default ${PULL_COMMITS_MAX})`),
+    }),
+    z.object({
+      total: z.number().describe("The count of all the commits of the pull request"),
+      commits: z
+        .array(
+          z.object({
+            oid: z.string().describe("The full commit id"),
+            parents: z.number().describe("The count of the parents: a merge commit has 2 or more"),
+            committedAt: z.string().describe("The committer time, in ISO 8601"),
+            author: z
+              .object({ name: z.string().nullable().describe("The name of the author"), login: z.string().nullable().describe("The GitHub login, or null when GitHub knows no account") })
+              .describe("The author of the commit"),
+          }),
+        )
+        .describe("The commits in the order of GitHub: the last one is the head"),
+    }),
+    READS,
+    ghPrCommits,
+    ["pr"],
+  ),
+  gh(
     ["gh", "pr", "create"],
     "Open a pull request",
     z.object({
@@ -115,6 +155,45 @@ const procedures: AnyProcedure[] = [
     created,
     MAKES,
     ghPrCreate,
+  ),
+  gh(
+    ["gh", "pr", "mergeable"],
+    "The mergeable state of a pull request. GitHub computes it in the background, so the procedure reads again until it has an answer",
+    z.object({ ...late, pr: z.number().int().min(1).describe("The number of the pull request") }),
+    z.object({
+      pr: z.number().describe("The number of the pull request"),
+      state: z.enum(["mergeable", "conflict", "closed", "unknown"]).describe("The state. unknown: GitHub gave no answer in the reads, and it is not a conflict"),
+      head: z.string().nullable().describe("The head commit at the read that gave the state"),
+      testMerge: z.string().nullable().describe("The test merge commit of GitHub"),
+      reads,
+    }),
+    READS,
+    ghPrMergeable,
+    ["pr"],
+  ),
+  gh(
+    ["gh", "commit", "pulls"],
+    "The pull requests of a commit. GitHub lists them some seconds after a push, so the procedure reads again until it has one",
+    z.object({ ...late, sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit") }),
+    z.object({
+      sha: z.string().describe("The SHA of the commit"),
+      state: z.enum(["found", "unknown"]).describe("unknown: GitHub listed no pull request in the reads"),
+      pulls: z
+        .array(
+          z.object({
+            number: z.number().describe("The number of the pull request"),
+            state: z.string().nullable().describe("open or closed. A merged pull request is closed"),
+            mergedAt: z.string().nullable().describe("The time of the merge"),
+            base: z.string().nullable().describe("The branch that the pull request merges into"),
+            url: z.string().nullable().describe("The page of the pull request"),
+          }),
+        )
+        .describe("The pull requests of the commit"),
+      reads,
+    }),
+    READS,
+    ghCommitPulls,
+    ["sha"],
   ),
   gh(
     ["gh", "run", "list"],
@@ -208,6 +287,27 @@ const procedures: AnyProcedure[] = [
     DOWNLOADS,
     ghRunDownload,
     ["run"],
+  ),
+  gh(
+    ["gh", "run", "log"],
+    "The steps and the output lines of one job of a workflow run, without the echo of each script",
+    z.object({
+      ...common,
+      job: z.number().int().min(1).describe("The id of the job (gh.run.view gives it in jobs)"),
+      contains: z.string().min(1).optional().describe("Only the lines that contain this text"),
+      limit: z.number().int().min(1).max(10_000).optional().describe("The most lines, from the end of the log (default 200)"),
+    }),
+    z.object({
+      job: z.number().describe("The id of the job"),
+      steps: z.array(z.object({ title: z.string().describe("The first line of the script, or the action"), seconds: z.number().nullable().describe("The time from the first line to the last line") })).describe("The steps, in the order of the log"),
+      lines: z
+        .array(z.object({ at: z.string().nullable().describe("The time stamp of GitHub"), text: z.string().describe("The line, with no time stamp and no color code"), step: z.number().describe("The place of its step in steps") }))
+        .describe("The output lines"),
+      total: z.number().describe("The count of the matching lines before the limit"),
+    }),
+    READS,
+    ghRunLog,
+    ["job"],
   ),
   gh(
     ["gh", "api"],

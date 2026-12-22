@@ -1,0 +1,52 @@
+{
+  "programs": [
+    {
+      "name": "pareto-ranks-of-a-median-time-and-a-cost",
+      "description": "The Pareto ranks of three strategies by their median time and their cost, both to make small. statistics gives the median time of the first strategy, 3. strategy-search gives the ranks: the first strategy dominates the third.",
+      "program": {
+        "$proc": [
+          "strategy",
+          "search",
+          "paretoRanks"
+        ],
+        "input": {
+          "points": [
+            [
+              {
+                "$proc": [
+                  "statistics",
+                  "median"
+                ],
+                "input": {
+                  "values": [
+                    9,
+                    2,
+                    3
+                  ]
+                }
+              },
+              5
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              4,
+              6
+            ]
+          ],
+          "goals": [
+            "min",
+            "min"
+          ]
+        }
+      },
+      "result": [
+        1,
+        1,
+        2
+      ]
+    }
+  ]
+}

@@ -47,6 +47,24 @@ describe("@procedures/service", () => {
     );
   });
 
+  it("takes units of a quota step by step, as the home does, with the record as data", async () => {
+    const rule: home.QuotaRule = { limit: 3, reserve: 0, window: { kind: "rolling", span: 60_000, buckets: 6 } };
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.tuple(fc.nat({ max: 90_000 }), fc.integer({ min: 0, max: 4 })), { maxLength: 6 }), async (takes) => {
+        let instant = 1_797_847_200_000;
+        let stored: unknown = null;
+        for (const [wait, units] of takes) {
+          instant += wait;
+          const event = { type: "take", units } as const;
+          const step = home.quotaStep(rule, stored, instant, event);
+          expect(await call("quotaStep", { rule, stored, instant, event })).toEqual(asJson(step));
+          stored = step.record;
+        }
+      }),
+      { seed: seedOf("service: quota steps"), numRuns: 50 },
+    );
+  });
+
   it("refuses an input that does not match the schema", async () => {
     const [name, input] = ["isExitCode", { code: "1" }] as const;
     await expect(call(name, input)).rejects.toThrow();
@@ -62,8 +80,8 @@ describe("@procedures/service", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 51 procedures, 18 exemptions", () => {
-    expect(serviceModule.procedures).toHaveLength(51);
+  it("keeps each procedure: 52 procedures, 17 exemptions", () => {
+    expect(serviceModule.procedures).toHaveLength(52);
     expect(serviceManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "consoleLogger",
       "embeddedProcess",
@@ -75,7 +93,6 @@ describe("@procedures/service", () => {
       "platformClock",
       "processPortOf",
       "queueDrain",
-      "quotaStep",
       "retrier",
       "retry",
       "service",

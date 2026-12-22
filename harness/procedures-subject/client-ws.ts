@@ -44,7 +44,9 @@ import { WebSocket as WsWebSocket } from "ws";
 import { bootId, commandLine, emit, now, subjectPackage, waitFor } from "./lines.ts";
 
 const USAGE =
-  "client-ws HOST PORT --mode idle|inflight --websocket global|ws --heartbeat on|off --reconnect on|off --request-timeout-ms N --connection-timeout-ms N";
+  "client-ws HOST PORT --mode idle|inflight --websocket global|ws --heartbeat on|off --reconnect on|off --request-timeout-ms N --connection-timeout-ms N " +
+  "[--heartbeat-interval-ms N --heartbeat-timeout-ms N --heartbeat-misses N] " +
+  "[--reconnect-initial-ms N --reconnect-multiplier N --reconnect-max-ms N --reconnect-attempts N --reconnect-jitter N] [--hold-ms N] [--go FILE] [--max-s N]";
 const line = commandLine(USAGE, 2);
 const [host, port] = line.args;
 const mode = line.required("--mode");

@@ -235,6 +235,31 @@ viewOfType: dist/file-cell/index.d.ts#viewOfType
 withCellFiles: dist/file-cell/index.d.ts#withCellFiles
 withoutCellFile: dist/file-cell/index.d.ts#withoutCellFile
 
+## ./graph (dist/graph/index.d.ts): names
+
+type EdgeShape: dist/graph/model.d.ts#EdgeShape
+GRAPH_CAPABILITIES: dist/graph/index.d.ts#GRAPH_CAPABILITIES
+GraphAdapter: dist/graph/index.d.ts#GraphAdapter
+GraphAdapterOptions: dist/graph/index.d.ts#GraphAdapterOptions
+type GraphEnd: dist/graph/model.d.ts#GraphEnd
+type GraphHop: dist/graph/model.d.ts#GraphHop
+type GraphPath: dist/graph/store.d.ts#GraphPath
+type GraphPathEdge: dist/graph/store.d.ts#GraphPathEdge
+GraphPathOptions: dist/graph/index.d.ts#GraphPathOptions
+type GraphPathQuery: dist/graph/model.d.ts#GraphPathQuery
+type GraphPathStep: dist/graph/model.d.ts#GraphPathStep
+type GraphRead: dist/graph/store.d.ts#GraphRead
+type GraphRecord: dist/graph/model.d.ts#GraphRecord
+type GraphShape: dist/graph/model.d.ts#GraphShape
+type GraphStep: dist/graph/store.d.ts#GraphStep
+type GraphStore: dist/graph/store.d.ts#GraphStore
+type GraphWalk: dist/graph/model.d.ts#GraphWalk
+MAX_PATH_STEPS: dist/graph/model.d.ts#MAX_PATH_STEPS
+type NodeShape: dist/graph/model.d.ts#NodeShape
+type SqliteGraphOptions: dist/graph/sqlite.d.ts#SqliteGraphOptions
+graphAdapter: dist/graph/index.d.ts#graphAdapter
+sqliteGraph: dist/graph/sqlite.d.ts#sqliteGraph
+
 ## ./memory (dist/memory/index.d.ts): names
 
 MEMORY_CAPABILITIES: dist/memory/index.d.ts#MEMORY_CAPABILITIES
@@ -1339,6 +1364,156 @@ export interface FileCellHost {
 export interface HostRow {
     readonly catalog: Catalog;
     readonly row: DatastoreRow;
+}
+
+### dist/graph/index.d.ts#GRAPH_CAPABILITIES
+export declare const GRAPH_CAPABILITIES: CapabilityList;
+
+### dist/graph/index.d.ts#GraphAdapter
+export interface GraphAdapter extends StoreAdapter {
+    path(query: GraphPathQuery, options?: GraphPathOptions): Promise<readonly GraphPath[]>;
+}
+
+### dist/graph/index.d.ts#GraphAdapterOptions
+export interface GraphAdapterOptions {
+    readonly catalog: Catalog;
+    readonly store: GraphStore;
+}
+
+### dist/graph/index.d.ts#GraphPathOptions
+export interface GraphPathOptions {
+    readonly maxPaths?: number;
+}
+
+### dist/graph/index.d.ts#graphAdapter
+export declare function graphAdapter({ catalog: first, store }: GraphAdapterOptions): Promise<GraphAdapter>;
+
+### dist/graph/model.d.ts#EdgeShape
+export interface EdgeShape {
+    readonly kind: "edge";
+    readonly type: string;
+    readonly from: GraphEnd;
+    readonly to: GraphEnd;
+}
+
+### dist/graph/model.d.ts#GraphEnd
+export interface GraphEnd {
+    readonly column: string;
+    readonly label: string;
+}
+
+### dist/graph/model.d.ts#GraphHop
+export interface GraphHop {
+    readonly state: number;
+    readonly next: number;
+    readonly type: string;
+    readonly forward: boolean;
+    readonly label: string;
+}
+
+### dist/graph/model.d.ts#GraphPathQuery
+export interface GraphPathQuery {
+    readonly from?: readonly string[];
+    readonly steps: readonly GraphPathStep[];
+}
+
+### dist/graph/model.d.ts#GraphPathStep
+export interface GraphPathStep {
+    readonly link: string;
+    readonly toward: "left" | "right";
+    readonly min?: number;
+    readonly max?: number;
+}
+
+### dist/graph/model.d.ts#GraphRecord
+export interface GraphRecord {
+    readonly id: string;
+    readonly properties: Readonly<Record<string, unknown>>;
+    readonly ends: Readonly<Record<string, string>>;
+}
+
+### dist/graph/model.d.ts#GraphShape
+export type GraphShape = NodeShape | EdgeShape;
+
+### dist/graph/model.d.ts#GraphWalk
+export interface GraphWalk {
+    readonly label: string;
+    readonly from?: readonly string[];
+    readonly hops: readonly GraphHop[];
+    readonly accept: readonly number[];
+}
+
+### dist/graph/model.d.ts#MAX_PATH_STEPS
+export declare const MAX_PATH_STEPS = 64;
+
+### dist/graph/model.d.ts#NodeShape
+export interface NodeShape {
+    readonly kind: "node";
+    readonly label: string;
+    readonly refs: readonly (GraphEnd & {
+        readonly type: string;
+    })[];
+}
+
+### dist/graph/sqlite.d.ts#SqliteGraphOptions
+export interface SqliteGraphOptions {
+    readonly path?: string;
+    readonly open?: OpenOptions;
+}
+
+### dist/graph/sqlite.d.ts#sqliteGraph
+export declare function sqliteGraph({ path, open }?: SqliteGraphOptions): GraphStore;
+
+### dist/graph/store.d.ts#GraphPath
+export interface GraphPath {
+    readonly nodes: readonly string[];
+    readonly edges: readonly GraphPathEdge[];
+}
+
+### dist/graph/store.d.ts#GraphPathEdge
+export interface GraphPathEdge {
+    readonly id: string;
+    readonly properties: Readonly<Record<string, unknown>>;
+}
+
+### dist/graph/store.d.ts#GraphRead
+export interface GraphRead {
+    readonly shape: GraphShape;
+    readonly ids?: readonly string[];
+}
+
+### dist/graph/store.d.ts#GraphStep
+export type GraphStep = {
+    readonly type: "set";
+    readonly shape: GraphShape;
+    readonly record: GraphRecord;
+} | {
+    readonly type: "delete";
+    readonly shape: GraphShape;
+    readonly id: string;
+} | {
+    readonly type: "clear";
+    readonly shape: GraphShape;
+}
+ | {
+    readonly type: "unlink";
+    readonly shape: GraphShape;
+}
+ | {
+    readonly type: "shape";
+    readonly stored: string;
+    readonly shape: GraphShape;
+};
+
+### dist/graph/store.d.ts#GraphStore
+export interface GraphStore {
+    readonly system: string;
+    shapes(): Promise<ReadonlyMap<string, GraphShape>>;
+    read(read: GraphRead): Promise<readonly GraphRecord[]>;
+    ids(shape: GraphShape): Promise<readonly string[]>;
+    commit(reads: readonly GraphRead[], plan: (rows: readonly (readonly GraphRecord[])[]) => readonly GraphStep[]): Promise<readonly boolean[]>;
+    walk(walk: GraphWalk, limit: number): Promise<readonly GraphPath[]>;
+    close(): Promise<void>;
 }
 
 ### dist/memory/index.d.ts#MEMORY_CAPABILITIES

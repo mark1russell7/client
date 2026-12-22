@@ -21,6 +21,7 @@ import { errorCodeOf, foldedErrorCode, retryableOf, stoppedCallError } from "../
 import { lastResortError } from "../../../server/last-resort.js";
 import type { Logger } from "../../../logger.js";
 import { realClock, type Cancel } from "../../../clock.js";
+import { endScope, type Scope } from "../../../call-scope.js";
 
 /**
  * A queue of response items that one reader takes in order: push, then end or fail. The reader
@@ -336,6 +337,8 @@ export interface IncomingCallsOptions {
   requestOf: (frame: WebSocketMessage, signal: AbortSignal) => ServerRequest;
   /** This function runs when the number of calls that run becomes smaller. A drain waits on it. */
   onSettled?: (() => void) | undefined;
+  /** This function gets the error of a resource of the scope of a call that did not close. */
+  onScopeError?: ((error: unknown) => void) | undefined;
 }
 
 /** A call that runs: its method, and the number of its stream items that went out. */
@@ -423,8 +426,11 @@ export class IncomingCalls {
     this.calls.set(controller, call);
     let credit: StreamCredit | undefined;
     let request: ServerRequest | undefined;
+    let scope: Scope | undefined;
     try {
       request = this.options.requestOf(frame, controller.signal);
+      // The scope of the frame: a host puts the scope of its tracked work on the request later
+      scope = request.scope;
       const response = await this.options.handler.handle(request);
       if (response.stream) {
         credit = typeof frame.credit === "number" && frame.credit > 0 ? new StreamCredit(frame.credit) : undefined;
@@ -458,6 +464,7 @@ export class IncomingCalls {
       }
       // A newer request with the same id keeps its credit (audit pass 2)
       if (credit !== undefined && this.credits.get(frame.id) === credit) this.credits.delete(frame.id);
+      if (scope !== undefined) endScope(scope, this.options.onScopeError ?? (() => undefined));
     }
   }
 

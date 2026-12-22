@@ -21,13 +21,16 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { readCommandLine } from "./lib/command-line.ts";
 
-const [earlierDir, currentDir] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-const factorIndex = process.argv.indexOf("--factor");
-const factor = factorIndex > 0 ? Number(process.argv[factorIndex + 1]) : 2;
-const reportOnly = process.argv.includes("--report-only");
-if (!earlierDir || !currentDir) {
-  console.error("Usage: node scripts/bench-compare.ts <earlier folder> <current folder> [--factor 2] [--report-only]");
+const USAGE = "node scripts/bench-compare.ts <earlier folder> <current folder> [--factor 2] [--report-only]";
+const line = readCommandLine(process.argv.slice(2), { values: ["factor"], switches: ["report-only"], positionals: 2 }, USAGE);
+const [earlierDir, currentDir] = line.positionals;
+const factor = Number(line.value("factor") ?? "2");
+const reportOnly = line.on("report-only");
+// A factor that is not a number passes each benchmark, because no ratio is above NaN
+if (!earlierDir || !currentDir || !(factor > 0)) {
+  console.error(`Usage: ${USAGE}`);
   process.exit(2);
 }
 

@@ -1,0 +1,54 @@
+{
+  "programs": [
+    {
+      "name": "schema-of-documents-with-a-field-of-two-kinds",
+      "description": "The field paths of three documents, with the kinds of each field and its count of documents. vex-domains evaluates its schema program, a Vex formula over the documents. The field id is a number in one document and a text in the other.",
+      "program": {
+        "$proc": [
+          "vex",
+          "domains",
+          "schemaOf"
+        ],
+        "input": {
+          "docs": [
+            {
+              "id": 1,
+              "name": "a"
+            },
+            {
+              "id": "2",
+              "size": {
+                "w": 3
+              }
+            },
+            7
+          ]
+        }
+      },
+      "result": [
+        {
+          "path": "id",
+          "kinds": [
+            "number",
+            "string"
+          ],
+          "count": 2
+        },
+        {
+          "path": "name",
+          "kinds": [
+            "string"
+          ],
+          "count": 1
+        },
+        {
+          "path": "size.w",
+          "kinds": [
+            "number"
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

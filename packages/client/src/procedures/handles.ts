@@ -4,8 +4,9 @@
  * A SQLite database, a service, a stream or a page of a browser is not JSON. A procedure that opens
  * such an object keeps it in the handle scope of its caller, and gives a handle: `{ "handle": "<id>" }`.
  * Other procedures take the handle and get the object. The face of a host gives one scope to each
- * owner: an MCP session, a connection, or a caller in the process. The end of the owner closes each
- * object of its scope, so a session that ends leaves no open database.
+ * owner: an MCP session, a connection, one HTTP call, one command of a CLI, or a caller in the
+ * process. The end of the owner closes each object of its scope, so a session or a call that ends
+ * leaves no open database.
  */
 
 import type { JsonSchema } from "./schema.js";
@@ -80,6 +81,12 @@ export interface HandleScopeOptions {
    * closes at the next operation of the scope. The default is no limit.
    */
   readonly idleMs?: number | undefined;
+  /**
+   * The lifetime of the scope: a session of many calls, or one call. It changes only the text of the
+   * error of a handle that is not open: a handle of another call cannot be open in a scope of one call.
+   * @default "session"
+   */
+  readonly lifetime?: "session" | "call" | undefined;
   /** The clock of the times, in milliseconds since the epoch. The default is `Date.now`. */
   readonly now?: (() => number) | undefined;
 }
@@ -169,12 +176,14 @@ export class HandleScope {
   private readonly maxHandles: number;
   private readonly idleMs: number | undefined;
   private readonly now: () => number;
+  private readonly lifetime: "session" | "call";
   private endedFlag = false;
 
   constructor(options: HandleScopeOptions = {}) {
     this.maxHandles = options.maxHandles ?? DEFAULT_MAX_HANDLES;
     this.idleMs = options.idleMs;
     this.now = options.now ?? Date.now;
+    this.lifetime = options.lifetime ?? "session";
   }
 
   /** The count of the open objects. */
@@ -224,7 +233,11 @@ export class HandleScope {
     const id = idOf(ref);
     const entry = this.entries.get(id);
     if (entry === undefined) {
-      throw new HandleError("VALIDATION_ERROR", `The handle ${id} is not open for this caller. handle.list gives the open handles.`);
+      const text =
+        this.lifetime === "call"
+          ? `The handle ${id} is not open in this call. The end of a call closes its objects here: open and use an object in one client.chain.`
+          : `The handle ${id} is not open for this caller. handle.list gives the open handles.`;
+      throw new HandleError("VALIDATION_ERROR", text);
     }
     const kinds = kind === undefined ? undefined : typeof kind === "string" ? [kind] : kind;
     if (kinds !== undefined && !kinds.includes(entry.kind)) {
@@ -317,7 +330,7 @@ export function handleScopeOf(ctx: { handles?: HandleScope | undefined } | undef
   if (scope === undefined) {
     throw new HandleError(
       "NOT_ACCEPTABLE",
-      "The face of this call keeps no handles. An MCP session, a connection or a scope in the process keeps them.",
+      "The face of this call keeps no handles. An MCP session, a connection, an HTTP call or a scope in the process keeps them.",
     );
   }
   return scope;

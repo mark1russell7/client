@@ -35,6 +35,7 @@ import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync,
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readCommandLine } from "./lib/command-line.ts";
 import { aaId, measureIsolated, pairedMarkdown, quantileOf, type PairedReport } from "./lib/paired-time.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -298,23 +299,18 @@ function phasesOnce(entry: string, args: readonly string[], marksFile: string): 
   return phasesOf({ spawn, closed, ...(JSON.parse(readFileSync(marksFile, "utf8")) as Omit<Marks, "spawn" | "closed">) });
 }
 
-/** This function gives the value after the option `name` in `argv`, or `undefined`. */
-export const optionOf = (argv: readonly string[], name: string): string | undefined => {
-  const at = argv.indexOf(name);
-  return at === -1 ? undefined : argv[at + 1];
-};
-
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const argv = process.argv.slice(2);
-  const [treeArg, out] = [optionOf(argv, "--tree"), optionOf(argv, "--out")];
+  const usage = "node scripts/compile-cache.ts --tree <folder> [--ref <sha>] [--inputs <ids>] [--repeats <n>] [--warmup <n>] [--mark <bin.js>] --out <file.json>";
+  const line = readCommandLine(process.argv.slice(2), { values: ["tree", "ref", "inputs", "repeats", "warmup", "mark", "out"] }, usage);
+  const [treeArg, out] = [line.value("tree"), line.value("out")];
   if (treeArg === undefined || out === undefined) {
-    console.error("Usage: node scripts/compile-cache.ts --tree <folder> [--ref <sha>] [--inputs <ids>] [--repeats <n>] [--warmup <n>] [--mark <bin.js>] --out <file.json>");
+    console.error(`Usage: ${usage}`);
     process.exit(2);
   }
   const tree = resolve(treeArg);
-  const inputs = (optionOf(argv, "--inputs") ?? SETUP_INPUTS.join(",")).split(",").filter((s) => s !== "");
-  const repeats = Number(optionOf(argv, "--repeats") ?? "10");
-  const warmup = Number(optionOf(argv, "--warmup") ?? "2");
+  const inputs = (line.value("inputs") ?? SETUP_INPUTS.join(",")).split(",").filter((s) => s !== "");
+  const repeats = Number(line.value("repeats") ?? "10");
+  const warmup = Number(line.value("warmup") ?? "2");
   const warmDir = mkdtempSync(join(tmpdir(), "compile-cache-warm-"));
   try {
     for (const input of inputs) {
@@ -335,7 +331,7 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
         { id: "warm", command: command("--compile-cache", warmDir) },
       ],
     });
-    const markArg = optionOf(argv, "--mark");
+    const markArg = line.value("mark");
     let wall: { rows: CacheRow[]; report: PairedReport; split: PhaseRow[] } | undefined;
     if (markArg !== undefined) {
       const mark = [process.execPath, resolve(markArg), ...MARK_CALL.args];
@@ -371,7 +367,7 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
     const rows = rowsOf(report);
     const record = {
       format: "compile-cache/1",
-      ref: optionOf(argv, "--ref") ?? tree,
+      ref: line.value("ref") ?? tree,
       node: process.version,
       repeats,
       warmup,

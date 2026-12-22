@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod";
+import type { CommandLineRead } from "./command/parse.js";
 
 // =============================================================================
 // shell.run Types
@@ -141,6 +142,21 @@ export type ShellStreamItem =
   | { type: "exit"; exitCode: number; duration: number; signal?: string | undefined };
 
 // =============================================================================
+// shell.parse Types - Read a command line into argument lists, with no shell
+// =============================================================================
+
+export const ShellParseInputSchema: z.ZodObject<{
+  command: z.ZodString;
+}> = z.object({
+  command: z.string().describe("The command line of a POSIX shell, for example a script of a package.json. It does not run."),
+});
+
+export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
+
+/** The result of shell.parse: the words of each command, or the reason why there are none. */
+export type ShellParseOutput = CommandLineRead;
+
+// =============================================================================
 // Output schemas (roadmap 2.1)
 // =============================================================================
 
@@ -164,6 +180,21 @@ export const ShellWhichOutputSchema: z.ZodType<ShellWhichOutput> = z.looseObject
   path: z.string().nullable().describe("The full path of the program, or null when it is not found"),
   found: z.boolean().describe("True when the program is found"),
 });
+
+export const ShellParseOutputSchema: z.ZodType<ShellParseOutput> = z.discriminatedUnion("read", [
+  z.looseObject({
+    read: z.literal(true).describe("True when the line has one exact reading"),
+    commands: z.array(z.array(z.string())).describe("The argument list of each command of the && list, in order. The first word is the program."),
+  }),
+  z.looseObject({
+    read: z.literal(false).describe("False when the line has a form that the reader refuses"),
+    reason: z
+      .enum(["expansion", "glob", "operator", "redirect", "assignment", "reserved-word", "comment", "line-end", "open-quote", "escape", "empty-command", "character"])
+      .describe("The form that stopped the reader"),
+    at: z.number().describe("The index of the first character of that form"),
+    message: z.string().describe("The reason as a sentence, with no part of the line"),
+  }),
+]);
 
 export const ShellStreamItemSchema: z.ZodType<ShellStreamItem> = z.union([
   z.looseObject({

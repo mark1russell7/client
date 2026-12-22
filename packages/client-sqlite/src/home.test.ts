@@ -5,12 +5,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, HandleScope, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineToRoot, rootDecisionOf } from "@procedures/fs/module";
-import { openDatabase } from "@mark1russell7/sqlite";
+import { listRecoveries, openCheckedEventLog, openDatabase, sqliteFault } from "@mark1russell7/sqlite";
 import { sqliteHomeProcedures, sqliteManifest, sqliteModule } from "./module.js";
 
 let base: string;
@@ -35,9 +35,10 @@ async function call<T>(registry: ProcedureRegistry, handles: HandleScope, key: s
 describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("give one procedure for each function of the manifest, and each is confined under a root", () => {
     expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual(sqliteManifest.procedures.map((procedure) => `sqlite.${procedure.name}`));
-    // The option folder of quarantine can name any folder, so a root refuses the procedure
+    // The option folder of listRecoveries and of quarantine can name any folder, and the SQL text of
+    // ensureProjection can attach any file. Thus a root refuses the three procedures
     const decisions = sqliteHomeProcedures.map((procedure) => [procedure.path[1], rootDecisionOf(procedure).kind]);
-    expect(decisions.filter(([, kind]) => kind !== "confined")).toEqual([["quarantine", "refused"]]);
+    expect(decisions.filter(([, kind]) => kind !== "confined")).toEqual([["ensureProjection", "refused"], ["listRecoveries", "refused"], ["quarantine", "refused"]]);
     const open = sqliteManifest.procedures.find((procedure) => procedure.name === "openDatabase")!;
     expect(open.output).toMatchObject({ "x-procedures-handle": "node:sqlite#DatabaseSync" });
     expect(open.effects).toMatchObject({ reads: ["fs"], writes: ["fs", "handles"] });
@@ -80,6 +81,70 @@ describe("the generated procedures of @mark1russell7/sqlite", () => {
     expect(await call(registry, scope, "sqlite.clearDatabase", { db })).toEqual(["t"]);
     // The end of the scope closes the database
     expect(await scope.end()).toEqual({ closed: 1, failed: [] });
+  });
+
+  it("tell the fault and the action of an error that comes as a record", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const db = openDatabase(file, { wal: false });
+    let thrown: unknown;
+    try {
+      db.exec("SELECT x FROM missing");
+    } catch (error) {
+      thrown = error;
+    } finally {
+      db.close();
+    }
+    const { name, message, code, errcode } = thrown as Error & { code: string; errcode: number };
+    const { error: _error, ...fault } = sqliteFault(thrown)!;
+    const record = { name, message, code, errcode };
+    // The output has the error of SQLite as the same record, with no stack
+    expect(await call(registry, scope, "sqlite.sqliteFault", { error: record })).toEqual({ ...fault, error: record });
+    // The error of SQLite can be the cause of the error of the caller
+    expect(await call(registry, scope, "sqlite.sqliteFault", { error: { name: "Error", message: "the write failed", cause: record } })).toEqual({ ...fault, error: record });
+    expect(await call(registry, scope, "sqlite.sqliteFault", { error: { name: "Error", message: "no database" } })).toBeNull();
+  });
+
+  it("list the recoveries of a broken log, with the error of a cause as a record", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const log = join(base, "log.db");
+    writeFileSync(log, "this file is not a database, and it is longer than the header of SQLite. ".repeat(20));
+    const opened = openCheckedEventLog(log, (value) => value as { id: string; type: string; at: string });
+    opened.log.close();
+    expect(opened.kind).toBe("recovered");
+    const [entry, ...more] = listRecoveries(log);
+    expect(more).toEqual([]);
+    const listed = await call<{ kind: string; id: string; cause: unknown }[]>(registry, scope, "sqlite.listRecoveries", { path: log });
+    expect(listed.map(({ kind, id }) => ({ kind, id }))).toEqual([{ kind: "recovered", id: entry!.id }]);
+    expect(JSON.stringify(listed)).not.toContain("\"stack\"");
+    if (entry?.kind !== "recovered") throw new Error("The home gives no recovery");
+    if (entry.cause.kind === "fault") expect(listed[0]!.cause).toMatchObject({ kind: "fault", fault: { error: { name: "Error", message: entry.cause.fault.error.message } } });
+    expect(await call(registry, scope, "sqlite.listRecoveries", { path: file })).toEqual([]);
+  });
+
+  it("make a projection from an SQL text, and make it again only for a new version", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const db = await call<{ handle: string }>(registry, scope, "sqlite.openDatabase", { path: join(base, "projection.db"), options: { wal: false } });
+    const project = (version: number, column: string) => call(registry, scope, "sqlite.ensureProjection", { db, schema: `CREATE TABLE p (${column} TEXT)`, options: { version } });
+    expect(await project(1, "a")).toMatchObject({ rebuilt: true });
+    expect(await project(1, "b")).toEqual({ rebuilt: false, from: 1 });
+    expect(await call(registry, scope, "sqlite.tableColumns", { db, table: "p" })).toEqual(["a"]);
+    expect(await project(2, "b")).toEqual({ rebuilt: true, from: 1 });
+    expect(await call(registry, scope, "sqlite.tableColumns", { db, table: "p" })).toEqual(["b"]);
+    // The option check is a function of the database. The procedure does not take it, so it cannot pass with no word
+    await expect(call(registry, scope, "sqlite.ensureProjection", { db, schema: "", options: { version: 2, check: true } })).rejects.toThrow(/check/);
+    await scope.end();
+  });
+
+  it("have each hand-written procedure that the list of the unwrapped functions names", () => {
+    const { homes } = JSON.parse(readFileSync(new URL("../wraps.unwrapped.json", import.meta.url), "utf8")) as { homes: Record<string, Record<string, { kind?: string; procedure?: string }>> };
+    const named = Object.values(homes).flatMap((entries) => Object.values(entries).flatMap(({ procedure }) => procedure ?? []));
+    expect(named.sort()).toEqual(["sqlite.migrate", "sqlite.transaction"]);
+    const generated = new Set(sqliteHomeProcedures.map((procedure) => procedure.path.join(".")));
+    const written = sqliteModule.procedures.map((procedure) => procedure.path.join(".")).filter((path) => !generated.has(path));
+    for (const path of named) expect(written).toContain(path);
   });
 
   it("refuse the handle of another caller", async () => {

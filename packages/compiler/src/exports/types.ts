@@ -68,7 +68,7 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  * - `map`: a `Map` or a `ReadonlyMap` is a list of entries, each one `[key, value]`.
  * - `set`: a `Set` or a `ReadonlySet` is a list of values.
  * - `iterable`: an `Iterable` input is a list. A handle of an iterable class of the package is the other
- *   member of its union. An output stays exempt, because an iterable can have no end.
+ *   member of its union. An `Iterable` inside an output stays exempt, because it can have no end.
  * - `typed-array`: a typed array of numbers, for example an `Int32Array`, is a list of numbers. The
  *   keyword `x-procedures-typed-array` names its type, so the loader makes the same type from an
  *   input. Bytes (a `Uint8Array`) are a list of integers from 0 to 255.
@@ -80,8 +80,12 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  *   `Date` of the instant. An output is always in UTC with milliseconds, as `toISOString()` gives it.
  *   A `Date` that is not valid, or that has a year outside 0000 to 9999, has no form: the check of an
  *   output fails.
+ * - `error`: an `Error` is a record with `name`, `message`, `code`, `errno`, `errcode` and `cause`. It has no
+ *   stack, because a stack shows the files of the host. The loader makes an `Error` with these fields from an input.
+ * - `iterated`: a generator or an `Iterable` at the top of an output is the list of its items. The loader
+ *   reads the items up to `maxItems` of the schema. A longer sequence is an error, not a short list.
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date" | "error" | "iterated";
 
 /**
  * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name
@@ -147,21 +151,26 @@ export interface ExportProcedure {
   readonly fsRoot?: FsRootRules;
   /** The type parameters that the schemas read as a JSON value, or as their constraint. */
   readonly generics?: readonly string[];
+  /**
+   * The optional options of the function that the procedure does not take, for example
+   * `options.onRollbackError`. Their values are not JSON, and a call does not give them.
+   */
+  readonly omitted?: readonly string[];
 }
 
 /** The reasons why a public function has no procedure. */
 export type ExportExemptionReason =
   /**
-   * A parameter is a function that a sub-program cannot give. Such a function has more than one
+   * A parameter that is not optional is a function that a sub-program cannot give. Such a function has more than one
    * signature or a type parameter or a rest parameter. Or its result is a promise or no value, or it
    * has a type that is not JSON.
    */
   | "function-parameter"
   /** An input is not JSON and has no codec, for example a `Date`, a `WeakMap` or a class instance. */
   | "input-not-json"
-  /** The output is not JSON, for example a class instance (a handle) or an `Iterable`. */
+  /** The output is not JSON, for example an object with methods or a record that holds an `Iterable`. */
   | "output-not-json"
-  /** The function has more than one signature. */
+  /** The function has more than one signature, and the overlay names none of them. */
   | "overload"
   /** The overlay of the package exempts it, with a reason in `detail`. */
   | "overlay"

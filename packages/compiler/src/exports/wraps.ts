@@ -81,6 +81,8 @@ export interface UnwrappedEntry {
   readonly item?: string;
   /** A kind of `kinds`. The function then takes the item of the kind. */
   readonly kind?: string;
+  /** The path of the procedure that covers the function, for example `geo.geohash`, when one does. */
+  readonly procedure?: string;
   /** Why the function has no procedure. */
   readonly reason: string;
 }

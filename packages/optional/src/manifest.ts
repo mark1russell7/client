@@ -165,6 +165,72 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "filter",
+      "path": [
+        "optional",
+        "filter"
+      ],
+      "description": "This function keeps a present value when `p` gives `true` for it. Otherwise, the result is absent. A type guard `p` narrows the type of the value.",
+      "params": [
+        "o",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "o": {
+            "$ref": "#/$defs/Optional_T"
+          },
+          "p": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (v: T) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: v.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "v"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "o",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Optional_T"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "flatMap",
       "path": [
         "optional",
@@ -937,6 +1003,61 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "tryCatch",
+      "path": [
+        "optional",
+        "tryCatch"
+      ],
+      "description": "This function starts `f`, and gives its value as `ok`. When `f` throws, the result is `err` of the thrown value, or of `onError` of the thrown value.",
+      "params": [
+        "f"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "f": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function () => T.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [],
+              "inputs": [],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "f"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_E"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "unwrap",
       "path": [
         "optional",
@@ -969,16 +1090,6 @@ export const manifest: ExportsManifest = {
     }
   ],
   "exempt": [
-    {
-      "name": "filter",
-      "reason": "overload",
-      "detail": "2 signatures"
-    },
-    {
-      "name": "tryCatch",
-      "reason": "overload",
-      "detail": "2 signatures"
-    },
     {
       "name": "tryCatchAsync",
       "reason": "overload",

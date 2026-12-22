@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/quantity": {
+      "unitSystem": {
+        "kind": "object-output",
+        "reason": "Its result holds lookupAtom, a function."
+      }
+    }
+  }
+}

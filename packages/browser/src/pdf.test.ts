@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import type { CommandOptions, CommandResult } from "@procedures/shell/command";
+import { findBrowsers } from "./browser.js";
 import { isPdfFile, pdfArgs, renderPdf } from "./pdf.js";
 import type { CommandRunner } from "./run.js";
 
@@ -128,6 +129,68 @@ describe("renderPdf", () => {
     await expect(renderPdf({ html: "x", executable: "/opt/browser", runner: slow.runner, timeout: 10 })).rejects.toThrow(/did not finish in 10 ms/);
     const cancelled = fakeBrowser(null, { exitCode: 1, success: false, aborted: true });
     await expect(renderPdf({ html: "x", executable: "/opt/browser", runner: cancelled.runner })).rejects.toThrow(/cancelled/);
+  });
+
+  describe("a browser that makes no file", () => {
+    const EDGE = "/usr/bin/microsoft-edge-stable";
+    const CHROMIUM = "/usr/bin/chromium";
+    /** The options of a Linux host with two browsers, and no named one. */
+    const twoBrowsers = { platform: "linux" as const, env: { PATH: "/usr/bin" }, exists: (path: string) => path === EDGE || path === CHROMIUM, realPath: (path: string) => path };
+    /** A runner that uses the good fake for one browser, and the empty fake (exit code 0, no file) for each other one. */
+    const onlyGood = (good: string | undefined, empty = fakeBrowser(null)) => {
+      const works = fakeBrowser();
+      const tried: string[] = [];
+      const runner: CommandRunner = (command, options) => {
+        tried.push(command);
+        return (command === good ? works : empty).runner(command, options);
+      };
+      return { runner, tried };
+    };
+    const order = findBrowsers(twoBrowsers);
+
+    it("starts the next found browser one time, and tells which browser made no file", async () => {
+      expect([...order].sort()).toEqual([CHROMIUM, EDGE].sort());
+      const { runner, tried } = onlyGood(order[1]);
+      const result = await renderPdf({ html: "x", output: join(scratch(), "a.pdf"), ...twoBrowsers, runner });
+      expect(tried).toEqual(order);
+      expect(result).toMatchObject({ browser: order[1], noFileFrom: order[0] });
+      expect(readFileSync(result.path, "utf8")).toBe(FAKE_PDF);
+    });
+
+    it("starts one browser when the first one makes the file", async () => {
+      const { runner, tried } = onlyGood(order[0]);
+      const result = await renderPdf({ html: "x", output: join(scratch(), "a.pdf"), ...twoBrowsers, runner });
+      expect(tried).toEqual([order[0]]);
+      expect(result).not.toHaveProperty("noFileFrom");
+    });
+
+    it("names the two browsers when the two make no file, and starts no third one", async () => {
+      const { runner, tried } = onlyGood(undefined);
+      const three = { ...twoBrowsers, exists: () => true };
+      const all = findBrowsers(three);
+      expect(all.length).toBeGreaterThan(2);
+      const failure = await renderPdf({ html: "x", ...three, runner }).catch((error: unknown) => error as Error);
+      expect((failure as Error).message).toBe(`Two browsers made no good PDF file.\n${all[0]}: The browser made no PDF file (exit code 0)\n${all[1]}: The browser made no PDF file (exit code 0)`);
+      expect(tried).toEqual(all.slice(0, 2));
+    });
+
+    it("starts no other browser for a named browser, a time-out, a cancel or a bad file", async () => {
+      for (const named of [{ executable: "/opt/browser" }, { env: { PATH: "/usr/bin", PDF_BROWSER: "/opt/browser" } }]) {
+        const { runner, tried } = onlyGood(undefined);
+        await expect(renderPdf({ html: "x", ...twoBrowsers, ...named, runner })).rejects.toThrow(/^The browser made no PDF file \(exit code 0\)$/);
+        expect(tried).toEqual(["/opt/browser"]);
+      }
+      const others = [
+        fakeBrowser(null, { exitCode: 1, success: false, timedOut: true }),
+        fakeBrowser(null, { exitCode: 1, success: false, aborted: true }),
+        fakeBrowser("<html>not a pdf</html>"),
+      ];
+      for (const other of others) {
+        const { runner, tried } = onlyGood(undefined, other);
+        await expect(renderPdf({ html: "x", ...twoBrowsers, runner })).rejects.toThrow(/did not finish|cancelled|is not a PDF file/);
+        expect(tried).toEqual([order[0]]);
+      }
+    });
   });
 
   it("needs html or file, and not the two", async () => {

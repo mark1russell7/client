@@ -13,6 +13,9 @@
     "functions": {
       "summaryTree": {
         "exempt": "The entry ./summary-tree wraps the summary tree: collections.summaryTree.of makes a tree, and the procedures of that namespace take it."
+      },
+      "toMap": {
+        "signature": 1
       }
     }
   }

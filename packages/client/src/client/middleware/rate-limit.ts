@@ -11,12 +11,12 @@
  * that refills `maxRequests` tokens in each `window`, as before.
  */
 
-import { valueIn, type Quantity } from "@mark1russell7/quantity";
+import type { Quantity } from "@mark1russell7/quantity";
 import { keyedLimiter, memoryStore, type Decision, type LimitRule } from "@mark1russell7/service/limiter";
 import type { ClientMiddleware, ClientRunner, ClientContext, TypedClientMiddleware } from "../types.js";
 import type { RateLimitContext } from "./contexts.js";
 import { abortedItem } from "./items.js";
-import { optionalMs, type Duration } from "../../duration.js";
+import { millisecondsIn, optionalMs, type Duration } from "../../duration.js";
 import { TIMER_DEFAULTS } from "../../timers.js";
 import type { Cancel, Clock } from "../../clock.js";
 import { context as otelContext } from "@opentelemetry/api";
@@ -317,7 +317,7 @@ export function createRateLimitMiddleware(
         // The time until the next whole token. A take of one unit is never over a burst of 1 or more,
         // so a capacity refusal does not occur here. If it occurs, the queue waits one window.
         const wait =
-          decision.cause === "capacity" ? Math.max(1, window) : Math.max(1, Math.ceil(valueIn(decision.retryAfter, "ms")));
+          decision.cause === "capacity" ? Math.max(1, window) : Math.max(1, Math.ceil(millisecondsIn(decision.retryAfter)));
         drainTimer = clock.after(wait, () => {
           drainTimer = undefined;
           scheduleDrain();
