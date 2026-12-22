@@ -37,6 +37,7 @@ import { sinkSlo } from "./procedures/sink/slo.js";
 import { sinkSlowest } from "./procedures/sink/slowest.js";
 import { sinkStats } from "./procedures/sink/stats.js";
 import { sinkTrace } from "./procedures/sink/trace.js";
+import { sinkStitchedTrace } from "./procedures/sink/stitched-trace.js";
 import { sinkTraces } from "./procedures/sink/traces.js";
 import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
 import { sinkServiceGraph } from "./procedures/sink/service-graph.js";
@@ -78,6 +79,8 @@ import {
   SinkStatsOutputSchema,
   SinkTraceInputSchema,
   SinkTraceOutputSchema,
+  SinkStitchedTraceInputSchema,
+  SinkStitchedTraceOutputSchema,
   SinkTraceShapeRatchetInputSchema,
   SinkTraceShapeRatchetOutputSchema,
   type SinkErrorsInput,
@@ -116,6 +119,8 @@ import {
   type SinkStatsOutput,
   type SinkTraceInput,
   type SinkTraceOutput,
+  type SinkStitchedTraceInput,
+  type SinkStitchedTraceOutput,
   type SinkTraceShapeRatchetInput,
   type SinkTraceShapeRatchetOutput,
   SinkChartEventsInputSchema,
@@ -235,6 +240,20 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkTraceInput, ctx?: ProcedureContext): Promise<SinkTraceOutput> => sinkTrace(input, context(ctx)))
     .build();
 
+  const stitchedTrace = createProcedure()
+    .path(["sink", "stitchedTrace"])
+    .input(SinkStitchedTraceInputSchema)
+    .output(SinkStitchedTraceOutputSchema)
+    .meta({
+      description:
+        "Give one trace from the OTLP sink with each trace that continues its work, for example the runs of a queue or a batch: the traces by their depth, each with its spans and its logs, the junctions between them with their states, and the junctions from its callers. The input hidden is the access rule of the caller: the answer has no span and no log record of these services.",
+      args: ["id"],
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkStitchedTraceInput, ctx?: ProcedureContext): Promise<SinkStitchedTraceOutput> => sinkStitchedTrace(input, context(ctx)))
+    .build();
+
   const stats = createProcedure()
     .path(["sink", "stats"])
     .input(SinkStatsInputSchema)
@@ -252,7 +271,7 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .input(SinkEventsInputSchema)
     .output(SinkEventsOutputSchema)
     .meta({
-      description: "Give the event records whose name matches from the OTLP sink, the newest first",
+      description: "Give the event records whose name matches from the OTLP sink, the newest first. With order, the events with the largest numbers of that attribute come first, each with its number in rank.",
       args: ["name"],
       output: "json",
       effects: SINK_EFFECTS,
@@ -508,6 +527,7 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     errors,
     services,
     trace,
+    stitchedTrace,
     events,
     points,
     stats,

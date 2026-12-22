@@ -49,6 +49,8 @@ const RELEASED = {
   "/api/service-graph": "0.4.21",
   "/api/alerts": "0.4.21",
   "/api/traceql": "0.4.17",
+  // The stitched trace comes after 0.5.0: the next release of the sink
+  "/api/trace/stitched": "0.6.0",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */
@@ -86,13 +88,14 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(17);
+    expect(newer).toHaveLength(18);
     expect(newer).toContain("chartEvents");
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
     expect(newer).toContain("traceShapeRatchet");
     for (const route of ["serviceGraph", "chartEvents", "alerts"] as const) expect(newer).toContain(route);
     expect(newer).toContain("traceql");
+    expect(newer).toContain("stitchedTrace");
   });
 
   it("gives SINK_TOO_OLD with the route, the version that it needs and the upgrade steps, for each newer route", () => {
@@ -178,6 +181,7 @@ describe("the procedures on a sink that is too old", () => {
     errors: {},
     services: {},
     trace: { id: TRACE },
+    stitchedTrace: { id: TRACE, hidden: ["payments"] },
     events: { name: "alerts.*" },
     points: { name: "nodejs.*" },
     stats: {},
