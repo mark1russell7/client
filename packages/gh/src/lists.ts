@@ -1,0 +1,164 @@
+/**
+ * The list reads of GitHub: all the pages of a list, the login of a token and the repositories of an account.
+ *
+ * - Each read sends its requests with a `RestClient`, so the limits of the rate and the stored answers apply to each page.
+ * - A read gives `undefined` for a list that it cannot read to its end. It does not give a part of a list.
+ */
+
+import { isRecord } from "@mark1russell7/optional/read";
+import { checkLogin } from "./login.js";
+import type { RestAnswer, RestClient, RestRequest } from "./rest.js";
+
+/** The items of one page of a list: the largest page of GitHub. */
+export const REST_PAGE_SIZE: number = 100;
+/** The most pages of one list, when a caller gives no other count. */
+export const REST_MOST_PAGES: number = 30;
+
+/** The options of the read of a list. */
+export interface RestPagesOptions {
+  /** These fields are the query of the list. They have no `page` and no `per_page`: the read sets them. */
+  readonly query?: Readonly<Record<string, string>> | undefined;
+  /** This key names the list in the body of a page, for example `secrets`. Without it, the body is the list. */
+  readonly key?: string | undefined;
+  /** This count is the most pages of the list. The default is `REST_MOST_PAGES`. */
+  readonly mostPages?: number | undefined;
+}
+
+/**
+ * This function gives the items of each page of a list, or `undefined` when it cannot read the whole list.
+ * A page with a status that is not 200 and a page with no list cannot be read. A list with more pages than `mostPages` also cannot be read.
+ * The last page is the first page with fewer items than `REST_PAGE_SIZE`.
+ *
+ * @param client - The REST client, with a token that can read the list
+ * @param path - The path of the list, for example `/repos/octo/app/actions/secrets`
+ * @param options - The query, the key and the most pages
+ * @param signal - The signal that stops the read
+ * @throws RangeError when `mostPages` is not a whole number of 1 or more
+ * @throws TypeError when the query has a page or a page size
+ */
+export async function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined> {
+  const { query = {}, key, mostPages = REST_MOST_PAGES } = options;
+  if (!Number.isSafeInteger(mostPages) || mostPages < 1) throw new RangeError("The most pages of a list are not a whole number of 1 or more.");
+  if (Object.hasOwn(query, "page") || Object.hasOwn(query, "per_page")) throw new TypeError("The query of a list has a page or a page size. The read sets them.");
+  const items: unknown[] = [];
+  for (let page = 1; page <= mostPages; page += 1) {
+    const answer = await client.request({ method: "GET", path, query: { ...query, per_page: String(REST_PAGE_SIZE), page: String(page) } }, signal);
+    if (answer.status !== 200) return undefined;
+    const list = key === undefined ? answer.body : isRecord(answer.body) ? answer.body[key] : undefined;
+    if (!Array.isArray(list)) return undefined;
+    for (const item of list as unknown[]) items.push(item);
+    if (list.length < REST_PAGE_SIZE) return items;
+  }
+  return undefined;
+}
+
+/** This function gives the request of the user of a token. The token of an installation of a GitHub App has no user. */
+export function viewerRequest(): RestRequest {
+  return { method: "GET", path: "/user" };
+}
+
+/**
+ * This function gives the login of the user of a token, or `undefined` when the answer does not give it.
+ *
+ * @param answer - The answer to `viewerRequest`
+ */
+export function extractViewerLogin(answer: RestAnswer): string | undefined {
+  if (answer.status !== 200 || !isRecord(answer.body)) return undefined;
+  const { login } = answer.body;
+  return typeof login === "string" && login !== "" ? login : undefined;
+}
+
+/**
+ * This function reads the login of the user of the token of a client. It gives `undefined` when it cannot read the answer.
+ *
+ * @param client - The REST client, with the token of a user
+ * @param signal - The signal that stops the read
+ */
+export async function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined> {
+  return extractViewerLogin(await client.request(viewerRequest(), signal));
+}
+
+/**
+ * The owner of a list of repositories.
+ *
+ * - `viewer` is the user of the token. Its list has the private repositories that the token can read.
+ * - `organization` is an organization. Its list has the private repositories that the token can read.
+ * - `user` is a user by the login. GitHub gives only the public repositories of this list, also for the user of the token.
+ */
+export type RepositoryOwner =
+  | { readonly kind: "viewer" }
+  | { readonly kind: "organization"; readonly login: string }
+  | { readonly kind: "user"; readonly login: string };
+
+/** One repository of an account. */
+export interface AccountRepository {
+  /** This field is the name without the owner, for example `site`. */
+  readonly name: string;
+  /** This field is the name with the owner, for example `lab/site`. */
+  readonly fullName: string;
+  /** This field is `true` for a repository that is not public. */
+  readonly private: boolean;
+  /** This field is `true` for an archived repository. It is `false` when GitHub does not give the field. */
+  readonly archived: boolean;
+  /** This field is `true` for a repository that GitHub disabled. It is `false` when GitHub does not give the field. */
+  readonly disabled: boolean;
+}
+
+/** The options of the read of the repositories of an account. */
+export interface AccountRepositoriesOptions {
+  /** This field is the repositories to give. The default is `all`. */
+  readonly visibility?: "all" | "public" | "private" | undefined;
+  /** This count is the most pages of the list. The default is `REST_MOST_PAGES`. */
+  readonly mostPages?: number | undefined;
+}
+
+/** The path and the query of the list of the repositories of an account. */
+export interface AccountRepositoriesList {
+  readonly path: string;
+  readonly query: Readonly<Record<string, string>>;
+}
+
+/**
+ * This function gives the path and the query of the repositories of an account, for `readRestPages` or for a client of a caller.
+ *
+ * @param owner - The user of the token, an organization or a user
+ * @param visibility - The repositories to give
+ * @throws RangeError when the login is not a login of GitHub, or for the private repositories of a `user`
+ */
+export function accountRepositoriesList(owner: RepositoryOwner, visibility: "all" | "public" | "private" = "all"): AccountRepositoriesList {
+  if (owner.kind === "viewer") return { path: "/user/repos", query: { affiliation: "owner", ...(visibility === "all" ? {} : { visibility }) } };
+  const login = checkLogin(owner.login);
+  if (owner.kind === "organization") return { path: `/orgs/${login}/repos`, query: visibility === "all" ? {} : { type: visibility } };
+  if (visibility === "private") throw new RangeError("GitHub does not list the private repositories of a user by the login. Use the owner of the kind viewer.");
+  return { path: `/users/${login}/repos`, query: { type: "owner" } };
+}
+
+function accountRepository(value: unknown): AccountRepository | undefined {
+  if (!isRecord(value)) return undefined;
+  const { name, full_name: fullName, private: hidden, archived, disabled } = value;
+  if (typeof name !== "string" || name === "" || typeof fullName !== "string" || fullName === "" || typeof hidden !== "boolean") return undefined;
+  return { name, fullName, private: hidden, archived: archived === true, disabled: disabled === true };
+}
+
+/**
+ * This function reads the repositories of an account. It gives `undefined` when it cannot read the whole list.
+ * A repository with no name, or with no field `private`, makes the list one that it cannot read.
+ *
+ * @param client - The REST client, with a token that can read the repositories
+ * @param owner - The user of the token, an organization or a user
+ * @param options - The visibility and the most pages
+ * @param signal - The signal that stops the read
+ * @throws RangeError when the login is not a login of GitHub, or for the private repositories of a `user`
+ */
+export async function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined> {
+  const { path, query } = accountRepositoriesList(owner, options.visibility);
+  const list = await readRestPages(client, path, { query, mostPages: options.mostPages }, signal);
+  if (list === undefined) return undefined;
+  const repositories: AccountRepository[] = [];
+  for (const value of list) {
+    const repository = accountRepository(value);
+    if (repository === undefined) return undefined;
+    repositories.push(repository);
+  }
+  return repositories;
+}

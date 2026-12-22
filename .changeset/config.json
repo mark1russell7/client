@@ -105,7 +105,9 @@
       "@procedures/market",
       "@procedures/proxy",
       "@procedures/testkit",
-      "@procedures/service"
+      "@procedures/service",
+      "@procedures/room-view",
+      "@procedures/electrical"
     ]
   ],
   "linked": [],

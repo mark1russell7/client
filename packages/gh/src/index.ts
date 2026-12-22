@@ -5,6 +5,8 @@ export * from "./types.js";
 export * from "./rest.js";
 // The billing reads: the usage report of an account and the budgets of an organization
 export * from "./billing.js";
+// The lists of the REST API: all the pages of a list, the login of a token and the repositories of an account
+export * from "./lists.js";
 // The installation tokens of a GitHub App: pure requests and readers. The JWT is in the entry /app-token/node
 export * from "./app-token.js";
 // The merge rule of a pull request that is behind its base branch, and the action after the merge
