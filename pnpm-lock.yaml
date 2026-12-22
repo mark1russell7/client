@@ -1684,9 +1684,15 @@ importers:
 
   packages/client-sqlite:
     dependencies:
+      '@mark1russell7/otel-ts':
+        specifier: ^0.16.6
+        version: 0.16.6(9284bb59a101e5f035fe2a505d76f515)
       '@mark1russell7/sqlite':
-        specifier: ^0.3.11
-        version: 0.3.12
+        specifier: ^0.10.1
+        version: 0.10.1(@mark1russell7/otel-ts@0.16.6(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -1701,8 +1707,23 @@ importers:
         specifier: ^2.1.1
         version: 2.1.5
       '@mark1russell7/rigor-testkit':
-        specifier: ^0.1.4
-        version: 0.1.10(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+        specifier: ^0.2.16
+        version: 0.2.16(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)(vitest@5.1.2)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@procedures/collections':
         specifier: workspace:*
         version: link:../client-collections
@@ -5074,8 +5095,8 @@ importers:
   packages/statistics:
     dependencies:
       '@mark1russell7/rigor-statistics':
-        specifier: ^0.1.29
-        version: 0.1.29
+        specifier: ^0.2.44
+        version: 0.2.44
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -11202,7 +11223,7 @@ snapshots:
   '@mark1russell7/algebra@0.9.16(zod@4.6.7)':
     dependencies:
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/rigor-statistics': 0.2.35
+      '@mark1russell7/rigor-statistics': 0.2.44
     optionalDependencies:
       zod: 4.6.7
 
@@ -11355,7 +11376,7 @@ snapshots:
     dependencies:
       '@mark1russell7/algebra': 0.8.5(zod@4.6.7)
       '@mark1russell7/optional': 1.7.0
-      '@mark1russell7/rigor-statistics': 0.2.19
+      '@mark1russell7/rigor-statistics': 0.2.44
     transitivePeerDependencies:
       - zod
 
@@ -11795,7 +11816,7 @@ snapshots:
   '@mark1russell7/rigor-bench@0.3.20(esbuild@0.28.2)':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.35
+      '@mark1russell7/rigor-statistics': 0.2.44
       '@mark1russell7/text': 0.0.26
     optionalDependencies:
       esbuild: 0.28.2
@@ -12043,6 +12064,11 @@ snapshots:
       '@mark1russell7/otel-ts': 0.16.1(9284bb59a101e5f035fe2a505d76f515)
       '@opentelemetry/api': 1.10.0
 
+  '@mark1russell7/sqlite@0.10.1(@mark1russell7/otel-ts@0.16.6(9284bb59a101e5f035fe2a505d76f515))(@opentelemetry/api@1.10.0)':
+    optionalDependencies:
+      '@mark1russell7/otel-ts': 0.16.6(9284bb59a101e5f035fe2a505d76f515)
+      '@opentelemetry/api': 1.10.0
+
   '@mark1russell7/sqlite@0.3.12': {}
 
   '@mark1russell7/sqlite@0.9.0(@opentelemetry/api@1.10.0)':
@@ -12099,7 +12125,7 @@ snapshots:
   '@mark1russell7/strategy-space@0.1.2':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.10
-      '@mark1russell7/rigor-statistics': 0.2.19
+      '@mark1russell7/rigor-statistics': 0.2.44
 
   '@mark1russell7/system-stack@0.1.23(9284bb59a101e5f035fe2a505d76f515)':
     dependencies:

@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/sqlite 0.3.12, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/sqlite 0.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/sqlite",
-  "version": "0.3.12",
+  "version": "0.10.1",
   "entry": ".",
   "namespace": [
     "sqlite"
@@ -71,47 +71,6 @@ export const manifest: ExportsManifest = {
         "limit": {
           "type": "number",
           "description": "This value is the highest count of problems that the check gives. The default is 100."
-        }
-      }
-    },
-    "OpenOptions": {
-      "type": "object",
-      "properties": {
-        "wal": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "const": "when-writable"
-            }
-          ],
-          "description": "This value turns on the write-ahead log (WAL). The default is true. Then readers do not stop a writer. A database with no file keeps its journal in memory."
-        },
-        "readOnly": {
-          "type": "boolean",
-          "description": "This value opens the file to read only. The default is false. The file must exist. The open does not change the journal mode, and each write throws. Do not give `wal: true` or `makeFolder: true` with it."
-        },
-        "synchronous": {
-          "enum": [
-            "EXTRA",
-            "FULL",
-            "NORMAL",
-            "OFF"
-          ],
-          "description": "This value is the pragma `synchronous`. The default is `FULL`: a commit is on the disk when the call ends. With WAL, `NORMAL` can lose the last commits at a power cut, and the file stays good. On a connection with `NORMAL`, `syncedTransaction` gives the sync of `FULL` to one commit."
-        },
-        "busyTimeoutMs": {
-          "type": "number",
-          "description": "This value is the time in milliseconds that a statement waits for the lock of a different connection. The default is 0: then the statement fails at once with \"database is locked\"."
-        },
-        "makeFolder": {
-          "type": "boolean",
-          "description": "This value makes the folder of the file when the folder is not there. The default is false."
-        },
-        "folderMode": {
-          "type": "number",
-          "description": "This value is the mode of the folders that `makeFolder` makes, for example `0o700`."
         }
       }
     },
@@ -432,6 +391,31 @@ export const manifest: ExportsManifest = {
         "sql",
         "too-big"
       ]
+    },
+    "StatementFacts": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "description": "This text is the operation, for example `SELECT`, `CREATE TABLE`, `BEGIN IMMEDIATE` or `BATCH`. It is empty for a text with no statement."
+        },
+        "collection": {
+          "type": "string",
+          "description": "This text is the table of the statement, for example `events` or `main.events`, or `undefined` when the text names none."
+        },
+        "summary": {
+          "type": "string",
+          "description": "This text is the short name of the statement: the operation and the table, for example `SELECT events`."
+        },
+        "batchSize": {
+          "type": "number",
+          "description": "This count is the number of statements of a text with more than one statement, else `undefined`."
+        }
+      },
+      "required": [
+        "operation",
+        "summary"
+      ]
     }
   },
   "procedures": [
@@ -559,6 +543,80 @@ export const manifest: ExportsManifest = {
       "fsRoot": {}
     },
     {
+      "name": "checkIntegrityInBackground",
+      "path": [
+        "sqlite",
+        "checkIntegrityInBackground"
+      ],
+      "description": "This function does the integrity check of SQLite on a file in a worker thread or in a child process. The worker or the child opens its own read-only connection, and the event loop of the caller continues. The result is the result of `checkIntegrity`.",
+      "params": [
+        "path",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The path of the database file. A database with no file has no path for the worker."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "isolation": {
+                "enum": [
+                  "process",
+                  "thread"
+                ],
+                "description": "This value is the place of the check. The default is `thread`. With `process`, an abort stops the child at once, also in the middle of a pragma. Then the exit of the caller does not wait for the check."
+              },
+              "priority": {
+                "type": "number",
+                "description": "This value is the nice value of the child process, from -20 to 19. The default is `LOWEST_PRIORITY`. Only the isolation `process` reads it. With most schedulers of Linux, the priority of the disk reads follows the nice value."
+              },
+              "busyTimeoutMs": {
+                "type": "number",
+                "description": "This value is the time in milliseconds that the read waits for the lock of a different connection. The default is 5000."
+              },
+              "quick": {
+                "type": "boolean",
+                "description": "This value selects `PRAGMA quick_check`. It is faster, but it does not compare the indexes with their tables. The default is `false`."
+              },
+              "limit": {
+                "type": "number",
+                "description": "This value is the highest count of problems that the check gives. The default is 100."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The kind of check, the limit of problems, the busy timeout, the signal, the place and the priority. The procedure does not take options.signal: it is not JSON."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Integrity"
+      },
+      "async": true,
+      "omitted": [
+        "options.signal"
+      ],
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "paths": [
+          "path"
+        ]
+      }
+    },
+    {
       "name": "checkpoint",
       "path": [
         "sqlite",
@@ -591,6 +649,7 @@ export const manifest: ExportsManifest = {
           "mode": {
             "enum": [
               "FULL",
+              "NOOP",
               "PASSIVE",
               "RESTART",
               "TRUNCATE"
@@ -771,6 +830,54 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "hasNoopCheckpoint",
+      "path": [
+        "sqlite",
+        "hasNoopCheckpoint"
+      ],
+      "description": "This function tells if the SQLite of a connection has the checkpoint mode `NOOP`. Only a connection with it reads the counts of the log with no copy of pages.",
+      "params": [
+        "db"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "db": {
+            "type": "object",
+            "description": "The connection. A handle of a node:sqlite#DatabaseSync. The procedure that opens it gives it, and handle.close closes it.",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of the handle. The procedure that opens the object gives it."
+              }
+            },
+            "required": [
+              "handle"
+            ],
+            "additionalProperties": false,
+            "x-procedures-handle": "node:sqlite#DatabaseSync"
+          }
+        },
+        "required": [
+          "db"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
+      "effects": {
+        "reads": [
+          "fs",
+          "handles"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {}
+    },
+    {
       "name": "listRecoveries",
       "path": [
         "sqlite",
@@ -840,8 +947,51 @@ export const manifest: ExportsManifest = {
             "description": "The path of the file, or `:memory:`."
           },
           "options": {
-            "$ref": "#/$defs/OpenOptions",
-            "description": "The pragmas and the folder."
+            "type": "object",
+            "properties": {
+              "wal": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "const": "when-writable"
+                  }
+                ],
+                "description": "This value turns on the write-ahead log (WAL). The default is true. Then readers do not stop a writer. A database with no file keeps its journal in memory."
+              },
+              "readOnly": {
+                "type": "boolean",
+                "description": "This value opens the file to read only. The default is false. The file must exist. The open does not change the journal mode, and each write throws. Do not give `wal: true` or `makeFolder: true` with it."
+              },
+              "synchronous": {
+                "enum": [
+                  "EXTRA",
+                  "FULL",
+                  "NORMAL",
+                  "OFF"
+                ],
+                "description": "This value is the pragma `synchronous`. The default is `FULL`: a commit is on the disk when the call ends. With WAL, `NORMAL` can lose the last commits at a power cut, and the file stays good. On a connection with `NORMAL`, `syncedTransaction` gives the sync of `FULL` to one commit."
+              },
+              "busyTimeoutMs": {
+                "type": "number",
+                "description": "This value is the time in milliseconds that a statement waits for the lock of a different connection. The default is 0: then the statement fails at once with \"database is locked\"."
+              },
+              "autocheckpointPages": {
+                "type": "number",
+                "description": "This value is the pragma `wal_autocheckpoint`: the number of pages in the log that starts a checkpoint at the end of a commit. The default is the default of SQLite, 1000. The value 0 turns the automatic checkpoint off. `setAutocheckpoint` changes it later."
+              },
+              "makeFolder": {
+                "type": "boolean",
+                "description": "This value makes the folder of the file when the folder is not there. The default is false."
+              },
+              "folderMode": {
+                "type": "number",
+                "description": "This value is the mode of the folders that `makeFolder` makes, for example `0o700`."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The pragmas and the folder. The procedure does not take options.trace: it is not JSON."
           }
         },
         "required": [
@@ -865,6 +1015,9 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false,
         "x-procedures-handle": "node:sqlite#DatabaseSync"
       },
+      "omitted": [
+        "options.trace"
+      ],
       "effects": {
         "reads": [
           "fs"
@@ -979,6 +1132,62 @@ export const manifest: ExportsManifest = {
           "handles"
         ],
         "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {}
+    },
+    {
+      "name": "setAutocheckpoint",
+      "path": [
+        "sqlite",
+        "setAutocheckpoint"
+      ],
+      "description": "This function sets the pragma `wal_autocheckpoint` of a connection. Its value is the number of pages in the log that starts a checkpoint at the end of a commit. The default of SQLite is 1000. The value 0 turns the automatic checkpoint off.",
+      "params": [
+        "db",
+        "pages"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "db": {
+            "type": "object",
+            "description": "The connection. A handle of a node:sqlite#DatabaseSync. The procedure that opens it gives it, and handle.close closes it.",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of the handle. The procedure that opens the object gives it."
+              }
+            },
+            "required": [
+              "handle"
+            ],
+            "additionalProperties": false,
+            "x-procedures-handle": "node:sqlite#DatabaseSync"
+          },
+          "pages": {
+            "type": "number",
+            "description": "A whole number of pages, 0 or more."
+          }
+        },
+        "required": [
+          "db",
+          "pages"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      },
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": [
+          "handles"
+        ],
+        "destructive": false,
         "idempotent": true
       },
       "fsRoot": {}
@@ -1120,6 +1329,39 @@ export const manifest: ExportsManifest = {
       "fsRoot": {}
     },
     {
+      "name": "statementFacts",
+      "path": [
+        "sqlite",
+        "statementFacts"
+      ],
+      "description": "This function gives the facts of a SQL text: its operation, its table and its short name. A text with more than one statement is a batch. The facts do not hold a literal of the text or a parameter.",
+      "params": [
+        "sql"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "The SQL text."
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/StatementFacts"
+      },
+      "effects": {
+        "reads": [],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {}
+    },
+    {
       "name": "tableColumns",
       "path": [
         "sqlite",
@@ -1227,6 +1469,11 @@ export const manifest: ExportsManifest = {
   ],
   "exempt": [
     {
+      "name": "checkpointRound",
+      "reason": "input-not-json",
+      "detail": "ports: an object with the method checkpoint"
+    },
+    {
       "name": "confineToFile",
       "reason": "function-parameter",
       "detail": "db.setAuthorizer: (callback: ((actionCode: number, arg1: string | null, arg2: string | null, dbName: string | null, triggerOrView: string | null) => number) | null) => void"
@@ -1242,19 +1489,29 @@ export const manifest: ExportsManifest = {
       "detail": "options.parse.~standard.validate: (value: unknown) => StandardResult<E> | Promise<StandardResult<E>>"
     },
     {
+      "name": "foldSnapshot",
+      "reason": "output-not-json",
+      "detail": "an object with the method read"
+    },
+    {
       "name": "migrate",
       "reason": "function-parameter",
       "detail": "migrations: (db: D) => void"
     },
     {
       "name": "openCheckedEventLog",
-      "reason": "output-not-json",
-      "detail": "log: an object with the method close"
+      "reason": "overload",
+      "detail": "2 signatures"
     },
     {
       "name": "openEventLog",
       "reason": "output-not-json",
       "detail": "an object with the method close"
+    },
+    {
+      "name": "openFoldSnapshot",
+      "reason": "output-not-json",
+      "detail": "an object with the method checkpoint"
     },
     {
       "name": "openOrQuarantine",
@@ -1277,9 +1534,19 @@ export const manifest: ExportsManifest = {
       "detail": "db: an object with the method exec"
     },
     {
+      "name": "startCheckpointWorker",
+      "reason": "function-parameter",
+      "detail": "options.onNote: (note: CheckpointNote) => void"
+    },
+    {
       "name": "syncedTransaction",
       "reason": "overlay",
       "detail": "syncedTransaction takes its work as a sub-program. A sub-program calls only pure procedures and takes no handle, so it can do no work on the database."
+    },
+    {
+      "name": "traceConnection",
+      "reason": "input-not-json",
+      "detail": "trace: an object with the method statement"
     },
     {
       "name": "transaction",
@@ -1299,7 +1566,7 @@ export const manifest: ExportsManifest = {
       "IntegrityError",
       "SchemaError"
     ],
-    "values": 3,
-    "types": 64
+    "values": 12,
+    "types": 95
   }
 };
