@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/collections": {
+      "./layers": {
+        "kind": "callback",
+        "reason": "Its compose and bundle take layers, and each layer is a function of a collection. A call of a procedure cannot give a function."
+      }
+    }
+  }
+}

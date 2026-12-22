@@ -43,6 +43,11 @@
       "import": "./dist/register.js",
       "default": "./dist/register.js"
     },
+    "./federation": {
+      "types": "./dist/federation.d.ts",
+      "import": "./dist/federation.js",
+      "default": "./dist/federation.js"
+    },
     "./browser": {
       "types": "./dist/browser.d.ts",
       "import": "./dist/browser.js",
@@ -98,6 +103,7 @@
     "@procedures/client": "workspace:*",
     "@procedures/http": "workspace:*",
     "@procedures/json": "workspace:*",
+    "polite-crawler": "^0.7.10",
     "zod": "^4.6.5"
   },
   "publishConfig": {

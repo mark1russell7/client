@@ -92,6 +92,11 @@ export { ProcedureServer, createProcedureServer, tokenMatches } from "./server/p
 export { CONSOLE_LOGGER, writeLog } from "./logger.js";
 export type { Logger, LogLevel, LogFields } from "./logger.js";
 export { STREAM_METADATA_KEY, isUnboundedStream } from "./server/stream-metadata.js";
+// The key of the principal in the scope of a call: `ctx.scope.get(PRINCIPAL)`
+export { PRINCIPAL } from "./call-scope.js";
+// The handle scope of one call, for a face without a session
+export { handleInCallScope } from "./server/call-handles.js";
+export type { CallScopeOptions } from "./server/call-handles.js";
 // The credentials of a network request (roadmap R18), and the parts that a request hook reads (CLI-2a)
 export { credentialsOf, bearerOf, withoutSecretHeaders, cookiesOf, requestCredentials, LOCAL_CREDENTIALS, isLocalCredentials } from "./server/request-auth.js";
 export type { RequestCredentialsOptions } from "./server/request-auth.js";
@@ -564,7 +569,9 @@ export {
   isRepeatable,
   newIdempotencyKey,
 } from "./procedures/idempotency.js";
-export type { IdempotencyOptions } from "./procedures/idempotency.js";
+export type { IdempotencyFailureReport, IdempotencyOptions, IdempotencyResults, KeyedRun } from "./procedures/idempotency.js";
+export { durableResults } from "./procedures/idempotency-store.js";
+export type { IdempotencyStore, IdempotencyStoreOperation, KeptResult } from "./procedures/idempotency-store.js";
 export type { ToolHints, CapabilityRefusal, CapabilityRefusalReason, InvocationExplanation, EffectsViolation } from "./procedures/capability.js";
 export type { CallPolicy, CallRefusal, HiddenCall } from "./procedures/policy.js";
 export { timeoutInterceptor, tracingInterceptor, metricsInterceptor, makesApiSpans } from "./procedures/interceptors.js";

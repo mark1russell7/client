@@ -226,33 +226,3 @@ export function parseTransport(value: string): "http" | "websocket" | "both" {
   return transport;
 }
 
-/**
- * Extract port from argv
- */
-export function extractPort(argv: string[]): number | null {
-  // --port 4000 and --port=4000 (before, the second form was ignored: deep dive CLI-1)
-  const inline = argv.find((arg) => arg.startsWith("--port="));
-  const portIdx = argv.indexOf("--port");
-  if (inline === undefined && portIdx === -1) return null;
-  const portValue = inline !== undefined ? inline.slice("--port=".length) : argv[portIdx + 1];
-  if (portValue === undefined) {
-    throw new Error("--port needs a value");
-  }
-  return parsePort(portValue);
-}
-
-/**
- * Extract host from argv
- */
-export function extractHost(argv: string[]): string | null {
-  const inline = argv.find((arg) => arg.startsWith("--host="));
-  if (inline !== undefined) return inline.slice("--host=".length);
-  const hostIdx = argv.indexOf("--host");
-  if (hostIdx !== -1) {
-    const hostValue = argv[hostIdx + 1];
-    if (hostValue !== undefined) {
-      return hostValue;
-    }
-  }
-  return null;
-}

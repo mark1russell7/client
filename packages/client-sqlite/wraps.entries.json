@@ -1,0 +1,14 @@
+{
+  "homes": {
+    "@mark1russell7/sqlite": {
+      "./portable": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./warning": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      }
+    }
+  }
+}

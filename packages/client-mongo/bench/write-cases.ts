@@ -35,6 +35,25 @@ export function burstsOf(total: number): number {
   return Math.max(1, Math.ceil(50 / total));
 }
 
+/** The bursts of each source of a pair in a paired child of the speed gate. A child sends 3 warm bursts and 4 counted bursts for each of these. */
+export const PAIRED_BURSTS = 8;
+
+/**
+ * This function reads the counts of bursts of the paired children from a text such as `one-10=48,many-1=16`. A case that
+ * the text does not name has `PAIRED_BURSTS`. A step of a child has two bursts of each source, so a count is even.
+ */
+export function pairedBurstsOf(text = ""): (name: string) => number {
+  const counts = new Map<string, number>();
+  for (const part of text.split(",").filter((entry) => entry !== "")) {
+    const [name = "", size, ...more] = part.split("=");
+    const count = Number(size);
+    parseWriteCase(name);
+    if (more.length > 0 || !Number.isInteger(count) || count < 2 || count % 2 !== 0) throw new RangeError(`the bursts of a case are an even whole number of 2 or more, as in one-10=48, not ${part}`);
+    counts.set(name, count);
+  }
+  return (name) => counts.get(name) ?? PAIRED_BURSTS;
+}
+
 /** One line of the counts of a child. A time is in milliseconds. */
 export interface WriteCount {
   readonly job: string;

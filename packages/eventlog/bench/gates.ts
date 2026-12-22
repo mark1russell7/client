@@ -14,6 +14,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as turn } from "node:timers/promises";
+import { parseArgs } from "node:util";
 import { watchEventLoop } from "@mark1russell7/lag/node";
 import { growthVerdict } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
@@ -25,7 +26,7 @@ const CALLS = 40;
 /** The most growth of a cost for each 10 times more events. A constant cost grows 1 time, and a linear cost 10 times. */
 const MAX_GROWTH = 3;
 const BLOCK_LIMIT_MS = 250;
-const flip = process.argv.includes("--flip");
+const { flip = false } = parseArgs({ options: { flip: { type: "boolean" } } }).values;
 /**
  * The interval of 5 values is their full range, so one slow write to the disk gave no verdict. From 9 values, it leaves
  * out the lowest and the highest one. The broken arm is slow and its growth is large, so 6 jobs are sufficient.

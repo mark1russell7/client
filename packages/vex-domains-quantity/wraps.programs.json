@@ -1,0 +1,35 @@
+{
+  "programs": [
+    {
+      "name": "sum-of-two-lengths-is-a-vex-quantity",
+      "description": "quantity adds 155 mm and 16 cm exactly, and the quantity domain of vex-domains accepts the sum as a value of a formula.",
+      "program": {
+        "$proc": [
+          "vex",
+          "domains",
+          "quantity",
+          "isQuantityValue"
+        ],
+        "input": {
+          "u": {
+            "$proc": [
+              "quantity",
+              "add"
+            ],
+            "input": {
+              "a": {
+                "value": 155,
+                "unit": "mm"
+              },
+              "b": {
+                "value": 16,
+                "unit": "cm"
+              }
+            }
+          }
+        }
+      },
+      "result": true
+    }
+  ]
+}

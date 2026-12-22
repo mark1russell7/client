@@ -1,0 +1,67 @@
+{
+  "programs": [
+    {
+      "name": "seeded-bootstrap-of-a-median",
+      "description": "The bootstrap interval of a median. The seed of the bootstrap comes from a label, through deriveSeed.",
+      "program": {
+        "$proc": [
+          "statistics",
+          "bootstrap"
+        ],
+        "input": {
+          "data": [
+            3,
+            1,
+            4,
+            1,
+            5,
+            9,
+            2,
+            6,
+            5,
+            3,
+            5,
+            8,
+            9,
+            7,
+            9
+          ],
+          "statistic": {
+            "$proc": [
+              "statistics",
+              "median"
+            ],
+            "input": {
+              "values": {
+                "$ref": "sample"
+              }
+            },
+            "$when": "$never"
+          },
+          "options": {
+            "runs": 400,
+            "seed": {
+              "$proc": [
+                "generators",
+                "deriveSeed"
+              ],
+              "input": {
+                "seed": 7,
+                "label": "bootstrap"
+              }
+            }
+          }
+        }
+      },
+      "result": {
+        "estimate": 5,
+        "low": 3,
+        "high": 7,
+        "level": 0.95,
+        "runs": 400,
+        "finite": 400,
+        "seed": 1120721394
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -51,6 +51,10 @@ function diskContext(): ProcedureContext {
     },
     "fs.read": ({ path }) => ({ path, content: readFileSync(path as string, "utf8") }),
     "fs.read.json": ({ path }) => ({ path, data: JSON.parse(readFileSync(path as string, "utf8")) }),
+    "fs.glob": ({ pattern, cwd }) => {
+      const matches = globSync(pattern as string, { cwd: cwd as string }).map((path) => join(cwd as string, path));
+      return { matches, count: matches.length };
+    },
     "shell.run": ({ command, args, cwd }) => {
       const result = spawnSync(command as string, args as string[], { cwd: cwd as string, encoding: "utf8" });
       return { exitCode: result.status ?? 1, stdout: result.stdout, stderr: result.stderr, success: result.status === 0 };

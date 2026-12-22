@@ -39,7 +39,7 @@ const archiveManifest = wrapManifest({ dir: fileOf("../"), wrap, packageJson: re
 
 /** The decisions of `/archive`. The kinds come from the list of the repository. */
 const decisions: UnwrappedList = {
-  kinds: parseUnwrapped(readFileSync(fileOf("../../../wraps.unwrapped.json"), "utf8")).kinds,
+  kinds: (readJson(fileOf("../../../wraps.kinds.json")) as unknown as { unwrapped: UnwrappedList["kinds"] }).unwrapped,
   homes: parseUnwrapped(readFileSync(fileOf("../archive.unwrapped.json"), "utf8")).homes,
 };
 

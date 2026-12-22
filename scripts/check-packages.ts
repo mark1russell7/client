@@ -18,12 +18,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readCommandLine } from "./lib/command-line.ts";
 import { gitDependencies, publicPackages, readFromTarball, root, run, type Manifest } from "./lib/workspace.ts";
 
-const args = new Set(process.argv.slice(2));
-const allowGitDeps = args.has("--allow-git-deps");
-const install = !args.has("--no-install");
-const keep = args.has("--keep");
+const line = readCommandLine(process.argv.slice(2), { switches: ["allow-git-deps", "no-install", "keep"] }, "node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]");
+const allowGitDeps = line.on("allow-git-deps");
+const install = !line.on("no-install");
+const keep = line.on("keep");
 
 /** The parts of `.changeset/config.json` that the check reads. */
 interface ChangesetConfig {

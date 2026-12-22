@@ -14,9 +14,9 @@ import { HandlerNotFoundError, type Admission, type AmbientCredentials, type Cre
 import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
-import { context as otelContext, type Context } from "@opentelemetry/api";
-import { callerContext, servedCallContext, withCallSlot, type CallSlot } from "../tracing/otel.js";
-import { OTHER_METHOD, recordServedCall } from "../tracing/call-metrics.js";
+import { context as otelContext, SpanKind, trace, type Context } from "@opentelemetry/api";
+import { callerContext, endApiSpan, recordCallSpan, rpcAttributes, servedCallContext, startApiSpan, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { IDEMPOTENCY_HITS, IDEMPOTENCY_SOURCE, OTHER_METHOD, recordIdempotencyHit, recordServedCall } from "../tracing/call-metrics.js";
 import { makesApiSpans } from "../procedures/interceptors.js";
 import type {
   AnyProcedure,
@@ -45,6 +45,7 @@ import type { ServerDebugReport } from "./types.js";
 import type { KeyedLimiter, LimiterStore } from "@mark1russell7/service/limiter";
 import { CallLimitError, callLimiter, limitedCall, rateLimitedResponse, type CallEntry, type CallLimit, type CallLimiter, type CallLimitRelease } from "./limits.js";
 import { writeLog } from "../logger.js";
+import { contextOfScope, endScope, requestEntry, type Scope } from "../call-scope.js";
 import { meetExpose } from "./face-rules.js";
 
 // =============================================================================
@@ -164,7 +165,9 @@ export interface ProcedureServerOptions extends ServerOptions {
    * The results of keyed calls (roadmap R1). A call to a procedure that is not repeatable, with
    * an idempotency key in its metadata, runs one time: a later try with the same key gets the
    * same result. The results of each principal are apart: a call of another principal with the
-   * same key runs. `false` turns this off. The default keeps 1000 results for 10 minutes.
+   * same key runs. `false` turns this off. The default keeps 1000 results for 10 minutes, in the
+   * memory of the process. With `store: durableResults(store)`, a try
+   * after a restart gets the result too.
    */
   idempotency?: IdempotencyOptions | false | undefined;
 
@@ -375,8 +378,9 @@ type LimitAdmission =
  * The items of the stream of a keyed call. When the stream ends with a retryable error, `forget`
  * runs before the error goes on: the next try with the key then runs again, as after a retryable
  * error response (CLI-68). The flag is the flag of the in-band end on each face (`retryableOf`).
+ * `settle` runs at each other end, but not when the reader stops the stream early.
  */
-async function* forgottenAtRetryableEnd<T>(items: AsyncIterable<T>, forget: () => void): AsyncGenerator<T, void, undefined> {
+async function* keyedStream<T>(items: AsyncIterable<T>, forget: () => void | Promise<void>, settle: () => void | Promise<void>): AsyncGenerator<T, void, undefined> {
   let count = 0;
   try {
     for await (const item of items) {
@@ -384,9 +388,24 @@ async function* forgottenAtRetryableEnd<T>(items: AsyncIterable<T>, forget: () =
       yield item;
     }
   } catch (error) {
-    if (retryableOf(error, count)) forget();
+    await (retryableOf(error, count) ? forget() : settle());
     throw error;
   }
+  await settle();
+}
+
+/** The response to a repeat of a keyed call that gave a stream. */
+function duplicateStream(id: string): ServerResponse<unknown> {
+  return {
+    id,
+    status: {
+      type: "error",
+      code: "DUPLICATE",
+      message: "A call with this idempotency key gave a stream, and a stream cannot be given again",
+      retryable: false,
+    },
+    metadata: {},
+  };
 }
 
 /** The request of credentials without a call: `admits()`, `identify()` and `admission()` give it to the checks of each call. */
@@ -443,9 +462,13 @@ function withRequestTimeout(
   request: ServerRequest<unknown>,
   order: ClearanceOrder | undefined
 ): Capability | undefined {
-  const timeoutMs = request.metadata[TIMEOUT_METADATA_KEY];
-  if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs < 0) return capability;
-  return narrowCapability(capability, { timeoutMs }, order);
+  const sent = request.metadata[TIMEOUT_METADATA_KEY];
+  // The deadline of the scope of the request has the header timeout-ms and the time of its connection
+  const timeoutMs = Math.min(
+    typeof sent === "number" && Number.isFinite(sent) && sent >= 0 ? sent : Number.POSITIVE_INFINITY,
+    request.scope?.remaining() ?? Number.POSITIVE_INFINITY,
+  );
+  return Number.isFinite(timeoutMs) ? narrowCapability(capability, { timeoutMs }, order) : capability;
 }
 
 // =============================================================================
@@ -585,7 +608,10 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       resources: options.resources,
       admitItem: options.admitItem,
     };
-    this.idempotency = options.idempotency === false ? undefined : new IdempotencyCache(options.idempotency ?? {});
+    this.idempotency = options.idempotency === false ? undefined : new IdempotencyCache(options.idempotency ?? {}, {
+      log: (message, fields) => writeLog(options.logger, "warn", message, fields, `[ProcedureServer] ${message}`),
+      metrics: this.recordsCalls,
+    });
     this.token = options.token;
     this.principalOf = options.principalOf;
     this.authenticate = options.authenticate;
@@ -1026,11 +1052,11 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     return this.tracked(() => {
       const idempotencyKey = this.idempotency ? idempotencyKeyOf(request.metadata) : undefined;
       // The key of the cache has the principal: another caller with the same key does not get the
-      // result of this call (audit s21). The JSON of the principal has no NUL character.
+      // result of this call (audit s21). The JSON text keeps the three parts apart.
       const principal = request.principal ? JSON.stringify([request.principal.via, request.principal.id]) : "";
       return idempotencyKey === undefined || isRepeatable(effectsOf(procedure))
-        ? this.run(procedure, request, joinSignals(request.signal, this.lifetime.signal), start)
-        : this.runKeyed(procedure, request, `${key}\u0000${principal}\u0000${idempotencyKey}`, start);
+        ? this.run(procedure, request, joinSignals(request.signal ?? request.scope?.signal, this.lifetime.signal), start, request.scope)
+        : this.runKeyed(procedure, request, JSON.stringify([key, principal, idempotencyKey]), start);
     }, admission.release);
   }
 
@@ -1196,6 +1222,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       if (!principal) return unauthorized("Unauthorized: the server did not accept the credentials");
       request.principal = principal;
     }
+    // A layer before the face can authenticate the request. Its principal is the identity of the scope.
+    if (request.principal === undefined && request.scope?.identity !== undefined) request.principal = request.scope.identity;
     return undefined;
   }
 
@@ -1310,7 +1338,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * stream until its last item, as on the path without a key.
    */
   private async runKeyed(procedure: AnyProcedure, request: ServerRequest<unknown>, cacheKey: string, start: number): Promise<ServerResponse<unknown>> {
-    const { result, first } = this.idempotency!.run(
+    const { result, first, restored } = this.idempotency!.run(
       cacheKey,
       async () => {
         const detached = new AbortController();
@@ -1320,54 +1348,81 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
           request.signal?.removeEventListener("abort", stopRun);
         };
         this.lifetime.signal.addEventListener("abort", stopRun, { once: true });
+        // The run does not stop with its caller, so its scope is an entry of its own next to the
+        // scope of the request
+        const scope = request.scope && requestEntry(request.scope, pathToKey(procedure.path), { trace: request.scope.trace });
+        const end = (): void => {
+          unlink();
+          if (scope) endScope(scope, (error) => writeLog(this.logger, "error", "A resource of a call did not close", { requestId: request.id, error }, "[ProcedureServer] A resource of a call did not close:", error));
+        };
         let response: ServerResponse<unknown> | undefined;
         try {
-          response = await this.run(procedure, request, detached.signal, start);
+          response = await this.run(procedure, request, detached.signal, start, scope);
         } finally {
           // A response without a stream is done. A stream keeps the link until its end.
-          if (!response?.stream) unlink();
+          if (!response?.stream) end();
         }
         if (!response.stream) return response;
         // A stream follows its caller again
         if (request.signal?.aborted) detached.abort();
         else request.signal?.addEventListener("abort", stopRun, { once: true });
-        return { ...response, stream: releasedAtEnd(response.stream, unlink) };
+        return { ...response, stream: releasedAtEnd(response.stream, end) };
       },
       // A retryable error lets the next try run again: the handler said that a retry is safe
-      (response) => !(response.status.type === "error" && response.status.retryable),
+      ({ status, stream }) => {
+        if (status.type === "error" && status.retryable) return false;
+        // The store keeps the JSON text that a network caller gets. A stream has no text before its
+        // end. An error after the stop of the server started can be a cut of the run, so it stays out
+        // of the store and the next call with the key runs again.
+        return stream || (status.type === "error" && this.lifetime.signal.aborted) ? "memory" : true;
+      },
     );
     if (first) {
+      const response = await result;
+      // The store had the result of a run before a restart: this call is a repeat
+      if (restored()) return this.repeated(procedure, request, result, "store", start);
+      if (!response.stream) return response;
       // A stream that ends with a retryable error lets the next try run again too. Thus the retry
       // of a stream that fails before its first item runs the procedure again (CLI-68).
-      const forget = (): void => this.idempotency!.forget(cacheKey, result);
-      return result.then((response) =>
-        response.stream ? { ...response, stream: closableUnread(forgottenAtRetryableEnd(response.stream, forget), response.stream) } : response,
-      );
+      const forget = (): void | Promise<void> => this.idempotency!.forget(cacheKey, result);
+      // The store gets the answer to a repeat at the end of the stream. A stop of the server cuts the stream.
+      const settle = (): void | Promise<void> => (this.lifetime.signal.aborted ? undefined : this.idempotency!.settle(cacheKey, result, duplicateStream(request.id)));
+      return { ...response, stream: closableUnread(keyedStream(response.stream, forget, settle), response.stream) };
     }
-    // A repeat gets the result of the first run, with no invocation: it records its own point
+    return this.repeated(procedure, request, result, "memory", start);
+  }
+
+  /**
+   * The answer to a repeat of a keyed call: the result of the first run, with no invocation. So
+   * the repeat records its own point and its own `SERVER` span. The span has the event of the hit.
+   */
+  private async repeated(
+    procedure: AnyProcedure,
+    request: ServerRequest<unknown>,
+    result: Promise<ServerResponse<unknown>>,
+    source: "memory" | "store",
+    start: number,
+  ): Promise<ServerResponse<unknown>> {
     const key = pathToKey(procedure.path);
-    const response = await untilAborted(result, request.signal);
-    if (response === undefined) {
-      const aborted = errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request);
-      this.recordUninvoked(key, start, aborted.status);
-      return aborted;
+    const caller = this.recordsCalls ? this.openCall(request) : undefined;
+    const span = caller && startApiSpan(key, SpanKind.SERVER, caller, rpcAttributes(key));
+    const active = caller && span ? trace.setSpan(caller, span) : caller;
+    if (active && span) recordCallSpan(active);
+    // A run that throws gives its error to each repeat. A wait that the caller stopped is not a hit.
+    const first = await untilAborted(result.catch((error: unknown) => errorResponse(request.id, error, request)), request.signal);
+    const response = !first
+      ? errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request)
+      : first.stream
+        ? duplicateStream(request.id)
+        : { ...first, id: request.id };
+    const { status } = response;
+    this.recordUninvoked(key, start, status);
+    if (first && active) {
+      recordIdempotencyHit(key, source, active);
+      span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
     }
-    if (response.stream) {
-      const duplicate: ServerResponse<unknown> = {
-        id: request.id,
-        status: {
-          type: "error",
-          code: "DUPLICATE",
-          message: "A call with this idempotency key gave a stream, and a stream cannot be given again",
-          retryable: false,
-        },
-        metadata: {},
-      };
-      this.recordUninvoked(key, start, duplicate.status);
-      return duplicate;
-    }
-    this.recordUninvoked(key, start, response.status);
-    return { ...response, id: request.id };
+    if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined, SpanKind.SERVER);
+    return response;
   }
 
   /**
@@ -1408,7 +1463,9 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
 
   /** This method makes the context of the call of `request`, and keeps its slot for the log lines after the call. */
   private openCall(request: ServerRequest<unknown>): Context {
-    const { context, slot } = withCallSlot(servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request)), enduserOf(request.principal)));
+    const { context, slot } = withCallSlot(
+      servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request), contextOfScope(request.scope)), enduserOf(request.principal))
+    );
     this.callSlots.set(request, slot);
     return context;
   }
@@ -1422,8 +1479,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     return this.callSlots.get(request)?.active ?? this.openCall(request);
   }
 
-  /** Run a procedure for a request with a signal. `start` is the time at which the server got the call. */
-  private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined, start: number): Promise<ServerResponse<unknown>> {
+  /** Run a procedure for a request with a signal, in a scope. `start` is the time at which the server got the call. */
+  private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined, start: number, scope: Scope | undefined): Promise<ServerResponse<unknown>> {
     // The call uses the storages that it takes until its end: the end of a stream, for a stream
     const { repository, release } = this.callRepository();
     let streams = false;
@@ -1448,6 +1505,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         registry: this.procedureRegistry,
         metadata: request.metadata,
         signal,
+        // The context of the call comes from the scope of its request, and the nested calls are its children
+        ...(scope !== undefined ? { scope } : {}),
         // What the face of the call offers: it asks the person, and it shows the progress (CLI-12)
         ...(request.elicit ? { elicit: request.elicit } : {}),
         // The objects with a state of the owner of the request

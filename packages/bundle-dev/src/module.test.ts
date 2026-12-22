@@ -13,6 +13,7 @@ import libModule from "@procedures/lib/module";
 import dagModule from "@procedures/dag/module";
 import procedureModule from "@procedures/procedure/module";
 import compilerModule from "@procedures/compiler/module";
+import wrapsModule from "@procedures/compiler/wraps/module";
 import { bundleDevModule, bundleDevModules } from "./index.js";
 
 /** One procedure of each module. `git.status` comes with `libModule`. */
@@ -28,11 +29,12 @@ const KEYS = [
   "dag.traverse",
   "procedure.new",
   "program.check",
+  "compiler.wraps.check",
 ];
 
 describe("bundle-dev", () => {
   it("holds the modules of the dev workflow in their order", () => {
-    const expected = [clientModule, shellModule, fsModule, cliModule, pnpmModule, libModule, dagModule, procedureModule, compilerModule];
+    const expected = [clientModule, shellModule, fsModule, cliModule, pnpmModule, libModule, dagModule, procedureModule, compilerModule, wrapsModule];
     expect(bundleDevModules).toHaveLength(expected.length);
     expected.forEach((module, index) => expect(bundleDevModules[index], `module ${index}`).toBe(module));
   });

@@ -1,0 +1,14 @@
+{
+  "homes": {
+    "@mark1russell7/collections/summary-tree": {
+      "split": {
+        "kind": "object-output",
+        "reason": "It gives a pair of trees, and each tree holds the functions of its spec. The generator makes a handle only of a tree at the top of a result."
+      },
+      "splitAt": {
+        "kind": "object-output",
+        "reason": "It gives a pair of trees, and each tree holds the functions of its spec. The procedure slice gives each part as a handle."
+      }
+    }
+  }
+}

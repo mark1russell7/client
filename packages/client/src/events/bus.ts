@@ -597,16 +597,26 @@ export function resetGlobalEventBus(): void {
 /** The key of the bus under a view of a bus. */
 const BASE_BUS = Symbol.for("procedures.baseBus");
 
+/** The key of the bus and the signal of a view of `withEventBusSignal()`. */
+const SIGNAL_VIEW: unique symbol = Symbol("procedures.signalView");
+
 /**
  * A view of a bus whose `stream()` and `once()` use a signal when the caller gives none. The
  * context of a procedure gets this view: when the invocation aborts, the handler's waits on
  * the bus end, and the handler can finish (deep dive CORE-15).
+ *
+ * A view of the same signal comes back as it is, because the nested calls of an invocation share
+ * its signal. A view of another signal gives its bus, so a deep call has one view and not a stack
+ * of views.
  *
  * @param bus - The event bus
  * @param signal - The signal of the invocation
  * @returns An EventBus that shares the subscribers of `bus`
  */
 export function withEventBusSignal(bus: EventBus, signal: AbortSignal): EventBus {
+  const own = (bus as { [SIGNAL_VIEW]?: { readonly bus: EventBus; readonly signal: AbortSignal } })[SIGNAL_VIEW];
+  if (own?.signal === signal) return bus;
+  if (own) bus = own.bus;
   const waitOptions = (options?: EventWaitOptions): EventWaitOptions => ({ signal: options?.signal ?? signal });
   const view: EventBus = {
     emit: (channel, data) => bus.emit(channel, data),
@@ -620,7 +630,8 @@ export function withEventBusSignal(bus: EventBus, signal: AbortSignal): EventBus
     clearAll: () => bus.clearAll(),
   };
   // The bus under the view: the marks of the row filters of the events belong to it (roadmap CLI-78)
-  return Object.defineProperty(view, BASE_BUS, { value: (bus as { [BASE_BUS]?: EventBus })[BASE_BUS] ?? bus, enumerable: false });
+  Object.defineProperty(view, BASE_BUS, { value: (bus as { [BASE_BUS]?: EventBus })[BASE_BUS] ?? bus, enumerable: false });
+  return Object.defineProperty(view, SIGNAL_VIEW, { value: { bus, signal }, enumerable: false });
 }
 
 // =============================================================================

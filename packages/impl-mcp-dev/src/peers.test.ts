@@ -199,7 +199,8 @@ describe("the host with a running peer", () => {
     expect(host.surface?.namespaces).toContain("docker");
     expect(host.policy.expose!(["jobs", "add"])).toBe(true);
     expect(host.policy.expose!(["shell", "exec"])).toBe(false);
-  });
+    // The first host with bundles of this file loads each procedure package. That load is slow on a busy runner of CI.
+  }, 30_000);
 
   it("keeps only the procedures of the peer that change nothing in a read-only host", async () => {
     const peer = await startPeer("jobs", jobsModule("first"));

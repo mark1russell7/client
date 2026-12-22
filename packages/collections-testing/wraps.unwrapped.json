@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/collections/testing": {
+      "rejects": {
+        "kind": "callback",
+        "reason": "It needs start, a function that gives a promise."
+      }
+    }
+  }
+}

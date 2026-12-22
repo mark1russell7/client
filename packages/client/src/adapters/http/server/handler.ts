@@ -20,6 +20,8 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse as NodeRespon
 import type { Metadata, Method } from "../../../client/types.js";
 import type { RequestHandler, ServerRequest, ServerResponse } from "../../../server/types.js";
 import { lastResortError } from "../../../server/last-resort.js";
+import { handleInCallScope, type CallScopeOptions } from "../../../server/call-handles.js";
+import type { Logger } from "../../../logger.js";
 import { decodeMetadataHeader, HTTPHeaders, METADATA_HEADER_LIMIT } from "../shared/index.js";
 import { ERROR_REGISTRY } from "../../../client/errors/index.js";
 import { capacityFieldsOf } from "../../../client/middleware/items.js";
@@ -36,6 +38,9 @@ import { BodyError, readJsonBody } from "./body.js";
 import { BATCH_HEADER, batchFrames, batchOptionsOf, isBatchPreflight, isBatchRequest, parseBatch, type HandlerBatchOptions, type BatchRun } from "./batch.js";
 import { NARROWING_METADATA_KEY, addNarrowing } from "../../../procedures/narrowing.js";
 import { isWireMetadataKey } from "../../metadata.js";
+import { methodName } from "../../../server/method.js";
+import { callerContext } from "../../../tracing/otel.js";
+import { asScope, contextOfScope, follow, requestEntry, type Scope } from "../../../call-scope.js";
 import { retryAfterSeconds } from "@mark1russell7/service/limiter";
 
 /** The parts of a request that a URL strategy of `procedureHandler` reads. */
@@ -117,6 +122,13 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
    * @default { maxCalls: 64, concurrency: 8 }
    */
   readonly batch?: boolean | HandlerBatchOptions | undefined;
+  /**
+   * The handle scope of each call: `maxHandles` and `idleMs`. Each call, also each call of a batch,
+   * has a scope of its own, and the end of the call closes each object that is still open. `false`
+   * gives no scope: a procedure with handles then gets `NOT_ACCEPTABLE`.
+   * @default {}
+   */
+  readonly handles?: CallScopeOptions["handles"] | false;
 }
 
 /**
@@ -125,12 +137,17 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
  * the request.
  */
 export interface NodeProcedureHandler {
-  (req: IncomingMessage, res: NodeResponse): boolean;
+  /**
+   * `scope` is the scope of the request. The HTTP transport of `@mark1russell7/service` gives it as the
+   * third argument of a mount. The calls of the request then get their signal, their deadline and
+   * their trace from it. Without a scope, each call reads them from the request.
+   */
+  (req: IncomingMessage, res: NodeResponse, scope?: Scope): boolean;
   /**
    * This method handles a request as the call does. Its promise resolves when the response ends:
    * `true` when the handler took the request, `false` for another request.
    */
-  handle(req: IncomingMessage, res: NodeResponse): Promise<boolean>;
+  handle(req: IncomingMessage, res: NodeResponse, scope?: Scope): Promise<boolean>;
   /** This method gives true when the handler takes the request: its path is under `basePath`. */
   matches(req: IncomingMessage): boolean;
   /**
@@ -179,6 +196,8 @@ export interface HandlerCompat {
   readonly matchAll?: boolean | undefined;
   /** The name of the face and of its CORS origin option, for the error of `assertNamedOrigins`. */
   readonly face?: { readonly name: string; readonly originOption: string } | undefined;
+  /** The logger of the framework transport. The default is the logger of the server. */
+  readonly logger?: Logger | undefined;
 }
 
 /** The metadata keys that the transport sets: a query parameter or a header cannot replace them. */
@@ -332,6 +351,15 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
   // A single endpoint (the path in the body) is the base path itself
   const bareBase = prefix.slice(0, -1);
   const sendJson = compat.sendJson ?? writeJson;
+  // One handle scope for each call: the end of the call closes the objects that it opened
+  const { handles } = options;
+  const calls: RequestHandler =
+    handles === false
+      ? server
+      : {
+          handle: (request) => handleInCallScope(server, request, { handles, transport: "http", logger: compat.logger }),
+          exposeError: (error, request, raw) => lastResortError(server, error, request, raw),
+        };
 
   /** The controllers of the requests in progress: close() aborts them (deep dive TRN-15) */
   const openRequests = new Set<AbortController>();
@@ -482,7 +510,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
    * then no call runs. A header of a call cannot be a secret header, a header of the connection or
    * a header of the body: the credentials and the body are the parts of the HTTP request.
    */
-  const batchRuns = (req: IncomingMessage, body: unknown, signal: AbortSignal): BatchRun[] => {
+  const batchRuns = (req: IncomingMessage, body: unknown, signal: AbortSignal, scope: Scope | undefined): BatchRun[] => {
     const calls = parseBatch(body, batch!.maxCalls);
     const outerCustom = customOf(req.headers);
     const outerNarrowing = [req.headersDistinct?.[NARROWING_METADATA_KEY] ?? req.headers[NARROWING_METADATA_KEY]].flat();
@@ -499,6 +527,14 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       const custom = call.metadata ? [...outerCustom, call.metadata] : outerCustom;
       const request = requestOf(req, { id: `${batchId}:${call.id}`, method: call.method, payload: call.input, headers, narrowing, custom });
       request.signal = signal;
+      if (scope !== undefined) {
+        // Each call has its own headers, so it has its own trace and its own time
+        const entry = requestEntry(scope, methodName(call.method), { trace: callerContext(request.metadata, false, contextOfScope(scope)), metadata: headers });
+        follow(entry, signal);
+        follow(entry, scope.signal);
+        if (!scope.closed) scope.defer(() => entry.close());
+        request.scope = entry;
+      }
       return { call: call.id, request };
     });
   };
@@ -624,7 +660,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
   };
 
   /** This function serves a request that the handler took. */
-  const serve = async (req: IncomingMessage, res: NodeResponse): Promise<void> => {
+  const serve = async (req: IncomingMessage, res: NodeResponse, scope: Scope | undefined): Promise<void> => {
     if (cors && applyCors(req, res, cors)) return;
     // The protocol version of this server, on each response (roadmap R25)
     res.setHeader(PROTOCOL_HEADER, String(PROTOCOL_VERSION));
@@ -665,6 +701,8 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     // A closed connection or close() aborts the request: a stream stops, and its handler gets return()
     const controller = new AbortController();
     openRequests.add(controller);
+    // The controller stops the answer of this face. The scope stops the calls of the request.
+    if (scope !== undefined) follow(scope, controller.signal);
     res.on("close", () => {
       if (!res.writableFinished) controller.abort();
       requestEnded(controller);
@@ -674,7 +712,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       let runs: BatchRun[] | undefined;
       try {
         const body = await readBody(req);
-        if (isBatch(req)) runs = batchRuns(req, body, controller.signal);
+        if (isBatch(req)) runs = batchRuns(req, body, controller.signal, scope);
         else serverRequest = toServerRequest(req, body);
       } catch (error) {
         const status = error instanceof BodyError ? error.httpStatus : 400;
@@ -685,16 +723,17 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       if (runs) {
         // One NDJSON stream for the calls of the batch: the lines, the backpressure and the
         // keep-alive of a stream of one call (CLI-32)
-        await writeNdjsonStream(res, batchFrames(server, runs, batch!.concurrency, errorOf), { signal: controller.signal, keepAlive, errorOf, clock });
+        await writeNdjsonStream(res, batchFrames(calls, runs, batch!.concurrency, errorOf), { signal: controller.signal, keepAlive, errorOf, clock });
         return;
       }
       if (!serverRequest) {
         sendError(res, 400, "Invalid request: could not parse RPC method from URL", "INVALID_REQUEST");
         return;
       }
-      serverRequest.signal = controller.signal;
+      serverRequest.signal = scope?.signal ?? controller.signal;
+      serverRequest.scope = scope;
 
-      const serverResponse = await server.handle(serverRequest);
+      const serverResponse = await calls.handle(serverRequest);
       if (serverResponse.stream) {
         await streamToHttp(serverResponse, serverResponse.stream, req, res, controller.signal, isRepeatableCall(serverRequest.method));
         return;
@@ -703,7 +742,9 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       // The call ends as on the other faces, with UNAVAILABLE. Only a repeatable call asks for a
       // retry: another call can have had its effect (CLI-48). A value goes out: the call ended
       // before the cut stopped it.
-      const cut = cutRequests.has(controller) && serverResponse.status.type === "error";
+      // The cooperative abort of the drain cuts the call through its scope.
+      const { status } = serverResponse;
+      const cut = status.type === "error" && (cutRequests.has(controller) || (status.code === "ABORTED" && scope?.signal.aborted === true));
       toHttp(cut ? { ...serverResponse, status: { type: "error", ...stoppedCallError(isRepeatableCall(serverRequest.method)) } } : serverResponse, res);
     } catch (error) {
       if (!res.headersSent) sendLastResort(res, error, serverRequest ?? undefined, (error as Error).message || "Internal server error");
@@ -714,23 +755,24 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
   };
 
   /** This function serves a request, and does not reject: an error ends the response with 500. */
-  const settle = (req: IncomingMessage, res: NodeResponse): Promise<void> =>
-    serve(req, res).catch((error: unknown) => {
+  const settle = (req: IncomingMessage, res: NodeResponse, scope: Scope | undefined): Promise<void> =>
+    serve(req, res, scope).catch((error: unknown) => {
       if (!res.headersSent) sendLastResort(res, error, undefined, error instanceof Error ? error.message : String(error));
       else if (!res.writableEnded) res.destroy();
     });
 
-  const handler = ((req: IncomingMessage, res: NodeResponse): boolean => {
+  const handler = ((req: IncomingMessage, res: NodeResponse, scope?: Scope): boolean => {
     if (!matches(req)) return false;
-    void settle(req, res);
+    // A framework can give another third argument, for example the function next
+    void settle(req, res, asScope(scope));
     return true;
   }) as NodeProcedureHandler;
 
   return Object.assign(handler, {
     basePath,
-    async handle(req: IncomingMessage, res: NodeResponse): Promise<boolean> {
+    async handle(req: IncomingMessage, res: NodeResponse, scope?: Scope): Promise<boolean> {
       if (!matches(req)) return false;
-      await settle(req, res);
+      await settle(req, res, asScope(scope));
       return true;
     },
     matches,

@@ -38,6 +38,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readCommandLine } from "./lib/command-line.ts";
 import { gitDependencies, publicPackages, root, run } from "./lib/workspace.ts";
 import { NEW_SCOPE, OLD_SCOPE, OLD_TO_NEW } from "./lib/old-names.ts";
 
@@ -49,20 +50,19 @@ interface StagedVersion {
   readonly status: string;
 }
 
-const argv = process.argv.slice(2);
-const flag = (name: string): boolean => argv.includes(name);
-const value = (name: string): string | undefined => {
-  const index = argv.indexOf(name);
-  return index === -1 ? undefined : argv[index + 1];
-};
-const dryRun = flag("--dry-run");
-const trust = flag("--trust");
-const approve = flag("--approve");
-const lock = flag("--lock");
-const publishDirect = flag("--publish");
-const deprecateOld = flag("--deprecate-old");
-const otp = value("--otp");
-const only = value("--only")?.split(",").map((s) => s.trim());
+const line = readCommandLine(
+  process.argv.slice(2),
+  { values: ["otp", "only"], switches: ["dry-run", "publish", "approve", "trust", "deprecate-old", "lock"] },
+  "node scripts/npm-bootstrap.ts [--dry-run] [--publish] [--approve] [--trust] [--deprecate-old] [--lock] [--otp <code>] [--only <name>,<name>]",
+);
+const dryRun = line.on("dry-run");
+const trust = line.on("trust");
+const approve = line.on("approve");
+const lock = line.on("lock");
+const publishDirect = line.on("publish");
+const deprecateOld = line.on("deprecate-old");
+const otp = line.value("otp");
+const only = line.value("only")?.split(",").map((s) => s.trim());
 
 const REPO = "mark1russell7/client";
 const WORKFLOW = "release.yml";

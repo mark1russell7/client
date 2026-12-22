@@ -12,7 +12,7 @@ import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:f
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { gateLine, jobModels, type PairedTime, writeGateLine } from "@mark1russell7/rigor-bench";
-import { caseClaim, joinJobs, overStated, passingLimit, READ_CASES, storeGate, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
+import { caseClaim, joinJobs, overStated, passingLimit, READ_CASES, SLOW_RATIO, slowRounds, storeGate, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
 import { poolErrors, type KeptError } from "./write-cases.js";
 
 /** The CI runs that a limit needs. */
@@ -78,6 +78,7 @@ const report = {
   cases: verdict.cases.map(caseRead),
   claims: [...READ_CASES, ...WRITE_CASES].map((name) => caseClaim(gate.flips ?? [], name)),
   reportOnly: result.reported.map(caseRead),
+  slowRounds: slowRounds(joined).map((entry) => ({ ...entry, ratios: entry.ratios.map(round) })),
   failedWritesOfHead: failures,
   errorsOfHead: poolErrors(counts.filter((row) => row.arm === "after")),
   env: jobs.map(({ job, env }) => ({ job, env })),
@@ -89,6 +90,9 @@ for (const claim of report.claims) {
   const head = claim.claim === null ? `${claim.case}: no claim yet` : `${claim.case}: claim ${String(claim.claim)}`;
   console.log(`${head}, held in ${String(claim.k)} of ${String(claim.n)} flip runs, Wilson low ${String(claim.wilsonLow)} (${claim.record || "no flip run"})`);
   for (const line of claim.breaks) console.log(`${claim.case}: detection does not rise with the slowdown: ${line}`);
+}
+for (const { case: name, rounds, slow, ratios } of report.slowRounds) {
+  if (slow > 0) console.log(`${name}: ${String(slow)} of ${String(rounds)} rounds took more than ${String(SLOW_RATIO)} times the base, the slowest ${String(ratios[0])} times`);
 }
 // A look with --more is not the last look, so its outcome is not final
 const last = values.enforce === true || values.more === undefined;

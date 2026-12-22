@@ -18,6 +18,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { median, quantile } from "@mark1russell7/rigor-statistics";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { Client } from "@procedures/client";
@@ -33,9 +34,8 @@ const GROUPS = [1, 10];
 /** A peak second has this many times the mean rate of a day. */
 const PEAK = 10;
 const SCALES = [100_000, 1_000_000, 10_000_000, 100_000_000];
-const flip = process.argv.includes("--flip");
+const { flip = false, out } = parseArgs({ options: { flip: { type: "boolean" }, out: { type: "string" } } }).values;
 const ROUNDS = flip ? 1 : 5;
-const out = process.argv.find((one) => one.startsWith("--out="))?.slice("--out=".length);
 
 const rateOf = (scale: number): number => (scale / 86_400) * PEAK;
 

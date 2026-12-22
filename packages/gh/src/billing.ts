@@ -8,6 +8,8 @@
  * - `BILLING_PERMISSIONS` gives the permission of a fine-grained token for each endpoint.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+import { checkLogin } from "./login.js";
 import type { RestAnswer, RestClient, RestRequest } from "./rest.js";
 
 /** The account of a billing read: the personal account of a user, or an organization. */
@@ -101,19 +103,6 @@ export const BILLING_PERMISSIONS: Readonly<Record<BillingEndpoint, BillingPermis
   organizationUsage: { endpoint: "GET /organizations/{org}/settings/billing/usage", owner: "organization", permission: "Administration", access: "read" },
   organizationBudgets: { endpoint: "GET /organizations/{org}/settings/billing/budgets", owner: "organization", permission: "Administration", access: "read" },
 };
-
-/** A login of GitHub: 1 to 39 letters, digits and single hyphens. A hyphen is not first or last. */
-const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-
-// This check moves to the entry `/read` of `@mark1russell7/optional` when that entry is on npm.
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function checkLogin(login: string): string {
-  if (!LOGIN.test(login)) throw new RangeError(`"${login}" is not a login of GitHub.`);
-  return login;
-}
 
 function checkWhole(name: string, value: number, low: number, high: number): string {
   if (!Number.isInteger(value) || value < low || value > high) throw new RangeError(`The ${name} ${String(value)} is not a whole number from ${String(low)} to ${String(high)}.`);

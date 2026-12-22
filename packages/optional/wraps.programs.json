@@ -1,0 +1,177 @@
+{
+  "programs": [
+    {
+      "name": "format-of-a-duration-that-can-be-absent",
+      "description": "The text of a duration in milliseconds that can be null. optional maps a present value through quantity, and gives a fallback text for an absent value.",
+      "program": {
+        "$proc": [
+          "optional",
+          "getOr"
+        ],
+        "input": {
+          "o": {
+            "$proc": [
+              "optional",
+              "map"
+            ],
+            "input": {
+              "o": {
+                "$proc": [
+                  "optional",
+                  "fromNullable"
+                ],
+                "input": {
+                  "value": 1500
+                }
+              },
+              "f": {
+                "$proc": [
+                  "quantity",
+                  "format"
+                ],
+                "input": {
+                  "amount": {
+                    "$proc": [
+                      "quantity",
+                      "quantity"
+                    ],
+                    "input": {
+                      "value": {
+                        "$ref": "v"
+                      },
+                      "unit": "ms"
+                    }
+                  }
+                },
+                "$when": "$never"
+              }
+            }
+          },
+          "fallback": "unknown"
+        }
+      },
+      "result": "1,500 ms"
+    },
+    {
+      "name": "duration-field-of-an-unknown-record",
+      "description": "The text of the field durationMs of a record that came from outside, for example a parsed JSON body. optional.read gives the number, or null for a value of a different type. optional maps a present value through quantity, and gives a fallback text for an absent value.",
+      "program": {
+        "$proc": [
+          "optional",
+          "getOr"
+        ],
+        "input": {
+          "o": {
+            "$proc": [
+              "optional",
+              "map"
+            ],
+            "input": {
+              "o": {
+                "$proc": [
+                  "optional",
+                  "fromNullable"
+                ],
+                "input": {
+                  "value": {
+                    "$proc": [
+                      "optional",
+                      "read",
+                      "numberOf"
+                    ],
+                    "input": {
+                      "value": {
+                        "id": "a1",
+                        "durationMs": 2500
+                      },
+                      "key": "durationMs"
+                    }
+                  }
+                }
+              },
+              "f": {
+                "$proc": [
+                  "quantity",
+                  "format"
+                ],
+                "input": {
+                  "amount": {
+                    "$proc": [
+                      "quantity",
+                      "quantity"
+                    ],
+                    "input": {
+                      "value": {
+                        "$ref": "v"
+                      },
+                      "unit": "ms"
+                    }
+                  }
+                },
+                "$when": "$never"
+              }
+            }
+          },
+          "fallback": "unknown"
+        }
+      },
+      "result": "2,500 ms"
+    },
+    {
+      "name": "json-pointer-of-the-first-bad-item",
+      "description": "The JSON Pointer of the first bad item of a list that came from outside, for example a parsed JSON body. optional.read decodes each item as a text, and gives an error with the path of the bad item. optional gives that error to optional.schema, which gives the JSON Pointer of the path.",
+      "program": {
+        "$proc": [
+          "optional",
+          "mapErr"
+        ],
+        "input": {
+          "r": {
+            "$proc": [
+              "optional",
+              "read",
+              "decodeArray"
+            ],
+            "input": {
+              "item": {
+                "$proc": [
+                  "optional",
+                  "read",
+                  "decodeText"
+                ],
+                "input": {
+                  "value": {
+                    "$ref": "value"
+                  }
+                },
+                "$when": "$never"
+              },
+              "value": [
+                "a",
+                7,
+                "c"
+              ]
+            }
+          },
+          "f": {
+            "$proc": [
+              "optional",
+              "schema",
+              "pointerText"
+            ],
+            "input": {
+              "path": {
+                "$ref": "e.path"
+              }
+            },
+            "$when": "$never"
+          }
+        }
+      },
+      "result": {
+        "tag": "err",
+        "error": "/1"
+      }
+    }
+  ]
+}

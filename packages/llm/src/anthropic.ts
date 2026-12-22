@@ -4,7 +4,8 @@
  * The procedures send each request with the `fetch` of the module settings, not through
  * `http.request`. The API key goes in a header. The input of a nested call is visible to the
  * interceptors and to the traces of the host. The key comes from an environment variable that the
- * module names. An input cannot give a key.
+ * module names. An input cannot give a key. In place of a key, a host can give a credential: a
+ * source of access tokens with a short life (`federation.ts`).
  *
  * A request stops at the earliest of its time limit, the deadline of its capability and the abort
  * of the caller. A stop is an `InvocationError` with the code `TIMEOUT` or `ABORTED`. A request
@@ -40,9 +41,19 @@ export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 /** The largest answer that the procedures read, in bytes. */
 const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
+/** A source of access tokens of the API, in place of an API key. The requests send the token as `authorization: Bearer`. */
+export interface LlmCredential {
+  /** This method gives a token that a request can use at this time. It throws when the signal aborts. */
+  readonly get: (signal: AbortSignal) => Promise<string>;
+  /** This method forgets a token that the API refused with the status 401. The next `get` gives a new token. */
+  readonly drop: (token: string) => void;
+}
+
 /** What the procedures of a module use. */
 export interface LlmSettings {
   readonly apiKeyEnv: string;
+  /** The source of access tokens. With it, the requests of the Messages API do not read the API key. */
+  readonly credential?: LlmCredential | undefined;
   /** This function gives the variables at the time of a call. */
   readonly env: () => EnvSource;
   readonly fetch: FetchFunction;
@@ -228,9 +239,10 @@ function retryableStatus(status: number): boolean {
 
 /**
  * The error of an answer with an error status. The message has the type and the message of the
- * API. The header `x-should-retry` of the API overrides the rule of the status.
+ * API. The header `x-should-retry` of the API overrides the rule of the status. `server` names the
+ * server that answered.
  */
-export function apiError(response: Response, text: string, key: string): LlmError {
+export function apiError(response: Response, text: string, key: string, server = "the API"): LlmError {
   const { status } = response;
   let detail = text.slice(0, 500);
   try {
@@ -243,7 +255,7 @@ export function apiError(response: Response, text: string, key: string): LlmErro
   const safe = withoutKey(detail, key);
   const should = response.headers.get("x-should-retry");
   const retryable = should === "true" ? true : should === "false" ? false : retryableStatus(status);
-  return new LlmError("API_ERROR", `llm: the API answered ${status}: ${safe}`, { status, retryable, retryAfterMs: retryAfterMs(response.headers) });
+  return new LlmError("API_ERROR", `llm: ${server} answered ${status}: ${safe}`, { status, retryable, retryAfterMs: retryAfterMs(response.headers) });
 }
 
 /** The body of an answer as text, with a size limit. */
@@ -260,7 +272,8 @@ export async function readText(response: Response): Promise<string> {
  * the time limit, at the deadline and at the abort of the caller.
  */
 export interface RequestScope {
-  readonly key: string;
+  /** The secret of the request, for the redaction of the messages. `postMessages` sets it to the token of a credential. */
+  key: string;
   readonly signal: AbortSignal;
   /** The reason of a stop, or undefined while the request runs. */
   readonly stopped: () => "timeout" | "caller" | undefined;
@@ -273,9 +286,10 @@ export interface RequestScope {
 /**
  * This function opens the scope of one request. It throws `NO_API_KEY` without a key, `TIMEOUT`
  * when the deadline passed and `ABORTED` when the caller aborted, before a request goes out.
- * A request to a server with no key gives the empty text as `key`.
+ * A request to a server with no key gives the empty text as `key`. With a credential, the key is
+ * empty until `postMessages` gets the token.
  */
-export function openScope(settings: LlmSettings, limits: CallLimits, key: string = apiKey(settings)): RequestScope {
+export function openScope(settings: LlmSettings, limits: CallLimits, key: string = settings.credential === undefined ? apiKey(settings) : ""): RequestScope {
   const { path, ctx } = limits;
   const left = deadlineLeft(ctx);
   if (left !== undefined && left <= 0) throw new InvocationError("TIMEOUT", `The deadline of ${path.join(".")} passed before the call`, path);
@@ -315,21 +329,16 @@ export function safeMessage(error: unknown, key: string): string {
   return withoutKey(message, key);
 }
 
-/**
- * This function sends a request to the Messages API in a scope, and gives the answer with a
- * status from 200 to 299. It throws `CONNECTION` for a failed connection and `API_ERROR` for an
- * error status.
- */
-export async function postMessages(request: MessagesRequest, settings: LlmSettings, scope: RequestScope): Promise<Response> {
+/** This function sends a request one time with the headers of its key or its token, and gives the answer with any status. */
+async function postOnce(request: MessagesRequest, settings: LlmSettings, scope: RequestScope, authorization: Record<string, string>): Promise<Response> {
   const headers: Record<string, string> = {
     "content-type": "application/json",
-    "x-api-key": scope.key,
+    ...authorization,
     "anthropic-version": ANTHROPIC_VERSION,
   };
   if (request.fallbacks !== undefined) headers["anthropic-beta"] = FALLBACK_BETA;
-  let response: Response;
   try {
-    response = await settings.fetch(messagesUrl(settings.baseUrl), {
+    return await settings.fetch(messagesUrl(settings.baseUrl), {
       method: "POST",
       headers,
       body: JSON.stringify(request),
@@ -341,6 +350,31 @@ export async function postMessages(request: MessagesRequest, settings: LlmSettin
     }
     throw error;
   }
+}
+
+/** This function sends a request with a token of the credential. After a 401, it drops the token and sends one more time with a new token. */
+async function postWithCredential(request: MessagesRequest, settings: LlmSettings, scope: RequestScope, credential: LlmCredential): Promise<Response> {
+  const post = async (): Promise<Response> => {
+    scope.key = await credential.get(scope.signal);
+    return postOnce(request, settings, scope, { authorization: `Bearer ${scope.key}` });
+  };
+  const first = await post();
+  if (first.status !== 401) return first;
+  await first.body?.cancel();
+  credential.drop(scope.key);
+  return post();
+}
+
+/**
+ * This function sends a request to the Messages API in a scope, and gives the answer with a
+ * status from 200 to 299. It throws `CONNECTION` for a failed connection and `API_ERROR` for an
+ * error status.
+ */
+export async function postMessages(request: MessagesRequest, settings: LlmSettings, scope: RequestScope): Promise<Response> {
+  const response =
+    settings.credential === undefined
+      ? await postOnce(request, settings, scope, { "x-api-key": scope.key })
+      : await postWithCredential(request, settings, scope, settings.credential);
   if (!response.ok) throw apiError(response, await readText(response), scope.key);
   return response;
 }

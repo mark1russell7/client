@@ -35,6 +35,7 @@ LOCAL_MODELS: dist/local/models.d.ts#LOCAL_MODELS
 type LlamaBenchTest: dist/llama-bench.d.ts#LlamaBenchTest
 LlmCompleteInput: dist/types.d.ts#LlmCompleteInput
 LlmCompleteOutput: dist/types.d.ts#LlmCompleteOutput
+type LlmCredential: dist/anthropic.d.ts#LlmCredential
 LlmEffort: dist/types.d.ts#LlmEffort
 type LlmEmbedInput: dist/embeddings.d.ts#LlmEmbedInput
 type LlmEmbedOutput: dist/embeddings.d.ts#LlmEmbedOutput
@@ -104,6 +105,17 @@ LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
 createLlmModule: dist/module.d.ts#createLlmModule
 llmModule: dist/module.d.ts#llmModule
 registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
+
+## ./federation (dist/federation.d.ts): names
+
+DEFAULT_EXCHANGE_TIMEOUT_MS: dist/federation.d.ts#DEFAULT_EXCHANGE_TIMEOUT_MS
+FederationOptions: dist/federation.d.ts#FederationOptions
+FederationRule: dist/federation.d.ts#FederationRule
+GoogleIdentityOptions: dist/federation.d.ts#GoogleIdentityOptions
+IdentityToken: dist/federation.d.ts#IdentityToken
+federatedCredential: dist/federation.d.ts#federatedCredential
+federationRuleFromEnv: dist/federation.d.ts#federationRuleFromEnv
+googleIdentityToken: dist/federation.d.ts#googleIdentityToken
 
 ## ./browser (dist/browser.d.ts): names
 
@@ -208,9 +220,16 @@ export declare const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 ### dist/anthropic.d.ts#FetchFunction
 export type FetchFunction = (url: string, init: RequestInit) => Promise<Response>;
 
+### dist/anthropic.d.ts#LlmCredential
+export interface LlmCredential {
+    readonly get: (signal: AbortSignal) => Promise<string>;
+    readonly drop: (token: string) => void;
+}
+
 ### dist/anthropic.d.ts#LlmSettings
 export interface LlmSettings {
     readonly apiKeyEnv: string;
+    readonly credential?: LlmCredential | undefined;
     readonly env: () => EnvSource;
     readonly fetch: FetchFunction;
     readonly baseUrl: string;
@@ -286,6 +305,44 @@ export interface LlmErrorOptions {
     readonly retryable?: boolean | undefined;
     readonly retryAfterMs?: number | undefined;
 }
+
+### dist/federation.d.ts#DEFAULT_EXCHANGE_TIMEOUT_MS
+export declare const DEFAULT_EXCHANGE_TIMEOUT_MS = 30000;
+
+### dist/federation.d.ts#FederationOptions
+export interface FederationOptions extends FederationRule {
+    readonly identityToken: IdentityToken;
+    readonly baseUrl?: string | undefined;
+    readonly fetch?: FetchFunction | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/federation.d.ts#FederationRule
+export interface FederationRule {
+    readonly federationRuleId: string;
+    readonly organizationId: string;
+    readonly serviceAccountId?: string | undefined;
+    readonly workspaceId?: string | undefined;
+}
+
+### dist/federation.d.ts#GoogleIdentityOptions
+export interface GoogleIdentityOptions {
+    readonly audience?: string | undefined;
+    readonly fetch?: FetchFunction | undefined;
+}
+
+### dist/federation.d.ts#IdentityToken
+export type IdentityToken = (signal: AbortSignal) => Promise<string>;
+
+### dist/federation.d.ts#federatedCredential
+export declare function federatedCredential(options: FederationOptions): LlmCredential;
+
+### dist/federation.d.ts#federationRuleFromEnv
+export declare function federationRuleFromEnv(env: EnvSource): FederationRule | undefined;
+
+### dist/federation.d.ts#googleIdentityToken
+export declare function googleIdentityToken(options?: GoogleIdentityOptions): IdentityToken;
 
 ### dist/llama-bench.d.ts#LlamaBenchTest
 export interface LlamaBenchTest {
@@ -656,6 +713,7 @@ export declare function workerWasm(url: string, page: string): string;
 ### dist/module.d.ts#LlmModuleOptions
 export interface LlmModuleOptions {
     readonly apiKeyEnv?: string | undefined;
+    readonly credential?: LlmCredential | undefined;
     readonly defaultModel?: string | undefined;
     readonly baseUrl?: string | undefined;
     readonly fallback?: boolean | undefined;

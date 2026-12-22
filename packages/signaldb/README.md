@@ -8,7 +8,7 @@
 npm install @procedures/signaldb @procedures/store @signaldb/core
 ```
 
-The package has classes and no procedures. An import of the package registers nothing.
+The package operates with SignalDB 1 (`^1.8.1`) and SignalDB 2 (`^2.0.1`). SignalDB 2.0.0 loses a write that the app makes during the first load, so the range does not have it. The package has classes and no procedures. An import of the package registers nothing.
 
 ## Example
 
@@ -29,8 +29,9 @@ const storage = new HybridStorage<Todo>(new ApiStorage(client, { collection: "to
   syncState: new IndexedDbSyncStateStore("todos-sync"),
 });
 
-// A write of the app on the collection goes into the queue, and the sync sends it
-todos.insert({ id: "t1", title: "Write the docs" });
+// A write of the app on the collection goes into the queue, and the sync sends it.
+// In SignalDB 2, the write gives a promise.
+await todos.insert({ id: "t1", title: "Write the docs" });
 
 // A cursor of the app sees the changes that the sync writes
 todos.find({ done: false }).fetch();
@@ -39,8 +40,11 @@ todos.find({ done: false }).fetch();
 ## How the storage operates
 
 - The app owns the collection. `close()` stops the storage, and the collection stays open with its items.
-- Each operation waits for the load of the persistence of the collection (`isReady()`). After a failed load, the collection operates in memory, and the storage also operates.
-- Each write of SignalDB is synchronous. The storage reads, tests and writes in one step, so a `patch()` and an expected version are atomic.
+- Each operation waits for the load of the persistence of the collection: `isReady()` of SignalDB 1, or `ready()` of SignalDB 2. After a failed load, the collection operates in memory, and the storage also operates.
+- SignalDB 1 can lose a write that the app makes during the last read of the first load. The storage writes such an item again after the load, so the persistence also gets it.
+- The writes of the storage run one at a time. The storage reads, tests and writes in one synchronous step, so a `patch()` and an expected version are atomic.
+- With SignalDB 2, a write of the storage resolves after the persistence has the item. The item is in the collection at once.
+- A collection of SignalDB 2 with a validator reads the item before each write, and it waits for that read. A write of the app can come between the test and the write of the storage.
 - A write of several items is one `batch()` of the collection. The validators of the collection examine each item first, so a refused item changes nothing.
 - Each write takes a copy of its value, and each read gives a new copy.
 - The entries keep the order of the collection: the order of the first set of each id.
@@ -76,11 +80,13 @@ const storage = new SignalDbStorage<Doc>(collection, { codec });
 | Change | Batch |
 | --- | --- |
 | A write of the storage | One batch for each write, with the `origin` of the write, before the write resolves |
-| A change that the app makes directly on the collection: `insert`, `updateOne`, `replaceOne`, `removeOne` and the others | One batch for each change, with no origin, at once |
+| A change that the app makes directly on the collection: `insert`, `updateOne`, `replaceOne`, `removeOne` and the others | One batch for each change, with no origin, when the collection sends its event |
 
 - A `HybridStorage` with `capture: "observe"` puts the changes of the app into its queue.
 - The writes of the `HybridStorage` have its origin, so the capture does not send them back to the remote.
-- The storage listens to the collection only while an observer is there.
+- SignalDB 1 sends the event in the call of the write. SignalDB 2 sends it after the persistence has the item.
+- The observers get the changes of one id in their order. A change of the app that comes after a write of the storage waits for the batch of that write.
+- The storage listens to the collection only while an observer is there. With SignalDB 1, it also listens during the first load.
 - A load of the persistence changes the items without the events of a change. `observe()` does not tell it.
 - An item of a change that the storage cannot read goes to the option `onObserverError`. The write of the app does not fail.
 
@@ -95,8 +101,8 @@ const storage = new SignalDbStorage<Doc>(collection, { codec });
 ## What the storage does not have
 
 - `getChangesSince()`: the storage keeps no change log. The `HybridStorage` asks its remote for the changes.
-- `getIds()`: a cursor of SignalDB copies each item, so the ids cost as much as the entries.
+- `getIds()`: a read copies each item, so the ids cost as much as the entries.
 
 ## Tests
 
-The contract suite of `@procedures/collections/testing` tests the storage, and a `HybridStorage` with the storage as its local copy. More tests examine the capture of the writes of the app and the pulls that the capture does not send back. Other tests examine the live cursors, the persistence, the validators and the close.
+The tests operate on SignalDB 1 and on SignalDB 2. The contract suite of `@procedures/collections/testing` tests the storage, and a `HybridStorage` with the storage as its local copy. More tests examine the capture of the writes of the app and the pulls that the capture does not send back. Other tests examine the live cursors, the persistence, the validators and the close.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BROWSER_ENV, CHROME_PATH_ENV, browserCandidates, findBrowser } from "./browser.js";
+import { BROWSER_ENV, CHROME_PATH_ENV, browserCandidates, findBrowser, findBrowsers } from "./browser.js";
 
 const none = (): boolean => false;
 
@@ -71,5 +71,37 @@ describe("findBrowser", () => {
 
   it("gives undefined when no browser exists", () => {
     expect(findBrowser({ env: { PATH: "/usr/bin" }, platform: "linux", exists: none })).toBeUndefined();
+  });
+});
+
+describe("findBrowsers", () => {
+  const env = { PATH: "/usr/bin" };
+  const same = (path: string): string => path;
+
+  it("gives only the browser that the caller or the environment names", () => {
+    expect(findBrowsers({ executable: "/opt/browser", env, platform: "linux", exists: () => true })).toEqual(["/opt/browser"]);
+    expect(findBrowsers({ env: { ...env, [CHROME_PATH_ENV]: "/b" }, platform: "linux", exists: () => true })).toEqual(["/b"]);
+  });
+
+  it("gives each browser that exists, and the first one is the answer of findBrowser", () => {
+    const options = { env, platform: "linux" as const, realPath: same, exists: (path: string) => path === "/usr/bin/chromium" || path === "/usr/bin/microsoft-edge" };
+    expect([...findBrowsers(options)].sort()).toEqual(["/usr/bin/chromium", "/usr/bin/microsoft-edge"]);
+    expect(findBrowsers(options)[0]).toBe(findBrowser(options));
+    expect(findBrowsers({ ...options, exists: none })).toEqual([]);
+  });
+
+  it("counts two links to one program as one browser, and keeps a path that has no true path", () => {
+    const realPath = (path: string): string => {
+      if (path.includes("google-chrome")) return "/opt/google/chrome/google-chrome";
+      throw new Error("ELOOP");
+    };
+    const exists = (path: string): boolean => path.includes("google-chrome") || path === "/usr/bin/chromium";
+    expect(findBrowsers({ env, platform: "linux", realPath, exists })).toEqual(["/usr/bin/google-chrome", "/usr/bin/chromium"]);
+  });
+
+  it("ignores the letter case of a path on Windows", () => {
+    const exists = (path: string): boolean => path.toLowerCase().endsWith("application\\chrome.exe") && path.toLowerCase().startsWith("d:\\apps\\google");
+    const found = findBrowsers({ env: { ProgramFiles: "D:\\Apps", "ProgramFiles(x86)": "D:\\APPS" }, platform: "win32", realPath: same, exists });
+    expect(found).toEqual(["D:\\Apps\\Google\\Chrome\\Application\\chrome.exe"]);
   });
 });

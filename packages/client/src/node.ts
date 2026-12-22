@@ -47,6 +47,8 @@ export { HttpServerTransport } from "./adapters/http/server/transport.js";
 export type { HttpServerTransportOptions, HttpUrlStrategy } from "./adapters/http/server/types.js";
 export { upgradeHandler } from "./adapters/websocket/server/upgrade.js";
 export type { UpgradeHandlerOptions, NodeUpgradeHandler } from "./adapters/websocket/server/upgrade.js";
+// The call context of a listener: the scope of each request then has the trace of its headers
+export { requestCallContext } from "./call-scope.js";
 export { WebSocketServerTransport } from "./adapters/websocket/server/transport.js";
 export type {
   WebSocketServerTransportOptions,

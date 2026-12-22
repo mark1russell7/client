@@ -19,6 +19,7 @@ import type { Duplex } from "stream";
 import type { RequestHandler } from "../../../server/types.js";
 import type { WebSocketServerTransportOptions } from "./types.js";
 import { WebSocketServerTransport } from "./transport.js";
+import type { Scope } from "../../../call-scope.js";
 
 /** The options of `upgradeHandler`: the options of `WebSocketServerTransport` without `server`. */
 export type UpgradeHandlerOptions = Omit<WebSocketServerTransportOptions, "server">;
@@ -29,7 +30,8 @@ export type UpgradeHandlerOptions = Omit<WebSocketServerTransportOptions, "serve
  * touch the socket.
  */
 export interface NodeUpgradeHandler {
-  (req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
+  /** `scope` is the scope of the upgrade request. The HTTP transport of `@mark1russell7/service` gives it as the fourth argument. */
+  (req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope): boolean;
   /** The path of the endpoint. */
   readonly path: string;
   /**
@@ -74,7 +76,7 @@ export function upgradeHandler(server: RequestHandler, options: UpgradeHandlerOp
   // A new face: a cookie is trusted only from a named origin (CSRF)
   transport.nameOriginsForCookies();
   transport.open();
-  const handler = ((req: IncomingMessage, socket: Duplex, head: Buffer): boolean => transport.upgrade(req, socket, head)) as NodeUpgradeHandler;
+  const handler = ((req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope): boolean => transport.upgrade(req, socket, head, scope)) as NodeUpgradeHandler;
   return Object.assign(handler, {
     path: transport.path,
     transport,

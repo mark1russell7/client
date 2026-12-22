@@ -1,0 +1,191 @@
+# The public API of @procedures/room-view
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ROOM_DURATION_METRIC: dist/telemetry.d.ts#ROOM_DURATION_METRIC
+ROOM_FAILURE_EVENT: dist/telemetry.d.ts#ROOM_FAILURE_EVENT
+ROOM_FINDINGS_METRIC: dist/telemetry.d.ts#ROOM_FINDINGS_METRIC
+ROOM_FINDING_PARTS: dist/file.d.ts#ROOM_FINDING_PARTS
+ROOM_SCOPE: dist/telemetry.d.ts#ROOM_SCOPE
+RoomAddOn: dist/add-ons.d.ts#RoomAddOn
+RoomCheckOutput: dist/module.d.ts#RoomCheckOutput
+RoomFile: dist/file.d.ts#RoomFile
+RoomFileInput: dist/module.d.ts#RoomFileInput
+RoomFileRead: dist/file.d.ts#RoomFileRead
+RoomFinding: dist/file.d.ts#RoomFinding
+RoomFindingPart: dist/file.d.ts#RoomFindingPart
+RoomLayerMarks: dist/module.d.ts#RoomLayerMarks
+RoomMarksOutput: dist/module.d.ts#RoomMarksOutput
+RoomReadOutput: dist/module.d.ts#RoomReadOutput
+RoomViewModuleOptions: dist/module.d.ts#RoomViewModuleOptions
+checkRoomFile: dist/file.d.ts#checkRoomFile
+createRoomViewModule: dist/module.d.ts#createRoomViewModule
+readRoomFile: dist/file.d.ts#readRoomFile
+registerRoomAddOn: dist/add-ons.d.ts#registerRoomAddOn
+registerRoomViewProcedures: dist/module.d.ts#registerRoomViewProcedures
+registeredRoomAddOns: dist/add-ons.d.ts#registeredRoomAddOns
+roomAddOn: dist/add-ons.d.ts#roomAddOn
+roomViewModule: dist/module.d.ts#roomViewModule
+
+## ./add-ons (dist/add-ons.d.ts): names
+
+RoomAddOn: dist/add-ons.d.ts#RoomAddOn
+registerRoomAddOn: dist/add-ons.d.ts#registerRoomAddOn
+registeredRoomAddOns: dist/add-ons.d.ts#registeredRoomAddOns
+roomAddOn: dist/add-ons.d.ts#roomAddOn
+
+## ./module (dist/module.d.ts): names
+
+RoomCheckOutput: dist/module.d.ts#RoomCheckOutput
+RoomFileInput: dist/module.d.ts#RoomFileInput
+RoomLayerMarks: dist/module.d.ts#RoomLayerMarks
+RoomMarksOutput: dist/module.d.ts#RoomMarksOutput
+RoomReadOutput: dist/module.d.ts#RoomReadOutput
+RoomViewModuleOptions: dist/module.d.ts#RoomViewModuleOptions
+createRoomViewModule: dist/module.d.ts#createRoomViewModule
+default: dist/module.d.ts#roomViewModule
+registerRoomViewProcedures: dist/module.d.ts#registerRoomViewProcedures
+roomViewModule: dist/module.d.ts#roomViewModule
+
+## ./register (dist/register.d.ts): names
+
+RoomCheckOutput: dist/module.d.ts#RoomCheckOutput
+RoomFileInput: dist/module.d.ts#RoomFileInput
+RoomLayerMarks: dist/module.d.ts#RoomLayerMarks
+RoomMarksOutput: dist/module.d.ts#RoomMarksOutput
+RoomReadOutput: dist/module.d.ts#RoomReadOutput
+RoomViewModuleOptions: dist/module.d.ts#RoomViewModuleOptions
+createRoomViewModule: dist/module.d.ts#createRoomViewModule
+registerRoomViewProcedures: dist/module.d.ts#registerRoomViewProcedures
+roomViewModule: dist/module.d.ts#roomViewModule
+
+## Declarations
+
+### dist/add-ons.d.ts#RoomAddOn
+export interface RoomAddOn {
+    readonly addOn: AddOn<unknown>;
+    readonly marks?: AddOnMarks<unknown> | undefined;
+}
+
+### dist/add-ons.d.ts#registerRoomAddOn
+export declare function registerRoomAddOn(addOn: RoomAddOn): void;
+
+### dist/add-ons.d.ts#registeredRoomAddOns
+export declare function registeredRoomAddOns(): readonly RoomAddOn[];
+
+### dist/add-ons.d.ts#roomAddOn
+export declare function roomAddOn<Layer>(addOn: AddOn<Layer>, marks?: AddOnMarks<Layer>): RoomAddOn;
+
+### dist/file.d.ts#ROOM_FINDING_PARTS
+export declare const ROOM_FINDING_PARTS: readonly ["form", "read", "survey", "room", "layer"];
+
+### dist/file.d.ts#RoomFile
+export interface RoomFile {
+    readonly kind: FileKind;
+    readonly version: 1 | 2;
+    readonly record: Extract<RecordRead, {
+        ok: true;
+    }>["record"];
+    readonly scene: Scene;
+    readonly findings: readonly RoomFinding[];
+}
+
+### dist/file.d.ts#RoomFileRead
+export type RoomFileRead = {
+    readonly ok: true;
+    readonly file: RoomFile;
+} | {
+    readonly ok: false;
+    readonly errors: readonly string[];
+};
+
+### dist/file.d.ts#RoomFinding
+export interface RoomFinding {
+    readonly part: RoomFindingPart;
+    readonly level: FindingLevel;
+    readonly code: string;
+    readonly at: string;
+    readonly message: string;
+    readonly record?: string;
+    readonly layer?: string;
+    readonly room?: string;
+    readonly other?: string;
+}
+
+### dist/file.d.ts#RoomFindingPart
+export type RoomFindingPart = (typeof ROOM_FINDING_PARTS)[number];
+
+### dist/file.d.ts#checkRoomFile
+export declare function checkRoomFile(file: RoomFile, addOns?: readonly AddOn<unknown>[]): readonly RoomFinding[];
+
+### dist/file.d.ts#readRoomFile
+export declare function readRoomFile(value: unknown, addOns?: readonly AddOn<unknown>[]): RoomFileRead;
+
+### dist/module.d.ts#RoomCheckOutput
+export interface RoomCheckOutput {
+    readonly ok: boolean;
+    readonly kind?: RoomFile["kind"];
+    readonly version?: RoomFile["version"];
+    readonly errors: number;
+    readonly warnings: number;
+    readonly findings: readonly RoomFinding[];
+}
+
+### dist/module.d.ts#RoomFileInput
+export interface RoomFileInput {
+    readonly file: unknown;
+}
+
+### dist/module.d.ts#RoomLayerMarks
+export interface RoomLayerMarks {
+    readonly layer: string;
+    readonly marks: readonly Mark[];
+}
+
+### dist/module.d.ts#RoomMarksOutput
+export interface RoomMarksOutput {
+    readonly ok: boolean;
+    readonly layers: readonly RoomLayerMarks[];
+    readonly unread: readonly string[];
+    readonly findings: readonly RoomFinding[];
+}
+
+### dist/module.d.ts#RoomReadOutput
+export interface RoomReadOutput {
+    readonly ok: boolean;
+    readonly kind?: RoomFile["kind"];
+    readonly version?: RoomFile["version"];
+    readonly record?: RoomFile["record"];
+    readonly layers: readonly string[];
+    readonly findings: readonly RoomFinding[];
+}
+
+### dist/module.d.ts#RoomViewModuleOptions
+export interface RoomViewModuleOptions {
+    readonly addOns?: readonly RoomAddOn[];
+}
+
+### dist/module.d.ts#createRoomViewModule
+export declare function createRoomViewModule(options?: RoomViewModuleOptions): ProcedureModule;
+
+### dist/module.d.ts#registerRoomViewProcedures
+export declare function registerRoomViewProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#roomViewModule
+export declare const roomViewModule: ProcedureModule;
+
+### dist/telemetry.d.ts#ROOM_DURATION_METRIC
+export declare const ROOM_DURATION_METRIC = "room.call.duration";
+
+### dist/telemetry.d.ts#ROOM_FAILURE_EVENT
+export declare const ROOM_FAILURE_EVENT = "room.call.failure";
+
+### dist/telemetry.d.ts#ROOM_FINDINGS_METRIC
+export declare const ROOM_FINDINGS_METRIC = "room.check.findings";
+
+### dist/telemetry.d.ts#ROOM_SCOPE
+export declare const ROOM_SCOPE = "@procedures/room-view";

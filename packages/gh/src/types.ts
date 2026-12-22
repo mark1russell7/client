@@ -5,6 +5,9 @@
  * `module.ts`: an exported schema needs a written type (isolatedDeclarations).
  */
 
+import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
+import type { PullCommit } from "./states.js";
+
 /** The fields of each gh procedure. */
 export interface GhCommonInput {
   /** The repository as owner/name (default: the repository of the folder) */
@@ -50,6 +53,18 @@ export interface GhPrChecksInput extends GhCommonInput {
   pr: string;
 }
 export type GhPrChecksOutput = GhListOutput;
+
+export interface GhPrCommitsInput extends GhCommonInput {
+  repo: string;
+  pr: number;
+  last?: number | undefined;
+}
+export interface GhPrCommitsOutput {
+  /** The count of all the commits of the pull request. */
+  total: number;
+  /** The commits in the order of GitHub: the last one is the head. */
+  commits: PullCommit[];
+}
 
 export interface GhPrCreateInput extends GhCommonInput {
   title: string;
@@ -154,6 +169,68 @@ export interface GhRunDownloadOutput {
   run: number;
   /** The folder of the artifacts */
   dir: string;
+}
+
+/** A step of the output of gh.run.log. */
+export interface GhRunLogStep {
+  /** The first line of the script, or the action */
+  title: string;
+  /** The time from the first line to the last line, in seconds. Null when the log has no time stamps */
+  seconds: number | null;
+}
+
+/** An output line of gh.run.log. */
+export interface GhRunLogLine {
+  /** The time stamp of GitHub, or null */
+  at: string | null;
+  text: string;
+  /** The place of the step of the line in `steps` */
+  step: number;
+}
+
+export interface GhRunLogInput extends GhCommonInput {
+  /** The id of the job */
+  job: number;
+  /** Only the lines that contain this text */
+  contains?: string | undefined;
+  /** The most lines, from the end of the log (default 200) */
+  limit?: number | undefined;
+}
+export interface GhRunLogOutput {
+  job: number;
+  steps: GhRunLogStep[];
+  lines: GhRunLogLine[];
+  /** The count of the matching lines before the limit */
+  total: number;
+}
+
+/** The common input of a procedure that reads again until GitHub has an answer. */
+export interface GhLateReadInput extends GhCommonInput {
+  /** The most reads (default 5) */
+  reads?: number | undefined;
+  /** The wait between two reads, in milliseconds (default 10,000) */
+  waitMs?: number | undefined;
+}
+
+export interface GhPrMergeableInput extends GhLateReadInput {
+  /** The number of the pull request */
+  pr: number;
+}
+export interface GhPrMergeableOutput extends MergeableRead {
+  pr: number;
+}
+
+export interface GhCommitPullsInput extends GhLateReadInput {
+  /** The SHA of the commit */
+  sha: string;
+}
+export interface GhCommitPullsOutput {
+  sha: string;
+  /** `unknown`: GitHub listed no pull request in the reads */
+  state: CommitPullsRead["state"];
+  pulls: CommitPull[];
+  /** The reads that the procedure made */
+  reads: number;
 }
 
 /** A value of a field of gh.api. A string goes as `-f`, another value as `-F` (gh converts its type). */

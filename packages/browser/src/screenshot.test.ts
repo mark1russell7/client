@@ -4,6 +4,10 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { CommandOptions, CommandResult } from "@procedures/shell/command";
+import { createHostPolicy } from "@procedures/http";
+import { fakeLauncher } from "../test/fake-cdp.js";
+import { findBrowsers } from "./browser.js";
+import { pipeLauncher, type BrowserLauncher } from "./cdp.js";
 import type { CommandRunner } from "./run.js";
 import { isImageFile, renderScreenshot, renderScreenshotBytes, screenshotArgs, screenshotFormatOf, type ScreenshotFormat } from "./screenshot.js";
 
@@ -178,6 +182,72 @@ describe("renderScreenshot", () => {
   });
 });
 
+describe("renderScreenshot over the protocol of the browser", () => {
+  const BROWSER = "/opt/browser";
+
+  it("gives the page the width that the options ask for, also under the minimum width of a window", async () => {
+    const { launcher, browsers, argv } = fakeLauncher();
+    const output = join(scratch(), "phone.png");
+    const result = await renderScreenshot({ html: "<h1>Phone</h1>", size: { width: 390, height: 844 }, output, executable: BROWSER, launcher });
+    expect(result).toMatchObject({ path: output, format: "png", browser: BROWSER });
+    const fake = browsers[0]!;
+    const metrics = fake.sent.filter((each) => each.method === "Emulation.setDeviceMetricsOverride");
+    expect(metrics.map((each) => each.params)).toEqual([{ width: 390, height: 844, deviceScaleFactor: 1, mobile: false }]);
+    // The size comes before the page, so the first layout of the page has the width
+    expect(fake.methods().indexOf("Emulation.setDeviceMetricsOverride")).toBeLessThan(fake.methods().indexOf("Page.navigate"));
+    expect(fake.pages).toEqual(["<h1>Phone</h1>"]);
+    expect(argv[0]!.filter((arg) => arg.startsWith("--window-size") || arg.startsWith("--screenshot"))).toEqual([]);
+  });
+
+  it("gives the size, the budget and the flags of the options to the session, and removes the temporary folder", async () => {
+    const folder = scratch();
+    const { launcher, browsers, argv } = fakeLauncher();
+    const { data } = await renderScreenshotBytes({ url: "https://example.com/", budget: 1500, args: ["--no-sandbox"], executable: BROWSER, launcher, folder });
+    expect(Buffer.from(data).subarray(0, 4).toString("latin1")).toBe("\x89PNG");
+    expect(browsers[0]!.urls).toEqual(["https://example.com/"]);
+    expect(browsers[0]!.sent.find((each) => each.method === "Emulation.setVirtualTimePolicy")!.params["budget"]).toBe(1500);
+    expect(argv[0]).toContain("--no-sandbox");
+    expect(existsSync(flag(argv[0]!, "--user-data-dir")!)).toBe(false);
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("gives a picture of the error page of a page that does not load", async () => {
+    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_CONNECTION_REFUSED", errorPage: true });
+    await expect(renderScreenshotBytes({ url: "https://example.com/", executable: BROWSER, launcher })).resolves.toMatchObject({ format: "png" });
+  });
+
+  it("keeps an old output file, and stops the browser, at the time limit, after a cancel and after an empty picture", async () => {
+    const output = join(scratch(), "old.png");
+    writeFileSync(output, SIGNATURES.png);
+    const hang = new Set(["Page.captureScreenshot"]);
+    const late = fakeLauncher({ hang });
+    await expect(renderScreenshot({ html: "x", output, executable: BROWSER, timeout: 60, launcher: late.launcher })).rejects.toThrow(/did not finish in 60 ms/);
+    expect(late.browsers[0]!.closedWith).toBeDefined();
+    const controller = new AbortController();
+    const stopped = fakeLauncher({ hang });
+    const render = renderScreenshot({ html: "x", output, executable: BROWSER, signal: controller.signal, launcher: stopped.launcher });
+    setTimeout(() => controller.abort(), 20);
+    await expect(render).rejects.toThrow("The render was cancelled");
+    expect(stopped.browsers[0]!.closedWith).toBeDefined();
+    const never = fakeLauncher();
+    await expect(renderScreenshot({ html: "x", output, executable: BROWSER, signal: AbortSignal.abort(), launcher: never.launcher })).rejects.toThrow("The render was cancelled");
+    expect(never.browsers).toHaveLength(0);
+    const empty = fakeLauncher({ noShotData: true });
+    await expect(renderScreenshot({ html: "x", output, executable: BROWSER, launcher: empty.launcher })).rejects.toThrow("The browser made no PNG file");
+    expect(readFileSync(output).equals(SIGNATURES.png)).toBe(true);
+  });
+
+  it("sends the browser through the policy proxy, and fails when the proxy gets no request of a web page", async () => {
+    const { launcher, argv } = fakeLauncher();
+    const output = join(scratch(), "a.png");
+    // The fake browser sends no request, as a browser whose computer policy replaces the proxy flag
+    await expect(renderScreenshot({ url: "https://example.com/", output, executable: BROWSER, launcher, hostPolicy: createHostPolicy({}) })).rejects.toThrow(/no request through the policy proxy/);
+    expect(flag(argv[0]!, "--proxy-server")).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(existsSync(output)).toBe(false);
+    await expect(renderScreenshot({ html: "x", output, executable: BROWSER, launcher, hostPolicy: createHostPolicy({}) })).resolves.toMatchObject({ path: output });
+  });
+});
+
 describe("renderScreenshotBytes", () => {
   it("gives the picture as bytes, and removes its temporary folder", async () => {
     const folder = scratch();
@@ -223,5 +293,35 @@ describe("renderScreenshotBytes", () => {
     await expect(renderScreenshotBytes({ html: "x", env: { PATH: "" }, platform: "linux", exists: () => false, folder })).rejects.toThrow(/No browser found/);
     expect(calls).toHaveLength(0);
     expect(readdirSync(folder)).toEqual([]);
+  });
+});
+
+describe("a browser that ends with no picture", () => {
+  const programs = ["/usr/bin/microsoft-edge-stable", "/usr/bin/chromium"];
+  const twoBrowsers = { platform: "linux" as const, env: { PATH: "/usr/bin" }, exists: (path: string) => programs.includes(path), realPath: (path: string) => path };
+  const [first, second] = findBrowsers(twoBrowsers);
+  /** A launcher whose first browser is a real process that exits with `code`. The second browser is the fake one. */
+  const exits = (code: number) => {
+    const tried: string[] = [];
+    const works = fakeLauncher();
+    const launcher: BrowserLauncher = (program, args) => {
+      tried.push(program);
+      return program === first ? pipeLauncher(process.execPath, ["-e", `process.exit(${code})`]) : works.launcher(program, args);
+    };
+    return { launcher, tried };
+  };
+
+  it("gets no second try with another exit code than 0", async () => {
+    const { launcher, tried } = exits(3);
+    await expect(renderScreenshot({ html: "x", ...twoBrowsers, launcher })).rejects.toThrow("The browser stopped (exit code 3)");
+    expect(tried).toEqual([first]);
+  });
+
+  it("gives the page to the next found browser after the exit code 0", async () => {
+    const { launcher, tried } = exits(0);
+    const result = await renderScreenshot({ html: "x", output: join(scratch(), "a.png"), ...twoBrowsers, launcher });
+    expect(tried).toEqual([first, second]);
+    expect(result).toMatchObject({ browser: second, noFileFrom: first });
+    expect(isImageFile(result.path, "png")).toBe(true);
   });
 });

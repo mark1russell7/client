@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/stack-setup": {
+      "./add-on": {
+        "kind": "object-output",
+        "reason": "Its one function setupAddOn gives the add-on of the setup layer: an object with the functions that parse, join and check the layer."
+      }
+    }
+  }
+}

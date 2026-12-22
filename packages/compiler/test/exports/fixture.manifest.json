@@ -2102,6 +2102,41 @@
       }
     },
     {
+      "name": "naturals",
+      "path": [
+        "fixture",
+        "naturals"
+      ],
+      "description": "The natural numbers below a limit: an iterable output is the list of its items.",
+      "params": [
+        "limit"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "norm",
       "path": [
         "fixture",
@@ -3567,8 +3602,8 @@
     },
     {
       "name": "die",
-      "reason": "input-not-json",
-      "detail": "clock: RegExp"
+      "reason": "output-not-json",
+      "detail": "an object with the method roll"
     },
     {
       "name": "each",
@@ -3624,11 +3659,6 @@
       "name": "measure",
       "reason": "input-not-json",
       "detail": "shape: an object with the method area"
-    },
-    {
-      "name": "naturals",
-      "reason": "output-not-json",
-      "detail": "Iterable"
     },
     {
       "name": "opens",

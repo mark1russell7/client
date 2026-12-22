@@ -15,6 +15,7 @@
  */
 
 import { writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { growthVerdict } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
 import { openDatabase } from "@mark1russell7/sqlite";
@@ -25,11 +26,10 @@ import { cellName, cellOptions, matrixCells } from "../test/matrix.js";
 const JOBS = 6;
 /** The most growth of a cost for each 10 times more events. A constant cost grows 1 time, and a linear cost 10 times. */
 const MAX_GROWTH = 3;
-const flip = process.argv.includes("--flip");
+const { flip = false, shard: part = "1/1", out } = parseArgs({ options: { flip: { type: "boolean" }, shard: { type: "string" }, out: { type: "string" } } }).values;
 /** The broken arm grows fast, so it needs no large size. */
 const SIZES = flip ? [200, 2_000] : [400, 8_000];
-const option = (name: string): string | undefined => process.argv.find((one) => one.startsWith(`--${name}=`))?.slice(name.length + 3);
-const [shard = 1, shards = 1] = (option("shard") ?? "1/1").split("/").map(Number);
+const [shard = 1, shards = 1] = part.split("/").map(Number);
 
 function entryOf(cell: Parameters<typeof cellOptions>[0]): EventTypeEntry {
   const entry = decodeCatalogEntry({
@@ -101,7 +101,6 @@ for (const cell of cells) {
   process.stdout.write(`${last.outcome.padEnd(13)} ${last.growth.toFixed(2)}x  ${last.ms.map((ms) => `${ms.toFixed(3)} ms`).join(" to ")}  ${last.cell}\n`);
 }
 
-const out = option("out");
 if (out !== undefined) writeFileSync(out, `${JSON.stringify({ sizes: SIZES, jobs: JOBS, maxGrowth: MAX_GROWTH, flip, records }, null, 2)}\n`);
 const expected = flip ? "beyond" : "within";
 const wrong = records.filter((one) => one.outcome !== expected);

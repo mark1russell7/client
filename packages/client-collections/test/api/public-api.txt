@@ -310,6 +310,7 @@ treeSet: @mark1russell7/collections#treeSet (external)
 ttlCache: @mark1russell7/collections#ttlCache (external)
 ttlCollection: @mark1russell7/collections#ttlCollection (external)
 ttlMap: @mark1russell7/collections#ttlMap (external)
+valuesEqual: dist/values.d.ts#valuesEqual
 versionConflict: @procedures/client/query#versionConflict (external)
 versionConflicts: @procedures/client/query#versionConflicts (external)
 versionConflictsOf: @procedures/client/query#versionConflictsOf (external)
@@ -636,3 +637,6 @@ export interface UndoLogOptions {
 
 ### dist/undo/undo-log.d.ts#fingerprintOf
 export declare function fingerprintOf(item: unknown): string;
+
+### dist/values.d.ts#valuesEqual
+export declare function valuesEqual(a: unknown, b: unknown): boolean;

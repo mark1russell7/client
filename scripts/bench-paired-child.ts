@@ -42,6 +42,7 @@ import module from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readCommandLine } from "./lib/command-line.ts";
 
 /** A package of the code under test. */
 export type Pkg = "client" | "collections";
@@ -275,31 +276,26 @@ export function enableCompileCache(dir: string): string {
   return result.directory ?? dir;
 }
 
-/** This function gives the value of an option of the command line, or `undefined`. */
-const optionOf = (argv: readonly string[], name: string): string | undefined => {
-  const at = argv.indexOf(name);
-  return at >= 0 ? argv[at + 1] : undefined;
-};
-
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const argv = process.argv.slice(2);
-  const treeArg = optionOf(argv, "--tree");
+  const usage = "node scripts/bench-paired-child.ts --tree <folder> (--list | --input <id> --warmup <n>) [--compile-cache fresh|<folder>]";
+  const line = readCommandLine(process.argv.slice(2), { values: ["tree", "input", "warmup", "compile-cache"], switches: ["list"] }, usage);
+  const treeArg = line.value("tree");
   if (treeArg === undefined) {
-    console.error("Usage: node scripts/bench-paired-child.ts --tree <folder> (--list | --input <id> --warmup <n>)");
+    console.error(`Usage: ${usage}`);
     process.exit(2);
   }
   const tree = resolve(treeArg);
-  if (argv.includes("--list")) {
+  if (line.on("list")) {
     console.log(JSON.stringify(await listOf(tree)));
   } else {
-    const id = optionOf(argv, "--input");
+    const id = line.value("input");
     const workload = WORKLOADS.find((w) => w.id === id);
     if (workload === undefined) {
       console.error(`The input "${id}" is not a workload. The workloads: ${WORKLOADS.map((w) => w.id).join(", ")}.`);
       process.exit(2);
     }
-    const warmup = Number(optionOf(argv, "--warmup") ?? "1");
-    const cacheArg = optionOf(argv, "--compile-cache");
+    const warmup = Number(line.value("warmup") ?? "1");
+    const cacheArg = line.value("compile-cache");
     const fresh = cacheArg === "fresh" ? mkdtempSync(join(tmpdir(), "bench-compile-cache-")) : undefined;
     // The exit handler also removes the new folder when the child fails
     if (fresh !== undefined) process.on("exit", () => rmSync(fresh, { recursive: true, force: true }));

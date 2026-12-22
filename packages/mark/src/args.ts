@@ -6,6 +6,7 @@
  * name `mark` and the global flags of mark (`@procedures/lib/cli-flags`).
  */
 
+import { parseArgs } from "node:util";
 import { CLI_GLOBAL_FLAGS } from "@procedures/lib/cli-flags";
 import {
   parseCommandLine as kitParseCommandLine,
@@ -66,4 +67,13 @@ export function parseLeadingGlobals(argv: readonly string[]): {
  */
 export function parseCommandLine<T extends CommandLike>(argv: readonly string[], procedures: readonly T[]): ParsedCommandLine<T> {
   return kitParseCommandLine(argv, procedures, MARK) as ParsedCommandLine<T>;
+}
+
+/**
+ * This function tells whether the command line has `--verbose` or `-V`. The error can come from the parse, so the
+ * function accepts each other flag.
+ */
+export function wantsStack(argv: readonly string[]): boolean {
+  const { verbose } = parseArgs({ args: [...argv], options: { verbose: { type: "boolean", short: "V" } }, strict: false }).values;
+  return verbose !== undefined && String(verbose) !== "false";
 }

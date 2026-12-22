@@ -17,11 +17,15 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.list` | The pull requests of a repository: state, author, base, head, search, limit | reads |
 | `gh.pr.view` | One pull request | reads |
 | `gh.pr.checks` | The checks of a pull request | reads |
+| `gh.pr.commits` | The newest commits of a pull request, with the count of parents and the committer time of each one | reads |
 | `gh.pr.create` | Open a pull request | writes |
+| `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
+| `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
 | `gh.run.view` | One workflow run with its jobs | reads |
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
 | `gh.run.download` | Download the artifacts of a run: names, patterns, folder | writes `fs` |
+| `gh.run.log` | The steps and the output lines of one job, without the echo of each script: job, contains, limit | reads |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
@@ -142,6 +146,24 @@ const cost = items === undefined ? undefined : netAmountByProduct(items).get("ac
 - A builder throws a `RangeError` for a text that is not a valid login of GitHub, or for a period that is not valid. Thus a request stays on its endpoint.
 - GitHub gives the usage report only to an account on the enhanced billing platform.
 
+### The lists
+
+```typescript
+import { createRestClient, readAccountRepositories, readRestPages, readViewerLogin } from "@procedures/gh";
+
+const github = createRestClient({ token });
+const login = await readViewerLogin(github, signal);
+const mine = await readAccountRepositories(github, { kind: "viewer" }, { visibility: "private" }, signal);
+const secrets = await readRestPages(github, "/repos/octo/app/actions/secrets", { key: "secrets" }, signal);
+```
+
+- `readRestPages` gives the items of all the pages of a list, with 100 items in each page. `key` names the list in the body.
+- `readAccountRepositories` gives the repositories of the user of the token, of an organization or of a user.
+- GitHub gives only the public repositories of a user by the login. For your private repositories, use the kind `viewer`.
+- `readViewerLogin` gives the login of the user of the token.
+- A read gives `undefined` for a list that it cannot read to its end. It does not give a part of a list.
+- A list has at most 30 pages. `mostPages` changes this count.
+
 ### The installation tokens of a GitHub App
 
 A GitHub App gets a token for one installation with a JWT. The token is good for one hour. It can use only the repositories and the permissions of its request.
@@ -190,6 +212,26 @@ The caller reads the checks of the head first. Then the rule merges only when ea
 - `backstopAction` gives the action after such a merge, from the CI of the merge commit and of its first parent.
 - A red merge commit on a green parent gets the action `revert`. A red parent did not come from the merge.
 
+### The reads that GitHub answers late
+
+GitHub computes some answers in the background. The first read of `mergeable` is `null`, and the pull requests of a new commit are an empty list. Neither value is an answer.
+
+```typescript
+import { LATE_READ_DEFAULTS, readCommitPulls, readMergeable } from "@procedures/gh";
+
+const io = { get, clock: realClock, signal };
+const { state } = await readMergeable(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", number: 42 });
+const { pulls } = await readCommitPulls(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", sha: mergeSha });
+```
+
+- `readMergeable` gives `mergeable`, `conflict`, `closed` or `unknown`. It also gives the head and the test merge commit.
+- `unknown` tells that GitHub gave no answer in the reads. Do not use it as a conflict.
+- A merged or closed pull request gives `closed` at the first read, because GitHub computes no state for it.
+- `readCommitPulls` gives `found` or `unknown`. A commit with no pull request also gives `unknown`, after the last read.
+- The policy has the count of the reads and the backoff. The default is 5 reads with 10 seconds between them.
+- The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait. `lateRead` is the same loop for a read of your own.
+- The procedures `gh.pr.mergeable` and `gh.commit.pulls` read through `gh api`. A failed command stops them at once with its error.
+
 ### The time zone of gh on Windows
 
 On Windows, gh starts `tzutil` two times to find the local time zone when `TZ` is not set. Thus each start of gh starts 3 processes.
@@ -213,6 +255,9 @@ The entry `@procedures/gh/states` reads the states of many pull requests or file
 
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
 - `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
+- `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request: the id, the count of parents, the committer time and the author.
+- `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
+- `newestCommit(commits, { merges: false })` gives the commit with the latest committer time that is not a merge commit.
 - `fileStatesQuery(files)` and `fileStatesOf(answer, keys)` tell if the default branch has each path.
 - `commitComparePath(repo, sha)` gives the REST path of the compare of a commit with the default branch. `commitPlaceOf(status)` reads its field `status`.
 - `inBatches(list)` splits a list into batches of `STATES_BATCH` items, one query each.
@@ -228,6 +273,27 @@ for (const batch of inBatches(pulls)) {
   for (const [key, state] of pullStatesOf(answer, keys)) states.set(key, state);
 }
 ```
+
+### The log of a job
+
+The entry `@procedures/gh/job-log` reads the log of a job of GitHub Actions. It has pure functions only, and it imports no other module.
+
+GitHub prints the script of each run step in the log, in a group that starts with `##[group]Run `. Those lines are the source of the step, not its output. A search in the full log finds the text of each `echo` command, also when the command did not run.
+
+- `jobLogLines(log)` gives each line with its time stamp and its text. The text has no time stamp and no color code.
+- `outputLines(lines)` gives the lines with no echo of a script. A group with no end keeps its lines.
+- `firstOutput(lines, pattern)` gives the first output line that matches a pattern.
+- `jobLogGroups(lines)` gives each group: its title, its first line and its last line.
+- `jobLogSteps(lines)` gives the span of each step: its title, its lines and its seconds.
+- `stampOf(line)` and `logLineText(line)` read one line.
+
+```typescript
+import { firstOutput, jobLogLines } from "@procedures/gh/job-log";
+
+const pushed = firstOutput(jobLogLines(log), /^Pushed (\S+)/)?.match[1];
+```
+
+The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. `gh.run.view` gives the ids of the jobs.
 
 ## Use
 

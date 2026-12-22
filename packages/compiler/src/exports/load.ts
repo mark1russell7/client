@@ -11,6 +11,7 @@ import {
   handleModule,
   HANDLE_KEYWORD,
   handleScopeOf,
+  InvocationError,
   isHandleRef,
   type AnyProcedure,
   type Effects,
@@ -20,7 +21,7 @@ import {
 } from "@procedures/client/browser";
 import type { ExportProcedure, ExportsConstruct, ExportsJsonSchema, ExportsManifest } from "./types.js";
 import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT } from "./types.js";
-import { codecDecoder } from "./codecs.js";
+import { codecDecoder, MAX_ITERATED_ITEMS } from "./codecs.js";
 import { withDefinitions } from "./definitions.js";
 import { handleKindsOf } from "./handles.js";
 import { jsonValue } from "./json.js";
@@ -108,6 +109,9 @@ export function exportOutputSchema(manifest: ExportsManifest, procedure: ExportP
   return withDefinitions(procedure.output, manifest.$defs);
 }
 
+/** The abort signal of a call. */
+type Signal = NonNullable<ProcedureContext["signal"]>;
+
 /** A function of the package. */
 type PackageFunction = (...args: unknown[]) => unknown;
 
@@ -133,14 +137,18 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   let bound = eager;
   // The decoded form of each codec of the input, for example a bigint for its decimal string
   const decode = codecDecoder(procedure.input, defs);
-  const callWith = (functions: Bound, record: Record<string, unknown>): unknown => {
+  // The output of a lazy sequence is the list of its items
+  const iterated = procedure.output[CODEC_KEYWORD] === "iterated";
+  const callWith = (functions: Bound, record: Record<string, unknown>, signal?: Signal): unknown => {
     const decoded = decode === undefined ? record : (decode(record) as Record<string, unknown>);
-    const made = functions.fn(...argumentsOf(procedure, decoded, functions.makers));
-    return procedure.secondCall === undefined ? made : secondCallOf(procedure, made, decoded, functions.makers);
+    const first = functions.fn(...argumentsOf(procedure, decoded, functions.makers));
+    const made = procedure.secondCall === undefined ? first : secondCallOf(procedure, first, decoded, functions.makers);
+    if (!iterated) return made;
+    return isPromiseLike(made) ? made.then((given) => itemsOf(procedure, given, signal)) : itemsOf(procedure, made, signal);
   };
-  const call = async (record: Record<string, unknown>): Promise<unknown> => {
+  const call = async (record: Record<string, unknown>, signal?: Signal): Promise<unknown> => {
     bound ??= bind(await (source as () => Promise<ExportsFunctions>)());
-    return callWith(bound, record);
+    return callWith(bound, record, signal);
   };
   // The kind of each handle input, and the kind of a handle output
   const properties = (procedure.input["properties"] ?? {}) as Record<string, ExportsJsonSchema>;
@@ -174,7 +182,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
         record = { ...record };
         for (const [name, kinds] of refs) record[name] = scope.get(record[name] as HandleRef, kinds);
       }
-      if (handleOutput === undefined) return jsonValue(await call(record));
+      if (handleOutput === undefined) return jsonValue(await call(record, ctx?.signal));
       // The scope must exist before the call, so a call with no scope opens no object
       const scope = handleScopeOf(ctx);
       const made = await call(record);
@@ -276,6 +284,31 @@ function secondCallOf(procedure: ExportProcedure, made: unknown, record: Record<
     return (given as PackageFunction)(...args);
   };
   return isPromiseLike(made) ? made.then(call) : call(made);
+}
+
+/**
+ * The items of a lazy sequence, up to the `maxItems` of the output. A sequence with more items is an
+ * error, because a short list looks like the full result. The end of the read closes the generator,
+ * also after an error. A caller that aborts the call stops the read between two items.
+ */
+function itemsOf(procedure: ExportProcedure, sequence: unknown, signal: Signal | undefined): unknown[] | Promise<unknown[]> {
+  const limit = typeof procedure.output["maxItems"] === "number" ? procedure.output["maxItems"] : MAX_ITERATED_ITEMS;
+  const items: unknown[] = [];
+  const add = (item: unknown): void => {
+    signal?.throwIfAborted();
+    if (items.length >= limit) {
+      throw new InvocationError("OUTPUT_VALIDATION_ERROR", `The function ${procedure.name} gives more than ${limit} items. Give it a smaller input, or limit the sequence first`, [...procedure.path]);
+    }
+    items.push(item);
+  };
+  if (procedure.async === true && sequence !== null && typeof sequence === "object" && Symbol.asyncIterator in sequence) {
+    return (async () => {
+      for await (const item of sequence as AsyncIterable<unknown>) add(item);
+      return items;
+    })();
+  }
+  for (const item of sequence as Iterable<unknown>) add(item);
+  return items;
 }
 
 /** True for a value with a `then` method. */

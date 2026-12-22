@@ -99,7 +99,19 @@ node packages/mark/dist/cli.js --help
 
 The `mark` executable enables the compile cache of Node.js (22.1 and later) before it loads the CLI. The second and later runs read the compiled code from the cache.
 
-A study in CI on 2026-11-02 measured the code of commit `74a2801a` (`@procedures/mark` 0.46.0, Node.js 26.13, Linux), in [the record of the study](https://github.com/mark1russell7/client/actions/runs/41420191261). One `mark` call took 1019 ms with no cache and 754 ms with a warm cache. The first call after an install, or after a change of a file, wrote the cache and took approximately 170 ms more. The numbers are of that commit. A later version can give different numbers.
+<!-- measured
+The nightly run measures one `mark` call, from its start to its exit (`scripts/compile-cache.ts`). Each time is the median of 10 processes:
+
+| The cache | One `mark` call |
+|---|---|
+| No cache | {mark.no-cache} |
+| The first call after an install or a change of a file, which writes the cache | {mark.first} |
+| A warm cache | {mark.warm} |
+
+The numbers come from [the nightly run of {run.date}]({run.url}), on the code of commit `{run.commit}` (`@procedures/mark` {engine:@procedures/mark}), with Node.js 26 on Linux. The site takes them from the newest nightly run, and its build fails when they are more than {run.limit} days old.
+-->
+The nightly run measures one `mark` call with no cache, at the first call and with a warm cache. [The page of this package on the site](https://mark1russell7.github.io/client/docs/packages/mark/) shows the times of the newest nightly run, with its date and its commit.
+<!-- /measured -->
 
 The cache folder is `mark/compile-cache` in the cache folder of the user: `$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS and `%LOCALAPPDATA%` on Windows. Set `NODE_COMPILE_CACHE=<folder>` to use a different folder, or `NODE_DISABLE_COMPILE_CACHE=1` to turn the cache off. If the folder cannot be written, `mark` runs with no cache.
 
@@ -170,6 +182,7 @@ Each command that runs a procedure is a service of one request (CLI-26, decision
 - **Ctrl-C.** A first Ctrl-C starts the stop. The drain aborts the call at once: a shell command stops its process tree, and a stream ends. In the warm mode, the server aborts the call too. Before, the server continued it.
 - **A second Ctrl-C.** A second signal during the stop ends the process at once, with the exit code 1.
 - **The exit.** After the command, the runner ends the process with the exit code of the command. A timer or a socket that a procedure left open does not keep the process alive.
+- **The handles.** A command is one call, and its end closes each object that it opened, for example a database. Use an object in one `mark client chain` or in one program of `--json`. Each line of the REPL is a command of its own.
 - **The REPL.** `mark -i` starts each line in the cold mode, without the signals: the REPL keeps its process.
 - **The auto-warm (CLI-27).** With `MARK_AUTO_WARM=after-cold`, a cold command starts a background CLI server before it exits. The next command in this folder is then warm. The default is `never`.
   - The server stops by itself after `MARK_IDLE_TIMEOUT_MS` with no call. The default is 600000 (10 minutes). An open stream is a call until its end.
@@ -432,14 +445,6 @@ The build of mark writes `dist/manifest.json`. It holds the path, the CLI metada
 
 - A fingerprint records the build of each package that has procedures (its `dist/.tsbuildinfo`). When a package is built again, added or removed, the manifest is stale. Then mark loads the procedures as before and writes the manifest again.
 - mark depends on each package that has procedures, so `pnpm build` builds mark after them. A test fails when a package is missing from the dependencies of mark, or when the manifest after the build does not match the registry.
-
-Measured on Windows with Node 24 (median of 5 runs, the same machine load):
-
-| Command | Before | After |
-|---|---:|---:|
-| `mark --help` | 1127 ms | 164 ms |
-| `mark git status` (CLI server) | 1170 ms | 352 ms |
-| `mark git status --local` | 1141 ms | 1027 ms |
 
 ### Discovery of the procedures
 

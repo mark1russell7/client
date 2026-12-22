@@ -65,6 +65,15 @@ The procedure makes `packages/<name>`. It starts `cue-config init` and `cue-conf
 
 The new package joins the fixed group of `@procedures/client` in `.changeset/config.json`, and it gets the version of that group. The packages of a fixed group share one version, and the package check fails on two versions. A release can change the version of the group before the merge of the new package. So before the merge, merge `main` and set the version again.
 
+The packages `mark` and `site` list each package that registers procedures in their `devDependencies`. The procedure adds the new package to the two lists.
+
+`operations` ends with the steps that a person does:
+
+1. Start `pnpm install` and `pnpm build`.
+2. Write the tests of the package. Then start `node scripts/coverage.ts --update --packages <name>`. The coverage floor is a measured value, so the procedure does not write it.
+
+The catalogs `PACKAGES.md` and `PROCEDURES.md` need no step. They come from the build, and git does not keep them.
+
 The output gives `success`, `packageName`, `packagePath`, `created`, `operations` and `errors`.
 
 ## `lib.audit`

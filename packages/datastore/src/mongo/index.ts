@@ -17,6 +17,7 @@ import type { Logger, LogLevel } from "@procedures/client";
 import { StorageListeners } from "@procedures/collections";
 import { databaseHasTransactions, MongoDocumentStorage, watchStorageChanges, type StorageChangeHint, type StorageChangesWatch, type StorageTransactionWrite } from "@procedures/mongo";
 import type { Db, Document, MongoClient } from "mongodb";
+import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
@@ -196,17 +197,6 @@ function groupsOf(batch: readonly StoreWrite[]): Map<string, Group> {
   return groups;
 }
 
-/** This function gives the changes of the writes of a batch that changed the store. */
-function changesOf(writes: readonly StoreWrite[], done: readonly boolean[], origin: string | undefined): StoreChange[] {
-  const tag = origin === undefined ? {} : { origin };
-  return writes.flatMap((write, index): StoreChange[] => {
-    if (!done[index]) return [];
-    const { collection } = write;
-    if (write.type === "set") return [{ type: "set", collection, id: write.id, value: write.row, ...tag }];
-    return [write.type === "delete" ? { type: "delete", collection, id: write.id, ...tag } : { type: "clear", collection, ...tag }];
-  });
-}
-
 /**
  * This function opens an adapter of a MongoDB database with the tables of a catalog. It asks the server for its topology,
  * and it makes the unique indexes of the catalog.
@@ -346,7 +336,7 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
         throw refusalOf(error);
       }
       if (replicaSet) {
-        const changes = changesOf(batch, done, origin);
+        const changes = changesOfBatch(batch, done, origin);
         if (changes.length > 0) listeners.emit(changes);
       }
       return done;

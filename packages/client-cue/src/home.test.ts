@@ -150,6 +150,17 @@ describe("the generated procedures of @mark1russell7/cue", () => {
     );
   });
 
+  it("resolves the dependencies of each list of features as the home does, and refuses the callback", async () => {
+    await fc.assert(
+      fc.asyncProperty(manifests, fc.array(fc.stringMatching(/^[a-z]{1,6}$/), { maxLength: 4 }), async (manifest, extra) => {
+        const requested = [...Object.keys(manifest.features).slice(0, 2), ...extra];
+        expect(await call("resolveFeatures", { requested, manifest })).toEqual(cue.resolveFeatures(requested, manifest));
+      }),
+      params("resolve features"),
+    );
+    await expect(call("resolveFeatures", { requested: [], manifest: cue.readFeatures(), onUnknown: listedIn([]) })).rejects.toThrow(/onUnknown/);
+  });
+
   it("gives the CUE files of the home, with a sub-program as the test of each file", async () => {
     const features = ["ts", "node", "vite-react"];
     const files = [cue.cueFileOf("ts", "package"), cue.cueFileOf("vite-react", "package")];
@@ -206,12 +217,13 @@ describe("the generated procedures of @mark1russell7/cue", () => {
     await expect(call("presetFeatures", { preset: "no-such-preset" })).rejects.toThrow(/Unknown preset 'no-such-preset'/);
   });
 
-  it("has a procedure for each function of the root entry but resolveFeatures, and only the reads of the package files", () => {
+  it("has a procedure for each function of the root entry, and only the reads of the package files", () => {
     const names = cueManifest.procedures.map((procedure) => procedure.name);
-    const expected = ["featureToFieldName", "cueFileOf", "cueFiles", "cueEvalArgs", "mergePackageJson", "tsconfigPresetOf", "generateTsconfigFiles", "gitignoreText", "dependenciesJsonText", "generateFiles", "readFeatures", "presetFeatures", "tsconfigPresetPath"];
+    const expected = ["featureToFieldName", "cueFileOf", "cueFiles", "cueEvalArgs", "mergePackageJson", "tsconfigPresetOf", "generateTsconfigFiles", "gitignoreText", "dependenciesJsonText", "generateFiles", "readFeatures", "presetFeatures", "tsconfigPresetPath", "resolveFeatures"];
     expect([...names].sort()).toEqual([...expected].sort());
-    // The callback onUnknown of resolveFeatures gives no value, so a sub-program cannot give it
-    expect(cueManifest.exempt.map((exemption) => [exemption.name, exemption.reason])).toEqual([["resolveFeatures", "function-parameter"]]);
+    expect(cueManifest.exempt).toEqual([]);
+    // The optional callback onUnknown gives no value, so a sub-program cannot give it
+    expect(cueManifest.procedures.find((procedure) => procedure.name === "resolveFeatures")?.omitted).toEqual(["onUnknown"]);
     for (const procedure of cueManifest.procedures) {
       const reads = procedure.name === "readFeatures" || procedure.name === "presetFeatures" ? ["fs"] : [];
       expect(procedure.effects?.reads, procedure.name).toEqual(reads);
@@ -221,8 +233,7 @@ describe("the generated procedures of @mark1russell7/cue", () => {
 
   it("keeps the hand-written procedures next to the generated ones", () => {
     const paths = cueModule.procedures.map((procedure) => procedure.path.join("."));
-    for (const path of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate", "cue.cueFiles", "cue.generateFiles"]) expect(paths).toContain(path);
-    expect(paths).not.toContain("cue.resolveFeatures");
+    for (const path of ["cue.init", "cue.add", "cue.remove", "cue.generate", "cue.validate", "cue.cueFiles", "cue.generateFiles", "cue.resolveFeatures"]) expect(paths).toContain(path);
     expect(new Set(paths).size).toBe(paths.length);
   });
 });

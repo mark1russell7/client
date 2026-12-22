@@ -80,7 +80,9 @@ export {
   isRepeatable,
   newIdempotencyKey,
 } from "./idempotency.js";
-export type { IdempotencyOptions } from "./idempotency.js";
+export type { IdempotencyFailureReport, IdempotencyOptions, IdempotencyResults, KeyedRun } from "./idempotency.js";
+export { durableResults } from "./idempotency-store.js";
+export type { IdempotencyStore, IdempotencyStoreOperation, KeptResult } from "./idempotency-store.js";
 // What the face of a call offers the procedure (CLI-10, CLI-12)
 export {
   createElicit,

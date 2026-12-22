@@ -1,5 +1,7 @@
 // The package has no procedures. It gives functions only: the search, the run and the renders.
 export * from "./browser.js";
+// The start of the Chromium of Playwright, or of the system browser
+export * from "./launch.js";
 export { DEFAULT_TIMEOUT_MS, policyProxyArgs, type CommandRunner, type HeadlessOptions, type PageSource, type RenderResult } from "./run.js";
 export { isPdfFile, pdfArgs, renderPdf, type RenderPdfOptions, type RenderPdfResult } from "./pdf.js";
 export { pdfPageCount } from "./pdf-pages.js";

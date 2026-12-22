@@ -1627,6 +1627,158 @@ export const manifest: ExportsManifest = {
         "unit"
       ]
     },
+    "QuotaAllowed": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "const": true
+        },
+        "state": {
+          "$ref": "#/$defs/QuotaState"
+        }
+      },
+      "required": [
+        "allowed",
+        "state"
+      ]
+    },
+    "QuotaCapacityRefused": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "const": false
+        },
+        "cause": {
+          "const": "capacity"
+        },
+        "units": {
+          "type": "number"
+        },
+        "capacity": {
+          "type": "number"
+        },
+        "state": {
+          "$ref": "#/$defs/QuotaState"
+        }
+      },
+      "required": [
+        "allowed",
+        "cause",
+        "units",
+        "capacity",
+        "state"
+      ]
+    },
+    "QuotaEvent": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "give-back"
+            },
+            "units": {
+              "type": "number"
+            },
+            "at": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "units",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "note"
+            },
+            "reading": {
+              "$ref": "#/$defs/QuotaReading"
+            }
+          },
+          "required": [
+            "type",
+            "reading"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "read"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "take"
+            },
+            "units": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "units"
+          ]
+        }
+      ]
+    },
+    "QuotaReading": {
+      "type": "object",
+      "properties": {
+        "remaining": {
+          "type": "number",
+          "description": "This count is the count of units that the provider gives before its next reset."
+        },
+        "resetAt": {
+          "type": "number",
+          "description": "This instant is the next reset of the provider. When `remaining` is 0 or absent, the gate refuses each take until this instant."
+        }
+      }
+    },
+    "QuotaRecord": {
+      "type": "object",
+      "properties": {
+        "spent": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Each item is a time bucket: its start, and its count of units. The oldest bucket is first."
+        },
+        "blockedUntil": {
+          "type": "number",
+          "description": "The provider refused the key until this instant."
+        },
+        "readAt": {
+          "type": "number",
+          "description": "This instant is the last reading of the provider with a count. A give-back for a take at or before it changes nothing."
+        }
+      },
+      "required": [
+        "spent"
+      ]
+    },
     "QuotaRule": {
       "type": "object",
       "properties": {
@@ -1733,6 +1885,95 @@ export const manifest: ExportsManifest = {
         "limit",
         "reserve",
         "window"
+      ]
+    },
+    "QuotaState": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "description": "This instant is the instant of the step."
+        },
+        "used": {
+          "type": "number",
+          "description": "This count is the count of units in the window."
+        },
+        "left": {
+          "type": "number",
+          "description": "This count is the count of units that the gate gives: the limit, less the reserve and `used`. It is 0 while the provider refuses the key."
+        },
+        "resetAt": {
+          "type": "number",
+          "description": "The oldest units stop counting at this instant. With no unit in the window, it is absent."
+        },
+        "blockedUntil": {
+          "type": "number",
+          "description": "The provider refused the key until this instant."
+        }
+      },
+      "required": [
+        "at",
+        "used",
+        "left"
+      ]
+    },
+    "QuotaStep": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/QuotaRecord"
+        },
+        "state": {
+          "$ref": "#/$defs/QuotaState"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuotaAllowed"
+            },
+            {
+              "$ref": "#/$defs/QuotaCapacityRefused"
+            },
+            {
+              "$ref": "#/$defs/QuotaWaitRefused"
+            }
+          ]
+        }
+      },
+      "required": [
+        "record",
+        "state"
+      ]
+    },
+    "QuotaWaitRefused": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "const": false
+        },
+        "cause": {
+          "enum": [
+            "limit",
+            "provider"
+          ]
+        },
+        "resetAt": {
+          "type": "number"
+        },
+        "retryAfter": {
+          "$ref": "#/$defs/Quantity",
+          "description": "This time is the time from `state.at` to `resetAt`. It is always above zero."
+        },
+        "state": {
+          "$ref": "#/$defs/QuotaState"
+        }
+      },
+      "required": [
+        "allowed",
+        "cause",
+        "resetAt",
+        "retryAfter",
+        "state"
       ]
     },
     "QuotaWindow": {
@@ -4871,6 +5112,49 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "quotaStep",
+      "path": [
+        "service",
+        "quotaStep"
+      ],
+      "description": "This function is the pure step of a quota. It reads the stored record of one key at the instant `instant`, applies the event, and gives the next record and the state. It removes what does not count at the instant first. Only a take can be refused, and a refusal counts nothing. - A take of 0 units is permitted and counts nothing, also while the provider refuses the key. - A take over the capacity is refused with the cause `capacity`. - While the provider refuses the key, a take is refused with the cause `provider`. Its `resetAt` is the end of that refusal, or a later instant when the window has room for the units. - A take over the room of the window is refused with the cause `limit`, until enough of the oldest units stop counting. - With `maxBlock` in the rule, a block ends at the latest at the bound of the instant. The step applies the bound to the stored block before the event, and to the block of a note after it.",
+      "params": [
+        "rule",
+        "stored",
+        "instant",
+        "event"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "$ref": "#/$defs/QuotaRule"
+          },
+          "stored": {},
+          "instant": {
+            "type": "number"
+          },
+          "event": {
+            "$ref": "#/$defs/QuotaEvent"
+          }
+        },
+        "required": [
+          "rule",
+          "stored",
+          "instant",
+          "event"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/QuotaStep"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "recoverSpan",
       "path": [
         "service",
@@ -5553,8 +5837,8 @@ export const manifest: ExportsManifest = {
   "exempt": [
     {
       "name": "consoleLogger",
-      "reason": "function-parameter",
-      "detail": "options.console.debug: (...data: unknown[]) => void"
+      "reason": "output-not-json",
+      "detail": "an object with the method log"
     },
     {
       "name": "embeddedProcess",
@@ -5602,14 +5886,9 @@ export const manifest: ExportsManifest = {
       "detail": "options.source: (signal: AbortSignal) => J | PromiseLike<J | null | undefined> | null | undefined"
     },
     {
-      "name": "quotaStep",
-      "reason": "overload",
-      "detail": "2 signatures"
-    },
-    {
       "name": "retrier",
-      "reason": "input-not-json",
-      "detail": "options.clock: an object with the method now"
+      "reason": "output-not-json",
+      "detail": "an object with the method schedule"
     },
     {
       "name": "retry",
@@ -5633,8 +5912,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "watchdog",
-      "reason": "function-parameter",
-      "detail": "trace: Trace"
+      "reason": "output-not-json",
+      "detail": "an object with the method stop"
     },
     {
       "name": "workerLoop",
