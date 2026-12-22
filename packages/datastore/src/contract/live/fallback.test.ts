@@ -133,6 +133,14 @@ describe("fallbackStrategy", () => {
     expect(clock.waits()).toBe(0);
   });
 
+  it("ends at once for a reader that closed before the session, and tries no other strategy", async () => {
+    const clock = handClock();
+    const { opened, strategies } = strategiesOf({ websocket: [silent], poll: [works] });
+    const messages: LiveMessage[] = [];
+    for await (const message of fallbackStrategy(strategies, { clock }).open(undefined, AbortSignal.abort())) messages.push(message);
+    expect([opened, messages, clock.waits()]).toEqual([["websocket"], [], 0]);
+  });
+
   it("gives an error after the first message to the reader, and keeps the strategy for the next session", async () => {
     const clock = handClock();
     const { opened, strategies } = strategiesOf({ websocket: [fails], stream: [cut, silent], poll: [works] });
