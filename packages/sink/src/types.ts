@@ -464,6 +464,48 @@ export interface ShapeVerdictView {
   readonly ratchet: RatchetView;
 }
 
+/** A count of records, and that count divided by the count of all the records of its kind */
+export interface ShapeCountView {
+  readonly count: number;
+  /** The share, from 0 to 1 */
+  readonly share: number;
+}
+
+/** The shape of the traces of one service in a window */
+export interface TraceShapeView {
+  readonly service: string;
+  /** The count of the spans of the service in the window */
+  readonly spans: number;
+  /** The count of the traces with a span of the service in the window */
+  readonly traces: number;
+  /** The count of the spans of each of these traces, of all services: the median and the 0.9 quantile */
+  readonly spansPerTrace: { readonly p50: number; readonly p90: number };
+  /** The traces of the service with two or more spans */
+  readonly deep: ShapeCountView;
+  /** The traces of the service with spans of two or more services */
+  readonly crossService: ShapeCountView;
+  /** The spans of the service that name a parent that is not in the store */
+  readonly orphans: ShapeCountView;
+  /** The spans of the service with an attribute of the semantic conventions for HTTP, RPC, databases or messaging */
+  readonly conventions: ShapeCountView;
+  /** The count of the strings of the attributes of the service that hold the shape of a token */
+  readonly secrets: number;
+  /** The spans of the service with a link to a cause. A sink older than otel-sink 0.4.20 does not give it. */
+  readonly linked?: ShapeCountView | undefined;
+  /** The links of the service that name a span that is not in the store. A sink older than otel-sink 0.4.20 does not give it. */
+  readonly danglingLinks?: ShapeCountView | undefined;
+}
+
+/** The output of `sink.traceShape`: the shape of the traces of a window */
+export interface SinkTraceShapeOutput {
+  /** The count of the traces of the window, also of a service past the limit */
+  readonly traces: number;
+  /** The count of these traces with spans of two or more services */
+  readonly crossService: number;
+  /** The shape of each service, in the order of the names */
+  readonly services: readonly TraceShapeView[];
+}
+
 /** The output of `sink.traceShapeRatchet`: the record of the daily checks of the shape of the traces */
 export interface SinkTraceShapeRatchetOutput {
   /** The count of the checks in the record */
@@ -1021,6 +1063,31 @@ const shapeVerdict: z.ZodType<ShapeVerdictView> = z.object({
   ratchet: ratchetView,
 });
 
+const shapeCount: z.ZodType<ShapeCountView> = z.object({ count: z.number(), share: z.number() });
+const traceShapeRow: z.ZodType<TraceShapeView> = z.object({
+  service: z.string(),
+  spans: z.number(),
+  traces: z.number(),
+  spansPerTrace: z.object({ p50: z.number(), p90: z.number() }),
+  deep: shapeCount,
+  crossService: shapeCount,
+  orphans: shapeCount,
+  conventions: shapeCount,
+  secrets: z.number(),
+  linked: shapeCount.optional(),
+  danglingLinks: shapeCount.optional(),
+});
+
+export const ShapeCountViewSchema: z.ZodType<ShapeCountView> = shapeCount;
+export const TraceShapeViewSchema: z.ZodType<TraceShapeView> = traceShapeRow;
+export const SinkTraceShapeOutputSchema: z.ZodType<SinkTraceShapeOutput> = z.object({
+  traces: z.number().describe("The count of the traces of the window, also of a service past the limit"),
+  crossService: z.number().describe("The count of these traces with spans of two or more services"),
+  services: z
+    .array(traceShapeRow)
+    .describe("The shape of each service, in the order of the names: the spans of each trace, and the count and the share of the deep traces, the traces across services, the orphans and the spans with the semantic conventions"),
+});
+
 export const RatchetViewSchema: z.ZodType<RatchetView> = ratchetView;
 export const ShapeVerdictViewSchema: z.ZodType<ShapeVerdictView> = shapeVerdict;
 export const SinkTraceShapeRatchetOutputSchema: z.ZodType<SinkTraceShapeRatchetOutput> = z.object({
@@ -1227,12 +1294,20 @@ export const MAX_CHART_EVENT_TAGS = 16;
 /** The input of `sink.serviceGraph`: a window of at most `MAX_SERVICE_GRAPH_MS`. The limit is the most edges. */
 export type SinkServiceGraphInput = SinkWindowInput;
 
+/** The input of `sink.traceShape`: a window. The limit is the most services. */
+export type SinkTraceShapeInput = SinkWindowInput;
+
 /** The input of `sink.alerts` */
 export type SinkAlertsInput = SinkPlainInput;
 
 export const SinkServiceGraphInputSchema: z.ZodType<SinkServiceGraphInput, Given<SinkServiceGraphInput>> = z.object({
   ...windowShape,
   limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`The most edges of the answer, the most calls first, from 1 to ${MAX_LIMIT} (default: 50)`),
+});
+
+export const SinkTraceShapeInputSchema: z.ZodType<SinkTraceShapeInput, Given<SinkTraceShapeInput>> = z.object({
+  ...windowShape,
+  limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`The most services of the answer, in the order of their names, from 1 to ${MAX_LIMIT} (default: 50)`),
 });
 
 export const SinkAlertsInputSchema: z.ZodType<SinkAlertsInput, Given<SinkAlertsInput>> = plainInput;

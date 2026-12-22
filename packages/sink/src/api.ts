@@ -63,6 +63,8 @@ import {
   type SinkStatsOutput,
   type SinkTraceOutput,
   SinkTraceShapeRatchetOutputSchema,
+  SinkTraceShapeOutputSchema,
+  type SinkTraceShapeOutput,
   type SinkTraceShapeRatchetOutput,
   MAX_CHART_EVENT_NAMES,
   MAX_NOTE_TAG,
@@ -95,6 +97,7 @@ export const SINK_ROUTES = {
   logql: "/api/logql",
   promql: "/api/promql",
   traceql: "/api/traceql",
+  traceShape: "/api/trace-shape",
   traceShapeRatchet: "/api/trace-shape/ratchet",
   serviceGraph: "/api/service-graph",
   profiles: "/api/profiles",
@@ -124,6 +127,7 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
   "logql",
   "promql",
   "traceql",
+  "traceShape",
   "traceShapeRatchet",
   "serviceGraph",
   "profiles",
@@ -132,7 +136,7 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
 ];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/coverage" | typeof SINK_NOTES_PATH;
 
 /** The path of the note writes of the sink: `POST /api/annotations`, and `PATCH` and `DELETE` of `/api/annotations/{id}` */
 export const SINK_NOTES_PATH = "/api/annotations";
@@ -212,6 +216,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
   traceql: [...WINDOW_PARAMS, "query", "spans", "hidden"],
+  traceShape: WINDOW_PARAMS,
   traceShapeRatchet: [],
   serviceGraph: WINDOW_PARAMS,
   profiles: WINDOW_PARAMS,
@@ -236,7 +241,7 @@ export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | 
 
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
-  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph"; readonly window?: SinkWindow | undefined }
+  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "traceShape"; readonly window?: SinkWindow | undefined }
   | { readonly route: "trace"; readonly id: string }
   | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
@@ -301,6 +306,7 @@ export interface SinkAnswers {
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
   readonly traceql: SinkTraceqlOutput;
+  readonly traceShape: SinkTraceShapeOutput;
   readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
   readonly serviceGraph: SinkServiceGraphOutput;
   readonly profiles: SinkProfilesOutput;
@@ -602,6 +608,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
   traceql: (body) => SinkTraceqlOutputSchema.parse(body),
+  traceShape: (body) => SinkTraceShapeOutputSchema.parse(body),
   traceShapeRatchet: (body) => SinkTraceShapeRatchetOutputSchema.parse(body),
   serviceGraph: (body) => SinkServiceGraphOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
