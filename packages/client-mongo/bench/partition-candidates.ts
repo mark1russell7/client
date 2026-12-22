@@ -29,7 +29,7 @@ const limitsPath = values.limits ?? fileURLToPath(new URL("partition-limits.json
 const frozen = existsSync(limitsPath) ? (JSON.parse(readFileSync(limitsPath, "utf8")) as ModelLimitsFile) : null;
 const { reads, faults } = partitionReads(loadPartitionJobs(values.jobs));
 const candidates = candidateLimits(reads, MODEL_LIMIT_RULE);
-const commit = values.commit ?? process.env.GITHUB_SHA;
+const commit = values.commit ?? process.env["GITHUB_SHA"];
 if (commit === undefined || commit === "") throw new RangeError("this report needs --commit, or GITHUB_SHA in CI: the commit of the records");
 const next = freezeLimits(PARTITION_MEASURE, candidates, { commit, date: values.date ?? new Date().toISOString().slice(0, 10) }, MODEL_LIMIT_RULE);
 const changes = frozen === null ? null : limitChanges(frozen, next);

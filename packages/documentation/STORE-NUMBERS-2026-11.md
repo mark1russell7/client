@@ -1,6 +1,6 @@
 # The numbers of the document store (CLI-96)
 
-Status: the record of a design from November 2026, with three runs of the arm of a burst on a warm pool. The store now has form A as the option `sequence: "partition"`. The option `writesInFlight` bounds the writes in progress of each client. "Today" on this page is the store before those options. The stated limit stays 200 writes a second on one collection until a gate holds a higher rate.
+Status: the record of a design from November 2026, with three runs of the arm of a burst on a warm pool. The store has form A as the option `sequence: "partition"`. The option `writesInFlight` bounds the writes in progress of each client. "Today" on this page is the store before those options. The stated limit stays 200 writes a second on one collection until a gate holds a higher rate.
 
 Each rate on this page comes from a runner with 4 cores, with MongoDB on the same runner. No rate is a limit of a larger machine.
 
