@@ -42,6 +42,11 @@
       "import": "./dist/states.js",
       "default": "./dist/states.js"
     },
+    "./pull-ref": {
+      "types": "./dist/pull-ref.d.ts",
+      "import": "./dist/pull-ref.js",
+      "default": "./dist/pull-ref.js"
+    },
     "./conditional-get": {
       "types": "./dist/conditional-get.d.ts",
       "import": "./dist/conditional-get.js",
@@ -89,7 +94,9 @@
   ],
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
+    "@mark1russell7/rigor-generators": "^0.2.10",
     "@types/node": "^22.0.0",
+    "fast-check": "^4.11.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },

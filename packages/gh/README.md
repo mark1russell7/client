@@ -16,6 +16,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 |---|---|---|
 | `gh.pr.list` | The pull requests of a repository: state, author, base, head, search, limit | reads |
 | `gh.pr.view` | One pull request | reads |
+| `gh.pr.ref` | Read the ref of a pull request from a text, and write it in each form. It does not run `gh` | none |
 | `gh.pr.checks` | The checks of a pull request | reads |
 | `gh.pr.create` | Open a pull request | writes |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
@@ -206,6 +207,25 @@ execFileSync("gh", ["pr", "list", "--json", "number"], { env: ghChildEnv({ ...pr
 ```
 
 - With `TZ=UTC`, the times in the text of gh are in UTC. The JSON of gh has the same times as before.
+
+### The ref of a pull request as text
+
+The entry `@procedures/gh/pull-ref` reads and writes the ref of a pull request. It has pure functions only, and it imports no other module.
+
+```typescript
+import { findPullRefs, formatPullRef, parsePullRef } from "@procedures/gh/pull-ref";
+
+parsePullRef("https://github.com/Owner/name/pull/12/files"); // { repo: "owner/name", number: 12 }
+parsePullRef("#12"); // { number: 12 }
+formatPullRef({ repo: "owner/name", number: 12 }, "short"); // "owner/name#12"
+findPullRefs("After owner/a#1, merge #2.", { repo: "owner/b" }); // owner/a#1 and owner/b#2
+```
+
+- `parsePullRef(text)` reads `12`, `#12`, `owner/name#12`, the URL of the page and the URL in the REST API. The whole text must be the ref, or the result is `undefined`.
+- The repository is in lower case, because GitHub compares it with no case. It is absent when the text does not name it.
+- `formatPullRef(ref, form)` writes the form `number`, `hash`, `short` or `url`. The parser reads each form back.
+- `findPullRefs(text, options)` gives each pull request that a longer text names, one time. The option `owner` adds `name#12`, and the option `repo` adds `#12` and `PR 12`.
+- The parser reads the host `github.com` only. The URL of an issue is not a ref of a pull request.
 
 ### The states of many pull requests, files and commits
 

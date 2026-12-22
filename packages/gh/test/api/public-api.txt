@@ -29,6 +29,7 @@ ChildEnv: dist/time-zone.d.ts#ChildEnv
 CommitCi: dist/behind-merge.d.ts#CommitCi
 CommitPlace: dist/states.d.ts#CommitPlace
 FileRef: dist/states.d.ts#FileRef
+FindPullRefsOptions: dist/pull-ref.d.ts#FindPullRefsOptions
 GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
 GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
@@ -55,6 +56,8 @@ GhPrCreateInput: dist/types.d.ts#GhPrCreateInput
 GhPrCreateOutput: dist/types.d.ts#GhPrCreateOutput
 GhPrListInput: dist/types.d.ts#GhPrListInput
 GhPrListOutput: dist/types.d.ts#GhPrListOutput
+GhPrRefInput: dist/types.d.ts#GhPrRefInput
+GhPrRefOutput: dist/types.d.ts#GhPrRefOutput
 GhPrViewInput: dist/types.d.ts#GhPrViewInput
 GhPrViewOutput: dist/types.d.ts#GhPrViewOutput
 GhReleaseListInput: dist/types.d.ts#GhReleaseListInput
@@ -75,8 +78,11 @@ INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_
 InstallationToken: dist/app-token.d.ts#InstallationToken
 InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
 LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
+PULL_REF_FORMS: dist/pull-ref.d.ts#PULL_REF_FORMS
 PullRef: dist/states.d.ts#PullRef
+PullRefForm: dist/pull-ref.d.ts#PullRefForm
 PullState: dist/states.d.ts#PullState
+PullTextRef: dist/pull-ref.d.ts#PullTextRef
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
 RestAnswer: dist/rest.d.ts#RestAnswer
 RestClient: dist/rest.d.ts#RestClient
@@ -110,6 +116,8 @@ extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
 fileKey: dist/states.d.ts#fileKey
 fileStatesOf: dist/states.d.ts#fileStatesOf
 fileStatesQuery: dist/states.d.ts#fileStatesQuery
+findPullRefs: dist/pull-ref.d.ts#findPullRefs
+formatPullRef: dist/pull-ref.d.ts#formatPullRef
 ghChildEnv: dist/time-zone.d.ts#ghChildEnv
 ghModule: dist/module.d.ts#ghModule
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
@@ -120,6 +128,7 @@ installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
+parsePullRef: dist/pull-ref.d.ts#parsePullRef
 pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
@@ -158,6 +167,16 @@ inBatches: dist/states.d.ts#inBatches
 pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
+
+## ./pull-ref (dist/pull-ref.d.ts): names
+
+FindPullRefsOptions: dist/pull-ref.d.ts#FindPullRefsOptions
+PULL_REF_FORMS: dist/pull-ref.d.ts#PULL_REF_FORMS
+PullRefForm: dist/pull-ref.d.ts#PullRefForm
+PullTextRef: dist/pull-ref.d.ts#PullTextRef
+findPullRefs: dist/pull-ref.d.ts#findPullRefs
+formatPullRef: dist/pull-ref.d.ts#formatPullRef
+parsePullRef: dist/pull-ref.d.ts#parsePullRef
 
 ## ./conditional-get (dist/conditional-get.d.ts): names
 
@@ -702,6 +721,33 @@ export declare const ghModule: ProcedureModule;
 ### dist/module.d.ts#registerGhProcedures
 export declare const registerGhProcedures: PackageDefinition["register"];
 
+### dist/pull-ref.d.ts#FindPullRefsOptions
+export interface FindPullRefsOptions {
+    readonly repo?: string | undefined;
+    readonly owner?: string | undefined;
+}
+
+### dist/pull-ref.d.ts#PULL_REF_FORMS
+export declare const PULL_REF_FORMS: readonly PullRefForm[];
+
+### dist/pull-ref.d.ts#PullRefForm
+export type PullRefForm = "number" | "hash" | "short" | "url";
+
+### dist/pull-ref.d.ts#PullTextRef
+export interface PullTextRef {
+    readonly repo?: string;
+    readonly number: number;
+}
+
+### dist/pull-ref.d.ts#findPullRefs
+export declare function findPullRefs(text: string, options?: FindPullRefsOptions): PullRef[];
+
+### dist/pull-ref.d.ts#formatPullRef
+export declare function formatPullRef(ref: PullTextRef, form: PullRefForm): string;
+
+### dist/pull-ref.d.ts#parsePullRef
+export declare function parsePullRef(text: string): PullTextRef | undefined;
+
 ### dist/rest.d.ts#GITHUB_API_URL
 export declare const GITHUB_API_URL: string;
 
@@ -989,6 +1035,17 @@ export interface GhPrListInput extends GhCommonInput {
 
 ### dist/types.d.ts#GhPrListOutput
 export type GhPrListOutput = GhListOutput;
+
+### dist/types.d.ts#GhPrRefInput
+export interface GhPrRefInput {
+    text: string;
+}
+
+### dist/types.d.ts#GhPrRefOutput
+export interface GhPrRefOutput {
+    ref?: PullTextRef | undefined;
+    forms?: Partial<Record<PullRefForm, string>> | undefined;
+}
 
 ### dist/types.d.ts#GhPrViewInput
 export interface GhPrViewInput extends GhCommonInput {
