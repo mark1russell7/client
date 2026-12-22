@@ -158,6 +158,24 @@ export function pageAddress(source: PageSource, htmlFile: string): string {
   return source.url;
 }
 
+/** The page and the limits that `HeadlessRender.drive` gets. */
+export interface HeadlessDrive {
+  /** The browser program. */
+  readonly browser: string;
+  /** The address of the page. */
+  readonly page: string;
+  /** The path of the file that the drive writes. */
+  readonly output: string;
+  /** The temporary folder of the run. The run removes it. */
+  readonly folder: string;
+  /** The extra flags of the browser: the flags of the policy proxy, then the flags of `args`. */
+  readonly args: readonly string[];
+  /** The time limit of the run, in milliseconds. */
+  readonly timeout: number;
+  /** The signal that aborts at the time limit, and when the signal of the caller aborts. */
+  readonly signal: AbortSignal;
+}
+
 /** One kind of render: its flags, the name of its file and the check of the file. */
 export interface HeadlessRender {
   /** The start of the name of the temporary folder, for example `procedures-pdf-`. */
@@ -168,6 +186,11 @@ export interface HeadlessRender {
   readonly noun: string;
   /** This function gives the argv of the browser: the flags, the extra flags, then the page. */
   argv(page: string, output: string, profile: string, extra: readonly string[]): string[];
+  /**
+   * This function makes the file over the protocol of the browser, in place of one run with `argv`.
+   * A call with the option `runner` does not use it.
+   */
+  drive?(run: HeadlessDrive): Promise<void>;
   /** This function tells if the file that the browser wrote is a file of this kind. */
   isValid(path: string): boolean;
 }
@@ -259,6 +282,22 @@ export async function headlessRender(render: HeadlessRender, source: PageSource,
   }
 }
 
+/** This function starts `drive` with one time limit for the full run, and gives a clear error at the limit and after a cancel. */
+async function driveOnce(drive: (run: HeadlessDrive) => Promise<void>, run: Omit<HeadlessDrive, "signal">, signal: AbortSignal | undefined): Promise<void> {
+  const cancelled = (): boolean => signal?.aborted === true;
+  if (cancelled()) throw new Error("The render was cancelled");
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), run.timeout);
+  try {
+    await drive({ ...run, signal: signal === undefined ? limit.signal : AbortSignal.any([signal, limit.signal]) });
+  } catch (error) {
+    if (limit.signal.aborted && !cancelled()) throw new Error(`The browser did not finish in ${run.timeout} ms`, { cause: error });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** This function starts the browser in a temporary folder that always goes, and copies the checked file to `output`. */
 function renderOnce(render: HeadlessRender, source: PageSource, options: HeadlessOptions, browser: string, output: string): Promise<RenderResult> {
   return withTemporaryFolder(render.prefix, undefined, async (work) => {
@@ -271,28 +310,32 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
     const run = options.runner ?? runCommand;
     const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
     const proxy = options.hostPolicy === undefined ? undefined : await startPolicyProxy({ policy: options.hostPolicy, onRefusal: options.onHostRefusal });
-    let result: CommandResult;
+    let result: CommandResult | undefined;
     try {
       // The flags of the proxy come before the extra flags. A "--" in the extra flags ends the switches of the browser
       const extra = proxy === undefined ? (options.args ?? []) : [...policyProxyArgs(proxy.url), ...(options.args ?? [])];
-      result = await run(browser, {
-        args: render.argv(page, written, profile, extra),
-        timeout,
-        signal: options.signal,
-        maxOutputBytes: 64 * 1024,
-        keep: "tail",
-      });
+      if (render.drive !== undefined && options.runner === undefined) {
+        await driveOnce((each) => render.drive!(each), { browser, page, output: written, folder: work, args: extra, timeout }, options.signal);
+      } else {
+        result = await run(browser, {
+          args: render.argv(page, written, profile, extra),
+          timeout,
+          signal: options.signal,
+          maxOutputBytes: 64 * 1024,
+          keep: "tail",
+        });
+      }
     } finally {
       await proxy?.close();
     }
-    if (result.error !== undefined) throw new Error(`The browser did not start: ${result.error}`);
-    if (result.timedOut === true) throw new Error(`The browser did not finish in ${timeout} ms`);
-    if (result.aborted === true) throw new Error("The render was cancelled");
+    if (result?.error !== undefined) throw new Error(`The browser did not start: ${result.error}`);
+    if (result?.timedOut === true) throw new Error(`The browser did not finish in ${timeout} ms`);
+    if (result?.aborted === true) throw new Error("The render was cancelled");
 
     const bytes = fileSize(written);
     if (bytes === undefined || bytes === 0) {
-      const detail = lastLines(result.stderr || result.stdout);
-      throw new Error(`The browser made no ${render.noun} (exit code ${result.exitCode})${detail ? `: ${detail}` : ""}`);
+      const detail = result === undefined ? "" : lastLines(result.stderr || result.stdout);
+      throw new Error(`The browser made no ${render.noun}${result === undefined ? "" : ` (exit code ${result.exitCode})`}${detail ? `: ${detail}` : ""}`);
     }
     // A Chrome or Edge policy (ProxySettings or ProxyMode) replaces the flag --proxy-server, and the browser gives no error.
     // A web page sends at least one request, so a run with no request through the proxy is not a pass

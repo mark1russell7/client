@@ -26,14 +26,14 @@ type CdpListener: dist/cdp.d.ts#CdpListener
 type CdpTransport: dist/cdp.d.ts#CdpTransport
 ChromeBookmarks: dist/bookmarks.d.ts#ChromeBookmarks
 type CommandRunner: dist/run.d.ts#CommandRunner
-DEFAULT_SCREENSHOT_SIZE: dist/screenshot.d.ts#DEFAULT_SCREENSHOT_SIZE
+DEFAULT_SCREENSHOT_SIZE: dist/screenshot-format.d.ts#DEFAULT_SCREENSHOT_SIZE
 DEFAULT_TIMEOUT_MS: dist/run.d.ts#DEFAULT_TIMEOUT_MS
 FileAccess: dist/profiles.d.ts#FileAccess
 FindBrowserOptions: dist/browser.d.ts#FindBrowserOptions
 type HeadlessOptions: dist/run.d.ts#HeadlessOptions
 MAX_BOOKMARKS_BYTES: dist/bookmarks.d.ts#MAX_BOOKMARKS_BYTES
 MAX_BOOKMARK_DEPTH: dist/bookmarks.d.ts#MAX_BOOKMARK_DEPTH
-MAX_SCREENSHOT_SIDE: dist/screenshot.d.ts#MAX_SCREENSHOT_SIDE
+MAX_SCREENSHOT_SIDE: dist/screenshot-format.d.ts#MAX_SCREENSHOT_SIDE
 PROFILE_BROWSERS: dist/profiles.d.ts#PROFILE_BROWSERS
 type PageSource: dist/run.d.ts#PageSource
 ParseChromeBookmarksOptions: dist/bookmarks.d.ts#ParseChromeBookmarksOptions
@@ -45,9 +45,9 @@ RenderScreenshotBytesOptions: dist/screenshot.d.ts#RenderScreenshotBytesOptions
 RenderScreenshotBytesResult: dist/screenshot.d.ts#RenderScreenshotBytesResult
 RenderScreenshotOptions: dist/screenshot.d.ts#RenderScreenshotOptions
 RenderScreenshotResult: dist/screenshot.d.ts#RenderScreenshotResult
-SCREENSHOT_EXTENSIONS: dist/screenshot.d.ts#SCREENSHOT_EXTENSIONS
-ScreenshotFormat: dist/screenshot.d.ts#ScreenshotFormat
-ScreenshotSize: dist/screenshot.d.ts#ScreenshotSize
+SCREENSHOT_EXTENSIONS: dist/screenshot-format.d.ts#SCREENSHOT_EXTENSIONS
+type ScreenshotFormat: dist/screenshot-format.d.ts#ScreenshotFormat
+type ScreenshotSize: dist/screenshot-format.d.ts#ScreenshotSize
 type SessionPageOptions: dist/session.d.ts#SessionPageOptions
 type SessionScreenshotOptions: dist/session.d.ts#SessionScreenshotOptions
 WINDOWS_BROWSER_NAMES: dist/browser.d.ts#WINDOWS_BROWSER_NAMES
@@ -57,7 +57,7 @@ chromeTime: dist/bookmarks.d.ts#chromeTime
 diskFileAccess: dist/profiles.d.ts#diskFileAccess
 findBookmarkFiles: dist/profiles.d.ts#findBookmarkFiles
 findBrowser: dist/browser.d.ts#findBrowser
-isImageFile: dist/screenshot.d.ts#isImageFile
+isImageFile: dist/screenshot-format.d.ts#isImageFile
 isPdfFile: dist/pdf.d.ts#isPdfFile
 openBrowserSession: dist/session.d.ts#openBrowserSession
 parseChromeBookmarks: dist/bookmarks.d.ts#parseChromeBookmarks
@@ -71,7 +71,7 @@ renderPdf: dist/pdf.d.ts#renderPdf
 renderScreenshot: dist/screenshot.d.ts#renderScreenshot
 renderScreenshotBytes: dist/screenshot.d.ts#renderScreenshotBytes
 screenshotArgs: dist/screenshot.d.ts#screenshotArgs
-screenshotFormatOf: dist/screenshot.d.ts#screenshotFormatOf
+screenshotFormatOf: dist/screenshot-format.d.ts#screenshotFormatOf
 sessionArgs: dist/session.d.ts#sessionArgs
 withBrowserSession: dist/session.d.ts#withBrowserSession
 
@@ -314,11 +314,29 @@ export interface RenderResult {
 ### dist/run.d.ts#policyProxyArgs
 export declare function policyProxyArgs(proxyUrl: string): string[];
 
-### dist/screenshot.d.ts#DEFAULT_SCREENSHOT_SIZE
+### dist/screenshot-format.d.ts#DEFAULT_SCREENSHOT_SIZE
 export declare const DEFAULT_SCREENSHOT_SIZE: ScreenshotSize;
 
-### dist/screenshot.d.ts#MAX_SCREENSHOT_SIDE
+### dist/screenshot-format.d.ts#MAX_SCREENSHOT_SIDE
 export declare const MAX_SCREENSHOT_SIDE = 16384;
+
+### dist/screenshot-format.d.ts#SCREENSHOT_EXTENSIONS
+export declare const SCREENSHOT_EXTENSIONS: Readonly<Record<ScreenshotFormat, string>>;
+
+### dist/screenshot-format.d.ts#ScreenshotFormat
+export type ScreenshotFormat = "png" | "jpeg" | "webp";
+
+### dist/screenshot-format.d.ts#ScreenshotSize
+export interface ScreenshotSize {
+    readonly width: number;
+    readonly height: number;
+}
+
+### dist/screenshot-format.d.ts#isImageFile
+export declare function isImageFile(path: string, format: ScreenshotFormat): boolean;
+
+### dist/screenshot-format.d.ts#screenshotFormatOf
+export declare function screenshotFormatOf(output?: string, format?: ScreenshotFormat): ScreenshotFormat;
 
 ### dist/screenshot.d.ts#RenderScreenshotBytesOptions
 export interface RenderScreenshotBytesOptions extends Omit<RenderScreenshotOptions, "output"> {
@@ -340,27 +358,14 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
     readonly format?: ScreenshotFormat | undefined;
     readonly size?: ScreenshotSize | undefined;
     readonly budget?: number | undefined;
+    readonly launcher?: BrowserLauncher | undefined;
+    readonly runner?: CommandRunner | undefined;
 }
 
 ### dist/screenshot.d.ts#RenderScreenshotResult
 export interface RenderScreenshotResult extends RenderResult {
     readonly format: ScreenshotFormat;
 }
-
-### dist/screenshot.d.ts#SCREENSHOT_EXTENSIONS
-export declare const SCREENSHOT_EXTENSIONS: Readonly<Record<ScreenshotFormat, string>>;
-
-### dist/screenshot.d.ts#ScreenshotFormat
-export type ScreenshotFormat = "png" | "jpeg" | "webp";
-
-### dist/screenshot.d.ts#ScreenshotSize
-export interface ScreenshotSize {
-    readonly width: number;
-    readonly height: number;
-}
-
-### dist/screenshot.d.ts#isImageFile
-export declare function isImageFile(path: string, format: ScreenshotFormat): boolean;
 
 ### dist/screenshot.d.ts#renderScreenshot
 export declare function renderScreenshot(options: RenderScreenshotOptions): Promise<RenderScreenshotResult>;
@@ -370,9 +375,6 @@ export declare function renderScreenshotBytes(options: RenderScreenshotBytesOpti
 
 ### dist/screenshot.d.ts#screenshotArgs
 export declare function screenshotArgs(page: string, output: string, profile: string, size: ScreenshotSize, budget?: number, extra?: readonly string[]): string[];
-
-### dist/screenshot.d.ts#screenshotFormatOf
-export declare function screenshotFormatOf(output?: string, format?: ScreenshotFormat): ScreenshotFormat;
 
 ### dist/session.d.ts#BrowserSession
 export interface BrowserSession {
@@ -402,6 +404,8 @@ export interface SessionPageOptions {
 export interface SessionScreenshotOptions extends SessionPageOptions {
     readonly format?: ScreenshotFormat | undefined;
     readonly size?: ScreenshotSize | undefined;
+    readonly budget?: number | undefined;
+    readonly errorPage?: boolean | undefined;
 }
 
 ### dist/session.d.ts#openBrowserSession

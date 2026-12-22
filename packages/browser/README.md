@@ -8,7 +8,7 @@ npm install @procedures/browser
 
 This package finds a Chromium browser that is already on the host: Microsoft Edge, Google Chrome or Chromium. It renders a page with that browser: a PDF file or a screenshot. The package does not download a browser. It also finds and reads the bookmarks files of the profiles of Chrome, Edge and Chromium.
 
-Each render uses one headless run. The run starts the browser one time, with argv, in a new temporary folder with its own profile. The renders give only their flags and the check of their file.
+Each render uses one headless run. The run starts the browser one time, with argv, in a new temporary folder with its own profile. The renders give only their flags and the check of their file. A screenshot is a browser session of one page.
 
 The package has no procedures. The procedure `pdf.render` is in [`@procedures/pdf`](../pdf).
 
@@ -27,7 +27,8 @@ const { path, bytes, format } = await renderScreenshot({
 - Give one of `url`, `html` and `file`. The address of `url` starts with `http:`, `https:` or `file:`. The function refuses other addresses.
 - The format is PNG, JPEG or WebP. The extension of `output` sets the format: `.png`, `.jpg`, `.jpeg` or `.webp`. Without `output`, the option `format` sets it, and the default is PNG.
 - The option `format` and the extension of `output` must agree. Otherwise the function gives an error before it starts the browser.
-- The default size of the window is 1280 by 800 CSS pixels. Each side is an integer from 1 to 16384.
+- The default size of the page is 1280 by 800 CSS pixels. Each side is an integer from 1 to 16384.
+- The page has the width of `size`, also a narrow page: the width comes from the Chrome DevTools Protocol. A flag for the window size gives a page of 390 px the layout of approximately 500 px.
 - The option `budget` gives the scripts and the timers of the page more virtual time before the picture, in milliseconds. Without it, the picture follows the load event.
 - The page can load each address that it names. Give an address that you trust, or a page of your own.
 
@@ -90,7 +91,7 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 - The print has the settings of `renderPdf`: no header and no footer, the page size of the CSS, and the backgrounds.
 - The PDF file comes as a stream in parts of 1 MB, so a large file does not make one large message.
 - A file that does not start with `%PDF` gives an error. An existing output file changes only after the check of the new file.
-- `session.screenshot(source, output, options)` takes a picture of the window. The options `format` and `size` are as for `renderScreenshot`.
+- `session.screenshot(source, output, options)` takes a picture of the window. The options `format`, `size` and `budget` are as for `renderScreenshot`. A page that does not load gives an error. With `errorPage: true`, it gives a picture of the error page of the browser.
 - The `timeout` of the session is the time limit of each page. A page can give its own `timeout` and `signal`. At the limit, the tab closes, and the next page can start.
 - When the `signal` of the session aborts, the session closes. A crash of the browser gives its error to each pending page and each next page.
 - `session.launches` is the number of browsers that the session started. It is 1.
@@ -108,11 +109,13 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 | `args` | More flags for the browser, after the default flags. A browser that runs as root, for example in a container, needs `["--no-sandbox"]`. |
 | `timeout` | The time limit, in milliseconds. The default is 60000. |
 | `signal` | When the signal aborts, the browser stops. |
-| `runner` | The function that runs the browser. The default is `runCommand` of `@procedures/shell`. The tests give their own. |
+| `runner` | The function that runs the browser. The default is `runCommand` of `@procedures/shell`. The tests give their own. For a screenshot, it is deprecated: give `launcher`. |
+| `launcher` | For a screenshot: the function that starts the browser. The default is `pipeLauncher`. The tests give their own. |
 | `hostPolicy` | The host policy of each request of the browser, from `@procedures/http`. The section [The host policy](#the-host-policy) tells more. |
 | `onHostRefusal` | This function gets each request that the host policy refused. It needs `hostPolicy`. |
 
-- The browser starts through `runCommand` of `@procedures/shell`, not through a shell. At the time limit, or when the signal aborts, `runCommand` stops the process tree of the browser.
+- The browser starts through `runCommand` of `@procedures/shell`, not through a shell. At the time limit, or when the signal aborts, the process tree of the browser stops.
+- With an SDK of OpenTelemetry, each start of a browser is one command span of `@procedures/shell`. The span has no argument.
 - The temporary profile keeps the render apart from a browser that the user has open.
 - A missing file, an empty file or a file of the wrong kind gives an error.
 - An existing output file changes only after the check of the new file. Thus a failed render keeps an old output file.

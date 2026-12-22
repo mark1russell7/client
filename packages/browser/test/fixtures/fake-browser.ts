@@ -7,6 +7,7 @@
 // - "Split" writes the answer in two parts, 50 ms apart.
 // - "Pair" writes an event and the answer in one write.
 // - "Pid" gives the process id of this program.
+// - "Trace" gives the trace context of its environment.
 // - "Exit" writes the text "stderr" to the standard error, and exits with the code "code".
 //
 // At the end of the pipe, the program exits with the code 0. With the flag --stay, the program
@@ -36,6 +37,7 @@ function answer(message: Message): unknown {
   }
   if (method === "Pair") return output.write(Buffer.concat([frame({ method: "Fake.event", params: { n: 1 } }), frame({ id, result: { pair: true } })]));
   if (method === "Pid") return output.write(frame({ id, result: { pid: process.pid } }));
+  if (method === "Trace") return output.write(frame({ id, result: { traceparent: process.env["TRACEPARENT"] ?? null } }));
   if (method === "Exit") {
     process.stderr.write(String(params["stderr"] ?? ""), () => process.exit(Number(params["code"] ?? 0)));
     return undefined;
