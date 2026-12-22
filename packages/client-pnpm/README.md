@@ -404,6 +404,8 @@ const registry = createRegistry(createPnpmModule({ lease: ["lease", "run", "--me
 - `createPnpmModule()` throws for a lease with no word, and for a word with no text.
 - In code, the four functions take the lease as a third parameter: `pnpmInstall(input, ctx, { lease })`.
 
+The four procedures also have a resource model (`metadata.job`). A host with `jobLeaseInterceptor` of `@procedures/client` gives each of them a lease with its typed call. The lease of `createPnpmModule()` comes first, so pnpm never gets two leases. [CAPABILITIES.md](../client/docs/CAPABILITIES.md#declare-the-job-of-a-procedure) tells more.
+
 ### The telemetry of the commands
 
 Each pnpm command gives the telemetry of a CLI tool of `@procedures/shell/cli`. It gives a span and a point of the histogram `procedure.cli.duration`. A failure also gives a log record.

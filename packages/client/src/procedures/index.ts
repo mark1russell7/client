@@ -59,6 +59,10 @@ export {
   checkEffects,
 } from "./capability.js";
 export { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects, INFERRED_EFFECTS_METADATA_KEY, inferredEffectsOf, effectsValue } from "./effects.js";
+// The resource model of a procedure and the leases of its commands
+export { JOB_ATTRIBUTES, JOB_KINDS, JOB_LEASE_METADATA_KEY, checkJobLease, headroomLease, jobCallOf, jobLeaseInterceptor, jobLeaseOf, jobModelOf, leasedCommand } from "./job.js";
+export type { HeadroomLeaseOptions, JobCall, JobCallValue, JobCommand, JobLeaseOptions } from "./job.js";
+export type { JobKind, JobModel } from "./types.js";
 // One manifest type (roadmap R17)
 export { MANIFEST_FORMAT, describeProcedure as describeProcedureEntry, describeRegistry, exposedProcedures, hashOf } from "./manifest.js";
 export type { ProcedureEntry, ProcedureManifest, CliDescription, DescribeOptions, DescribeRegistryOptions } from "./manifest.js";

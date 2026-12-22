@@ -195,6 +195,8 @@ const dockerBuildProcedure = createProcedure()
     // the base images. The tag goes to the new image, and the earlier image stays.
     effects: { reads: ["docker", "fs", "network"], writes: ["docker", "process"], destructive: false },
     fsRoot: BUILD_UNDER_A_ROOT,
+    // The build arguments can hold a secret, and the tag does not change the memory. The model names neither.
+    job: { kind: "build", inputs: ["context", "dockerfile", "noCache"] },
     args: ["context"],
     shorts: { tag: "t", dockerfile: "f" },
     output: "json",

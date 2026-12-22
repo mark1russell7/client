@@ -8,12 +8,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRegistry, headroomLease, invokePath, jobLeaseInterceptor } from "@procedures/client";
 
 const runCommand = vi.hoisted(() => vi.fn());
 vi.mock("@procedures/shell/command", () => ({ runCommand }));
 
 const { vitestCoverage, vitestRun } = await import("./procedures/vitest/run.js");
 const { resolveVitestCli } = await import("./vitest-cli.js");
+const { vitestModule } = await import("./module.js");
 
 const cwd = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ctx = { metadata: {} };
@@ -108,5 +110,17 @@ describe("resolveVitestCli", () => {
     const withBin = project({ bin: "vitest.mjs" });
     expect(resolveVitestCli(withBin)).toBe(join(withBin, "node_modules", "vitest", "vitest.mjs"));
     expect(() => resolveVitestCli(project({}))).toThrow('has no "vitest" bin');
+  });
+});
+
+describe("vitest.run with the lease of a job", () => {
+  it("runs vitest under the lease, with the typed call of the run", async () => {
+    fake({});
+    const interceptors = [jobLeaseInterceptor({ lease: headroomLease() })];
+    await invokePath(["vitest", "run"], { cwd, include: ["sum"] }, { registry: createRegistry(vitestModule), interceptors });
+    const [command, options] = runCommand.mock.calls[0] as [string, { args: string[] }];
+    expect(command).toBe("headroom");
+    expect(options.args.slice(0, 7)).toEqual(["run", "--mem", "auto", "--key", '{"procedure":"vitest.run","kind":"test","input":{"include":["sum"]}}', "--", process.execPath]);
+    expect(options.args[8]).toBe("run");
   });
 });

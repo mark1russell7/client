@@ -2453,6 +2453,37 @@
             },
             "additionalProperties": {}
           },
+          "job": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "install",
+                  "test",
+                  "typecheck",
+                  "build",
+                  "lint",
+                  "browser",
+                  "other"
+                ]
+              },
+              "filter": {
+                "type": "string"
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": {},
+            "description": "The resource model of a procedure that starts a heavy command"
+          },
           "untrusted": {
             "description": "The output fields that hold text from outside the host",
             "type": "array",

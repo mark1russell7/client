@@ -6,19 +6,25 @@
  * host: the declared calls, the effects, the root of the files and the signal of the call.
  * `packages/documentation/SERVER-LAYERS.md` gives the reason for this run path.
  *
+ * With `jobLeaseInterceptor` of `@procedures/client`, a procedure with a resource model gets a lease. The runner then
+ * puts the words of the lease before the program, so the lease runs the command. The time limit includes its wait.
+ *
  * Each command has telemetry (`telemetry.ts`): a span, a point of the duration histogram and, for a
  * failure, a log record. The nested `shell.run` call runs in the span of the command.
  */
 
 import { context } from "@opentelemetry/api";
-import type { ProcedureContext } from "@procedures/client";
+import { jobLeaseOf, leasedCommand, type ProcedureContext } from "@procedures/client";
 import { cliArg, parseJsonDocument } from "./argv.js";
 import type { CliToolJsonOutput, CliToolOutput } from "./output.js";
-import { startCliToolCommand, type CliToolAttributeValue } from "./telemetry.js";
+import { CLI_TOOL_ATTRIBUTES, startCliToolCommand, type CliToolAttributeValue } from "./telemetry.js";
 import type { CliProgram } from "./program.js";
 
-/** The part of the procedure context that a CLI tool uses: the client of the nested call. */
-export type CliToolContext = Pick<ProcedureContext, "client">;
+/**
+ * The part of the procedure context that a CLI tool uses: the client of the nested call, and the metadata with the lease
+ * of the job. A context with no metadata has no lease.
+ */
+export type CliToolContext = Pick<ProcedureContext, "client"> & Partial<Pick<ProcedureContext, "metadata">>;
 
 /** The options of one command of a CLI tool. */
 export interface CliRunOptions {
@@ -132,10 +138,13 @@ export function defineCliTool(options: CliToolOptions): CliTool {
 
   const call = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput> => {
     const startTime = Date.now();
-    const telemetry = startCliToolCommand(name, options.operation?.(args), options.attributes);
+    const lease = jobLeaseOf(ctx.metadata);
+    const attributes = lease === undefined ? options.attributes : { ...options.attributes, [CLI_TOOL_ATTRIBUTES.leased]: true };
+    const telemetry = startCliToolCommand(name, options.operation?.(args), attributes);
     let result: { exitCode: number; stdout: string; stderr: string };
     try {
-      const input = shellInput(args, run);
+      const direct = shellInput(args, run);
+      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args) };
       telemetry.launched(input.command);
       result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, { exitCode: number; stdout: string; stderr: string }>(["shell", "run"], input));
     } catch (error) {

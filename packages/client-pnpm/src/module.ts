@@ -10,7 +10,7 @@
  */
 
 
-import { defineModule, definePackage, createProcedure, type AnyProcedure, type Effects, type FsRootRules, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { defineModule, definePackage, createProcedure, type AnyProcedure, type Effects, type FsRootRules, type JobModel, type ProcedureModule, type PackageDefinition } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
 import { pnpmInstall, pnpmAdd, pnpmRemove, pnpmLink, pnpmRun, pnpmStorePath } from "./procedures/pnpm/index.js";
 import {
@@ -80,6 +80,9 @@ import {
  */
 const PNPM_COMMAND: Effects = { reads: ["fs", "network"], writes: ["fs", "process"] };
 
+/** The resource model of the commands that change the dependencies. */
+const INSTALL_JOB: JobModel = { kind: "install", inputs: ["packages", "dev", "frozen", "recursive"], filter: "filter" };
+
 // The four commands that change the dependencies take the settings of the host: the lease runs them
 
 const pnpmInstallProcedure = (settings: PnpmHostOptions) => createProcedure()
@@ -92,6 +95,7 @@ const pnpmInstallProcedure = (settings: PnpmHostOptions) => createProcedure()
     // pnpm reads the npm registry, rewrites node_modules and the lockfile, and runs the
     // lifecycle scripts and the pnpmfile of the project
     effects: PNPM_COMMAND,
+    job: INSTALL_JOB,
     shorts: { cwd: "C", dev: "D", frozen: "F" },
     output: "json",
   })
@@ -108,6 +112,7 @@ const pnpmAddProcedure = (settings: PnpmHostOptions) => createProcedure()
     description: "Add dependencies to a project with pnpm add",
     calls: ["shell.run"],
     effects: PNPM_COMMAND,
+    job: INSTALL_JOB,
     args: ["packages"],
     shorts: { cwd: "C", dev: "D", global: "g" },
     output: "json",
@@ -126,6 +131,7 @@ const pnpmRemoveProcedure = (settings: PnpmHostOptions) => createProcedure()
     calls: ["shell.run"],
     // pnpm resolves the remaining dependencies again, so it can read the npm registry
     effects: PNPM_COMMAND,
+    job: INSTALL_JOB,
     args: ["packages"],
     shorts: { cwd: "C", global: "g" },
     output: "json",
@@ -263,6 +269,7 @@ const pnpmUpdateProcedure = (settings: PnpmHostOptions) => createProcedure()
     calls: ["shell.run"],
     // As pnpm.install: the registry, node_modules, the lockfile and the lifecycle scripts
     effects: PNPM_COMMAND,
+    job: INSTALL_JOB,
     args: ["packages"],
     shorts: { cwd: "C", latest: "L", recursive: "r" },
     output: "json",

@@ -154,6 +154,7 @@ HandleScope: dist/procedures/handles.d.ts#HandleScope
 type HandleScopeOptions: dist/procedures/handles.d.ts#HandleScopeOptions
 type Handler: dist/adapters/local/client/types.d.ts#Handler
 HandlerNotFoundError: dist/server/types.d.ts#HandlerNotFoundError
+type HeadroomLeaseOptions: dist/procedures/job.d.ts#HeadroomLeaseOptions
 type HiddenCall: dist/procedures/policy.d.ts#HiddenCall
 type HintImages: dist/procedures/collection/hint-filter.d.ts#HintImages
 type HintRowState: dist/procedures/collection/hint-filter.d.ts#HintRowState
@@ -187,6 +188,15 @@ type InvocationExplanation: dist/procedures/capability.d.ts#InvocationExplanatio
 type InvocationNext: dist/procedures/invoke.d.ts#InvocationNext
 type InvocationSpan: dist/procedures/interceptors.d.ts#InvocationSpan
 type InvokeOptions: dist/procedures/invoke.d.ts#InvokeOptions
+JOB_ATTRIBUTES: dist/procedures/job.d.ts#JOB_ATTRIBUTES
+JOB_KINDS: dist/procedures/job.d.ts#JOB_KINDS
+JOB_LEASE_METADATA_KEY: dist/procedures/job.d.ts#JOB_LEASE_METADATA_KEY
+type JobCall: dist/procedures/job.d.ts#JobCall
+type JobCallValue: dist/procedures/job.d.ts#JobCallValue
+type JobCommand: dist/procedures/job.d.ts#JobCommand
+type JobKind: dist/procedures/types.d.ts#JobKind
+type JobLeaseOptions: dist/procedures/job.d.ts#JobLeaseOptions
+type JobModel: dist/procedures/types.d.ts#JobModel
 type JsonSchema: dist/procedures/schema.d.ts#JsonSchema
 type JsonSchemaSource: dist/procedures/schema.d.ts#JsonSchemaSource
 type JsonSchemaTarget: dist/procedures/schema.d.ts#JsonSchemaTarget
@@ -467,6 +477,7 @@ capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
 checkBrowserRequest: dist/server/browser-guard.d.ts#checkBrowserRequest
 checkEffects: dist/procedures/capability.d.ts#checkEffects
+checkJobLease: dist/procedures/job.d.ts#checkJobLease
 clearRuntimeProcedures: dist/procedures/define-procedure.d.ts#clearRuntimeProcedures
 clientModule: dist/procedures/module.d.ts#clientModule
 closeValue: dist/procedures/handles.d.ts#closeValue
@@ -556,6 +567,7 @@ hasAmbientCredentials: dist/server/browser-guard.d.ts#hasAmbientCredentials
 hasCallPolicy: dist/procedures/policy.d.ts#hasCallPolicy
 hasRuntimeProcedure: dist/procedures/define-procedure.d.ts#hasRuntimeProcedure
 hashOf: dist/procedures/manifest.d.ts#hashOf
+headroomLease: dist/procedures/job.d.ts#headroomLease
 hiddenReach: dist/procedures/policy.d.ts#hiddenReach
 hintImagesOf: dist/procedures/collection/hint-filter.d.ts#hintImagesOf
 hostNameOf: dist/server/browser-guard.d.ts#hostNameOf
@@ -599,10 +611,15 @@ isStandardSchema: dist/procedures/schema.d.ts#isStandardSchema
 isUnboundedStream: dist/server/stream-metadata.d.ts#isUnboundedStream
 isValidRoute: dist/client/route-resolver.d.ts#isValidRoute
 isW3cIds: dist/tracing/traceparent.d.ts#isW3cIds
+jobCallOf: dist/procedures/job.d.ts#jobCallOf
+jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
+jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
+jobModelOf: dist/procedures/job.d.ts#jobModelOf
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
 lastResortError: dist/server/last-resort.d.ts#lastResortError
+leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 liveTopic: dist/events/live-state.d.ts#liveTopic
 liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
@@ -882,6 +899,7 @@ HandleScope: dist/procedures/handles.d.ts#HandleScope
 type HandleScopeOptions: dist/procedures/handles.d.ts#HandleScopeOptions
 type Handler: dist/adapters/local/client/types.d.ts#Handler
 HandlerNotFoundError: dist/server/types.d.ts#HandlerNotFoundError
+type HeadroomLeaseOptions: dist/procedures/job.d.ts#HeadroomLeaseOptions
 type HiddenCall: dist/procedures/policy.d.ts#HiddenCall
 type HintImages: dist/procedures/collection/hint-filter.d.ts#HintImages
 type HintRowState: dist/procedures/collection/hint-filter.d.ts#HintRowState
@@ -915,6 +933,15 @@ type InvocationExplanation: dist/procedures/capability.d.ts#InvocationExplanatio
 type InvocationNext: dist/procedures/invoke.d.ts#InvocationNext
 type InvocationSpan: dist/procedures/interceptors.d.ts#InvocationSpan
 type InvokeOptions: dist/procedures/invoke.d.ts#InvokeOptions
+JOB_ATTRIBUTES: dist/procedures/job.d.ts#JOB_ATTRIBUTES
+JOB_KINDS: dist/procedures/job.d.ts#JOB_KINDS
+JOB_LEASE_METADATA_KEY: dist/procedures/job.d.ts#JOB_LEASE_METADATA_KEY
+type JobCall: dist/procedures/job.d.ts#JobCall
+type JobCallValue: dist/procedures/job.d.ts#JobCallValue
+type JobCommand: dist/procedures/job.d.ts#JobCommand
+type JobKind: dist/procedures/types.d.ts#JobKind
+type JobLeaseOptions: dist/procedures/job.d.ts#JobLeaseOptions
+type JobModel: dist/procedures/types.d.ts#JobModel
 type JsonSchema: dist/procedures/schema.d.ts#JsonSchema
 type JsonSchemaSource: dist/procedures/schema.d.ts#JsonSchemaSource
 type JsonSchemaTarget: dist/procedures/schema.d.ts#JsonSchemaTarget
@@ -1193,6 +1220,7 @@ callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
 checkEffects: dist/procedures/capability.d.ts#checkEffects
+checkJobLease: dist/procedures/job.d.ts#checkJobLease
 clearRuntimeProcedures: dist/procedures/define-procedure.d.ts#clearRuntimeProcedures
 clientModule: dist/procedures/module.d.ts#clientModule
 closeValue: dist/procedures/handles.d.ts#closeValue
@@ -1280,6 +1308,7 @@ handleScopeOf: dist/procedures/handles.d.ts#handleScopeOf
 hasCallPolicy: dist/procedures/policy.d.ts#hasCallPolicy
 hasRuntimeProcedure: dist/procedures/define-procedure.d.ts#hasRuntimeProcedure
 hashOf: dist/procedures/manifest.d.ts#hashOf
+headroomLease: dist/procedures/job.d.ts#headroomLease
 hiddenReach: dist/procedures/policy.d.ts#hiddenReach
 hintImagesOf: dist/procedures/collection/hint-filter.d.ts#hintImagesOf
 hostPolicy: dist/server/host-policy.d.ts#hostPolicy
@@ -1320,10 +1349,15 @@ isStandardSchema: dist/procedures/schema.d.ts#isStandardSchema
 isUnboundedStream: dist/server/stream-metadata.d.ts#isUnboundedStream
 isValidRoute: dist/client/route-resolver.d.ts#isValidRoute
 isW3cIds: dist/tracing/traceparent.d.ts#isW3cIds
+jobCallOf: dist/procedures/job.d.ts#jobCallOf
+jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
+jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
+jobModelOf: dist/procedures/job.d.ts#jobModelOf
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
 lastResortError: dist/server/last-resort.d.ts#lastResortError
+leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 liveTopic: dist/events/live-state.d.ts#liveTopic
 liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
@@ -1797,6 +1831,7 @@ type HandleOpenOptions: dist/procedures/handles.d.ts#HandleOpenOptions
 type HandleRef: dist/procedures/handles.d.ts#HandleRef
 HandleScope: dist/procedures/handles.d.ts#HandleScope
 type HandleScopeOptions: dist/procedures/handles.d.ts#HandleScopeOptions
+type HeadroomLeaseOptions: dist/procedures/job.d.ts#HeadroomLeaseOptions
 type HintImages: dist/procedures/collection/hint-filter.d.ts#HintImages
 type HintRowState: dist/procedures/collection/hint-filter.d.ts#HintRowState
 type HydrateOptions: dist/procedures/ref.d.ts#HydrateOptions
@@ -1813,6 +1848,15 @@ type InferProcedureMetadata: dist/procedures/types.d.ts#InferProcedureMetadata
 type InferProcedureOutput: dist/procedures/types.d.ts#InferProcedureOutput
 type InferSchema: dist/procedures/schema.d.ts#InferSchema
 type InvocationExplanation: dist/procedures/capability.d.ts#InvocationExplanation
+JOB_ATTRIBUTES: dist/procedures/job.d.ts#JOB_ATTRIBUTES
+JOB_KINDS: dist/procedures/job.d.ts#JOB_KINDS
+JOB_LEASE_METADATA_KEY: dist/procedures/job.d.ts#JOB_LEASE_METADATA_KEY
+type JobCall: dist/procedures/job.d.ts#JobCall
+type JobCallValue: dist/procedures/job.d.ts#JobCallValue
+type JobCommand: dist/procedures/job.d.ts#JobCommand
+type JobKind: dist/procedures/types.d.ts#JobKind
+type JobLeaseOptions: dist/procedures/job.d.ts#JobLeaseOptions
+type JobModel: dist/procedures/types.d.ts#JobModel
 type JsonSchema: dist/procedures/schema.d.ts#JsonSchema
 type JsonSchemaSource: dist/procedures/schema.d.ts#JsonSchemaSource
 type JsonSchemaTarget: dist/procedures/schema.d.ts#JsonSchemaTarget
@@ -1959,6 +2003,7 @@ callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
 checkEffects: dist/procedures/capability.d.ts#checkEffects
+checkJobLease: dist/procedures/job.d.ts#checkJobLease
 clearRuntimeProcedures: dist/procedures/define-procedure.d.ts#clearRuntimeProcedures
 clientModule: dist/procedures/module.d.ts#clientModule
 closeValue: dist/procedures/handles.d.ts#closeValue
@@ -2021,6 +2066,7 @@ handleSchema: dist/procedures/handles.d.ts#handleSchema
 handleScopeOf: dist/procedures/handles.d.ts#handleScopeOf
 hasRuntimeProcedure: dist/procedures/define-procedure.d.ts#hasRuntimeProcedure
 hashOf: dist/procedures/manifest.d.ts#hashOf
+headroomLease: dist/procedures/job.d.ts#headroomLease
 hintImagesOf: dist/procedures/collection/hint-filter.d.ts#hintImagesOf
 hydrateInput: dist/procedures/program.d.ts#hydrateInput
 idempotencyKeyOf: dist/procedures/idempotency.d.ts#idempotencyKeyOf
@@ -2044,9 +2090,14 @@ isReadOnly: dist/procedures/capability.d.ts#isReadOnly
 isRepeatable: dist/procedures/idempotency.d.ts#isRepeatable
 isRuntimeDefined: dist/procedures/runtime-programs.d.ts#isRuntimeDefined
 isStandardSchema: dist/procedures/schema.d.ts#isStandardSchema
+jobCallOf: dist/procedures/job.d.ts#jobCallOf
+jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
+jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
+jobModelOf: dist/procedures/job.d.ts#jobModelOf
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
+leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
@@ -5703,6 +5754,73 @@ export declare function outputValue<T>(output: ProcedureOutput<T>, path?: Proced
 ### dist/procedures/invoke.d.ts#streamOutput
 export declare function streamOutput<T>(start: () => Promise<ProcedureOutput<T>>): AsyncGenerator<T, void, undefined>;
 
+### dist/procedures/job.d.ts#HeadroomLeaseOptions
+export interface HeadroomLeaseOptions {
+    readonly command?: readonly string[] | undefined;
+    readonly holder?: string | undefined;
+    readonly wait?: string | undefined;
+}
+
+### dist/procedures/job.d.ts#JOB_ATTRIBUTES
+export declare const JOB_ATTRIBUTES: {
+    readonly kind: "procedure.job.kind";
+    readonly leased: "procedure.job.leased";
+};
+
+### dist/procedures/job.d.ts#JOB_KINDS
+export declare const JOB_KINDS: readonly JobKind[];
+
+### dist/procedures/job.d.ts#JOB_LEASE_METADATA_KEY
+export declare const JOB_LEASE_METADATA_KEY = "__jobLease";
+
+### dist/procedures/job.d.ts#JobCall
+export interface JobCall {
+    readonly procedure: string;
+    readonly kind: JobKind;
+    readonly filter?: readonly string[];
+    readonly input: Readonly<Record<string, JobCallValue>>;
+}
+
+### dist/procedures/job.d.ts#JobCallValue
+export type JobCallValue = string | number | boolean | readonly string[];
+
+### dist/procedures/job.d.ts#JobCommand
+export interface JobCommand {
+    readonly command: string;
+    readonly args: string[];
+}
+
+### dist/procedures/job.d.ts#JobLeaseOptions
+export interface JobLeaseOptions {
+    readonly lease: (call: JobCall, invocation: Invocation) => readonly string[] | undefined;
+}
+
+### dist/procedures/job.d.ts#checkJobLease
+export declare function checkJobLease(lease: readonly string[]): readonly [string, ...string[]];
+
+### dist/procedures/job.d.ts#headroomLease
+export declare function headroomLease(options?: HeadroomLeaseOptions): (call: JobCall) => readonly string[];
+
+### dist/procedures/job.d.ts#jobCallOf
+export declare function jobCallOf(procedure: {
+    readonly path: ProcedurePath;
+    readonly metadata?: unknown;
+}, input: unknown): JobCall | undefined;
+
+### dist/procedures/job.d.ts#jobLeaseInterceptor
+export declare function jobLeaseInterceptor(options: JobLeaseOptions): Interceptor;
+
+### dist/procedures/job.d.ts#jobLeaseOf
+export declare function jobLeaseOf(metadata: Readonly<Record<string, unknown>> | undefined): readonly [string, ...string[]] | undefined;
+
+### dist/procedures/job.d.ts#jobModelOf
+export declare function jobModelOf(procedure: {
+    readonly metadata?: unknown;
+}): JobModel | undefined;
+
+### dist/procedures/job.d.ts#leasedCommand
+export declare function leasedCommand(lease: readonly [string, ...string[]] | undefined, command: string, args: readonly string[]): JobCommand;
+
 ### dist/procedures/manifest.d.ts#CliDescription
 export interface CliDescription {
     readonly args?: readonly string[] | undefined;
@@ -6510,6 +6628,16 @@ export type InferProcedureMetadata<T> = T extends Procedure<any, any, infer TMet
 ### dist/procedures/types.d.ts#InferProcedureOutput
 export type InferProcedureOutput<T> = T extends Procedure<any, infer TOutput, any> ? TOutput : unknown;
 
+### dist/procedures/types.d.ts#JobKind
+export type JobKind = "install" | "test" | "typecheck" | "build" | "lint" | "browser" | "other";
+
+### dist/procedures/types.d.ts#JobModel
+export interface JobModel {
+    readonly kind: JobKind;
+    readonly inputs?: readonly string[] | undefined;
+    readonly filter?: string | undefined;
+}
+
 ### dist/procedures/types.d.ts#NestedCallOptions
 export interface NestedCallOptions {
     narrow?: CapabilityRequest | undefined;
@@ -6583,6 +6711,7 @@ export interface ProcedureMetadata {
     title?: string | undefined;
     toolHints?: ToolHintOverride | undefined;
     fsRoot?: FsRootRules | undefined;
+    job?: JobModel | undefined;
     [key: string]: unknown;
 }
 

@@ -17,7 +17,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { seedOf } from "@mark1russell7/rigor-generators";
-import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod, type ProcedureModule, type ProcedurePath } from "@procedures/client";
+import { Client, createRegistry, headroomLease, invokePath, jobLeaseInterceptor, LocalTransport, outputValue, pathToMethod, type ProcedureModule, type ProcedurePath } from "@procedures/client";
 import { fakeShell, type FakeShell, type FakeShellResults } from "@procedures/shell/testing";
 import { CLI_TOOL_ATTRIBUTES, CLI_TOOL_DURATION, CLI_TOOL_SCOPE } from "@procedures/shell/cli";
 import { createPnpmModule, pnpmModule } from "./module.js";
@@ -244,5 +244,32 @@ describe("the properties of the telemetry", () => {
       }),
       params("no value")
     );
+  });
+});
+
+describe("the lease of the job of a call", () => {
+  const interceptors = [jobLeaseInterceptor({ lease: headroomLease() })];
+  const run = async (module: ProcedureModule, path: ProcedurePath, input: unknown): Promise<unknown> =>
+    outputValue(await invokePath(path, input, { registry: createRegistry(shell.module, module), interceptors }));
+
+  it("runs pnpm install with its typed call, and the span has the lease", async () => {
+    await run(pnpmModule, ["pnpm", "install"], { frozen: true, filter: ["core"] });
+    const { command, args } = shell.calls[0]!;
+    expect(command).toBe("headroom");
+    expect(args.slice(0, 7)).toEqual(["run", "--mem", "auto", "--key", '{"procedure":"pnpm.install","kind":"install","filter":["core"],"input":{"frozen":true}}', "--", process.execPath]);
+    expect(args).toContain("install");
+    const [span] = await pnpmSpans();
+    expect(span?.attributes[PNPM_LEASE_ATTRIBUTE]).toBe(true);
+  });
+
+  it("never puts two leases before pnpm: the lease of the module comes first", async () => {
+    await run(createPnpmModule({ lease: LEASE }), ["pnpm", "install"], {});
+    expect(shell.calls[0]?.command).toBe(LEASE[0]);
+    expect(shell.args()).not.toContain("--key");
+  });
+
+  it("gives a command with no resource model no lease", async () => {
+    await run(pnpmModule, ["pnpm", "list"], {});
+    expect(shell.calls[0]?.command).toBe(process.execPath);
   });
 });
