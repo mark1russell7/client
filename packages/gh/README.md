@@ -114,6 +114,27 @@ await github.flush();
 - A meter reads the file with `readCallCountFile`, and `callsByCaller` adds the calls of each caller name in a span.
 - `conditionalGetRequest`, `readConditionalReply`, `rateBudgetOf` and `rateLimitResources` are the pure parts. They need no fetch.
 
+### The meter of the GraphQL calls
+
+GitHub has a budget for GraphQL that is apart from the budget of the REST calls. `createGraphqlMeter` counts and guards the GraphQL calls of a REST client. The entry `@procedures/gh/graphql-meter` holds it.
+
+```typescript
+import { createRestClient } from "@procedures/gh";
+import { fileCountSink } from "@procedures/gh/conditional-get/node";
+import { createGraphqlMeter } from "@procedures/gh/graphql-meter";
+
+const meter = createGraphqlMeter({ by: "nightly-report", sink: fileCountSink(graphqlCountFile) });
+const github = createRestClient({ token: () => readToken(), transport: meter.transport });
+const answer = await github.request({ method: "POST", path: "/graphql", body: { query } }, signal);
+await meter.flush();
+```
+
+- The meter is a transport. It counts each `POST /graphql` for its caller name `by`, and each other request passes through.
+- Before the first call it reads `rate_limit`, which does not count. Then each answer gives the budget.
+- Under the floor (1,000 points), the next call throws `GraphqlFloorError` before it starts. The hold goes to `onHold` first.
+- The records have the format `CallCountRecord`. Use a file of its own, so that no sum mixes the two budgets.
+- `calls` counts the requests. One GraphQL request can cost more than one point.
+
 ### The billing reads
 
 The billing reads give the usage report of an account and the budgets of an organization. Each read has a request builder and an extractor, so a caller can send the request with its own client.

@@ -280,6 +280,15 @@ fileEtagStore: dist/conditional-get-node.d.ts#fileEtagStore
 parseEtagFile: dist/conditional-get-node.d.ts#parseEtagFile
 readCallCountFile: dist/conditional-get-node.d.ts#readCallCountFile
 
+## ./graphql-meter (dist/graphql-meter.d.ts): names
+
+GRAPHQL_FLOOR: dist/graphql-meter.d.ts#GRAPHQL_FLOOR
+GraphqlFloorError: dist/graphql-meter.d.ts#GraphqlFloorError
+GraphqlMeter: dist/graphql-meter.d.ts#GraphqlMeter
+GraphqlMeterOptions: dist/graphql-meter.d.ts#GraphqlMeterOptions
+GraphqlMeterStats: dist/graphql-meter.d.ts#GraphqlMeterStats
+createGraphqlMeter: dist/graphql-meter.d.ts#createGraphqlMeter
+
 ## ./app-token/node (dist/app-token-node.d.ts): names
 
 APP_JWT_MAX_SECONDS: dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
@@ -769,6 +778,44 @@ export declare function rateLimitResources(body: unknown): RateLimitResources;
 
 ### dist/conditional-get.d.ts#readConditionalReply
 export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
+
+### dist/graphql-meter.d.ts#GRAPHQL_FLOOR
+export declare const GRAPHQL_FLOOR: number;
+
+### dist/graphql-meter.d.ts#GraphqlFloorError
+export declare class GraphqlFloorError extends Error {
+    readonly name = "GraphqlFloorError";
+    readonly hold: FloorHold;
+    constructor(hold: FloorHold);
+}
+
+### dist/graphql-meter.d.ts#GraphqlMeter
+export interface GraphqlMeter {
+    readonly transport: RestTransport;
+    stats(): GraphqlMeterStats;
+    flush(): Promise<CallCountRecord | null>;
+}
+
+### dist/graphql-meter.d.ts#GraphqlMeterOptions
+export interface GraphqlMeterOptions {
+    readonly by: string;
+    readonly floor?: number | undefined;
+    readonly sink?: CallCountSink | undefined;
+    readonly countEveryMs?: number | undefined;
+    readonly onHold?: ((hold: FloorHold) => void) | undefined;
+    readonly transport?: RestTransport | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/graphql-meter.d.ts#GraphqlMeterStats
+export interface GraphqlMeterStats {
+    readonly calls: number;
+    readonly holds: number;
+    readonly budget: RateBudget | null;
+}
+
+### dist/graphql-meter.d.ts#createGraphqlMeter
+export declare function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter;
 
 ### dist/job-log.d.ts#JobLogGroup
 export interface JobLogGroup {

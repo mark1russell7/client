@@ -57,6 +57,11 @@
       "import": "./dist/conditional-get-node.js",
       "default": "./dist/conditional-get-node.js"
     },
+    "./graphql-meter": {
+      "types": "./dist/graphql-meter.d.ts",
+      "import": "./dist/graphql-meter.js",
+      "default": "./dist/graphql-meter.js"
+    },
     "./app-token/node": {
       "types": "./dist/app-token-node.d.ts",
       "import": "./dist/app-token-node.js",
