@@ -27,8 +27,8 @@ export interface SqliteIdempotencyStoreOptions {
 }
 
 /**
- * This function makes the store of the option `idempotency.store` of a `ProcedureServer`. It makes
- * the table when the database does not have it.
+ * This function makes the store of keyed calls. Give `durableResults(store)` to the option
+ * `idempotency.store` of a `ProcedureServer`. The function makes the table when the database does not have it.
  *
  * - Each write is one transaction. It keeps the result, and it removes the expired results and the
  *   results above the limit.

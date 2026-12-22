@@ -564,7 +564,9 @@ export {
   isRepeatable,
   newIdempotencyKey,
 } from "./procedures/idempotency.js";
-export type { IdempotencyForm, IdempotencyOptions, IdempotencyStore, IdempotencyStoreOperation, KeptResult, KeyedRun } from "./procedures/idempotency.js";
+export type { IdempotencyFailureReport, IdempotencyOptions, IdempotencyResults, KeyedRun } from "./procedures/idempotency.js";
+export { durableResults } from "./procedures/idempotency-store.js";
+export type { IdempotencyStore, IdempotencyStoreOperation, KeptResult } from "./procedures/idempotency-store.js";
 export type { ToolHints, CapabilityRefusal, CapabilityRefusalReason, InvocationExplanation, EffectsViolation } from "./procedures/capability.js";
 export type { CallPolicy, CallRefusal, HiddenCall } from "./procedures/policy.js";
 export { timeoutInterceptor, tracingInterceptor, metricsInterceptor, makesApiSpans } from "./procedures/interceptors.js";

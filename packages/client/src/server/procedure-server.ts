@@ -16,7 +16,7 @@ import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
 import { context as otelContext, SpanKind, trace, type Context } from "@opentelemetry/api";
 import { callerContext, endApiSpan, recordCallSpan, rpcAttributes, servedCallContext, startApiSpan, withCallSlot, type CallSlot } from "../tracing/otel.js";
-import { IDEMPOTENCY_HITS, IDEMPOTENCY_SOURCE, OTHER_METHOD, recordIdempotencyHit, recordIdempotencyStoreFailure, recordServedCall } from "../tracing/call-metrics.js";
+import { IDEMPOTENCY_HITS, IDEMPOTENCY_SOURCE, OTHER_METHOD, recordIdempotencyHit, recordServedCall } from "../tracing/call-metrics.js";
 import { makesApiSpans } from "../procedures/interceptors.js";
 import type {
   AnyProcedure,
@@ -31,7 +31,7 @@ import { InvocationError, closableUnread, invokeProcedure, releasedAtEnd, type A
 import type { Capability, ClearanceOrder, ProcedureContext, ResourcesOf } from "../procedures/types.js";
 import type { CollectionPartitions } from "../procedures/collection/partition.js";
 import { TIMEOUT_METADATA_KEY, effectsOf, joinNarrowing, narrowCapability } from "../procedures/capability.js";
-import { IdempotencyCache, idempotencyKeyOf, isRepeatable, type IdempotencyForm, type IdempotencyOptions } from "../procedures/idempotency.js";
+import { IdempotencyCache, idempotencyKeyOf, isRepeatable, type IdempotencyOptions } from "../procedures/idempotency.js";
 import { optionalMs, type Duration } from "../duration.js";
 import type { CollectionStorage } from "../procedures/collection/storage.js";
 import { TIMER_DEFAULTS } from "../timers.js";
@@ -165,7 +165,8 @@ export interface ProcedureServerOptions extends ServerOptions {
    * an idempotency key in its metadata, runs one time: a later try with the same key gets the
    * same result. The results of each principal are apart: a call of another principal with the
    * same key runs. `false` turns this off. The default keeps 1000 results for 10 minutes, in the
-   * memory of the process. With the option `store`, a try after a restart gets the result too.
+   * memory of the process. With `store: durableResults(store)`, a try
+   * after a restart gets the result too.
    */
   idempotency?: IdempotencyOptions | false | undefined;
 
@@ -602,7 +603,10 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       resources: options.resources,
       admitItem: options.admitItem,
     };
-    this.idempotency = options.idempotency === false ? undefined : new IdempotencyCache(options.idempotency ?? {}, this.keptForm(options.logger));
+    this.idempotency = options.idempotency === false ? undefined : new IdempotencyCache(options.idempotency ?? {}, {
+      log: (message, fields) => writeLog(options.logger, "warn", message, fields, `[ProcedureServer] ${message}`),
+      metrics: this.recordsCalls,
+    });
     this.token = options.token;
     this.principalOf = options.principalOf;
     this.authenticate = options.authenticate;
@@ -1351,7 +1355,13 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         return { ...response, stream: releasedAtEnd(response.stream, unlink) };
       },
       // A retryable error lets the next try run again: the handler said that a retry is safe
-      (response) => !(response.status.type === "error" && response.status.retryable),
+      ({ status, stream }) => {
+        if (status.type === "error" && status.retryable) return false;
+        // The store keeps the JSON text that a network caller gets. A stream has no text before its
+        // end. An error after the stop of the server started can be a cut of the run, so it stays out
+        // of the store and the next call with the key runs again.
+        return stream || (status.type === "error" && this.lifetime.signal.aborted) ? "memory" : true;
+      },
     );
     if (first) {
       const response = await result;
@@ -1384,43 +1394,21 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     const span = caller && startApiSpan(key, SpanKind.SERVER, caller, rpcAttributes(key));
     const active = caller && span ? trace.setSpan(caller, span) : caller;
     if (active && span) recordCallSpan(active);
-    /** This function records the answer. A wait that the caller stopped is not a hit. */
-    const answer = (response: ServerResponse<unknown>, hit: boolean): ServerResponse<unknown> => {
-      const { status } = response;
-      this.recordUninvoked(key, start, status);
-      if (hit && active) {
-        recordIdempotencyHit(key, source, active);
-        span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
-      }
-      if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined, SpanKind.SERVER);
-      return response;
-    };
-    let response: ServerResponse<unknown> | undefined;
-    try {
-      response = await untilAborted(result, request.signal);
-    } catch (error) {
-      if (span) endApiSpan(span, error, SpanKind.SERVER);
-      throw error;
+    // A run that throws gives its error to each repeat. A wait that the caller stopped is not a hit.
+    const first = await untilAborted(result.catch((error: unknown) => errorResponse(request.id, error, request)), request.signal);
+    const response = !first
+      ? errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request)
+      : first.stream
+        ? duplicateStream(request.id)
+        : { ...first, id: request.id };
+    const { status } = response;
+    this.recordUninvoked(key, start, status);
+    if (first && active) {
+      recordIdempotencyHit(key, source, active);
+      span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
     }
-    if (response === undefined) return answer(errorResponse(request.id, new InvocationError("ABORTED", "The request was aborted", procedure.path), request), false);
-    return answer(response.stream ? duplicateStream(request.id) : { ...response, id: request.id }, true);
-  }
-
-  /**
-   * How the store of the keyed calls keeps a response: the JSON text that a network caller gets.
-   * A stream has no text before its end (`runKeyed`). An error after the stop of the server started
-   * can be a cut of the run, so it stays out of the store and the next call with the key runs again.
-   */
-  private keptForm(logger: ProcedureServerOptions["logger"]): IdempotencyForm<ServerResponse<unknown>> {
-    return {
-      toText: (response) => (response.stream || (response.status.type === "error" && this.lifetime.signal.aborted) ? undefined : JSON.stringify(response)),
-      fromText: (text) => JSON.parse(text) as ServerResponse<unknown>,
-      onStoreFailure: (operation, error) => {
-        const message = `The idempotency store failed at ${operation}: ${error instanceof Error ? error.message : String(error)}`;
-        writeLog(logger, "warn", message, { operation }, `[ProcedureServer] ${message}`);
-        if (this.recordsCalls) recordIdempotencyStoreFailure(operation, otelContext.active());
-      },
-    };
+    if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined, SpanKind.SERVER);
+    return response;
   }
 
   /**

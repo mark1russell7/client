@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as z from "zod";
 import { openDatabase } from "@mark1russell7/sqlite";
-import { HttpTransport, IDEMPOTENCY_KEY_METADATA, ProcedureServer, createProcedure, createRegistry, pathToMethod, type IdempotencyStore } from "@procedures/client";
+import { HttpTransport, IDEMPOTENCY_KEY_METADATA, ProcedureServer, createProcedure, createRegistry, durableResults, pathToMethod, type IdempotencyStore } from "@procedures/client";
 import { procedureHandler } from "@procedures/client/node";
 import { sqliteIdempotencyStore } from "./idempotency.js";
 
@@ -51,7 +51,7 @@ async function startHost(file: string, stored: boolean) {
     .build();
   const server = new ProcedureServer({
     registry: createRegistry({ name: "orders", procedures: [create] }),
-    idempotency: stored ? { store: sqliteIdempotencyStore(db) } : {},
+    idempotency: stored ? { store: durableResults(sqliteIdempotencyStore(db)) } : {},
   });
   server.registerFromRegistry();
   await server.start();
@@ -205,7 +205,7 @@ describe("a fault of the database", () => {
             .build(),
         ],
       }),
-      idempotency: { store },
+      idempotency: { store: durableResults(store) },
       logger: { log: (_level, _message, fields) => void lines.push(fields) },
     });
     server.registerFromRegistry();

@@ -202,11 +202,11 @@ The results are in the memory of the process, so a restart loses them. The optio
 
 ```ts
 import { openDatabase } from "@mark1russell7/sqlite";
-import { ProcedureServer } from "@procedures/client";
+import { ProcedureServer, durableResults } from "@procedures/client";
 import { sqliteIdempotencyStore } from "@procedures/sqlite/idempotency";
 
 const db = openDatabase("./data/host.db");
-const server = new ProcedureServer({ registry, idempotency: { store: sqliteIdempotencyStore(db) } });
+const server = new ProcedureServer({ registry, idempotency: { store: durableResults(sqliteIdempotencyStore(db)) } });
 ```
 
 - The key is the same: the path, the principal and the idempotency key. The time to live is the same too, and it starts at the end of the first run.
@@ -215,7 +215,7 @@ const server = new ProcedureServer({ registry, idempotency: { store: sqliteIdemp
 - A stream goes into the store at its end. After that, a repeat gets `DUPLICATE`, also after a restart.
 - A store that fails does not fail the call. The server writes a warning, counts the failure and continues with its memory.
 - A store is not a lock. Two hosts that run at the same time can each run a call with one key.
-- Another store implements the three functions of `IdempotencyStore`: `get`, `set` and `delete`.
+- Another store implements the three functions of `IdempotencyStore`: `get`, `set` and `delete`. `durableResults` gives it to the server.
 
 ## Errors and explanations
 

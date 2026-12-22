@@ -663,12 +663,12 @@ A `ProcedureServer` keeps the result of a call with an idempotency key, so a ret
 
 ```ts
 import { openDatabase } from "@mark1russell7/sqlite";
-import { ProcedureServer } from "@procedures/client";
+import { ProcedureServer, durableResults } from "@procedures/client";
 import { sqliteIdempotencyStore } from "@procedures/sqlite/idempotency";
 
 const db = openDatabase("./data/host.db");
 const store = sqliteIdempotencyStore(db, { table: "idempotency_keys", maxEntries: 1000 });
-const server = new ProcedureServer({ registry, idempotency: { store } });
+const server = new ProcedureServer({ registry, idempotency: { store: durableResults(store) } });
 ```
 
 - The two options have these values as their defaults. The table can be in the database file of the host.

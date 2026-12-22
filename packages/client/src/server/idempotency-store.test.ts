@@ -4,7 +4,7 @@
  * the first result, and the write does not run again.
  */
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SpanKind } from "@opentelemetry/api";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -13,7 +13,8 @@ import * as z from "zod";
 import { ms } from "../duration.js";
 import type { LogFields, Logger } from "../logger.js";
 import { createProcedure } from "../procedures/define.js";
-import { IDEMPOTENCY_KEY_METADATA, IdempotencyCache, type IdempotencyStore, type KeptResult } from "../procedures/idempotency.js";
+import { IDEMPOTENCY_KEY_METADATA, IdempotencyCache } from "../procedures/idempotency.js";
+import { durableResults, type IdempotencyStore, type KeptResult } from "../procedures/idempotency-store.js";
 import { tracingInterceptor } from "../procedures/interceptors.js";
 import { createRegistry } from "../procedures/module.js";
 import { IDEMPOTENCY_HITS, IDEMPOTENCY_STORE_FAILURES } from "../tracing/call-metrics.js";
@@ -89,7 +90,7 @@ async function hostOf(writes: Writes, store: IdempotencyStore | undefined, optio
   const server = new ProcedureServer({
     registry: registryOf(writes),
     interceptors: [tracingInterceptor({ onSpan: () => undefined })],
-    idempotency: { store, ...(options.now ? { now: options.now } : {}), ...(options.ttl === undefined ? {} : { ttl: ms(options.ttl) }) },
+    idempotency: { store: store && durableResults(store), ...(options.now ? { now: options.now } : {}), ...(options.ttl === undefined ? {} : { ttl: ms(options.ttl) }) },
     ...options.server,
   });
   server.registerFromRegistry();
@@ -313,6 +314,18 @@ describe("the telemetry of a hit", () => {
     expect(await pointsOf(IDEMPOTENCY_HITS)).toEqual([]);
   });
 
+  it("gives the error of a run that throws to its repeat, and ends the span of the repeat", async () => {
+    const server = await hostOf(new Writes(), undefined);
+    let fail = (_error: Error): void => undefined;
+    vi.spyOn(server as unknown as { run(): Promise<never> }, "run").mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const first = send(server, "k").catch(() => undefined);
+    const second = send(server, "k");
+    fail(Object.assign(new Error("no"), { code: "NO_STOCK" }));
+    await first;
+    expect((await second).status).toMatchObject({ type: "error", code: "NO_STOCK" });
+    expect((await capture.spans()).map((span) => [span.name, span.attributes["error.type"]])).toEqual([["orders.create", "NO_STOCK"]]);
+  });
+
   it("gives no point and no span of a hit without a tracing interceptor", async () => {
     const writes = new Writes();
     const server = await hostOf(writes, memoryStore(), { server: { interceptors: [] } });
@@ -328,7 +341,7 @@ describe("IdempotencyCache with a store", () => {
   it("keeps a result without JSON text in memory only", async () => {
     const store = memoryStore();
     const failures: string[] = [];
-    const cache = new IdempotencyCache<unknown>({ store }, { toText: (value) => JSON.stringify(value), fromText: (text) => JSON.parse(text), onStoreFailure: (operation) => failures.push(operation) });
+    const cache = new IdempotencyCache<unknown>({ store: durableResults(store) }, { log: (_message, { operation }) => failures.push(String(operation)), metrics: false });
     expect(await cache.run("a", async () => 1n, () => true).result).toBe(1n);
     expect(await cache.run("a", async () => 2n, () => true).result).toBe(1n);
     expect(store.rows.size).toBe(0);
@@ -337,7 +350,7 @@ describe("IdempotencyCache with a store", () => {
 
   it("removes a result from the store with forget, but only the result of the key", async () => {
     const store = memoryStore();
-    const cache = new IdempotencyCache<number>({ store });
+    const cache = new IdempotencyCache<number>({ store: durableResults(store) });
     const { result } = cache.run("a", async () => 1, () => true);
     await result;
     await cache.forget("a", Promise.resolve(1));
@@ -361,10 +374,10 @@ describe("IdempotencyCache with a store", () => {
         const options = { ttl: ms(100), now: () => now };
         const store = memoryStore();
         const model = new IdempotencyCache<number>(options);
-        let cache = new IdempotencyCache<number>({ ...options, store });
+        let cache = new IdempotencyCache<number>({ ...options, store: durableResults(store) });
         const runs = { model: 0, cache: 0 };
         for (const one of steps) {
-          if (one === "restart") cache = new IdempotencyCache<number>({ ...options, store });
+          if (one === "restart") cache = new IdempotencyCache<number>({ ...options, store: durableResults(store) });
           else if ("wait" in one) now += one.wait;
           else {
             const expected = await model.run(one.send, async () => ++runs.model, () => one.kept).result;
