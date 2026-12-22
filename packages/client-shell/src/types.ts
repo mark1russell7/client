@@ -15,6 +15,7 @@ export const ShellRunInputSchema: z.ZodObject<{
   env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   timeout: z.ZodOptional<z.ZodNumber>;
   encoding: z.ZodDefault<z.ZodString>;
+  stdin: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Command to run */
   command: z.string().describe("Command to run"),
@@ -35,6 +36,8 @@ export const ShellRunInputSchema: z.ZodObject<{
     })
     .default("utf8")
     .describe("Encoding for output (default: utf8)"),
+  /** Text to write to stdin. Without it, stdin is empty. */
+  stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
 });
 
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;
