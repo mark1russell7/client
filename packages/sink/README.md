@@ -28,8 +28,10 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.metrics` | `GET /api/metrics` | The readings of the metrics of the sink itself. |
 | `sink.slo` | `GET /api/slo` | The error budget and the burn rates of each SLO of the sink. |
 | `sink.logs` | `GET /api/logs` | The log records and the event records of a window, the newest first. |
+| `sink.logsPage` | `GET /api/logs/page` | One page of the records of `sink.logs`, with the count of all the matches and the cursor of the next page. |
 | `sink.links` | `GET /api/links` | The links between the signals, with the key, the precision and the state of each link. |
 | `sink.traces` | `GET /api/traces` | The traces of a window with a span that matches each filter, the newest first. Each trace has its root span, its time, its counts and its services. |
+| `sink.tracesPage` | `GET /api/traces/page` | One page of the traces of `sink.traces`, with the count of all the matches and the cursor of the next page. |
 | `sink.names` | `GET /api/names` | The names of the metrics, the spans or the events of a window, with the count, the newest time and the services of each name. |
 | `sink.logql` | `GET /api/logql` | The answer of a LogQL query on the log records of a window: the records of a log query, or the series of a metric query. |
 | `sink.promql` | `GET /api/promql` | The series of a PromQL query on the metric points of a window, or one point for each series at a time. |
@@ -56,6 +58,8 @@ The window has four optional fields:
 The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
 
 The procedure `sink.traces` also takes `name` (a span name, or a prefix with a last `*`), `minMs` (the least duration of the span) and `status` (0, 1 or 2). A trace matches when one of its spans matches each filter. The procedure `sink.names` also takes `of`: `metrics`, `spans` or `events`.
+
+The procedures `sink.logsPage` and `sink.tracesPage` take the input of `sink.logs` and `sink.traces`, and `cursor`: the field `next` of the page before. With them, a caller reads each record of a window, 1000 at a time. A page starts after a record and not after a count, so a new record moves no page. Give each page the same `since`, `until` and filters. `next` is null on the last page. They need otel-sink 0.4.20.
 
 The procedure `sink.logql` also takes `query`: a LogQL query of 1 to 4096 characters. It also takes `step`: the time between two points of a series, in milliseconds. A series has at most 1000 points. The default step gives approximately 100 points. The answer has the field `kind`:
 

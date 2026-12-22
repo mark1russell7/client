@@ -139,7 +139,7 @@ export const mcpNamespaces: readonly string[] = [
  *   the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
  *   the schemas and the listing cost.
  * - `sink.coverage`, `sink.coverageFloors`, `sink.cardinality`, `sink.exemplars` and `sink.retiredServices` also read the sink only.
- *   They stay out of the tools for the same reason.
+ *   They stay out of the tools for the same reason. `sink.logsPage` and `sink.tracesPage` do too: a model reads `sink.logs` and `sink.traces`.
  * - `sink.addNote`, `sink.changeNote` and `sink.deleteNote` write the notes of the sink, and `sink.retireService` writes a
  *   retire record. The `sink` tools only read.
  * - The generated procedures of `@mark1russell7/cue` (`cueManifest`) with a field that has no
@@ -189,6 +189,8 @@ export const mcpExclude: readonly string[] = [
   "sink.exemplars",
   "sink.retiredServices",
   "sink.retireService",
+  "sink.logsPage",
+  "sink.tracesPage",
   ...proceduresWithoutText(cueManifest),
 ];
 
