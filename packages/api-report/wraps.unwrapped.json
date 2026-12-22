@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/api-report": {
+      "globToRegExp": {
+        "kind": "object-output",
+        "reason": "The result is a RegExp. The procedure apiReport.globFolders gives the folders of a glob as data."
+      },
+      "referencePage": {
+        "item": "overloaded-functions",
+        "reason": "The function has two signatures, and the generator makes no procedure for an overload. The procedure apiReport.packageModel gives the model of the page as data."
+      },
+      "runCli": {
+        "kind": "callback",
+        "reason": "It needs the functions io.stdout and io.stderr. The procedure apiReport.runReports gives the same result as data."
+      }
+    }
+  }
+}

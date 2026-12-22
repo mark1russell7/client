@@ -1,0 +1,147 @@
+{
+  "home": "@mark1russell7/api-report",
+  "entry": ".",
+  "namespace": [
+    "apiReport"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "entriesOf": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its manifest names files that can be outside the root"
+        }
+      },
+      "apiReport": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its entries name files that can be outside the root"
+        }
+      },
+      "packageReport": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "dir"
+          ]
+        }
+      },
+      "packageModel": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "dir"
+          ]
+        }
+      },
+      "readConfig": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "root"
+          ]
+        }
+      },
+      "workspaceGlobs": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "root"
+          ]
+        }
+      },
+      "packageFolders": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "reportFolders": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "globFolders": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "runReports": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "destructive": true,
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its root is a field of the input options, so the host root cannot examine it"
+        }
+      }
+    }
+  }
+}
