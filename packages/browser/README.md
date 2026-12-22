@@ -170,6 +170,16 @@ const { data } = await renderScreenshotBytes({
 
 When the search finds no browser, each render gives an error that names `PDF_BROWSER`. The name comes from `@procedures/pdf`, the first home of the search.
 
+`findBrowsers(options)` gives each browser program in the same order, and each program one time. A browser that rule 1 or rule 2 names is the only one.
+
+A browser can end with the exit code 0 and make no file. Edge does this during an update. Then the render starts the next browser one time:
+
+- The field `noFileFrom` of the result names the browser that made no file. The field is absent for a usual render.
+- When the second browser also fails, the error names the two browsers and the cause of each.
+- The second try has its own time limit. Thus a render can use two times the option `timeout`.
+- A time-out, a cancel, a start error and a file of a wrong format do not start the next browser.
+- A session (`openBrowserSession`) uses one browser. It does not start the next one.
+
 ## The bookmarks of the profiles
 
 ```ts

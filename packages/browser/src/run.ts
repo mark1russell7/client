@@ -1,7 +1,8 @@
 /**
- * The headless run of a browser that is already installed. The run starts the browser one time with
- * argv, in a new temporary folder with its own profile. Each render of this package (the PDF file,
- * the screenshot) uses this run, and gives only its flags and the check of its file.
+ * The headless run of a browser that is already installed. The run starts the browser with argv, in
+ * a new temporary folder with its own profile. Each render of this package (the PDF file,
+ * the screenshot) uses this run, and gives only its flags and the check of its file. When the
+ * browser makes no file, the run starts the next found browser one time.
  *
  * The browser starts through `runCommand` of `@procedures/shell`, not through a shell. A time limit
  * and the signal of the call stop its process tree.
@@ -17,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { startPolicyProxy, type HostPolicy, type ProxyRefusal } from "@procedures/http";
 import { runCommand, type CommandOptions, type CommandResult } from "@procedures/shell/command";
-import { BROWSER_ENV, findBrowser, type FindBrowserOptions } from "./browser.js";
+import { BROWSER_ENV, findBrowser, findBrowsers, type FindBrowserOptions } from "./browser.js";
 
 /** The default time limit of one render, in milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 60_000;
@@ -123,7 +124,12 @@ export interface RenderResult {
   readonly bytes: number;
   /** The browser program that made the file. */
   readonly browser: string;
+  /** The browser that came first in the search and made no file, so the next one made it. The field is absent for a usual run. */
+  readonly noFileFrom?: string | undefined;
 }
+
+/** The error of a run where the browser ended and made no file. `headlessRender` then starts the next browser. */
+class NoFileError extends Error {}
 
 /** The page of a render: an address, an HTML text or the path of an HTML file. */
 export type PageSource = { readonly url: string } | { readonly html: string } | { readonly file: string };
@@ -223,18 +229,43 @@ export async function withTemporaryFolder<T>(prefix: string, folder: string | un
   }
 }
 
+/** This function gives the error of a search that finds no browser. It names `PDF_BROWSER`. */
+function noBrowserError(): Error {
+  return new Error(`No browser found. Install Microsoft Edge, Google Chrome or Chromium, or set ${BROWSER_ENV} to the browser program.`);
+}
+
 /** This function finds the browser program, as `findBrowser` does. It throws when it finds none, and the error names `PDF_BROWSER`. */
 export function requireBrowser(options: FindBrowserOptions): string {
   const browser = findBrowser(options);
-  if (browser === undefined) {
-    throw new Error(`No browser found. Install Microsoft Edge, Google Chrome or Chromium, or set ${BROWSER_ENV} to the browser program.`);
-  }
+  if (browser === undefined) throw noBrowserError();
   return browser;
 }
 
 /**
- * This function starts the browser one time for a render, and gives the path and the size of the
- * file. It throws when it finds no browser, at the time limit and after a cancel. It also throws
+ * This function renders with the first found browser. When that browser makes no file, it renders one
+ * time more with the next found browser. During an update, Edge exits with the code 0 and makes no
+ * file, though Chrome works with the same flags. A browser that the caller or the environment names
+ * is the only one, so it gets no second try. When the two browsers make no file, the error names each one.
+ */
+async function renderWithNext(render: HeadlessRender, source: PageSource, options: HeadlessOptions, output: string): Promise<RenderResult> {
+  const [first, next] = findBrowsers(options);
+  if (first === undefined) throw noBrowserError();
+  try {
+    return await renderOnce(render, source, options, first, output);
+  } catch (error) {
+    if (!(error instanceof NoFileError) || next === undefined) throw error;
+    try {
+      return { ...(await renderOnce(render, source, options, next, output)), noFileFrom: first };
+    } catch (second) {
+      if (!(second instanceof Error)) throw second;
+      throw new Error(`Two browsers made no good ${render.noun}.\n${first}: ${error.message}\n${next}: ${second.message}`, { cause: second });
+    }
+  }
+}
+
+/**
+ * This function starts the browser for a render, and gives the path and the size of the file. When
+ * the browser makes no file, the next found browser gets one try (`renderWithNext`). It throws when it finds no browser, at the time limit and after a cancel. It also throws
  * when the file is missing, empty or not of the kind of the render.
  *
  * An existing output file changes only after the check of the new file. Thus a failed render keeps
@@ -248,11 +279,10 @@ export function requireBrowser(options: FindBrowserOptions): string {
  */
 export async function headlessRender(render: HeadlessRender, source: PageSource, options: HeadlessOptions): Promise<RenderResult> {
   checkPolicyOptions(options);
-  const browser = requireBrowser(options);
-  if (options.output !== undefined) return renderOnce(render, source, options, browser, resolve(options.output));
+  if (options.output !== undefined) return renderWithNext(render, source, options, resolve(options.output));
   const kept = mkdtempSync(join(tmpdir(), render.prefix));
   try {
-    return await renderOnce(render, source, options, browser, join(kept, render.file));
+    return await renderWithNext(render, source, options, join(kept, render.file));
   } catch (error) {
     removeFolder(kept);
     throw error;
@@ -292,7 +322,7 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
     const bytes = fileSize(written);
     if (bytes === undefined || bytes === 0) {
       const detail = lastLines(result.stderr || result.stdout);
-      throw new Error(`The browser made no ${render.noun} (exit code ${result.exitCode})${detail ? `: ${detail}` : ""}`);
+      throw new NoFileError(`The browser made no ${render.noun} (exit code ${result.exitCode})${detail ? `: ${detail}` : ""}`);
     }
     // A Chrome or Edge policy (ProxySettings or ProxyMode) replaces the flag --proxy-server, and the browser gives no error.
     // A web page sends at least one request, so a run with no request through the proxy is not a pass
