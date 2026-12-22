@@ -17,6 +17,7 @@
 export * from "./procedures/git.js";
 export { git, gitTry, GitError, type GitContext, type GitRunOptions, type GitTryResult } from "./procedures/git/run.js";
 export { parsePorcelainV1, classifyStatus, type GitPorcelainEntry } from "./procedures/git/porcelain.js";
+export { formatCredential, parseCredentialRequest, GitCredentialError, type GitCredential } from "./procedures/git/credential.js";
 export { parseNumstat } from "./procedures/git/diff.js";
 export { parseNameStatus, nameStatusArgs } from "./procedures/git/nameStatus.js";
 export { gitDirsOf, onRemote, readHead, readRefs, readWorktrees, type GitDirs, type GitHeadInfo } from "./procedures/git/files.js";
