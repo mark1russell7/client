@@ -3,7 +3,7 @@
  * The package does not download a browser.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { posix, win32 } from "node:path";
 
 /**
@@ -41,6 +41,8 @@ export interface FindBrowserOptions {
   readonly platform?: NodeJS.Platform | undefined;
   /** The function that tells if a file exists (default: `existsSync`). */
   readonly exists?: ((path: string) => boolean) | undefined;
+  /** The function that gives the true path of a file, with no symbolic link (default: `realpathSync`). `findBrowsers` uses it. */
+  readonly realPath?: ((path: string) => string) | undefined;
 }
 
 /** This function gives the folders of the `PATH`, in order. */
@@ -87,17 +89,52 @@ export function browserCandidates(platform: NodeJS.Platform, env: Readonly<Recor
   return [...installed, ...onPath];
 }
 
+/** This function gives the browser program that the caller or the environment names, or `undefined`. */
+function namedBrowser(options: FindBrowserOptions): string | undefined {
+  if (options.executable !== undefined && options.executable.length > 0) return options.executable;
+  const env = options.env ?? process.env;
+  return [env[BROWSER_ENV], env[CHROME_PATH_ENV]].find((value) => value !== undefined && value.length > 0);
+}
+
 /**
  * This function finds the browser program. The order is `executable`, then `PDF_BROWSER`, then
  * `CHROME_PATH`, then the install folders and the `PATH`. It gives `undefined` when it finds none.
  */
 export function findBrowser(options: FindBrowserOptions = {}): string | undefined {
-  if (options.executable !== undefined && options.executable.length > 0) return options.executable;
-  const env = options.env ?? process.env;
-  for (const name of [BROWSER_ENV, CHROME_PATH_ENV]) {
-    const value = env[name];
-    if (value !== undefined && value.length > 0) return value;
-  }
+  const named = namedBrowser(options);
+  if (named !== undefined) return named;
   const exists = options.exists ?? existsSync;
-  return browserCandidates(options.platform ?? process.platform, env).find((candidate) => exists(candidate));
+  return browserCandidates(options.platform ?? process.platform, options.env ?? process.env).find((candidate) => exists(candidate));
+}
+
+/** This function gives the true path of a file, or the path as it is when the file system does not give one. */
+function truePath(path: string, realPath: (path: string) => string): string {
+  try {
+    return realPath(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * This function finds each browser program, in the order of `findBrowser`. The first one is the answer of `findBrowser`.
+ *
+ * - A browser that `executable`, `PDF_BROWSER` or `CHROME_PATH` names is the only one. The search does not occur.
+ * - Two paths of one program count as one browser. On Linux, `google-chrome` is a symbolic link to `google-chrome-stable`.
+ *   Windows ignores the letter case of a path.
+ */
+export function findBrowsers(options: FindBrowserOptions = {}): string[] {
+  const named = namedBrowser(options);
+  if (named !== undefined) return [named];
+  const exists = options.exists ?? existsSync;
+  const realPath = options.realPath ?? realpathSync;
+  const platform = options.platform ?? process.platform;
+  const found = new Map<string, string>();
+  for (const candidate of browserCandidates(platform, options.env ?? process.env)) {
+    if (!exists(candidate)) continue;
+    const path = truePath(candidate, realPath);
+    const key = platform === "win32" ? path.toLowerCase() : path;
+    if (!found.has(key)) found.set(key, candidate);
+  }
+  return [...found.values()];
 }

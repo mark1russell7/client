@@ -69,6 +69,8 @@ diskFileAccess: dist/profiles.d.ts#diskFileAccess
 findBookmarkFiles: dist/profiles.d.ts#findBookmarkFiles
 findBrowser: dist/browser.d.ts#findBrowser
 isImageFile: dist/screenshot-format.d.ts#isImageFile
+findBrowsers: dist/browser.d.ts#findBrowsers
+isImageFile: dist/screenshot.d.ts#isImageFile
 isPdfFile: dist/pdf.d.ts#isPdfFile
 launchChromium: dist/launch.d.ts#launchChromium
 openBrowserSession: dist/session.d.ts#openBrowserSession
@@ -185,6 +187,7 @@ export interface FindBrowserOptions {
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
     readonly platform?: NodeJS.Platform | undefined;
     readonly exists?: ((path: string) => boolean) | undefined;
+    readonly realPath?: ((path: string) => string) | undefined;
 }
 
 ### dist/browser.d.ts#WINDOWS_BROWSER_NAMES
@@ -195,6 +198,9 @@ export declare function browserCandidates(platform: NodeJS.Platform, env: Readon
 
 ### dist/browser.d.ts#findBrowser
 export declare function findBrowser(options?: FindBrowserOptions): string | undefined;
+
+### dist/browser.d.ts#findBrowsers
+export declare function findBrowsers(options?: FindBrowserOptions): string[];
 
 ### dist/cdp.d.ts#BrowserLauncher
 export type BrowserLauncher = (program: string, args: readonly string[]) => CdpTransport;
@@ -392,6 +398,7 @@ export interface RenderResult {
     readonly path: string;
     readonly bytes: number;
     readonly browser: string;
+    readonly noFileFrom?: string | undefined;
 }
 
 ### dist/run.d.ts#policyProxyArgs

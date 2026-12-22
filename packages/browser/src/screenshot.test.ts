@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { CommandOptions, CommandResult } from "@procedures/shell/command";
 import { createHostPolicy } from "@procedures/http";
 import { fakeLauncher } from "../test/fake-cdp.js";
+import { findBrowsers } from "./browser.js";
+import { pipeLauncher, type BrowserLauncher } from "./cdp.js";
 import type { CommandRunner } from "./run.js";
 import { isImageFile, renderScreenshot, renderScreenshotBytes, screenshotArgs, screenshotFormatOf, type ScreenshotFormat } from "./screenshot.js";
 
@@ -291,5 +293,35 @@ describe("renderScreenshotBytes", () => {
     await expect(renderScreenshotBytes({ html: "x", env: { PATH: "" }, platform: "linux", exists: () => false, folder })).rejects.toThrow(/No browser found/);
     expect(calls).toHaveLength(0);
     expect(readdirSync(folder)).toEqual([]);
+  });
+});
+
+describe("a browser that ends with no picture", () => {
+  const programs = ["/usr/bin/microsoft-edge-stable", "/usr/bin/chromium"];
+  const twoBrowsers = { platform: "linux" as const, env: { PATH: "/usr/bin" }, exists: (path: string) => programs.includes(path), realPath: (path: string) => path };
+  const [first, second] = findBrowsers(twoBrowsers);
+  /** A launcher whose first browser is a real process that exits with `code`. The second browser is the fake one. */
+  const exits = (code: number) => {
+    const tried: string[] = [];
+    const works = fakeLauncher();
+    const launcher: BrowserLauncher = (program, args) => {
+      tried.push(program);
+      return program === first ? pipeLauncher(process.execPath, ["-e", `process.exit(${code})`]) : works.launcher(program, args);
+    };
+    return { launcher, tried };
+  };
+
+  it("gets no second try with another exit code than 0", async () => {
+    const { launcher, tried } = exits(3);
+    await expect(renderScreenshot({ html: "x", ...twoBrowsers, launcher })).rejects.toThrow("The browser stopped (exit code 3)");
+    expect(tried).toEqual([first]);
+  });
+
+  it("gives the page to the next found browser after the exit code 0", async () => {
+    const { launcher, tried } = exits(0);
+    const result = await renderScreenshot({ html: "x", output: join(scratch(), "a.png"), ...twoBrowsers, launcher });
+    expect(tried).toEqual([first, second]);
+    expect(result).toMatchObject({ browser: second, noFileFrom: first });
+    expect(isImageFile(result.path, "png")).toBe(true);
   });
 });

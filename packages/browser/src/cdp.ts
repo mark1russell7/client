@@ -71,15 +71,17 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
   let closeListener: ((reason: Error) => void) | undefined;
   let stderr = "";
   let ended = false;
+  let pipeTimer: NodeJS.Timeout | undefined;
   const exited = new Promise<void>((resolve) => child.once("close", resolve));
 
   // An error of a pipe comes as an Error, and its text is for example "Error: write EPIPE". The other ends come as a text
-  const end = (reason: string | Error): void => {
+  const end = (reason: string | Error, exitCode?: number | null): void => {
     if (ended) return;
     ended = true;
     const text = String(reason);
     const detail = stderr.trim().split(/\r?\n/).slice(-5).join("\n");
-    closeListener?.(new Error(detail.length > 0 ? `${text}: ${detail}` : text));
+    const message = detail.length > 0 ? `${text}: ${detail}` : text;
+    closeListener?.(exitCode === undefined ? new Error(message) : new BrowserExitError(message, exitCode));
   };
 
   errors.setEncoding("utf8");
@@ -91,17 +93,22 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
     end(`The browser did not start: ${error.message}`);
   });
   child.once("exit", (code, signal) => {
+    clearTimeout(pipeTimer);
     span.end({ code, signal, aborted: killed });
     const reason = `The browser stopped (exit code ${code ?? signal})`;
     // The last output of the browser arrives before the close event. A descendant that keeps the pipes does not hold the end
-    const timer = setTimeout(end, EXIT_DRAIN_MS, reason);
+    const timer = setTimeout(end, EXIT_DRAIN_MS, reason, code);
     child.once("close", () => {
       clearTimeout(timer);
-      end(reason);
+      end(reason, code);
     });
   });
-  toBrowser.on("error", end);
-  fromBrowser.on("error", end);
+  // The end of the browser breaks its pipes, and that error can come before the exit. The exit tells more, so the error waits for it
+  const broken = (error: Error): void => {
+    pipeTimer ??= setTimeout(end, EXIT_DRAIN_MS, error);
+  };
+  toBrowser.on("error", broken);
+  fromBrowser.on("error", broken);
 
   let pending: Buffer[] = [];
   fromBrowser.on("data", (chunk: Buffer) => {
@@ -150,6 +157,18 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
     },
   };
 };
+
+/** The error of a connection whose browser ended by itself. */
+export class BrowserExitError extends Error {
+  /** The exit code of the browser, or `null` after a signal. */
+  readonly exitCode: number | null;
+
+  constructor(message: string, exitCode: number | null) {
+    super(message);
+    this.name = "BrowserExitError";
+    this.exitCode = exitCode;
+  }
+}
 
 /** The error of a CDP call that the browser refused. */
 export class CdpError extends Error {
