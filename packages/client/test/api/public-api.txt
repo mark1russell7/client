@@ -34,6 +34,7 @@ type CallPosition: dist/procedures/program.d.ts#CallPosition
 type CallRefusal: dist/procedures/policy.d.ts#CallRefusal
 type CallRequest: dist/client/call-types.d.ts#CallRequest
 type CallResponse: dist/client/call-types.d.ts#CallResponse
+type CallScopeOptions: dist/server/call-handles.d.ts#CallScopeOptions
 type Caller: dist/procedures/caller.d.ts#Caller
 type CallerOptions: dist/procedures/caller.d.ts#CallerOptions
 type Cancel: @mark1russell7/service/clock#Cancel (external)
@@ -543,6 +544,7 @@ getRefName: dist/procedures/ref.d.ts#getRefName
 getRefWhen: dist/procedures/ref.d.ts#getRefWhen
 getRuntimeProcedure: dist/procedures/define-procedure.d.ts#getRuntimeProcedure
 handleCloseProcedure: dist/procedures/handle-procedures.d.ts#handleCloseProcedure
+handleInCallScope: dist/server/call-handles.d.ts#handleInCallScope
 handleListProcedure: dist/procedures/handle-procedures.d.ts#handleListProcedure
 handleModule: dist/procedures/handle-procedures.d.ts#handleModule
 handleSchema: dist/procedures/handles.d.ts#handleSchema
@@ -760,6 +762,7 @@ type CallPosition: dist/procedures/program.d.ts#CallPosition
 type CallRefusal: dist/procedures/policy.d.ts#CallRefusal
 type CallRequest: dist/client/call-types.d.ts#CallRequest
 type CallResponse: dist/client/call-types.d.ts#CallResponse
+type CallScopeOptions: dist/server/call-handles.d.ts#CallScopeOptions
 type Caller: dist/procedures/caller.d.ts#Caller
 type CallerOptions: dist/procedures/caller.d.ts#CallerOptions
 type Cancel: @mark1russell7/service/clock#Cancel (external)
@@ -1263,6 +1266,7 @@ getRefName: dist/procedures/ref.d.ts#getRefName
 getRefWhen: dist/procedures/ref.d.ts#getRefWhen
 getRuntimeProcedure: dist/procedures/define-procedure.d.ts#getRuntimeProcedure
 handleCloseProcedure: dist/procedures/handle-procedures.d.ts#handleCloseProcedure
+handleInCallScope: dist/server/call-handles.d.ts#handleInCallScope
 handleListProcedure: dist/procedures/handle-procedures.d.ts#handleListProcedure
 handleModule: dist/procedures/handle-procedures.d.ts#handleModule
 handleSchema: dist/procedures/handles.d.ts#handleSchema
@@ -2386,6 +2390,7 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
     readonly secretHeaders?: readonly string[] | undefined;
     readonly secretQuery?: readonly string[] | undefined;
     readonly batch?: boolean | HandlerBatchOptions | undefined;
+    readonly handles?: CallScopeOptions["handles"] | false;
 }
 
 ### dist/adapters/http/server/handler.d.ts#UrlRequest
@@ -2461,6 +2466,7 @@ export interface HttpServerTransportOptions extends BrowserGuardOptions {
     urlStrategy?: HttpUrlStrategy;
     addressing?: Addressing;
     batch?: boolean | HandlerBatchOptions;
+    handles?: CallScopeOptions["handles"] | false;
     basePath?: string;
     cors?: boolean;
     bodyLimit?: number;
@@ -5417,6 +5423,7 @@ export declare class HandleScope {
 export interface HandleScopeOptions {
     readonly maxHandles?: number | undefined;
     readonly idleMs?: number | undefined;
+    readonly lifetime?: "session" | "call" | undefined;
     readonly now?: (() => number) | undefined;
 }
 
@@ -6722,6 +6729,16 @@ export declare function isLoopbackAddress(address: string | undefined): boolean;
 
 ### dist/server/browser-guard.d.ts#isLoopbackHost
 export declare function isLoopbackHost(host: string): boolean;
+
+### dist/server/call-handles.d.ts#CallScopeOptions
+export interface CallScopeOptions {
+    readonly handles?: Omit<HandleScopeOptions, "lifetime"> | undefined;
+    readonly transport: string;
+    readonly logger?: Logger | undefined;
+}
+
+### dist/server/call-handles.d.ts#handleInCallScope
+export declare function handleInCallScope(handler: RequestHandler, request: ServerRequest, options: CallScopeOptions): Promise<ServerResponse>;
 
 ### dist/server/error-policy.d.ts#DEFAULT_KEPT_METADATA
 export declare const DEFAULT_KEPT_METADATA: readonly string[];

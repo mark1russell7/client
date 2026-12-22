@@ -347,9 +347,12 @@ export async function executeArgs(
       return;
     }
     let failed = false;
+    const { HandleScope } = await import("@procedures/client");
     const end = await cold.command.request(async (signal) => {
+      // The program is one call: its end closes each object that a step opened
+      const handles = new HandleScope({ lifetime: "call" });
       try {
-        const result = await cold.client.exec(parsedJson as Parameters<typeof cold.client.exec>[0], undefined, { signal });
+        const result = await cold.client.exec(parsedJson as Parameters<typeof cold.client.exec>[0], undefined, { signal, handles });
         formatOutput(print as unknown as Print, result, "json");
         if (failureOf(result)) {
           failed = true;
@@ -358,6 +361,8 @@ export async function executeArgs(
       } catch (error) {
         failed = true;
         fail(`Error: ${messageOf(error)}`);
+      } finally {
+        for (const failure of (await handles.end()).failed) print.warning(`mark: the handle ${failure.handle} (${failure.kind}) did not close: ${messageOf(failure.error)}`);
       }
     });
     await warmAfterCold(cold, options, path, globals.local === true, ctx);

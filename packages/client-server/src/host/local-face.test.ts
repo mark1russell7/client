@@ -14,7 +14,18 @@ import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
 import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { Client, createProcedure, createRegistry, hostPolicy, ms, seconds, type ProcedureRegistry } from "@procedures/client";
+import {
+  Client,
+  createProcedure,
+  createRegistry,
+  handleScopeOf,
+  hostPolicy,
+  ms,
+  seconds,
+  type AnyProcedure,
+  type ProcedureContext,
+  type ProcedureRegistry,
+} from "@procedures/client";
 import { createProcedureHost, localFace, type LocalFace } from "./index.js";
 
 const READS = { reads: [], writes: [] };
@@ -182,5 +193,38 @@ describe("localFace", () => {
     const client = new Client({ transport: localFace().transport, throwOnError: true });
     await expect(client.call({ service: "test", operation: "echo" }, { text: "x" })).rejects.toMatchObject({ code: "UNAVAILABLE" });
     await localFace().transport.close();
+  });
+
+  it("gives each call a handle scope, and the end of the call closes its objects", async () => {
+    const closed: string[] = [];
+    const open = (ctx: ProcedureContext, name: string): { handle: string } => handleScopeOf(ctx).open("test.Object", name, { close: () => closed.push(name) });
+    const make = (name: string, output: z.ZodType, handler: (input: unknown, ctx: ProcedureContext) => unknown): AnyProcedure =>
+      ({ path: ["object", name], input: z.object({}), output, metadata: { effects: { reads: [], writes: ["handles"] } }, handler }) as unknown as AnyProcedure;
+    const registry = createRegistry({
+      name: "objects",
+      procedures: [
+        make("value", z.number(), async (_input, ctx) => {
+          open(ctx, "value");
+          return closed.length;
+        }),
+        make("rows", z.number(), async function* (_input, ctx) {
+          open(ctx, "rows");
+          yield closed.length;
+          yield closed.length;
+        }),
+      ],
+    });
+    const local = localFace();
+    createProcedureHost({ registry, faces: { local: local.face } });
+    const client = new Client({ transport: local.transport, throwOnError: true });
+    expect(await client.call({ service: "object", operation: "value" }, {})).toBe(0);
+    expect(closed).toEqual(["value"]);
+    const rows: unknown[] = [];
+    for await (const row of client.stream({ service: "object", operation: "rows" }, {})) rows.push(row);
+    expect([rows, closed]).toEqual([[1, 1], ["value", "rows"]]);
+    // A reader that stops early ends the call too
+    for await (const _row of client.stream({ service: "object", operation: "rows" }, {})) break;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(closed).toEqual(["value", "rows", "rows"]);
   });
 });

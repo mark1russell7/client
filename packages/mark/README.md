@@ -170,6 +170,7 @@ Each command that runs a procedure is a service of one request (CLI-26, decision
 - **Ctrl-C.** A first Ctrl-C starts the stop. The drain aborts the call at once: a shell command stops its process tree, and a stream ends. In the warm mode, the server aborts the call too. Before, the server continued it.
 - **A second Ctrl-C.** A second signal during the stop ends the process at once, with the exit code 1.
 - **The exit.** After the command, the runner ends the process with the exit code of the command. A timer or a socket that a procedure left open does not keep the process alive.
+- **The handles.** A command is one call, and its end closes each object that it opened, for example a database. Use an object in one `mark client chain` or in one program of `--json`. Each line of the REPL is a command of its own.
 - **The REPL.** `mark -i` starts each line in the cold mode, without the signals: the REPL keeps its process.
 - **The auto-warm (CLI-27).** With `MARK_AUTO_WARM=after-cold`, a cold command starts a background CLI server before it exits. The next command in this folder is then warm. The default is `never`.
   - The server stops by itself after `MARK_IDLE_TIMEOUT_MS` with no call. The default is 600000 (10 minutes). An open stream is a call until its end.

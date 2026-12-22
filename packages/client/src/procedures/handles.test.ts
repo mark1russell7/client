@@ -4,6 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
+import { Client } from "../client/client.js";
+import { LocalTransport } from "../adapters/local/client/transport.js";
 import { createRegistry } from "./module.js";
 import { describeRegistry } from "./manifest.js";
 import { forwardedModule } from "./forward.js";
@@ -250,5 +252,22 @@ describe("the handle scope of a request", () => {
     const paths = forwarded.procedures.map((procedure) => procedure.path.join("."));
     expect(paths).toContain("db.open");
     expect(paths.filter((path) => path.startsWith("handle.") || path.startsWith("client.") || path.startsWith("procedure."))).toEqual([]);
+  });
+});
+
+describe("the option handles of client.exec()", () => {
+  it("gives one scope to each local call of the program, and the caller ends it", async () => {
+    const opened: Resource[] = [];
+    const client = new Client({ transport: new LocalTransport() }).useRegistry(createRegistry(databaseModule(opened)));
+    const program = {
+      $proc: ["client", "chain"],
+      input: { steps: [{ $proc: ["db", "open"], input: { name: "a" }, $name: "db" }, { $proc: ["db", "name"], input: { db: { $ref: "db" } } }] },
+    } as unknown as Parameters<typeof client.exec>[0];
+    const handles = new HandleScope();
+    expect(await client.exec(program, undefined, { handles })).toMatchObject({ final: "a" });
+    expect(handles.size).toBe(1);
+    await handles.end();
+    expect(opened[0]!.closed).toBe(1);
+    await expect(client.exec(program)).rejects.toMatchObject({ code: "NOT_ACCEPTABLE" });
   });
 });

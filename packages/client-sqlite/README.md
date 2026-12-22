@@ -524,6 +524,15 @@ The package has a procedure for each function of `@mark1russell7/sqlite` with JS
 - `sqlite.sqliteFault` gives the kind and the action of an error. The error is a record with its `message` and its `code` or `errcode`.
 - `handle.list` gives the open handles of the caller. `handle.close` closes a handle and its database. The end of the scope closes each database that is open.
 - The procedures refuse the handle of a different caller.
+- Over HTTP and in `mark`, a handle is open until the end of its call. Open and use the database in one chain:
+
+```bash
+mark client chain --steps '[
+  { "$proc": ["sqlite", "openDatabase"], "input": { "path": "./app.db" }, "$name": "db" },
+  { "$proc": ["sqlite", "tableColumns"], "input": { "db": { "$ref": "db" }, "table": "logs" } }
+]'
+```
+
 - Under the root of a host, a relative `path` starts at the root. The host refuses a path outside the root. `:memory:` is not a path.
 - The first call loads `@mark1russell7/sqlite`, as the other procedures do.
 

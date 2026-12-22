@@ -20,6 +20,8 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse as NodeRespon
 import type { Metadata, Method } from "../../../client/types.js";
 import type { RequestHandler, ServerRequest, ServerResponse } from "../../../server/types.js";
 import { lastResortError } from "../../../server/last-resort.js";
+import { handleInCallScope, type CallScopeOptions } from "../../../server/call-handles.js";
+import type { Logger } from "../../../logger.js";
 import { decodeMetadataHeader, HTTPHeaders, METADATA_HEADER_LIMIT } from "../shared/index.js";
 import { ERROR_REGISTRY } from "../../../client/errors/index.js";
 import { capacityFieldsOf } from "../../../client/middleware/items.js";
@@ -117,6 +119,13 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
    * @default { maxCalls: 64, concurrency: 8 }
    */
   readonly batch?: boolean | HandlerBatchOptions | undefined;
+  /**
+   * The handle scope of each call: `maxHandles` and `idleMs`. Each call, also each call of a batch,
+   * has a scope of its own, and the end of the call closes each object that is still open. `false`
+   * gives no scope: a procedure with handles then gets `NOT_ACCEPTABLE`.
+   * @default {}
+   */
+  readonly handles?: CallScopeOptions["handles"] | false;
 }
 
 /**
@@ -179,6 +188,8 @@ export interface HandlerCompat {
   readonly matchAll?: boolean | undefined;
   /** The name of the face and of its CORS origin option, for the error of `assertNamedOrigins`. */
   readonly face?: { readonly name: string; readonly originOption: string } | undefined;
+  /** The logger of the framework transport. The default is the logger of the server. */
+  readonly logger?: Logger | undefined;
 }
 
 /** The metadata keys that the transport sets: a query parameter or a header cannot replace them. */
@@ -332,6 +343,15 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
   // A single endpoint (the path in the body) is the base path itself
   const bareBase = prefix.slice(0, -1);
   const sendJson = compat.sendJson ?? writeJson;
+  // One handle scope for each call: the end of the call closes the objects that it opened
+  const { handles } = options;
+  const calls: RequestHandler =
+    handles === false
+      ? server
+      : {
+          handle: (request) => handleInCallScope(server, request, { handles, transport: "http", logger: compat.logger }),
+          exposeError: (error, request, raw) => lastResortError(server, error, request, raw),
+        };
 
   /** The controllers of the requests in progress: close() aborts them (deep dive TRN-15) */
   const openRequests = new Set<AbortController>();
@@ -685,7 +705,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       if (runs) {
         // One NDJSON stream for the calls of the batch: the lines, the backpressure and the
         // keep-alive of a stream of one call (CLI-32)
-        await writeNdjsonStream(res, batchFrames(server, runs, batch!.concurrency, errorOf), { signal: controller.signal, keepAlive, errorOf, clock });
+        await writeNdjsonStream(res, batchFrames(calls, runs, batch!.concurrency, errorOf), { signal: controller.signal, keepAlive, errorOf, clock });
         return;
       }
       if (!serverRequest) {
@@ -694,7 +714,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       }
       serverRequest.signal = controller.signal;
 
-      const serverResponse = await server.handle(serverRequest);
+      const serverResponse = await calls.handle(serverRequest);
       if (serverResponse.stream) {
         await streamToHttp(serverResponse, serverResponse.stream, req, res, controller.signal, isRepeatableCall(serverRequest.method));
         return;

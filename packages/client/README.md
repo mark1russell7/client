@@ -329,7 +329,10 @@ const registry = createRegistry({ name: "db", procedures: [open, query], require
 - `handleModule` adds `handle.list` and `handle.close`. `handle.list` gives the open objects of the caller. `handle.close` closes one.
 - The scope closes an object with the `close` option of the open. Without it, the scope uses `Symbol.asyncDispose`, `Symbol.dispose` or a `close()` method.
 - The option `handles` of the MCP transport and of `WebSocketServerTransport` sets `maxHandles` (64 by default) and `idleMs`. An object that no call used for `idleMs` closes.
-- The HTTP face keeps no handles: each request has no owner after its answer. A call of a procedure with handles over HTTP gets `NOT_ACCEPTABLE`.
+- The HTTP face gives each call a scope of its own, also each call of a batch. The end of the call closes each object that is still open, before the answer. A stream keeps its objects until its end. Thus a program opens, uses and closes an object in one `client.chain`.
+- A handle of an earlier HTTP call is not open. The option `handles` of `procedureHandler` and of `HttpServerTransport` sets `maxHandles` and `idleMs`, and `handles: false` gives no scope.
+- A command of `mark` is one call, with one scope. `client.exec(program, input, { handles })` gives a scope to each local call of a program.
+- `handleInCallScope(handler, request, { transport })` gives the same scope to a face of your own. An object that does not close gives a log record with the level `error`.
 - `handleSchema(kind)` gives the JSON Schema of a handle. Its keyword `x-procedures-handle` gives the kind of the object.
 - The errors have the codes of the protocol. `VALIDATION_ERROR` is for a handle that is not open. `RATE_LIMITED` is for a full scope. `NOT_ACCEPTABLE` is for a face that keeps no handles.
 - A peer does not forward `handle.*`. The handles of a host stay in the host.

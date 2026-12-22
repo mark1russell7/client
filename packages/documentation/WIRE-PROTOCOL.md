@@ -148,6 +148,7 @@ The server finds the method and the payload of a request with its addressing (CL
 - A stream with NDJSON: the status 200, `Content-Type: application/x-ndjson` and `Cache-Control: no-cache`. Each line is one JSON object or a keep-alive line (refer to "The lines of an NDJSON stream").
 - An error: the HTTP status of its code (refer to "Error codes"), and the body `{"error": message, "code": code, "retryable": boolean}`. The body can also have `reason` and `retryAfterMs`. An error with a wait has the header `Retry-After` in seconds.
 - A stream that can run without an end, for a client without NDJSON: the status 406 and the code `NOT_ACCEPTABLE`.
+- A handle (`{"handle": id}`) is open only in its call. The server closes the object before it sends the value, or before the `done` line of a stream. A later call with the handle gets `VALIDATION_ERROR`. Each call of a batch has its own handles.
 
 ### The lines of an NDJSON stream
 
@@ -366,7 +367,7 @@ An error of a handler with a code of its own keeps that code on each face, for a
 | `NO_OUTPUT` | 500 | no | The procedure gave no output. |
 | `HANDLER_ERROR` | 500 | no | The handler threw an error without a code. |
 | `INTERNAL_ERROR` | 500 | no | The server failed outside the handler. |
-| `NOT_ACCEPTABLE` | 406 | no | The face cannot give the output: a stream without an end, and no NDJSON. |
+| `NOT_ACCEPTABLE` | 406 | no | The face cannot give the output: a stream without an end, and no NDJSON. Or the face keeps no handles. |
 | `DUPLICATE` | 409 | no | An idempotency key gave a stream, and a stream cannot be given again. |
 | `DUPLICATE_REQUEST` | 409 | no | A request with this id still runs on the connection. |
 | `ABORTED` | 499 | no | The caller aborted the call. |

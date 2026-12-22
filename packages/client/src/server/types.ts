@@ -43,7 +43,8 @@ export interface ServerRequest<TReq = unknown> {
 
   /**
    * The handle scope of the owner of the request: the face gives one scope to each
-   * MCP session or connection, and ends it at the end of its owner. The server gives it to `ctx.handles`.
+   * MCP session or connection, or to each call of a face without a session (HTTP), and ends it at
+   * the end of its owner. The server gives it to `ctx.handles`.
    */
   handles?: HandleScope | undefined;
 

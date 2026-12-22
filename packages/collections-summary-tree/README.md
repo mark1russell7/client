@@ -20,7 +20,7 @@ The package has 19 procedures in the namespace `collections.summaryTree`, one fo
 
 - A tree holds the functions of its spec, so it is not JSON. The procedure `of` keeps the tree in the handle scope of the caller and gives a handle: `{ "handle": "<id>" }`. The kind of the handle is `@mark1russell7/collections#SummaryTreeRecord`.
 - The other procedures take the handle in the property `tree`. A procedure that changes a tree gives a new handle, and the first tree does not change. `handle.list` gives the open trees, and `handle.close` closes one.
-- A call with no handle scope fails with `NOT_ACCEPTABLE`. An MCP session, a WebSocket connection and a scope in the process keep handles.
+- A call with no handle scope fails with `NOT_ACCEPTABLE`. An MCP session, a WebSocket connection and a scope in the process keep handles. An HTTP call keeps them until its end.
 - The functions of the spec are sub-programs: one call of a pure procedure, as data. For example, `monoid.combine` can call `rational.add`, so each summary is an exact fraction.
 - `concat`, `insert` and `splice` take a list of leaves or a handle of a tree. Two trees join only when they have the same spec. Each call of `of` makes a new spec, so a tree joins a tree that comes from it, for example its slice.
 - `leaves` gives a list of the leaves. A tree with more than 100,000 leaves is an error.
