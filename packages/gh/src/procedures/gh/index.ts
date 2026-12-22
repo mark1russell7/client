@@ -1,6 +1,7 @@
 export { ghPrList } from "./pr/list.js";
 export { ghPrView } from "./pr/view.js";
 export { ghPrChecks } from "./pr/checks.js";
+export { ghPrCommits } from "./pr/commits.js";
 export { ghPrCreate } from "./pr/create.js";
 export { ghRunList } from "./run/list.js";
 export { ghRunView } from "./run/view.js";

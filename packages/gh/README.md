@@ -17,6 +17,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.list` | The pull requests of a repository: state, author, base, head, search, limit | reads |
 | `gh.pr.view` | One pull request | reads |
 | `gh.pr.checks` | The checks of a pull request | reads |
+| `gh.pr.commits` | The newest commits of a pull request, with the count of parents and the committer time of each one | reads |
 | `gh.pr.create` | Open a pull request | writes |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
 | `gh.run.view` | One workflow run with its jobs | reads |
@@ -213,6 +214,9 @@ The entry `@procedures/gh/states` reads the states of many pull requests or file
 
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
 - `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
+- `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request: the id, the count of parents, the committer time and the author.
+- `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
+- `newestCommit(commits, { merges: false })` gives the commit with the latest committer time that is not a merge commit.
 - `fileStatesQuery(files)` and `fileStatesOf(answer, keys)` tell if the default branch has each path.
 - `commitComparePath(repo, sha)` gives the REST path of the compare of a commit with the default branch. `commitPlaceOf(status)` reads its field `status`.
 - `inBatches(list)` splits a list into batches of `STATES_BATCH` items, one query each.

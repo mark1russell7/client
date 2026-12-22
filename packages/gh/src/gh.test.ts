@@ -102,7 +102,7 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const gh = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(gh).toHaveLength(16);
+    expect(gh).toHaveLength(17);
     const writesOf: Record<string, string[]> = { "gh.run.download": ["fs"], "gh.api": ["network"], "gh.workflow.run": ["network"] };
     for (const procedure of gh) {
       const key = procedure.path.join(".");
