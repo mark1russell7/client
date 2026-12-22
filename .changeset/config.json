@@ -108,7 +108,8 @@
       "@procedures/testkit",
       "@procedures/service",
       "@procedures/room-view",
-      "@procedures/electrical"
+      "@procedures/electrical",
+      "@procedures/vex"
     ]
   ],
   "linked": [],

@@ -82,6 +82,8 @@
     "packages/strategy-space/README.md",
     "packages/strategy-space/src/module.ts",
     "packages/stack-setup/README.md",
+    "packages/vex/README.md",
+    "packages/vex/src/module.ts",
     "packages/stack-setup/src/module.ts",
     "packages/quantity/README.md",
     "packages/quantity/src/module.ts",

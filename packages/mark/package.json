@@ -93,6 +93,7 @@
     "@procedures/service": "workspace:*",
     "@procedures/shell": "workspace:*",
     "@procedures/testkit": "workspace:*",
+    "@procedures/vex": "workspace:*",
     "@procedures/vitest": "workspace:*",
     "chalk": "^5.3.0",
     "cli-table3": "^0.6.5",
