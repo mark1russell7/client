@@ -467,7 +467,8 @@ async function runPrograms(wraps: readonly PureWrap[], programs: readonly WrapPr
     const entryFile = entryFileOf(homeManifest, pkg.wrap.entry ?? ".");
     if (entryFile === undefined) throw new Error(`packages/${pkg.dir}: ${pkg.wrap.home} has no JavaScript file for the entry ${pkg.wrap.entry ?? "."}`);
     const functions = await import(pathToFileURL(join(homeDir, entryFile)).href);
-    modules.push(exportsModule(manifest, functions, { name: String(pkg.packageJson["name"]) }));
+    // A registry skips a second module with the same name, so the name has the entry
+    modules.push(exportsModule(manifest, functions, { name: `${String(pkg.packageJson["name"])}${(pkg.wrap.entry ?? ".").slice(1)}` }));
   }
   const registry = new api.ProcedureRegistry();
   api.registerModules(registry, modules);
