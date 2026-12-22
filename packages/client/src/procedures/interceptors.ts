@@ -13,7 +13,7 @@ import { realClock, type Cancel } from "../clock.js";
 import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "../tracing/traceparent.js";
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Context, type Span } from "@opentelemetry/api";
 import { recordCallTree, recordDeadlineHit, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
-import { endApiSpan, recordCallSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
+import { endApiSpan, hasApiTracer, recordCallSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
 
 // =============================================================================
 // Timeout
@@ -258,17 +258,18 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
   return async (invocation, next) => {
     const parent = invocation.parent ? open.get(invocation.parent.id) : undefined;
     const key = pathToKey(invocation.path);
+    // With no SDK, the API gives no ids, so the call reads no parent for it
+    const api = options.apiSpans !== false && hasApiTracer();
     // With an SDK, the span of the API gives the ids (roadmap C8 of otel-ts, D5). The parent is the
     // span of the parent invocation, else the span of the traceparent of the call.
     const parentApi = invocation.parent ? apiOpen.get(invocation.parent.id) : undefined;
     // A span that the handler of the parent started (a step span of client.chain) is active, in the
     // trace of the parent: it is the parent of the nested call.
-    const active = trace.getSpan(otelContext.active());
+    const active = parentApi === undefined ? undefined : trace.getSpan(otelContext.active());
     const handlerSpan = parentApi !== undefined && active !== undefined && active !== parentApi && active.spanContext().traceId === parentApi.spanContext().traceId;
-    const apiParent = parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(otelContext.active(), parentApi);
+    const apiParent = !api ? otelContext.active() : parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(otelContext.active(), parentApi);
     // The span has the attributes of the RPC semantic conventions: the system and the method
-    const apiSpan =
-      options.apiSpans === false ? undefined : startApiSpan(key, invocation.parent ? SpanKind.INTERNAL : SpanKind.SERVER, apiParent, rpcAttributes(key));
+    const apiSpan = api ? startApiSpan(key, invocation.parent ? SpanKind.INTERNAL : SpanKind.SERVER, apiParent, rpcAttributes(key)) : undefined;
     const apiContext = apiSpan === undefined ? undefined : trace.setSpan(apiParent, apiSpan);
     // A failure of the call goes to the log after the span ended: the host keeps this context for it
     if (apiContext !== undefined && !invocation.parent) recordCallSpan(apiContext);
@@ -278,10 +279,9 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     // W3C span ids, so a trace backend can join the spans of the client and of the server
     const id = apiSpan?.spanContext().spanId ?? newSpanId();
     const apiParentId = apiParentSpan !== undefined && isSpanContextValid(apiParentSpan) ? apiParentSpan.spanId : undefined;
-    const span: InvocationSpan = {
+    const span: InvocationSpan & { remoteParent?: boolean } = {
       id,
       parentId: apiSpan ? apiParentId : (parent?.id ?? remote?.spanId),
-      ...(remote || (apiParentId !== undefined && apiParentSpan?.isRemote === true) ? { remoteParent: true } : {}),
       traceId: apiSpan?.spanContext().traceId ?? parent?.traceId ?? remote?.traceId ?? newTraceId(),
       path: invocation.path,
       key,
@@ -291,6 +291,8 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
       durationMs: undefined,
       status: "running",
     };
+    // Not a spread in the object above: each field after a spread makes the object larger one step at a time
+    if (remote || (apiParentId !== undefined && apiParentSpan?.isRemote === true)) span.remoteParent = true;
     open.set(invocation.id, span);
     if (apiSpan !== undefined) apiOpen.set(invocation.id, apiSpan);
     if (options.apiSpans !== false && !invocation.parent) {

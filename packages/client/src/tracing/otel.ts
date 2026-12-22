@@ -125,6 +125,15 @@ export function asInternalCall(from: Context): Context {
 }
 
 /**
+ * This function tells if a span of the API can have ids of its own. With no SDK, the provider of the API is a proxy
+ * that has no tracer of an SDK, so a call makes no parent context and no span for the API.
+ */
+export function hasApiTracer(): boolean {
+  const provider = trace.getTracerProvider() as { getDelegateTracer?: (name: string) => unknown };
+  return typeof provider.getDelegateTracer !== "function" || provider.getDelegateTracer(TRACER_NAME) !== undefined;
+}
+
+/**
  * This function starts a span of the API, or gives undefined when no SDK gives the span ids of
  * its own. With no SDK, the API gives a span with no ids, or with the ids of its parent.
  */
