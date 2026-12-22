@@ -1,5 +1,5 @@
 ---
-"@procedures/pages": patch
+"@procedures/geo": patch
 ---
 
-`charts.propose` accepts the field kind `json` and the field role `content`, as splay does.
+The package uses version 0.8 of `polite-crawler`. The API is the same.
