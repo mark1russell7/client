@@ -386,6 +386,7 @@ const pnpm = defineCliTool({
 - The nested `shell.run` call runs in the span. Thus the span of the program, from `runCommand`, is its child.
 - A failure adds `error.type` and the status `ERROR`. The value is the exit code, or the code or class of the error.
 - An exit code that `answerExitCode` accepts is not a failure.
+- A command under the lease of a job (`jobLeaseInterceptor` of `@procedures/client`) also has `procedure.cli.leased`.
 - The histogram `procedure.cli.duration` (`CLI_TOOL_DURATION`) gives the duration in seconds. Its points have the tool, the operation, `error.type` and the attributes of the option `attributes`.
 - The count of the points gives the rate. The points with `error.type` give the errors.
 - A failure also gives a log record with the event name `procedure.cli.failure`, the severity `ERROR` and the trace context of the span.

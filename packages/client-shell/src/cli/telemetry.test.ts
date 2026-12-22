@@ -10,6 +10,7 @@ import { context, SeverityNumber, SpanKind, SpanStatusCode, trace } from "@opent
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import type { ReadableLogRecord } from "@opentelemetry/sdk-logs";
+import { JOB_LEASE_METADATA_KEY } from "@procedures/client";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { COMMAND_SPAN_ATTRIBUTES } from "../command/trace.js";
 import { fakeShell, type FakeShellResults } from "../testing.js";
@@ -263,5 +264,36 @@ describe("cliToolErrorType", () => {
     expect(cliToolErrorType(new TypeError("x"))).toBe("TypeError");
     expect(cliToolErrorType("text")).toBe("_OTHER");
     expect(cliToolErrorType(null)).toBe("_OTHER");
+  });
+});
+
+describe("the lease of a job", () => {
+  let unregister: () => void = () => undefined;
+  beforeAll(() => {
+    unregister = capture.register();
+  });
+  afterAll(() => {
+    unregister();
+  });
+  afterEach(async () => {
+    await capture.reset();
+  });
+
+  it("runs the command, and the span and the point tell it", async () => {
+    const { tool, ctx, shell } = setup();
+    await tool.run(["build"], { cwd: "/srv/app" }, { ...ctx, metadata: { [JOB_LEASE_METADATA_KEY]: ["/opt/lease/lease-run", "run", "--"] } });
+    expect(shell.calls[0]).toMatchObject({ command: "/opt/lease/lease-run", args: ["run", "--", "/opt/runner/bin/runner.exe", "--quiet", "build"], cwd: "/srv/app" });
+    const [span] = await toolSpans();
+    expect(span?.attributes[CLI_TOOL_ATTRIBUTES.leased]).toBe(true);
+    const [point] = await durationPoints();
+    expect(point?.attributes[CLI_TOOL_ATTRIBUTES.leased]).toBe(true);
+  });
+
+  it("is absent for a context with no lease, so the command is the same as before", async () => {
+    const { tool, ctx, shell } = setup();
+    await tool.run(["build"], {}, { ...ctx, metadata: { tenant: "a" } });
+    expect(shell.calls[0]).toMatchObject({ command: "/opt/runner/bin/runner.exe", args: ["--quiet", "build"] });
+    const [span] = await toolSpans();
+    expect(span?.attributes).not.toHaveProperty(CLI_TOOL_ATTRIBUTES.leased);
   });
 });

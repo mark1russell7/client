@@ -41,6 +41,8 @@ export const CLI_TOOL_ATTRIBUTES = {
   errorType: "error.type",
   /** The operation of the command, for example `install` */
   operation: "procedure.cli.operation",
+  /** True when a lease of the job runs the command. A command with no lease does not have it. */
+  leased: "procedure.cli.leased",
 } as const;
 
 /** The name of the histogram of the durations of the commands of a CLI tool */

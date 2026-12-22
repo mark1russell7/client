@@ -20,7 +20,7 @@
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import type { ProcedureContext } from "@procedures/client";
+import { jobLeaseOf, type ProcedureContext } from "@procedures/client";
 import { defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument, type CliProgram, type CliTool } from "@procedures/shell/cli";
 import type { PnpmCommandOutput, PnpmJsonOutput } from "../../types.js";
 
@@ -222,8 +222,8 @@ function pnpmTool(lease: readonly string[] | undefined): CliTool {
 
 /**
  * This function runs `pnpm <args>` and gives its result. It does not throw for a failed command.
- * With `options.lease`, the lease runs pnpm. The time limit of `input` then includes the wait for
- * the lease.
+ * With `options.lease`, that lease runs pnpm. Else the lease of the job of the call runs it, when the
+ * host has one (`jobLeaseInterceptor`). The time limit of `input` includes the wait for the lease.
  */
 export async function runPnpm(
   args: string[],
@@ -231,7 +231,8 @@ export async function runPnpm(
   ctx: ProcedureContext,
   options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
-  return pnpmTool(options.lease).run(args, { cwd: input.cwd, timeout: input.timeout }, ctx);
+  // The tool puts the lease before pnpm, so its context has no metadata: a command never gets two leases
+  return pnpmTool(options.lease ?? jobLeaseOf(ctx.metadata)).run(args, { cwd: input.cwd, timeout: input.timeout }, { client: ctx.client });
 }
 
 /** The JSON of a pnpm output: a document that starts with "{" or "[". Other output gives undefined. */

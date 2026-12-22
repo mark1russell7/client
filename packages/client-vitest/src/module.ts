@@ -27,6 +27,7 @@ const vitestRunProcedure = createProcedure()
     description: "Run vitest tests once (no shell; uses the project's own vitest)",
     // The test files are code of the project. The reports go to a temporary folder.
     effects: { reads: ["fs"], writes: ["fs", "process"] },
+    job: { kind: "test", inputs: ["include", "exclude", "coverage", "passWithNoTests"] },
     // Positional field names, and field -> short flag (the convention mark's CLI parser reads)
     args: ["cwd"],
     shorts: { coverage: "c" },
@@ -42,6 +43,7 @@ const vitestCoverageProcedure = createProcedure()
   .meta({
     description: "Run vitest once with coverage, and check a minimum line coverage (no shell)",
     effects: { reads: ["fs"], writes: ["fs", "process"] },
+    job: { kind: "test", inputs: ["include", "exclude"] },
     args: ["cwd"],
     shorts: { threshold: "t" },
     output: "json",

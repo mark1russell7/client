@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRegistry, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
+import { createRegistry, headroomLease, invokePath, jobLeaseInterceptor, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineToRoot, rootDecisionOf } from "@procedures/fs/module";
 import { fakeShell, type FakeShell } from "@procedures/shell/testing";
 import { dockerModule } from "../src/module.js";
@@ -97,5 +97,16 @@ describe("the docker procedures under the root of a host", () => {
     const plain = registryOf(false);
     expect(await call<DockerCommandOutput>(plain, "docker.run", input)).toMatchObject({ success: true });
     expect(shell.args(0)).toEqual(expect.arrayContaining(["run", "-v", `${base}:/host`, "alpine"]));
+  });
+});
+
+describe("docker.build with the lease of a job", () => {
+  it("runs under the lease, and the key of the lease has no build argument and no tag", async () => {
+    const interceptors = [jobLeaseInterceptor({ lease: headroomLease() })];
+    await invokePath(["docker", "build"], { context: ".", tag: "app:1", noCache: true, buildArgs: { TOKEN: "s3cr3t" } }, { registry: registryOf(false), interceptors });
+    const { command, args } = shell.calls[0]!;
+    expect(command).toBe("headroom");
+    expect(args.slice(0, 6)).toEqual(["run", "--mem", "auto", "--key", '{"procedure":"docker.build","kind":"build","input":{"context":".","noCache":true}}', "--"]);
+    expect(args).toContain("build");
   });
 });

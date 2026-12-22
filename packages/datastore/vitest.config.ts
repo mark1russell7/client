@@ -6,5 +6,7 @@ export default defineConfig({
     // The tests of the speed gate run with the package. They read no clock.
     include: ["src/**/*.test.ts", "bench/**/*.test.ts"],
     testTimeout: 30000,
+    // The cleanup hooks drop databases of a real server on the same loaded runner.
+    hookTimeout: 30000,
   },
 });
