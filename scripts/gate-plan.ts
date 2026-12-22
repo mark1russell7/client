@@ -26,6 +26,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 import { build, type Metafile, type Plugin } from "esbuild";
+import { readCommandLine } from "./lib/command-line.ts";
 import { root, workspacePackages, type WorkspacePackage } from "./lib/workspace.ts";
 
 /** One timed gate. Its id is the name of its workflow file and of its job in `gates.yml`. */
@@ -214,14 +215,15 @@ export async function planOf(changed: readonly string[], locked: ReadonlySet<str
 }
 
 if (import.meta.main) {
-  if (process.argv.includes("--list")) {
+  const line = readCommandLine(process.argv.slice(2), { switches: ["list"], positionals: 2 }, "node scripts/gate-plan.ts [<base> <head>] [--list]");
+  if (line.on("list")) {
     for (const gate of GATES) {
       const { files, packages } = await inputsOf(gate);
       process.stdout.write(`${gate.id}\n${[...files].sort().map((file) => `  ${relative(".", file)}\n`).join("")}  npm: ${[...packages].sort().join(" ")}\n`);
     }
   } else {
     // HEAD is the merge of the pull request, and its first parent is the base of that merge
-    const [base = "HEAD^1", head = "HEAD"] = process.argv.slice(2);
+    const [base = "HEAD^1", head = "HEAD"] = line.positionals;
     const git = (...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 });
     const changed = git("diff", "--name-only", "--no-renames", base, head).split("\n").filter(Boolean);
     const locked = lockedPackages(changed.includes(LOCKFILE) ? git("diff", "--unified=0", base, head, "--", LOCKFILE) : "");
