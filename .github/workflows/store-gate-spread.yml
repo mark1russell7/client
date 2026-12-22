@@ -1,44 +1,94 @@
 name: Spread of the store gate
 
-# The cases one-10, many-1 and part-1 of the speed gate of the store only report, because their spread is too large for
-# the stated slowdown. This workflow reads the stored runs of the gate in packages/client-mongo/bench/gate-spread-runs.json,
-# whose head and base have one write path. For each case it prints the parts of the spread, the slow children, and the slowdown that the
-# gate holds with each measure of a paired child. It starts no bench. It only reports, so it is no gate.
+# The write cases of the speed gate of the store need a small spread, or the gate cannot hold their stated slowdown. This
+# workflow compares the store with a copy of itself, so each difference is noise. Each run has 2 jobs of 24 rounds, the
+# last look of the gate. For each case, each measure and each count of the bursts, the report prints the parts of the spread, the slow
+# children, and the slowdown that the gate holds at the limits of these runs. It only reports. A pull request that changes the measure starts it.
 #
-# A pull request that changes the measure or the list of the runs starts it. A dispatch can read other runs.
+# The runs keep the files of MongoDB on the disk of the runner or in memory. The two tables show what the disk adds.
+# A dispatch can also read stored runs of the gate by their ids. The artifact of a run stays 90 days.
 on:
   pull_request:
-    paths:
-      - packages/client-mongo/bench/gate-spread*
-      - packages/client-mongo/bench/gate-verdict.ts
-      - packages/client-mongo/bench/write-blocks.ts
-      - .github/workflows/store-gate-spread.yml
   workflow_dispatch:
     inputs:
       runs:
-        description: The ids of the CI runs, with spaces between them. Empty takes the list of the file.
+        description: The ids of stored CI runs of the gate, with spaces between them. Empty measures the store against itself.
         type: string
         default: ""
 
 permissions:
   contents: read
 
+# A run takes about one hour, so a new push waits for it. The runs of two pushes are two independent reads.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          paths: |
+            packages/client-mongo/bench/gate-run.ts
+            packages/client-mongo/bench/gate-spread.ts
+            packages/client-mongo/bench/gate-spread-report.ts
+            packages/client-mongo/bench/write-blocks.ts
+            packages/client-mongo/bench/write-burst.ts
+            packages/client-mongo/bench/write-paired-arm.ts
+            .github/actions/store-gate-job/**
+            .github/actions/start-mongo/**
+            .github/workflows/store-gate-spread.yml
+
+  measure:
+    needs: changes
+    if: ${{ needs.changes.outputs.match == 'true' && !inputs.runs }}
+    name: The store against itself (${{ matrix.files }}, run ${{ matrix.run }}, job ${{ matrix.job }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        files: [memory, disk]
+        run: [1, 2, 3, 4, 5]
+        job: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/store-gate-job
+        with:
+          job: ${{ matrix.job }}
+          artifact: store-spread-${{ matrix.files }}-${{ matrix.run }}-${{ matrix.job }}
+          out: ${{ matrix.files }}/run-${{ matrix.run }}/job-${{ matrix.job }}.json
+          cases: one-10,many-1,part-1
+          rounds: "24"
+          bursts: one-10=48,many-1=16,part-1=16
+          same-source: "1"
+          memory-files: ${{ matrix.files == 'memory' && '1' || '' }}
+
   spread:
+    needs: [changes, measure]
+    if: ${{ !cancelled() && needs.changes.outputs.match == 'true' && (needs.measure.result != 'skipped' || inputs.runs) }}
     name: The spread of the write cases
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      # The step below reads the artifacts of earlier runs
+      # A dispatch reads the artifacts of earlier runs
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,19 +96,41 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/store-gate-tools
       - name: Read the stored runs
+        if: ${{ inputs.runs }}
         working-directory: packages/client-mongo
         env:
           GH_TOKEN: ${{ github.token }}
           RUNS: ${{ inputs.runs }}
         run: |
-          if [ -n "$RUNS" ]; then read -ra runs <<< "$RUNS"; else mapfile -t runs < <(jq -r '.runs[]' bench/gate-spread-runs.json); fi
+          read -ra runs <<< "$RUNS"
           for run in "${runs[@]}"; do
             [[ "$run" =~ ^[0-9]+$ ]] || { echo "a run is a number, not $run"; exit 1; }
             # A run whose artifact is gone is not in the read, and the log names it
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name store-gate-report-attempt-1 --dir "stored/$run" || echo "::warning title=No stored run::The run $run has no artifact"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name store-gate-report-attempt-1 --dir "stored/disk/$run" || echo "::warning title=No stored run::The run $run has no artifact"
           done
+      - if: ${{ !inputs.runs }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: store-spread-*
+          merge-multiple: true
+          path: packages/client-mongo/stored
       - name: The spread of each case
         working-directory: packages/client-mongo
         run: |
-          node --import tsx bench/gate-spread-report.ts stored/* | tee spread.md
+          for files in stored/*/; do
+            { echo "Files of MongoDB: $(basename "$files")"; echo; node --import tsx bench/gate-spread-report.ts "$files"*; echo; } | tee -a spread.md
+          done
           cat spread.md >> "$GITHUB_STEP_SUMMARY"
+
+  store-gate-spread-ok:
+    name: Spread of the store gate OK
+    if: ${{ !cancelled() }}
+    needs: [changes, measure, spread]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skip: measure

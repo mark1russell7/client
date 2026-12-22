@@ -3,15 +3,15 @@
  * The head and the base of each run have one write path, so each difference is noise. For each case and each measure, the script prints
  * the spread, its shares, and the slowdown that the gate holds at limits from the formula of `gate-limit.json`.
  *
- * A run on a pull request has 12 rounds of a report-only case in each job. So the read `joined` puts two runs one after the other, which gives the
- * 24 rounds of the last look. The read `steps` cuts the children, and shows how the spread falls with the count of the blocks.
+ * A run on a pull request has 12 rounds of a report-only case in each job, and the last look has 24. So the script then puts two runs one after
+ * the other. Each row cuts the children to a count of steps, and shows how the spread and the held slowdown fall with that count.
  * With `--json`, the script prints one JSON line in place of the table.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { caseLevel, caseLimits, heldSlowdown, WRITE_CASES } from "./gate-verdict.js";
+import { caseLevel, caseLimits, heldSlowdown, STORE_LOOKS, WRITE_CASES } from "./gate-verdict.js";
 import { jobsOf, MEASURES, readChildren, spreadOf, type ChildLine, type ChildRead, type Measure } from "./gate-spread.js";
 
 const { values, positionals } = parseArgs({ options: { json: { type: "boolean" } }, allowPositionals: true });
@@ -55,26 +55,43 @@ function heldOf(groups: readonly (readonly ChildRead[])[], name: string): { limi
   };
 }
 
-const joinedRuns = Array.from({ length: Math.floor(runs.length / 2) }, (_, index) => [...runs[2 * index]!, ...runs[2 * index + 1]!]);
-const rows = WRITE_CASES.flatMap((name) =>
-  MEASURES.map((measure) => ({
-    case: name,
-    measure,
-    spread: spreadOf(childrenOf(runs.flat(), name, measure)),
-    steps: Object.fromEntries([1, 2, 4].map((steps) => [steps, spreadOf(childrenOf(runs.flat(), name, measure, steps)).bodySd])),
-    single: heldOf(runs.map((run) => childrenOf(run, name, measure)), name),
-    joined: heldOf(joinedRuns.map((run) => childrenOf(run, name, measure)), name),
-  })),
-);
+/** This function gives the counts of steps of the rows: 1, 2, 4 and on, to the count of the children. */
+function cutsOf(texts: readonly JobText[], name: string): number[] {
+  const most = Math.max(0, ...texts.flatMap((text) => text.lines.filter((line) => line.case === name && line.arm === "copy").map((line) => (line.burstTimesMs.length - 1) / 2)));
+  const cuts: number[] = [];
+  for (let steps = 1; steps < most; steps *= 2) cuts.push(steps);
+  return most === 0 ? [] : [...cuts, most];
+}
 
-if (values.json === true) console.log(JSON.stringify({ schema: "store-gate-spread/1", runs: positionals.map((folder) => basename(folder)), rows }));
+/** This function puts two runs one after the other when a job has fewer rounds than the last look. */
+function fullLooks(name: string): JobText[][] {
+  const rounds = Math.min(...runs.flat().map((text) => text.lines.filter((line) => line.case === name && line.arm === "copy").length));
+  if (rounds >= STORE_LOOKS.at(-1)!) return runs;
+  return Array.from({ length: Math.floor(runs.length / 2) }, (_, index) => [...runs[2 * index]!, ...runs[2 * index + 1]!]);
+}
+
+const rows = WRITE_CASES.flatMap((name) => {
+  const groups = fullLooks(name);
+  return MEASURES.flatMap((measure) =>
+    cutsOf(runs.flat(), name).map((steps) => ({
+      case: name,
+      measure,
+      steps,
+      spread: spreadOf(childrenOf(runs.flat(), name, measure, steps)),
+      runs: groups.length,
+      gate: heldOf(groups.map((run) => childrenOf(run, name, measure, steps)), name),
+    })),
+  );
+});
+
+if (values.json === true) console.log(JSON.stringify({ schema: "store-gate-spread/2", runs: positionals.map((folder) => basename(folder)), rows }));
 else {
   const percent = (value: number): string => `${(100 * value).toFixed(0)}%`;
   const f = (value: number): string => value.toFixed(4);
-  console.log("| case | measure | children | sd | body sd | CPU model | job | inside a job | top 5% | slow children | slowest | body sd at 1, 2, 4 steps | held, 12 rounds | limit, 24 rounds | held, 24 rounds | held, run left out |");
-  console.log("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |");
-  for (const { case: name, measure, spread, steps, single, joined } of rows)
+  console.log("| case | measure | steps | children | sd | body sd | CPU model | job | inside a job | top 5% | slow children | slowest | runs | limit | held | held, run left out |");
+  console.log("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+  for (const { case: name, measure, steps, spread, runs: groups, gate } of rows)
     console.log(
-      `| ${[name, measure, spread.children, f(spread.sd), f(spread.bodySd), percent(spread.model), percent(spread.job), percent(spread.inside), percent(spread.tail), spread.slow, f(spread.slowest), Object.values(steps).map(f).join(", "), f(single.held), f(joined.limit), f(joined.held), f(joined.leftOut)].join(" | ")} |`,
+      `| ${[name, measure, steps, spread.children, f(spread.sd), f(spread.bodySd), percent(spread.model), percent(spread.job), percent(spread.inside), percent(spread.tail), spread.slow, f(spread.slowest), groups, f(gate.limit), f(gate.held), f(gate.leftOut)].join(" | ")} |`,
     );
 }

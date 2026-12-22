@@ -224,6 +224,34 @@ export function rerunCounts(attempts: readonly GateAttempt[]): RerunCount[] {
   });
 }
 
+/** The ratio over which a round counts as a slow round. */
+export const SLOW_RATIO = 1.25;
+
+/** The slow rounds of one case. The sign test drops the size of a round, so the report keeps the slow rounds apart. */
+export interface SlowRounds {
+  readonly case: string;
+  readonly rounds: number;
+  /** The rounds whose head took more than `SLOW_RATIO` times the base, with the A/A pair of the round taken out. */
+  readonly slow: number;
+  /** The ratio of each slow round, the largest first. */
+  readonly ratios: readonly number[];
+}
+
+/** This function gives the slow rounds of each case of the gate over all jobs. A round is slow by the ratio of its head less the ratio of its A/A pair. */
+export function slowRounds(jobs: readonly JobRecords[]): SlowRounds[] {
+  return [...READ_CASES, ...WRITE_CASES].map((name) => {
+    const ratios = jobs.flatMap((job) => {
+      const aa = new Map(job.aa.filter((row) => row.case === name).map((row) => [row.round, row.b / row.a]));
+      return job.candidate.flatMap((row) => {
+        const copy = aa.get(row.round);
+        return row.case !== name || copy === undefined ? [] : [row.b / row.a / copy];
+      });
+    });
+    const slow = ratios.filter((ratio) => ratio > SLOW_RATIO).sort((a, b) => b - a);
+    return { case: name, rounds: ratios.length, slow: slow.length, ratios: slow };
+  });
+}
+
 /** This function gives the level of one case alone: the level of the family over the cases that the gate reads. */
 export function caseLevel(reportOnly: readonly string[] = []): number {
   return STORE_LEVEL / [...READ_CASES, ...WRITE_CASES].filter((name) => !reportOnly.includes(name)).length;

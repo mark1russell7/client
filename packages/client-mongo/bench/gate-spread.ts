@@ -5,7 +5,7 @@
 
 import { childRecords, pairedChildOrder, type ChildRecords, type ChildSource, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
 import { mean, median, quantile } from "@mark1russell7/rigor-statistics";
-import { WRITE_CASES } from "./gate-verdict.js";
+import { SLOW_RATIO, WRITE_CASES } from "./gate-verdict.js";
 import { blockRecords, timesInOrder } from "./write-blocks.js";
 import type { WriteCount } from "./write-cases.js";
 
@@ -81,9 +81,6 @@ export interface Spread {
   readonly slow: number;
   readonly slowest: number;
 }
-
-/** The ratio over which a child counts as a slow child. */
-export const SLOW_RATIO = 1.25;
 
 /** The distance between the quartiles of a normal law with a standard deviation of 1. */
 const NORMAL_IQR = 1.349;

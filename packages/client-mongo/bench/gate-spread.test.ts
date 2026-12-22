@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { childRecords, pairedChildOrder, type ChildSource } from "@mark1russell7/rigor-bench";
 import { caseLevel, heldSlowdown } from "./gate-verdict.js";
 import { differenceOf, jobsOf, readChildren, spreadOf, type ChildLine, type ChildRead } from "./gate-spread.js";
+import { PAIRED_BURSTS, pairedBurstsOf } from "./write-cases.js";
 import { blockLogRatios, blockRecords, timesInOrder } from "./write-blocks.js";
 
 const STEPS = 4;
@@ -54,6 +55,18 @@ describe("the block ratio of a paired child", () => {
     expect(timesInOrder(order, bursts)).toEqual(times);
     expect(() => timesInOrder(order, { ...bursts, copy: [] })).toThrow(/fewer bursts/);
     expect(() => timesInOrder(order, { ...bursts, copy: [...bursts.copy, 1] })).toThrow(/the order has/);
+  });
+});
+
+describe("the counts of the bursts of the paired children", () => {
+  it("reads the count of each named case, and gives the count of the gate for the others", () => {
+    const bursts = pairedBurstsOf("one-10=48,many-1=16");
+    expect(["one-10", "many-1", "part-1"].map(bursts)).toEqual([48, 16, PAIRED_BURSTS]);
+    expect(pairedBurstsOf()("one-10")).toBe(PAIRED_BURSTS);
+  });
+
+  it("refuses an odd count, a text that is no count and an unknown case", () => {
+    for (const text of ["one-10=7", "one-10=0", "one-10", "one-10=x", "one-10=4=4", "all=8"]) expect(() => pairedBurstsOf(text)).toThrow(RangeError);
   });
 });
 
