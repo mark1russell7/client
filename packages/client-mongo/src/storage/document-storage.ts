@@ -101,6 +101,9 @@
  * false } }`, so it does not see that writer. On a replica set, the test and the write are one
  * transaction, and this case does not occur.
  *
+ * A patch uses the same two ways, so two processes that patch one item keep each field. The one
+ * difference: a patch that loses the race reads the item again and tries again, with no error.
+ *
  * The option `versionField` gives the version (`_seq` as text) as a field of each item that a read
  * gives, so the item and its version come from one read. The preconditions then test `_seq`.
  */
@@ -685,6 +688,11 @@ function storedIdKey(id: unknown): string {
 function idOrder(a: unknown, b: unknown, keyA: string, keyB: string): number {
   const [x, y] = typeof a === "string" && typeof b === "string" ? [a, b] : [keyA, keyB];
   return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** The filter of a write that needs the document as a read found it. A document without `_seq` (not written through the storage yet) keeps that state until the write. */
+function seqGuard(doc: Document | undefined): Document {
+  return { [SEQ]: typeof doc?.[SEQ] === "number" ? doc[SEQ] : { $exists: false } };
 }
 
 /** True when two values have the same BSON. */
@@ -1808,27 +1816,45 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     });
   }
 
+  /**
+   * This method merges fields into an item in one step: two patches at the same time keep each field,
+   * also from two processes.
+   *
+   * - On a replica set, it reads the item in the transaction of the write, after the counter. A second
+   *   writer of the counter waits for the commit, so no write comes between the read and the write.
+   * - On a single server, the write has the `_seq` of the read in its filter. When another write came
+   *   first, the method reads the item again and merges the fields into the newer item.
+   * - When another process deletes the item before the write, the answer is `undefined`: the patch does
+   *   not bring the item back.
+   */
   async patch(id: string, fields: StoragePatch, _options?: StorageWriteOptions): Promise<T | undefined> {
     return this.write(async (db, collection) => {
-      const doc = await collection.findOne(this.liveFilter({ _id: this.storedId(id) }));
-      if (!doc) return undefined;
-      const next = applyPatch(this.decode(doc, id)![1], fields) as T;
-      let version = 0;
+      const read = (session?: ClientSession): Promise<Document | null> =>
+        collection.findOne(this.liveFilter({ _id: this.storedId(id) }), session ? { session } : {});
+      const merged = (doc: Document): T => applyPatch(this.decode(doc, id)![1], fields) as T;
+      const before = await read();
+      if (!before) return undefined;
       // The encoding is checked before a number of the sequence goes
-      this.flatOf(id, next);
-      await this.withNumbers(db, collection, 1, async (first, session) => {
-        version = first;
-        const write = (): Promise<unknown> =>
-          collection.replaceOne(this.writeFilter(id), this.encode(id, next, first, this.placeOf(doc)), { upsert: true, ...(session ? { session } : {}) });
-        try {
-          await write();
-        } catch (error) {
-          // The document went after the read, and another process made it again: one new try is a rewrite
-          if (session || !isDuplicateKey(error)) throw error;
-          await write();
-        }
-      });
-      return this.withVersion(next, String(version)) as T;
+      this.flatOf(id, merged(before));
+      // This error ends the write of an item that went. It gives the number back, and it stays in this method
+      const gone = new Error(`The item ${id} of ${this.collectionName} went before its patch`);
+      try {
+        return await this.withNumbers(db, collection, 1, async (first, session) => {
+          for (let doc = session ? await read(session) : before; doc; doc = await read(session)) {
+            const next = merged(doc);
+            const { matchedCount } = await collection.replaceOne(
+              { ...this.writeFilter(id), ...seqGuard(doc) } as Filter<Stored>,
+              this.encode(id, next, first, this.placeOf(doc)),
+              session ? { session } : {}
+            );
+            if (matchedCount > 0) return this.withVersion(next, String(first)) as T;
+          }
+          throw gone;
+        });
+      } catch (error) {
+        if (error === gone) return undefined;
+        throw error;
+      }
     });
   }
 
@@ -2237,11 +2263,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     }
     if (conflicts.length > 0) throw new VersionConflictError(conflicts);
     if (session) return guards;
-    for (const [id] of expected) {
-      const doc = docs.get(id);
-      // A document without `_seq` (not written through the storage yet) keeps that state until the write
-      guards.set(id, doc && typeof doc[SEQ] === "number" ? { [SEQ]: doc[SEQ] } : { [SEQ]: { $exists: false } });
-    }
+    for (const [id] of expected) guards.set(id, seqGuard(docs.get(id)));
     return guards;
   }
 
