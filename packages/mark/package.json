@@ -78,6 +78,7 @@
     "@procedures/ireko": "workspace:*",
     "@procedures/lib": "workspace:*",
     "@procedures/market": "workspace:*",
+    "@procedures/market-sources": "workspace:*",
     "@procedures/mcp-dev-tools": "workspace:*",
     "@procedures/optional": "workspace:*",
     "@procedures/optional-read": "workspace:*",

@@ -125,6 +125,7 @@
     "@procedures/files": "workspace:*",
     "@procedures/ireko": "workspace:*",
     "@procedures/market": "workspace:*",
+    "@procedures/market-sources": "workspace:*",
     "@procedures/optional": "workspace:*",
     "@procedures/optional-read": "workspace:*",
     "@procedures/optional-schema": "workspace:*",
