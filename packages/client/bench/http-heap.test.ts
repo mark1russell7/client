@@ -1,0 +1,55 @@
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import { heapGrowth, heapSizes, type HeapSnapshot } from "./heap-growth.js";
+import { OBJECT_BYTES_PER_CALL } from "./http-heap-limit.js";
+
+/** This function gives a snapshot with these nodes: the type, the name and the size of each one. */
+function snapshotOf(nodes: ReadonlyArray<readonly [type: string, name: string, size: number]>): HeapSnapshot {
+  const types = ["hidden", "code", "object", "object shape", "string"];
+  const strings = [...new Set(nodes.map(([, name]) => name))];
+  return {
+    snapshot: { meta: { node_fields: ["type", "name", "id", "self_size", "edge_count"], node_types: [types, "string", "number", "number", "number"] } },
+    nodes: nodes.flatMap(([type, name, size], index) => [types.indexOf(type), strings.indexOf(name), index * 2 + 1, size, 0]),
+    strings,
+  };
+}
+
+describe("heapGrowth", () => {
+  it("tells the growth of the objects of the program from the growth of the engine", () => {
+    const before = heapSizes(snapshotOf([["object", "Request", 100], ["object", "Gone", 40], ["hidden", "system / WeakArrayList", 64], ["code", "f", 500]]));
+    const after = heapSizes(
+      snapshotOf([["object", "Request", 100], ["object", "Request", 100], ["string", "text", 10], ["hidden", "system / WeakArrayList", 300], ["object shape", "system / Map", 80], ["code", "f", 450]]),
+    );
+    const growth = heapGrowth(before, after, 3);
+    expect(growth.objects).toBe(100 - 40 + 10);
+    expect(growth.engine).toBe(236 + 80 - 50);
+    expect(growth.top).toEqual([
+      { name: "hidden system / WeakArrayList", bytes: 236, engine: true },
+      { name: "object Request", bytes: 100, engine: false },
+      { name: "object shape system / Map", bytes: 80, engine: true },
+    ]);
+  });
+
+  it("gives an error for a snapshot with other fields", () => {
+    expect(() => heapSizes({ snapshot: { meta: { node_fields: ["type"], node_types: [["object"]] } }, nodes: [], strings: [] })).toThrow("self_size");
+  });
+});
+
+// The two processes take approximately 12 seconds each, so the test runs in CI only
+describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
+  const packageFolder = fileURLToPath(new URL("..", import.meta.url));
+  const child = async (...args: string[]) => {
+    const command = ["--expose-gc", "--import", "tsx", "bench/http-heap-arm.ts", "--calls", "8000", ...args];
+    const { stdout } = await promisify(execFile)(process.execPath, command, { cwd: packageFolder });
+    return JSON.parse(stdout.split("http-heap ").at(-1)!) as { objectsPerCall: number; top: unknown };
+  };
+
+  it("keeps no object of a call, and the same gate finds a handler that keeps one", async () => {
+    const run = await child();
+    expect(run.objectsPerCall, JSON.stringify(run)).toBeLessThan(OBJECT_BYTES_PER_CALL);
+    const leak = await child("--leak");
+    expect(leak.objectsPerCall, JSON.stringify(leak)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+  }, 120_000);
+});

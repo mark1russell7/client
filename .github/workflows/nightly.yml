@@ -224,8 +224,13 @@ jobs:
         env:
           SOAK_MINUTES: "10"
           NODE_OPTIONS: --expose-gc
+      # The objects that stay after 300,000 HTTP calls, from two heap snapshots. The step fails when a call
+      # keeps an object. The field perWindow shows that the growth of the engine ends.
+      - if: ${{ !cancelled() }}
+        working-directory: packages/client
+        run: node --expose-gc --import tsx bench/http-heap-arm.ts --calls 50000 --windows 6 --gate | tee "$RUNNER_TEMP/http-heap.log"
       - if: always()
-        run: grep -o 'soak-measure .*' "$RUNNER_TEMP/soak.log" > "$RUNNER_TEMP/soak-measure.txt" || true
+        run: grep -ohE '(soak-measure|http-heap) .*' "$RUNNER_TEMP/soak.log" "$RUNNER_TEMP/http-heap.log" > "$RUNNER_TEMP/soak-measure.txt" || true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
