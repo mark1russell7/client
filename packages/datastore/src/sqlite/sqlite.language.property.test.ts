@@ -1,0 +1,128 @@
+/**
+ * The properties of the SQLite adapter over the full query language and over a live file.
+ *
+ * - Each query gives the rows of the memory adapter, for each split of its steps between SQLite and the core.
+ * - A file that follows a walk of changes of its catalog has the rows of the memory adapter, and the tables of a new file.
+ *
+ * The seeds come from `rigor-generators`, so each run checks the same cases.
+ */
+
+import { seedOf } from "@mark1russell7/rigor-generators";
+import { openDatabase } from "@mark1russell7/sqlite";
+import fc from "fast-check";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { schemaAlgebra } from "../catalog/index.js";
+import { isLive, type Catalog } from "../catalog/records.js";
+import type { CapabilityId } from "../contract/capabilities.js";
+import { openDatastore, type StoreAdapter } from "../contract/index.js";
+import { memoryAdapter } from "../memory/index.js";
+import { fullCatalogs } from "../../test/arbitraries.js";
+import { contents, sortedRows, stepOn, steps, tablesOf } from "../../test/cases.js";
+import { changeOf, steps as changeSteps } from "../../test/changes.js";
+import { queryNumbers, queryOf } from "../../test/queries.js";
+import { META_TABLE, sqliteAdapter, sqlTables } from "./index.js";
+
+/** The catalogs that have a table with a live column. */
+const cases = fullCatalogs.filter((catalog) => tablesOf(catalog).length > 0 && catalog.columns.some(isLive));
+
+/** This function gives an adapter with the level `core` for some capabilities, so the planner gives these steps to the core. */
+const weaker = (adapter: StoreAdapter, ids: readonly CapabilityId[]): StoreAdapter => ({
+  ...adapter,
+  capabilities: { ...adapter.capabilities, ...Object.fromEntries(ids.map((id) => [id, { ...adapter.capabilities[id], level: "core" }])) },
+});
+
+/** A commit of a test file does not wait for the disk. The disk of a CI runner makes each wait long. */
+const QUICK = { synchronous: "OFF" } as const;
+
+/** The capabilities that the core does in each split. The first list is the capability list of the adapter. */
+const SPLITS: readonly (readonly CapabilityId[])[] = [[], ["totals"], ["filter"], ["link"], ["filter", "totals"], ["filter", "totals", "link"]];
+
+describe("a query on SQLite", () => {
+  it("gives the rows of the memory adapter for each part of the language, at each split of its steps", async () => {
+    const seen = new Set<string>();
+    await fc.assert(
+      fc.asyncProperty(cases, steps, fc.array(queryNumbers, { minLength: 2, maxLength: 6 }), async (catalog, plan, numbers) => {
+        const memory = openDatastore({ catalog, adapter: memoryAdapter() });
+        const adapter = sqliteAdapter({ catalog });
+        const stores = SPLITS.map((ids) => openDatastore({ catalog, adapter: weaker(adapter, ids) }));
+        try {
+          for (const step of plan) expect(await stepOn(stores[0]!, catalog, step), `the outcome of ${JSON.stringify(step)}`).toBe(await stepOn(memory, catalog, step));
+          for (const one of numbers) {
+            const query = queryOf(catalog, one);
+            if (query === undefined) continue;
+            const expected = await memory.query(query);
+            if (!expected.ok) throw new Error(`the query ${JSON.stringify(query)} gave problems: ${JSON.stringify(expected.problems)}`);
+            if (expected.rows.length > 0) for (const part of Object.keys(query)) seen.add(part);
+            for (const [index, store] of stores.entries()) {
+              const result = await store.query(query);
+              if (!result.ok) throw new Error(`the split ${index} of ${JSON.stringify(query)} gave problems: ${JSON.stringify(result.problems)}`);
+              expect(result.columns).toEqual(expected.columns);
+              expect(sortedRows(query, result.rows), `the split ${index} of ${JSON.stringify(query)}`).toEqual(sortedRows(query, expected.rows));
+            }
+          }
+        } finally {
+          await Promise.all([memory, ...stores].map((store) => store.close()));
+        }
+      }),
+      { seed: seedOf("datastore: each query at each split"), numRuns: 60 },
+    );
+    expect([...seen].sort()).toEqual(["compute", "format", "from", "group", "joins", "limit", "order", "select", "where"]);
+  });
+});
+
+describe("a live file that follows a walk of changes", () => {
+  /** This function gives each table and each index of a file, as the adapter keeps them. */
+  const shapeOf = (file: string, catalog: Catalog): unknown => {
+    const db = openDatabase(file, { wal: false, readOnly: true });
+    try {
+      const live = new Set(sqlTables(catalog).keys());
+      const tables = db.prepare(`SELECT stored, ddl FROM "${META_TABLE}" ORDER BY stored`).all() as { stored: string; ddl: string }[];
+      const indexes = db.prepare("SELECT tbl_name AS stored, name, sql FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL ORDER BY name").all() as { stored: string }[];
+      expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+      return [tables, indexes].map((list) => (list as { stored: string }[]).filter(({ stored }) => live.has(stored)));
+    } finally {
+      db.close();
+    }
+  };
+
+  it("has the rows of the memory adapter after each change, and the tables of a new file at the end", async () => {
+    let changed = 0;
+    await fc.assert(
+      fc.asyncProperty(cases, steps, changeSteps, async (catalog, plan, list) => {
+        const folder = mkdtempSync(join(tmpdir(), "datastore-walk-"));
+        const file = join(folder, "store.db");
+        const memory = openDatastore({ catalog, adapter: memoryAdapter(), changes: schemaAlgebra("walk") });
+        const sqlite = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: file, open: QUICK }), changes: schemaAlgebra("walk") });
+        let now = catalog;
+        try {
+          for (const step of plan) expect(await stepOn(sqlite, catalog, step)).toBe(await stepOn(memory, catalog, step));
+          for (const [n, step] of list.entries()) {
+            const change = changeOf(now, step, n);
+            const [expected, result] = [await memory.change([change]), await sqlite.change([change])];
+            expect(result, `the result of ${JSON.stringify(change)}`).toEqual(expected);
+            if (!expected.ok) continue;
+            now = expected.catalog;
+            changed += 1;
+            expect(await contents(sqlite, now), `the rows after ${JSON.stringify(change)}`).toEqual(await contents(memory, now));
+          }
+          await sqlite.close();
+          // The shape after the walk is the shape of a file that the last catalog makes.
+          const fresh = join(folder, "fresh.db");
+          await sqliteAdapter({ catalog: now, path: fresh, open: QUICK }).close();
+          expect(shapeOf(file, now)).toEqual(shapeOf(fresh, now));
+          const again = openDatastore({ catalog: now, adapter: sqliteAdapter({ catalog: now, path: file, open: QUICK }) });
+          expect(await contents(again, now)).toEqual(await contents(memory, now));
+          await again.close();
+        } finally {
+          await Promise.all([memory.close(), sqlite.close()]);
+          rmSync(folder, { recursive: true, force: true });
+        }
+      }),
+      { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 40 },
+    );
+    expect(changed).toBeGreaterThan(40);
+  });
+});

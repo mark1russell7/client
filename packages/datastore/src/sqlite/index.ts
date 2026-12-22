@@ -32,10 +32,16 @@ const NO_STEP = "The query document has no such step.";
 /** The words of a read that SQLite does. */
 const COMPILED = "compileSqlite of coeval writes the SQL text, and SQLite does the query.";
 
+/** The words of a compare or a sort in SQLite, with the two parts that differ from the core. */
+const COMPARED = `${COMPILED} It compares texts by their code points, and the core compares UTF-16 units. Rows with equal values of the order have no fixed order.`;
+
+/** The words of a total in SQLite, with the part that differs from the core. */
+const TOTALLED = `${COMPILED} It adds fractions with compensation, so the last digits of a sum or a mean can differ from the core.`;
+
 /** The capability list of the SQLite adapter. */
 export const SQLITE_CAPABILITIES: CapabilityList = {
-  "filter": line("store", COMPILED),
-  "totals": line("store", COMPILED),
+  "filter": line("store", COMPARED),
+  "totals": line("store", TOTALLED),
   "link": line("store", COMPILED),
   "full-join": line("none", NO_STEP),
   "sets": line("none", NO_STEP),
@@ -328,15 +334,15 @@ export function sqliteAdapter({ catalog, path = ":memory:", open = {} }: SqliteA
       return { done, changes };
     });
 
-  /** This function gives the rows of a query from SQLite. */
-  const run = async ({ query, tables: plan }: StorePlan) => {
+  /** This function gives the rows of a query from SQLite. It stops at one row more than `maxRows`, so the core sees that there are more. */
+  const run = async ({ query, tables: plan, maxRows }: StorePlan) => {
     const fields = new Map(Object.entries(plan).map(([name, { columns }]) => [name, Object.entries(columns).map(([field, { type, table }]): QueryField => ({ name: field, type, ...(table === undefined ? {} : { table }) }))]));
     const names = new Map(Object.entries(plan).map(([name, { collection: stored, columns }]) => [name, { table: stored, id: ID_COLUMN, fields: Object.fromEntries(Object.entries(columns).map(([field, { stored: column }]) => [field, column])) }]));
     const compiled = compileSqlite(query, fields, names, filters);
     if (!compiled.ok) throw new Error(`The query has no SQL text: ${compiled.problems.map(({ problem }) => problem).join(". ")}`);
     const statement = tables.statement(compiled.sql.text);
     statement.setReturnArrays(true);
-    const rows = statement.all(...compiled.sql.parameters) as unknown as unknown[][];
+    const rows = (maxRows === undefined ? statement.all(...compiled.sql.parameters) : Array.from(statement.iterate(...compiled.sql.parameters).take(maxRows + 1))) as unknown as unknown[][];
     return readSqliteRows(compiled.sql.columns, rows);
   };
 
