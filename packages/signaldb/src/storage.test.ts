@@ -14,7 +14,7 @@ import { Collection } from "@signaldb/core";
 import type { StorageChangeBatch } from "@procedures/collections";
 import { describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
 import { SignalDbStorage, VALUE_FIELD, documentCodec, type SignalDbItem, type SignalDbItemCodec } from "./index.js";
-import { persistenceOf } from "../test/persistence.js";
+import { SECOND, persistenceOf } from "../test/persistence.js";
 
 type Doc = { id: string; title: string; done?: boolean; rev?: string };
 
@@ -297,6 +297,30 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
     await storage.close();
   });
 
+  it("gives each item of setBatch() to the validators of an insert and of a replacement, and a refusal changes nothing", async () => {
+    const collection = new Collection<Doc>();
+    const events = collection as unknown as { on(event: string, listener: (...items: Doc[]) => void): void };
+    const storage = new SignalDbStorage<Doc>(collection);
+    await storage.set("a", { id: "a", title: "Keep" });
+    const inserted: string[] = [];
+    const replaced: string[][] = [];
+    events.on("validate.insert", (item) => void inserted.push(item!.id));
+    events.on("validate.replace", (item, previous) => {
+      replaced.push([previous!.title, item!.title]);
+      if (item!.title === "") throw new Error("A title is necessary");
+    });
+    await expect(
+      storage.setBatch([
+        ["b", { id: "b", title: "B" }],
+        ["a", { id: "a", title: "" }],
+      ]),
+    ).rejects.toThrow("A title is necessary");
+    expect(inserted).toEqual(["b"]);
+    expect(replaced).toEqual([["Keep", ""]]);
+    expect(await storage.getEntries()).toEqual([["a", { id: "a", title: "Keep" }]]);
+    await storage.close();
+  });
+
   it("an error of a listener of the app in a batch ends the batch of the collection, and the write rejects", async () => {
     const collection = new Collection<Doc>();
     const storage = new SignalDbStorage<Doc>(collection);
@@ -394,6 +418,52 @@ describe("SignalDbStorage: the first load of the persistence", () => {
     // The observers get each write of the app one time
     const told = batches.flat().filter((change) => change.type === "set" && change.id.startsWith("w"));
     expect(told).toHaveLength(writes);
+    await storage.close();
+  });
+
+  // The guard is for SignalDB 1 only. SignalDB 2 keeps these writes itself.
+  it.skipIf(SECOND)("gives a lost write that the collection refuses to onObserverError, and the storage operates", async () => {
+    let refuse = false;
+    let collection!: Collection<Doc, string>;
+    const persistence = persistenceOf<Doc>({
+      load: async () => {
+        await nextTask();
+        if (!collection.findOne({ id: "w" })) collection.insert({ id: "w", title: "A write during the load" });
+        refuse = true;
+        return [{ id: "old", title: "Old" }];
+      },
+    });
+    collection = new Collection<Doc, string>({ persistence });
+    const write = collection.replaceOne.bind(collection);
+    collection.replaceOne = ((...args: Parameters<typeof write>) => {
+      if (refuse) throw new Error("The collection refuses the item");
+      return write(...args);
+    }) as typeof collection.replaceOne;
+    const errors: unknown[] = [];
+    const storage = new SignalDbStorage<Doc>(collection, { onObserverError: (error) => void errors.push(error) });
+    expect((await storage.getAll()).map((item) => item.id)).toEqual(["old"]);
+    expect(errors).toEqual([new Error("The collection refuses the item")]);
+    refuse = false;
+    await storage.set("b", { id: "b", title: "B" });
+    expect(await storage.has("b")).toBe(true);
+    await storage.close();
+  });
+
+  it("keeps an item away that the app added and removed during the load", async () => {
+    let collection!: Collection<Doc, string>;
+    const pending: unknown[] = [];
+    const persistence = persistenceOf<Doc>({
+      load: async () => {
+        pending.push(collection.insert({ id: "short", title: "Short" }));
+        pending.push(collection.removeOne({ id: "short" }));
+        await nextTask();
+        return [{ id: "old", title: "Old" }];
+      },
+    });
+    collection = new Collection<Doc, string>({ persistence });
+    const storage = new SignalDbStorage<Doc>(collection);
+    expect((await storage.getAll()).map((item) => item.id)).toEqual(["old"]);
+    await Promise.all(pending);
     await storage.close();
   });
 });
