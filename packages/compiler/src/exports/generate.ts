@@ -178,7 +178,7 @@ const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly 
   ["AsyncGenerator", { isAsync: true, gives: true }],
 ]);
 
-/** The parsed files of the TypeScript library and of `@types`, by path. Each manifest reads the same files with the same options, so one parse is enough. */
+/** The parsed files of the TypeScript library and of `@types`, by module resolution and path. One resolution always reads them with the same options, so one parse is enough. */
 const libraryFiles = new Map<string, TS.SourceFile | undefined>();
 
 /** This function gives a host that parses each library file one time for all manifests of the process. */
@@ -187,13 +187,24 @@ function hostOf(compilerOptions: TS.CompilerOptions): TS.CompilerHost {
   const read = host.getSourceFile.bind(host);
   host.getSourceFile = (fileName, languageVersion, onError, fresh) => {
     if (!/\/node_modules\/(?:typescript\/lib|@types\/node)\//.test(fileName)) return read(fileName, languageVersion, onError, fresh);
-    const known = libraryFiles.get(fileName);
+    const key = `${compilerOptions.moduleResolution}:${fileName}`;
+    const known = libraryFiles.get(key);
     if (known !== undefined) return known;
     const file = read(fileName, languageVersion, onError, fresh);
-    libraryFiles.set(fileName, file);
+    libraryFiles.set(key, file);
     return file;
   };
   return host;
+}
+
+/**
+ * This function gives the module resolution of an entry. A declaration file is the output for Node.js, so it
+ * resolves as Node.js does. A TypeScript source file can be the input of a bundler, and its imports can have
+ * no file extension. The resolution of a bundler reads that form, and also the forms with `.js` and `.ts`.
+ */
+function resolutionOf(entry: string): TS.CompilerOptions {
+  if (/\.d\.[cm]?ts$/.test(entry)) return { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext };
+  return { module: ts.ModuleKind.Preserve, moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true };
 }
 
 /**
@@ -207,8 +218,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     noEmit: true,
     skipLibCheck: true,
     target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    ...resolutionOf(options.declarations),
     // The types of Node.js resolve the node: modules, for example DatabaseSync of node:sqlite
     types: ["node"],
   };
