@@ -150,6 +150,8 @@
     "@procedures/npm": "workspace:*",
     "@procedures/ocr": "workspace:*",
     "@procedures/ps": "workspace:*",
+    "@procedures/room-view": "workspace:*",
+    "@procedures/electrical": "workspace:*",
     "@procedures/speech": "workspace:*",
     "@procedures/pdf": "workspace:*",
     "@procedures/privacy-scan": "workspace:*",
