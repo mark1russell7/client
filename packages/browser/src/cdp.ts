@@ -9,7 +9,7 @@
 
 import type { ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { killTree, spawnProgram } from "@procedures/shell/command";
+import { killTree, spawnProgram, startCommandSpan } from "@procedures/shell/command";
 
 /** The connection to one browser process. Each message is one JSON text. */
 export interface CdpTransport {
@@ -45,12 +45,25 @@ function running(child: ChildProcess): boolean {
  * This function starts a browser with `--remote-debugging-pipe` in `args`, and gives its pipe as a
  * transport. The browser starts through `spawnProgram` of `@procedures/shell`, with argv and no
  * shell. On POSIX, the browser gets its own process group, so `killTree` reaches its descendants.
+ * With an SDK of OpenTelemetry, the browser is one command span, from its start to its exit. The span
+ * has the program name, the process id and the exit code, and no argument.
  */
 export const pipeLauncher: BrowserLauncher = (program, args) => {
-  const child: ChildProcess = spawnProgram(program, args, {
-    stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
-    detached: !WINDOWS,
-  });
+  const span = startCommandSpan(program);
+  let child: ChildProcess;
+  try {
+    child = spawnProgram(program, args, {
+      stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
+      detached: !WINDOWS,
+      env: { ...process.env, ...span.env },
+    });
+  } catch (error) {
+    span.end({ code: null, startError: error });
+    throw error;
+  }
+  span.started(child.pid);
+  // True when this transport stops the process tree. Then the span has the error type `aborted`
+  let killed = false;
   const toBrowser = child.stdio[3] as Writable;
   const fromBrowser = child.stdio[4] as Readable;
   const errors = child.stderr!;
@@ -73,8 +86,12 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
   errors.on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-STDERR_TAIL_BYTES);
   });
-  child.once("error", (error) => end(`The browser did not start: ${error.message}`));
+  child.once("error", (error) => {
+    span.end({ code: null, startError: error });
+    end(`The browser did not start: ${error.message}`);
+  });
   child.once("exit", (code, signal) => {
+    span.end({ code, signal, aborted: killed });
     const reason = `The browser stopped (exit code ${code ?? signal})`;
     // The last output of the browser arrives before the close event. A descendant that keeps the pipes does not hold the end
     const timer = setTimeout(end, EXIT_DRAIN_MS, reason);
@@ -123,6 +140,7 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
       toBrowser.end();
       if (running(child)) await wait(grace);
       if (running(child)) {
+        killed = true;
         killTree(child);
         await wait(grace);
       }

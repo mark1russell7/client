@@ -318,8 +318,8 @@ try {
 // ---------------------------------------------------------------------------
 
 // The measured numbers (scripts/measured.ts): SITE_MEASURED_DIR names the folder of the records of the
-// scheduled runs, relative to the site. The Pages build downloads them, and each measured block must fill.
-// With no folder, a block shows its text for GitHub and npm, and its page gets no stamp.
+// scheduled runs, relative to the site. The Pages build downloads them, and each block with a known key must fill.
+// With no folder, or no key of the block in a record, a block shows its text for GitHub and npm.
 const measuredDir = process.env["SITE_MEASURED_DIR"];
 const measuredRuns = new Map<string, readonly MeasuredStampRun[]>();
 let docs: DocsData;
@@ -330,6 +330,7 @@ try {
     fill: (slug, markdown) => {
       const filled = fillMeasured(markdown, records, slug);
       if (filled.runs.length > 0) measuredRuns.set(slug, filled.runs);
+      if (filled.missing.length > 0) console.warn(`::warning::${slug}: no scheduled run has the numbers ${filled.missing.join(", ")} yet, so the page shows none`);
       return filled.markdown;
     },
   });
@@ -443,8 +444,8 @@ const registryCount = new Set([...registry.getAll(), ...client.allCoreProcedures
 const manifestGate = manifestProblems(manifest, registryCount);
 if (manifestGate.length > 0) fail(`the manifest of the procedures is not whole: ${manifestGate.join(" ")}`);
 writeFileSync(join(PUBLIC_DATA, "procedures.manifest.json"), JSON.stringify(manifest) + "\n");
-// The data stamps of the measured pages: the fixed studies of data-stamps.json, and a stamp for each page
-// with measured numbers. The Pages gate reads this file (data/data-stamps.json of the built site).
+// The data stamps of the measured pages: a stamp for each page with measured numbers, and the fixed studies of
+// data-stamps.json for the pages with none. The Pages gate reads this file (data/data-stamps.json of the built site).
 try {
   const fixed = JSON.parse(readFileSync(join(SITE, "data-stamps.json"), "utf8")) as { schema?: unknown; pages?: unknown };
   const measured = [...measuredRuns].map(([slug, runs]) => stampOfPage(`docs/${slug}/index.html`, runs));

@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import type { WebSocketServer, WebSocket } from "ws";
 import type { ServerTransport, ServerRequest } from "../../../server/types.js";
 import type { Message, ResponseItem, Transport } from "../../../client/types.js";
-import { pathToMethod } from "../../../server/method.js";
+import { methodName, pathToMethod } from "../../../server/method.js";
 import { IncomingCalls, OutgoingCalls } from "../shared/rpc.js";
 import { checkFrame } from "../shared/frame.js";
 import type { RequestHandler } from "../../../server/types.js";
@@ -28,6 +28,8 @@ import type {
   ConnectionEventHandler,
 } from "./types.js";
 import { wireMetadata } from "../../metadata.js";
+import { callerContext } from "../../../tracing/otel.js";
+import { asScope, contextOfScope, follow, requestEntry, type Scope } from "../../../call-scope.js";
 import { assertNamedOrigins, checkBrowserRequest, needsNamedOrigin, type BrowserGuardOptions } from "../../../server/browser-guard.js";
 import { encodeFrame } from "../../../frame-encoding.js";
 import { optionalMs } from "../../../duration.js";
@@ -168,6 +170,8 @@ export class WebSocketServerTransport implements ServerTransport {
   private readonly handleOptions: HandleScopeOptions | undefined;
   /** The handle scope of each connection: its objects with a state. The close of the connection ends it. */
   private readonly handleScopes = new Map<string, HandleScope>();
+  /** The scope of each connection, by its upgrade request. The owner of the listener closes it with the socket. */
+  private readonly connectionScopes = new WeakMap<IncomingMessage, Scope>();
 
   // Connection lifecycle event handlers
   private connectHandlers: ConnectionEventHandler[] = [];
@@ -369,14 +373,19 @@ export class WebSocketServerTransport implements ServerTransport {
    * `authenticate` handler and the handshake of `ws` follow. It gives false for another path, or
    * before `start()`, and does not touch the socket. After `stopIntake()`, it refuses the upgrade
    * with 503.
+   *
+   * `scope` is the scope of the upgrade request, as the HTTP transport of `@mark1russell7/service` gives
+   * it. It is the scope of the connection. Each call of the connection gets a scope of its own from it.
    */
-  upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean {
+  upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope): boolean {
     const wss = this.wss;
     if (!wss || !this.matches(req)) return false;
     if (this.intakeStopped) {
       refuseUpgrade(socket, 503, "The server is stopping");
       return true;
     }
+    const connection = asScope(scope);
+    if (connection !== undefined) this.connectionScopes.set(req, connection);
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
     return true;
   }
@@ -500,6 +509,7 @@ export class WebSocketServerTransport implements ServerTransport {
         isOpen,
         requestOf: (frame, signal) => this.requestOf(frame, req, connectionId, signal, credentials),
         onSettled: () => this.callSettled(),
+        onScopeError: (error) => writeLog(this.logger, "error", "A resource of a call did not close", { transport: this.name, connectionId, error }, `[${this.name}] A resource of a call did not close:`, error),
       }),
       outgoing: new OutgoingCalls({
         send,
@@ -583,6 +593,7 @@ export class WebSocketServerTransport implements ServerTransport {
     signal: AbortSignal,
     credentials: ServerRequest["credentials"]
   ): ServerRequest {
+    const scope = this.scopeOfFrame(frame, req, signal);
     return {
       id: frame.id,
       method: frame.method!,
@@ -598,7 +609,8 @@ export class WebSocketServerTransport implements ServerTransport {
         // The upgrade headers without their secrets (roadmap R18)
         headers: withoutSecretHeaders(req.headers as Record<string, unknown>, this.secretHeaders),
       },
-      signal,
+      signal: scope?.signal ?? signal,
+      ...(scope !== undefined ? { scope } : {}),
       // The face of the request, for the error policy of the server (CLI-80)
       transport: "websocket",
       // The objects with a state of the connection
@@ -607,6 +619,20 @@ export class WebSocketServerTransport implements ServerTransport {
       // its headers and its query (CLI-2a)
       credentials,
     };
+  }
+
+  /**
+   * The scope of the call of a frame, when the connection has a scope. The frame has its own trace and
+   * its own time. The scope stops with the call (a cancel frame, a closed socket) and with the connection.
+   */
+  private scopeOfFrame(frame: WebSocketMessage, req: IncomingMessage, signal: AbortSignal): Scope | undefined {
+    const connection = this.connectionScopes.get(req);
+    if (connection === undefined) return undefined;
+    const metadata = wireMetadata(frame.metadata);
+    const scope = requestEntry(connection, methodName(frame.method!), { trace: callerContext(metadata, false, contextOfScope(connection)), metadata });
+    follow(scope, signal);
+    follow(scope, connection.signal);
+    return scope;
   }
 
   /**

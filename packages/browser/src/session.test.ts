@@ -1,199 +1,10 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { BrowserLauncher, CdpTransport } from "./cdp.js";
+import { fakeLauncher, FakeBrowser, PNG } from "../test/fake-cdp.js";
+import type { BrowserLauncher } from "./cdp.js";
 import { openBrowserSession, sessionArgs, withBrowserSession, type BrowserSessionOptions } from "./session.js";
-
-interface Sent {
-  readonly id: number;
-  readonly method: string;
-  readonly params: Record<string, unknown>;
-  readonly sessionId?: string;
-}
-
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-
-/** The behavior of the fake browser. */
-interface FakeSettings {
-  /** The content of each PDF file, from the address of its page. */
-  pdf?: (url: string) => string;
-  /** The methods that get no answer. */
-  hang?: ReadonlySet<string>;
-  /** The methods that get an error. */
-  refuse?: ReadonlySet<string>;
-  /** The error text of each navigation, from the address. */
-  navigationError?: (url: string) => string | undefined;
-  /** When true, the load event comes before the answer of Page.navigate. */
-  loadFirst?: boolean;
-  /** The size of each part of a stream, in bytes. */
-  part?: number;
-  /** When true, the page does not fire its load event. */
-  noLoad?: boolean;
-  /** The time before the answer of each method, in milliseconds. */
-  delay?: ReadonlyMap<string, number>;
-  /** When true, the stream gives text, not base64, and its last part has no data. */
-  plain?: boolean;
-  /** When true, the screenshot has no data. */
-  noShotData?: boolean;
-}
-
-/** A fake browser: a transport that answers the messages of the protocol, as Chrome does. */
-class FakeBrowser implements CdpTransport {
-  readonly sent: Sent[] = [];
-  readonly targets = new Set<string>();
-  readonly closedTargets: string[] = [];
-  readonly urls: string[] = [];
-  readonly pages: string[] = [];
-  closedWith: number | undefined;
-  #message: (message: string) => void = () => {};
-  #close: (reason: Error) => void = () => {};
-  #next = 0;
-  #urlOf = new Map<string, string>();
-  #targetOf = new Map<string, string>();
-  #streams = new Map<string, Buffer>();
-  #stopped = false;
-
-  readonly settings: FakeSettings;
-
-  constructor(settings: FakeSettings = {}) {
-    this.settings = settings;
-  }
-
-  send(text: string): void {
-    const message = JSON.parse(text) as Sent;
-    this.sent.push(message);
-    const delay = this.settings.delay?.get(message.method);
-    if (delay === undefined) setImmediate(() => this.#answer(message));
-    else setTimeout(() => this.#answer(message), delay);
-  }
-
-  onMessage(listener: (message: string) => void): void {
-    this.#message = listener;
-  }
-
-  onClose(listener: (reason: Error) => void): void {
-    this.#close = listener;
-  }
-
-  async close(grace: number): Promise<void> {
-    this.closedWith = grace;
-    this.stop("The browser stopped (exit code 0)");
-  }
-
-  /** This function acts as a crash of the browser. */
-  stop(reason: string): void {
-    if (this.#stopped) return;
-    this.#stopped = true;
-    this.#close(new Error(reason));
-  }
-
-  /** The methods that the session sent, in order. */
-  methods(): string[] {
-    return this.sent.map((each) => each.method);
-  }
-
-  #emit(method: string, params: Record<string, unknown>, sessionId?: string): void {
-    if (!this.#stopped) this.#message(JSON.stringify(sessionId === undefined ? { method, params } : { method, params, sessionId }));
-  }
-
-  #reply(id: number, result: Record<string, unknown>, sessionId?: string): void {
-    if (!this.#stopped) this.#message(JSON.stringify({ id, result, ...(sessionId === undefined ? {} : { sessionId }) }));
-  }
-
-  #answer({ id, method, params, sessionId }: Sent): void {
-    if (this.#stopped || this.settings.hang?.has(method) === true) return;
-    if (this.settings.refuse?.has(method) === true) {
-      this.#message(JSON.stringify({ id, error: { code: -32000, message: `${method} failed` } }));
-      return;
-    }
-    const n = ++this.#next;
-    switch (method) {
-      case "Browser.getVersion":
-        return this.#reply(id, { product: "FakeChrome/1.0" });
-      case "Browser.close":
-        this.#reply(id, {});
-        return this.stop("The browser stopped (exit code 0)");
-      case "Target.createTarget": {
-        const targetId = `target-${n}`;
-        this.targets.add(targetId);
-        return this.#reply(id, { targetId });
-      }
-      case "Target.attachToTarget": {
-        const session = `session-${n}`;
-        this.#targetOf.set(session, String(params["targetId"]));
-        return this.#reply(id, { sessionId: session });
-      }
-      case "Target.closeTarget": {
-        const targetId = String(params["targetId"]);
-        if (!this.targets.delete(targetId)) {
-          this.#message(JSON.stringify({ id, error: { code: -32602, message: "No target with given id found" } }));
-          return;
-        }
-        this.closedTargets.push(targetId);
-        for (const [session, target] of this.#targetOf) if (target === targetId) this.#emit("Target.detachedFromTarget", { sessionId: session, targetId });
-        return this.#reply(id, { success: true });
-      }
-      case "Page.navigate": {
-        const url = String(params["url"]);
-        this.urls.push(url);
-        if (url.startsWith("file:") && existsSync(fileURLToPath(url))) this.pages.push(readFileSync(fileURLToPath(url), "utf8"));
-        const error = this.settings.navigationError?.(url);
-        if (error !== undefined) return this.#reply(id, { frameId: "frame", errorText: error }, sessionId);
-        this.#urlOf.set(sessionId!, url);
-        const loaderId = `loader-${n}`;
-        // The initial page of the target also loads: a load with another loader is not the load of this page
-        this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId: "loader-blank", name: "load" }, sessionId);
-        // An event of another kind, and the load of another target, are not the load of this page
-        this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "init" }, sessionId);
-        this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, "session-other");
-        this.#emit("Target.detachedFromTarget", { sessionId: "session-other", targetId: "target-other" });
-        const load = (): void => {
-          if (this.settings.noLoad !== true) this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
-        };
-        if (this.settings.loadFirst === true) load();
-        this.#reply(id, { frameId: "frame", loaderId }, sessionId);
-        if (this.settings.loadFirst !== true) setImmediate(load);
-        return;
-      }
-      case "Page.printToPDF": {
-        const url = this.#urlOf.get(sessionId!) ?? "";
-        const handle = `stream-${n}`;
-        this.#streams.set(handle, Buffer.from(this.settings.pdf?.(url) ?? `%PDF-1.7\n% ${url}\n%%EOF\n`, "latin1"));
-        return this.#reply(id, { stream: handle }, sessionId);
-      }
-      case "IO.read": {
-        const handle = String(params["handle"]);
-        const rest = this.#streams.get(handle) ?? Buffer.alloc(0);
-        const size = Math.min(this.settings.part ?? Number(params["size"]), Number(params["size"]));
-        const part = rest.subarray(0, size);
-        this.#streams.set(handle, rest.subarray(size));
-        if (this.settings.plain === true) {
-          return this.#reply(id, part.length === 0 ? { eof: true } : { base64Encoded: false, data: part.toString("utf8"), eof: false }, sessionId);
-        }
-        return this.#reply(id, { base64Encoded: true, data: part.toString("base64"), eof: rest.length <= size }, sessionId);
-      }
-      case "Page.captureScreenshot":
-        return this.#reply(id, this.settings.noShotData === true ? {} : { data: PNG.toString("base64") }, sessionId);
-      default:
-        return this.#reply(id, {}, sessionId);
-    }
-  }
-}
-
-/** A launcher that gives one fake browser, and records each start. */
-function fakeLauncher(settings: FakeSettings = {}): { launcher: BrowserLauncher; browsers: FakeBrowser[]; argv: (readonly string[])[] } {
-  const browsers: FakeBrowser[] = [];
-  const argv: (readonly string[])[] = [];
-  const launcher: BrowserLauncher = (_program, args) => {
-    argv.push(args);
-    const browser = new FakeBrowser(settings);
-    browsers.push(browser);
-    return browser;
-  };
-  return { launcher, browsers, argv };
-}
 
 function scratch(): string {
   return mkdtempSync(join(tmpdir(), "session-test-"));
@@ -515,6 +326,52 @@ describe("a browser session", () => {
     };
     await expect(openBrowserSession(options(broken, { folder }))).rejects.toThrow(/did not start: spawn \/opt\/browser ENOENT/);
     expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("gives a page its time budget after the load event, before the picture", async () => {
+    const dir = scratch();
+    const { launcher, browsers } = fakeLauncher();
+    await withBrowserSession(options(launcher), async (session) => {
+      await session.screenshot({ html: "x" }, join(dir, "a.png"), { budget: 1500 });
+      await expect(session.screenshot({ html: "x" }, join(dir, "b.png"), { budget: 0 })).rejects.toThrow(/positive integer of milliseconds/);
+    });
+    const methods = browsers[0]!.methods();
+    expect(browsers[0]!.sent.find((each) => each.method === "Emulation.setVirtualTimePolicy")!.params).toMatchObject({ policy: "pauseIfNetworkFetchesPending", budget: 1500 });
+    expect(methods.indexOf("Emulation.setVirtualTimePolicy")).toBeGreaterThan(methods.indexOf("Page.navigate"));
+    expect(methods.indexOf("Page.captureScreenshot")).toBeGreaterThan(methods.indexOf("Emulation.setVirtualTimePolicy"));
+  });
+
+  it("stops a page whose time budget does not end, and ends the wait at once after a crash", async () => {
+    const dir = scratch();
+    const { launcher, browsers } = fakeLauncher({ noBudgetEnd: true });
+    await withBrowserSession(options(launcher), async (session) => {
+      await expect(session.screenshot({ html: "x" }, join(dir, "a.png"), { budget: 100, timeout: 50 })).rejects.toThrow(/did not finish in 50 ms/);
+      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 9)"), 20);
+      await expect(session.screenshot({ html: "x" }, join(dir, "a.png"), { budget: 100 })).rejects.toThrow("The browser stopped (exit code 9)");
+    });
+  });
+
+  it("gives an error for a page that does not load, and a picture of its error page with errorPage", async () => {
+    const dir = scratch();
+    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_CONNECTION_REFUSED", errorPage: true });
+    await withBrowserSession(options(launcher, { timeout: 2000 }), async (session) => {
+      await expect(session.screenshot({ url: "https://example.com/" }, join(dir, "a.png"))).rejects.toThrow(/did not load: net::ERR_CONNECTION_REFUSED/);
+      await expect(session.screenshot({ url: "https://example.com/" }, join(dir, "a.png"), { errorPage: true })).resolves.toMatchObject({ format: "png" });
+    });
+    // A navigation with no new page, for example a download, has no error page
+    const none = fakeLauncher({ navigationError: () => "net::ERR_ABORTED" });
+    await withBrowserSession(options(none.launcher, { timeout: 2000 }), async (session) => {
+      await expect(session.screenshot({ url: "https://example.com/" }, join(dir, "b.png"), { errorPage: true })).rejects.toThrow(/did not load: net::ERR_ABORTED/);
+    });
+  });
+
+  it("keeps the scale of the flag --force-device-scale-factor", async () => {
+    const dir = scratch();
+    for (const [args, scale] of [[["--force-device-scale-factor=2"], 2], [["--force-device-scale-factor=x"], 1], [[], 1]] as const) {
+      const { launcher, browsers } = fakeLauncher();
+      await withBrowserSession(options(launcher, { args }), (session) => session.screenshot({ html: "x" }, join(dir, "a.png")));
+      expect(browsers[0]!.sent.find((each) => each.method === "Emulation.setDeviceMetricsOverride")!.params["deviceScaleFactor"]).toBe(scale);
+    }
   });
 
   it("takes a screenshot in a window of the given size", async () => {

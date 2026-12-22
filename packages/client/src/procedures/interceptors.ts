@@ -10,6 +10,7 @@ import { InvocationError, closableUnread, type Interceptor, type Invocation, typ
 import { pathToKey, type ProcedurePath } from "./types.js";
 import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
+import { deadlinePassed, type Scope } from "../call-scope.js";
 import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, parseTraceparent } from "../tracing/traceparent.js";
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Context, type Span } from "@opentelemetry/api";
 import { recordCallTree, recordDeadlineHit, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
@@ -90,7 +91,8 @@ export function timeoutInterceptor(options: TimeoutInterceptorOptions): Intercep
  * of a capability, which is a time in milliseconds. A limit of `Infinity` sets no timer. The timer
  * of the clock arms a limit above 2147483647 ms (24.8 days) in steps, so a long limit holds.
  */
-export function timeoutAfterMs(options: Omit<TimeoutInterceptorOptions, "limit"> & { ms: number }): Interceptor {
+export function timeoutAfterMs(options: Omit<TimeoutInterceptorOptions, "limit"> & { ms: number; scope?: Scope | undefined }): Interceptor {
+  const { scope } = options;
   const { ms } = options;
   const appliesTo = options.appliesTo ?? ((invocation: Invocation) => invocation.depth === 0);
   return async (invocation, next) => {
@@ -102,17 +104,31 @@ export function timeoutAfterMs(options: Omit<TimeoutInterceptorOptions, "limit">
     let cancel: Cancel | undefined;
     /** The context of the call: the point of a deadline hit gets its context keys */
     const from = otelContext.active();
+    let onScope: (() => void) | undefined;
+    const stop = (): void => {
+      cancel?.();
+      if (onScope) scope?.signal.removeEventListener("abort", onScope);
+    };
     const deadline = new Promise<never>((_resolve, reject) => {
-      cancel = realClock.after(ms, () => {
+      const end = (): void => {
+        stop();
         const error = timeoutError(invocation.path, ms);
         recordDeadlineHit(pathToKey(invocation.path), invocation.depth, error, from);
         controller.abort(error);
         reject(error);
-      });
+      };
+      cancel = realClock.after(ms, end);
+      // The scope of the request has the same deadline. Its abort can come before the timer, and the
+      // handler sees it. The call then ends here too, so its error is TIMEOUT in each case.
+      if (scope !== undefined) {
+        onScope = () => {
+          if (deadlinePassed(scope)) end();
+        };
+        scope.signal.addEventListener("abort", onScope, { once: true });
+      }
     });
     // A deadline that no one waits for must not be an unhandled rejection
     deadline.catch(() => undefined);
-    const stop = (): void => cancel?.();
 
     let output: ProcedureOutput<unknown>;
     try {

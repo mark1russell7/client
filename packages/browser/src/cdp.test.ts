@@ -1,5 +1,9 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { basename } from "node:path";
+import { context, SpanStatusCode, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CdpConnection, CdpError, pipeLauncher, type CdpTransport } from "./cdp.js";
 
 /** The fake browser program: Node.js starts it with the pipe of the protocol on the descriptors 3 and 4. */
@@ -66,6 +70,52 @@ describe("pipeLauncher with a fake browser program", () => {
     for (let tries = 0; tries < 100 && (alive(pid) || connection.closed === undefined); tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
     expect(alive(pid)).toBe(false);
     expect(connection.closed?.message).toMatch(/The browser stopped \(exit code/);
+  }, 30_000);
+});
+
+describe("the command span of a browser", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
+  });
+  afterEach(() => capture.reset());
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+    context.disable();
+  });
+
+  it("is one child of the active span, with the name, the process id and the exit code, and no argument", async () => {
+    const parent = trace.getTracer("test").startSpan("render");
+    const connection = context.with(trace.setSpan(context.active(), parent), () => new CdpConnection(pipeLauncher(process.execPath, [FIXTURE, "--token=secret-value"])));
+    const { pid } = (await connection.send("Pid")) as { pid: number };
+    const { traceparent } = (await connection.send("Trace")) as { traceparent: string };
+    await connection.transport.close(10_000);
+    parent.end();
+    const [span, ...others] = (await capture.spans()).filter((each) => each.instrumentationScope.name === "@procedures/shell");
+    expect(others).toEqual([]);
+    expect(span!.name).toBe(basename(process.execPath));
+    expect(span!.parentSpanContext?.spanId).toBe(parent.spanContext().spanId);
+    expect(span!.attributes).toMatchObject({ "process.pid": pid, "process.exit.code": 0 });
+    expect(JSON.stringify(span!.attributes)).not.toContain("secret-value");
+    expect(traceparent).toBe(`00-${span!.spanContext().traceId}-${span!.spanContext().spanId}-01`);
+  }, 30_000);
+
+  it("has the status of an error for a program that does not start and for a program that the transport stopped", async () => {
+    const missing = new CdpConnection(pipeLauncher("/no-such-folder/no-such-browser", []));
+    await expect(missing.send("Browser.getVersion")).rejects.toThrow(/ENOENT/);
+    await missing.transport.close(100);
+    const stays = new CdpConnection(pipeLauncher(process.execPath, [FIXTURE, "--stay"]));
+    await stays.send("Pid");
+    await stays.transport.close(200);
+    for (let tries = 0; tries < 100 && stays.closed === undefined; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    const spans = await capture.spans();
+    expect(spans.map((span) => [span.status.code, span.attributes["error.type"]])).toEqual([
+      [SpanStatusCode.ERROR, "ENOENT"],
+      [SpanStatusCode.ERROR, "aborted"],
+    ]);
   }, 30_000);
 });
 

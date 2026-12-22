@@ -24,8 +24,10 @@ type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
 type CliToolOptions: dist/cli/tool.d.ts#CliToolOptions
 type CliToolOutput: dist/cli/output.d.ts#CliToolOutput
 type CliToolOutputFields: dist/cli/output.d.ts#CliToolOutputFields
+type CommandEnd: dist/command/trace.d.ts#CommandEnd
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
+type CommandSpan: dist/command/trace.d.ts#CommandSpan
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
 DEFAULT_MAX_LINE_LENGTH: dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
 DEFAULT_MAX_OUTPUT_BYTES: dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
@@ -100,6 +102,7 @@ shellStream: dist/procedures/shell/stream.d.ts#shellStream
 shellWhich: dist/procedures/shell/which.d.ts#shellWhich
 spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
+startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
 
 ## ./module (dist/module.d.ts): names
@@ -116,8 +119,10 @@ shellModule: dist/module.d.ts#shellModule
 ## ./command (dist/command/index.d.ts): names
 
 COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
+type CommandEnd: dist/command/trace.d.ts#CommandEnd
 type CommandOptions: dist/command/run.d.ts#CommandOptions
 type CommandResult: dist/command/run.d.ts#CommandResult
+type CommandSpan: dist/command/trace.d.ts#CommandSpan
 type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
 DEFAULT_MAX_LINE_LENGTH: dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
 DEFAULT_MAX_OUTPUT_BYTES: dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
@@ -151,6 +156,7 @@ programError: dist/command/exec.d.ts#programError
 runCommand: dist/command/run.d.ts#runCommand
 spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
+startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
 
 ## ./cli (dist/cli/index.d.ts): names
@@ -673,6 +679,22 @@ export declare const COMMAND_SPAN_ATTRIBUTES: {
     readonly errorType: "error.type";
 };
 
+### dist/command/trace.d.ts#CommandEnd
+export interface CommandEnd {
+    readonly code: number | null;
+    readonly signal?: string | null | undefined;
+    readonly timedOut?: boolean | undefined;
+    readonly aborted?: boolean | undefined;
+    readonly startError?: unknown;
+}
+
+### dist/command/trace.d.ts#CommandSpan
+export interface CommandSpan {
+    readonly env: Readonly<Record<string, string>>;
+    started(pid: number | undefined): void;
+    end(end: CommandEnd): void;
+}
+
 ### dist/command/trace.d.ts#SHELL_TRACER_NAME
 export declare const SHELL_TRACER_NAME = "@procedures/shell";
 
@@ -681,6 +703,9 @@ export declare const TRACE_ENV: {
     readonly traceparent: "TRACEPARENT";
     readonly tracestate: "TRACESTATE";
 };
+
+### dist/command/trace.d.ts#startCommandSpan
+export declare function startCommandSpan(command: string): CommandSpan;
 
 ### dist/command/tree-kill.d.ts#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;

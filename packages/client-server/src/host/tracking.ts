@@ -17,6 +17,7 @@
 
 import type { IncomingMessage, ServerResponse as NodeResponse } from "node:http";
 import type { Lifecycle, Operation, OperationOf, RequestEnd, RequestEvent, RouteRequest } from "@mark1russell7/service";
+import type { Scope } from "@mark1russell7/service/scope";
 import {
   IDEMPOTENCY_KEY_METADATA,
   effectsOf,
@@ -176,8 +177,18 @@ async function trackedCall(life: Lifecycle, options: FaceHandlerOptions, request
   const outer = request.signal;
 
   // The work of the request: the head of the response, then each item of a stream
-  const work = async function* (signal: AbortSignal): AsyncGenerator<Part, void, undefined> {
-    request.signal = outer ? AbortSignal.any([outer, signal]) : signal;
+  const work = async function* (scope: Scope): AsyncGenerator<Part, void, undefined> {
+    // The scope is a child of the scope of the request. A face without a scope gives only a signal.
+    if (outer !== undefined && outer !== request.scope?.signal && !scope.closed) {
+      const abort = (): void => scope.abort(outer.reason);
+      if (outer.aborted) abort();
+      else {
+        outer.addEventListener("abort", abort, { once: true });
+        scope.defer(() => outer.removeEventListener("abort", abort));
+      }
+    }
+    request.scope = scope;
+    request.signal = scope.signal;
     const response = await server.handle(request);
     const items = response.stream;
     if (items === undefined) {
@@ -191,7 +202,7 @@ async function trackedCall(life: Lifecycle, options: FaceHandlerOptions, request
 
   let events: AsyncIterator<RequestEvent<Part>>;
   try {
-    events = life.request<Part>(options.controller, `${options.face} ${key}`, (signal) => work(signal), { detail })[Symbol.asyncIterator]();
+    events = life.request<Part>(options.controller, `${options.face} ${key}`, (_signal, scope) => work(scope), { detail, scope: request.scope })[Symbol.asyncIterator]();
   } catch (error) {
     return failure(request.id, "INTERNAL_ERROR", `The service of the host has no route for this call: ${messageOf(error)}`, false);
   }

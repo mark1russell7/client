@@ -2,25 +2,6 @@
   "schema": "data-stamp/1",
   "pages": [
     {
-      "page": "docs/packages/mark/index.html",
-      "study": true,
-      "runs": [
-        {
-          "id": "41420191261",
-          "url": "https://github.com/mark1russell7/client/actions/runs/41420191261",
-          "date": "2026-11-02T09:23:06Z",
-          "engines": {
-            "@procedures/mark": "0.46.0"
-          },
-          "commit": "74a2801a6f364a5a67555bfe17634e93beba89a7"
-        }
-      ],
-      "noLimit": {
-        "reproduce": "The numbers are of @procedures/mark 0.46.0 at commit 74a2801a. A run of a later commit measures a different version, so it does not reproduce them.",
-        "today": "The page names the date, the commits and the version of the study. It claims nothing about the current version."
-      }
-    },
-    {
       "page": "docs/packages/client-mongo/index.html",
       "study": true,
       "runs": [
@@ -44,8 +25,8 @@
         }
       ],
       "noLimit": {
-        "reproduce": "The numbers are of @procedures/mongo 0.47.2 at the commits 5c55c327 and ca514219. A run of a later commit measures a different version, so it does not reproduce them.",
-        "today": "The page names the date, the commits and the version of the study. The write limit of 200 a second is a provisional plan from that study. It claims nothing about the current version."
+        "reproduce": "The write limit of 200 a second comes from @procedures/mongo 0.47.2 at the commits 5c55c327 and ca514219. A run of a later commit measures a different version, so it does not reproduce them.",
+        "today": "The page shows this stamp only when no scheduled run has its numbers. It then names the date and the runs of the study, and shows no measured number."
       }
     }
   ]

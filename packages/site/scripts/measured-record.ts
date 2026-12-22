@@ -2,12 +2,14 @@
 /**
  * This script writes the record of the measured numbers of the site (CLI-124, schema `measured/1`).
  *
- *   node packages/site/scripts/measured-record.ts --out <file> --bench <prefix>=<results folder>... --engine <package>=<folder>...
+ *   node packages/site/scripts/measured-record.ts --out <file> --bench <prefix>=<results folder>... [--compile-cache <prefix>=<record>] --engine <package>=<folder>...
  *   node packages/site/scripts/measured-record.ts --out <file> --merge <record>...
  *
  * Each `--bench` folder holds one JSON file for each benchmark, as `bench(name, { writeResult })` of
  * vitest writes it. Each number gets the key `<prefix>.<file name>` and the median of its latency
- * in ms. Each `--engine` gives the version of a package from its `package.json`. The run comes from
+ * in ms. A result file with the field `measured` gives its own value, unit, statistic and count of samples.
+ * `--compile-cache` reads a record of `scripts/compile-cache.ts` and gives the time of one `mark` call with
+ * no cache, at the first call and with a warm cache. Each `--engine` gives the version of a package from its `package.json`. The run comes from
  * the environment of GitHub Actions. `--merge` joins the records of the jobs of one run.
  *
  * The site reads only this record for its measured numbers, so no number of a page is typed text.
@@ -23,9 +25,11 @@ export const MEASURED_SCHEMA = "measured/1";
 /** One measured number of a record. */
 export interface MeasuredNumber {
   readonly value: number;
-  readonly unit: "ms";
+  /** The unit: a time in ms, or a count for each second. */
+  readonly unit: "ms" | "per-second";
   /** The statistic of the samples that gives the value. */
-  readonly stat: "p50";
+  readonly stat: "p50" | "p99" | "rate";
+  /** The count of the samples, for example the calls of a benchmark or the processes of a load. */
   readonly samples: number;
   /** The file of the result, relative to the root of the repository. */
   readonly source: string;
@@ -51,13 +55,24 @@ export interface MeasuredRecord {
   readonly numbers: Readonly<Record<string, MeasuredNumber>>;
 }
 
-/** The fields of a result file of vitest bench that the record reads. */
+/** The fields of a result file that the record reads: the fields of vitest bench, or the field `measured` of a load. */
 interface BenchResult {
   readonly latency?: { readonly p50?: unknown; readonly samplesCount?: unknown };
+  readonly measured?: { readonly value?: unknown; readonly unit?: unknown; readonly stat?: unknown; readonly samples?: unknown };
 }
 
-/** This function gives the number of one result file of vitest bench. It throws when a field is missing. */
+/** The unit of each statistic. */
+const UNIT_OF_STAT: Readonly<Record<string, MeasuredNumber["unit"]>> = { p50: "ms", p99: "ms", rate: "per-second" };
+
+/** This function gives the number of one result file. It throws when a field is missing. */
 export function numberOfBenchResult(result: BenchResult, source: string): MeasuredNumber {
+  if (result.measured !== undefined) {
+    const { value, unit, stat, samples } = result.measured;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Error(`${source}: no measured.value`);
+    if (typeof stat !== "string" || !Object.hasOwn(UNIT_OF_STAT, stat) || unit !== UNIT_OF_STAT[stat]) throw new Error(`${source}: the statistic ${String(stat)} has no unit ${String(unit)}`);
+    if (typeof samples !== "number" || !Number.isInteger(samples) || samples < 1) throw new Error(`${source}: no measured.samples`);
+    return { value, unit: unit as MeasuredNumber["unit"], stat: stat as MeasuredNumber["stat"], samples, source };
+  }
   const p50 = result.latency?.p50;
   const samples = result.latency?.samplesCount;
   if (typeof p50 !== "number" || !Number.isFinite(p50) || p50 < 0) throw new Error(`${source}: no latency.p50 in ms`);
@@ -74,6 +89,26 @@ export function numbersOfFolder(prefix: string, folder: string): Record<string, 
       const source = join(folder, name).replaceAll("\\", "/");
       return [`${prefix}.${basename(name, ".json")}`, numberOfBenchResult(JSON.parse(readFileSync(source, "utf8")) as BenchResult, source)];
     }),
+  );
+}
+
+/** The key of each arm of the compile cache: no cache, the first call that writes the cache, and a warm cache. */
+export const COMPILE_CACHE_KEYS = { main: "no-cache", cold: "first", warm: "warm" } as const;
+
+/** The fields of a record `compile-cache/1` that the record reads. */
+interface CompileCacheRecord {
+  readonly format?: unknown;
+  readonly repeats?: unknown;
+  readonly wall?: { readonly rows?: readonly { readonly medianMs?: Readonly<Record<string, unknown>> }[] };
+}
+
+/** This function gives the time of one `mark` call for each arm of a record of `scripts/compile-cache.ts`. */
+export function numbersOfCompileCache(prefix: string, record: CompileCacheRecord, source: string): Record<string, MeasuredNumber> {
+  if (record.format !== "compile-cache/1") throw new Error(`${source}: the format is not compile-cache/1`);
+  const medians = record.wall?.rows?.[0]?.medianMs;
+  if (medians === undefined) throw new Error(`${source}: no wall time of a mark call: start compile-cache.ts with --mark`);
+  return Object.fromEntries(
+    Object.entries(COMPILE_CACHE_KEYS).map(([arm, name]) => [`${prefix}.${name}`, numberOfBenchResult({ latency: { p50: medians[arm], samplesCount: record.repeats } }, source)]),
   );
 }
 
@@ -145,7 +180,15 @@ export function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.e
   if (mergeAt >= 0) {
     record = mergeRecords(argv.slice(mergeAt + 1).filter((arg) => !arg.startsWith("--")).map(readRecord));
   } else {
-    const numbers = Object.assign({}, ...pairsOf(argv, "--bench").map(([prefix, folder]) => numbersOfFolder(prefix, folder))) as Record<string, MeasuredNumber>;
+    const numbers: Record<string, MeasuredNumber> = {};
+    const parts = [
+      ...pairsOf(argv, "--bench").map(([prefix, folder]) => numbersOfFolder(prefix, folder)),
+      ...pairsOf(argv, "--compile-cache").map(([prefix, file]) => numbersOfCompileCache(prefix, JSON.parse(readFileSync(file, "utf8")) as CompileCacheRecord, basename(file))),
+    ];
+    for (const [key, number] of parts.flatMap((part) => Object.entries(part))) {
+      if (key in numbers) throw new Error(`two results give the key ${key}`);
+      numbers[key] = number;
+    }
     if (Object.keys(numbers).length === 0) throw new Error("give at least one --bench <prefix>=<folder>");
     const engines = Object.fromEntries(
       pairsOf(argv, "--engine").map(([name, folder]) => {

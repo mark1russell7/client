@@ -204,7 +204,7 @@ export interface FaceCallRules {
 
 ### dist/host/faces.d.ts#HostFace
 export interface HostFace {
-    readonly handler?: ((req: IncomingMessage, res: NodeResponse) => boolean) | undefined;
+    readonly handler?: ((req: IncomingMessage, res: NodeResponse, scope?: Scope) => boolean) | undefined;
     readonly upgrade?: HostFaceUpgrade | undefined;
     readonly parts?: TransportImpl | undefined;
     readonly endpoint?: HostFaceEndpoint | undefined;
@@ -237,7 +237,7 @@ export type HostFaceFactory = (context: HostFaceContext) => HostFace;
 ### dist/host/faces.d.ts#HostFaceUpgrade
 export interface HostFaceUpgrade {
     readonly match: string | ((req: IncomingMessage) => boolean);
-    readonly handler: (req: IncomingMessage, socket: Duplex, head: Buffer) => unknown;
+    readonly handler: (req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope) => unknown;
 }
 
 ### dist/host/faces.d.ts#HttpFaceOptions

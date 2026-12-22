@@ -21,6 +21,7 @@
 import type { IncomingMessage, ServerResponse as NodeResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import type { TransportImpl } from "@mark1russell7/service";
+import type { Scope } from "@mark1russell7/service/scope";
 import {
   Client,
   faceRules,
@@ -64,7 +65,8 @@ export interface HostFaceContext {
 /** The upgrade handler of a face, and the path or the function that tells which upgrades it takes. */
 export interface HostFaceUpgrade {
   readonly match: string | ((req: IncomingMessage) => boolean);
-  readonly handler: (req: IncomingMessage, socket: Duplex, head: Buffer) => unknown;
+  /** `scope` is the scope of the upgrade request on a listener of the host. */
+  readonly handler: (req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope) => unknown;
 }
 
 /** The scheme and the path of a face on a listener, for `host.info`. */
@@ -82,8 +84,10 @@ export interface HostFace {
    * The property `until` of the handler, as on a `RequestHandler` of `@mark1russell7/service/http`,
    * sets the stage at which its mount stops (CLI-74). The default is `stop intake`. The MCP face has
    * `close transports`, so its calls in progress get the answers of their elicitations and their cancels.
+   *
+   * `scope` is the scope of the request on a listener of the host: its signal, its deadline and its trace.
    */
-  readonly handler?: ((req: IncomingMessage, res: NodeResponse) => boolean) | undefined;
+  readonly handler?: ((req: IncomingMessage, res: NodeResponse, scope?: Scope) => boolean) | undefined;
   /** The upgrade handler of the face. The property `until` of its handler sets the stage of its mount, as for `handler`. */
   readonly upgrade?: HostFaceUpgrade | undefined;
   /** The stop parts of the face: a transport of the service, with the name `<host>.<face>`. */
@@ -180,7 +184,7 @@ export function httpFace(options: HttpFaceOptions = {}): HostFaceFactory {
       ...handlerOptions,
     });
     return {
-      handler: (req, res) => (match === undefined || match(req)) && handler(req, res),
+      handler: (req, res, scope) => (match === undefined || match(req)) && handler(req, res, scope),
       endpoint: { type: "http", scheme: "http", path: handler.basePath },
     };
   };

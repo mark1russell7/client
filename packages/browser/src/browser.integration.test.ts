@@ -6,11 +6,12 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { findBrowser } from "./browser.js";
 import { renderPdf } from "./pdf.js";
 import { pdfPageCount } from "./pdf-pages.js";
-import { renderScreenshot } from "./screenshot.js";
+import { renderScreenshot, renderScreenshotBytes } from "./screenshot.js";
 import { withBrowserSession } from "./session.js";
 
 const browser = findBrowser();
@@ -46,7 +47,36 @@ describe.skipIf(browser === undefined)("renderPdf with a real browser", () => {
   }, 120_000);
 });
 
+/** This function gives the width, the height and the first pixel of a PNG picture of 8 bits for each channel. */
+function readPng(png: Buffer): { width: number; height: number; pixel: number[] } {
+  const parts: Buffer[] = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  }
+  // The first byte is the filter of the row. The first pixel has no neighbor, so each filter keeps its value
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20), pixel: [...inflateSync(Buffer.concat(parts)).subarray(1, 4)] };
+}
+
+/** A page that is green when its script reads the given size, else red. */
+const probePage = (width: number, height: number, after = 0): string =>
+  `<!doctype html><html style="background:#f00"><body><script>setTimeout(() => { document.documentElement.style.background = innerWidth === ${width} && innerHeight === ${height} ? "#0f0" : "#f00"; }, ${after});</script></body></html>`;
+
 describe.skipIf(browser === undefined)("renderScreenshot with a real browser", () => {
+  it.each([
+    ["a phone", { width: 390, height: 844 }, undefined],
+    ["a page narrower than each phone", { width: 200, height: 200 }, undefined],
+    ["a page with a timer in its budget", { width: 390, height: 844 }, 5_000],
+  ] as const)("gives %s the width that its script reads", async (_name, size, budget) => {
+    const html = probePage(size.width, size.height, budget === undefined ? 0 : 4_000);
+    const { data } = await renderScreenshotBytes({ html, size, budget: budget ?? 100, args: extra, timeout: 90_000 });
+    expect(readPng(Buffer.from(data))).toEqual({ ...size, pixel: [0, 255, 0] });
+  }, 120_000);
+
+  it("gives a picture of the error page of a page that does not load", async () => {
+    const { data } = await renderScreenshotBytes({ file: join(tmpdir(), "no-such-folder", "no-such-page.html"), size: { width: 390, height: 300 }, args: extra, timeout: 90_000 });
+    expect(readPng(Buffer.from(data))).toMatchObject({ width: 390, height: 300 });
+  }, 120_000);
+
   const html = "<!doctype html><html><body style='background:#2a6'><h1>Test page</h1></body></html>";
 
   it.each([

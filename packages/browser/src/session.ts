@@ -15,15 +15,8 @@ import type { FindBrowserOptions } from "./browser.js";
 import { CdpConnection, pipeLauncher, type BrowserLauncher } from "./cdp.js";
 import { isPdfFile } from "./pdf.js";
 import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
-import {
-  DEFAULT_SCREENSHOT_SIZE,
-  isImageFile,
-  MAX_SCREENSHOT_SIDE,
-  screenshotFormatOf,
-  type RenderScreenshotResult,
-  type ScreenshotFormat,
-  type ScreenshotSize,
-} from "./screenshot.js";
+import type { RenderScreenshotResult } from "./screenshot.js";
+import { checkScreenshotBudget, isImageFile, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
 
 /** The time that the browser gets to stop after `Browser.close`, in milliseconds. Then its process tree stops. */
 const CLOSE_GRACE_MS = 5_000;
@@ -33,6 +26,12 @@ const KILL_GRACE_MS = 1_000;
 
 /** The size of each read of the stream of a PDF file, in bytes. */
 const READ_BYTES = 1024 * 1024;
+
+/**
+ * The number of tasks that can run with no step of the virtual time. Then the time goes on, so a page
+ * that always has a task also gets to the end of its budget. The headless mode of Chromium has the same value.
+ */
+const STARVATION_COUNT = 9_999;
 
 /** The options of `openBrowserSession`. */
 export interface BrowserSessionOptions extends FindBrowserOptions {
@@ -62,6 +61,16 @@ export interface SessionScreenshotOptions extends SessionPageOptions {
   readonly format?: ScreenshotFormat | undefined;
   /** The size of the window (default: 1280 by 800). */
   readonly size?: ScreenshotSize | undefined;
+  /**
+   * The virtual time that the scripts and the timers of the page get after the load event, in
+   * milliseconds. Without it, the picture follows the load event.
+   */
+  readonly budget?: number | undefined;
+  /**
+   * When true, a page that does not load gives a picture of the error page of the browser. The
+   * default is false: such a page gives an error.
+   */
+  readonly errorPage?: boolean | undefined;
 }
 
 /** One headless browser that prints many pages. */
@@ -146,7 +155,14 @@ function removeFile(path: string): void {
   }
 }
 
-const isSide = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_SCREENSHOT_SIDE;
+/** The flag that sets the number of pixels of the picture for each CSS pixel. */
+const SCALE_FLAG = "--force-device-scale-factor=";
+
+/** This function gives the scale of the flag `--force-device-scale-factor` in the flags of the browser. The default is 1. */
+function deviceScale(args: readonly string[]): number {
+  const value = Number(args.findLast((arg) => arg.startsWith(SCALE_FLAG))?.slice(SCALE_FLAG.length));
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
 
 class Session implements BrowserSession {
   readonly browser: string;
@@ -155,6 +171,7 @@ class Session implements BrowserSession {
   #closing: Promise<void> | undefined;
   readonly #work: string;
   readonly #timeout: number;
+  readonly #scale: number;
   readonly #connection: CdpConnection;
   readonly #signal: AbortSignal | undefined;
   readonly #onAbort = (): void => {
@@ -166,6 +183,7 @@ class Session implements BrowserSession {
     this.browser = browser;
     this.#work = work;
     this.#timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
+    this.#scale = deviceScale(options.args ?? []);
     this.#signal = options.signal;
     const launch = options.launcher ?? pipeLauncher;
     const transport = launch(browser, sessionArgs(join(work, "profile"), options.args ?? []));
@@ -235,8 +253,11 @@ class Session implements BrowserSession {
     }
   }
 
-  /** This function loads the page at `url` in the target of `sessionId`, and waits for its load event. */
-  async #load(sessionId: string, url: string): Promise<void> {
+  /**
+   * This function loads the page at `url` in the target of `sessionId`, and waits for its load event. A
+   * page that does not load gives an error. With `errorPage`, it waits for the load of the error page.
+   */
+  async #load(sessionId: string, url: string, errorPage = false): Promise<void> {
     const loaded = new Set<string>();
     let wanted: string | undefined;
     const { promise: fired, resolve: done, reject: fail } = Promise.withResolvers<void>();
@@ -263,12 +284,35 @@ class Session implements BrowserSession {
       await this.#send("Page.setLifecycleEventsEnabled", { enabled: true }, sessionId);
       const navigated = await this.#send("Page.navigate", { url }, sessionId);
       const failure = navigated["errorText"];
-      if (typeof failure === "string" && failure.length > 0) throw new Error(`The page ${url} did not load: ${failure}`);
+      if (typeof failure === "string" && failure.length > 0 && !(errorPage && typeof navigated["loaderId"] === "string")) throw new Error(`The page ${url} did not load: ${failure}`);
       wanted = String(navigated["loaderId"]);
       if (loaded.has(wanted)) done();
       await fired;
     } finally {
       off();
+    }
+  }
+
+  /** This function gives the page `budget` milliseconds of virtual time, and waits for the end of that time. */
+  async #spend(sessionId: string, budget: number): Promise<void> {
+    const { promise: spent, resolve: done, reject: fail } = Promise.withResolvers<void>();
+    // The await below reads the error. This handler only keeps an early error from being unhandled
+    spent.catch(() => {});
+    // The end of a short budget can come before the answer of the call, so the listener comes first
+    const offSpent = this.#connection.on("Emulation.virtualTimeBudgetExpired", (_params, from) => {
+      if (from === sessionId) done();
+    });
+    const offClosed = this.#connection.onClosed(fail);
+    const offDetached = this.#connection.on("Target.detachedFromTarget", (params) => {
+      if (params["sessionId"] === sessionId) fail(new Error("The page closed before the end of its time budget"));
+    });
+    try {
+      await this.#send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget, maxVirtualTimeTaskStarvationCount: STARVATION_COUNT }, sessionId);
+      await spent;
+    } finally {
+      offSpent();
+      offClosed();
+      offDetached();
     }
   }
 
@@ -331,16 +375,18 @@ class Session implements BrowserSession {
   async screenshot(source: PageSource, output: string, options: SessionScreenshotOptions = {}): Promise<RenderScreenshotResult> {
     checkSource(source, "screenshot");
     const format = screenshotFormatOf(output, options.format);
-    const size = options.size ?? DEFAULT_SCREENSHOT_SIZE;
-    if (!isSide(size.width) || !isSide(size.height)) throw new Error(`The width and the height of a screenshot are integers from 1 to ${MAX_SCREENSHOT_SIDE}`);
+    const size = screenshotSizeOf(options.size);
+    const { budget, errorPage } = options;
+    checkScreenshotBudget(budget);
     this.#checkOpen();
     const target = resolve(output);
     const files = this.#nextFiles(`.${format}`);
     try {
       const url = pageAddress(source, files.html);
       await this.#page(options, async (sessionId) => {
-        await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: false }, sessionId);
-        await this.#load(sessionId, url);
+        await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: this.#scale, mobile: false }, sessionId);
+        await this.#load(sessionId, url, errorPage);
+        if (budget !== undefined) await this.#spend(sessionId, budget);
         const shot = await this.#send("Page.captureScreenshot", { format }, sessionId);
         const file = await open(files.written, "w");
         try {

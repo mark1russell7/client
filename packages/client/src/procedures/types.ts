@@ -16,6 +16,7 @@ import type { EventBus } from "../events/types.js";
 import type { HydrationEvent } from "./ref.js";
 import type { Principal } from "../server/types.js";
 import type { Invocation } from "./invoke.js";
+import type { Scope } from "../call-scope.js";
 import { segmentsToTopic, topicToSegments } from "./segments.js";
 
 // =============================================================================
@@ -463,6 +464,15 @@ export interface ProcedureContext {
    * rows of a collection. Absent for a context without an invocation.
    */
   invocation?: Invocation | undefined;
+
+  /**
+   * The scope of this call: a `call` child of the scope of its request, or of the scope of the call
+   * that made it. It has the signal, the deadline, the trace and the resources of the call.
+   * `scope.use()` and `scope.defer()` keep a resource until the end of the call, and
+   * `scope.get(PRINCIPAL)` gives the principal. Absent for a call without the scope of a request,
+   * for example a call of a client in this process.
+   */
+  scope?: Scope | undefined;
 }
 
 /**

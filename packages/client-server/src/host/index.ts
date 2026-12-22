@@ -51,6 +51,7 @@ import {
   type ProcedureRegistry,
   type ProcedureServerOptions,
 } from "@procedures/client";
+import { requestCallContext } from "@procedures/client/node";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
 import { recordLogger } from "./log-records.js";
 import { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
@@ -453,7 +454,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   const listenerParts: HostPart[] = listeners.map((listener, index) => {
     const host = listener.host ?? "127.0.0.1";
     const listenerName = listener.name ?? (listeners.length === 1 ? "http" : String(listener.port || index));
-    const transport = httpTransport(createServer(), listener.knobs, { listen: { port: listener.port, host }, clock });
+    const transport = httpTransport(createServer(), listener.knobs, { listen: { port: listener.port, host }, clock, callContext: requestCallContext });
     const shown = host === "0.0.0.0" || host === "::" ? "localhost" : host;
     // The probes mount first: a probe path never reaches a face, and a face gets each other path as
     // before. By default they stop with the intake. The listener closes at the stop of the intake,
@@ -475,8 +476,8 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
       if (face.handler) {
         const handle = face.handler;
         transport.mount(
-          (req, res) => {
-            const taken = handle(req, res);
+          (req, res, scope) => {
+            const taken = handle(req, res, scope);
             if (taken) outgoing.response(res);
             return taken;
           },
@@ -487,9 +488,9 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
         const upgrade = face.upgrade;
         transport.upgrade(
           upgrade.match,
-          (req, socket, head) => {
+          (req, socket, head, scope) => {
             outgoing.socket(socket as Duplex);
-            upgrade.handler(req, socket as Duplex, head as Buffer);
+            upgrade.handler(req, socket as Duplex, head as Buffer, scope);
           },
           { until: stageOf(upgrade.handler) },
         );

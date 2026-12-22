@@ -253,6 +253,7 @@ type NestedCallOptions: dist/procedures/types.d.ts#NestedCallOptions
 type OutputRef: dist/procedures/ref.d.ts#OutputRef
 PARTITION_PATTERN: dist/procedures/collection/partition.d.ts#PARTITION_PATTERN
 PRECONDITION_NOT_SUPPORTED: dist/procedures/collection/precondition.d.ts#PRECONDITION_NOT_SUPPORTED
+PRINCIPAL: dist/call-scope.d.ts#PRINCIPAL
 PROCEDURE_JSON_KEY: dist/procedures/ref.d.ts#PROCEDURE_JSON_KEY
 PROCEDURE_NAME_KEY: dist/procedures/ref.d.ts#PROCEDURE_NAME_KEY
 PROCEDURE_REGISTRY: dist/procedures/registry.d.ts#PROCEDURE_REGISTRY
@@ -993,6 +994,7 @@ type NestedCallOptions: dist/procedures/types.d.ts#NestedCallOptions
 type OutputRef: dist/procedures/ref.d.ts#OutputRef
 PARTITION_PATTERN: dist/procedures/collection/partition.d.ts#PARTITION_PATTERN
 PRECONDITION_NOT_SUPPORTED: dist/procedures/collection/precondition.d.ts#PRECONDITION_NOT_SUPPORTED
+PRINCIPAL: dist/call-scope.d.ts#PRINCIPAL
 PROCEDURE_JSON_KEY: dist/procedures/ref.d.ts#PROCEDURE_JSON_KEY
 PROCEDURE_NAME_KEY: dist/procedures/ref.d.ts#PROCEDURE_NAME_KEY
 PROCEDURE_REGISTRY: dist/procedures/registry.d.ts#PROCEDURE_REGISTRY
@@ -1518,6 +1520,7 @@ credentialedCors: dist/adapters/http/server/cors.d.ts#credentialedCors
 defaultServerUrlStrategy: dist/adapters/http/server/strategies.d.ts#defaultServerUrlStrategy
 procedureHandler: dist/adapters/http/server/handler.d.ts#procedureHandler
 readJsonBody: dist/adapters/http/server/body.d.ts#readJsonBody
+requestCallContext: dist/call-scope.d.ts#requestCallContext
 rpcServerUrlStrategy: dist/adapters/http/server/strategies.d.ts#rpcServerUrlStrategy
 upgradeHandler: dist/adapters/websocket/server/upgrade.d.ts#upgradeHandler
 urlAddressing: dist/adapters/http/server/addressing.d.ts#urlAddressing
@@ -2410,8 +2413,8 @@ export declare function credentialedCors(allowedOrigins: BrowserGuardOptions["al
 
 ### dist/adapters/http/server/handler.d.ts#NodeProcedureHandler
 export interface NodeProcedureHandler {
-    (req: IncomingMessage, res: NodeResponse): boolean;
-    handle(req: IncomingMessage, res: NodeResponse): Promise<boolean>;
+    (req: IncomingMessage, res: NodeResponse, scope?: Scope): boolean;
+    handle(req: IncomingMessage, res: NodeResponse, scope?: Scope): Promise<boolean>;
     matches(req: IncomingMessage): boolean;
     middleware(req: IncomingMessage, res: NodeResponse, next: (error?: unknown) => void): void;
     readonly basePath: string;
@@ -2747,7 +2750,7 @@ export declare class WebSocketServerTransport implements ServerTransport {
     isRunning(): boolean;
     get path(): string;
     matches(req: IncomingMessage): boolean;
-    upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
+    upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope): boolean;
     stopIntake(): void;
     inFlight(): number;
     drain(deadline: number, signal?: AbortSignal): Promise<void>;
@@ -2846,7 +2849,7 @@ export interface WebSocketServerTransportOptions extends Omit<BrowserGuardOption
 
 ### dist/adapters/websocket/server/upgrade.d.ts#NodeUpgradeHandler
 export interface NodeUpgradeHandler {
-    (req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
+    (req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope): boolean;
     readonly path: string;
     readonly transport: WebSocketServerTransport;
     matches(req: IncomingMessage): boolean;
@@ -2862,6 +2865,12 @@ export type UpgradeHandlerOptions = Omit<WebSocketServerTransportOptions, "serve
 
 ### dist/adapters/websocket/server/upgrade.d.ts#upgradeHandler
 export declare function upgradeHandler(server: RequestHandler, options?: UpgradeHandlerOptions): NodeUpgradeHandler;
+
+### dist/call-scope.d.ts#PRINCIPAL
+export declare const PRINCIPAL: ScopeKey<Principal>;
+
+### dist/call-scope.d.ts#requestCallContext
+export declare const requestCallContext: CallContext;
 
 ### dist/client/batch-executor.d.ts#BatchExecutionResult
 export interface BatchExecutionResult<TRoute extends Route = Route> {
@@ -5661,6 +5670,7 @@ export interface InvokeOptions {
     registry?: ProcedureRegistry | undefined;
     metadata?: Record<string, unknown> | undefined;
     signal?: AbortSignal | undefined;
+    scope?: Scope | undefined;
     repository?: RepositoryProvider | undefined;
     bus?: EventBus | undefined;
     elicit?: Elicit | undefined;
@@ -6638,6 +6648,7 @@ export interface ProcedureContext {
     principal?: Principal | undefined;
     admit?: ((item: unknown) => Promise<boolean>) | undefined;
     invocation?: Invocation | undefined;
+    scope?: Scope | undefined;
 }
 
 ### dist/procedures/types.d.ts#ProcedureError
@@ -7333,6 +7344,7 @@ export interface ServerRequest<TReq = unknown> {
     handles?: HandleScope | undefined;
     progress?: ReportProgress | undefined;
     signal?: AbortSignal;
+    scope?: Scope | undefined;
     transport?: string | undefined;
     credentials?: Credentials | undefined;
     principal?: Principal | undefined;

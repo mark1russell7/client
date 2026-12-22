@@ -1,33 +1,28 @@
 /**
  * A screenshot of a page with a headless Chromium browser that is already installed. The render
- * uses the headless run of `run.ts`. The browser loads the page in a window of the given size, and
- * writes a PNG, JPEG or WebP picture of the window.
+ * uses the checks of the headless run of `run.ts`, and a browser session of one page. The session
+ * sets the size of the page over the Chrome DevTools Protocol, and writes a PNG, JPEG or WebP picture.
+ *
+ * The flag `--window-size` does not set the size of a narrow page. The window of a browser has a
+ * minimum width of approximately 500 px. Thus a page of 390 px had the layout of a wider page.
  */
 
 import { readFileSync } from "node:fs";
-import { extname, join } from "node:path";
-import { checkPageUrl, headlessRender, readHead, withTemporaryFolder, type HeadlessOptions, type HeadlessRender, type PageSource, type RenderResult } from "./run.js";
+import { join } from "node:path";
+import type { BrowserLauncher } from "./cdp.js";
+import { checkPageUrl, headlessRender, withTemporaryFolder, type CommandRunner, type HeadlessOptions, type HeadlessRender, type PageSource, type RenderResult } from "./run.js";
+import { checkScreenshotBudget, isImageFile, SCREENSHOT_EXTENSIONS, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
+import { withBrowserSession } from "./session.js";
 
-/** The formats of a screenshot. The browser chooses the format from the extension of the file. */
-export type ScreenshotFormat = "png" | "jpeg" | "webp";
-
-/** The size of the window of a screenshot, in CSS pixels. */
-export interface ScreenshotSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-/** The default size of the window: a common size of a desktop screen. */
-export const DEFAULT_SCREENSHOT_SIZE: ScreenshotSize = { width: 1280, height: 800 };
-
-/** The largest side of the window, in CSS pixels. */
-export const MAX_SCREENSHOT_SIDE = 16_384;
-
-/** The extension of the temporary file of each format. */
-export const SCREENSHOT_EXTENSIONS: Readonly<Record<ScreenshotFormat, string>> = { png: ".png", jpeg: ".jpg", webp: ".webp" };
-
-/** The format of each extension of an output file. */
-const FORMAT_OF_EXTENSION: Readonly<Record<string, ScreenshotFormat>> = { ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp" };
+export {
+  DEFAULT_SCREENSHOT_SIZE,
+  isImageFile,
+  MAX_SCREENSHOT_SIDE,
+  SCREENSHOT_EXTENSIONS,
+  screenshotFormatOf,
+  type ScreenshotFormat,
+  type ScreenshotSize,
+} from "./screenshot-format.js";
 
 /** The options of `renderScreenshot`. Give one of `url`, `html` and `file`. */
 export interface RenderScreenshotOptions extends HeadlessOptions {
@@ -39,13 +34,22 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
   readonly file?: string | undefined;
   /** The format. The default is the format of the extension of `output`, else `png`. */
   readonly format?: ScreenshotFormat | undefined;
-  /** The size of the window (default: 1280 by 800). */
+  /** The size of the page, in CSS pixels (default: 1280 by 800). The page has this width, also a narrow one. */
   readonly size?: ScreenshotSize | undefined;
   /**
    * The virtual time that the scripts and the timers of the page get before the picture, in
    * milliseconds. Without it, the picture follows the load event.
    */
   readonly budget?: number | undefined;
+  /** The function that starts the browser (default: `pipeLauncher`). The tests give their own. */
+  readonly launcher?: BrowserLauncher | undefined;
+  /**
+   * The function that runs the browser with the argv of `screenshotArgs`.
+   *
+   * @deprecated Give `launcher`. With `runner`, the flag `--window-size` sets the size, and a page
+   * under approximately 500 px gets the layout of a wider page.
+   */
+  readonly runner?: CommandRunner | undefined;
 }
 
 /** The result of `renderScreenshot`: the path and the size of the picture, the browser program and the format. */
@@ -54,21 +58,11 @@ export interface RenderScreenshotResult extends RenderResult {
 }
 
 /**
- * This function gives the format of a screenshot from the option `format` and the extension of
- * the output file. It throws when the extension is not of a format, or when the two disagree.
- */
-export function screenshotFormatOf(output?: string, format?: ScreenshotFormat): ScreenshotFormat {
-  if (output === undefined) return format ?? "png";
-  const extension = extname(output).toLowerCase();
-  const fromFile = FORMAT_OF_EXTENSION[extension];
-  if (fromFile === undefined) throw new Error(`The output of a screenshot ends with .png, .jpg, .jpeg or .webp, not "${extension}"`);
-  if (format !== undefined && format !== fromFile) throw new Error(`The output ${output} is a ${fromFile} file, and the format is ${format}`);
-  return fromFile;
-}
-
-/**
  * This function gives the argv of the browser. The argv has the flags of a headless screenshot,
  * the profile folder, the window size and the time budget. The extra flags and the page follow.
+ *
+ * @deprecated The flag `--window-size` does not set the size of a narrow page. `renderScreenshot`
+ * uses this argv only with the option `runner`.
  */
 export function screenshotArgs(page: string, output: string, profile: string, size: ScreenshotSize, budget?: number, extra: readonly string[] = []): string[] {
   return [
@@ -87,16 +81,6 @@ export function screenshotArgs(page: string, output: string, profile: string, si
   ];
 }
 
-/** This function tells if a file starts with the signature of a picture of the format. */
-export function isImageFile(path: string, format: ScreenshotFormat): boolean {
-  const head = readHead(path, 12);
-  if (format === "png") return head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  if (format === "jpeg") return head.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
-  return head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP";
-}
-
-const isSide = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_SCREENSHOT_SIDE;
-
 /** This function gives the page of the options, and throws when they give not exactly one page. */
 function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
   const count = [url, html, file].filter((each) => each !== undefined).length;
@@ -108,7 +92,7 @@ function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
 }
 
 /**
- * This function loads a page in a headless browser, and writes a picture of the window. It gives
+ * This function loads a page in a headless browser, and writes a picture of the page. It gives
  * the path and the size of the file and its format. It throws when it finds no browser, at the time
  * limit, and when the file is not a picture of the format.
  *
@@ -118,16 +102,20 @@ function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
 export async function renderScreenshot(options: RenderScreenshotOptions): Promise<RenderScreenshotResult> {
   const source = pageOf(options);
   const format = screenshotFormatOf(options.output, options.format);
-  const size = options.size ?? DEFAULT_SCREENSHOT_SIZE;
-  if (!isSide(size.width) || !isSide(size.height)) throw new Error(`The width and the height of a screenshot are integers from 1 to ${MAX_SCREENSHOT_SIDE}`);
+  const size = screenshotSizeOf(options.size);
   const { budget } = options;
-  if (budget !== undefined && !(Number.isInteger(budget) && budget > 0)) throw new Error("The budget of a screenshot is a positive integer of milliseconds");
+  checkScreenshotBudget(budget);
   const render: HeadlessRender = {
     prefix: "procedures-screenshot-",
     file: `page${SCREENSHOT_EXTENSIONS[format]}`,
     noun: `${format.toUpperCase()} file`,
     argv: (page, output, profile, extra) => screenshotArgs(page, output, profile, size, budget, extra),
     isValid: (path) => isImageFile(path, format),
+    drive: ({ browser, page, output, folder, args, timeout, signal }) =>
+      withBrowserSession({ executable: browser, args, timeout, signal, folder, launcher: options.launcher }, async (session) => {
+        // A page that does not load gives a picture of the error page of the browser, as the flag --screenshot does
+        await session.screenshot({ url: page }, output, { format, size, budget, errorPage: true });
+      }),
   };
   return { ...(await headlessRender(render, source, options)), format };
 }
