@@ -1,0 +1,171 @@
+{
+  "home": "@mark1russell7/typeset",
+  "entry": "./breaking",
+  "namespace": [
+    "typeset",
+    "breaking"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "totalFit": {
+        "exempt": "The hand-written procedure typeset.breaking.breaks covers it: it names the breaker and takes its options."
+      },
+      "balancedBreaker": {
+        "exempt": "The hand-written procedure typeset.breaking.breaks covers it: it names the breaker and takes its options."
+      }
+    }
+  },
+  "entries": [
+    {
+      "entry": "./segmentation",
+      "namespace": [
+        "typeset",
+        "segmentation"
+      ],
+      "manifest": "src/manifests/segmentation.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./bidi",
+      "namespace": [
+        "typeset",
+        "bidi"
+      ],
+      "manifest": "src/manifests/bidi.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./hyphen",
+      "namespace": [
+        "typeset",
+        "hyphen"
+      ],
+      "manifest": "src/manifests/hyphen.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./hyphen/en-us",
+      "namespace": [
+        "typeset",
+        "hyphen",
+        "enUs"
+      ],
+      "manifest": "src/manifests/hyphen-en-us.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./hyphen/de",
+      "namespace": [
+        "typeset",
+        "hyphen",
+        "de"
+      ],
+      "manifest": "src/manifests/hyphen-de.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./hyphen/es",
+      "namespace": [
+        "typeset",
+        "hyphen",
+        "es"
+      ],
+      "manifest": "src/manifests/hyphen-es.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./hyphen/fr",
+      "namespace": [
+        "typeset",
+        "hyphen",
+        "fr"
+      ],
+      "manifest": "src/manifests/hyphen-fr.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./measurer",
+      "namespace": [
+        "typeset",
+        "measurer"
+      ],
+      "manifest": "src/manifests/measurer.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./fonts",
+      "namespace": [
+        "typeset",
+        "fonts"
+      ],
+      "manifest": "src/manifests/fonts.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./fonts/inspect",
+      "namespace": [
+        "typeset",
+        "fonts",
+        "inspect"
+      ],
+      "manifest": "src/manifests/fonts-inspect.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ],
+  "pure": true
+}

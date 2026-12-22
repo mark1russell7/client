@@ -93,6 +93,7 @@
     "@procedures/service": "workspace:*",
     "@procedures/shell": "workspace:*",
     "@procedures/testkit": "workspace:*",
+    "@procedures/typeset": "workspace:*",
     "@procedures/vex": "workspace:*",
     "@procedures/vex-compiler": "workspace:*",
     "@procedures/vitest": "workspace:*",

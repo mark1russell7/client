@@ -135,6 +135,7 @@
     "@procedures/service": "workspace:*",
     "@procedures/store": "workspace:*",
     "@procedures/testkit": "workspace:*",
+    "@procedures/typeset": "workspace:*",
     "@procedures/vex": "workspace:*",
     "@procedures/vex-compiler": "workspace:*",
     "react": "^19.3.0",

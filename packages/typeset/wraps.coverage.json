@@ -1,0 +1,57 @@
+{
+  "@mark1russell7/typeset/bidi": {
+    "procedures": 6,
+    "functions": 6,
+    "undescribed": 2
+  },
+  "@mark1russell7/typeset/breaking": {
+    "procedures": 10,
+    "functions": 12,
+    "undescribed": 1
+  },
+  "@mark1russell7/typeset/fonts": {
+    "procedures": 3,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/fonts/inspect": {
+    "procedures": 4,
+    "functions": 6,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/hyphen": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/hyphen/de": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/hyphen/en-us": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/hyphen/es": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/hyphen/fr": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/typeset/measurer": {
+    "procedures": 3,
+    "functions": 3,
+    "undescribed": 1
+  },
+  "@mark1russell7/typeset/segmentation": {
+    "procedures": 5,
+    "functions": 5,
+    "undescribed": 0
+  }
+}
