@@ -25,6 +25,8 @@ function manifestWith(functions: NonNullable<ExportsOverlay["functions"]>): Expo
 }
 
 const manifest = manifestWith({ faultOf: { errors: ["error"] }, size: { signature: 1 } });
+/** The manifest of an overlay that names no function. Each manifest starts a TypeScript program, so a test makes one at most. */
+const bare = manifestWith({});
 
 function clientOf(of: ExportsManifest): Client {
   const registry = new ProcedureRegistry();
@@ -66,7 +68,7 @@ describe("an error", () => {
   });
 
   it("is an unknown value for a function that the overlay does not name", async () => {
-    const plain = clientOf(manifestWith({}));
+    const plain = clientOf(bare);
     expect(await plain.exec(["forms", "faultOf"], { error: { name: "RangeError", message: "x" } })).toEqual({ kind: "none", code: null });
   });
 
@@ -90,8 +92,11 @@ describe("an error", () => {
     expect(depth).toBe(16);
   });
 
-  it("needs a parameter of the type unknown in the overlay", () => {
+  it("needs a parameter that the function has in the overlay", () => {
     expect(() => manifestWith({ faultOf: { errors: ["gone"] } })).toThrow(/gone/);
+  });
+
+  it("needs a parameter of the type unknown in the overlay", () => {
     expect(() => manifestWith({ size: { signature: 1, errors: ["value"] } })).toThrow(/value/);
   });
 });
@@ -148,8 +153,11 @@ describe("one signature of an overload", () => {
     await expect(client.exec(["forms", "size"], { value: "abc" })).rejects.toThrow();
   });
 
-  it("stays exempt with no signature in the overlay, and an index of no signature is an error", () => {
-    expect(exempt("size", manifestWith({}))).toBe("overload: 2 signatures");
+  it("stays exempt with no signature in the overlay", () => {
+    expect(exempt("size", bare)).toBe("overload: 2 signatures");
+  });
+
+  it("is an error for an index of no signature", () => {
     expect(() => manifestWith({ size: { signature: 2 } })).toThrow(/size/);
   });
 });
