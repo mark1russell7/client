@@ -122,6 +122,8 @@ class NotJson extends Error {
 interface Factory {
   readonly name: string;
   readonly signature: TS.Signature;
+  /** True when the function gives a `Result` whose value has the type. */
+  readonly result?: true;
 }
 
 /** The JSON input of a factory: the schema of a constructed input, and the call that makes the value. */
@@ -530,21 +532,47 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   }
 
   /**
+   * This function gives the type of the value of a `Result`. A `Result` is the union of an `Ok` and
+   * an `Err`, each with its `tag`. The function gives undefined for another type.
+   */
+  function resultValue(type: TS.Type): TS.Type | undefined {
+    if (!type.isUnion() || type.types.length !== 2) return undefined;
+    const tagged = (tag: string, field: string): TS.Type | undefined => {
+      for (const member of type.types) {
+        const properties = checker.getPropertiesOfType(member);
+        const [tagOf, valueOf] = ["tag", field].map((name) => properties.find((property) => property.name === name));
+        if (properties.length !== 2 || tagOf === undefined || valueOf === undefined) continue;
+        const literal = checker.getTypeOfSymbolAtLocation(tagOf, source!);
+        if (literal.isStringLiteral() && literal.value === tag) return checker.getTypeOfSymbolAtLocation(valueOf, source!);
+      }
+      return undefined;
+    };
+    return tagged("err", "error") === undefined ? undefined : tagged("ok", "value");
+  }
+
+  /**
    * The factories of the package, by the type that they give. A factory is a public function with
    * one signature and no type parameter. Its effects are pure, and it gives an object at once.
+   * A function that gives a `Result` of the object is a factory only when no function gives the
+   * object itself.
    */
   function factoriesOf(all: readonly TS.Symbol[]): Map<TS.Type, Factory[]> {
     const found = new Map<TS.Type, Factory[]>();
+    const checked = new Map<TS.Type, Factory[]>();
     for (const exported of all) {
       const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
       if (!symbol.declarations?.length || !(symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable))) continue;
       const signatures = signaturesOf(exported.name, checker.getTypeOfSymbolAtLocation(symbol, source!));
       if (signatures.length !== 1 || signatures[0]!.getTypeParameters()?.length) continue;
       if (!isPure(overlay.functions?.[exported.name]?.effects ?? overlay.effects)) continue;
-      const made = signatures[0]!.getReturnType();
+      const given = signatures[0]!.getReturnType();
+      const value = resultValue(given);
+      const made = value ?? given;
       if (!(made.flags & ts.TypeFlags.Object) || promisedType(made) !== undefined) continue;
-      found.set(made, [...(found.get(made) ?? []), { name: exported.name, signature: signatures[0]! }]);
+      const into = value === undefined ? found : checked;
+      into.set(made, [...(into.get(made) ?? []), { name: exported.name, signature: signatures[0]!, ...(value === undefined ? {} : { result: true as const }) }]);
     }
+    for (const [made, results] of checked) if (!found.has(made)) found.set(made, results);
     return found;
   }
 
@@ -959,7 +987,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     }
     const input: FactoryInput = {
       schema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
-      construct: { function: factory.name, params },
+      construct: { function: factory.name, params, ...(factory.result === undefined ? {} : { result: true as const }) },
     };
     factoryInputs.set(factory, input);
     return input;

@@ -341,6 +341,7 @@ A parameter that is not JSON, for example a `Random` with methods, gets a constr
 - The schema of the parameter has the keyword `x-procedures-construct`. It gives the name of the factory and the names of its parameters.
 - A factory is an export with one signature and no type parameter. Its effects are pure, and it gives an object, not a promise.
 - The input of a factory stops at a rest parameter, or at its first optional parameter that is not JSON. A parameter that is not JSON and not optional refuses the factory.
+- A factory can also give a `Result` of `@mark1russell7/optional` whose value has the type. The keyword then has `"result": true`. The value of an `Ok` goes to the function, and an `Err` refuses the call with `VALIDATION_ERROR`. Such a factory counts only when no function gives the type itself.
 - When more than one factory gives the type, the field `constructors` of the overlay names one. Without it, the function stays exempt, and the detail names the factories.
 - Only a parameter of the function gets a constructed input, not a property of a parameter.
 - Before each call, the loader makes a new value with the factory. Thus a call does not change the next call.

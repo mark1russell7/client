@@ -732,6 +732,7 @@ export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array"
 export interface ExportsConstruct {
     readonly function: string;
     readonly params: readonly string[];
+    readonly result?: true;
 }
 
 ### dist/exports/types.d.ts#ExportsJsonSchema

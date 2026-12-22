@@ -112,6 +112,7 @@
       "@procedures/room-view",
       "@procedures/electrical",
       "@procedures/crawler",
+      "@procedures/netdiag",
       "@procedures/render-dsl",
       "@procedures/highways",
       "@procedures/packing",
