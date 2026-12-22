@@ -29,6 +29,7 @@
       "@procedures/tailscale",
       "@procedures/schtasks",
       "@procedures/kube",
+      "@procedures/linux-net",
       "@procedures/etcdctl",
       "@procedures/ffmpeg",
       "@procedures/ps",

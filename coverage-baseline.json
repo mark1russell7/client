@@ -143,6 +143,12 @@
     "functions": 100,
     "branches": 89
   },
+  "@procedures/linux-net": {
+    "lines": 94.3,
+    "statements": 94.3,
+    "functions": 95.8,
+    "branches": 92.3
+  },
   "@procedures/kube": {
     "lines": 97.3,
     "statements": 96.4,
