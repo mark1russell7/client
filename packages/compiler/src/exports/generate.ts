@@ -133,6 +133,9 @@ interface FactoryInput {
 /** The deepest schema that the generator makes. A deeper type fails closed. */
 const MAX_DEPTH = 64;
 
+/** The most types that the walk of `holdsItself()` reads. */
+const MAX_WALKED_TYPES = 5_000;
+
 /**
  * The schema of each JSON value but null. In TypeScript, the type `{}` takes each value but null and
  * undefined, and `NonNullable<T>` is `T & {}`. The schema lists the types, because zod cannot read `not`.
@@ -208,6 +211,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
 
   const defs = new Map<string, ExportsJsonSchema>();
   const defNames = new Map<TS.Type, string>();
+  /** The unions with an answer of `holdsItself()`. A walk of a large type is not free. */
+  const selfHolding = new Map<TS.UnionType, boolean>();
   let depth = 0;
   const procedures: ExportProcedure[] = [];
   const exempt: ExportExemption[] = [];
@@ -1030,10 +1035,63 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     throw new NotJson(checker.typeToString(type), false);
   }
 
+  /**
+   * The members of a union with no name. TypeScript makes one flat union of `Expr | undefined`, so the
+   * name of the union `Expr` is not in the list of its members. For a union that holds itself, the name
+   * is the end of the cycle. So such a named union stays one member, from the written form of the union
+   * (its `origin`). Each other named union gives its members, as before.
+   */
+  function unionMembers(type: TS.UnionType): readonly TS.Type[] {
+    const origin = (type as { readonly origin?: TS.Type }).origin;
+    if (origin === undefined || !origin.isUnion()) return type.types;
+    const recursive = origin.types.filter((member): member is TS.UnionType => member.isUnion() && holdsItself(member));
+    if (recursive.length === 0) return type.types;
+    const inside = new Set(recursive.flatMap((member) => member.types));
+    return [...recursive, ...type.types.filter((member) => !inside.has(member))];
+  }
+
+  /**
+   * True for a named union with no `undefined` member that a value of the union can hold again. The walk
+   * reads the properties, the items and the index types. A generic type can grow at each level, so the
+   * walk has a limit: past it, the answer is false, and `schemaOf()` fails closed at its own limit.
+   */
+  function holdsItself(union: TS.UnionType): boolean {
+    const known = selfHolding.get(union);
+    if (known !== undefined) return known;
+    let found = false;
+    if (definitionName(union) !== undefined && !hasUndefinedMember(union) && union.types.some((member) => member.flags & ts.TypeFlags.Object)) {
+      const seen = new Set<TS.Type>();
+      const open: TS.Type[] = [...union.types];
+      while (!found && open.length > 0 && seen.size < MAX_WALKED_TYPES) {
+        const next = open.pop()!;
+        if (seen.has(next)) continue;
+        seen.add(next);
+        if (next.isUnionOrIntersection()) {
+          const origin = (next as { readonly origin?: TS.Type }).origin;
+          if (next === union || (origin?.isUnion() === true && origin.types.includes(union))) found = true;
+          else open.push(...next.types);
+        } else if (next.flags & ts.TypeFlags.Object) open.push(...typesInside(next as TS.ObjectType));
+      }
+    }
+    selfHolding.set(union, found);
+    return found;
+  }
+
+  /** The types of the properties, the type arguments and the index values of an object type. A global type gives only its arguments. */
+  function typesInside(type: TS.ObjectType): TS.Type[] {
+    const reference = (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+    const inside: TS.Type[] = reference ? [...checker.getTypeArguments(type as TS.TypeReference)] : [];
+    const symbol = type.getSymbol();
+    if (symbol !== undefined && isGlobal(symbol)) return inside;
+    for (const property of checker.getPropertiesOfType(type)) inside.push(checker.getTypeOfSymbol(property));
+    for (const index of checker.getIndexInfosOfType(type)) inside.push(index.type);
+    return inside;
+  }
+
   function unionSchema(type: TS.UnionType, output: boolean): ExportsJsonSchema {
     // A named union goes into $defs as a named object does. This also ends a cycle through it.
     const named = definitionName(type);
-    if (named === undefined) return membersSchema(type.types, output);
+    if (named === undefined) return membersSchema(unionMembers(type), output);
     // The definition serves inputs and outputs, so it has no undefined member: an output adds null
     const defined = type.types.filter((member) => !(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)));
     const reference = definition(type, named, () => membersSchema(defined, false));
@@ -1052,7 +1110,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (!type.isUnion()) return undefined;
     const kept: TS.Type[] = [];
     const dropped: string[] = [];
-    for (const member of type.types) {
+    for (const member of unionMembers(type)) {
       // `undefined` is not JSON, but membersSchema makes it an optional value
       if (member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)) {
         kept.push(member);
