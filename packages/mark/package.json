@@ -80,6 +80,7 @@
     "@procedures/mcp-dev-tools": "workspace:*",
     "@procedures/optional": "workspace:*",
     "@procedures/optional-read": "workspace:*",
+    "@procedures/optional-schema": "workspace:*",
     "@procedures/package-id": "workspace:*",
     "@procedures/peer": "workspace:*",
     "@procedures/pnpm": "workspace:*",
