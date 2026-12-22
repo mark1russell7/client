@@ -21,6 +21,8 @@ BetterAuthPrincipalOfOptions: dist/principal-of.d.ts#BetterAuthPrincipalOfOption
 BetterAuthServer: dist/auth.d.ts#BetterAuthServer
 NodeAuthHandler: dist/handler.d.ts#NodeAuthHandler
 OAuthClient: dist/config.d.ts#OAuthClient
+OIDC_PROVIDER: dist/config.d.ts#OIDC_PROVIDER
+OidcProvider: dist/config.d.ts#OidcProvider
 SessionPrincipals: dist/principals.d.ts#SessionPrincipals
 SessionPrincipalsOptions: dist/principals.d.ts#SessionPrincipalsOptions
 SessionSource: dist/principals.d.ts#SessionSource
@@ -131,6 +133,7 @@ export interface BetterAuthConfig {
     readonly trustedOrigins: readonly string[];
     readonly github?: OAuthClient | undefined;
     readonly google?: OAuthClient | undefined;
+    readonly oidc?: OidcProvider | undefined;
     readonly testAccounts: boolean;
     readonly rpID: string;
     readonly crossSiteCookies?: boolean | undefined;
@@ -148,6 +151,16 @@ export interface BetterAuthConfigOptions {
 export interface OAuthClient {
     readonly clientId: string;
     readonly clientSecret: string;
+}
+
+### dist/config.d.ts#OIDC_PROVIDER
+export declare const OIDC_PROVIDER = "oidc";
+
+### dist/config.d.ts#OidcProvider
+export interface OidcProvider extends OAuthClient {
+    readonly issuer: string;
+    readonly name: string;
+    readonly emailDomains: readonly string[];
 }
 
 ### dist/config.d.ts#betterAuthConfig

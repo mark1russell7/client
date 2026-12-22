@@ -8,7 +8,7 @@ npm install @procedures/better-auth @procedures/client mongodb
 
 The sign-in of a procedures server with [Better Auth](https://www.better-auth.com) over MongoDB, and the request hook that gives the principal of each request.
 
-- The people sign in with GitHub, Google or a passkey. The app stores no password.
+- The people sign in with GitHub, Google, a passkey or the single sign-on of an organization (OpenID Connect). The app stores no password.
 - Better Auth keeps the sessions in `httpOnly` cookies, and does the OAuth state, PKCE and the CSRF checks.
 - The organizations of Better Auth are the groups of a user.
 - An agent token lets a program act as the agent, or for one user with the rights of that user.
@@ -35,9 +35,28 @@ app.use(betterAuthHandler(auth, { allowedOrigins: origins }).middleware); // the
 | `AUTH_BASE_URL` | The public origin of the server. The default is `http://localhost:<port>`. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | The sign-in with GitHub. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The sign-in with Google. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_EMAIL_DOMAINS` | The single sign-on with one OpenID Connect provider. Refer to [The single sign-on](#the-single-sign-on). |
+| `OIDC_NAME` | The name of that provider. The default is `SSO`. |
 | `PASSKEY_RP_ID` | The domain of the passkeys. The default is the host of the first trusted origin. |
 | `AUTH_TEST_ACCOUNTS=1` | Accounts with an email and a password, for the tests. Their email counts as verified. Production refuses it. |
 | `AUTH_CROSS_SITE_COOKIES=1` | The cookies get `SameSite=None` and `Secure`, for a page on another site. Refer to [A page on another origin](#a-page-on-another-origin). |
+
+### The single sign-on
+
+One server can have one OpenID Connect provider, for example Okta, Microsoft Entra ID, Keycloak or Google Workspace.
+
+1. Register a web app at the provider, with the redirect URL `<AUTH_BASE_URL>/auth/callback/oidc`.
+2. Set `OIDC_ISSUER` to the issuer. Its discovery document is at `<issuer>/.well-known/openid-configuration`.
+3. Set `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to the values of the provider.
+4. Set `OIDC_EMAIL_DOMAINS` to the email domains of the organization, with commas between them.
+5. In the page, use `signInSocial("oidc", location.href)`.
+
+- The provider can sign in only a person with an email in one of the domains. A subdomain is another domain. The check runs on each sign-in.
+- Without the domains, a provider can claim the email of any person and take that account. So the server does not start with a part of these settings.
+- The server verifies the signature, the issuer, the audience, the time and the nonce of the ID token.
+- An email in the domains counts as verified, except when the provider states `email_verified: false`.
+- The provider can be down when the server starts. The next sign-in reads the discovery document again.
+- SAML and more than one provider need the package `@better-auth/sso`. This package does not have it.
 
 ### A page on another origin
 
