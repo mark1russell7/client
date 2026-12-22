@@ -122,6 +122,10 @@ describe("coeval.formula.check", () => {
     expect(await call("formula.check", { text: "price * rate + price" })).toMatchObject({ ok: true, problems: [], reads: ["price", "rate"] });
   });
 
+  it("gives no name for a formula that reads the names as one record", async () => {
+    expect(await call("formula.check", { doc: { type: "ref", value: ["names"] } })).toMatchObject({ ok: true, reads: [] });
+  });
+
   it("finds a name that the host does not give, and an operation that is not in the language", async () => {
     expect(await call("formula.check", { text: "price + other", names: ["price"] })).toMatchObject({ ok: false, problems: [{ code: "#NAME?", place: [1] }] });
     expect(await call("formula.check", { text: "date(3)" })).toMatchObject({ ok: false, problems: [{ code: "#NAME?" }] });

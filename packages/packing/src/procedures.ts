@@ -48,7 +48,7 @@ const strategiesProcedure: AnyProcedure = createProcedure()
   .handler(async (filter: z.infer<typeof StrategiesInputSchema>) => {
     const cell = filter.input === undefined ? {} : cellOf(filter.input as unknown as Parameters<typeof cellOf>[0]);
     const listed = allStrategies.filter((one: Listing) => (filter.kind === undefined || one.kind === filter.kind) && supportsCell(one.supports, { ...cell }));
-    return { strategies: listed.map(({ id, family, kind: own, deterministic, supports }: Listing) => ({ id, family, kind: own, deterministic, supports, defaults: strategy(id).defaults ?? {} })) };
+    return { strategies: listed.map(({ id, family, kind: own, deterministic, supports }: Listing) => ({ id, family, kind: own, deterministic, supports, defaults: strategy(id).defaults })) };
   })
   .build();
 

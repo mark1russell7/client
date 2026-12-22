@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { npxArguments, npxCli, timeStart, verdictOf, type ColdStart } from "./mcp-cold-start.ts";
+import { npxArguments, npxCli, slowSteps, timeStart, verdictOf, type ColdStart } from "./mcp-cold-start.ts";
 
 // The tests of the cold start gate of `procedures-mcp`. They time no real start: the server is a small file.
 
@@ -28,6 +28,23 @@ describe("verdictOf", () => {
     assert.match(verdictOf([...runs(1, 1, 1, 1), { error: "no answer" }]).reason, /run 5 failed: no answer/);
     assert.match(verdictOf([...runs(1, 1, 1, 1), { ms: 1, tools: 0 }]).reason, /run 5 listed no tool/);
     assert.match(verdictOf(runs(1, 1)).reason, /2 of 5 runs/);
+  });
+});
+
+describe("slowSteps", () => {
+  it("keeps a repeated request, a slow step and a warning, and drops the other lines", () => {
+    const log = [
+      "0 verbose cli node npx",
+      "12 http fetch GET 200 https://registry.npmjs.org/zod 45ms (cache miss)",
+      "13 http fetch GET 200 https://registry.npmjs.org/hono 70123ms attempt #3 (cache miss)",
+      "14 http fetch GET https://registry.npmjs.org/ajv attempt 1 failed with ECONNRESET",
+      "15 timing reify:unpack Completed in 2000ms",
+      "16 timing reify:build Completed in 1999ms",
+      "17 warn tar TAR_ENTRY_ERROR EPERM",
+    ];
+    const kept = log.slice(2, 5).concat(log[6]!).map((line) => line.replace(/^\d+ /, ""));
+    assert.deepEqual(slowSteps(log.join("\r\n")), kept);
+    assert.deepEqual(slowSteps(""), []);
   });
 });
 

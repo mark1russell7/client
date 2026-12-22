@@ -13,12 +13,16 @@
  * The value of the gate is the worst run plus the spread of the runs (the worst minus the best). It
  * must be below the limit. The default limit is half of the 30 seconds. A run with no answer fails
  * the gate. With --report-only a time over the limit is a warning of the workflow run and not a
- * failure, but a run with no answer still fails. The times are true only on an idle runner, so start this script in CI and not on a
- * shared computer.
+ * failure, but a run with no answer still fails. The times are true only on an idle runner, so start
+ * this script in CI and not on a shared computer.
+ *
+ * The record of each run has the slow steps of npm from its debug log: a request that npm sent again, a
+ * request or a phase of the install that took 2 seconds or more, and each warning. The script prints
+ * them for a run over the limit and for a run with no answer, so the job tells where the time went.
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -39,8 +43,14 @@ export const DEFAULT_RUNS = 5;
 /** The time after which a run has no answer. */
 const RUN_TIMEOUT_MS = 120_000;
 
-/** One start: its time and its count of tools, or the reason of the failure. */
-export type ColdStart = { readonly ms: number; readonly tools: number } | { readonly error: string };
+/** The least time of a step of npm that the record keeps. */
+const SLOW_STEP_MS = 2_000;
+
+/** The most steps of npm that the record of one run keeps. */
+const STEP_LIMIT = 40;
+
+/** One start: its time and its count of tools, or the reason of the failure. `npm` has the slow steps of npm. */
+export type ColdStart = ({ readonly ms: number; readonly tools: number } | { readonly error: string }) & { readonly npm?: readonly string[] };
 
 /** The verdict of the gate over the runs. */
 export interface ColdStartVerdict {
@@ -132,17 +142,35 @@ export async function timeStart({ args, cwd, env, timeoutMs = RUN_TIMEOUT_MS }: 
   return outcome;
 }
 
+/** This function gives the lines of a debug log of npm that tell where the time went: a failed or repeated request, a step of `minMs` or more, and each warning. */
+export function slowSteps(log: string, minMs: number = SLOW_STEP_MS): string[] {
+  return log
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\d+ /, ""))
+    .filter((line) => /^(warn|error) |\battempt\b/.test(line) || Number(/\b(\d+)ms\b/.exec(line)?.[1] ?? 0) >= minMs);
+}
+
+/** This function reads the slow steps from each debug log of an npm cache. npm writes the logs in `_logs`. */
+function npmStepsOf(cache: string): string[] {
+  const logs = join(cache, "_logs");
+  if (!existsSync(logs)) return [];
+  const names = readdirSync(logs).filter((name) => name.endsWith(".log")).sort();
+  return names.flatMap((name) => slowSteps(readFileSync(join(logs, name), "utf8"))).slice(0, STEP_LIMIT);
+}
+
 /** This function does one cold run: an empty npm cache and an empty folder. */
 async function coldRun(npx: string, tarballs: readonly string[]): Promise<ColdStart> {
   const folder = mkdtempSync(join(tmpdir(), "mcp-cold-start-"));
   try {
     const project = join(folder, "project");
     mkdirSync(project);
-    return await timeStart({
+    const cache = join(folder, "cache");
+    const run = await timeStart({
       args: [npx, ...npxArguments(tarballs)],
       cwd: project,
-      env: { ...process.env, npm_config_cache: join(folder, "cache"), npm_config_update_notifier: "false", MCP_BUNDLES: "@procedures/mcp-server" },
+      env: { ...process.env, npm_config_cache: cache, npm_config_update_notifier: "false", MCP_BUNDLES: "@procedures/mcp-server" },
     });
+    return { ...run, npm: npmStepsOf(cache) };
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
@@ -176,6 +204,7 @@ if (import.meta.main) {
     const run = await coldRun(npx, tarballs);
     runs.push(run);
     console.log(`run ${index + 1}: ${"error" in run ? run.error : `${Math.round(run.ms)} ms, ${run.tools} tools`}`);
+    if ("error" in run || run.ms >= limitMs) for (const step of run.npm ?? []) console.log(`  npm: ${step}`);
   }
   const verdict = verdictOf(runs, limitMs, wanted);
   writeFileSync(out, `${JSON.stringify({ format: COLD_START_FORMAT, platform: process.platform, node: process.version, tarballs: tarballs.length, runs, verdict }, null, 2)}\n`);

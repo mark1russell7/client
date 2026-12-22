@@ -104,7 +104,7 @@ const evaluateProcedure: AnyProcedure = createProcedure()
     const { result } = evaluate(MACHINE, parsed.doc, context({ names: input.names ?? {} }));
     if (result.ok) return { ...jsonOf(result.value), doc: parsed.doc };
     const { code, reason, place } = result.error;
-    return { ok: false, error: { code, reason, ...(place === undefined ? {} : { place: [...place] }) }, doc: parsed.doc };
+    return { ok: false, error: { code, reason, place: place as (string | number)[] | undefined }, doc: parsed.doc };
   })
   .build();
 
