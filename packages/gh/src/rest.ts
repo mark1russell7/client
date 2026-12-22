@@ -15,6 +15,7 @@ import type { Cancel, Clock } from "@mark1russell7/service/clock";
 import { platformClock, realClock } from "@mark1russell7/service/clock";
 import { keyedLimiter, memoryStore, retryAfterSeconds, type LocalLimiter } from "@mark1russell7/service/limiter";
 import { httpRequest } from "@procedures/http";
+import { header } from "./header.js";
 
 /** The methods of a REST request. */
 export type RestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -131,15 +132,6 @@ export const LONGEST_RATE_WAIT_MS: number = 3_660_000;
 
 const METHODS: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-
-/** This function gives one header of a reply with its name in lowercase, or `undefined`. */
-function header(reply: RestReply, name: string): string | undefined {
-  for (const [key, value] of Object.entries(reply.headers)) {
-    if (key.toLowerCase() !== name) continue;
-    return typeof value === "string" ? value : value.join(", ");
-  }
-  return undefined;
-}
 
 /** This function reads a whole number of 0 or more from a header, or gives `null`. */
 function wholeNumber(text: string | undefined): number | null {

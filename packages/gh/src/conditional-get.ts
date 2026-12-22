@@ -10,6 +10,8 @@
  * No error text of this module has the token or the body of an answer.
  */
 
+import { iso } from "./iso.js";
+
 /** The headers of a response: the part of the `Headers` class that this module reads. */
 export interface HeaderReader {
   get(name: string): string | null;
@@ -108,11 +110,6 @@ export const TEXT_MAX: number = 512 * 1024;
 const DEFAULT_BASE_URL = "https://api.github.com";
 const DEFAULT_API_VERSION = "2022-11-28";
 const DEFAULT_USER_AGENT = "procedures-gh";
-
-/** This function gives an ISO text of a time in milliseconds, with no fraction of a second. */
-function iso(ms: number): string {
-  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
-}
 
 /** This function reads a whole number of 0 or more from a header, or gives `null`. */
 function count(text: string | null | undefined): number | null {
