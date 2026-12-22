@@ -82,7 +82,7 @@
     "vitest": "^5.0.3"
   },
   "dependencies": {
-    "@mark1russell7/collections": "^0.11.3",
+    "@mark1russell7/collections": "^0.12.6",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*",
     "zod": "^4.6.5"
