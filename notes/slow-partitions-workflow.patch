@@ -1,0 +1,20 @@
+diff --git a/.github/workflows/stream-cost.yml b/.github/workflows/stream-cost.yml
+index 6bbb9d629..2a8420dce 100644
+--- a/.github/workflows/stream-cost.yml
++++ b/.github/workflows/stream-cost.yml
+@@ -18,6 +18,7 @@ name: Stream cost
+ # The suite `tenant-partition` is the gate of a counter and a write queue for each partition (roadmap CLI-96).
+ # The suite `live-stall` gives the replies of the store with a subscriber, under and over the service rate (roadmap
+ # CLI-102). The suite `live-bound` gives the same store with an in-flight bound on the writes of the host (roadmap CLI-132).
++# The suite `slow` gives the time of a change in a normal partition beside 0, 1, 32 and 100 slow partitions.
+ #
+ # Only a dispatch starts the workflow, and no ruleset needs its checks. It only reports, except for the
+ # objective of the suite `read-bound` and the suite `gate` with `enforce`.
+@@ -40,6 +41,7 @@ on:
+           - tenant-separate
+           - tenant-first
+           - tenant-partition
++          - slow
+           - live-stall
+           - live-bound
+         default: stream

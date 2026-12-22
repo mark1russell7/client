@@ -1,0 +1,38 @@
+/** The tests of the cases and the ratios of the slow partition bench. The times are data, so the tests do not depend on the computer. */
+
+import { describe, expect, it } from "vitest";
+import { parseSlowCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages } from "./slow-cases.js";
+
+describe("the cases of the slow partition bench", () => {
+  it("reads the slow partitions of each case, and leaves a normal partition for each change", () => {
+    expect(SLOW_CASES.map(parseSlowCase)).toEqual([0, 1, 32, 100]);
+    for (const id of SLOW_CASES) expect(parseSlowCase(id) + PROBES).toBeLessThanOrEqual(PARTITIONS);
+  });
+
+  it("refuses a case that the bench does not have", () => {
+    for (const id of ["slow-", "slow-2", "slow-1.5", "fast-1", ""]) expect(() => parseSlowCase(id)).toThrow(RangeError);
+  });
+
+  it("holds a pass on the server, for one document", () => {
+    expect(slowStages()[0]).toEqual({ $limit: 1 });
+    expect(JSON.stringify(slowStages())).toContain(`sleep(${SLOW_MS})`);
+  });
+});
+
+describe("slowRatios", () => {
+  const row = (id: string, probeMs: number[], probesLost = 0) => ({ case: id, probeMs, probesLost, capMs: 10_000 });
+
+  it("gives the 95th percentile of each case over the case with no slow partition", () => {
+    const ratios = slowRatios([row("slow-0", [100, 100]), row("slow-1", [100, 100]), row("slow-32", [300]), row("slow-32", [300]), row("slow-100", [500, 500])]);
+    expect(ratios).toEqual([{ case: "slow-1", ratio: 1 }, { case: "slow-32", ratio: 3 }, { case: "slow-100", ratio: 5 }]);
+  });
+
+  it("counts a lost change with the cap, so it does not leave the figures", () => {
+    expect(slowRatios([row("slow-0", [100]), row("slow-1", [100], 1)])[0]?.ratio).toBeGreaterThan(90);
+  });
+
+  it("gives no ratio for a case with no changes", () => {
+    expect(slowRatios([row("slow-0", [100])]).map(({ ratio }) => ratio)).toEqual([null, null, null]);
+    expect(slowRatios([row("slow-1", [100])])[0]).toEqual({ case: "slow-1", ratio: null });
+  });
+});
