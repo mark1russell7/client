@@ -46,18 +46,6 @@ export const FIRST_LOAD_CASES = ["20-p2-first1", "20-p2-first10", "200-p2-first1
  */
 export const PARTITION_CASES = ["200-p2", "200-p4", "400-p2", "800-p1", "800-p2", "2000-p2", "4000-p2", "8000-p2", "8000-p4"] as const;
 
-/**
- * The cases of each tenant suite. The plan of `stream-cost.yml` reads this map, so each CI job holds one case.
- * This file has no imports, so Node loads it in the plan without an install.
- */
-export const SUITE_CASES: Readonly<Record<string, readonly string[]>> = {
-  tenant: TENANT_CASES,
-  "tenant-ceiling": CEILING_CASES,
-  "tenant-separate": SEPARATE_CASES,
-  "tenant-first": FIRST_LOAD_CASES,
-  "tenant-partition": PARTITION_CASES,
-};
-
 /** The processors of MongoDB in a case with `-apart`. */
 export const MONGO_CORES = "0,1";
 
@@ -132,6 +120,30 @@ export const BOUND_SIZE_CASES = ["800-p2", "1200-p4", "400-p2-hot"] as const;
 
 /** The cases of the suite `tenant-bound-id`. They read the cost of a rule of each id on different ids. They also read its effect on a burst on one id. */
 export const BOUND_ID_CASES = ["800-p2", "400-p2-hot", "200-p2-oneid", "400-p2-oneid", "800-p2-oneid"] as const;
+
+/**
+ * The cases of each tenant suite. The plan of `stream-cost.yml` reads this map, so each CI job holds one case.
+ * This file has no imports, so Node loads it in the plan without an install.
+ */
+export const SUITE_CASES: Readonly<Record<string, readonly string[]>> = {
+  tenant: TENANT_CASES,
+  "tenant-ceiling": CEILING_CASES,
+  "tenant-separate": SEPARATE_CASES,
+  "tenant-first": FIRST_LOAD_CASES,
+  "tenant-partition": PARTITION_CASES,
+  "tenant-forms": FORM_CASES,
+  "tenant-forms-first": FIRST_LOAD_CASES,
+  "tenant-bound": BOUND_CASES,
+  "tenant-bound-size": BOUND_SIZE_CASES,
+  "tenant-bound-id": BOUND_ID_CASES,
+  "tenant-burst": BURST_PROBE_CASES,
+  "tenant-burst-warm": BURST_WARM_CASES,
+  "tenant-burst-pool": BURST_POOL_CASES,
+  // These suites have their own list of steps, so one CI job starts the whole suite
+  "tenant-pool-cost": ["all"],
+  "tenant-order": ["all"],
+  "tenant-rule": ["all"],
+};
 
 /** The arms that use a copy of the store. */
 export const COPY_ARMS: readonly string[] = [...SEPARATE_ARMS, ...FORM_ARMS, ...BOUND_ARMS];
