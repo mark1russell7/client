@@ -28,7 +28,8 @@ import {
   type HomeExempt,
   type UnwrappedList,
 } from "./wraps.js";
-import { NO_TYPESCRIPT, WRAPS_USAGE, isMissingTypeScript, runWrapsCli, type WrapsCliIo } from "./wraps-cli.js";
+import { WRAPS_USAGE, runWrapsCli, type WrapsCliIo } from "./wraps-cli.js";
+import { NO_TYPESCRIPT, isMissingTypeScript } from "./wraps-module.js";
 
 /** The inputs of a run of the command line, and the lines that it writes, each with its stream. */
 function cliIo(cwd: string, load?: WrapsCliIo["load"]): { io: WrapsCliIo; lines: string[] } {

@@ -279,6 +279,27 @@ wrapManifest: dist/exports/wrap-files.d.ts#wrapManifest
 wrapsItself: dist/exports/wrap-files.d.ts#wrapsItself
 writeWrap: dist/exports/wrap-files.d.ts#writeWrap
 
+## ./wraps/module (dist/wraps-module.d.ts): names
+
+NO_TYPESCRIPT: dist/wraps-module.d.ts#NO_TYPESCRIPT
+NO_TYPESCRIPT_CODE: dist/wraps-module.d.ts#NO_TYPESCRIPT_CODE
+WRAPS_ATTRIBUTES: dist/wraps-module.d.ts#WRAPS_ATTRIBUTES
+WRAPS_RUN_EVENT: dist/wraps-module.d.ts#WRAPS_RUN_EVENT
+WRAPS_SCOPE: dist/wraps-module.d.ts#WRAPS_SCOPE
+WrapsCheckOutput: dist/wraps-module.d.ts#WrapsCheckOutput
+WrapsCheckOutputSchema: dist/wraps-module.d.ts#WrapsCheckOutputSchema
+WrapsGateLoad: dist/wraps-module.d.ts#WrapsGateLoad
+WrapsGenerateOutput: dist/wraps-module.d.ts#WrapsGenerateOutput
+WrapsGenerateOutputSchema: dist/wraps-module.d.ts#WrapsGenerateOutputSchema
+WrapsInput: dist/wraps-module.d.ts#WrapsInput
+WrapsInputSchema: dist/wraps-module.d.ts#WrapsInputSchema
+WrapsModuleOptions: dist/wraps-module.d.ts#WrapsModuleOptions
+createWrapsModule: dist/wraps-module.d.ts#createWrapsModule
+default: dist/wraps-module.d.ts#wrapsModule
+isMissingTypeScript: dist/wraps-module.d.ts#isMissingTypeScript
+registerWrapsProcedures: dist/wraps-module.d.ts#registerWrapsProcedures
+wrapsModule: dist/wraps-module.d.ts#wrapsModule
+
 ## bin: 1 commands
 
 procedures-wraps: ./dist/bin/wraps.js
@@ -1631,3 +1652,73 @@ export declare function schemaToType(schema: unknown, indent?: string): string;
 
 ### dist/typescript-sdk.d.ts#toTypeScriptSdk
 export declare function toTypeScriptSdk(manifest: ProcedureManifest, options?: TypeScriptSdkOptions): string;
+
+### dist/wraps-module.d.ts#NO_TYPESCRIPT
+export declare const NO_TYPESCRIPT = "The wraps gate reads the types with the package typescript-api, and it is not installed. Install it with: pnpm add -D typescript-api@npm:typescript@5";
+
+### dist/wraps-module.d.ts#NO_TYPESCRIPT_CODE
+export declare const NO_TYPESCRIPT_CODE = "TYPESCRIPT_NOT_INSTALLED";
+
+### dist/wraps-module.d.ts#WRAPS_ATTRIBUTES
+export declare const WRAPS_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly problems: "compiler.wraps.problems";
+    readonly removed: "compiler.wraps.removed";
+    readonly errorType: "error.type";
+};
+
+### dist/wraps-module.d.ts#WRAPS_RUN_EVENT
+export declare const WRAPS_RUN_EVENT = "compiler.wraps.run";
+
+### dist/wraps-module.d.ts#WRAPS_SCOPE
+export declare const WRAPS_SCOPE = "@procedures/compiler/wraps";
+
+### dist/wraps-module.d.ts#WrapsCheckOutput
+export interface WrapsCheckOutput {
+    ok: boolean;
+    problems: string[];
+}
+
+### dist/wraps-module.d.ts#WrapsCheckOutputSchema
+export declare const WrapsCheckOutputSchema: z.ZodType<WrapsCheckOutput>;
+
+### dist/wraps-module.d.ts#WrapsGateLoad
+export type WrapsGateLoad = () => Promise<typeof WrapFiles>;
+
+### dist/wraps-module.d.ts#WrapsGenerateOutput
+export interface WrapsGenerateOutput extends WrapsCheckOutput {
+    removed: string[];
+    coverage: {
+        procedures: number;
+        functions: number;
+    };
+}
+
+### dist/wraps-module.d.ts#WrapsGenerateOutputSchema
+export declare const WrapsGenerateOutputSchema: z.ZodType<WrapsGenerateOutput>;
+
+### dist/wraps-module.d.ts#WrapsInput
+export interface WrapsInput {
+    package: string;
+    label?: string | undefined;
+}
+
+### dist/wraps-module.d.ts#WrapsInputSchema
+export declare const WrapsInputSchema: z.ZodType<WrapsInput>;
+
+### dist/wraps-module.d.ts#WrapsModuleOptions
+export interface WrapsModuleOptions {
+    readonly load?: WrapsGateLoad | undefined;
+}
+
+### dist/wraps-module.d.ts#createWrapsModule
+export declare function createWrapsModule(options?: WrapsModuleOptions): ProcedureModule;
+
+### dist/wraps-module.d.ts#isMissingTypeScript
+export declare function isMissingTypeScript(error: unknown): boolean;
+
+### dist/wraps-module.d.ts#registerWrapsProcedures
+export declare function registerWrapsProcedures(registry?: ProcedureRegistry): void;
+
+### dist/wraps-module.d.ts#wrapsModule
+export declare const wrapsModule: ProcedureModule;

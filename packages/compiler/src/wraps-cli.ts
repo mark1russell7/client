@@ -7,6 +7,11 @@
  * - `generate` writes the manifest again and removes the stale list entries.
  * - `--help` gives the usage. It loads no TypeScript.
  *
+ * The two commands are the procedures `compiler.wraps.check` and `compiler.wraps.generate` of the entry `./wraps/module`.
+ * This file has only their command line: it reads the argv, calls the procedure through a client in the process, and
+ * prints the result. Thus each run has the span and the duration metric of a call, and the log record of the gate. The
+ * bin uses the API of OpenTelemetry only: a program that registers an SDK before the bin gets them.
+ *
  * The parse of the arguments is `parseCommandLine` of `@procedures/cli-kit`, the home of command-line arguments.
  * Thus `--package <folder>` and `--package=<folder>` give the same folder. An unknown flag or an extra argument is
  * an error, and the gate does not start.
@@ -15,18 +20,15 @@
  * `check` and `generate`.
  */
 
-import { parseCommandLine, type CommandLike, type GlobalFlag, type SchemaFieldInfo } from "@procedures/cli-kit";
-import type * as WrapFiles from "./exports/wrap-files.js";
+import { extractSchemaFields, parseCommandLine, type CommandLike, type GlobalFlag, type SchemaFieldInfo } from "@procedures/cli-kit";
+import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client/browser";
+import { createWrapsModule, WrapsInputSchema, type WrapsCheckOutput, type WrapsGateLoad, type WrapsGenerateOutput, type WrapsInput } from "./wraps-module.js";
 
 /** The name of the bin, for the messages. */
 const BIN = "procedures-wraps";
 
 /** The usage of the bin. */
 export const WRAPS_USAGE = "Usage: procedures-wraps check|generate [--package <folder> | --package=<folder>]";
-
-/** The text of a failed load of the peer `typescript-api`, with the command that installs it. */
-export const NO_TYPESCRIPT =
-  "The wraps gate reads the types with the package typescript-api, and it is not installed. Install it with: pnpm add -D typescript-api@npm:typescript@5";
 
 /** The inputs of one run of the command line. */
 export interface WrapsCliIo {
@@ -37,32 +39,18 @@ export interface WrapsCliIo {
   /** The output of the problems and the errors. */
   readonly err: (text: string) => void;
   /** The load of the gate. The default imports it at the first `check` or `generate`. */
-  readonly load?: (() => Promise<typeof WrapFiles>) | undefined;
+  readonly load?: WrapsGateLoad | undefined;
 }
 
-/** True when the error is a failed import of the optional peer `typescript-api`. */
-export function isMissingTypeScript(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-  return code === "ERR_MODULE_NOT_FOUND" && error instanceof Error && error.message.includes("typescript-api");
-}
-
-const loadGate = (): Promise<typeof WrapFiles> => import("./exports/wrap-files.js");
-
-/** The one flag of the two commands: the package folder. */
-const PACKAGE_FIELD: SchemaFieldInfo = {
-  name: "package",
-  type: "string",
-  fieldType: { kind: "string" },
-  required: false,
-  description: "The package folder. The default is the working folder.",
-  defaultValue: undefined,
-  enumValues: undefined,
-};
+/** The one flag of the two commands: the field `package` of their input. With no flag, the folder is the working folder. */
+const PACKAGE_FIELDS: readonly SchemaFieldInfo[] = extractSchemaFields(WrapsInputSchema)
+  .filter((field) => field.name === "package")
+  .map((field) => ({ ...field, required: false }));
 
 /** The two commands of the bin, as the parse of `@procedures/cli-kit` reads them. */
 const COMMANDS: readonly CommandLike[] = [
-  { path: ["check"], fields: [PACKAGE_FIELD] },
-  { path: ["generate"], fields: [PACKAGE_FIELD] },
+  { path: ["check"], fields: PACKAGE_FIELDS },
+  { path: ["generate"], fields: PACKAGE_FIELDS },
 ];
 
 /** The flags of each command: only the help. */
@@ -119,20 +107,22 @@ export async function runWrapsCli(args: readonly string[], io: WrapsCliIo): Prom
   const { command, dir } = read;
   if (read.fromCwd) io.out(`The package is the working folder ${dir}, because the command has no --package.\n`);
   try {
-    const files = await (io.load ?? loadGate)();
+    const registry = createRegistry(createWrapsModule({ load: io.load }));
+    const client = new Client({ transport: new LocalTransport({ registry }) });
+    const method = pathToMethod(["compiler", "wraps", command]);
     if (command === "generate") {
-      const result = files.writeWrap(dir);
+      const result = await client.call<WrapsInput, WrapsGenerateOutput>(method, { package: dir });
       for (const entry of result.removed) io.out(`wraps.unwrapped.json: removed the stale entry ${entry}\n`);
       for (const problem of result.problems) io.err(`${problem}\n`);
       io.out(`${result.coverage.procedures} of ${result.coverage.functions} functions have a procedure\n`);
-      return result.problems.length === 0 ? 0 : 1;
+      return result.ok ? 0 : 1;
     }
-    const problems = files.checkWrap(dir);
-    for (const problem of problems) io.err(`${problem}\n`);
-    if (problems.length === 0) io.out("The manifest is current, and each function with no procedure names an item.\n");
-    return problems.length === 0 ? 0 : 1;
+    const result = await client.call<WrapsInput, WrapsCheckOutput>(method, { package: dir });
+    for (const problem of result.problems) io.err(`${problem}\n`);
+    if (result.ok) io.out("The manifest is current, and each function with no procedure names an item.\n");
+    return result.ok ? 0 : 1;
   } catch (error) {
-    io.err(`${isMissingTypeScript(error) ? NO_TYPESCRIPT : error instanceof Error ? error.message : String(error)}\n`);
+    io.err(`${error instanceof Error ? error.message : String(error)}\n`);
     return 2;
   }
 }

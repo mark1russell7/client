@@ -428,6 +428,23 @@ The gate has three rules:
 
 For a home in `node_modules`, the header of the manifest names the version of the home. For a package that wraps itself, the header names no version, so a release does not change the manifest. The generator reads a declaration file, or a TypeScript source file of the entry.
 
+The entry `./wraps/module` gives the same gate as procedures, for a program, HTTP, MCP and the `mark` CLI. The bin is their command line.
+
+| Procedure | Result |
+|---|---|
+| `compiler.wraps.check` | `ok` and the list `problems` |
+| `compiler.wraps.generate` | `ok`, `problems`, the stale entries that the run removed (`removed`) and the `coverage` |
+
+```typescript
+import { Client, createRegistry, LocalTransport } from "@procedures/client";
+import { wrapsModule } from "@procedures/compiler/wraps/module";
+
+const client = new Client({ transport: new LocalTransport({ registry: createRegistry(wrapsModule) }) });
+const { ok, problems } = await client.exec(["compiler", "wraps", "check"], { package: "packages/stats" });
+```
+
+Each run is one span and one point of the metric `rpc.client.call.duration`. It is also one log record, with the event name `compiler.wraps.run` and the number of problems. No signal has the folder or the text of a problem. The bin uses the API of OpenTelemetry only, so it exports nothing alone. To get the signals of a CI run, register an SDK before the bin with `node --import`. A host with a root of the files refuses the two procedures, because `wrap.json` names the file that the gate writes.
+
 The entry `./wraps` gives the same gate as functions: `checkWrap(dir)` gives the problems and `writeWrap(dir)` writes the files. The two read the files through the API of TypeScript 5, so the package needs `typescript-api` as for the generator.
 
 ## An HTTP API operation as data

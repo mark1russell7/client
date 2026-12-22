@@ -30,6 +30,7 @@ const packages = await client.exec(["lib", "scan"], {});
 | `client-git` | 26 `git.*` procedures |
 | `client-dag` | `dag.traverse`. It uses `lib.scan` of `client-lib`. |
 | `client-procedure` | `procedure.new`, `procedure.export` |
+| `compiler` | `program.check`, `program.compile`, `program.diagram`, `program.explain`, `sdk.openrpc`, `sdk.typescript`, `compiler.wraps.check`, `compiler.wraps.generate` |
 
 The bundle registers 93 procedures (2026-10-17), and the core adds its own 20. [The procedure catalog](https://mark1russell7.github.io/client/catalog/) describes each procedure.
 

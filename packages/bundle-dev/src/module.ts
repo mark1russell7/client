@@ -14,6 +14,7 @@ import libModule from "@procedures/lib/module";
 import dagModule from "@procedures/dag/module";
 import procedureModule from "@procedures/procedure/module";
 import compilerModule from "@procedures/compiler/module";
+import wrapsModule from "@procedures/compiler/wraps/module";
 
 /** The modules of the bundle. `libModule` brings the file and repository procedures with it. */
 export const bundleDevModules: readonly ProcedureModule[] = [
@@ -32,6 +33,8 @@ export const bundleDevModules: readonly ProcedureModule[] = [
   procedureModule,
   // The check and the compiler of programs (roadmap R22)
   compilerModule,
+  // compiler.wraps.check and generate: the gate of a wrap package. The first call loads typescript-api.
+  wrapsModule,
 ];
 
 const bundleDevPackage: PackageDefinition = definePackage("@procedures/bundle-dev", [], bundleDevModules);
