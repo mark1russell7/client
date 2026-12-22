@@ -1,0 +1,22 @@
+{
+  "homes": {
+    "@mark1russell7/geo": {
+      "./admin1": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./fips": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./projection": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./shapefile": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      }
+    }
+  }
+}

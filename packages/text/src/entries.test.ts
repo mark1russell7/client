@@ -17,7 +17,7 @@ import { compareCodePoints, compareCodeUnits } from "@mark1russell7/text/order";
 import { partsAt, partsOf } from "@mark1russell7/text/parts";
 import { findPassage, passageKey, splitPassages } from "@mark1russell7/text/passage";
 import { plainText } from "@mark1russell7/text/plain-text";
-import { isSecretName, redactSecrets } from "@mark1russell7/text/redact";
+import { findSecretShapes, findSecretShapesInValue, isSecretName, redactSecrets, redactSecretShapes } from "@mark1russell7/text/redact";
 import { decodeReferences } from "@mark1russell7/text/references";
 import { cosineSimilarity, inverseDocumentFrequency, matchKey, rankDocuments, rankerOf, searchWords, termVector } from "@mark1russell7/text/search";
 import { escapeShell } from "@mark1russell7/text/shell";
@@ -44,6 +44,8 @@ const RUNS = 100;
 const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`text entries: ${name}`), numRuns: RUNS });
 
 const HTML = `<p>Fish &amp; <a href="/x">chips</a></p>`;
+/** A text with the shape of a token of a known service. It is no token, and the file does not hold it in one piece. */
+const TOKEN = `${"ghp"}_${"aB3".repeat(12)}`;
 const CORPUS = [["boil", "water", "boil"], ["cook", "rice"], ["water", "filter"]];
 const IDF = inverseDocumentFrequency(CORPUS);
 
@@ -61,6 +63,8 @@ const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>>
   "length.pad": [{ text: "ab", width: 5, options: { side: "start", fill: "." } }, pad("ab", 5, { side: "start", fill: "." })],
   "length.textLength": [{ text: "a👍🏽", unit: "grapheme" }, textLength("a👍🏽", "grapheme")],
   "length.truncate": [{ text: "one two three", max: 8, options: { boundary: "word" } }, truncate("one two three", 8, { boundary: "word" })],
+  // The bytes of two chunks: a line can go over the end of a chunk
+  "lines.textLines": [{ chunks: [[...Buffer.from("one\ntw")], [...Buffer.from("o\r\n")]] }, ["one", "two"]],
   "links.textLinks": [{ text: "See https://example.com/a." }, textLinks("See https://example.com/a.")],
   "order.compareCodePoints": [{ a: "\u{ff5e}", b: "\u{1f600}" }, compareCodePoints("\u{ff5e}", "\u{1f600}")],
   "order.compareCodeUnits": [{ a: "\u{ff5e}", b: "\u{1f600}" }, compareCodeUnits("\u{ff5e}", "\u{1f600}")],
@@ -70,11 +74,14 @@ const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>>
   "passage.passageKey": [{ text: "The  “Water”" }, passageKey("The  “Water”")],
   "passage.splitPassages": [{ text: "One two.\n\nThree four five.", options: { maxWords: 2 } }, splitPassages("One two.\n\nThree four five.", { maxWords: 2 })],
   "plainText.plainText": [{ html: HTML }, plainText(HTML)],
+  "redact.findSecretShapes": [{ text: `a ${TOKEN} b` }, findSecretShapes(`a ${TOKEN} b`)],
+  "redact.findSecretShapesInValue": [{ value: { list: [TOKEN] } }, findSecretShapesInValue({ list: [TOKEN] })],
   "redact.isSecretName": [{ name: "client_secret" }, isSecretName("client_secret")],
   "redact.redactSecrets": [
     { text: "GET /?k=a%20b as u:pw", secrets: ["a b", { user: "u", password: "pw" }], options: { mark: "***" } },
     redactSecrets("GET /?k=a%20b as u:pw", ["a b", { user: "u", password: "pw" }], { mark: "***" }),
   ],
+  "redact.redactSecretShapes": [{ text: `a ${TOKEN} b`, options: { mark: "***" } }, redactSecretShapes(`a ${TOKEN} b`, { mark: "***" })],
   "references.decodeReferences": [{ text: "&lt;b&gt; &#65;" }, decodeReferences("&lt;b&gt; &#65;")],
   // A Map has the JSON form of a list of its entries
   "search.cosineSimilarity": [{ a: [["x", 1]], b: [["x", 1], ["y", 1]] }, cosineSimilarity(new Map([["x", 1]]), new Map([["x", 1], ["y", 1]]))],
@@ -113,11 +120,7 @@ describe("the generated procedures of the entries of @mark1russell7/text", () =>
     const exempt = textEntryManifests.flatMap((manifest) => manifest.exempt.map(({ name }) => `${manifest.entry} ${name}`));
     expect(exempt.sort()).toEqual([
       "./english countOf",
-      "./lines textLines",
       "./print createPrinter",
-      "./redact findSecretShapes",
-      "./redact findSecretShapesInValue",
-      "./redact redactSecretShapes",
       "./search searchKey",
       "./search wordSearch",
       "./vector fuseRanks",
@@ -165,6 +168,13 @@ describe("the generated procedures of the entries of @mark1russell7/text", () =>
       }),
       params("redact"),
     );
+  });
+
+  it("finds the shape of a token, and refuses the shapes of a caller: a pattern of a caller can block the host", async () => {
+    expect(await call("redact.findSecretShapes", { text: TOKEN })).toHaveLength(1);
+    expect(await call("redact.redactSecretShapes", { text: TOKEN })).not.toContain(TOKEN);
+    await expect(call("redact.findSecretShapes", { text: "a", shapes: [] })).rejects.toThrow(/shapes/);
+    await expect(call("redact.redactSecretShapes", { text: "a", options: { shapes: [] } })).rejects.toThrow(/shapes/);
   });
 
   it("refuses an input that is not in the schema", async () => {

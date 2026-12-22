@@ -1,0 +1,26 @@
+{
+  "homes": {
+    "@mark1russell7/files": {
+      "compileIgnore": {
+        "kind": "object-output",
+        "reason": "The result is a list of rules, and each rule holds a RegExp."
+      },
+      "globToRegExp": {
+        "kind": "object-output",
+        "reason": "The result is a RegExp."
+      },
+      "isIgnored": {
+        "kind": "object-input",
+        "reason": "It needs the rules of compileIgnore, and each rule holds a RegExp."
+      },
+      "isIgnoredPath": {
+        "kind": "object-input",
+        "reason": "It needs the rules of compileIgnore, and each rule holds a RegExp."
+      },
+      "walk": {
+        "kind": "object-output",
+        "reason": "Each entry of the walk holds a Stats object with methods. The procedure files.findEntries gives the entries as data."
+      }
+    }
+  }
+}

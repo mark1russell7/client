@@ -126,6 +126,7 @@
     "@procedures/market": "workspace:*",
     "@procedures/optional": "workspace:*",
     "@procedures/optional-read": "workspace:*",
+    "@procedures/optional-schema": "workspace:*",
     "@procedures/package-id": "workspace:*",
     "@procedures/predicates": "workspace:*",
     "@procedures/proxy": "workspace:*",

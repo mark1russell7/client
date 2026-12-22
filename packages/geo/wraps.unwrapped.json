@@ -1,0 +1,35 @@
+{
+  "homes": {
+    "@mark1russell7/geo": {
+      "geohash": {
+        "kind": "hand-written",
+        "procedure": "geo.geohash",
+        "reason": "It also gives the cell of the hash."
+      },
+      "lineReference": {
+        "kind": "hand-written",
+        "procedure": "geo.lineReference",
+        "reason": "It takes the queries of one line."
+      },
+      "parseGeoJson": {
+        "kind": "hand-written",
+        "procedure": "geo.parseGeoJson",
+        "reason": "It gives a GeoError as a record."
+      },
+      "parseGeometry": {
+        "kind": "hand-written",
+        "procedure": "geo.parseGeometry",
+        "reason": "It gives a GeoError as a record."
+      },
+      "parseLatLon": {
+        "kind": "hand-written",
+        "procedure": "geo.parseLatLon",
+        "reason": "It gives a GeoError as a record."
+      },
+      "simplifyRegionsSteps": {
+        "kind": "iterator-output",
+        "reason": "It gives a generator of the steps, and the regions are the value at its end. The procedure geo.simplifyRegions gives the regions."
+      }
+    }
+  }
+}

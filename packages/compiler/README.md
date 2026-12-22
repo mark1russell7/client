@@ -243,23 +243,27 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - A call in process gives the output that a call over HTTP gives. An `undefined` item of an array becomes `null`, and a property with an `undefined` value is absent.
 - A property can be absent when its value can be `undefined`. Examples are an optional property, a union with `undefined`, `unknown`, and a type parameter with no constraint.
 - A type parameter is any JSON value, or the schema of its constraint. A type that a type parameter decides, for example `D[K][number]` or a conditional type, has the schema of its constraint. With no constraint, it fails closed.
+- A generator or an `Iterable` at the top of an output is the list of its items, with the codec `iterated`. The list has at most 100,000 items, and a longer sequence is an error. A generator with a result at its end stays exempt.
 - An `ArrayLike` is a list. A list of an input is an `ArrayLike`, and the JSON form of an array or a typed array in an output is a list.
 - JSON has no `Infinity` and no `NaN`. An output that holds one fails the check of the output, so the overlay of a package can exempt such a function.
 - A function that gives a function has one procedure for the two calls. The input has the parameters of the two functions, and the output is the result of the second call. The field `secondCall` of the procedure names the parameters of the second function. The second function must have no rest parameter and no parameter with the name of a parameter of the first function. Its result must not be a function. Else the function gets the reason `output-not-json`.
+- An optional option whose type is not JSON does not stop the procedure. The input leaves the option out, and a call does not give it. An example is an optional callback with no result. The field `omitted` of the procedure names each such option, for example `options.onExpire`. An option that is necessary still stops it.
 - The type `{}` is each JSON value but `null`, as in TypeScript. So `NonNullable<T>`, which is `T & {}`, is the schema of `T` without `null`.
 - The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
 - The overlay is the data that the types cannot tell. It has the effects of the package and of single functions. It also names the functions with no procedure, each with its reason.
 - The field `constructors` of the overlay names the factory of a type, when more than one function gives the type.
+- The field `signature` of the overlay names one signature of a function with more than one, by its index from 0. The procedure takes the inputs of that signature. An index that the function does not have is an error of the generator.
+- The field `errors` of the overlay names the parameters of the type `unknown` that take an error. The procedure then takes the error as data, with the codec `error`.
 - The field `nonFinite` of the overlay gives each number of the manifest the codec `non-finite`.
 
 Each other function gets an exemption with its reason and the part of the signature that decided:
 
 | Reason | The cause | The plan |
 |---|---|---|
-| `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, only a promise, no value or a type that is not JSON. | No change. |
+| `function-parameter` | A sub-program cannot give the function: it has more than one signature, a type parameter, a rest parameter, only a promise, no value or a type that is not JSON. An optional function does not count. | No change. |
 | `input-not-json` | An input is not JSON and has no codec: a `RegExp`, a `WeakMap`, an object with methods that no pure factory makes and no class of the package satisfies, a union with no JSON member, or a type that does not resolve. | A form for bytes. |
-| `output-not-json` | The output is not JSON, for example an `Iterable`, an object with methods or a class instance inside an object. A function that gives a function that the procedure cannot call also gets this reason. | The handle of an instance inside an object. |
-| `overload` | The function has more than one signature. | One procedure for each signature. |
+| `output-not-json` | The output is not JSON, for example an object with methods, a generator with a result at its end or a class instance inside an object. A function that gives a function that the procedure cannot call also gets this reason. | The handle of an instance inside an object. |
+| `overload` | The function has more than one signature, and the overlay names none. | The field `signature` of the overlay, when one signature covers the other. |
 | `overlay` | The overlay exempts the function. | No change. |
 | `unresolved` | A re-export does not resolve, for example because its module is not installed. | Install the module. |
 
@@ -304,6 +308,8 @@ Some values have no JSON type, but they have a JSON form. Their schema has the k
 | `map` | `Map` or `ReadonlyMap` | A list of entries. Each entry is a list of a key and a value. |
 | `set` | `Set` or `ReadonlySet` | A list of the values. |
 | `iterable` | `Iterable`, only in an input | A list of the values, or a handle of an iterable class of the package. |
+| `iterated` | A generator, an `Iterable` or an `Iterator`, only at the top of an output | A list of the items. The loader stops at `maxItems` of the schema with an error. |
+| `error` | `Error` | A record of `name`, `message`, `code`, `errno`, `errcode` and `cause`. It has no stack and no other property of the error. A chain of causes has at most 16 errors. |
 | `typed-array` | A typed array of numbers: `Int32Array`, `Float64Array` and the others, also bytes (`Uint8Array`) | A list of the numbers. The items of an integer type have the range of the type, so bytes are integers from 0 to 255. The keyword `x-procedures-typed-array` names the type, so the loader makes the same type from an input. |
 | `non-finite` | `number`, only when the overlay sets `"nonFinite": true` | A finite number stays a number. `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"`, as in the JSON mapping of protobuf. |
 | `date` | `Date` | A text in the format `date-time` (ISO 8601 and RFC 3339), for example `"2026-12-21T10:00:00.000Z"`. An input has the offset `Z` or a numeric offset, and the loader makes a `Date` of the instant. An output is in UTC with milliseconds. A `Date` that is not valid or past the year 9999 has no text, so the check of the output fails. |
@@ -423,7 +429,7 @@ The package is the working folder, or the folder of `--package <folder>` or `--p
 The gate has three rules:
 
 1. The manifest is the manifest that the generator gives from the current types. A new export changes the manifest, so the check fails until `generate` writes it again.
-2. Each function with no procedure has an entry in `wraps.unwrapped.json`. The entry names the item that wraps the function or keeps it unwrapped, with a reason.
+2. Each function with no procedure has an entry in `wraps.unwrapped.json`. The entry names the item that wraps the function or keeps it unwrapped, with a reason. The field `procedure` names the procedure that covers the function, when a hand-written one or one of another entry does.
 3. An entry is not stale. When the function gets a procedure, or the home does not export it, the check fails until the entry goes.
 
 For a home in `node_modules`, the header of the manifest names the version of the home. For a package that wraps itself, the header names no version, so a release does not change the manifest. The generator reads a declaration file, or a TypeScript source file of the entry.

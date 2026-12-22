@@ -60,6 +60,8 @@ GhLateReadInput: dist/types.d.ts#GhLateReadInput
 GhListOutput: dist/types.d.ts#GhListOutput
 GhPrChecksInput: dist/types.d.ts#GhPrChecksInput
 GhPrChecksOutput: dist/types.d.ts#GhPrChecksOutput
+GhPrCommitsInput: dist/types.d.ts#GhPrCommitsInput
+GhPrCommitsOutput: dist/types.d.ts#GhPrCommitsOutput
 GhPrCreateInput: dist/types.d.ts#GhPrCreateInput
 GhPrCreateOutput: dist/types.d.ts#GhPrCreateOutput
 GhPrListInput: dist/types.d.ts#GhPrListInput
@@ -99,7 +101,10 @@ LateReadIo: dist/late-reads.d.ts#LateReadIo
 LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
 MergeableRead: dist/late-reads.d.ts#MergeableRead
 MergeableState: dist/late-reads.d.ts#MergeableState
+PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
 PullAddress: dist/late-reads.d.ts#PullAddress
+PullCommit: dist/states.d.ts#PullCommit
+PullCommits: dist/states.d.ts#PullCommits
 PullRef: dist/states.d.ts#PullRef
 PullState: dist/states.d.ts#PullState
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
@@ -156,8 +161,11 @@ jobLogSteps: dist/job-log.d.ts#jobLogSteps
 lateRead: dist/late-reads.d.ts#lateRead
 logLineText: dist/job-log.d.ts#logLineText
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
+newestCommit: dist/states.d.ts#newestCommit
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
 outputLines: dist/job-log.d.ts#outputLines
+pullCommitsOf: dist/states.d.ts#pullCommitsOf
+pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
 pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
@@ -168,6 +176,7 @@ readBillingUsage: dist/billing.d.ts#readBillingUsage
 readCommitPulls: dist/late-reads.d.ts#readCommitPulls
 readMergeable: dist/late-reads.d.ts#readMergeable
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
+readPullCommits: dist/states.d.ts#readPullCommits
 readRestPages: dist/lists.d.ts#readRestPages
 readViewerLogin: dist/lists.d.ts#readViewerLogin
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
@@ -189,6 +198,9 @@ ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
 
 CommitPlace: dist/states.d.ts#CommitPlace
 FileRef: dist/states.d.ts#FileRef
+PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
+PullCommit: dist/states.d.ts#PullCommit
+PullCommits: dist/states.d.ts#PullCommits
 PullRef: dist/states.d.ts#PullRef
 PullState: dist/states.d.ts#PullState
 STATES_BATCH: dist/states.d.ts#STATES_BATCH
@@ -200,9 +212,13 @@ fileKey: dist/states.d.ts#fileKey
 fileStatesOf: dist/states.d.ts#fileStatesOf
 fileStatesQuery: dist/states.d.ts#fileStatesQuery
 inBatches: dist/states.d.ts#inBatches
+newestCommit: dist/states.d.ts#newestCommit
+pullCommitsOf: dist/states.d.ts#pullCommitsOf
+pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
 pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
+readPullCommits: dist/states.d.ts#readPullCommits
 
 ## ./job-log (dist/job-log.d.ts): names
 
@@ -1062,6 +1078,26 @@ export interface FileRef {
     readonly path: string;
 }
 
+### dist/states.d.ts#PULL_COMMITS_MAX
+export declare const PULL_COMMITS_MAX = 100;
+
+### dist/states.d.ts#PullCommit
+export interface PullCommit {
+    readonly oid: string;
+    readonly parents: number;
+    readonly committedAt: string;
+    readonly author: {
+        readonly name: string | null;
+        readonly login: string | null;
+    };
+}
+
+### dist/states.d.ts#PullCommits
+export interface PullCommits {
+    readonly total: number;
+    readonly commits: readonly PullCommit[];
+}
+
 ### dist/states.d.ts#PullRef
 export interface PullRef {
     readonly repo: string;
@@ -1101,6 +1137,17 @@ export declare function fileStatesQuery(files: readonly FileRef[]): StatesQuery;
 ### dist/states.d.ts#inBatches
 export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
 
+### dist/states.d.ts#newestCommit
+export declare function newestCommit(commits: readonly PullCommit[], options?: {
+    readonly merges?: boolean;
+}): PullCommit | undefined;
+
+### dist/states.d.ts#pullCommitsOf
+export declare function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullCommits | "missing" | null>;
+
+### dist/states.d.ts#pullCommitsQuery
+export declare function pullCommitsQuery(pulls: readonly PullRef[], last?: number): StatesQuery;
+
 ### dist/states.d.ts#pullKey
 export declare function pullKey(pull: PullRef): string;
 
@@ -1109,6 +1156,9 @@ export declare function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, 
 
 ### dist/states.d.ts#pullStatesQuery
 export declare function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery;
+
+### dist/states.d.ts#readPullCommits
+export declare function readPullCommits(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>, last?: number): Promise<Map<string, PullCommits | "missing" | null>>;
 
 ### dist/time-zone.d.ts#ChildEnv
 export type ChildEnv = Record<string, string | undefined>;
@@ -1226,6 +1276,19 @@ export interface GhPrChecksInput extends GhCommonInput {
 
 ### dist/types.d.ts#GhPrChecksOutput
 export type GhPrChecksOutput = GhListOutput;
+
+### dist/types.d.ts#GhPrCommitsInput
+export interface GhPrCommitsInput extends GhCommonInput {
+    repo: string;
+    pr: number;
+    last?: number | undefined;
+}
+
+### dist/types.d.ts#GhPrCommitsOutput
+export interface GhPrCommitsOutput {
+    total: number;
+    commits: PullCommit[];
+}
 
 ### dist/types.d.ts#GhPrCreateInput
 export interface GhPrCreateInput extends GhCommonInput {

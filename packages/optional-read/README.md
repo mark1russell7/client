@@ -52,7 +52,7 @@ node scripts/wraps.ts generate --package optional-read
 
 The command writes `src/manifest.ts`. It also raises the ratchet of the entry in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry in `wraps.unwrapped.json`.
 
-The entry `/schema` of the library has no wrap yet. Its check of a value gives a function, so it needs a different form.
+The package [`@procedures/optional-schema`](../optional-schema) wraps the entry `/schema` of the library.
 
 ## The gate of a pure wrap
 
@@ -60,7 +60,7 @@ The wrap is pure: its `wrap.json` has `"pure": true`. So `node scripts/wraps.ts 
 
 - Each procedure has no effects.
 - The field `client.browser` lists `.`, `./module` and `./register`.
-- A program of `wraps.programs.json` uses a procedure of the wrap.
+- A program of a `wraps.programs.json` uses a procedure of the wrap. The file can be in a different wrap package.
 
 The program `duration-field-of-an-unknown-record` reads a number from a record with `optional.read.numberOf`. Then `optional` and `quantity` give its text. The check starts each program two times. The two results must be equal, and equal to the recorded result.
 

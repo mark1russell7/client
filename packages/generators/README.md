@@ -79,9 +79,9 @@ The wrap is pure: its `wrap.json` has `"pure": true`. So `node scripts/wraps.ts 
 
 - Each procedure has no effects.
 - The field `client.browser` lists `.`, `./module` and `./register`.
-- A program of `wraps.programs.json` uses a procedure of the wrap.
+- A program of a `wraps.programs.json` uses a procedure of the wrap. The file can be in a different wrap package.
 
-The programs of `wraps.programs.json`, at the root of the repository, use the procedures of the pure wraps, also across libraries. The check starts each program two times. The two results must be equal, and equal to the recorded result. An update of a library can change a result on purpose. Then start `node scripts/wraps.ts generate` with no `--package`. Give the reason in the pull request.
+The programs of the files `wraps.programs.json` use the procedures of the pure wraps, also across libraries. A program is in the package of its root call. The check starts each program two times. The two results must be equal, and equal to the recorded result. An update of a library can change a result on purpose. Then start `node scripts/wraps.ts generate` with no `--package`. Give the reason in the pull request.
 
 ## License
 

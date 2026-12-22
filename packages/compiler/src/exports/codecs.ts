@@ -9,6 +9,7 @@
  */
 
 import * as z from "zod";
+import { ERROR_FIELDS } from "./json.js";
 import { reachesNode, resolvedSchema, withDefinitions } from "./definitions.js";
 import { CODEC_KEYWORD, PROGRAM_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsCodec, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
 
@@ -30,6 +31,41 @@ export const NON_FINITE_FORMS = ["Infinity", "-Infinity", "NaN"] as const;
  */
 export function nonFiniteNumberSchema(): ExportsJsonSchema {
   return { anyOf: [{ type: "number" }, { enum: [...NON_FINITE_FORMS], [CODEC_KEYWORD]: "non-finite" }] };
+}
+
+/** The most items that a procedure reads from a lazy sequence: the `maxItems` of the codec `iterated`. */
+export const MAX_ITERATED_ITEMS = 100_000;
+
+/**
+ * This function gives the schema of an `Error`: the codec `error`. The fields are a fixed list, so no other
+ * property of an error, for example the headers of a request, goes into an output.
+ */
+export function errorSchema(): ExportsJsonSchema {
+  return {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "The name of the class of the error, for example TypeError." },
+      message: { type: "string" },
+      code: { type: ["string", "number"], description: "The code of the error, for example ENOENT." },
+      errno: { type: ["string", "number"], description: "The number of the error of the system." },
+      errcode: { type: "number", description: "The extended result code of SQLite." },
+      cause: { description: "The cause: a record of the same form for an error, or a text, a number or a boolean." },
+    },
+    required: ["name", "message"],
+    [CODEC_KEYWORD]: "error",
+  };
+}
+
+/**
+ * This function gives an `Error` from its JSON form. A cause with a name and a message is an `Error` too.
+ * The stack of the new error is the stack of the host, so it does not go into an output.
+ */
+function errorOf(form: Record<string, unknown>): Error {
+  const { cause } = form;
+  const isError = cause !== null && typeof cause === "object" && "name" in cause && typeof cause.name === "string" && "message" in cause && typeof cause.message === "string";
+  const made = new Error(String(form["message"]), cause === undefined ? {} : { cause: isError ? errorOf(cause as Record<string, unknown>) : cause });
+  made.name = String(form["name"]);
+  return Object.assign(made, Object.fromEntries(ERROR_FIELDS.filter((field) => form[field] !== undefined).map((field) => [field, form[field]])));
 }
 
 /** A typed array of numbers with the codec `typed-array`: the schema of its items, and its factory. */
@@ -128,6 +164,7 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
       return items;
     }
     if (value === null || typeof value !== "object") return value;
+    if (codec === "error") return errorOf(value as Record<string, unknown>);
     const properties = (node["properties"] ?? {}) as Record<string, unknown>;
     const additional = node["additionalProperties"];
     let copy: Record<string, unknown> | undefined;

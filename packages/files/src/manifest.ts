@@ -840,7 +840,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "walk",
       "reason": "output-not-json",
-      "detail": "AsyncGenerator"
+      "detail": "stats: an instance of the class Stats"
     }
   ],
   "others": {

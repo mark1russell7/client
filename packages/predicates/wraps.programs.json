@@ -1,0 +1,51 @@
+{
+  "programs": [
+    {
+      "name": "side-of-the-median-point",
+      "description": "The side of the point of the medians of a sample from the line through (0, 0) and (10, 10). The exact predicate gives 1 for the left side.",
+      "program": {
+        "$proc": [
+          "predicates",
+          "orient2dSign"
+        ],
+        "input": {
+          "ax": 0,
+          "ay": 0,
+          "bx": 10,
+          "by": 10,
+          "cx": {
+            "$proc": [
+              "statistics",
+              "median"
+            ],
+            "input": {
+              "values": [
+                1,
+                2,
+                3,
+                4,
+                9
+              ]
+            }
+          },
+          "cy": {
+            "$proc": [
+              "statistics",
+              "median"
+            ],
+            "input": {
+              "values": [
+                4,
+                5,
+                6,
+                7,
+                8
+              ]
+            }
+          }
+        }
+      },
+      "result": 1
+    }
+  ]
+}

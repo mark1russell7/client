@@ -1,5 +1,25 @@
 /** The JSON form of the values of the procedures of an exports manifest. */
 
+/** The fields of an error that go into its JSON form when they are a string or a number. */
+export const ERROR_FIELDS = ["code", "errno", "errcode"] as const;
+
+/** The longest chain of causes in the JSON form of an error. A chain of causes can have a cycle. */
+const MAX_CAUSES = 16;
+
+/** The JSON form of an error, with the form of its cause. `depth` is the position in the chain of causes. */
+function errorForm(error: Error, depth: number): Record<string, unknown> {
+  const form: Record<string, unknown> = { name: String(error.name), message: String(error.message) };
+  for (const field of ERROR_FIELDS) {
+    const value = (error as unknown as Record<string, unknown>)[field];
+    if (typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) form[field] = value;
+  }
+  const { cause } = error;
+  if (cause instanceof Error) {
+    if (depth + 1 < MAX_CAUSES) form["cause"] = errorForm(cause, depth + 1);
+  } else if (typeof cause === "string" || typeof cause === "number" || typeof cause === "boolean") form["cause"] = jsonValue(cause);
+  return form;
+}
+
 /**
  * The value as JSON gives it, so a call in process gives the output of a call over HTTP. An
  * absent value and an undefined item of an array become null. A property with an undefined value
@@ -9,13 +29,15 @@
  * string. A `Date` becomes its UTC text with milliseconds. A `Date` that is not valid becomes null,
  * as `JSON.stringify` makes it, so the check of the output fails. A `Map` becomes a list of
  * entries, a `Set` becomes a list of values, and a typed array becomes a list of its numbers. A
- * number that is not finite becomes the string `"Infinity"`, `"-Infinity"` or `"NaN"`.
+ * number that is not finite becomes the string `"Infinity"`, `"-Infinity"` or `"NaN"`. An `Error`
+ * becomes a record of its name, its message, its codes and its cause, with no stack.
  */
 export function jsonValue(value: unknown): unknown {
   if (value === undefined) return null;
   // The codec `non-finite`: "Infinity", "-Infinity" or "NaN". JSON.stringify() gives null for each one
   if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
   if (typeof value === "bigint") return String(value);
+  if (value instanceof Error) return errorForm(value, 0);
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
   if (value instanceof Map) return [...value].map(([key, item]) => [jsonValue(key), jsonValue(item)]);
   if (value instanceof Set) return [...value].map(jsonValue);

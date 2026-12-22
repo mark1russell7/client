@@ -1320,6 +1320,84 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "chunk",
+      "path": [
+        "collections",
+        "chunk"
+      ],
+      "description": "Chunks elements into arrays of specified size.",
+      "params": [
+        "iterable",
+        "size"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "iterable",
+          "size"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {}
+        },
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "collect",
       "path": [
         "collections",
@@ -1904,6 +1982,43 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "concat",
+      "path": [
+        "collections",
+        "concat"
+      ],
+      "description": "Concatenates multiple iterables.",
+      "params": [],
+      "rest": "iterables",
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterables": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {},
+              "x-procedures-codec": "iterable"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "count",
       "path": [
         "collections",
@@ -2286,6 +2401,208 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "distinct",
+      "path": [
+        "collections",
+        "distinct"
+      ],
+      "description": "This function removes duplicate elements (by reference or key function).",
+      "params": [
+        "iterable",
+        "keyFn"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "keyFn": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => K. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "iterable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T",
+        "K"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
+      "name": "distinctConsecutive",
+      "path": [
+        "collections",
+        "distinctConsecutive"
+      ],
+      "description": "This function removes consecutive duplicates.",
+      "params": [
+        "iterable",
+        "keyFn"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "keyFn": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => K. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "iterable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T",
+        "K"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "dropIndex",
       "path": [
         "collections",
@@ -2324,6 +2641,86 @@ export const manifest: ExportsManifest = {
       },
       "effects": {
         "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "enumerate",
+      "path": [
+        "collections",
+        "enumerate"
+      ],
+      "description": "Zips with index.",
+      "params": [
+        "iterable"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          }
+        },
+        "required": [
+          "iterable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {}
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -2484,6 +2881,113 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
+      "name": "filter",
+      "path": [
+        "collections",
+        "filter"
+      ],
+      "description": "This function filters elements based on a predicate.",
+      "params": [
+        "iterable",
+        "predicate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "predicate": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T, index: number) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: value, index.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value",
+                "index"
+              ],
+              "inputs": [
+                {},
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "iterable",
+          "predicate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
       },
       "generics": [
         "T"
@@ -2738,6 +3242,116 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "flatMap",
+      "path": [
+        "collections",
+        "flatMap"
+      ],
+      "description": "This function flatMaps each element to an iterable and flattens.",
+      "params": [
+        "iterable",
+        "fn"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "fn": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T, index: number) => Iterable<U>. It reads each parameter as {\"$ref\": \"<name>\"}: value, index.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value",
+                "index"
+              ],
+              "inputs": [
+                {},
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            }
+          }
+        },
+        "required": [
+          "iterable",
+          "fn"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T",
+        "U"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "flatMapping",
       "path": [
         "collections",
@@ -2843,6 +3457,80 @@ export const manifest: ExportsManifest = {
         "writes": [
           "handles"
         ]
+      }
+    },
+    {
+      "name": "flatten",
+      "path": [
+        "collections",
+        "flatten"
+      ],
+      "description": "This function flattens a nested iterable.",
+      "params": [
+        "iterable"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {},
+                  "x-procedures-codec": "iterable"
+                },
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          }
+        },
+        "required": [
+          "iterable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
       }
     },
     {
@@ -3136,6 +3824,75 @@ export const manifest: ExportsManifest = {
         "writes": [
           "handles"
         ]
+      }
+    },
+    {
+      "name": "hasCapability",
+      "path": [
+        "collections",
+        "hasCapability"
+      ],
+      "description": "This function tells if a collection has a member. A layer proxy can add the member in its `get` trap only, so the function also reads the member through the layer (C41).",
+      "params": [
+        "collection",
+        "capability"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "object",
+            "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of the handle. The procedure that opens the object gives it."
+              }
+            },
+            "required": [
+              "handle"
+            ],
+            "additionalProperties": false,
+            "x-procedures-handle": [
+              "@mark1russell7/collections#ArrayDeque",
+              "@mark1russell7/collections#ArrayList",
+              "@mark1russell7/collections#HashSet",
+              "@mark1russell7/collections#LinkedList",
+              "@mark1russell7/collections#PriorityQueue$1",
+              "@mark1russell7/collections#TreeSet"
+            ]
+          },
+          "capability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "The procedure does not take the members of the type that are not JSON: symbol."
+          }
+        },
+        "required": [
+          "collection",
+          "capability"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
+      "generics": [
+        "C",
+        "K"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
       }
     },
     {
@@ -4040,6 +4797,165 @@ export const manifest: ExportsManifest = {
         "writes": [
           "handles"
         ]
+      }
+    },
+    {
+      "name": "lruCache",
+      "path": [
+        "collections",
+        "lruCache"
+      ],
+      "description": "This function makes an LRU cache.",
+      "params": [
+        "capacity",
+        "onEvict"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "capacity"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "A handle of a @mark1russell7/collections#LRUCache. The procedure that opens it gives it, and handle.close closes it.",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the handle. The procedure that opens the object gives it."
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "additionalProperties": false,
+        "x-procedures-handle": "@mark1russell7/collections#LRUCache"
+      },
+      "generics": [
+        "K",
+        "V"
+      ],
+      "omitted": [
+        "onEvict"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": [
+          "handles"
+        ]
+      }
+    },
+    {
+      "name": "map",
+      "path": [
+        "collections",
+        "map"
+      ],
+      "description": "This function maps each element through a function.",
+      "params": [
+        "iterable",
+        "fn"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "fn": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T, index: number) => U. It reads each parameter as {\"$ref\": \"<name>\"}: value, index.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value",
+                "index"
+              ],
+              "inputs": [
+                {},
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "iterable",
+          "fn"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T",
+        "U"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
       }
     },
     {
@@ -5906,6 +6822,76 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "reverse",
+      "path": [
+        "collections",
+        "reverse"
+      ],
+      "description": "Reverses elements (materializes the iterable).",
+      "params": [
+        "iterable"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          }
+        },
+        "required": [
+          "iterable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "reversed",
       "path": [
         "collections",
@@ -5977,6 +6963,113 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "scan",
+      "path": [
+        "collections",
+        "scan"
+      ],
+      "description": "Scans (like reduce but emits intermediate results).",
+      "params": [
+        "iterable",
+        "fn",
+        "initial"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "fn": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (acc: U, value: T) => U. It reads each parameter as {\"$ref\": \"<name>\"}: acc, value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "acc",
+                "value"
+              ],
+              "inputs": [
+                {},
+                {}
+              ],
+              "output": {}
+            }
+          },
+          "initial": {}
+        },
+        "required": [
+          "iterable",
+          "fn",
+          "initial"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T",
+        "U"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "shallowEq",
       "path": [
         "collections",
@@ -6004,6 +7097,184 @@ export const manifest: ExportsManifest = {
       },
       "effects": {
         "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "skip",
+      "path": [
+        "collections",
+        "skip"
+      ],
+      "description": "This function skips the first n elements.",
+      "params": [
+        "iterable",
+        "n"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "n": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "iterable",
+          "n"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
+      "name": "skipWhile",
+      "path": [
+        "collections",
+        "skipWhile"
+      ],
+      "description": "This function skips elements while predicate is true.",
+      "params": [
+        "iterable",
+        "predicate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "predicate": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "iterable",
+          "predicate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
         "writes": []
       }
     },
@@ -6096,6 +7367,110 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
+      "name": "sort",
+      "path": [
+        "collections",
+        "sort"
+      ],
+      "description": "This function sorts elements (materializes the iterable).",
+      "params": [
+        "iterable",
+        "compare"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "compare": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (a: T, b: T) => number. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "a",
+                "b"
+              ],
+              "inputs": [
+                {},
+                {}
+              ],
+              "output": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "iterable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
       },
       "generics": [
         "T"
@@ -6600,6 +7975,184 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "take",
+      "path": [
+        "collections",
+        "take"
+      ],
+      "description": "This function takes the first n elements. It reads no element after the n-th one, and it reads nothing when n is 0.",
+      "params": [
+        "iterable",
+        "n"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "n": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "iterable",
+          "n"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
+      "name": "takeWhile",
+      "path": [
+        "collections",
+        "takeWhile"
+      ],
+      "description": "This function takes elements while predicate is true.",
+      "params": [
+        "iterable",
+        "predicate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "predicate": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "iterable",
+          "predicate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {},
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "teeing",
       "path": [
         "collections",
@@ -6912,6 +8465,152 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "toMap",
+      "path": [
+        "collections",
+        "toMap"
+      ],
+      "description": "This function converts an iterable to a HashMap using a key extractor function.",
+      "params": [
+        "iterable",
+        "keyExtractor",
+        "valueExtractor"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "keyExtractor": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => K. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {}
+            }
+          },
+          "valueExtractor": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => V. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "iterable",
+          "keyExtractor",
+          "valueExtractor"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "A handle of a @mark1russell7/collections#HashMap. The procedure that opens it gives it, and handle.close closes it.",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the handle. The procedure that opens the object gives it."
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "additionalProperties": false,
+        "x-procedures-handle": "@mark1russell7/collections#HashMap"
+      },
+      "generics": [
+        "T",
+        "K",
+        "V"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": [
+          "handles"
+        ]
+      }
+    },
+    {
       "name": "toSet",
       "path": [
         "collections",
@@ -7098,6 +8797,70 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "ttlCache",
+      "path": [
+        "collections",
+        "ttlCache"
+      ],
+      "description": "Factory function to make a TTL cache.",
+      "params": [
+        "ttl",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "ttl": {
+            "type": "number"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "checkInterval": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.onExpire, options.clock: they are not JSON."
+          }
+        },
+        "required": [
+          "ttl"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "description": "A handle of a @mark1russell7/collections#TTLCache. The procedure that opens it gives it, and handle.close closes it.",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of the handle. The procedure that opens the object gives it."
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "additionalProperties": false,
+        "x-procedures-handle": "@mark1russell7/collections#TTLCache"
+      },
+      "generics": [
+        "K",
+        "V"
+      ],
+      "omitted": [
+        "options.onExpire",
+        "options.clock"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": [
+          "handles"
+        ]
+      }
+    },
+    {
       "name": "unionRanges",
       "path": [
         "collections",
@@ -7140,6 +8903,124 @@ export const manifest: ExportsManifest = {
         "reads": [],
         "writes": []
       }
+    },
+    {
+      "name": "window",
+      "path": [
+        "collections",
+        "window"
+      ],
+      "description": "This function makes a sliding window of specified size.",
+      "params": [
+        "iterable",
+        "size"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterable": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "iterable",
+          "size"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {}
+        },
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
+      "name": "zip",
+      "path": [
+        "collections",
+        "zip"
+      ],
+      "description": "Zips multiple iterables together.",
+      "params": [],
+      "rest": "iterables",
+      "input": {
+        "type": "object",
+        "properties": {
+          "iterables": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {},
+              "x-procedures-codec": "iterable"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {}
+        },
+        "maxItems": 100000,
+        "x-procedures-codec": "iterated"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
     }
   ],
   "exempt": [
@@ -7155,18 +9036,18 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "bounded",
-      "reason": "function-parameter",
-      "detail": "options.onOverflow: OverflowHandler<any>"
+      "reason": "output-not-json",
+      "detail": "the result of the function that it gives: an object with the method add"
     },
     {
       "name": "boundedDeque",
-      "reason": "function-parameter",
-      "detail": "options.onOverflow: OverflowHandler<T>"
+      "reason": "output-not-json",
+      "detail": "the function that it gives: next: an object with the method addFirst"
     },
     {
       "name": "boundedList",
-      "reason": "function-parameter",
-      "detail": "options.onOverflow: OverflowHandler<T>"
+      "reason": "output-not-json",
+      "detail": "the function that it gives: next: an object with the method set"
     },
     {
       "name": "boundedMap",
@@ -7175,8 +9056,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "boundedQueue",
-      "reason": "function-parameter",
-      "detail": "options.onOverflow: OverflowHandler<T>"
+      "reason": "output-not-json",
+      "detail": "the function that it gives: next: an object with the method offer"
     },
     {
       "name": "buildList",
@@ -7194,29 +9075,9 @@ export const manifest: ExportsManifest = {
       "detail": "layers: an object with the method toString"
     },
     {
-      "name": "chunk",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
       "name": "compose",
       "reason": "input-not-json",
       "detail": "layers: an object with the method toString"
-    },
-    {
-      "name": "concat",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "distinct",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "distinctConsecutive",
-      "reason": "output-not-json",
-      "detail": "Generator"
     },
     {
       "name": "emptyList",
@@ -7237,11 +9098,6 @@ export const manifest: ExportsManifest = {
       "name": "enhanceMethod",
       "reason": "function-parameter",
       "detail": "enhancer: (original: C[K] extends (...args: infer Args) => infer R ? (...args: Args) => R : never, args: C[K] extends (...args: infer Args) => any ? Args : never) => C[K] extends (...args: any[]) => infer R ? R : never"
-    },
-    {
-      "name": "enumerate",
-      "reason": "output-not-json",
-      "detail": "Generator"
     },
     {
       "name": "evented",
@@ -7269,26 +9125,6 @@ export const manifest: ExportsManifest = {
       "detail": "the function that it gives: next: an object with the method offer"
     },
     {
-      "name": "filter",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "flatMap",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "flatten",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "hasCapability",
-      "reason": "input-not-json",
-      "detail": "capability: symbol"
-    },
-    {
       "name": "immutableListOf",
       "reason": "output-not-json",
       "detail": "an object with the method set"
@@ -7304,19 +9140,9 @@ export const manifest: ExportsManifest = {
       "detail": "interceptor: (target: C, method: keyof C, args: unknown[]) => unknown"
     },
     {
-      "name": "lruCache",
-      "reason": "function-parameter",
-      "detail": "onEvict: (key: K, value: V) => void"
-    },
-    {
       "name": "lruMap",
-      "reason": "function-parameter",
-      "detail": "options.onEvict: (info: { key: any; value: any; timestamp: number; }) => void"
-    },
-    {
-      "name": "map",
       "reason": "output-not-json",
-      "detail": "Generator"
+      "detail": "the function that it gives: next: an object with the method set"
     },
     {
       "name": "nCopies",
@@ -7345,18 +9171,13 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "removalSource",
-      "reason": "function-parameter",
-      "detail": "below: (removal: R) => void"
+      "reason": "output-not-json",
+      "detail": "channel: an object with the method on"
     },
     {
       "name": "removalsOf",
       "reason": "output-not-json",
       "detail": "an object with the method on"
-    },
-    {
-      "name": "reverse",
-      "reason": "output-not-json",
-      "detail": "Generator"
     },
     {
       "name": "rwLock",
@@ -7384,11 +9205,6 @@ export const manifest: ExportsManifest = {
       "detail": "the function that it gives: next: an object with the method offer"
     },
     {
-      "name": "scan",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
       "name": "semaphore",
       "reason": "output-not-json",
       "detail": "an object with the method acquire"
@@ -7404,49 +9220,14 @@ export const manifest: ExportsManifest = {
       "detail": "an object with the method set"
     },
     {
-      "name": "skip",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "skipWhile",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "sort",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
       "name": "summaryTree",
       "reason": "overlay",
       "detail": "The entry ./summary-tree wraps the summary tree: collections.summaryTree.of makes a tree, and the procedures of that namespace take it."
     },
     {
-      "name": "take",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "takeWhile",
-      "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
       "name": "tap",
       "reason": "function-parameter",
       "detail": "fn: (value: T, index: number) => void"
-    },
-    {
-      "name": "toMap",
-      "reason": "overload",
-      "detail": "2 signatures"
-    },
-    {
-      "name": "ttlCache",
-      "reason": "function-parameter",
-      "detail": "options.onExpire: (key: K, value: V) => void"
     },
     {
       "name": "ttlCollection",
@@ -7455,18 +9236,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "ttlMap",
-      "reason": "function-parameter",
-      "detail": "options.onExpire: (info: { key: any; value: any; createdAt: number; expiredAt: number; }) => void"
-    },
-    {
-      "name": "window",
       "reason": "output-not-json",
-      "detail": "Generator"
-    },
-    {
-      "name": "zip",
-      "reason": "input-not-json",
-      "detail": "iterables: an object with the method toString"
+      "detail": "the function that it gives: next: an object with the method set"
     }
   ],
   "others": {

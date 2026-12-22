@@ -1,0 +1,55 @@
+{
+  "homes": {
+    "@mark1russell7/text/english": {
+      "countOf": {
+        "kind": "other-entry",
+        "procedure": "text.countOf",
+        "reason": "The root entry exports the same function."
+      }
+    },
+    "@mark1russell7/text/print": {
+      "createPrinter": {
+        "kind": "object-output",
+        "reason": "It gives a Printer: an object with the methods line, table and status."
+      }
+    },
+    "@mark1russell7/text/search": {
+      "searchKey": {
+        "kind": "other-entry",
+        "procedure": "text.searchKey",
+        "reason": "The root entry exports the same function."
+      },
+      "wordSearch": {
+        "kind": "other-entry",
+        "procedure": "text.wordSearch",
+        "reason": "The root entry exports the same function."
+      }
+    },
+    "@mark1russell7/text/vector": {
+      "fuseRanks": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "unitVector": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndex": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndexBytes": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorIndexOf": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      },
+      "vectorRank": {
+        "item": "vector-entry-move",
+        "reason": "The entry ./vector moves to a home of its own for vectors, and the wrap of that home covers the function."
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@
  */
 
 import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
+import type { PullCommit } from "./states.js";
 
 /** The fields of each gh procedure. */
 export interface GhCommonInput {
@@ -52,6 +53,18 @@ export interface GhPrChecksInput extends GhCommonInput {
   pr: string;
 }
 export type GhPrChecksOutput = GhListOutput;
+
+export interface GhPrCommitsInput extends GhCommonInput {
+  repo: string;
+  pr: number;
+  last?: number | undefined;
+}
+export interface GhPrCommitsOutput {
+  /** The count of all the commits of the pull request. */
+  total: number;
+  /** The commits in the order of GitHub: the last one is the head. */
+  commits: PullCommit[];
+}
 
 export interface GhPrCreateInput extends GhCommonInput {
   title: string;

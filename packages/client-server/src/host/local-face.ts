@@ -9,6 +9,7 @@
  *
  * - Each call has `LOCAL_CREDENTIALS`: it is a call of this application (CLI-1). A token of the
  *   policy does not apply to it.
+ * - Each call has a handle scope of its own. The end of the call closes each object that is still open.
  * - The signal of the call goes with the request. The cooperative abort of the drain also aborts the call.
  * - When the signal aborts, the caller stops its wait at once, as over HTTP. The call gets the
  *   abort, and the drain of the service waits for its end.
@@ -20,6 +21,7 @@
 
 import {
   LOCAL_CREDENTIALS,
+  handleInCallScope,
   type Message,
   type ResponseItem,
   type ServerRequest,
@@ -167,7 +169,7 @@ export function localFace(): LocalFace {
         credentials: LOCAL_CREDENTIALS,
         ...(message.signal ? { signal: message.signal } : {}),
       };
-      const pending = target.handle(request);
+      const pending = handleInCallScope(target, request, { transport: "local-face" });
       const response = await untilAborted(pending, message.signal);
       if (response === ABORTED) {
         // A stream that comes after the abort still holds its request: it is read to its end

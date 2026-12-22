@@ -149,6 +149,40 @@ describe("@procedures/collections", () => {
     );
   });
 
+  it("gives the items of each lazy function as a list, as the home gives them", async () => {
+    const program = (name: string, input: Record<string, unknown>) => ({ $proc: ["collections", name], input, $when: "$never" });
+    const list = async (name: string, input: unknown): Promise<unknown> => call(name, input);
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.integer({ min: -9, max: 9 }), { maxLength: 12 }), fc.integer({ min: 1, max: 5 }), async (iterable, n) => {
+        expect(await list("chunk", { iterable, size: n })).toEqual([...home.chunk(iterable, n)]);
+        expect(await list("window", { iterable, size: n })).toEqual([...home.window(iterable, n)]);
+        expect(await list("take", { iterable, n })).toEqual([...home.take(iterable, n)]);
+        expect(await list("skip", { iterable, n })).toEqual([...home.skip(iterable, n)]);
+        expect(await list("enumerate", { iterable })).toEqual([...home.enumerate(iterable)]);
+        expect(await list("reverse", { iterable })).toEqual([...home.reverse(iterable)]);
+        expect(await list("distinct", { iterable })).toEqual([...home.distinct(iterable)]);
+        expect(await list("distinctConsecutive", { iterable })).toEqual([...home.distinctConsecutive(iterable)]);
+        expect(await list("sort", { iterable, compare: program("numberCompare", { a: { $ref: "a" }, b: { $ref: "b" } }) })).toEqual([...home.sort(iterable, home.numberCompare)]);
+        expect(await list("concat", { iterables: [iterable, [n]] })).toEqual([...home.concat(iterable, [n])]);
+        expect(await list("zip", { iterables: [iterable, iterable] })).toEqual([...home.zip(iterable, iterable)]);
+      }),
+      { seed: seedOf("collections: lazy functions"), numRuns: RUNS },
+    );
+  });
+
+  it("makes a map from a key and a value extractor, and a cache with no callback of its own", async () => {
+    const handles = new HandleScope();
+    const hash = { $proc: ["collections", "hashNumber"], input: { num: { $ref: "value" } }, $when: "$never" };
+    const map = await call<unknown>("toMap", { iterable: [1, 2, 3], keyExtractor: hash, valueExtractor: hash }, handles);
+    expect(await call("toArray", { iterable: map }, handles)).toHaveLength(3);
+    expect(isHandleRef(await call("lruCache", { capacity: 2 }, handles))).toBe(true);
+    expect(isHandleRef(await call("ttlCache", { ttl: 1000 }, handles))).toBe(true);
+    await expect(call("lruCache", { capacity: 2, onEvict: hash }, handles)).rejects.toThrow(/onEvict/);
+    const omitted = Object.fromEntries(collectionsManifest.procedures.flatMap(({ name, omitted: left }) => (left === undefined ? [] : [[name, left]])));
+    expect(omitted).toEqual({ lruCache: ["onEvict"], ttlCache: ["options.onExpire", "options.clock"] });
+    await handles.end();
+  });
+
   it("names each procedure in the namespace collections, and exempts summaryTree for the entry /summary-tree", () => {
     expect(collectionsManifest.entry).toBe(".");
     for (const procedure of collectionsManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["collections"]);

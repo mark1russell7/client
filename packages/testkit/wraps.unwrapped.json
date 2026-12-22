@@ -1,0 +1,14 @@
+{
+  "homes": {
+    "@mark1russell7/rigor-testkit": {
+      "markdownExamples": {
+        "kind": "object-output",
+        "reason": "The result is a list of examples, and each example has the function run."
+      },
+      "rejects": {
+        "kind": "callback",
+        "reason": "It needs the function start, which gives the promise to examine."
+      }
+    }
+  }
+}

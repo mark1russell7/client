@@ -15,6 +15,8 @@ import shellModule from "@procedures/shell/module";
 import { ghPrList } from "./procedures/gh/pr/list.js";
 import { ghPrView } from "./procedures/gh/pr/view.js";
 import { ghPrChecks } from "./procedures/gh/pr/checks.js";
+import { ghPrCommits } from "./procedures/gh/pr/commits.js";
+import { PULL_COMMITS_MAX } from "./states.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
 import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
 import { ghCommitPulls } from "./procedures/gh/commit/pulls.js";
@@ -111,6 +113,34 @@ const procedures: AnyProcedure[] = [
   ),
   gh(["gh", "pr", "view"], "One pull request", z.object({ ...common, pr: z.string().min(1).describe("The number, the branch or the URL of the pull request") }), item, READS, ghPrView, ["pr"]),
   gh(["gh", "pr", "checks"], "The checks of a pull request", z.object({ ...common, pr: z.string().min(1).describe("The number, the branch or the URL of the pull request") }), list, READS, ghPrChecks, ["pr"]),
+  gh(
+    ["gh", "pr", "commits"],
+    "The newest commits of a pull request: the id, the count of parents, the committer time and the author of each one",
+    z.object({
+      ...common,
+      repo: common.repo.unwrap().describe("The repository as owner/name"),
+      pr: z.number().int().min(1).describe("The number of the pull request"),
+      last: z.number().int().min(1).max(PULL_COMMITS_MAX).optional().describe(`The most commits, the newest ones (default ${PULL_COMMITS_MAX})`),
+    }),
+    z.object({
+      total: z.number().describe("The count of all the commits of the pull request"),
+      commits: z
+        .array(
+          z.object({
+            oid: z.string().describe("The full commit id"),
+            parents: z.number().describe("The count of the parents: a merge commit has 2 or more"),
+            committedAt: z.string().describe("The committer time, in ISO 8601"),
+            author: z
+              .object({ name: z.string().nullable().describe("The name of the author"), login: z.string().nullable().describe("The GitHub login, or null when GitHub knows no account") })
+              .describe("The author of the commit"),
+          }),
+        )
+        .describe("The commits in the order of GitHub: the last one is the head"),
+    }),
+    READS,
+    ghPrCommits,
+    ["pr"],
+  ),
   gh(
     ["gh", "pr", "create"],
     "Open a pull request",

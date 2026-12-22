@@ -79,6 +79,7 @@
       "@procedures/algebra",
       "@procedures/optional",
       "@procedures/optional-read",
+      "@procedures/optional-schema",
       "@procedures/collections-graph",
       "@procedures/collections-summary-tree",
       "@procedures/collections-testing",

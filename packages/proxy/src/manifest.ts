@@ -477,8 +477,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "startFaultProxy",
-      "reason": "function-parameter",
-      "detail": "options.framers: () => FramerPair"
+      "reason": "output-not-json",
+      "detail": "an object with the method close"
     },
     {
       "name": "tcpFramers",

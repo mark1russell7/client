@@ -1,0 +1,44 @@
+{
+  "unwrapped": {
+    "callback": {
+      "item": "callback-inputs",
+      "reason": "The function needs a callback that no sub-program can give. A sub-program is one call of a pure procedure as data, and it gives a value at once. These callbacks have an effect, give only a promise, or take or give an object with methods. Decision: the function stays unwrapped for good. A named handler registry is not a form: it would be a second registry next to the procedure registry. A chain of procedures as a callback works only for a function with a JSON result, and it needs a procedure with an effect. The pattern is dag.traverse: its visit is a deferred call that the procedure starts for each node. A session that needs such a function writes its procedure by hand on that pattern, and then the entry goes."
+    },
+    "hand-written": {
+      "item": "hand-written-procedures",
+      "coveredBy": "source",
+      "reason": "A hand-written procedure of the wrap package has the name of the function, and it covers the function. Decision: the hand-written procedure stays the wrap. Its input or its result has more than the function gives, for example the cell of a hash or an error as a record. The entry names the procedure, and the gate fails when the source of the package does not have it."
+    },
+    "iterator-output": {
+      "item": "iterator-outputs",
+      "reason": "The function gives a generator with a result at its end, or a stream of bytes. Decision: a function that gives only items is a procedure. Its result is the list of the items, and a list with more than 100,000 items is an error. The two other forms stay unwrapped for good. A procedure gives the result at the end with no steps, and bytes go through a file."
+    },
+    "object-input": {
+      "item": "object-inputs",
+      "reason": "The input is an object with methods, for example a connection or a clock, a RegExp or a promise. JSON cannot carry it. Decision: the function stays unwrapped for good. A handle is the form of a class and of a record with methods, when a function of the home makes it. No procedure makes these objects. An optional field of this type does not stop a wrap: the generator leaves it out of the input."
+    },
+    "object-output": {
+      "item": "object-outputs",
+      "reason": "The result is an object with methods, or it holds a RegExp. JSON cannot carry it. Decision: the function stays unwrapped for good, because a handle helps only when a procedure takes it. A class of the home, and a record that its functions take, are handles now. An immutable collection, a layer, a lock and a clock work only in the process of their caller."
+    },
+    "other-entry": {
+      "item": "other-entry-functions",
+      "coveredBy": "manifest",
+      "reason": "Another entry of the same home covers the function. Decision: one procedure for each function, so this entry gets none. The entry names the procedure, and the gate fails when no manifest of the wraps has it."
+    }
+  },
+  "entries": {
+    "callback": {
+      "item": "callback-inputs",
+      "reason": "The entry needs a function as an input. A call of a procedure cannot give a function with arguments."
+    },
+    "not-wrapped-yet": {
+      "item": "wrap-home-entries",
+      "reason": "The entry has no wrap package and no other decision yet. The item wraps it or replaces the decision of the entry with its reason."
+    },
+    "object-output": {
+      "item": "object-outputs",
+      "reason": "The functions of the entry give an object with methods. JSON cannot carry its methods."
+    }
+  }
+}

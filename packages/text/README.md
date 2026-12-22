@@ -47,12 +47,13 @@ The functions of each other entry have the path `text.<entry>.<function>`. The f
 | `/english-search` | `text.englishSearch.sStem` |
 | `/html` | `text.html.scanHtml` |
 | `/length` | `text.length.pad`, `text.length.textLength`, `text.length.truncate` |
+| `/lines` | `text.lines.textLines` |
 | `/links` | `text.links.textLinks` |
 | `/order` | `text.order.compareCodePoints`, `text.order.compareCodeUnits` |
 | `/parts` | `text.parts.partsAt`, `text.parts.partsOf` |
 | `/passage` | `text.passage.findPassage`, `text.passage.passageKey`, `text.passage.splitPassages` |
 | `/plain-text` | `text.plainText.plainText` |
-| `/redact` | `text.redact.isSecretName`, `text.redact.redactSecrets` |
+| `/redact` | `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue`, `text.redact.isSecretName`, `text.redact.redactSecretShapes`, `text.redact.redactSecrets` |
 | `/references` | `text.references.decodeReferences` |
 | `/search` | `text.search.cosineSimilarity`, `text.search.inverseDocumentFrequency`, `text.search.matchKey`, `text.search.rankDocuments`, `text.search.rankerOf`, `text.search.searchWords`, `text.search.termVector` |
 | `/shell` | `text.shell.escapeShell` |
@@ -61,13 +62,14 @@ The functions of each other entry have the path `text.<entry>.<function>`. The f
 
 - A `Map` is a list of entries in JSON, and a `Set` is a list of values. An example is the IDF of `text.search.termVector`.
 - The path `text.search` is a procedure, and it is also the namespace of the entry `/search`.
+- `text.lines.textLines` gives a list of the lines. A text with more than 100,000 lines is an error.
+- The secret shapes of the home hold a `RegExp`, and JSON has no form for it. So `findSecretShapes`, `findSecretShapesInValue` and `redactSecretShapes` use the shapes of the home, and they take no `shapes`.
 - An index of `text.bm25.bm25Index` drops the word `__proto__`, because the check of a value drops that key. To find that word, use `text.search`, which makes its index in process.
 
 These functions have no procedure of their own:
 
 - `countOf` of `/english`, and `searchKey` and `wordSearch` of `/search`. The procedures of the root entry cover them.
-- `findSecretShapes`, `findSecretShapesInValue` and `redactSecretShapes` of `/redact`. Their shapes hold a `RegExp`, and JSON has no form for it.
-- `textLines` of `/lines` and `createPrinter` of `/print`. The first gives a generator, and the second gives an object with methods.
+- `createPrinter` of `/print`. It gives an object with methods.
 - The functions of `/vector`. That entry moves to a home of its own, and the wrap of that home covers them.
 
 `textManifest` gives the names, the schemas and the effects of the procedures of the root entry. `textEntryManifests` gives the manifest of each other entry, with the reason for each function that has no procedure.

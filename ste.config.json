@@ -91,6 +91,8 @@
     "packages/optional/src/module.ts",
     "packages/optional-read/README.md",
     "packages/optional-read/src/module.ts",
+    "packages/optional-schema/README.md",
+    "packages/optional-schema/src/module.ts",
     "packages/client-collections/src/module.ts",
     "packages/collections-graph/README.md",
     "packages/collections-graph/src/module.ts",

@@ -9,6 +9,14 @@
     "effects": {
       "reads": [],
       "writes": []
+    },
+    "functions": {
+      "filter": {
+        "signature": 1
+      },
+      "tryCatch": {
+        "signature": 0
+      }
     }
   },
   "pure": true

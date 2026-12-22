@@ -17,7 +17,8 @@ npm install @procedures/bundle-mcp
   - `vitest.watch`, `vitest.stop` and `vitest.list` manage processes that live longer than a tool call.
   - `docker.prune` deletes in bulk, and `docker.volume.remove` deletes the data of a volume. `docker.push` can carry an image out to any registry.
   - `mongo.watch` is a stream without an end. `mongo.documents.bulk` and `sqlite.transaction` change data in bulk. `sqlite.migrate` and `sqlite.backup` change or copy the database file.
-  - `sqlite.clearDatabase` drops each table of a database. `sqlite.snapshot` replaces the file at its path.
+  - `sqlite.clearDatabase` drops each table of a database. `sqlite.snapshot` replaces the file at its path. `sqlite.ensureProjection` drops the tables of a projection with an old version.
+  - `sqlite.listRecoveries` and `sqlite.sqliteFault` only read. They stay out until a separate change adds them to the pins of the tool list.
   - `procedure.store`, `procedure.load`, `procedure.sync`, `procedure.remote` and `procedure.register` need a procedure store, and the MCP server has none.
   - `pnpm.run` and `pnpm.exec` start any script of a package and any program of the dependencies. `pnpm.link` changes the links of a project, also the global links.
   - `pnpm.pack` writes a tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the lockfile in one call.

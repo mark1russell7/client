@@ -2662,13 +2662,13 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "random",
-      "reason": "function-parameter",
-      "detail": "source: (seed: number) => Source"
+      "reason": "output-not-json",
+      "detail": "an object with the method next"
     },
     {
       "name": "randomOf",
-      "reason": "function-parameter",
-      "detail": "source: (seed: number) => Source"
+      "reason": "output-not-json",
+      "detail": "an object with the method next"
     }
   ],
   "others": {

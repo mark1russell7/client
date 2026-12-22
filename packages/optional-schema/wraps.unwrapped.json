@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/optional/schema": {
+      "schemaChecker": {
+        "kind": "object-output",
+        "reason": "Its result holds the checker, a function. A function of the home that gives the result of the check in one call is its form as data."
+      }
+    }
+  }
+}

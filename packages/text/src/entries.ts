@@ -12,6 +12,7 @@ import * as english from "@mark1russell7/text/english";
 import * as englishSearch from "@mark1russell7/text/english-search";
 import * as html from "@mark1russell7/text/html";
 import * as length from "@mark1russell7/text/length";
+import * as lines from "@mark1russell7/text/lines";
 import * as links from "@mark1russell7/text/links";
 import * as order from "@mark1russell7/text/order";
 import * as parts from "@mark1russell7/text/parts";
@@ -56,6 +57,7 @@ const WRAPPED: readonly (readonly [manifest: ExportsManifest, functions: Readonl
   [englishSearchManifest, englishSearch],
   [htmlManifest, html],
   [lengthManifest, length],
+  [linesManifest, lines],
   [linksManifest, links],
   [orderManifest, order],
   [partsManifest, parts],
@@ -70,10 +72,10 @@ const WRAPPED: readonly (readonly [manifest: ExportsManifest, functions: Readonl
 ];
 
 /**
- * The manifest of each entry of the home other than the root. The entries `./lines`, `./print` and
- * `./vector` have no procedure, and their manifests give the reason for each function.
+ * The manifest of each entry of the home other than the root. The entries `./print` and `./vector`
+ * have no procedure, and their manifests give the reason for each function.
  */
-export const textEntryManifests: readonly ExportsManifest[] = [...WRAPPED.map(([manifest]) => manifest), linesManifest, printManifest, vectorManifest];
+export const textEntryManifests: readonly ExportsManifest[] = [...WRAPPED.map(([manifest]) => manifest), printManifest, vectorManifest];
 
 /** The generated procedures `text.<entry>.<function>`, for example `text.bm25.bm25Rank`. */
 export const textEntryProcedures: readonly AnyProcedure[] = WRAPPED.flatMap(([manifest, functions]) => exportsModule(manifest, functions, { name: "@procedures/text" }).procedures);

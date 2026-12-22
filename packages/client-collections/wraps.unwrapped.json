@@ -1,0 +1,179 @@
+{
+  "homes": {
+    "@mark1russell7/collections": {
+      "asSettled": {
+        "kind": "object-input",
+        "reason": "It needs promises, Promise objects that settle later."
+      },
+      "blockMethods": {
+        "kind": "object-input",
+        "reason": "It needs target, an object with methods, and a Set of method names and symbols."
+      },
+      "bounded": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a collection with methods."
+      },
+      "boundedDeque": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a deque with methods."
+      },
+      "boundedList": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a list with methods."
+      },
+      "boundedMap": {
+        "kind": "object-input",
+        "reason": "Its option clock is an object with the method now."
+      },
+      "boundedQueue": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a queue with methods."
+      },
+      "buildList": {
+        "kind": "callback",
+        "reason": "It needs builder, a function that adds the items to a new list."
+      },
+      "buildMap": {
+        "kind": "callback",
+        "reason": "It needs builder, a function that adds the entries to a new map."
+      },
+      "bundle": {
+        "kind": "callback",
+        "reason": "It needs layers: each layer is a function of a collection."
+      },
+      "compose": {
+        "kind": "callback",
+        "reason": "It needs layers: each layer is a function of a collection."
+      },
+      "emptyList": {
+        "kind": "object-output",
+        "reason": "It gives an empty immutable list: an object with the method set."
+      },
+      "emptyMap": {
+        "kind": "object-output",
+        "reason": "It gives an empty immutable map: an object with the method set."
+      },
+      "emptyQueue": {
+        "kind": "object-output",
+        "reason": "It gives an empty immutable queue: an object with the method offer."
+      },
+      "enhanceMethod": {
+        "kind": "callback",
+        "reason": "It needs enhancer, a function that wraps a method."
+      },
+      "evented": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a collection with the method add. The layer gives a collection with methods."
+      },
+      "eventedDeque": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a deque with the method addFirst. The layer gives a deque with methods."
+      },
+      "eventedList": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a list with the method set. The layer gives a list with methods."
+      },
+      "eventedMap": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with the method set. The layer gives a map with methods."
+      },
+      "eventedQueue": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a queue with the method offer. The layer gives a queue with methods."
+      },
+      "immutableListOf": {
+        "kind": "object-output",
+        "reason": "It gives an immutable list: an object with the method set."
+      },
+      "immutableMapOf": {
+        "kind": "object-output",
+        "reason": "It gives an immutable map: an object with the method set."
+      },
+      "interceptMethods": {
+        "kind": "callback",
+        "reason": "It needs interceptor, a function of each call of a method."
+      },
+      "lruMap": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with methods."
+      },
+      "nCopies": {
+        "kind": "object-output",
+        "reason": "It gives an immutable list of n copies: an object with the method set."
+      },
+      "readonlyCollection": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a collection with the method contains. The layer gives a collection with methods."
+      },
+      "readonlyList": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a list with the method get. The layer gives a list with methods."
+      },
+      "readonlyMap": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with the method has. The layer gives a map with methods."
+      },
+      "readonlyQueue": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a queue with the method peek. The layer gives a queue with methods."
+      },
+      "removalSource": {
+        "kind": "object-output",
+        "reason": "It gives a source of removals: an object with the method on."
+      },
+      "removalsOf": {
+        "kind": "object-output",
+        "reason": "It gives a source of removals: an object with the method on."
+      },
+      "rwLock": {
+        "kind": "object-output",
+        "reason": "It gives a read-write lock: an object with the method acquire."
+      },
+      "safeDeque": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a deque with the method addFirst. The layer gives a deque with methods."
+      },
+      "safeList": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a list with the method set. The layer gives a list with methods."
+      },
+      "safeMap": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with the method set. The layer gives a map with methods."
+      },
+      "safeQueue": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a queue with the method offer. The layer gives a queue with methods."
+      },
+      "semaphore": {
+        "kind": "object-output",
+        "reason": "It gives a semaphore: an object with the method acquire."
+      },
+      "singletonList": {
+        "kind": "object-output",
+        "reason": "It gives an immutable list of one item: an object with the method set."
+      },
+      "singletonMap": {
+        "kind": "object-output",
+        "reason": "It gives an immutable map of one entry: an object with the method set."
+      },
+      "summaryTree": {
+        "kind": "other-entry",
+        "procedure": "collections.summaryTree.of",
+        "reason": "The package of the entry ./summary-tree wraps the tree as a handle."
+      },
+      "tap": {
+        "kind": "callback",
+        "reason": "It needs fn, a function of each value."
+      },
+      "ttlCollection": {
+        "kind": "object-input",
+        "reason": "Its option clock is an object with the method now."
+      },
+      "ttlMap": {
+        "kind": "object-output",
+        "reason": "It gives a layer: a function of next, a map with methods."
+      }
+    }
+  }
+}

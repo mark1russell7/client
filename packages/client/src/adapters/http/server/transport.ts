@@ -99,12 +99,14 @@ export class HttpServerTransport implements ServerTransport {
         secretQuery: options.secretQuery,
         addressing: options.addressing,
         batch: options.batch,
+        handles: options.handles,
         cors: corsOptions,
       },
       {
         legacy: true,
         matchAll: true,
         face: { name: "HttpServerTransport", originOption: "corsOptions.origin" },
+        logger: this.logger,
         methodOf: (req) => urlStrategy(req as Request),
         sendJson: (res, status, body) => {
           (res as Response).status(status).json(body);

@@ -59,12 +59,14 @@ describe("the command line of each script", () => {
   it("coverage-spread.ts writes the same floors for the two forms", () => {
     const totals = join(work, "totals", "run-1");
     mkdirSync(totals, { recursive: true });
-    writeFileSync(join(totals, "coverage-totals.json"), JSON.stringify({ a: { lines: 90.12, statements: 90, functions: 80, branches: 70 } }));
-    const [words, equals] = [join(work, "words.json"), join(work, "equals.json")];
+    writeFileSync(join(totals, "coverage-totals.json"), JSON.stringify({ "@procedures/text": { lines: 90.12, statements: 90, functions: 80, branches: 70 } }));
+    const [words, equals] = [join(work, "words"), join(work, "equals")];
     assert.equal(start("scripts/coverage-spread.ts", [join(work, "totals"), "--out", words]).status, 0);
     assert.equal(start("scripts/coverage-spread.ts", [`--out=${equals}`, join(work, "totals")]).status, 0);
-    assert.match(readFileSync(words, "utf8"), /90\.1/);
-    assert.equal(readFileSync(equals, "utf8"), readFileSync(words, "utf8"));
+    // The script writes the floor of each package into its folder below the output folder
+    const floorOf = (out: string): string => readFileSync(join(out, "packages", "text", "coverage-floor.json"), "utf8");
+    assert.match(floorOf(words), /90\.1/);
+    assert.equal(floorOf(equals), floorOf(words));
   });
 
   it("bench-compare.ts uses the factor of each form, and refuses a factor that is not a number", () => {

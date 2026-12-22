@@ -432,7 +432,7 @@ Open points:
 
 `@vitest/coverage-v8` at the root, with thresholds that only go up.
 
-**Result.** `scripts/coverage.ts` runs the tests of each package with coverage and compares them with `coverage-baseline.json`. The floors only go up. The CI job `coverage` uploads the raised floors as an artifact. The first floors come from that artifact, because this computer is shared and does not run the full gate.
+**Result.** `scripts/coverage.ts` runs the tests of each package with coverage and compares them with the floor of the package in `coverage-floor.json`. The floors only go up. The CI job `coverage` uploads the raised floors as an artifact. The first floors come from that artifact, because this computer is shared and does not run the full gate.
 
 ### R32. Stage 3
 
