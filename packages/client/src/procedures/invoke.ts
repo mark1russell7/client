@@ -51,6 +51,7 @@ import type { ReportProgress } from "./progress.js";
 import type { EventBus } from "../events/types.js";
 import type { Principal } from "../server/types.js";
 import { getGlobalEventBus, withEventBusSignal } from "../events/bus.js";
+import { PRINCIPAL, deadlinePassed, endScope, follow, withActiveScope, type Scope, type ScopeKey } from "../call-scope.js";
 
 // =============================================================================
 // Errors
@@ -128,7 +129,9 @@ function checkDepth(invocation: Invocation, maxDepth: number | undefined): void 
   }
 }
 
-function abortError(path: ProcedurePath): InvocationError {
+/** The error of a call whose signal aborted: `TIMEOUT` when the deadline of its scope passed, else `ABORTED`. */
+function abortError(path: ProcedurePath, scope?: Scope): InvocationError {
+  if (deadlinePassed(scope)) return new InvocationError("TIMEOUT", `The deadline of the call passed: ${pathToKey(path)}`, path);
   return new InvocationError("ABORTED", `Procedure was aborted: ${pathToKey(path)}`, path);
 }
 
@@ -152,6 +155,11 @@ export interface InvokeOptions {
   metadata?: Record<string, unknown> | undefined;
   /** When the signal aborts, a stream stops, and its handler gets `return()`. */
   signal?: AbortSignal | undefined;
+  /**
+   * The scope of the request of the call. The call then runs in a `call` child of it
+   * (`ctx.scope`), and each nested call runs in a `call` child of the scope of its parent.
+   */
+  scope?: Scope | undefined;
   repository?: RepositoryProvider | undefined;
   /** The bus of `ctx.bus`. The default is the global bus of `getGlobalEventBus()`. */
   bus?: EventBus | undefined;
@@ -467,7 +475,7 @@ function prepareInvocation(
   if (!procedure.handler) {
     throw new InvocationError("NO_HANDLER", `Procedure has no handler: ${pathToKey(path)}`, path);
   }
-  if (options.signal?.aborted) throw abortError(path);
+  if (options.signal?.aborted) throw abortError(path, options.scope);
 
   const invocation: Invocation = {
     id: ++invocationCount,
@@ -488,7 +496,7 @@ function prepareInvocation(
   const deadline = invocation.capability.deadline;
   const ownDeadline = deadline !== undefined && options.parent?.capability.deadline !== deadline;
   const interceptors = ownDeadline
-    ? [timeoutAfterMs({ ms: Math.max(0, deadline - Date.now()), appliesTo: () => true }), ...(options.interceptors ?? [])]
+    ? [timeoutAfterMs({ ms: Math.max(0, deadline - Date.now()), appliesTo: () => true, scope: options.scope }), ...(options.interceptors ?? [])]
     : (options.interceptors ?? []);
   return { invocation, interceptors, options };
 }
@@ -553,7 +561,7 @@ function usesRegistry(procedure: AnyProcedure): boolean {
 /** The end of the chain: the admission of the call, then its run (`runAdmitted`). */
 async function runInvocation<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
   const { procedure, path } = invocation;
-  if (options.signal?.aborted) throw abortError(path);
+  if (options.signal?.aborted) throw abortError(path, options.scope);
 
   // The admission: before the input validation, so a refused call learns nothing from its input
   const parent = invocation.parent;
@@ -574,7 +582,7 @@ async function runInvocation<TOutput>(invocation: Invocation, options: InvokeOpt
     release = typeof admitted === "function" || !admitted ? admitted : await admitted;
     if (options.signal?.aborted) {
       if (release) await release();
-      throw abortError(path);
+      throw abortError(path, options.scope);
     }
   }
   if (!release) return runAdmitted<TOutput>(invocation, options);
@@ -598,8 +606,32 @@ async function releasedAfter<TOutput>(running: Promise<ProcedureOutput<TOutput>>
   return output;
 }
 
-/** The run of an admitted call: the validation, the context, the handler and the output. */
-async function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
+/**
+ * This function makes the scope of an invocation: a `call` child of the scope of its request or of
+ * its parent invocation. A narrower deadline of the capability is its deadline. It follows the signal
+ * of the call, so a stop that does not come from the scope of the request also reaches it.
+ */
+function openCallScope(outer: Scope, invocation: Invocation, options: InvokeOptions): Scope {
+  const { capability, parent, path, principal } = invocation;
+  const own = capability.deadline === undefined ? undefined : Math.max(0, capability.deadline - Date.now());
+  const scope = outer.child("call", pathToKey(path), {
+    // The two clocks can differ by a part of a millisecond, so an equal deadline makes no timer
+    ...(own !== undefined && own < outer.remaining() - 1 ? { timeout: own } : {}),
+    ...(principal !== undefined && parent === undefined ? { bind: [{ key: PRINCIPAL as ScopeKey<unknown>, value: principal }] } : {}),
+  });
+  follow(scope, options.signal);
+  return scope;
+}
+
+/** The run of an admitted call. With the scope of a request, it runs in a scope of its own until its end. */
+function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
+  if (options.scope === undefined) return runHandler<TOutput>(invocation, options);
+  const scope = openCallScope(options.scope, invocation, options);
+  return releasedAfter(runHandler<TOutput>(invocation, { ...options, scope }), () => endScope(scope));
+}
+
+/** The steps of an admitted call: the validation, the context, the handler and the output. */
+async function runHandler<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
   const { procedure, path, input } = invocation;
   const handler = procedure.handler!;
   let data: unknown = input;
@@ -626,15 +658,17 @@ async function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptio
   if (registry?.lazy && usesRegistry(procedure)) await registry.loadAll();
 
   // The handler starts here, before the first await (the site's trace depends on it)
-  const result: unknown = invocation.depth === 0
-    ? await timedHandler(path, () => handler(data, createProcedureContext(procedure, { ...options, capability: invocation.capability }, invocation)))
-    : await handler(data, createProcedureContext(procedure, { ...options, capability: invocation.capability }, invocation));
+  const run = (): unknown => handler(data, createProcedureContext(procedure, { ...options, capability: invocation.capability }, invocation));
+  const start = (): unknown => (invocation.depth === 0 ? timedHandler(path, run) : run());
+  // With a scope, it is the active scope of the handler: a client of the service reads it there
+  const active = options.scope === undefined ? otelContext.active() : withActiveScope(otelContext.active(), options.scope);
+  const result: unknown = await (options.scope === undefined ? start() : otelContext.with(active, start));
   // The output filter examines only what leaves the host
   const admit = invocation.depth === 0 ? options.admitItem : undefined;
   if (isAsyncIterable(result)) {
     // The reader takes the items after this call returned, in its own context. Thus each step of the
     // handler runs in the context of its call, as the handler of a single value does.
-    const steps = stepsIn(otelContext.active(), result);
+    const steps = stepsIn(active, result);
     // A reader that closes the stream before its first item closes the result of the handler too
     const items = closableUnread(validatedItems(procedure, steps, options.signal), steps);
     return {
@@ -766,6 +800,7 @@ export function createProcedureContext(
     resources: invocation && options.resources ? options.resources(invocation) : (EMPTY_RESOURCES as ResourcesOf),
   };
   if (options.signal) context.signal = options.signal;
+  if (options.scope) context.scope = options.scope;
   if (options.expose) context.expose = options.expose;
   if (options.repository) context.repository = options.repository;
   if (options.onRef) context.onRef = options.onRef;

@@ -12,6 +12,7 @@ import type { Metadata, Status, Method } from "../client/types.js";
 import type { CapabilityRequest, ProcedurePath } from "../procedures/types.js";
 import type { ExposedError } from "./error-policy.js";
 import type { Logger } from "../logger.js";
+import type { Scope } from "../call-scope.js";
 import { methodName } from "./method.js";
 
 // Re-export Method from client types
@@ -55,6 +56,13 @@ export interface ServerRequest<TReq = unknown> {
 
   /** Abort signal for cancellation */
   signal?: AbortSignal;
+
+  /**
+   * The scope of the request, as the HTTP transport of `@mark1russell7/service` makes it. The server
+   * reads the signal, the deadline, the trace and the identity of the call from it. The face sets it,
+   * not the caller. Without a scope, the signal and the metadata of the request give these facts.
+   */
+  scope?: Scope | undefined;
 
   /**
    * The face that took the request: `"http"`, `"websocket"`, `"port"` or `"mcp"` (roadmap CLI-80). The face

@@ -45,6 +45,7 @@ import type { ServerDebugReport } from "./types.js";
 import type { KeyedLimiter, LimiterStore } from "@mark1russell7/service/limiter";
 import { CallLimitError, callLimiter, limitedCall, rateLimitedResponse, type CallEntry, type CallLimit, type CallLimiter, type CallLimitRelease } from "./limits.js";
 import { writeLog } from "../logger.js";
+import { contextOfScope, endScope, requestEntry, type Scope } from "../call-scope.js";
 import { meetExpose } from "./face-rules.js";
 
 // =============================================================================
@@ -443,9 +444,13 @@ function withRequestTimeout(
   request: ServerRequest<unknown>,
   order: ClearanceOrder | undefined
 ): Capability | undefined {
-  const timeoutMs = request.metadata[TIMEOUT_METADATA_KEY];
-  if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs < 0) return capability;
-  return narrowCapability(capability, { timeoutMs }, order);
+  const sent = request.metadata[TIMEOUT_METADATA_KEY];
+  // The deadline of the scope of the request has the header timeout-ms and the time of its connection
+  const timeoutMs = Math.min(
+    typeof sent === "number" && Number.isFinite(sent) && sent >= 0 ? sent : Number.POSITIVE_INFINITY,
+    request.scope?.remaining() ?? Number.POSITIVE_INFINITY,
+  );
+  return Number.isFinite(timeoutMs) ? narrowCapability(capability, { timeoutMs }, order) : capability;
 }
 
 // =============================================================================
@@ -1029,7 +1034,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       // result of this call (audit s21). The JSON of the principal has no NUL character.
       const principal = request.principal ? JSON.stringify([request.principal.via, request.principal.id]) : "";
       return idempotencyKey === undefined || isRepeatable(effectsOf(procedure))
-        ? this.run(procedure, request, joinSignals(request.signal, this.lifetime.signal), start)
+        ? this.run(procedure, request, joinSignals(request.signal ?? request.scope?.signal, this.lifetime.signal), start, request.scope)
         : this.runKeyed(procedure, request, `${key}\u0000${principal}\u0000${idempotencyKey}`, start);
     }, admission.release);
   }
@@ -1196,6 +1201,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       if (!principal) return unauthorized("Unauthorized: the server did not accept the credentials");
       request.principal = principal;
     }
+    // A layer before the face can authenticate the request. Its principal is the identity of the scope.
+    if (request.principal === undefined && request.scope?.identity !== undefined) request.principal = request.scope.identity;
     return undefined;
   }
 
@@ -1320,18 +1327,25 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
           request.signal?.removeEventListener("abort", stopRun);
         };
         this.lifetime.signal.addEventListener("abort", stopRun, { once: true });
+        // The run does not stop with its caller, so its scope is an entry of its own next to the
+        // scope of the request
+        const scope = request.scope && requestEntry(request.scope, pathToKey(procedure.path), { trace: request.scope.trace });
+        const end = (): void => {
+          unlink();
+          if (scope) endScope(scope, (error) => writeLog(this.logger, "error", "A resource of a call did not close", { requestId: request.id, error }, "[ProcedureServer] A resource of a call did not close:", error));
+        };
         let response: ServerResponse<unknown> | undefined;
         try {
-          response = await this.run(procedure, request, detached.signal, start);
+          response = await this.run(procedure, request, detached.signal, start, scope);
         } finally {
           // A response without a stream is done. A stream keeps the link until its end.
-          if (!response?.stream) unlink();
+          if (!response?.stream) end();
         }
         if (!response.stream) return response;
         // A stream follows its caller again
         if (request.signal?.aborted) detached.abort();
         else request.signal?.addEventListener("abort", stopRun, { once: true });
-        return { ...response, stream: releasedAtEnd(response.stream, unlink) };
+        return { ...response, stream: releasedAtEnd(response.stream, end) };
       },
       // A retryable error lets the next try run again: the handler said that a retry is safe
       (response) => !(response.status.type === "error" && response.status.retryable),
@@ -1408,7 +1422,9 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
 
   /** This method makes the context of the call of `request`, and keeps its slot for the log lines after the call. */
   private openCall(request: ServerRequest<unknown>): Context {
-    const { context, slot } = withCallSlot(servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request)), enduserOf(request.principal)));
+    const { context, slot } = withCallSlot(
+      servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request), contextOfScope(request.scope)), enduserOf(request.principal))
+    );
     this.callSlots.set(request, slot);
     return context;
   }
@@ -1422,8 +1438,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     return this.callSlots.get(request)?.active ?? this.openCall(request);
   }
 
-  /** Run a procedure for a request with a signal. `start` is the time at which the server got the call. */
-  private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined, start: number): Promise<ServerResponse<unknown>> {
+  /** Run a procedure for a request with a signal, in a scope. `start` is the time at which the server got the call. */
+  private async run(procedure: AnyProcedure, request: ServerRequest<unknown>, signal: AbortSignal | undefined, start: number, scope: Scope | undefined): Promise<ServerResponse<unknown>> {
     // The call uses the storages that it takes until its end: the end of a stream, for a stream
     const { repository, release } = this.callRepository();
     let streams = false;
@@ -1448,6 +1464,8 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         registry: this.procedureRegistry,
         metadata: request.metadata,
         signal,
+        // The context of the call comes from the scope of its request, and the nested calls are its children
+        ...(scope !== undefined ? { scope } : {}),
         // What the face of the call offers: it asks the person, and it shows the progress (CLI-12)
         ...(request.elicit ? { elicit: request.elicit } : {}),
         // The objects with a state of the owner of the request
