@@ -64,6 +64,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@procedures/http": "workspace:*",
     "@procedures/shell": "workspace:*"
   },
@@ -74,7 +75,6 @@
     "vitest": "^5.0.3",
     "fast-check": "^4.10.2",
     "@mark1russell7/rigor-testkit": "^0.2.10",
-    "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",

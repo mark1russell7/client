@@ -173,6 +173,23 @@ const { data } = await renderScreenshotBytes({
 
 When the search finds no browser, each render gives an error that names `PDF_BROWSER`. The name comes from `@procedures/pdf`, the first home of the search.
 
+### The browser of a Playwright script
+
+`launchChromium(chromium, options)` starts a browser for a script that uses Playwright. The caller gives the `chromium` object, so this package does not depend on Playwright.
+
+```ts
+import { chromium } from "playwright";
+import { launchChromium } from "@procedures/browser";
+
+const browser = await launchChromium(chromium, { launch: { headless: true } });
+```
+
+1. The helper starts the bundled build of Playwright.
+2. When that build does not start, the helper starts the browser that `findBrowser` gives.
+3. When no browser starts, it throws a `BrowserLaunchError`. The message names the wanted build, each installed build and the path of the system browser. The field `facts` has the same data.
+
+`chromiumBuilds(names)` gives the Chromium builds of a folder listing. `playwrightBrowsersFolder(options)` gives the folder of the builds. With an SDK of OpenTelemetry, each launch is one span, `browser launch`. The span names the browser that started, and it has no path.
+
 ## The bookmarks of the profiles
 
 ```ts

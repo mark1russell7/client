@@ -74,8 +74,9 @@ export function siteHeadOptions(images: boolean): HeadOptions {
 
 async function launchChromium(): Promise<PrerenderBrowser & { close(): Promise<unknown> }> {
   const { chromium } = await import("@playwright/test");
+  const { launchChromium: launchBrowser } = await import("@procedures/browser");
   try {
-    return await chromium.launch();
+    return await launchBrowser(chromium);
   } catch (error) {
     throw new Error(
       [

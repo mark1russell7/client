@@ -9,6 +9,7 @@
 BOOKMARK_FILES: dist/bookmarks.d.ts#BOOKMARK_FILES
 BROWSER_ENV: dist/browser.d.ts#BROWSER_ENV
 BROWSER_NAMES: dist/browser.d.ts#BROWSER_NAMES
+BROWSER_TRACER_NAME: dist/launch.d.ts#BROWSER_TRACER_NAME
 Bookmark: dist/bookmarks.d.ts#Bookmark
 BookmarkFile: dist/profiles.d.ts#BookmarkFile
 BookmarkFileKind: dist/bookmarks.d.ts#BookmarkFileKind
@@ -16,6 +17,8 @@ BookmarkFolder: dist/bookmarks.d.ts#BookmarkFolder
 BookmarkProblem: dist/bookmarks.d.ts#BookmarkProblem
 BookmarkSource: dist/bookmarks.d.ts#BookmarkSource
 BrowserDataFolder: dist/profiles.d.ts#BrowserDataFolder
+BrowserLaunchError: dist/launch.d.ts#BrowserLaunchError
+BrowserLaunchFacts: dist/launch.d.ts#BrowserLaunchFacts
 type BrowserLauncher: dist/cdp.d.ts#BrowserLauncher
 type BrowserSession: dist/session.d.ts#BrowserSession
 type BrowserSessionOptions: dist/session.d.ts#BrowserSessionOptions
@@ -25,18 +28,25 @@ CdpError: dist/cdp.d.ts#CdpError
 type CdpListener: dist/cdp.d.ts#CdpListener
 type CdpTransport: dist/cdp.d.ts#CdpTransport
 ChromeBookmarks: dist/bookmarks.d.ts#ChromeBookmarks
+ChromiumBuild: dist/launch.d.ts#ChromiumBuild
+ChromiumBuildKind: dist/launch.d.ts#ChromiumBuildKind
+ChromiumLauncher: dist/launch.d.ts#ChromiumLauncher
 type CommandRunner: dist/run.d.ts#CommandRunner
 DEFAULT_SCREENSHOT_SIZE: dist/screenshot-format.d.ts#DEFAULT_SCREENSHOT_SIZE
 DEFAULT_TIMEOUT_MS: dist/run.d.ts#DEFAULT_TIMEOUT_MS
 FileAccess: dist/profiles.d.ts#FileAccess
 FindBrowserOptions: dist/browser.d.ts#FindBrowserOptions
 type HeadlessOptions: dist/run.d.ts#HeadlessOptions
+LAUNCH_SPAN_ATTRIBUTES: dist/launch.d.ts#LAUNCH_SPAN_ATTRIBUTES
+LaunchChromiumOptions: dist/launch.d.ts#LaunchChromiumOptions
+LaunchFailure: dist/launch.d.ts#LaunchFailure
 MAX_BOOKMARKS_BYTES: dist/bookmarks.d.ts#MAX_BOOKMARKS_BYTES
 MAX_BOOKMARK_DEPTH: dist/bookmarks.d.ts#MAX_BOOKMARK_DEPTH
 MAX_SCREENSHOT_SIDE: dist/screenshot-format.d.ts#MAX_SCREENSHOT_SIDE
 PROFILE_BROWSERS: dist/profiles.d.ts#PROFILE_BROWSERS
 type PageSource: dist/run.d.ts#PageSource
 ParseChromeBookmarksOptions: dist/bookmarks.d.ts#ParseChromeBookmarksOptions
+PlaywrightFolderOptions: dist/launch.d.ts#PlaywrightFolderOptions
 ProfileBrowser: dist/profiles.d.ts#ProfileBrowser
 type RenderPdfOptions: dist/pdf.d.ts#RenderPdfOptions
 type RenderPdfResult: dist/pdf.d.ts#RenderPdfResult
@@ -54,16 +64,19 @@ WINDOWS_BROWSER_NAMES: dist/browser.d.ts#WINDOWS_BROWSER_NAMES
 browserCandidates: dist/browser.d.ts#browserCandidates
 browserDataFolders: dist/profiles.d.ts#browserDataFolders
 chromeTime: dist/bookmarks.d.ts#chromeTime
+chromiumBuilds: dist/launch.d.ts#chromiumBuilds
 diskFileAccess: dist/profiles.d.ts#diskFileAccess
 findBookmarkFiles: dist/profiles.d.ts#findBookmarkFiles
 findBrowser: dist/browser.d.ts#findBrowser
 isImageFile: dist/screenshot-format.d.ts#isImageFile
 isPdfFile: dist/pdf.d.ts#isPdfFile
+launchChromium: dist/launch.d.ts#launchChromium
 openBrowserSession: dist/session.d.ts#openBrowserSession
 parseChromeBookmarks: dist/bookmarks.d.ts#parseChromeBookmarks
 pdfArgs: dist/pdf.d.ts#pdfArgs
 pdfPageCount: dist/pdf-pages.d.ts#pdfPageCount
 pipeLauncher: dist/cdp.d.ts#pipeLauncher
+playwrightBrowsersFolder: dist/launch.d.ts#playwrightBrowsersFolder
 policyProxyArgs: dist/run.d.ts#policyProxyArgs
 profileNames: dist/bookmarks.d.ts#profileNames
 readBookmarkFile: dist/profiles.d.ts#readBookmarkFile
@@ -217,6 +230,76 @@ export interface CdpTransport {
 
 ### dist/cdp.d.ts#pipeLauncher
 export declare const pipeLauncher: BrowserLauncher;
+
+### dist/launch.d.ts#BROWSER_TRACER_NAME
+export declare const BROWSER_TRACER_NAME = "@procedures/browser";
+
+### dist/launch.d.ts#BrowserLaunchError
+export declare class BrowserLaunchError extends Error {
+    readonly name: string;
+    readonly facts: BrowserLaunchFacts;
+    constructor(facts: BrowserLaunchFacts);
+}
+
+### dist/launch.d.ts#BrowserLaunchFacts
+export interface BrowserLaunchFacts {
+    readonly wanted: string | undefined;
+    readonly folder: string | undefined;
+    readonly installed: readonly ChromiumBuild[];
+    readonly system: string | undefined;
+    readonly failures: readonly LaunchFailure[];
+}
+
+### dist/launch.d.ts#ChromiumBuild
+export interface ChromiumBuild {
+    readonly folder: string;
+    readonly kind: ChromiumBuildKind;
+    readonly build: number;
+}
+
+### dist/launch.d.ts#ChromiumBuildKind
+export type ChromiumBuildKind = "chromium" | "chromium_headless_shell";
+
+### dist/launch.d.ts#ChromiumLauncher
+export interface ChromiumLauncher<LaunchOptions extends object, Browser> {
+    executablePath(): string;
+    launch(options?: LaunchOptions): Promise<Browser>;
+}
+
+### dist/launch.d.ts#LAUNCH_SPAN_ATTRIBUTES
+export declare const LAUNCH_SPAN_ATTRIBUTES: {
+    readonly source: "browser.launch.source";
+    readonly attempts: "browser.launch.attempts";
+    readonly errorType: "error.type";
+};
+
+### dist/launch.d.ts#LaunchChromiumOptions
+export interface LaunchChromiumOptions<LaunchOptions extends object> extends FindBrowserOptions {
+    readonly launch?: LaunchOptions | undefined;
+    readonly list?: ((folder: string) => readonly string[]) | undefined;
+}
+
+### dist/launch.d.ts#LaunchFailure
+export interface LaunchFailure {
+    readonly source: "bundled" | "system";
+    readonly error: unknown;
+}
+
+### dist/launch.d.ts#PlaywrightFolderOptions
+export interface PlaywrightFolderOptions {
+    readonly executable?: string | undefined;
+    readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    readonly platform?: NodeJS.Platform | undefined;
+}
+
+### dist/launch.d.ts#chromiumBuilds
+export declare function chromiumBuilds(names: readonly string[]): ChromiumBuild[];
+
+### dist/launch.d.ts#launchChromium
+export declare function launchChromium<LaunchOptions extends object, Browser>(chromium: ChromiumLauncher<LaunchOptions, Browser>, options?: LaunchChromiumOptions<LaunchOptions>): Promise<Browser>;
+
+### dist/launch.d.ts#playwrightBrowsersFolder
+export declare function playwrightBrowsersFolder(options?: PlaywrightFolderOptions): string | undefined;
 
 ### dist/pdf-pages.d.ts#pdfPageCount
 export declare function pdfPageCount(pdf: Uint8Array): number;
