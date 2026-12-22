@@ -2,7 +2,7 @@
  * A meter for the GraphQL calls of the REST client of GitHub.
  *
  * GitHub has a budget for `POST /graphql` that is apart from the budget of the REST calls. The meter is a transport of
- * `createRestClient`, so it sees the headers of each answer, and it is right when calls run at the same time.
+ * `createRestClient`, so it sees the headers of each answer. Its counts stay correct for calls at the same time.
  *
  * - The meter counts each GraphQL request that it sends, for its caller name. The records have the format of the conditional GET client.
  * - Before the first GraphQL request, it reads `GET /rate_limit`. GitHub does not count that read.
