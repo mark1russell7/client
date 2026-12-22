@@ -609,6 +609,8 @@ export interface ExportsFunctionOverlay {
     readonly effects?: Effects;
     readonly fsRoot?: FsRootRules;
     readonly exempt?: string;
+    readonly signature?: number;
+    readonly errors?: readonly string[];
 }
 
 ### dist/exports/generate.d.ts#ExportsOverlay
@@ -699,10 +701,11 @@ export interface ExportProcedure {
     readonly effects?: Effects;
     readonly fsRoot?: FsRootRules;
     readonly generics?: readonly string[];
+    readonly omitted?: readonly string[];
 }
 
 ### dist/exports/types.d.ts#ExportsCodec
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date";
+export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date" | "error" | "iterated";
 
 ### dist/exports/types.d.ts#ExportsConstruct
 export interface ExportsConstruct {
@@ -816,6 +819,7 @@ export declare const UNWRAPPED_FILE = "wraps.unwrapped.json";
 export interface UnwrappedEntry {
     readonly item?: string;
     readonly kind?: string;
+    readonly procedure?: string;
     readonly reason: string;
 }
 

@@ -259,7 +259,7 @@ export declare class Reel {
 export declare function reelOf(values: readonly number[]): Reel;
 /** The items of an iterable in a list: an iterable of a type parameter takes the handle of each iterable class. */
 export declare function listOf<T>(items: Iterable<T>): T[];
-/** The natural numbers below a limit: an iterable output is not JSON, because an iterable can have no end. */
+/** The natural numbers below a limit: an iterable output is the list of its items. */
 export declare function naturals(limit: number): Iterable<number>;
 /** A source of values: a named type with an iterable. */
 export interface Source {
