@@ -1,8 +1,8 @@
 /**
  * The procedures of @procedures/gh as data. Importing this file registers nothing.
  *
- * Each procedure runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and no
- * shell (roadmap R42). The reads declare `reads: ["network"]`. The procedures that make or change
+ * Each procedure but one runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
+ * no shell (roadmap R42). `gh.pr.ref` is a pure function of its input. The reads declare `reads: ["network"]`. The procedures that make or change
  * something on GitHub declare `writes: ["network"]`. `gh.run.download` writes files, so it
  * declares `writes: ["fs"]`.
  *
@@ -14,6 +14,7 @@ import { definePackage, pathToKey, type AnyProcedure, type Effects, type FsRootR
 import shellModule from "@procedures/shell/module";
 import { ghPrList } from "./procedures/gh/pr/list.js";
 import { ghPrView } from "./procedures/gh/pr/view.js";
+import { ghPrRef } from "./procedures/gh/pr/ref.js";
 import { ghPrChecks } from "./procedures/gh/pr/checks.js";
 import { ghPrCommits } from "./procedures/gh/pr/commits.js";
 import { PULL_COMMITS_MAX } from "./states.js";
@@ -34,6 +35,8 @@ import { ghRunDownload } from "./procedures/gh/run/download.js";
 import { ghRunLog } from "./procedures/gh/run/log.js";
 import { ghApi } from "./procedures/gh/api.js";
 
+/** A pure function of the input: it runs no command and sends no request. */
+const PURE: Effects = { reads: [], writes: [] };
 /** A read of GitHub: it changes nothing. */
 const READS: Effects = { reads: ["network"], writes: [] };
 /** A write to GitHub that makes something new: not destructive, and a second call makes a second one. */
@@ -94,7 +97,33 @@ function gh<I, O>(
     .build() as unknown as AnyProcedure;
 }
 
+/** The procedure `gh.pr.ref`. It is the only one that does not run gh, so it declares no call of shell.run. */
+const prRef = createProcedure()
+  .path(["gh", "pr", "ref"])
+  .input(z.object({ text: z.string().min(1).describe("The ref: 12, #12, owner/name#12, or the URL of the pull request") }))
+  .output(
+    z.object({
+      ref: z
+        .object({ repo: z.string().optional().describe("The repository as owner/name, in lower case"), number: z.number().int().describe("The number") })
+        .optional()
+        .describe("The ref (absent when the text is not a ref)"),
+      forms: z
+        .object({
+          number: z.string().optional().describe("12"),
+          hash: z.string().optional().describe("#12"),
+          short: z.string().optional().describe("owner/name#12, when the text names the repository"),
+          url: z.string().optional().describe("The URL of the page, when the text names the repository"),
+        })
+        .optional()
+        .describe("The ref in each form"),
+    }),
+  )
+  .meta({ description: "Read the ref of a pull request from a text, and write it in each form", args: ["text"], shorts: {}, output: "json", effects: PURE })
+  .handler(ghPrRef as never)
+  .build() as unknown as AnyProcedure;
+
 const procedures: AnyProcedure[] = [
+  prRef,
   gh(
     ["gh", "pr", "list"],
     "The pull requests of a repository",
