@@ -7,6 +7,7 @@
 
 import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
 import type { PullCommit } from "./states.js";
+import type { PullRefForm, PullTextRef } from "./pull-ref.js";
 
 /** The fields of each gh procedure. */
 export interface GhCommonInput {
@@ -48,6 +49,17 @@ export interface GhPrViewInput extends GhCommonInput {
   pr: string;
 }
 export type GhPrViewOutput = GhItemOutput;
+
+export interface GhPrRefInput {
+  /** The ref: `12`, `#12`, `owner/name#12` or a URL */
+  text: string;
+}
+/** The ref of the text and its forms. A text that is not a ref gives an empty object. */
+export interface GhPrRefOutput {
+  ref?: PullTextRef | undefined;
+  /** The ref in each form. The forms `short` and `url` need the repository. */
+  forms?: Partial<Record<PullRefForm, string>> | undefined;
+}
 
 export interface GhPrChecksInput extends GhCommonInput {
   pr: string;

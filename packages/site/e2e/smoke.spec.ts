@@ -188,6 +188,27 @@ test.describe("the keyboard", () => {
     await expect(page.getByRole("button", { name: /Call of client\.gte/ })).toBeVisible();
   });
 
+  test("a procedure that does not run in the browser loads from the catalog on demand", async ({ page }) => {
+    // The page holds only the procedures of the browser. A program with another key loads its data
+    await open(page, `composer/?p=${encode({ $proc: ["git", "status"], input: {} })}`);
+    await expect(page.locator(".block").getByText("not in the browser")).toBeVisible();
+    await expect(page.getByText("unknown procedure")).toHaveCount(0);
+    await page.getByRole("tab", { name: "TypeScript" }).click();
+    await expect(page.locator("#panel-ts")).toContainText('import "@procedures/git/register"');
+    // A key that no procedure has
+    await open(page, `composer/?p=${encode({ $proc: ["git", "no-such-procedure"], input: {} })}`);
+    await expect(page.getByText("The procedure git.no-such-procedure is not in the catalog.")).toBeVisible();
+    // The picker loads the data of a typed key
+    await open(page, `composer/?p=${encode({ $proc: ["client", "identity"], input: { value: null } })}`);
+    await page.getByRole("button", { name: /^value: null/ }).focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("combobox", { name: "Put a procedure call in value" })).toBeFocused();
+    await page.keyboard.type("git.status");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /Call of git\.status/ })).toHaveCount(1);
+  });
+
   test("the removal of a list item keeps the focus in the list", async ({ page }) => {
     await open(page, `composer/?p=${encode({ $proc: ["client", "sum"], input: { values: [1, 2, 3] } })}`);
     await page.getByRole("button", { name: "Remove item 0 of values" }).click();

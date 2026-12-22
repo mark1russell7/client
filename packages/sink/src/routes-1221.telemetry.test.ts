@@ -21,7 +21,7 @@ const PATTERN = "release-7919.*";
 const CASES = [
   {
     name: "serviceGraph",
-    needs: "0.4.21",
+    needs: "0.5.0",
     input: { since: 0, until: 600_000, service: "shop" },
     body: { sinceMs: 0, untilMs: 600_000, nodes: [{ service: "shop", spans: 1, errors: 0 }], edges: [], truncated: false },
   },
@@ -33,13 +33,13 @@ const CASES = [
   },
   {
     name: "chartEvents",
-    needs: "0.4.21",
+    needs: "0.5.0",
     input: { names: [PATTERN], tags: [TAG] },
     body: { annotations: [], kinds: [], truncated: false },
   },
   {
     name: "alerts",
-    needs: "0.4.21",
+    needs: "0.5.0",
     input: {},
     body: { rules: [], silences: [], contactPoints: [], policy: null },
   },

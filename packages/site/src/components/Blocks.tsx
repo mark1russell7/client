@@ -8,8 +8,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactElement } from "react";
-import { categoryOf, procedureByKey, procedures, type ProcedureSummary } from "../data";
-import { joinTexts } from "../lib/catalog-texts";
+import { categoryOfKey, composerProcedures } from "../data/composer";
 import type { Analysis } from "../lib/analysis";
 import { focusAfterRemoval } from "../lib/edits";
 import {
@@ -34,9 +33,6 @@ export const DRAG_TYPE = "application/x-procedure";
 /** The id of the datalist with the procedure names. */
 export const PICKER_LIST = "procedure-names";
 
-/** The procedures that run in the browser, so the Composer can use them. */
-export const browserProcedures: ProcedureSummary[] = joinTexts(procedures.filter((procedure) => procedure.browser), {});
-
 export interface EditorContext {
   /** The selected slot, as `locationKey(location)`. */
   selected: string | null;
@@ -55,17 +51,21 @@ export interface EditorContext {
   analysis: Analysis;
 }
 
-/** The key of a procedure from a key ("client.add") or a short name of a core procedure ("add"). */
-export function resolveKey(name: string): string | undefined {
+/** The keys that a typed name can mean, in the order of the search: a key ("client.add"), then a short name of a core procedure ("add"). */
+function keysOfName(name: string): string[] {
   const text = name.trim();
-  if (!text) return undefined;
-  return procedureByKey(text)?.key ?? procedureByKey(`client.${text}`)?.key;
+  return text ? [text, `client.${text}`] : [];
+}
+
+/** The key of a procedure from a key or a short name, when the Composer has the procedure. */
+export function resolveKey(name: string): string | undefined {
+  return keysOfName(name).find((key) => composerProcedures.get(key) !== undefined);
 }
 
 /** A new call of the procedure with a key ("client.add") or a short name ("add"). */
 export function callFor(name: string): ProcRef | undefined {
   const key = resolveKey(name);
-  const info = key ? procedureByKey(key) : undefined;
+  const info = key ? composerProcedures.get(key) : undefined;
   return info ? newCall(info.path, info.fields) : undefined;
 }
 
@@ -121,28 +121,44 @@ function convert(value: Json, kind: Kind): Json {
 /** The input of a procedure name. It puts the call on Enter, on blur, or on a pick from the list. */
 function ProcPicker({ location, ctx, label }: { location: Location; ctx: EditorContext; label: string }): ReactElement {
   const [text, setText] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  /** Why the name gives no call, or null. */
+  const [invalid, setInvalid] = useState<string | null>(null);
+  // The text of the input now. A load that ends after a change of the text, or after the slot went away, does nothing
+  const latest = useRef("");
+  useEffect(() => () => void (latest.current = ""), []);
+  const write = (value: string): void => {
+    latest.current = value;
+    setText(value);
+    setInvalid(null);
+  };
   const commit = (name: string): boolean => {
     const key = resolveKey(name);
     if (!key) return false;
-    setText("");
-    setInvalid(false);
+    write("");
     ctx.insert(location, key);
     return true;
   };
+  /** The call of a typed name. The Composer has the procedures of the browser. It loads another procedure first. */
+  const submit = async (name: string): Promise<void> => {
+    if (!name || commit(name)) return;
+    const keys = keysOfName(name);
+    await composerProcedures.load(keys);
+    if (latest.current !== name || commit(name)) return;
+    const failed = keys.some((key) => composerProcedures.state(key) === "failed");
+    setInvalid(failed ? "The catalog did not load. Press Enter to try again" : "No procedure has this name");
+  };
   return (
     <input
-      className={`proc-picker${invalid ? " invalid" : ""}`}
+      className={`proc-picker${invalid !== null ? " invalid" : ""}`}
       list={PICKER_LIST}
       placeholder="ƒ call…"
       aria-label={`Put a procedure call in ${label}`}
-      aria-invalid={invalid || undefined}
-      title={invalid ? "No procedure has this name" : "Type a procedure name, then press Enter"}
+      aria-invalid={invalid !== null || undefined}
+      title={invalid ?? "Type a procedure name, then press Enter"}
       value={text}
       onChange={(event) => {
         const value = event.target.value;
-        setText(value);
-        setInvalid(false);
+        write(value);
         // A pick from the datalist is not typing: it puts the call at once. Typing "gte"
         // must not stop at "gt" (deep dive SITE-8).
         const native = event.nativeEvent;
@@ -152,15 +168,12 @@ function ProcPicker({ location, ctx, label }: { location: Location; ctx: EditorC
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          if (text && !commit(text)) setInvalid(true);
+          void submit(text);
         } else if (event.key === "Escape") {
-          setText("");
-          setInvalid(false);
+          write("");
         }
       }}
-      onBlur={() => {
-        if (text && !commit(text)) setInvalid(true);
-      }}
+      onBlur={() => void submit(text)}
     />
   );
 }
@@ -594,8 +607,10 @@ function FieldRow({
 
 function CallBlock({ value, location, ctx, type }: { value: ProcRef; location: Location; ctx: EditorContext; type: string | undefined }): ReactElement {
   const key = keyOf(value);
-  const info = procedureByKey(key);
-  const category = info ? categoryOf(info) : "other";
+  const info = composerProcedures.get(key);
+  const state = composerProcedures.state(key);
+  const absent = state === "absent";
+  const category = categoryOfKey(key);
   const input = inputOf(value);
   const fields = info?.fields ?? [];
   const known = new Set(fields.map((field) => field.name));
@@ -610,10 +625,10 @@ function CallBlock({ value, location, ctx, type }: { value: ProcRef; location: L
   const name = value.$proc[value.$proc.length - 1] ?? "";
 
   return (
-    <div className={`block cat-${category}${selected ? " selected" : ""}${info ? "" : " unknown"}`}>
+    <div className={`block cat-${category}${selected ? " selected" : ""}${absent ? " unknown" : ""}`}>
       <div
         className="block-head"
-        title={info ? (info.description ?? key) : "This procedure is not in the catalog"}
+        title={info?.description ?? (absent ? "This procedure is not in the catalog" : state === "failed" ? "The data of this procedure did not load" : "The data of this procedure loads")}
         onClick={(event) => {
           event.stopPropagation();
           ctx.select(location);
@@ -633,7 +648,7 @@ function CallBlock({ value, location, ctx, type }: { value: ProcRef; location: L
           <span className="block-ns">{value.$proc.slice(0, -1).join(".")}.</span>
           <span className="block-name">{name}</span>
         </button>
-        {!info ? <span className="pill bad">unknown procedure</span> : null}
+        {absent ? <span className="pill bad">unknown procedure</span> : null}
         {info && !info.browser ? <span className="pill warn">not in the browser</span> : null}
         {namable || hasName ? (
           <input

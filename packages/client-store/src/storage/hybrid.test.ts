@@ -633,7 +633,7 @@ describe("HybridStorage: a full pull reads only the local items that it needs", 
     return remote;
   }
 
-  it("with versionOf, reads no item whose version it knows, and an item with a queued write only for a conflict", async () => {
+  it("with versionOf, reads no item whose version it knows, and a conflict takes the value of the queued write", async () => {
     const remote = await remoteOf20();
     const local = new InMemoryStorage<Item>();
     const hybrid = new HybridStorage<Item>(remote, { mode: "write-back", syncOnInit: false, syncInterval: ms(0), local, versionOf });
@@ -654,13 +654,13 @@ describe("HybridStorage: a full pull reads only the local items that it needs", 
     await hybrid.syncFromRemote();
     expect(reads.ids()).toEqual([]);
 
-    // Two queued writes. The remote changed k3 only: the conflict reads k3, and nothing else.
+    // Two queued writes. The remote changed k3 only: the conflict has the queued value of k3, so it reads no local item.
     await hybrid.set("k3", { n: 3, v: "L" });
     await hybrid.set("k4", { n: 4, v: "L" });
     await remote.data.set("k3", { n: 300, v: "2" });
     reads.reset();
     await hybrid.syncFromRemote();
-    expect(reads.ids()).toEqual(["k3"]);
+    expect(reads.ids()).toEqual([]);
 
     // The results are the results of a pull that reads each item
     const entries = new Map(await hybrid.getEntries());

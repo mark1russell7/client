@@ -72,7 +72,7 @@ describe("the request of the events of the charts", () => {
   it("gives SINK_TOO_OLD with the version of the events of the charts for an old sink", () => {
     const error = caught(() => readSinkAnswer("chartEvents", 404, "Not Found"));
     expect(error).toBeInstanceOf(SinkTooOldError);
-    expect(error).toMatchObject({ code: SINK_TOO_OLD, needs: "0.4.21", path: "/api/chart-events", route: "chartEvents" });
+    expect(error).toMatchObject({ code: SINK_TOO_OLD, needs: "0.5.0", path: "/api/chart-events", route: "chartEvents" });
   });
 
   // The sink splits each list at a comma. Thus each name and each tag that the builder takes comes back as it was.
@@ -191,7 +191,7 @@ describe("the answer of a note write", () => {
     ] as const) {
       const error = caught(() => readNoteAnswer(write, 404, body, 3));
       expect(error, `${write} ${body}`).toBeInstanceOf(SinkNoteTooOldError);
-      expect(error).toMatchObject({ code: SINK_TOO_OLD, needs: "0.4.21", steps: SINK_UPGRADE_STEPS, retryable: false, write, method: SINK_NOTE_WRITES[write].method });
+      expect(error).toMatchObject({ code: SINK_TOO_OLD, needs: "0.5.0", steps: SINK_UPGRADE_STEPS, retryable: false, write, method: SINK_NOTE_WRITES[write].method });
       expect((error as Error).message).toContain(`the first version with the route ${SINK_NOTE_WRITES[write].method} ${SINK_NOTE_WRITES[write].template}`);
       expect(isSinkTooOld(error)).toBe(true);
       expect(isSinkNoteError(error)).toBe(true);
@@ -214,7 +214,7 @@ describe("the answer of a note write", () => {
         "url.template": "/api/annotations/{id}",
         "http.response.status_code": 404,
         "sink.error.code": SINK_TOO_OLD,
-        "sink.version.needed": "0.4.21",
+        "sink.version.needed": "0.5.0",
       },
     });
     expect(sinkErrorAttributes(new SinkNoteError("addNote", "SINK_NOTE_REFUSED", 403, "no"))).toEqual({
@@ -278,8 +278,8 @@ describe("the note procedures on a fake sink", () => {
       noteHeaders: () => ({ authorization: "Bearer t1" }),
     });
     const baseUrl = sink.baseUrl;
-    await expect(call(["sink", "chartEvents"], { baseUrl })).rejects.toMatchObject({ code: SINK_TOO_OLD, needs: "0.4.21" });
-    await expect(call(["sink", "addNote"], { baseUrl, timeMs: 1, text: "x" })).rejects.toMatchObject({ code: SINK_TOO_OLD, needs: "0.4.21", write: "addNote" });
+    await expect(call(["sink", "chartEvents"], { baseUrl })).rejects.toMatchObject({ code: SINK_TOO_OLD, needs: "0.5.0" });
+    await expect(call(["sink", "addNote"], { baseUrl, timeMs: 1, text: "x" })).rejects.toMatchObject({ code: SINK_TOO_OLD, needs: "0.5.0", write: "addNote" });
     await expect(call(["sink", "changeNote"], { baseUrl, id: 1, text: "x" })).rejects.toMatchObject({ code: SINK_TOO_OLD, write: "changeNote" });
     await expect(call(["sink", "deleteNote"], { baseUrl, id: 1 })).rejects.toMatchObject({ code: SINK_TOO_OLD, write: "deleteNote" });
   });

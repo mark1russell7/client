@@ -43,12 +43,16 @@ const RELEASED = {
   "/api/flame": "0.4.12",
   "/api/trace-shape": "0.4.14",
   "/api/trace-shape/ratchet": "0.4.16",
-  // The events of the charts and the routes of the drafts of 12-21 come after 0.4.20: the next release of the sink
-  "/api/chart-events": "0.4.21",
-  "/api/annotations": "0.4.21",
-  "/api/service-graph": "0.4.21",
-  "/api/alerts": "0.4.21",
+  "/api/chart-events": "0.5.0",
+  "/api/annotations": "0.5.0",
+  "/api/service-graph": "0.5.0",
+  "/api/alerts": "0.5.0",
   "/api/traceql": "0.4.17",
+  "/api/exemplars": "0.5.0",
+  "/api/trace-shape/retired": "0.5.0",
+  // These two routes come after 0.5.0: the next release of the sink
+  "/api/coverage/floors": "0.5.1",
+  "/api/cardinality": "0.5.1",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */
@@ -86,7 +90,7 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(18);
+    expect(newer).toHaveLength(23);
     expect(newer).toContain("chartEvents");
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
@@ -202,6 +206,11 @@ describe("the procedures on a sink that is too old", () => {
     profiles: {},
     flame: {},
     chartEvents: { names: ["deploy.*"] },
+    coverage: { keys: ["trace_id"] },
+    coverageFloors: {},
+    cardinality: {},
+    exemplars: { query: "up" },
+    retiredServices: {},
   };
 
   it("gives SINK_TOO_OLD from the procedure of each newer route, and not a sink from the others", async () => {

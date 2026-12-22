@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
-import { categoryOf, procedureByKey } from "../data";
+import { categoryOfKey } from "../data/composer";
 import { formatValue, previewValue } from "../lib/display";
 import type { RunResult, TraceCall } from "../lib/runtime";
 
@@ -240,8 +240,7 @@ export function Trace({ result }: { result: RunResult }): ReactElement {
           {rows.slice(first, last).map((row, offset) => {
             const index = first + offset;
             const { call, depth } = row;
-            const info = procedureByKey(call.key);
-            const category = info ? categoryOf(info) : "other";
+            const category = categoryOfKey(call.key);
             const end = call.end ?? tree.total;
             const left = (call.start / tree.total) * 100;
             const width = Math.max(((end - call.start) / tree.total) * 100, 0.8);

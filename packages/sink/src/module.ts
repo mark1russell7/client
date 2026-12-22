@@ -42,6 +42,12 @@ import { sinkTraceShape } from "./procedures/sink/trace-shape.js";
 import { sinkTraceShapeRatchet } from "./procedures/sink/trace-shape-ratchet.js";
 import { sinkServiceGraph } from "./procedures/sink/service-graph.js";
 import { sinkAlerts } from "./procedures/sink/alerts.js";
+import { sinkCoverage } from "./procedures/sink/coverage.js";
+import { sinkCoverageFloors } from "./procedures/sink/coverage-floors.js";
+import { sinkCardinality } from "./procedures/sink/cardinality.js";
+import { sinkExemplars } from "./procedures/sink/exemplars.js";
+import { sinkRetiredServices } from "./procedures/sink/retired-services.js";
+import { sinkRetireService } from "./procedures/sink/retire-service.js";
 import {
   SinkErrorsInputSchema,
   SinkErrorsOutputSchema,
@@ -143,6 +149,30 @@ import {
   type SinkAlertsOutput,
   type SinkServiceGraphInput,
   type SinkServiceGraphOutput,
+  SinkCoverageInputSchema,
+  SinkCoverageOutputSchema,
+  type SinkCoverageInput,
+  type SinkCoverageOutput,
+  SinkCoverageFloorsInputSchema,
+  SinkCoverageFloorsOutputSchema,
+  type SinkCoverageFloorsInput,
+  type SinkCoverageFloorsOutput,
+  SinkCardinalityInputSchema,
+  SinkCardinalityOutputSchema,
+  type SinkCardinalityInput,
+  type SinkCardinalityOutput,
+  SinkExemplarsInputSchema,
+  SinkExemplarsOutputSchema,
+  type SinkExemplarsInput,
+  type SinkExemplarsOutput,
+  SinkRetiredServicesInputSchema,
+  SinkRetiredServicesOutputSchema,
+  type SinkRetiredServicesInput,
+  type SinkRetiredServicesOutput,
+  SinkRetireServiceInputSchema,
+  SinkRetireServiceOutputSchema,
+  type SinkRetireServiceInput,
+  type SinkRetireServiceOutput,
 } from "./types.js";
 
 /** The name of the module */
@@ -157,6 +187,9 @@ export const SINK_ADD_NOTE_EFFECTS: Effects = { reads: ["network"], writes: ["ne
 /** The effects of `sink.changeNote` and `sink.deleteNote`: a write over the network that changes or removes a note */
 export const SINK_NOTE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: true, destructive: true };
 
+/** The effects of `sink.retireService`: a write over the network. A retry adds a second record. It removes no reading. */
+export const SINK_RETIRE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: false, destructive: false };
+
 /** The headers of a note write, for the request hook of the sink: for example an `authorization` header */
 export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
 
@@ -169,7 +202,7 @@ export interface SinkProceduresOptions {
    */
   readonly fetch?: SinkFetch | undefined;
   /**
-   * The function that sends the note writes. The default is `defaultSinkWriteFetch()`: only the sink on the loopback
+   * The function that sends the note writes and the retires. The default is `defaultSinkWriteFetch()`: only the sink on the loopback
    * addresses, at port 4328. The read fetch of `createHostFetch()` sends no `PATCH` and no `DELETE`.
    */
   readonly writeFetch?: SinkWriteFetch | undefined;
@@ -482,6 +515,71 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkChartEventsInput, ctx?: ProcedureContext): Promise<SinkChartEventsOutput> => sinkChartEvents(input, context(ctx)))
     .build();
 
+  const coverage = createProcedure()
+    .path(["sink", "coverage"])
+    .input(SinkCoverageInputSchema)
+    .output(SinkCoverageOutputSchema)
+    .meta({
+      description:
+        "Give how many records carry each attribute key in a window of the OTLP sink: the count and the share of each key for each service and each signal (spans, logs, metrics), and trace_id for the trace id",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkCoverageInput, ctx?: ProcedureContext): Promise<SinkCoverageOutput> => sinkCoverage(input, context(ctx)))
+    .build();
+
+  const coverageFloors = createProcedure()
+    .path(["sink", "coverageFloors"])
+    .input(SinkCoverageFloorsInputSchema)
+    .output(SinkCoverageFloorsOutputSchema)
+    .meta({
+      description:
+        "Give the gate of the coverage of the OTLP sink: the floors, the budgets of the series, and the newest check with the floors that break and the metrics over their budget",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkCoverageFloorsInput, ctx?: ProcedureContext): Promise<SinkCoverageFloorsOutput> => sinkCoverageFloors(input, context(ctx)))
+    .build();
+
+  const cardinality = createProcedure()
+    .path(["sink", "cardinality"])
+    .input(SinkCardinalityInputSchema)
+    .output(SinkCardinalityOutputSchema)
+    .meta({
+      description:
+        "Give the count of the series and the points of each metric of each service in a window of the OTLP sink, the most series first",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkCardinalityInput, ctx?: ProcedureContext): Promise<SinkCardinalityOutput> => sinkCardinality(input, context(ctx)))
+    .build();
+
+  const exemplars = createProcedure()
+    .path(["sink", "exemplars"])
+    .input(SinkExemplarsInputSchema)
+    .output(SinkExemplarsOutputSchema)
+    .meta({
+      description:
+        "Give the exemplars of the series that a PromQL query reads in the OTLP sink: sample measurements, each with its time, its value, its trace id and its span id",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkExemplarsInput, ctx?: ProcedureContext): Promise<SinkExemplarsOutput> => sinkExemplars(input, context(ctx)))
+    .build();
+
+  const retiredServices = createProcedure()
+    .path(["sink", "retiredServices"])
+    .input(SinkRetiredServicesInputSchema)
+    .output(SinkRetiredServicesOutputSchema)
+    .meta({
+      description:
+        "Give the services that a person retired from the checks of the shape of the traces of the OTLP sink, each with the time and the reason",
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkRetiredServicesInput, ctx?: ProcedureContext): Promise<SinkRetiredServicesOutput> => sinkRetiredServices(input, context(ctx)))
+    .build();
+
   const addNote = createProcedure()
     .path(["sink", "addNote"])
     .input(SinkAddNoteInputSchema)
@@ -521,6 +619,20 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkDeleteNoteInput, ctx?: ProcedureContext): Promise<SinkNoteOutput> => sinkDeleteNote(input, await noteContext(ctx, "deleteNote")))
     .build();
 
+  const retire = createProcedure()
+    .path(["sink", "retireService"])
+    .input(SinkRetireServiceInputSchema)
+    .output(SinkRetireServiceOutputSchema)
+    .meta({
+      description:
+        "Retire a service that stops on purpose from the checks of the shape of the traces of the OTLP sink, with a reason. The gate then does not report its silence as a loss. A later span brings the service back.",
+      args: ["service", "reason"],
+      output: "json",
+      effects: SINK_RETIRE_EFFECTS,
+    })
+    .handler(async (input: SinkRetireServiceInput, ctx?: ProcedureContext): Promise<SinkRetireServiceOutput> => sinkRetireService(input, { fetch: writeFetch, signal: ctx?.signal }))
+    .build();
+
   return [
     slowest,
     errors,
@@ -545,9 +657,15 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     profiles,
     flame,
     chartEvents,
+    coverage,
+    coverageFloors,
+    cardinality,
+    exemplars,
+    retiredServices,
     addNote,
     changeNote,
     deleteNote,
+    retire,
   ];
 }
 

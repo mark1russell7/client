@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactElement } from "react";
 import type { PackageInfo } from "../data";
-// The list of the packages only: the page shows no procedure, so it does not load the catalog
 import { packages } from "../data/packages";
 import { hasDoc } from "../data/doc-routes";
 import { docHref, href, type Route } from "../lib/router";

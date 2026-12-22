@@ -34,8 +34,9 @@ The website of the client ecosystem. GitHub Pages serves it at <https://mark1rus
 
 - `scripts/gen-data.ts` reads the workspace: each `package.json`, and the procedures of each built package. It writes `src/data/generated/`. Git ignores that folder.
 - Each page loads `src/data/site.ts`: the facts of the build, the counts and the examples of the home page.
-- The catalog grows with each library that becomes procedures. Thus only the pages that show procedures or packages load it (`src/data/index.ts`).
-- The build stops when a chunk that each page loads holds the catalog (`src/build-time/start-chunks-plugin.ts`).
+- The catalog grows with each library that becomes procedures. Thus only the command palette and the page of the Claude tools load it (`src/data/index.ts`).
+- The Composer loads only the procedures that run in the browser (`src/data/composer.ts`). When a program names another procedure, the page loads the packages of its namespace.
+- The build stops when a chunk that each page loads holds the catalog (`src/build-time/start-chunks-plugin.ts`). It also stops when the code of the Composer, the catalog page or the architecture page holds it.
 - The catalog has the procedures without their schemas. The page of a procedure loads the schemas of its package only (`src/data/schemas.ts`).
 - The page of the catalog does not load the catalog. It shows the count of the procedures of each namespace, and it loads the procedures of a package only when it shows them (`src/data/summaries.ts`). A search loads all the packages. The page of a procedure loads only the packages of its namespace.
 - The site depends on each package that registers procedures, so `pnpm -r build` builds them first. The script stops with an error when a package is not built or does not load. `SITE_ALLOW_LOAD_FAILURES=1` lets a local build continue, and the footer then names the packages that did not load.
