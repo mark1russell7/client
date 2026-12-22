@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { build, failedPackages } from "./data/site";
 import { href, interceptLinks, routePath, useRoute } from "./lib/router";
-import { catalogFailureFor, INITIAL_CATALOG_LOAD, nextCatalogLoad, type CatalogFailure } from "./lib/catalog-load";
+import { catalogFailureFor, catalogFor, catalogScope, INITIAL_CATALOG_LOAD, nextCatalogLoad, type CatalogFailure } from "./lib/catalog-load";
 import { LOAD_FAILURE_META, metaOf, needsCatalog, NOT_FOUND_META, type CatalogData } from "./lib/seo";
 import { cycleTheme, THEME_LABEL, useTheme } from "./lib/theme";
 import { NotFound } from "./pages/NotFound";
@@ -127,22 +127,34 @@ function Footer(): ReactElement {
 }
 
 /**
- * The catalog for the meta data of the page of a procedure or of a package. The main bundle does
- * not hold the catalog, because it grows with each library that becomes procedures. Its code loads
- * the first time that a route needs it, in the same chunk as the pages that show procedures.
+ * The part of the catalog for the meta data of the page of a procedure or of a package. The main
+ * bundle does not hold the catalog, because it grows with each library that becomes procedures. A
+ * page loads only its part: the packages of the namespace of a procedure, or the list of the
+ * packages (refer to `data/route-catalog.ts`).
  * A failed import (for example a chunk that a new deploy removed) keeps the key of its route.
  * Only the page of that route shows the error. Each other route tries the import again.
  */
-function useCatalog(needed: boolean, routeKey: string): { catalog: CatalogData | null; failure: CatalogFailure | null } {
+function useCatalog(route: { page: string; rest: string }, routeKey: string): { catalog: CatalogData | null; failure: CatalogFailure | null } {
   const [load, dispatch] = useReducer(nextCatalogLoad, INITIAL_CATALOG_LOAD);
+  const { page, rest } = route;
+  const scope = catalogScope(route);
+  const catalog = catalogFor(load, scope);
+  const wanted = needsCatalog(route) && catalog === null;
   useEffect(() => {
-    if (!needed || load.catalog !== null) return;
-    import("./data").then(
-      ({ packages, procedures }) => dispatch({ type: "loaded", catalog: { packages, procedures } }),
-      (error: unknown) => dispatch({ type: "failed", key: routeKey, error }),
-    );
-  }, [needed, load.catalog, routeKey]);
-  return { catalog: load.catalog, failure: catalogFailureFor(load, routeKey) };
+    if (!wanted) return;
+    // A load that ends after the user went to another route changes nothing
+    let current = true;
+    import("./data/route-catalog")
+      .then(({ loadRouteCatalog }) => loadRouteCatalog({ page, rest }))
+      .then(
+        (part) => current && dispatch({ type: "loaded", scope, catalog: part }),
+        (error: unknown) => current && dispatch({ type: "failed", key: routeKey, error }),
+      );
+    return () => {
+      current = false;
+    };
+  }, [wanted, page, rest, scope, routeKey]);
+  return { catalog, failure: catalogFailureFor(load, routeKey) };
 }
 
 /** This component throws the error that it gets, so that the error boundary of the page shows it. */
@@ -159,7 +171,7 @@ export function App(): ReactElement {
   const route = useRoute();
   // The key of the route also starts the error boundary of the page again
   const routeKey = `${route.page}/${route.rest}?${route.query.toString()}`;
-  const { catalog, failure } = useCatalog(needsCatalog(route), routeKey);
+  const { catalog, failure } = useCatalog(route, routeKey);
   // Undefined until the catalog loads: the page shows its loading state, and the title changes after the catalog loads
   const meta = useMemo(() => metaOf(route, catalog), [route.page, route.rest, catalog]);
   const failed = meta === undefined && failure !== null;

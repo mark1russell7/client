@@ -169,12 +169,12 @@ test.describe("the procedure schemas", () => {
     expect(all.filter((text) => holdsText(main, text)), "schema text in the main bundle").toEqual([]);
   });
 
-  test("the page of a procedure loads the schemas of its package only", async ({ page }) => {
+  test("the page of a procedure loads the schemas of its package and the procedures of its namespace only", async ({ page }) => {
     const texts = schemaTexts();
     // The package with the most text, so the test examines much text
     const [dir, own]: [string, Set<string>] = [...texts.entries()].sort(([, a], [, b]) => b.size - a.size)[0] ?? ["", new Set<string>()];
     expect(own.size, `the schema descriptions of ${dir}`).toBeGreaterThan(5);
-    const procedures = (catalogJson as unknown as { procedures: Array<{ key: string; package: string }> }).procedures;
+    const procedures = (catalogJson as unknown as { procedures: Array<{ key: string; package: string; description: string }> }).procedures;
     const key = procedures.find((procedure) => procedure.package === dir)?.key ?? "";
     const bodies: Array<Promise<string>> = [];
     page.on("response", (response) => {
@@ -188,6 +188,13 @@ test.describe("the procedure schemas", () => {
     // A whole literal only: a text of another package can be the start of a longer text of this package
     const others = [...texts.entries()].filter(([other]) => other !== dir).flatMap(([, set]) => [...set].filter((text) => !own.has(text)));
     expect(others.filter((text) => holdsText(loaded, text)), "schema text of other packages").toEqual([]);
+    // The title of the page comes from the packages of the namespace. The whole catalog grows with each library
+    const namespace = key.split(".")[0];
+    const near = new Set(procedures.filter((procedure) => procedure.key.split(".")[0] === namespace).map((procedure) => procedure.package));
+    const nearText = JSON.stringify(procedures.filter((procedure) => near.has(procedure.package)));
+    const far = procedures.filter((procedure) => !near.has(procedure.package) && /^[\w ,.:()-]{50,}$/.test(procedure.description) && !nearText.includes(procedure.description));
+    expect(far.length, "the descriptions of other namespaces to look for").toBeGreaterThan(50);
+    expect(far.filter((procedure) => loaded.includes(procedure.description)).map((procedure) => procedure.key), "procedures of other namespaces").toEqual([]);
   });
 });
 
