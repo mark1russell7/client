@@ -488,6 +488,7 @@ constantProcedure: dist/procedures/core/index.d.ts#constantProcedure
 cookiesOf: dist/server/request-auth.d.ts#cookiesOf
 coreModule: dist/procedures/core/index.d.ts#coreModule
 coreProcedures: dist/procedures/core/index.d.ts#coreProcedures
+coversResource: dist/procedures/resources.d.ts#coversResource
 createAndRegister: dist/procedures/discovery.d.ts#createAndRegister
 createBatchExecutor: dist/client/batch-executor.d.ts#createBatchExecutor
 createCollectionProcedures: dist/procedures/collection/procedures.d.ts#createCollectionProcedures
@@ -610,6 +611,7 @@ jobCallOf: dist/procedures/job.d.ts#jobCallOf
 jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
 jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
 jobModelOf: dist/procedures/job.d.ts#jobModelOf
+joinResource: dist/procedures/resources.d.ts#joinResource
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
@@ -629,6 +631,7 @@ markUntrusted: dist/procedures/untrusted.d.ts#markUntrusted
 matchPath: dist/client/route-resolver.d.ts#matchPath
 matchesSelector: dist/procedures/collection/query.d.ts#matchesSelector
 mathProcedures: dist/procedures/core/math.d.ts#mathProcedures
+meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 mergeRoutes: dist/client/call-types.d.ts#mergeRoutes
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
@@ -647,6 +650,7 @@ narrowCapability: dist/procedures/capability.d.ts#narrowCapability
 narrowWithin: dist/procedures/narrowing.d.ts#narrowWithin
 narrowingOf: dist/procedures/narrowing.d.ts#narrowingOf
 nestedCallRefusal: dist/procedures/policy.d.ts#nestedCallRefusal
+networkResource: dist/procedures/resources.d.ts#networkResource
 newIdempotencyKey: dist/procedures/idempotency.d.ts#newIdempotencyKey
 newSpanId: dist/tracing/traceparent.d.ts#newSpanId
 newTraceId: dist/tracing/traceparent.d.ts#newTraceId
@@ -661,6 +665,7 @@ originOf: dist/procedures/program.d.ts#originOf
 outputItems: dist/procedures/invoke.d.ts#outputItems
 outputSchema: dist/procedures/core/schemas.d.ts#outputSchema
 outputValue: dist/procedures/invoke.d.ts#outputValue
+overlapsResource: dist/procedures/resources.d.ts#overlapsResource
 parallelProcedure: dist/procedures/core/index.d.ts#parallelProcedure
 parseProcedureJson: dist/procedures/ref.d.ts#parseProcedureJson
 parseTraceparent: dist/tracing/traceparent.d.ts#parseTraceparent
@@ -669,6 +674,7 @@ pathToKey: dist/procedures/types.d.ts#pathToKey
 pathToMethod: dist/server/method.d.ts#pathToMethod
 peerModule: dist/client/peer-module.d.ts#peerModule
 permitsEffects: dist/procedures/capability.d.ts#permitsEffects
+permitsResource: dist/procedures/resources.d.ts#permitsResource
 postOnlyStrategy: dist/adapters/http/shared/strategies.d.ts#postOnlyStrategy
 preconditionNotSupported: dist/procedures/collection/precondition.d.ts#preconditionNotSupported
 preloadRefPaths: dist/procedures/ref.d.ts#preloadRefPaths
@@ -1226,6 +1232,7 @@ constantProcedure: dist/procedures/core/index.d.ts#constantProcedure
 cookiesOf: dist/server/request-auth.d.ts#cookiesOf
 coreModule: dist/procedures/core/index.d.ts#coreModule
 coreProcedures: dist/procedures/core/index.d.ts#coreProcedures
+coversResource: dist/procedures/resources.d.ts#coversResource
 createAndRegister: dist/procedures/discovery.d.ts#createAndRegister
 createBatchExecutor: dist/client/batch-executor.d.ts#createBatchExecutor
 createCollectionProcedures: dist/procedures/collection/procedures.d.ts#createCollectionProcedures
@@ -1343,6 +1350,7 @@ jobCallOf: dist/procedures/job.d.ts#jobCallOf
 jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
 jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
 jobModelOf: dist/procedures/job.d.ts#jobModelOf
+joinResource: dist/procedures/resources.d.ts#joinResource
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
@@ -1362,6 +1370,7 @@ markUntrusted: dist/procedures/untrusted.d.ts#markUntrusted
 matchPath: dist/client/route-resolver.d.ts#matchPath
 matchesSelector: dist/procedures/collection/query.d.ts#matchesSelector
 mathProcedures: dist/procedures/core/math.d.ts#mathProcedures
+meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 mergeRoutes: dist/client/call-types.d.ts#mergeRoutes
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
@@ -1380,6 +1389,7 @@ narrowCapability: dist/procedures/capability.d.ts#narrowCapability
 narrowWithin: dist/procedures/narrowing.d.ts#narrowWithin
 narrowingOf: dist/procedures/narrowing.d.ts#narrowingOf
 nestedCallRefusal: dist/procedures/policy.d.ts#nestedCallRefusal
+networkResource: dist/procedures/resources.d.ts#networkResource
 newIdempotencyKey: dist/procedures/idempotency.d.ts#newIdempotencyKey
 newSpanId: dist/tracing/traceparent.d.ts#newSpanId
 newTraceId: dist/tracing/traceparent.d.ts#newTraceId
@@ -1394,6 +1404,7 @@ originOf: dist/procedures/program.d.ts#originOf
 outputItems: dist/procedures/invoke.d.ts#outputItems
 outputSchema: dist/procedures/core/schemas.d.ts#outputSchema
 outputValue: dist/procedures/invoke.d.ts#outputValue
+overlapsResource: dist/procedures/resources.d.ts#overlapsResource
 parallelProcedure: dist/procedures/core/index.d.ts#parallelProcedure
 parseProcedureJson: dist/procedures/ref.d.ts#parseProcedureJson
 parseTraceparent: dist/tracing/traceparent.d.ts#parseTraceparent
@@ -1402,6 +1413,7 @@ pathToKey: dist/procedures/types.d.ts#pathToKey
 pathToMethod: dist/server/method.d.ts#pathToMethod
 peerModule: dist/client/peer-module.d.ts#peerModule
 permitsEffects: dist/procedures/capability.d.ts#permitsEffects
+permitsResource: dist/procedures/resources.d.ts#permitsResource
 postOnlyStrategy: dist/adapters/http/shared/strategies.d.ts#postOnlyStrategy
 preconditionNotSupported: dist/procedures/collection/precondition.d.ts#preconditionNotSupported
 preloadRefPaths: dist/procedures/ref.d.ts#preloadRefPaths
@@ -2003,6 +2015,7 @@ conditionalProcedure: dist/procedures/core/index.d.ts#conditionalProcedure
 constantProcedure: dist/procedures/core/index.d.ts#constantProcedure
 coreModule: dist/procedures/core/index.d.ts#coreModule
 coreProcedures: dist/procedures/core/index.d.ts#coreProcedures
+coversResource: dist/procedures/resources.d.ts#coversResource
 createAndRegister: dist/procedures/discovery.d.ts#createAndRegister
 createCollectionProcedures: dist/procedures/collection/procedures.d.ts#createCollectionProcedures
 createElicit: dist/procedures/elicit.d.ts#createElicit
@@ -2079,6 +2092,7 @@ jobCallOf: dist/procedures/job.d.ts#jobCallOf
 jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
 jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
 jobModelOf: dist/procedures/job.d.ts#jobModelOf
+joinResource: dist/procedures/resources.d.ts#joinResource
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
@@ -2092,6 +2106,7 @@ markDataDriven: dist/procedures/ref.d.ts#markDataDriven
 markUntrusted: dist/procedures/untrusted.d.ts#markUntrusted
 matchesSelector: dist/procedures/collection/query.d.ts#matchesSelector
 mathProcedures: dist/procedures/core/math.d.ts#mathProcedures
+meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
@@ -2102,6 +2117,7 @@ namespace: dist/procedures/define.d.ts#namespace
 narrowCapability: dist/procedures/capability.d.ts#narrowCapability
 narrowWithin: dist/procedures/narrowing.d.ts#narrowWithin
 narrowingOf: dist/procedures/narrowing.d.ts#narrowingOf
+networkResource: dist/procedures/resources.d.ts#networkResource
 newIdempotencyKey: dist/procedures/idempotency.d.ts#newIdempotencyKey
 noneProcedure: dist/procedures/core/index.d.ts#noneProcedure
 normalizeRef: dist/procedures/ref.d.ts#normalizeRef
@@ -2111,11 +2127,13 @@ operatorAnswer: dist/procedures/elicit.d.ts#operatorAnswer
 orProcedure: dist/procedures/core/index.d.ts#orProcedure
 originOf: dist/procedures/program.d.ts#originOf
 outputSchema: dist/procedures/core/schemas.d.ts#outputSchema
+overlapsResource: dist/procedures/resources.d.ts#overlapsResource
 parallelProcedure: dist/procedures/core/index.d.ts#parallelProcedure
 parseProcedureJson: dist/procedures/ref.d.ts#parseProcedureJson
 patchProblems: dist/procedures/collection/query.d.ts#patchProblems
 pathToKey: dist/procedures/types.d.ts#pathToKey
 permitsEffects: dist/procedures/capability.d.ts#permitsEffects
+permitsResource: dist/procedures/resources.d.ts#permitsResource
 preconditionNotSupported: dist/procedures/collection/precondition.d.ts#preconditionNotSupported
 preloadRefPaths: dist/procedures/ref.d.ts#preloadRefPaths
 prepareRootCall: dist/procedures/program.d.ts#prepareRootCall
@@ -6373,6 +6391,24 @@ export declare function loadAllIn(registry: Pick<ResolvingRegistry, "lazy" | "lo
 
 ### dist/procedures/registry.d.ts#resolveIn
 export declare function resolveIn(registry: ResolvingRegistry, path: ProcedurePath): Promise<AnyProcedure | undefined>;
+
+### dist/procedures/resources.d.ts#coversResource
+export declare function coversResource(wide: string, name: string): boolean;
+
+### dist/procedures/resources.d.ts#joinResource
+export declare function joinResource(a: string, b: string): string | undefined;
+
+### dist/procedures/resources.d.ts#meetResource
+export declare function meetResource(a: string, b: string): string | undefined;
+
+### dist/procedures/resources.d.ts#networkResource
+export declare function networkResource(url: string | URL): string;
+
+### dist/procedures/resources.d.ts#overlapsResource
+export declare function overlapsResource(a: string, b: string): boolean;
+
+### dist/procedures/resources.d.ts#permitsResource
+export declare function permitsResource(permit: readonly string[], name: string): boolean;
 
 ### dist/procedures/runtime-programs.d.ts#isRuntimeDefined
 export declare function isRuntimeDefined(procedure: {

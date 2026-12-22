@@ -377,6 +377,27 @@ describe("the cache: invalidation", () => {
     expect(t.log.slice(5)).toEqual(["users.get", "dash.get", "misc.get"]);
   });
 
+  it("a write to the network deletes the reads of one origin of the network, and a write to an origin keeps the reads of another", async () => {
+    const named: Record<string, Effects> = {
+      "users.get": { reads: ["network:api.example.com"], writes: [] },
+      "orders.list": { reads: ["network:mail.example.com"], writes: [] },
+      "users.rename": { reads: [], writes: ["network:api.example.com"] },
+      "users.purge": { reads: [], writes: ["network"] },
+    };
+    const t = scripted();
+    const client = new Client(t.transport).use(createCacheMiddleware({ methods: ["users.get", "orders.list"], effects: (method) => named[key(method)] }));
+    const both = async (): Promise<void> => {
+      for (const method of [read, other]) await client.call(method, {});
+    };
+    await both();
+    await client.call(write, {});
+    await both();
+    expect(t.log.slice(3)).toEqual(["users.get"]);
+    await client.call({ service: "users", operation: "purge" }, {});
+    await both();
+    expect(t.log.slice(5)).toEqual(["users.get", "orders.list"]);
+  });
+
   it("a write that fails deletes nothing", async () => {
     const t = scripted();
     t.failing.add("users.rename");

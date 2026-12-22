@@ -32,7 +32,8 @@ The resource names are strings. Four names are standard:
 | Name | The resource |
 |---|---|
 | `fs` | The files of the host |
-| `network` | Systems outside the host |
+| `network` | Systems outside the host. It covers each `network:<origin>` |
+| `network:<origin>` | One origin outside the host, for example `network:api.example.com` |
 | `process` | It starts a program that its caller (or the code of the project) chooses: that program can do anything |
 | `registry` | The procedure registry |
 
@@ -45,6 +46,21 @@ An application adds its own names. The packages of this repository use these:
 | `programs` | The stored programs of `@procedures/store` |
 | `server` | A server that a procedure starts or stops |
 | `collection:<name>` | One collection of `createCollectionProcedures()` |
+
+### One origin of the network
+
+A procedure that calls one API names its origin. A host can then permit that API and refuse each other origin.
+
+```ts
+.meta({ effects: { reads: ["network:api.example.com"], writes: [] } })
+```
+
+- `network` covers each origin. An origin does not cover `network`. A procedure that takes a URL from its input keeps the wide name, so a permit of one origin refuses it.
+- A narrowing gives the meet: `network` and `network:api.example.com` give the origin. Two different origins give nothing.
+- `networkResource(url)` gives the name of a URL: the host in lowercase, and the port when it is not 443. Thus `http://api.example.com` is `network:api.example.com:80`, and a permit of the encrypted origin does not include it.
+- An origin has no wildcard, and it does not include its subdomains.
+- The declaration is a claim of the procedure. The procedure must refuse a redirect to a different origin.
+- Only `network` has parts. `collection` does not cover `collection:items`.
 
 A procedure that starts one fixed program (`git status` starts `git`) does not declare `process`. It declares what that program reads and writes. Code of the project is not a fixed program: a test file, a build plugin, a package script and a git hook can do anything. So `vitest.run`, `vite.build`, `pnpm.install` and `git.commit` write `process`. Under a capability without `process`, the other git procedures start no program of the repository: no hook, no `core.fsmonitor` and no filter. The rules are in [CAPABILITIES-2026-10.md](../../documentation/CAPABILITIES-2026-10.md#git-under-a-capability-without-process).
 
@@ -211,4 +227,4 @@ The response metadata of a server has the reason. `explainInvocation(path, capab
 
 ## MCP
 
-The MCP server gives each tool the hints of its effects: `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` (open world: it reads or writes `network`, or writes `process`). A data-driven tool gets no hints, because its operands decide what it does. `mark mcp --read-only` (or `MCP_READ_ONLY=1`) serves only the tools that change nothing, and each call operates with that capability.
+The MCP server gives each tool the hints of its effects: `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` (open world: it reads or writes `network` or one of its origins, or writes `process`). A data-driven tool gets no hints, because its operands decide what it does. `mark mcp --read-only` (or `MCP_READ_ONLY=1`) serves only the tools that change nothing, and each call operates with that capability.
