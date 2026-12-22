@@ -19,6 +19,11 @@ import * as forms from "../../test/exports/forms-implementation.js";
 
 const declarations = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test", "exports", "forms.d.ts");
 const PURE = { reads: [], writes: [] };
+/**
+ * The time limit of a test that starts a TypeScript program. With coverage on a busy CI runner, one start took more
+ * than the default of vitest (5 s). A hang still fails at this limit.
+ */
+const PROGRAM_TIMEOUT_MS = 30_000;
 
 function manifestWith(functions: NonNullable<ExportsOverlay["functions"]>): ExportsManifest {
   return generateExportsManifest({ declarations, package: "forms", namespace: ["forms"], overlay: { effects: PURE, functions } });
@@ -94,11 +99,11 @@ describe("an error", () => {
 
   it("needs a parameter that the function has in the overlay", () => {
     expect(() => manifestWith({ faultOf: { errors: ["gone"] } })).toThrow(/gone/);
-  });
+  }, PROGRAM_TIMEOUT_MS);
 
   it("needs a parameter of the type unknown in the overlay", () => {
     expect(() => manifestWith({ size: { signature: 1, errors: ["value"] } })).toThrow(/value/);
-  });
+  }, PROGRAM_TIMEOUT_MS);
 });
 
 describe("a lazy sequence", () => {
@@ -159,7 +164,7 @@ describe("one signature of an overload", () => {
 
   it("is an error for an index of no signature", () => {
     expect(() => manifestWith({ size: { signature: 2 } })).toThrow(/size/);
-  });
+  }, PROGRAM_TIMEOUT_MS);
 });
 
 describe("a key of an object", () => {
