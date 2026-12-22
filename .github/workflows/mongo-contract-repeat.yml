@@ -1,14 +1,25 @@
 name: MongoDB contract repeat
 
-# The case "clear() deletes every item, and the storage takes new items after it" of the storage contract timed out at
-# 5000 ms in one run of the job of the replica set. The cause was the load of the other 13 files that start with it on one
-# mongod, no step of the case (packages/client-mongo/test/contract-it.ts). This gate holds the fix: the case runs 20 times
-# on a replica set while the other files of that job run in a loop beside it, and it must pass each time. The second step
-# sets a limit of 1 ms and passes only when the gate fails. Only a pull request that changes these files runs the gate,
-# and a dispatch runs it too.
+# Two cases of the storage contract timed out at 5000 ms, each in one run of the job of the replica set:
+# "clear() deletes every item, and the storage takes new items after it" and "setBatch() and getBatch()". The cause was the
+# load of the other files that start with them on one mongod, no step of a case (packages/client-mongo/test/contract-it.ts).
+# This gate holds the fix: the cases run 20 times on a replica set while the other files of that job run in a loop beside
+# them. The gate prints the count of the failures of each case, and it passes with 0 failures. The second step sets a limit
+# of 1 ms and passes only when the gate fails. Only a pull request that changes these files runs the gate. A dispatch runs
+# it too, and it can repeat the whole contract.
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      cases:
+        description: The cases that timed out, or each case of the contract.
+        type: choice
+        options: [timed-out, all]
+        default: timed-out
+      repeats:
+        description: The number of repeats, a whole number from 1.
+        type: string
+        default: "20"
 
 permissions:
   contents: read
@@ -37,13 +48,15 @@ jobs:
             packages/client-mongo/test/contract-it.ts
             packages/client-mongo/test/repeat-gate.sh
             packages/client-mongo/test/repeat-gate.ts
+            packages/client-mongo/test/slowest-cases.ts
+            packages/client-mongo/test/storage-tests.ts
             packages/client-collections/src/testing/storage-contract.ts
             .github/workflows/mongo-contract-repeat.yml
 
   repeat:
     needs: changes
     if: needs.changes.outputs.match == 'true'
-    name: Contract case, 20 repeats under load (replica-set)
+    name: Contract cases, repeats under load (replica-set)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,11 +73,13 @@ jobs:
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - run: pnpm --filter "@procedures/mongo..." build
-      - name: The case passes 20 times under the load of the other files
+      - name: The cases pass each time under the load of the other files
         env:
           MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
           MONGO_TEST_TOPOLOGY: replica-set
-        run: bash test/repeat-gate.sh 20
+          REPEATS: ${{ inputs.repeats || '20' }}
+          CASES: ${{ inputs.cases || 'timed-out' }}
+        run: bash test/repeat-gate.sh "$REPEATS" "$CASES"
         working-directory: packages/client-mongo
       - name: The gate fails when the limit of a case is 1 ms
         env:

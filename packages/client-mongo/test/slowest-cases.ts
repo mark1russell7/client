@@ -14,6 +14,8 @@ export interface CaseTime {
   readonly file: string;
   readonly name: string;
   readonly ms: number;
+  /** True on a case that failed. A case that passed does not have the field. */
+  readonly failed?: true;
 }
 
 /** This function reads the cases with a time from the text of a JSON report of vitest. Text that is no report gives no case. */
@@ -31,8 +33,11 @@ export function casesOf(reportText: string): CaseTime[] {
     if (typeof file?.name !== "string" || !Array.isArray(file.assertionResults)) continue;
     for (const result of file.assertionResults as Array<{ fullName?: unknown; title?: unknown; duration?: unknown; status?: unknown }>) {
       const name = typeof result?.fullName === "string" ? result.fullName : result?.title;
-      if (typeof name !== "string" || typeof result.duration !== "number" || result.status === "pending" || result.status === "skipped") continue;
-      cases.push({ file: file.name, name, ms: result.duration });
+      const failed = result?.status === "failed";
+      // A case that failed counts also with no time
+      const ms = typeof result?.duration === "number" ? result.duration : failed ? 0 : undefined;
+      if (typeof name !== "string" || ms === undefined || result.status === "pending" || result.status === "skipped") continue;
+      cases.push({ file: file.name, name, ms, ...(failed ? { failed } : {}) });
     }
   }
   return cases;
