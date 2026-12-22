@@ -104,8 +104,8 @@ const INSTRUMENTS: Readonly<Record<string, { kind: "histogram" | "counter"; unit
   [CALL_NESTED]: { kind: "histogram", unit: "{call}", description: "The number of nested calls of a served call.", buckets: COUNT_BUCKETS },
   [CALL_REFUSALS]: { kind: "counter", unit: "{call}", description: "The calls that a capability, a policy or a rule refused, by reason." },
   [CALL_DEADLINE_HITS]: { kind: "counter", unit: "{call}", description: "The calls that a timeout or the deadline of a capability ended." },
-  [IDEMPOTENCY_HITS]: { kind: "counter", unit: "{call}", description: "The repeats of keyed calls that got the result of the first run." },
-  [IDEMPOTENCY_STORE_FAILURES]: { kind: "counter", unit: "{operation}", description: "The operations of an idempotency store that failed." },
+  [IDEMPOTENCY_HITS]: { kind: "counter", unit: "{call}", description: "The repeats of keyed calls." },
+  [IDEMPOTENCY_STORE_FAILURES]: { kind: "counter", unit: "{operation}", description: "The failures of the idempotency store." },
   [CLIENT_RETRIES]: { kind: "counter", unit: "{try}", description: "The tries of a client after the first try of a call." },
 };
 

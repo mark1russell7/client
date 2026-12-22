@@ -262,7 +262,7 @@ describe("a store that fails", () => {
     expect((await send(server, "k")).payload).toEqual({ order: 1 });
     expect(writes.runs).toBe(1);
     const failures = lines.filter(([message]) => message.startsWith("The idempotency store failed"));
-    expect(failures).toEqual([[`The idempotency store failed at ${operation}: disk full. The call continues without the store.`, { operation }]]);
+    expect(failures).toEqual([[`The idempotency store failed at ${operation}: disk full`, { operation }]]);
     expect(await pointsOf(IDEMPOTENCY_STORE_FAILURES)).toEqual([{ "rpc.system.name": "procedures", "procedures.idempotency.operation": operation, count: 1 }]);
   });
 

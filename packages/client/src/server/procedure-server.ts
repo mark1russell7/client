@@ -1416,7 +1416,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       toText: (response) => (response.stream || (response.status.type === "error" && this.lifetime.signal.aborted) ? undefined : JSON.stringify(response)),
       fromText: (text) => JSON.parse(text) as ServerResponse<unknown>,
       onStoreFailure: (operation, error) => {
-        const message = `The idempotency store failed at ${operation}: ${error instanceof Error ? error.message : String(error)}. The call continues without the store.`;
+        const message = `The idempotency store failed at ${operation}: ${error instanceof Error ? error.message : String(error)}`;
         writeLog(logger, "warn", message, { operation }, `[ProcedureServer] ${message}`);
         if (this.recordsCalls) recordIdempotencyStoreFailure(operation, otelContext.active());
       },

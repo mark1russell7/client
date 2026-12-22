@@ -87,7 +87,7 @@ export const endsOf = (shape: GraphShape): readonly GraphEnd[] => (shape.kind ==
  *
  * @throws DatastoreRefusal with the code `BAD_ROWS` when a cell of a `ref` column has no id, or an edge has no end
  */
-export function recordOf(shape: GraphShape, { id, values }: DatastoreRow): GraphRecord {
+export function graphRecordOf(shape: GraphShape, { id, values }: DatastoreRow): GraphRecord {
   const properties: Record<string, unknown> = { ...values };
   const ends: Record<string, string> = {};
   for (const { column } of endsOf(shape)) {

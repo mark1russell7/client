@@ -19,7 +19,7 @@ import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
-import { graphShapes, recordOf, rowOf, walkOf, type GraphPathQuery, type GraphShape, type GraphShapes } from "./model.js";
+import { graphRecordOf, graphShapes, rowOf, walkOf, type GraphPathQuery, type GraphShape, type GraphShapes } from "./model.js";
 import type { GraphPath, GraphStep, GraphStore } from "./store.js";
 
 export { MAX_PATH_STEPS, type EdgeShape, type GraphEnd, type GraphHop, type GraphPathQuery, type GraphPathStep, type GraphRecord, type GraphShape, type GraphWalk, type NodeShape } from "./model.js";
@@ -86,7 +86,7 @@ export interface GraphAdapter extends StoreAdapter {
 function movedRows(before: GraphShape, after: GraphShape, rows: readonly DatastoreRow[]): GraphStep[] {
   // A dropped join table changes from edges to nodes, and an undo of the drop changes it back.
   const first: GraphStep = { type: before.kind === after.kind ? "unlink" : "clear", shape: before };
-  return [first, ...rows.map((row): GraphStep => ({ type: "set", shape: after, record: recordOf(after, row) }))];
+  return [first, ...rows.map((row): GraphStep => ({ type: "set", shape: after, record: graphRecordOf(after, row) }))];
 }
 
 /** This function makes the graph follow the shapes of a catalog, in one commit. The same shapes a second time change nothing. */
@@ -154,7 +154,7 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
       const writes = copyOf(batch);
       const steps = writes.map((write): GraphStep => {
         const shape = shapeFor(write.collection);
-        if (write.type === "set") return { type: "set", shape, record: recordOf(shape, write.row) };
+        if (write.type === "set") return { type: "set", shape, record: graphRecordOf(shape, write.row) };
         return write.type === "delete" ? { type: "delete", shape, id: write.id } : { type: "clear", shape };
       });
       const expected = writes.flatMap((write) => (write.type === "clear" || write.expectedVersion === undefined ? [] : [{ shape: shapeFor(write.collection), id: write.id, version: write.expectedVersion }]));
