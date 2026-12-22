@@ -268,8 +268,8 @@ export function createToolMap(tools: McpTool[]): Map<string, McpTool> {
       // this silently shadowed a tool before. The log record shows the collision.
       log.warn("Two procedures give the same tool name, and the map keeps the last one", {
         "mcp.tool.name": tool.name,
-        "procedure.hidden": existing.procedurePath.join("."),
-        "procedure.kept": tool.procedurePath.join("."),
+        "procedure.hidden": pathToKey(existing.procedurePath),
+        "procedure.kept": pathToKey(tool.procedurePath),
       });
     }
     map.set(tool.name, tool);
