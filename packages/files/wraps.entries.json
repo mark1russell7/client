@@ -1,0 +1,26 @@
+{
+  "homes": {
+    "@mark1russell7/files": {
+      "./archive": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./glob": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./ignore": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./mode": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./url-path": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      }
+    }
+  }
+}

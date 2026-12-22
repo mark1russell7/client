@@ -1,0 +1,22 @@
+{
+  "homes": {
+    "@mark1russell7/rigor-generators": {
+      "createSha256": {
+        "kind": "object-output",
+        "reason": "It gives a Sha256 with the methods update and digest."
+      },
+      "distributionOf": {
+        "kind": "object-output",
+        "reason": "It gives a distribution with the method cdf."
+      },
+      "random": {
+        "kind": "callback",
+        "reason": "It needs source, a function from a seed to a Source."
+      },
+      "randomOf": {
+        "kind": "callback",
+        "reason": "It needs source, a function from a seed to a Source."
+      }
+    }
+  }
+}

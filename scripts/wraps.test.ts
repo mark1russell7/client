@@ -4,20 +4,42 @@
 // in CI after the build.
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
+  ITEM_ID,
   coverageKey,
   type Coverage,
   type HomeExempt,
+  type KindDecision,
   undescribedOutputFields,
   type UnwrappedList,
+  type UnwrappedEntry,
   unwrappedProblems,
   wrapEntriesOf,
   type WrapFile,
 } from "../packages/compiler/dist/wraps.js";
 import { root, workspacePackages } from "./lib/workspace.ts";
+import {
+  COVERAGE_FILE,
+  ENTRIES_FILE,
+  entriesOwners,
+  foreignKeyProblems,
+  kindProblems,
+  PROGRAMS_FILE,
+  readCoverage,
+  readHomes,
+  readKinds,
+  readPrograms,
+  type RecordOwner,
+  UNWRAPPED_FILE,
+  usedKindsOf,
+  writeCoverage,
+  writeHomes,
+  writePrograms,
+} from "./lib/wrap-records.ts";
 import {
   callPaths,
   entriesReport,
@@ -51,8 +73,23 @@ function repositoryHomes(): HomeExempt[] {
   return homes;
 }
 
+/** The wrap packages of the repository, as the owners of their records. */
+function repositoryOwners(): RecordOwner[] {
+  return workspacePackages()
+    .filter(({ path }) => existsSync(join(path, "wrap.json")))
+    .map(({ dir, path }) => ({
+      dir,
+      path,
+      wraps: wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile).map(({ home, entry = "." }) => ({ home, entry })),
+    }));
+}
+
+/** The lists of all the packages as one list, with the shared kinds. */
 function readUnwrapped(): UnwrappedList {
-  return JSON.parse(readFileSync(join(root, "wraps.unwrapped.json"), "utf8")) as UnwrappedList;
+  return {
+    kinds: readKinds<KindDecision>(root).unwrapped,
+    homes: Object.assign({}, ...repositoryOwners().map(({ path }) => readHomes<UnwrappedEntry>(path, UNWRAPPED_FILE))) as UnwrappedList["homes"],
+  };
 }
 
 describe("the list of the functions with no procedure of the repository", () => {
@@ -97,15 +134,84 @@ describe("the decision of the kind callback", () => {
     const source = readFileSync(join(root, "packages", "client-dag", "src", "module.ts"), "utf8");
     assert.match(source, /\.path\(\["dag", "traverse"\]\)/);
   });
+});
 
-  it("has a wrap for each ratchet of wraps.coverage.json", () => {
-    const keys: string[] = [];
-    for (const { path } of workspacePackages()) {
-      if (!existsSync(join(path, "wrap.json"))) continue;
-      for (const wrap of wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile)) keys.push(coverageKey(wrap));
+describe("the records of the wrap packages of the repository", () => {
+  const owners = repositoryOwners();
+
+  it("have a ratchet for each wrap of the package, and for no other wrap", () => {
+    assert.ok(owners.length > 0);
+    for (const { dir, path, wraps } of owners) {
+      assert.deepEqual(Object.keys(readCoverage(path)).sort(), wraps.map(coverageKey).sort(), dir);
     }
-    const ratchet = JSON.parse(readFileSync(join(root, "wraps.coverage.json"), "utf8")) as Record<string, unknown>;
-    assert.deepEqual(staleRatchetProblems(ratchet, keys), []);
+  });
+
+  it("have only the entries and the decisions of the homes of the package", () => {
+    const ownerOf = entriesOwners(owners);
+    for (const { dir, path, wraps } of owners) {
+      assert.deepEqual(foreignKeyProblems(dir, UNWRAPPED_FILE, readHomes(path, UNWRAPPED_FILE), wraps.map(coverageKey), "a wrap"), []);
+      for (const home of Object.keys(readHomes(path, ENTRIES_FILE))) assert.equal(ownerOf.get(home), dir);
+    }
+  });
+
+  it("use each shared kind", () => {
+    const kinds = readKinds<KindDecision>(root);
+    const used = (file: string): Set<string> => usedKindsOf(owners.map(({ path }) => readHomes<UnwrappedEntry>(path, file)));
+    assert.deepEqual(kindProblems(kinds.unwrapped, used(UNWRAPPED_FILE), ITEM_ID), []);
+    assert.deepEqual(kindProblems(kinds.entries, used(ENTRIES_FILE), ITEM_ID), []);
+  });
+
+  it("have no file at the root of the repository", () => {
+    for (const file of [COVERAGE_FILE, UNWRAPPED_FILE, ENTRIES_FILE, PROGRAMS_FILE]) assert.equal(existsSync(join(root, file)), false, file);
+  });
+});
+
+describe("the files of the records", () => {
+  const folder = (t: { after(fn: () => void): void }): string => {
+    const path = mkdtempSync(join(tmpdir(), "wrap-records-"));
+    t.after(() => rmSync(path, { recursive: true, force: true }));
+    return path;
+  };
+
+  it("give an empty record for a package with no file", (t) => {
+    const path = folder(t);
+    assert.deepEqual(readCoverage(path), {});
+    assert.deepEqual(readHomes(path, UNWRAPPED_FILE), {});
+    assert.deepEqual(readPrograms(path), []);
+    assert.deepEqual(readKinds(path), { unwrapped: {}, entries: {} });
+  });
+
+  it("keep the values, write the keys in order and remove the file of an empty list", (t) => {
+    const path = folder(t);
+    writeCoverage(path, { "@scope/home/b": { procedures: 1 }, "@scope/home": { procedures: 2 } });
+    assert.deepEqual(Object.entries(readCoverage(path)), [["@scope/home", { procedures: 2 }], ["@scope/home/b", { procedures: 1 }]]);
+    writeHomes(path, UNWRAPPED_FILE, { "@scope/home": { fn: { kind: "callback", reason: "x" } } });
+    assert.deepEqual(readHomes(path, UNWRAPPED_FILE), { "@scope/home": { fn: { kind: "callback", reason: "x" } } });
+    writeHomes(path, UNWRAPPED_FILE, {});
+    assert.equal(existsSync(join(path, UNWRAPPED_FILE)), false);
+    writePrograms(path, [{ name: "b" }, { name: "a" }]);
+    assert.deepEqual(readPrograms(path), [{ name: "b" }, { name: "a" }]);
+  });
+
+  it("gives the entry decisions of a home to the package of its root entry, else to its first package", () => {
+    const wrap = (dir: string, home: string, entry: string): RecordOwner => ({ dir, path: dir, wraps: [{ home, entry }] });
+    const owners = [wrap("z-root", "@scope/home", "."), wrap("a-part", "@scope/home", "./part"), wrap("y", "@scope/other", "./y"), wrap("b", "@scope/other", "./b")];
+    assert.deepEqual([...entriesOwners(owners)].sort(), [["@scope/home", "z-root"], ["@scope/other", "b"]]);
+  });
+
+  it("names a key of a record that is not a key of its package", () => {
+    const problems = foreignKeyProblems("home", UNWRAPPED_FILE, { "@scope/home": {}, "@scope/other": {} }, ["@scope/home"], "a wrap");
+    assert.equal(problems.length, 1);
+    assert.match(problems[0]!, /^packages\/home\/wraps\.unwrapped\.json: @scope\/other is not a wrap of the package/);
+  });
+
+  it("names a kind that nothing uses, and a kind with no reason or a bad item", () => {
+    const problems = kindProblems({ idle: { item: "an-item", reason: "x" }, blank: { item: "Bad Item", reason: " " } }, new Set(["blank"]), ITEM_ID);
+    assert.deepEqual(problems, [
+      "wraps.kinds.json: no entry has the kind idle. Remove the kind",
+      "wraps.kinds.json: the kind blank has no reason",
+      'wraps.kinds.json: the kind blank has the item "Bad Item", which is not an item id',
+    ]);
   });
 });
 
@@ -126,7 +232,6 @@ describe("the output fields with no description of the repository", () => {
   it("holds a count for each wrap in wraps.coverage.json, and no manifest of the commit is above it", () => {
     // The check counts the manifests of the generator after the build. This test counts the
     // manifests of the commit, so it runs with no build.
-    const ratchet = JSON.parse(readFileSync(join(root, "wraps.coverage.json"), "utf8")) as Record<string, Coverage>;
     const problems: string[] = [];
     let wraps = 0;
     for (const { dir, path } of workspacePackages()) {
@@ -136,6 +241,7 @@ describe("the output fields with no description of the repository", () => {
       const source = readFileSync(join(path, wrap.manifest), "utf8");
       const manifest = JSON.parse(source.slice(source.indexOf("= {") + 2).trim().replace(/;$/, "")) as Parameters<typeof undescribedOutputFields>[0];
       const key = coverageKey(wrap);
+      const ratchet = readCoverage<Coverage>(path);
       const held = ratchet[key]?.undescribed;
       const fields = undescribedOutputFields(manifest);
       if (held === undefined) problems.push(`packages/${dir}: no count for ${key}`);
@@ -221,6 +327,14 @@ describe("programUseProblems", () => {
       "wraps.programs.json: the program one calls fs.read, which is not a procedure of a pure wrap",
       "packages/generators: no program of wraps.programs.json calls a procedure of the pure wrap",
     ]);
+  });
+
+  it("gives a problem for a program in the folder of a package that does not have its root call", () => {
+    const programs = [{ ...program("one", ["statistics", "median"], ["generators", "deriveSeed"]), dir: "generators" }];
+    assert.deepEqual(programUseProblems(programs, wraps), [
+      "packages/generators/wraps.programs.json: the root call of the program one is a procedure of packages/statistics. Move the program to packages/statistics/wraps.programs.json",
+    ]);
+    assert.deepEqual(programUseProblems([{ ...programs[0]!, dir: "statistics" }], wraps), []);
   });
 
   it("does not take a namespace as the start of a longer segment", () => {
@@ -369,9 +483,9 @@ describe("entryProblems", () => {
 
   it("fails for a home with no wrap package and for a kind that nothing uses", () => {
     const problems = entryProblems({ kinds: { idle: { item: "idle-item", reason: "x" } }, homes: { "@scope/gone": { "./a": { item: "an-item", reason: "x" } } } }, []);
-    assert.deepEqual(problems.map((problem) => problem.replace(/^wraps.entries.json: /, "")), [
+    assert.deepEqual(problems.map((problem) => problem.replace(/^wraps\.(entries|kinds)\.json: /, "")), [
       "the home @scope/gone has no wrap package. Remove its decisions",
-      "no decision has the kind idle. Remove the kind",
+      "no entry has the kind idle. Remove the kind",
     ]);
   });
 });
@@ -386,11 +500,10 @@ describe("prunedEntries and entriesReport", () => {
     },
   };
 
-  it("removes the stale decisions, the unknown homes and the kinds that nothing uses", () => {
-    const { list: kept, removed } = prunedEntries(list, [home]);
-    assert.deepEqual(Object.keys(kept.homes["@scope/home"]!), ["./a"]);
-    assert.deepEqual(Object.keys(kept.kinds), ["open"]);
-    assert.deepEqual(removed, ["@scope/home .", "@scope/home ./gone", "@scope/other (the home has no wrap package)", "the kind idle"]);
+  it("removes the stale decisions and the unknown homes", () => {
+    const { homes: kept, removed } = prunedEntries(list, [home]);
+    assert.deepEqual(Object.keys(kept["@scope/home"]!), ["./a"]);
+    assert.deepEqual(removed, ["@scope/home .", "@scope/home ./gone", "@scope/other (the home has no wrap package)"]);
   });
 
   it("lists the wrapped, decided and open entries of each home", () => {
@@ -412,7 +525,10 @@ describe("the entries of the wrapped homes of the repository", () => {
       }
     }
     assert.ok(wraps.length > 0);
-    const list = JSON.parse(readFileSync(join(root, "wraps.entries.json"), "utf8")) as EntryDecisions;
+    const list: EntryDecisions = {
+      kinds: readKinds<KindDecision>(root).entries,
+      homes: Object.assign({}, ...repositoryOwners().map(({ path }) => readHomes<UnwrappedEntry>(path, ENTRIES_FILE))) as EntryDecisions["homes"],
+    };
     assert.deepEqual(entryProblems(list, homeEntriesOf(wraps)), []);
   });
 });

@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/optional": {
+      "filter": {
+        "kind": "overload",
+        "reason": "It has two signatures."
+      },
+      "tryCatch": {
+        "kind": "overload",
+        "reason": "It has two signatures."
+      },
+      "tryCatchAsync": {
+        "kind": "overload",
+        "reason": "It has two signatures."
+      }
+    }
+  }
+}

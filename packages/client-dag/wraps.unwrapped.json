@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/collections/dag": {
+      "createProcessor": {
+        "kind": "callback",
+        "reason": "It needs fn, a function of each node. The procedure dag.traverse uses it for the packages of a workspace: its visit is a deferred call that runs for each node. A general graph has no procedure."
+      },
+      "executeDAG": {
+        "kind": "callback",
+        "reason": "It needs processor, a function of each node. The procedure dag.traverse uses it for the packages of a workspace: its visit is a deferred call that runs for each node. A general graph has no procedure."
+      },
+      "executeDAGSequential": {
+        "kind": "callback",
+        "reason": "It needs processor, a function of each node. The procedure dag.traverse uses it for the packages of a workspace: its visit is a deferred call that runs for each node. A general graph has no procedure."
+      }
+    }
+  }
+}

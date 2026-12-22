@@ -1,0 +1,27 @@
+{
+  "programs": [
+    {
+      "name": "version-is-in-a-range",
+      "description": "A version range of the purl form holds a version.",
+      "program": {
+        "$proc": [
+          "packageId",
+          "versContains"
+        ],
+        "input": {
+          "vers": {
+            "$proc": [
+              "packageId",
+              "parseVers"
+            ],
+            "input": {
+              "text": "vers:npm/>=1.0.0|<2.0.0"
+            }
+          },
+          "version": "1.4.0"
+        }
+      },
+      "result": true
+    }
+  ]
+}

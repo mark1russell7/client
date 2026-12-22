@@ -1,0 +1,121 @@
+{
+  "programs": [
+    {
+      "name": "format-of-a-duration-that-can-be-absent",
+      "description": "The text of a duration in milliseconds that can be null. optional maps a present value through quantity, and gives a fallback text for an absent value.",
+      "program": {
+        "$proc": [
+          "optional",
+          "getOr"
+        ],
+        "input": {
+          "o": {
+            "$proc": [
+              "optional",
+              "map"
+            ],
+            "input": {
+              "o": {
+                "$proc": [
+                  "optional",
+                  "fromNullable"
+                ],
+                "input": {
+                  "value": 1500
+                }
+              },
+              "f": {
+                "$proc": [
+                  "quantity",
+                  "format"
+                ],
+                "input": {
+                  "amount": {
+                    "$proc": [
+                      "quantity",
+                      "quantity"
+                    ],
+                    "input": {
+                      "value": {
+                        "$ref": "v"
+                      },
+                      "unit": "ms"
+                    }
+                  }
+                },
+                "$when": "$never"
+              }
+            }
+          },
+          "fallback": "unknown"
+        }
+      },
+      "result": "1,500 ms"
+    },
+    {
+      "name": "duration-field-of-an-unknown-record",
+      "description": "The text of the field durationMs of a record that came from outside, for example a parsed JSON body. optional.read gives the number, or null for a value of a different type. optional maps a present value through quantity, and gives a fallback text for an absent value.",
+      "program": {
+        "$proc": [
+          "optional",
+          "getOr"
+        ],
+        "input": {
+          "o": {
+            "$proc": [
+              "optional",
+              "map"
+            ],
+            "input": {
+              "o": {
+                "$proc": [
+                  "optional",
+                  "fromNullable"
+                ],
+                "input": {
+                  "value": {
+                    "$proc": [
+                      "optional",
+                      "read",
+                      "numberOf"
+                    ],
+                    "input": {
+                      "value": {
+                        "id": "a1",
+                        "durationMs": 2500
+                      },
+                      "key": "durationMs"
+                    }
+                  }
+                }
+              },
+              "f": {
+                "$proc": [
+                  "quantity",
+                  "format"
+                ],
+                "input": {
+                  "amount": {
+                    "$proc": [
+                      "quantity",
+                      "quantity"
+                    ],
+                    "input": {
+                      "value": {
+                        "$ref": "v"
+                      },
+                      "unit": "ms"
+                    }
+                  }
+                },
+                "$when": "$never"
+              }
+            }
+          },
+          "fallback": "unknown"
+        }
+      },
+      "result": "2,500 ms"
+    }
+  ]
+}

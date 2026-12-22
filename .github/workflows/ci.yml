@@ -183,7 +183,7 @@ jobs:
       # Each wrap package has the manifest that the generator gives now from the
       # types of its home, so each public function of the home has a procedure or an exemption.
       # The count of the functions with a procedure does not fall below the ratchet in
-      # wraps.coverage.json. Each function with no procedure names an item in wraps.unwrapped.json.
+      # its wraps.coverage.json. Each function with no procedure names an item in its wraps.unwrapped.json.
       # The step needs the build of @procedures/compiler. First the tests of
       # the check and of the script release-train:update, then the check.
       - name: Check the wraps of the homes
@@ -201,10 +201,10 @@ jobs:
         run: |
           node scripts/wraps.ts generate || echo "The generator ended with an error."
           mkdir -p "$RUNNER_TEMP/generated-wraps"
-          git ls-files --modified --others --exclude-standard -- 'packages/*/src/manifest.ts' 'wraps.*.json' | tee "$RUNNER_TEMP/wraps-changed.txt"
-          xargs -r -a "$RUNNER_TEMP/wraps-changed.txt" cp --parents -t "$RUNNER_TEMP/generated-wraps"
-          git checkout -- 'packages/*/src/manifest.ts' 'wraps.*.json'
-          git clean -f -- 'packages/*/src/manifest.ts'
+          git ls-files --modified --others --exclude-standard -- 'packages/*/src/manifest.ts' 'packages/*/src/manifests/*.ts' 'packages/*/wraps.*.json' | tee "$RUNNER_TEMP/wraps-changed.txt"
+          xargs -r -a "$RUNNER_TEMP/wraps-changed.txt" cp --parents -t "$RUNNER_TEMP/generated-wraps" || echo "A file that the generator removed is not in the artifact."
+          git checkout -- 'packages/*/src/manifest.ts' 'packages/*/src/manifests/*.ts' 'packages/*/wraps.*.json'
+          git clean -f -- 'packages/*/src/manifest.ts' 'packages/*/src/manifests/*.ts' 'packages/*/wraps.*.json'
       - if: ${{ !cancelled() && steps.wraps.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

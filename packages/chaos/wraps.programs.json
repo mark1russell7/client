@@ -1,0 +1,37 @@
+{
+  "programs": [
+    {
+      "name": "fault-plan-has-no-problem",
+      "description": "A seeded fault plan of a spec passes the check of the plan.",
+      "program": {
+        "$proc": [
+          "chaos",
+          "checkFaultPlan"
+        ],
+        "input": {
+          "plan": {
+            "$proc": [
+              "chaos",
+              "faultPlan"
+            ],
+            "input": {
+              "seed": 7,
+              "spec": {
+                "connections": 2,
+                "perConnection": 2,
+                "kinds": {
+                  "delay": 1,
+                  "cut": 1
+                },
+                "within": {
+                  "byte": 1000
+                }
+              }
+            }
+          }
+        }
+      },
+      "result": []
+    }
+  ]
+}

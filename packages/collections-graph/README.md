@@ -67,7 +67,7 @@ The wrap is pure: its `wrap.json` has `"pure": true`. So `node scripts/wraps.ts 
 
 - Each procedure has no effects.
 - The field `client.browser` lists `.`, `./module` and `./register`.
-- A program of `wraps.programs.json` uses a procedure of the wrap.
+- A program of a `wraps.programs.json` uses a procedure of the wrap. The file can be in a different wrap package.
 
 The program `shortest-route-by-great-circle-distance` gives the shortest route from Boston to Washington. `geo` gives the distance of each road in kilometres, and `collections.graph.shortestPath` gives the path. The check starts each program two times. The two results must be equal, and equal to the recorded result.
 

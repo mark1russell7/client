@@ -1,0 +1,70 @@
+{
+  "homes": {
+    "@mark1russell7/sqlite": {
+      "confineToFile": {
+        "kind": "object-input",
+        "reason": "It needs a connection with the method setAuthorizer."
+      },
+      "eachStatement": {
+        "kind": "object-input",
+        "reason": "It needs a connection with the method prepare."
+      },
+      "ensureProjection": {
+        "kind": "callback",
+        "reason": "It needs options.check, a function of the database."
+      },
+      "eventLog": {
+        "kind": "callback",
+        "reason": "It needs a parse schema with a validate function."
+      },
+      "listRecoveries": {
+        "kind": "error-value",
+        "reason": "Its result holds the Error of each fault."
+      },
+      "migrate": {
+        "kind": "callback",
+        "reason": "It needs migrations, functions of the database."
+      },
+      "openCheckedEventLog": {
+        "kind": "object-output",
+        "reason": "It gives a log with the method close. It also needs parse, a function."
+      },
+      "openEventLog": {
+        "kind": "object-output",
+        "reason": "It gives an event log with the method close."
+      },
+      "openOrQuarantine": {
+        "kind": "error-value",
+        "reason": "Its result holds the Error of each fault. It also needs open, a function of the path."
+      },
+      "readTransaction": {
+        "item": "optional-function-options",
+        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+      },
+      "salvageEventLog": {
+        "kind": "object-input",
+        "reason": "Its target is an object with the method read."
+      },
+      "sqlJsConnection": {
+        "kind": "object-input",
+        "reason": "It needs a sql.js database with the method exec."
+      },
+      "sqliteFault": {
+        "kind": "error-value",
+        "reason": "Its result holds the Error."
+      },
+      "syncedTransaction": {
+        "item": "optional-function-options",
+        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+      },
+      "transaction": {
+        "item": "optional-function-options",
+        "reason": "The optional option onRollbackError is a function. The generator then skips the whole function."
+      },
+      "wasmConnection": {
+        "kind": "object-input",
+        "reason": "It needs the sqlite3 WebAssembly module, an object with methods."
+      }
+    }
+  }
+}

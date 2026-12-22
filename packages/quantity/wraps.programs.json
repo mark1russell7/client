@@ -1,0 +1,55 @@
+{
+  "programs": [
+    {
+      "name": "netem-time-of-a-datagram",
+      "description": "The time that netem gives one UDP datagram of 1,000 bytes at 10 Mbit/s. algebra gives the frame length and the time in nanoseconds, and quantity converts it to milliseconds.",
+      "program": {
+        "$proc": [
+          "quantity",
+          "format"
+        ],
+        "input": {
+          "amount": {
+            "$proc": [
+              "quantity",
+              "convert"
+            ],
+            "input": {
+              "amount": {
+                "$proc": [
+                  "quantity",
+                  "quantity"
+                ],
+                "input": {
+                  "value": {
+                    "$proc": [
+                      "algebra",
+                      "netemPacketTime"
+                    ],
+                    "input": {
+                      "length": {
+                        "$proc": [
+                          "algebra",
+                          "udpFrameLength"
+                        ],
+                        "input": {
+                          "payload": 1000
+                        }
+                      },
+                      "rate": {
+                        "rate": 1250000
+                      }
+                    }
+                  },
+                  "unit": "ns"
+                }
+              },
+              "to": "ms"
+            }
+          }
+        }
+      },
+      "result": "0.83 ms"
+    }
+  ]
+}

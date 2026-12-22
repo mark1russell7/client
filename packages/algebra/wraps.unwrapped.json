@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/algebra": {
+      "runMachine": {
+        "kind": "object-input",
+        "reason": "Its option clock is an object with the method now."
+      }
+    }
+  }
+}
