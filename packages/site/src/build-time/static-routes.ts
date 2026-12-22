@@ -31,7 +31,8 @@ import {
   type StaticSiteOptions,
   type StaticSitePages,
 } from "@mark1russell7/site-pages";
-import { packages, procedures } from "../data";
+import { allProcedures } from "../data/all-procedures";
+import { packages } from "../data/packages";
 import { build } from "../data/site";
 import { docs } from "../data/docs";
 import { LOADING_SELECTOR } from "../lib/readiness";
@@ -94,7 +95,7 @@ async function sitePages(output: StaticSiteBuild): Promise<StaticSitePages> {
   const site = siteFacts(library, output.env["SITE_URL"]);
   // The head tags of the docs pages get their real descriptions (the main bundle has none)
   registerDocDescriptions(docs.map((doc) => [doc.slug, doc.description] as const));
-  const routes = staticPages({ procedures, packages });
+  const routes = staticPages({ procedures: allProcedures, packages });
   const tokens = colorTokens(await readFile(path.join(output.root, "src", "styles", "tokens.css"), "utf8"));
   return {
     site,

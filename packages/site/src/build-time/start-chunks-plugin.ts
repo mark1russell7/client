@@ -11,7 +11,7 @@
 import type { Plugin } from "vite";
 
 /** The generated modules that no start chunk can hold. */
-export const LAZY_MODULES: readonly RegExp[] = [/\/src\/data\/generated\/catalog\.js$/, /\/src\/data\/generated\/packages\.js$/];
+export const LAZY_MODULES: readonly RegExp[] = [/\/src\/data\/generated\/catalog(-texts)?\.js$/, /\/src\/data\/generated\/packages\.js$/];
 
 /** One chunk of the bundle: its file, its entry flag, the chunks that it imports statically and its modules. */
 export interface ChunkNode {
