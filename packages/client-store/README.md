@@ -280,7 +280,7 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - Another error, for example `TIMEOUT` or `UNAUTHORIZED`, keeps the write at the head of the queue. The next push sends it again.
 - After a refusal, the local copy gets the remote values of its ids again. An id that a later queued write changes keeps its local value.
 - The option `onRefused` gets each refusal: the write, its ids, the error, and `restored`. An error of the hook does not stop the push.
-- The option `onDropped` gets each queued write that leaves the queue with no send that the remote took. The causes are a conflict that the policy `remote` decides, a delete of the remote, and a refusal. It gets one call for each id, with the value, the reason and the sync. `getMetadata()` gives the count as `stats.dropped`.
+- The option `onDropped` gets each queued write that leaves the queue with no send that the remote took. The causes are a conflict that the policy `remote` decides, a delete of the remote, and a refusal. It gets one call for each id, with the value of the queued write, the reason and the sync. `getMetadata()` gives the count as `stats.dropped`.
 - The hook can write the value again. The sync waits for the hook, and an error of the hook does not stop the sync. After a crash, the hook can get a write again.
 - The option `queueStore` keeps the queue. The storage writes each change to the store before the write ends.
 - A new storage with the same store loads the queue, shows its writes, and sends them.
@@ -452,6 +452,7 @@ const stop = users.onStatus((status) => {
 - A delta that comes during a pull applies after the pull. Thus a pull does not erase a change that came during it.
 - In `write-through` mode, a pull or a delta does not write over an own write that waits for the remote. After the write, the storage reads the id again, and the rules of a pull decide.
 - With `versionOf`, the storage keeps the versions of its own writes until their echoes come. The echo of an older own write does not write over a newer local write.
+- An older own write can reach the remote after a newer one. When the echo of the newer write does not come, the storage reads the id again.
 - The option `echoWindow` gives the time that the storage waits for an echo. The default is 30 seconds.
 
 `EventsChangeFeed` subscribes to the change events of the core collection procedures. Each write of `collections.<name>.*` publishes `{ since, version, changed, deleted, origin }` on the topic `collections.<name>`.
@@ -536,6 +537,9 @@ The option `copy` tells the kind of the local copy:
 - `"tab"`: each tab has its own local copy, for example a SignalDB collection. A tab writes the batches of the other tabs to its copy, and then gives them to its observers.
 - In the mode `"tab"`, a new tab gets only the changes after its start. Its local copy loads the older items itself, for example from its persistence. The option `snapshot` gives it the entries of the leader (roadmap CLI-66).
 - In the mode `"shared"`, a pull of the leader can come between the write of a follower and its capture. The tabs agree again after the push and the next pull.
+- In the mode `"tab"`, two tabs can write one id at the same time. Then the leader sends its value of that id, and each copy takes it.
+- An observer of a copy that has the value already gets no batch for it.
+- A tab of an older release sends no data to find such writes, so the leader does not find them for that tab.
 
 A new leader and a closed tab:
 
@@ -594,6 +598,8 @@ users.getStatus(); // The last status, in each tab
 - `role` is `follower`, `leader`, `single` or `closed`. `onRole()` tells each change.
 - The options `locks` and `channel` take a lock manager and a channel factory, for example the ones of a test. `null` sets the single mode.
 - `HybridStorage.whenQueued()` resolves when the queue store holds the queue. The leader acknowledges the batches of the followers after it.
+
+A test holds the law of convergence. Two devices with three tabs each write through proxies that cut, reset, delay and stall their connections. Leaders stop during a push. After the faults stop, each tab and the server hold the same records. Each write reached the server, or `onDropped` got it, or a later write of the device replaced it.
 
 Many collections in one group (roadmap CLI-64):
 
