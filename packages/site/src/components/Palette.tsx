@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
-import { categoryOf, type ProcedureSummary } from "../data";
+import type { ProcedureSummary } from "../data";
+import { browserProcedures, categoryOf } from "../data/composer";
 import { PHONE_QUERY, useMediaQuery } from "../lib/media";
-import { DRAG_TYPE, browserProcedures } from "./Blocks";
+import { DRAG_TYPE } from "./Blocks";
 
 const ORDER = ["control-flow", "collection", "utility", "math", "comparison", "logic", "string", "array", "object", "type", "meta"];
 

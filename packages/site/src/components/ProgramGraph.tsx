@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
-import { categoryOf, procedureByKey } from "../data";
+import { categoryOfKey } from "../data/composer";
 import type { Analysis } from "../lib/analysis";
 import { buildGraph, edgeGeometry, NODE_HEIGHT, NODE_WIDTH, type GraphNode } from "../lib/graph";
 import { locationKey, type Json, type Location } from "../lib/program";
@@ -147,8 +147,7 @@ export function ProgramGraph({
               );
             })}
           {graph.nodes.map((node) => {
-            const info = procedureByKey(node.key);
-            const category = info ? categoryOf(info) : "other";
+            const category = categoryOfKey(node.key);
             const siblings = node.parent === null ? order.filter((candidate) => candidate.parent === null).length : graph.byId.get(node.parent)!.children.length;
             const position = node.parent === null ? 1 : graph.byId.get(node.parent)!.children.indexOf(node.id) + 1;
             const unknown = unknownCalls.has(node.id);

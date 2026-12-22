@@ -1,15 +1,16 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
-import { PICKER_LIST, Slot, browserProcedures, callFor, type EditorContext } from "../components/Blocks";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactElement } from "react";
+import { PICKER_LIST, Slot, callFor, type EditorContext } from "../components/Blocks";
 import { Palette } from "../components/Palette";
 import { ProgramGraph } from "../components/ProgramGraph";
 import { Trace } from "../components/Trace";
-import { packages, procedureByKey } from "../data";
+import { browserProcedures, composerProcedures } from "../data/composer";
 import { analyzeProgram } from "../lib/analysis";
 import { formatValue, specialValues } from "../lib/display";
 import { insertChoices, shortName, wrapInChain, type InsertChoice } from "../lib/edits";
 import { examples, firstExample, type Example } from "../lib/examples";
 import { ExampleGallery, GalleryDialog } from "../components/ExampleGallery";
 import {
+  callKeys,
   canSetAt,
   countCalls,
   encodeProgram,
@@ -329,16 +330,16 @@ function ResultPanel({
 // ---------------------------------------------------------------------------
 
 function packageOf(key: string): string | undefined {
-  const owner = procedureByKey(key)?.package;
-  return owner ? packages.find((pkg) => pkg.dir === owner)?.name : undefined;
+  return composerProcedures.packageName(key);
 }
 
 function fieldsOf(key: string) {
-  return procedureByKey(key)?.fields ?? null;
+  return composerProcedures.get(key)?.fields ?? null;
 }
 
+/** False only when the catalog has no procedure with the key: the data of a procedure can still load. */
 function known(key: string): boolean {
-  return procedureByKey(key) !== undefined;
+  return composerProcedures.state(key) !== "absent";
 }
 
 /** A short text for a location: "steps 2 › a". */
@@ -379,7 +380,11 @@ export function Composer({ route }: { route: Route }): ReactElement {
   const lastRun = useRef<Json | undefined>(undefined);
   const choicesRef = useRef<HTMLDivElement>(null);
 
-  const analysis = useMemo(() => analyzeProgram(program, known), [program]);
+  // The page has the procedures of the browser. The data of each other call of the program loads now
+  const loaded = useSyncExternalStore(composerProcedures.subscribe, composerProcedures.version);
+  useEffect(() => void composerProcedures.load(callKeys(program)), [program]);
+  const analysis = useMemo(() => analyzeProgram(program, known), [program, loaded]);
+  const unread = useMemo(() => [...callKeys(program)].filter((key) => composerProcedures.state(key) === "failed"), [program, loaded]);
 
   // The route changed: the Back button, a pasted link, a link of the page (deep dive SITE-5)
   useEffect(() => {
@@ -603,6 +608,9 @@ export function Composer({ route }: { route: Route }): ReactElement {
   const problems = [
     ...(analysis.rootProblem ? [{ key: "root", text: analysis.rootProblem, location: [] as Location }] : []),
     ...analysis.unknownCalls.map((use) => ({ key: `call:${locationKey(use.location)}`, text: `The procedure ${use.key} is not in the catalog.`, location: use.location })),
+    ...(unread.length > 0
+      ? [{ key: "unread", text: `The data of ${unread.join(", ")} did not load, so the Composer cannot examine these calls. Load the page again.`, location: [] as Location }]
+      : []),
     ...analysis.unknownRefs.map((use) => ({
       key: `ref:${locationKey(use.location)}`,
       text: use.name === "" ? `A $ref at ${describeLocation(use.location)} has no name.` : `The $ref "${use.name}" at ${describeLocation(use.location)} is not in scope.`,

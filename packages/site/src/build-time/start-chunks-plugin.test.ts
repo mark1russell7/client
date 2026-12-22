@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eagerModules, LAZY_MODULES, startChunks, startChunksPlugin, unmatchedPatterns, type ChunkNode } from "./start-chunks-plugin";
+import { eagerModules, eagerPageModules, LAZY_MODULES, startChunks, startChunksPlugin, unmatchedPatterns, type ChunkNode } from "./start-chunks-plugin";
 
 const ROOT = "/repo/packages/site/src";
 
@@ -49,6 +49,29 @@ describe("the start chunks of the site", () => {
   });
 });
 
+/** The chunks of the pages with a rule, each with no generated module. */
+const PAGES = ["Composer", "Catalog", "Architecture"].map((page) => chunk(`${page}.js`, [`${ROOT}/pages/${page}.tsx`]));
+
+describe("the chunks of a page", () => {
+  const data = chunk("data.js", [`${ROOT}/data/index.ts`, `${ROOT}/data/generated/catalog.js`]);
+  const packages = chunk("packages.js", [`${ROOT}/data/packages.ts`, `${ROOT}/data/generated/packages.js`]);
+
+  it("cannot hold the catalog, also through a shared chunk", () => {
+    const chunks = [chunk("Composer.js", [`${ROOT}/pages/Composer.tsx`], ["shared.js"]), chunk("shared.js", [`${ROOT}/lib/program.ts`], ["data.js"]), data];
+    expect(eagerPageModules(chunks)).toEqual([{ chunk: "data.js", module: `${ROOT}/data/generated/catalog.js` }]);
+  });
+
+  it("can hold the list of the packages on the architecture page, and not in the Composer", () => {
+    const page = (name: string): ChunkNode => chunk(`${name}.js`, [`${ROOT}/pages/${name}.tsx`], ["packages.js"]);
+    expect(eagerPageModules([page("Architecture"), packages])).toEqual([]);
+    expect(eagerPageModules([page("Composer"), packages])).toEqual([{ chunk: "packages.js", module: `${ROOT}/data/generated/packages.js` }]);
+  });
+
+  it("can leave the catalog in a chunk that another page loads", () => {
+    expect(eagerPageModules([...PAGES, chunk("Claude.js", [`${ROOT}/pages/Claude.tsx`], ["data.js"]), data, packages])).toEqual([]);
+  });
+});
+
 describe("the plugin of the start chunks", () => {
   type Bundle = Record<string, { type: "chunk"; fileName: string; isEntry: boolean; imports: string[]; modules: Record<string, object> }>;
   const bundleOf = (chunks: ChunkNode[]): Bundle =>
@@ -79,22 +102,45 @@ describe("the plugin of the start chunks", () => {
     const chunks = [
       chunk("index.js", [`${ROOT}/main.tsx`], [], true),
       chunk("data.js", [`${ROOT}/data/generated/catalog.js`, `${ROOT}/data/generated/packages.js`]),
+      ...PAGES,
     ];
     expect(run(chunks)).toEqual([]);
+  });
+
+  it("stops the build when the code of the Composer holds the catalog", () => {
+    const chunks = [
+      chunk("index.js", [`${ROOT}/main.tsx`], [], true),
+      chunk("data.js", [`${ROOT}/data/generated/catalog.js`, `${ROOT}/data/generated/packages.js`]),
+      chunk("Composer.js", [`${ROOT}/pages/Composer.tsx`], ["data.js"]),
+      ...PAGES.slice(1),
+    ];
+    const errors = run(chunks);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(`${ROOT}/data/generated/catalog.js in the chunk data.js`);
+  });
+
+  it("stops the build when a rule finds no page", () => {
+    const chunks = [
+      chunk("index.js", [`${ROOT}/main.tsx`], [], true),
+      chunk("data.js", [`${ROOT}/data/generated/catalog.js`, `${ROOT}/data/generated/packages.js`]),
+      ...PAGES.slice(1),
+    ];
+    expect(run(chunks)[0]).toContain("Composer");
   });
 
   it("stops the build when a pattern finds no module, for example after a rename", () => {
     const chunks = [
       chunk("index.js", [`${ROOT}/main.tsx`, `${ROOT}/data/generated/procedures.js`, `${ROOT}/data/generated/packages.js`], [], true),
+      ...PAGES,
     ];
     const errors = run(chunks);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("found no module for these patterns of LAZY_MODULES");
+    expect(errors[0]).toContain("found no module for these patterns of LAZY_MODULES or PAGE_RULES");
     expect(errors[0]).toContain(LAZY_MODULES[0]!.source);
   });
 
   it("stops the build when a start chunk holds a generated module", () => {
-    const chunks = [chunk("index.js", [`${ROOT}/main.tsx`, `${ROOT}/data/generated/catalog.js`, `${ROOT}/data/generated/packages.js`], [], true)];
+    const chunks = [chunk("index.js", [`${ROOT}/main.tsx`, `${ROOT}/data/generated/catalog.js`, `${ROOT}/data/generated/packages.js`], [], true), ...PAGES];
     const errors = run(chunks);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(`${ROOT}/data/generated/catalog.js in the start chunk index.js`);
