@@ -11,7 +11,10 @@
  * time units, so the type also refuses `{ value: 5, unit: "kg" }`.
  */
 
-import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
+import type { Quantity } from "@mark1russell7/quantity";
+// The entry for times has a small table of units. The table of the root entry has each unit of the library, and a
+// browser that loads this package for its durations would load all of them.
+import { convertExact, rationals } from "@mark1russell7/quantity/time";
 
 /** The canonical time units of `@mark1russell7/quantity` that a duration of this package uses. */
 export type TimeUnit = "ns" | "us" | "ms" | "s" | "min" | "h" | "d";
@@ -21,14 +24,25 @@ export type Duration = Quantity & { readonly unit: TimeUnit };
 
 const TIME_UNITS: ReadonlySet<string> = new Set<TimeUnit>(["ns", "us", "ms", "s", "min", "h", "d"]);
 
+/** This function makes a duration, and checks that its value is a finite number. */
+function durationOf(value: number, unit: TimeUnit): Duration {
+  if (!Number.isFinite(value)) throw new RangeError(`not a finite amount: ${String(value)} ${unit}`);
+  return { value, unit } as Duration;
+}
+
+/** This function gives an amount of time in milliseconds, as one number. An amount that is not a time is an error. */
+export function millisecondsIn(amount: Quantity): number {
+  return rationals.toNumber(convertExact(rationals.fromNumber(amount.value), amount.unit, "ms"));
+}
+
 /** This function makes a duration of milliseconds. */
-export const ms = (value: number): Duration => quantity(value, "ms") as Duration;
+export const ms = (value: number): Duration => durationOf(value, "ms");
 /** This function makes a duration of seconds. */
-export const seconds = (value: number): Duration => quantity(value, "s") as Duration;
+export const seconds = (value: number): Duration => durationOf(value, "s");
 /** This function makes a duration of minutes. */
-export const minutes = (value: number): Duration => quantity(value, "min") as Duration;
+export const minutes = (value: number): Duration => durationOf(value, "min");
 /** This function makes a duration of hours. */
-export const hours = (value: number): Duration => quantity(value, "h") as Duration;
+export const hours = (value: number): Duration => durationOf(value, "h");
 
 /** True when a value is a duration: a finite number with a time unit. */
 export function isDuration(value: unknown): value is Duration {
@@ -47,7 +61,7 @@ export function toMs(duration: Duration, option = "duration"): number {
       `${option} must be a duration such as ms(500) or seconds(2), got ${JSON.stringify(duration)}. Plain numbers are not durations (roadmap R11).`,
     );
   }
-  return valueIn(duration, "ms");
+  return millisecondsIn(duration);
 }
 
 /** The milliseconds of an optional duration, or undefined. */

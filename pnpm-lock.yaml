@@ -822,8 +822,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0(zod@4.6.7)
       '@mark1russell7/quantity':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
+        specifier: ^0.5.3
+        version: 0.5.4(zod@4.6.7)
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.0
         version: 0.2.0

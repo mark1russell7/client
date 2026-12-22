@@ -25,7 +25,6 @@
  * sends the work again in calls of at most `capacity` units.
  */
 
-import { valueIn } from "@mark1russell7/quantity";
 import {
   keyedLimiter,
   memoryStore,
@@ -39,6 +38,7 @@ import {
   type Refused,
 } from "@mark1russell7/service/limiter";
 import type { Clock } from "../clock.js";
+import { millisecondsIn } from "../duration.js";
 import { effectsOf, isReadOnly } from "../procedures/capability.js";
 import { pathToKey, type Effects, type ProcedurePath } from "../procedures/types.js";
 import { exposePatterns } from "./host-policy.js";
@@ -394,7 +394,7 @@ export function rateLimitedResponse(id: string, refusal: CallLimitRefusal, what 
       metadata: { reason: refused.cause, units: refused.units, capacity: refused.capacity },
     };
   }
-  const waitMs = valueIn(refused.retryAfter, "ms");
+  const waitMs = millisecondsIn(refused.retryAfter);
   const seconds = retryAfterSeconds(refused.retryAfter);
   return {
     id,
