@@ -22,6 +22,7 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.errors` | `GET /api/errors` | The failed spans and the error logs of a window, the newest first. |
 | `sink.services` | `GET /api/services` | The span count, the failed spans, the error rate and the slowest span of each service. |
 | `sink.trace` | `GET /api/trace?id=` | The spans and the logs of one trace, in the order of their times. |
+| `sink.stitchedTrace` | `GET /api/trace/stitched?id=` | One trace with each trace that continues its work, and the junctions between them. |
 | `sink.events` | `GET /api/events` | The event records whose name matches `name`, the newest first. |
 | `sink.points` | `GET /api/points` | The metric points whose name matches `name`, the newest first. |
 | `sink.stats` | `GET /api/stats` | The rows and bytes of each signal, the file size and the retention rules. |
@@ -54,7 +55,11 @@ The window has four optional fields:
 - `limit`: the most rows, from 1 to 1000. The default is 50.
 - `service`: only the rows of this service.
 
-The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
+The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key.
+
+With the attribute key `order`, `sink.events` gives the events with the largest numbers of the key first. Each event has its number in `rank`. A sink older than otel-sink 0.6.0 ignores `order` and gives no `rank`.
+
+`sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
 
 The procedure `sink.traces` also takes `name` (a span name, or a prefix with a last `*`), `minMs` (the least duration of the span) and `status` (0, 1 or 2). A trace matches when one of its spans matches each filter. The procedure `sink.names` also takes `of`: `metrics`, `spans` or `events`.
 
@@ -86,6 +91,17 @@ The answer has `traces`, the newest first. Each trace has the fields of a trace 
 The sink supports a subset of TraceQL. A span set has conditions on `resource.service.name`, `name`, `status`, `statusMessage`, `kind`, `duration` and attributes. It has `&&`, `||` and `!` in a set, `&&`, `||` and the child operator `>` between sets, and `select`. A query with a different part gets a `400` with its position. A sink older than otel-sink 0.4.17 has no TraceQL, and its answer is a `404`.
 
 `sink.traceql` is not an MCP tool of `@procedures/bundle-mcp`.
+
+The procedure `sink.stitchedTrace` takes the trace `id`, no window, and `hidden`. A junction splits one piece of work into two traces: a stub in the trace of the caller, and a root in the next trace. The answer has four fields:
+
+- `traces`: the trace of `id`, then the traces under it by their `depth`. Each trace has its `spans`, its `logs` and `truncated`.
+- `junctions`: the junctions `from` a stub `to` a root. The `state` is `open`, `repeat`, `closed`, `missing` or `cut`.
+- `callers`: the junctions into the trace of `id`.
+- `truncated`: true when a limit of the sink stopped the read.
+
+The caller sets `hidden` from its access rule, as for `sink.traceql`. The answer has no span and no log record of these services. A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`. `sink.stitchedTrace` is not an MCP tool of `@procedures/bundle-mcp`.
+
+The rows of `sink.services` also have `lastMs` and `newestMs` when the sink gives them. `lastMs` is the end of the newest span of the window. `newestMs` is the newest time of a span, a log record or a metric point.
 
 The procedure `sink.flame` also takes `type` and `unit`: the type and the unit of the values, each of 1 to 100 characters. The defaults of the sink are `cpu` and `nanoseconds`, the values of the CPU profiles of otel-ts. The answer has `sampleType`, `sampleUnit`, the count of the `profiles` of the window, and the `root` node `(all)`. Each node has its function `name`, its `file`, its `self` and `total` values, and its `children`, the largest total first. A sink older than otel-sink 0.4.12 has no profiles, and its answer is a `404`.
 

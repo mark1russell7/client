@@ -157,6 +157,7 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 - The status of a point is `OK` or the error code. A code that is not a short name becomes `_OTHER`, so a text or an id makes no new series.
 - A nested call in the process keeps the two keys of its outer call. Its own span gives each call its place in the trace.
 - With no SDK, the client sends the W3C `traceparent` of its own ids, as before.
+- `callShape(edge, policy)` picks the trace shape of a call edge from data: a parent, a link or a junction. The first rule that applies gives the shape. The client does not apply the policy to its own calls yet: use it with the helpers of `@mark1russell7/otel-ts/spans`.
 
 #### Metrics of the calls
 
