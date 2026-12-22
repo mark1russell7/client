@@ -28,6 +28,11 @@ function fakeContext(calls: string[] = [], extra: Record<string, Handler> = {}):
     }),
     "fs.read.json": ({ path }) => ({ path, data: JSON.parse(readFileSync(path as string, "utf8")) }),
     "fs.exists": ({ path }) => ({ path, exists: existsSync(path as string) }),
+    // The one pattern of these procedures: packages/*/package.json
+    "fs.glob": ({ pattern, cwd }) => ({
+      pattern,
+      matches: readdirSync(join(cwd as string, "packages")).map((name) => join(cwd as string, "packages", name, "package.json")).filter((path) => existsSync(path)),
+    }),
     "git.status": () => ({ branch: "main" }),
     "git.remote": () => ({ name: "origin", url: "git@github.com:mark1russell7/client.git" }),
     ...extra,
