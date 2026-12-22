@@ -328,6 +328,12 @@ export const DATASTORE_LIVE_REOPENS = "procedures.datastore.live.reopens";
 /** The event name of the log record of a new session of a reader. */
 export const DATASTORE_LIVE_REOPEN_EVENT = "procedures.datastore.live.reopen";
 
+/** The name of the counter of the changes of a strategy that a fallback strategy makes, by the strategy that gave no message. */
+export const DATASTORE_LIVE_FALLBACKS = "procedures.datastore.live.fallbacks";
+
+/** The event name of the log record of a change of the strategy. */
+export const DATASTORE_LIVE_FALLBACK_EVENT = "procedures.datastore.live.fallback";
+
 /** The names of the attributes of the live queries. */
 export const DATASTORE_LIVE_ATTRIBUTES = {
   /** The kind of a message, for example `changes`. */
@@ -336,6 +342,8 @@ export const DATASTORE_LIVE_ATTRIBUTES = {
   side: "procedures.datastore.live.side",
   /** The strategy of a reader, for example `long-poll`. */
   strategy: "procedures.datastore.live.strategy",
+  /** The next strategy of a fallback. The value `none` tells that no strategy gave a message. */
+  next: "procedures.datastore.live.strategy.next",
   /** The reason of a new session: `error`, `end` or `behind`. */
   reason: "procedures.datastore.live.reason",
   /** The position of a message. Only the span has it. */
@@ -384,6 +392,20 @@ export function liveReopened(strategy: string, reason: LiveReopenReason, error?:
     severityText: reason === "error" ? "WARN" : "INFO",
     body: `A reader of a live query opens a new session: ${reason}`,
     attributes: error === undefined ? attributes : { ...attributes, [DATASTORE_ATTRIBUTES.errorType]: errorTypeOf(error) },
+    context: context.active(),
+  });
+}
+
+/** This function counts a strategy that gave no message, and gives its log record. The record has the class of the error, not its text. */
+export function liveFellBack(strategy: string, next: string | undefined, error: unknown): void {
+  const attributes: Attributes = { [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy, [DATASTORE_LIVE_ATTRIBUTES.next]: next ?? "none", [DATASTORE_ATTRIBUTES.errorType]: errorTypeOf(error) };
+  instrument(DATASTORE_LIVE_FALLBACKS, (meter) => meter.createCounter(DATASTORE_LIVE_FALLBACKS, { unit: "{session}", description: "The sessions of a live query with no message, by the strategy and the strategy after it." })).add(1, attributes);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_LIVE_FALLBACK_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: `The strategy ${strategy} of a live query gave no message. The next strategy: ${next ?? "none"}`,
+    attributes,
     context: context.active(),
   });
 }
