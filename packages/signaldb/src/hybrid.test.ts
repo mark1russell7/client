@@ -78,10 +78,10 @@ describe("HybridStorage over SignalDbStorage: the collection of the app is the l
     });
     await hybrid.getAll();
     // The app writes to its collection directly
-    collection.insert({ id: "a", title: "Write" });
-    collection.insert({ id: "b", title: "Test" });
-    collection.updateOne({ id: "a" }, { $set: { done: true } });
-    collection.removeOne({ id: "b" });
+    await collection.insert({ id: "a", title: "Write" });
+    await collection.insert({ id: "b", title: "Test" });
+    await collection.updateOne({ id: "a" }, { $set: { done: true } });
+    await collection.removeOne({ id: "b" });
     expect(hybrid.getPendingOpsCount()).toBeGreaterThan(0);
     expect(remote.writes).toEqual([]);
     await hybrid.flush();
@@ -105,7 +105,7 @@ describe("HybridStorage over SignalDbStorage: the collection of the app is the l
       capture: "observe",
     });
     await hybrid.getAll();
-    collection.insert({ id: "a", title: "Write" });
+    await collection.insert({ id: "a", title: "Write" });
     await vi.waitFor(async () => expect(await remote.data.get("a")).toEqual({ id: "a", title: "Write" }));
     await vi.waitFor(() => expect(hybrid.getStatus()).toMatchObject({ pendingChanges: 0, syncing: false }));
     await hybrid.close();
@@ -153,9 +153,9 @@ describe("HybridStorage over SignalDbStorage: the collection of the app is the l
       capture: "observe",
     });
     await hybrid.getAll();
-    collection.insert({ id: "a", title: "Offline" });
-    collection.insert({ id: "b", title: "Also offline" });
-    collection.removeOne({ id: "b" });
+    await collection.insert({ id: "a", title: "Offline" });
+    await collection.insert({ id: "b", title: "Also offline" });
+    await collection.removeOne({ id: "b" });
     expect(remote.writes).toEqual([]);
     await hybrid.setMode("write-through");
     expect(await remote.data.getEntries()).toEqual([["a", { id: "a", title: "Offline" }]]);
@@ -179,7 +179,7 @@ describe("HybridStorage over SignalDbStorage: the collection of the app is the l
     const live: string[][] = [];
     const cursor = collection.find({ done: true });
     cursor.observeChanges({ added: () => live.push(cursor.fetch().map((doc) => doc.id)) }, true);
-    collection.insert({ id: "a", title: "Done by the app", done: true });
+    await collection.insert({ id: "a", title: "Done by the app", done: true });
     await remote.data.set("b", { id: "b", title: "Done on the server", done: true });
     await hybrid.syncFromRemote();
     await vi.waitFor(() => expect(live.at(-1)).toEqual(["a", "b"]));
@@ -198,7 +198,7 @@ describe("HybridStorage over SignalDbStorage: the collection of the app is the l
     await expect(local.get("a")).rejects.toThrow(/closed/);
     expect(collection.findOne({ id: "a" })?.title).toBe("Keep");
     // The capture stopped: a write of the app reaches no queue
-    collection.insert({ id: "b", title: "After the close" });
+    await collection.insert({ id: "b", title: "After the close" });
     expect(hybrid.getPendingOpsCount()).toBe(1);
   });
 

@@ -80,6 +80,7 @@ export const WRITE_FILES: Readonly<Record<string, string>> = {
   "packages/client-mongo/src/procedures/documents.insert.ts": "The procedure `mongo.documents.insert`: a raw write that the caller asks for. The watcher adopts it on a storage collection.",
   "packages/client-mongo/src/procedures/documents.update.ts": "The procedure `mongo.documents.update`: a raw write that the caller asks for. The watcher adopts it on a storage collection.",
   "packages/signaldb/src/storage.ts": "A collection of SignalDB in the memory of the page, not a MongoDB collection.",
+  "packages/signaldb/src/load-guard.ts": "The guard of the first load of a SignalDB collection: `replaceOne` is the method of that collection in memory, and no MongoDB collection is in reach.",
 };
 
 /** The rule of a finding: "path", "write", or "marker" for a comment `path-check:` without a finding. */

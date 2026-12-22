@@ -224,13 +224,46 @@ export function rerunCounts(attempts: readonly GateAttempt[]): RerunCount[] {
   });
 }
 
+/** The ratio over which a round counts as a slow round. */
+export const SLOW_RATIO = 1.25;
+
+/** The slow rounds of one case. The sign test drops the size of a round, so the report keeps the slow rounds apart. */
+export interface SlowRounds {
+  readonly case: string;
+  readonly rounds: number;
+  /** The rounds whose head took more than `SLOW_RATIO` times the base, with the A/A pair of the round taken out. */
+  readonly slow: number;
+  /** The ratio of each slow round, the largest first. */
+  readonly ratios: readonly number[];
+}
+
+/** This function gives the slow rounds of each case of the gate over all jobs. A round is slow by the ratio of its head less the ratio of its A/A pair. */
+export function slowRounds(jobs: readonly JobRecords[]): SlowRounds[] {
+  return [...READ_CASES, ...WRITE_CASES].map((name) => {
+    const ratios = jobs.flatMap((job) => {
+      const aa = new Map(job.aa.filter((row) => row.case === name).map((row) => [row.round, row.b / row.a]));
+      return job.candidate.flatMap((row) => {
+        const copy = aa.get(row.round);
+        return row.case !== name || copy === undefined ? [] : [row.b / row.a / copy];
+      });
+    });
+    const slow = ratios.filter((ratio) => ratio > SLOW_RATIO).sort((a, b) => b - a);
+    return { case: name, rounds: ratios.length, slow: slow.length, ratios: slow };
+  });
+}
+
+/** This function gives the level of one case alone: the level of the family over the cases that the gate reads. */
+export function caseLevel(reportOnly: readonly string[] = []): number {
+  return STORE_LEVEL / [...READ_CASES, ...WRITE_CASES].filter((name) => !reportOnly.includes(name)).length;
+}
+
 /**
  * This function gives the smallest limit that passes one case alone, for each case of the gate. Each read uses the level of the family over the cases that the gate reads, which is the strictest level of the correction.
  * So all cases pass together at these limits in the same records. With the level of the whole family on a case alone, a run can read "no read" at its own limits.
  */
 export function caseLimits(jobs: readonly JobRecords[], reportOnly: readonly string[] = []): Record<string, number> {
   const all = [...READ_CASES, ...WRITE_CASES];
-  const level = STORE_LEVEL / all.filter((name) => !reportOnly.includes(name)).length;
+  const level = caseLevel(reportOnly);
   return Object.fromEntries(all.map((name) => [name, searchLeast((limit) => notSlowerVerdict(ofCases(jobs, [name]), { margin: Math.log(limit), looks: STORE_LOOKS, level }).outcome === "pass")]));
 }
 
@@ -243,10 +276,11 @@ export function outcomeAtCaseLimits(jobs: readonly JobRecords[], limits: Readonl
 /**
  * This function gives the smallest slowdown of one case that blocks at the limits, with all cases in the read. It multiplies the head times of the case in same-source records.
  * This reading is arithmetic: it assumes that a fault multiplies each time of the case by one factor. Only a flip proves a slowdown.
+ * The level is the level of the family. For records of one case alone, `caseLevel` gives the strictest level of the correction.
  */
-export function heldSlowdown(jobs: readonly JobRecords[], name: string, limits: Readonly<Record<string, number>>): number {
+export function heldSlowdown(jobs: readonly JobRecords[], name: string, limits: Readonly<Record<string, number>>, level: number = STORE_LEVEL): number {
   const slowed = (factor: number): JobRecords[] => jobs.map((job) => ({ ...job, candidate: job.candidate.map((row) => (row.case === name ? { ...row, b: row.b * factor } : row)) }));
-  return searchLeast((factor) => notSlowerVerdict(slowed(factor), { margin: marginOf(limits), looks: STORE_LOOKS }).blocks.includes(name));
+  return searchLeast((factor) => notSlowerVerdict(slowed(factor), { margin: marginOf(limits), looks: STORE_LOOKS, level }).blocks.includes(name));
 }
 
 /** This function gives the smallest limit that passes the jobs, to a thousandth of a log. A limit comes from the worst of this value over the runs of one source, each with records of the last look. */

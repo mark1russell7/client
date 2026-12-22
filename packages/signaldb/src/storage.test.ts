@@ -4,13 +4,17 @@
  * form of the items, the changes that the app makes directly on the collection, the load of the
  * persistence, the validators of the collection, the items that the storage does not trust and
  * the close.
+ *
+ * The file runs one time on SignalDB 1 and one time on SignalDB 2 (refer to `vitest.config.ts`). A write
+ * of the app gives a promise in SignalDB 2, so each test waits for it.
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { Collection, createPersistenceAdapter } from "@signaldb/core";
+import { Collection } from "@signaldb/core";
 import type { StorageChangeBatch } from "@procedures/collections";
 import { describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
 import { SignalDbStorage, VALUE_FIELD, documentCodec, type SignalDbItem, type SignalDbItemCodec } from "./index.js";
+import { persistenceOf } from "../test/persistence.js";
 
 type Doc = { id: string; title: string; done?: boolean; rev?: string };
 
@@ -79,7 +83,7 @@ describe("SignalDbStorage: the form of the items (CLI-23)", () => {
     const storage = new SignalDbStorage<Public>(collection, { codec });
     await storage.set("a", { _id: "a", title: "Write" });
     expect(itemsOf(collection)).toEqual([{ id: "a", title: "Write" }]);
-    collection.insert({ id: "b", title: "Test" });
+    await collection.insert({ id: "b", title: "Test" });
     expect(await storage.getAll()).toEqual([
       { _id: "a", title: "Write" },
       { _id: "b", title: "Test" },
@@ -92,7 +96,7 @@ describe("SignalDbStorage: the form of the items (CLI-23)", () => {
 
   it("refuses an item of the collection without a string id", async () => {
     const collection = new Collection<any>();
-    collection.insert({ id: 7, title: "a number" });
+    await collection.insert({ id: 7, title: "a number" });
     const storage = new SignalDbStorage<unknown>(collection);
     await expect(storage.getAll()).rejects.toThrow(/without a string id/);
     await storage.close();
@@ -109,11 +113,11 @@ describe("SignalDbStorage: the changes of the app on the collection (CLI-23)", (
     const storage = new SignalDbStorage<Doc>(collection);
     const batches: unknown[] = [];
     const stop = storage.observe((batch) => batches.push(batch));
-    collection.insert({ id: "a", title: "Write" });
-    collection.insert({ id: "b", title: "Test" });
-    collection.updateOne({ id: "a" }, { $set: { done: true } });
-    collection.replaceOne({ id: "b" }, { id: "b", title: "Test again" });
-    collection.removeOne({ id: "a" });
+    await collection.insert({ id: "a", title: "Write" });
+    await collection.insert({ id: "b", title: "Test" });
+    await collection.updateOne({ id: "a" }, { $set: { done: true } });
+    await collection.replaceOne({ id: "b" }, { id: "b", title: "Test again" });
+    await collection.removeOne({ id: "a" });
     expect(batches).toEqual([
       [{ type: "set", id: "a", value: { id: "a", title: "Write" } }],
       [{ type: "set", id: "b", value: { id: "b", title: "Test" } }],
@@ -125,7 +129,7 @@ describe("SignalDbStorage: the changes of the app on the collection (CLI-23)", (
     storage.observe((batch) => {
       for (const change of batch) if (change.type === "set") change.value.title = "changed by an observer";
     });
-    collection.insert({ id: "c", title: "Ship" });
+    await collection.insert({ id: "c", title: "Ship" });
     expect(collection.findOne({ id: "c" })?.title).toBe("Ship");
     stop();
     await storage.close();
@@ -160,6 +164,8 @@ describe("SignalDbStorage: the changes of the app on the collection (CLI-23)", (
     const collection = new Collection<Doc>();
     const before = collection.listenerCount("added");
     const storage = new SignalDbStorage<Doc>(collection);
+    // With SignalDB 1, the storage also listens until the end of the first load
+    await storage.size();
     expect(collection.listenerCount("added")).toBe(before);
     const stopFirst = storage.observe(() => undefined);
     const stopSecond = storage.observe(() => undefined);
@@ -181,7 +187,7 @@ describe("SignalDbStorage: the changes of the app on the collection (CLI-23)", (
     const storage = new SignalDbStorage<unknown>(collection, { onObserverError: (error) => errors.push(error) });
     const batches: unknown[] = [];
     storage.observe((batch) => batches.push(batch));
-    expect(() => collection.insert({ id: 7, title: "a number" })).not.toThrow();
+    expect(await collection.insert({ id: 7, title: "a number" })).toBe(7);
     expect(batches).toEqual([]);
     expect(String(errors[0])).toMatch(/without a string id/);
     await storage.close();
@@ -192,13 +198,11 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
   it("waits for the load of the persistence before each operation", async () => {
     let release!: () => void;
     const loaded = new Promise<void>((resolve) => (release = resolve));
-    const persistence = createPersistenceAdapter<Doc, string>({
-      register: async () => undefined,
+    const persistence = persistenceOf<Doc>({
       load: async () => {
         await loaded;
-        return { items: [{ id: "saved", title: "From the last run" }] };
+        return [{ id: "saved", title: "From the last run" }];
       },
-      save: async () => undefined,
     });
     const collection = new Collection<Doc, string>({ persistence });
     const storage = new SignalDbStorage<Doc>(collection);
@@ -219,19 +223,19 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
   });
 
   it("operates in memory after a failed load of the persistence, as the collection does", async () => {
-    const persistence = createPersistenceAdapter<Doc, string>({
-      register: async () => undefined,
+    const persistence = persistenceOf<Doc>({
       load: async () => {
         throw new Error("no IndexedDB");
       },
-      save: async () => undefined,
     });
+    // SignalDB 2 prints the error of a load that no handler takes
+    const printed = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const collection = new Collection<Doc, string>({ persistence });
-    collection.on("persistence.error", () => undefined);
     const storage = new SignalDbStorage<Doc>(collection);
     await storage.set("a", { id: "a", title: "In memory" });
     expect(await storage.get("a")).toEqual({ id: "a", title: "In memory" });
     await storage.close();
+    printed.mockRestore();
   });
 
   it("close() leaves the collection open with its items, and a new storage reads them", async () => {
@@ -241,7 +245,7 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
     const batches: unknown[] = [];
     first.observe((batch) => batches.push(batch));
     await first.close();
-    collection.insert({ id: "b", title: "After the close" });
+    await collection.insert({ id: "b", title: "After the close" });
     expect(batches).toEqual([]);
     const second = new SignalDbStorage<Doc>(collection);
     expect(await second.getEntries()).toEqual([
@@ -254,13 +258,11 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
   it("a close during the load of the persistence rejects the operations that wait", async () => {
     let release!: () => void;
     const loaded = new Promise<void>((resolve) => (release = resolve));
-    const persistence = createPersistenceAdapter<Doc, string>({
-      register: async () => undefined,
+    const persistence = persistenceOf<Doc>({
       load: async () => {
         await loaded;
-        return { items: [] };
+        return [];
       },
-      save: async () => undefined,
     });
     const storage = new SignalDbStorage<Doc>(new Collection<Doc, string>({ persistence }));
     const write = storage.set("a", { id: "a", title: "Too late" });
@@ -284,7 +286,7 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
     ).rejects.toThrow("A title is necessary");
     expect(await storage.getEntries()).toEqual([["a", { id: "a", title: "Keep" }]]);
     // The batch of the collection ended: the indexes and the cursors operate
-    collection.insert({ id: "c", title: "New" });
+    await collection.insert({ id: "c", title: "New" });
     expect(collection.findOne({ id: "c" })?.title).toBe("New");
     expect(await storage.getBatch(["a", "c"])).toEqual(
       new Map([
@@ -314,7 +316,7 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
     collection.off("removed", failing);
     // The observers get the change before the error
     expect(batches[0]?.[0]).toEqual({ type: "delete", id: "a" });
-    collection.insert({ id: "c", title: "C" });
+    await collection.insert({ id: "c", title: "C" });
     expect(collection.find({}).count()).toBe(1);
     await storage.close();
   });
@@ -344,5 +346,131 @@ describe("SignalDbStorage: the collection of the app (CLI-23)", () => {
   it("the items of a codec are SignalDbItem objects", () => {
     const item: SignalDbItem = documentCodec<Doc>().toItem("a", { id: "a", title: "Write" });
     expect(item).toEqual({ id: "a", title: "Write" });
+  });
+});
+
+/** The next task: each promise that is ready runs before it. */
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("SignalDbStorage: the first load of the persistence", () => {
+  it("keeps the writes that the app makes while a read of the persistence is open", async () => {
+    const saved = new Map<string, Doc>([
+      ["old", { id: "old", title: "Old" }],
+      ["gone", { id: "gone", title: "Gone" }],
+    ]);
+    let writes = 0;
+    let collection!: Collection<Doc, string>;
+    const pending: unknown[] = [];
+    const persistence = persistenceOf<Doc>({
+      load: async () => {
+        // The read has its result. Then the app writes, before the collection gets the result.
+        const items = [...saved.values()].map((item) => ({ ...item }));
+        await nextTask();
+        const id = `w${++writes}`;
+        pending.push(collection.insert({ id, title: "A write during the load" }));
+        if (collection.findOne({ id: "old" })) pending.push(collection.updateOne({ id: "old" }, { $set: { title: `Changed by ${id}` } }));
+        if (collection.findOne({ id: "gone" })) pending.push(collection.removeOne({ id: "gone" }));
+        await nextTask();
+        return items;
+      },
+      saved,
+    });
+    collection = new Collection<Doc, string>({ persistence });
+    const storage = new SignalDbStorage<Doc>(collection);
+    const batches: StorageChangeBatch<Doc>[] = [];
+    storage.observe((batch) => void batches.push(batch));
+    const ids = (await storage.getAll()).map((item) => item.id);
+    await Promise.all(pending);
+    const expected = Array.from({ length: writes }, (_, index) => `w${index + 1}`);
+    expect(ids).toEqual(expect.arrayContaining(expected));
+    // SignalDB 1 reads two times, so the app sees the items of the first read. SignalDB 2 reads one time.
+    if (writes > 1) {
+      expect((await storage.get("old"))?.title).toBe(`Changed by w${writes}`);
+      expect(await storage.has("gone")).toBe(false);
+    }
+    // The persistence also has each write
+    await vi.waitFor(() => expect([...saved.keys()]).toEqual(expect.arrayContaining(expected)));
+    if (writes > 1) await vi.waitFor(() => expect(saved.has("gone")).toBe(false));
+    // The observers get each write of the app one time
+    const told = batches.flat().filter((change) => change.type === "set" && change.id.startsWith("w"));
+    expect(told).toHaveLength(writes);
+    await storage.close();
+  });
+});
+
+describe("SignalDbStorage: the writes of the storage and of the app at the same time", () => {
+  /** A collection whose persistence takes a task for each save. SignalDB 2 sends its events after the save. */
+  const slowCollection = (): Collection<Doc, string> => new Collection<Doc, string>({ persistence: persistenceOf<Doc>({ load: async () => [], save: nextTask }) });
+
+  it("tells the changes of one id in their order, and only the write of the storage has the origin", async () => {
+    const collection = slowCollection();
+    const storage = new SignalDbStorage<Doc>(collection);
+    await storage.size();
+    const told: string[] = [];
+    storage.observe((batch) => {
+      for (const change of batch) told.push(change.type === "set" ? `${change.id} ${change.value.title} ${change.origin ?? "-"}` : change.type);
+    });
+    const write = storage.setBatch(
+      [
+        ["a", { id: "a", title: "Sync" }],
+        ["b", { id: "b", title: "Sync" }],
+      ],
+      { origin: "sync" },
+    );
+    await vi.waitFor(() => expect(collection.findOne({ id: "b" })).toBeDefined());
+    // The app writes the same id again, and one different id
+    await Promise.all([collection.replaceOne({ id: "a" }, { id: "a", title: "App" }), collection.insert({ id: "c", title: "App" }), write]);
+    expect(told.filter((line) => line.startsWith("a"))).toEqual(["a Sync sync", "a App -"]);
+    expect([...told].sort()).toEqual(["a App -", "a Sync sync", "b Sync sync", "c App -"]);
+    expect((await storage.get("a"))?.title).toBe("App");
+    await storage.close();
+  });
+
+  it("a write that a listener of the app makes for a write of the storage comes after it, with no origin", async () => {
+    const collection = new Collection<Doc>();
+    const answers: unknown[] = [];
+    collection.on("added", (item) => void answers.push(collection.updateOne({ id: item.id }, { $set: { done: true } })));
+    const storage = new SignalDbStorage<Doc>(collection);
+    const told: string[] = [];
+    storage.observe((batch) => {
+      for (const change of batch) told.push(change.type === "set" ? `${change.id} ${String(change.value.done)} ${change.origin ?? "-"}` : change.type);
+    });
+    await storage.set("a", { id: "a", title: "Sync" }, { origin: "sync" });
+    await Promise.all(answers);
+    expect(told).toEqual(["a undefined sync", "a true -"]);
+    await storage.close();
+  });
+
+  it("runs its writes one at a time, so an expected version sees the write before it", async () => {
+    const collection = slowCollection();
+    collection.on("validate", () => undefined);
+    const storage = new SignalDbStorage<Doc>(collection, { versionOf: (doc) => doc.rev });
+    await storage.set("a", { id: "a", title: "First", rev: "r1" });
+    const results = await Promise.allSettled([
+      storage.set("a", { id: "a", title: "Second", rev: "r2" }, { expectedVersion: "r1" }),
+      storage.set("a", { id: "a", title: "Too late", rev: "r3" }, { expectedVersion: "r1" }),
+      storage.patch("a", { done: true }),
+    ]);
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
+    expect(await storage.get("a")).toEqual({ id: "a", title: "Second", rev: "r2", done: true });
+    await storage.close();
+  });
+
+  it("a set of an id two times in one batch keeps the last value", async () => {
+    const storage = new SignalDbStorage<Doc>(slowCollection());
+    await storage.setBatch([
+      ["a", { id: "a", title: "One" }],
+      ["a", { id: "a", title: "Two" }],
+    ]);
+    expect(await storage.getEntries()).toEqual([["a", { id: "a", title: "Two" }]]);
+    await storage.close();
+  });
+
+  it("each read gives a new copy: a change of a value does not change the item of the collection", async () => {
+    const storage = new SignalDbStorage<Doc>(new Collection<Doc>());
+    await storage.set("a", { id: "a", title: "Keep" });
+    for (const value of [await storage.get("a"), (await storage.getAll())[0], (await storage.getBatch(["a"])).get("a")]) value!.title = "changed";
+    expect((await storage.get("a"))?.title).toBe("Keep");
+    await storage.close();
   });
 });

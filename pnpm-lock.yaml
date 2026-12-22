@@ -4179,6 +4179,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      signaldb-core-2:
+        specifier: npm:@signaldb/core@^2.0.1
+        version: '@signaldb/core@2.1.1'
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -7448,6 +7451,9 @@ packages:
 
   '@signaldb/core@1.8.1':
     resolution: {integrity: sha512-85+ehSokMaKrPue42wPLmF+tU2jfky99kC2UlamfYS64I1YMMCWDeOdx17PNMpTxLdGFlCgnDEpTZB5XO3HFyQ==}
+
+  '@signaldb/core@2.1.1':
+    resolution: {integrity: sha512-M40TA+8VsnbE3RaGxOx1OnAEXT4RFvGUzP/7p1UuCT1a1FyY2ogHgvU9taM/dEwAse1t3lhm4gpzJoFrga2zjA==}
 
   '@simplewebauthn/browser@13.3.0':
     resolution: {integrity: sha512-BE/UWv6FOToAdVk0EokzkqQQDOWtNydYlY6+OrmiZ5SCNmb41VehttboTetUM3T/fr6EAFYVXjz4My2wg230rQ==}
@@ -12014,6 +12020,11 @@ snapshots:
   '@sec-ant/readable-stream@0.4.1': {}
 
   '@signaldb/core@1.8.1':
+    dependencies:
+      fast-sort: 3.4.1
+      mingo: 7.2.5
+
+  '@signaldb/core@2.1.1':
     dependencies:
       fast-sort: 3.4.1
       mingo: 7.2.5

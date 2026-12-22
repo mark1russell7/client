@@ -19,7 +19,11 @@ const report = JSON.stringify({
 
 describe("the slowest cases of a report of vitest", () => {
   it("reads the cases that have a name and a time, and leaves out a skipped case", () => {
-    expect(casesOf(report).map((value) => [value.name, value.ms])).toEqual([["a one", 30], ["a two", 4700], ["no full name", 5], ["b | pipe", 4700]]);
+    expect(casesOf(report).map((value) => [value.name, value.ms])).toEqual([["a one", 30], ["a two", 4700], ["no full name", 5], ["a no duration", 0], ["b | pipe", 4700]]);
+  });
+
+  it("marks a case that failed, also with no time", () => {
+    expect(casesOf(report).filter((value) => value.failed).map((value) => value.name)).toEqual(["a no duration", "b | pipe"]);
   });
 
   it("gives no case for text that is no report", () => {
@@ -32,7 +36,7 @@ describe("the slowest cases of a report of vitest", () => {
     const cases = casesOf(report);
     expect(slowestCases(cases, 3).map((value) => value.name)).toEqual(["a two", "b | pipe", "a one"]);
     expect(slowestCases(cases, 0)).toEqual([]);
-    expect(slowestCases(cases, 99)).toHaveLength(4);
+    expect(slowestCases(cases, 99)).toHaveLength(5);
   });
 
   it("writes a table with the share of the limit and an escaped pipe", () => {

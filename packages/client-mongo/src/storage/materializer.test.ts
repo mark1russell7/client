@@ -12,6 +12,7 @@ import { ms, realClock, type Clock } from "@procedures/client";
 import { backoffBand, backoffDelay } from "@mark1russell7/service/backoff";
 import { CONFLICT_BACKOFF, ViewMaterializer, identityPartition, viewFilter, type MaterializedView, type ViewPartitionOf, type ViewStorageSource } from "./materializer.js";
 import { DEFAULT_STORED_FORM, type StoredForm } from "./document-storage.js";
+import { scopePipeline } from "./pipeline-scope.js";
 
 const url = process.env["MONGO_TEST_URL"];
 let client: MongoClient | undefined;
@@ -1042,6 +1043,50 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
       });
       expect(most).toBeGreaterThan(0);
       expect(most).toBeLessThanOrEqual(2);
+    } finally {
+      await views.stop();
+      await own.close();
+    }
+  }, POOL_USE_TIMEOUT_MS);
+
+  it("ends the pass of a normal partition while the passes of slow partitions wait", async (context) => {
+    if (!replicaSet) return context.skip?.("change streams need a replica set");
+    const SLOW_MS = 1_200;
+    const name = newDb().databaseName;
+    const db = client!.db(name);
+    const slow = Array.from({ length: 5 }, (_, index) => `slow${index}`);
+    await partitionedViews(db, [...slow, "normal"]);
+    // A pool of 6 gives 2 places, so the slow partitions have 1
+    const own = new MongoClient(url!, { maxPoolSize: 6 });
+    await own.connect();
+    const logs: string[] = [];
+    const views = new ViewMaterializer({
+      db: () => own.db(name),
+      debounce: ms(20),
+      log: (_level, message) => void logs.push(message),
+      // The sleep runs on the server after the filter of the partition, so the pass holds its place as a large collection does
+      scope: (pipeline, partition, view, match) => {
+        const [filter, ...rest] = scopePipeline(pipeline, { match, collections: view.collections });
+        const slept = { $function: { body: `function() { sleep(${SLOW_MS}); return 1; }`, args: [], lang: "js" } };
+        return partition === "normal" ? [filter!, ...rest] : [filter!, { $limit: 1 }, { $match: { $expr: { $eq: [slept, 1] } } }, ...rest];
+      },
+    });
+    let sent = Number.POSITIVE_INFINITY;
+    const slowRuns = async (): Promise<number> => db.collection("_aggregations").countDocuments({ _part: { $in: slow }, "_materializerStatus.at": { $gte: sent } });
+    try {
+      // The start runs each view, so the materializer knows the slow ones
+      await views.start();
+      expect(logs.filter((line) => line.includes("wait for a slow place"))).toHaveLength(slow.length);
+      sent = Date.now();
+      await db.collection("items").insertMany(slow.map((partition) => ({ _part: partition, kind: "a", n: 10 })));
+      // The passes of the slow partitions are in their queue before the change of the normal one
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await db.collection("items").insertOne({ _part: "normal", kind: "a", n: 10 });
+      await eventually(async () => expect(await totalOf(db, "normal")).toBe(11));
+      // With no slow places, 4 slow passes or more end before the normal one starts
+      expect(await slowRuns()).toBeLessThanOrEqual(2);
+      // Each slow pass still runs
+      await eventually(async () => expect(await slowRuns()).toBe(slow.length));
     } finally {
       await views.stop();
       await own.close();
