@@ -16,6 +16,8 @@ import { ghPrList } from "./procedures/gh/pr/list.js";
 import { ghPrView } from "./procedures/gh/pr/view.js";
 import { ghPrChecks } from "./procedures/gh/pr/checks.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
+import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
+import { ghCommitPulls } from "./procedures/gh/commit/pulls.js";
 import { ghRunList } from "./procedures/gh/run/list.js";
 import { ghRunView } from "./procedures/gh/run/view.js";
 import { ghRunRerun } from "./procedures/gh/run/rerun.js";
@@ -58,6 +60,13 @@ const common = {
   cwd: z.string().optional().describe("The folder where gh runs"),
   timeoutMs: z.number().int().min(1).optional().describe("The time limit of the command, in milliseconds"),
 };
+/** The input of a read that GitHub answers late: the most reads and the wait between them. */
+const late = {
+  ...common,
+  reads: z.number().int().min(1).max(60).optional().describe("The most reads (default 5)"),
+  waitMs: z.number().int().min(0).max(600_000).optional().describe("The wait between two reads, in milliseconds (default 10000)"),
+};
+const reads = z.number().describe("The reads that the procedure made");
 const limit = z.number().int().min(1).max(1000).optional().describe("The most items (default 30)");
 const list = z.object({ items: z.array(z.record(z.string(), z.unknown())).describe("The JSON objects that gh gives") });
 const item = z.object({ item: z.record(z.string(), z.unknown()).describe("The JSON object that gh gives") });
@@ -115,6 +124,45 @@ const procedures: AnyProcedure[] = [
     created,
     MAKES,
     ghPrCreate,
+  ),
+  gh(
+    ["gh", "pr", "mergeable"],
+    "The mergeable state of a pull request. GitHub computes it in the background, so the procedure reads again until it has an answer",
+    z.object({ ...late, pr: z.number().int().min(1).describe("The number of the pull request") }),
+    z.object({
+      pr: z.number().describe("The number of the pull request"),
+      state: z.enum(["mergeable", "conflict", "closed", "unknown"]).describe("The state. unknown: GitHub gave no answer in the reads, and it is not a conflict"),
+      head: z.string().nullable().describe("The head commit at the read that gave the state"),
+      testMerge: z.string().nullable().describe("The test merge commit of GitHub"),
+      reads,
+    }),
+    READS,
+    ghPrMergeable,
+    ["pr"],
+  ),
+  gh(
+    ["gh", "commit", "pulls"],
+    "The pull requests of a commit. GitHub lists them some seconds after a push, so the procedure reads again until it has one",
+    z.object({ ...late, sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit") }),
+    z.object({
+      sha: z.string().describe("The SHA of the commit"),
+      state: z.enum(["found", "unknown"]).describe("unknown: GitHub listed no pull request in the reads"),
+      pulls: z
+        .array(
+          z.object({
+            number: z.number().describe("The number of the pull request"),
+            state: z.string().nullable().describe("open or closed. A merged pull request is closed"),
+            mergedAt: z.string().nullable().describe("The time of the merge"),
+            base: z.string().nullable().describe("The branch that the pull request merges into"),
+            url: z.string().nullable().describe("The page of the pull request"),
+          }),
+        )
+        .describe("The pull requests of the commit"),
+      reads,
+    }),
+    READS,
+    ghCommitPulls,
+    ["sha"],
   ),
   gh(
     ["gh", "run", "list"],

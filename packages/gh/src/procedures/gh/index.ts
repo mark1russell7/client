@@ -2,6 +2,8 @@ export { ghPrList } from "./pr/list.js";
 export { ghPrView } from "./pr/view.js";
 export { ghPrChecks } from "./pr/checks.js";
 export { ghPrCreate } from "./pr/create.js";
+export { ghPrMergeable } from "./pr/mergeable.js";
+export { ghCommitPulls } from "./commit/pulls.js";
 export { ghRunList } from "./run/list.js";
 export { ghRunView } from "./run/view.js";
 export { ghRunRerun } from "./run/rerun.js";
