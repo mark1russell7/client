@@ -122,6 +122,7 @@
     "@procedures/algebra": "workspace:*",
     "@procedures/chaos": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/coeval": "workspace:*",
     "@procedures/files": "workspace:*",
     "@procedures/ireko": "workspace:*",
     "@procedures/market": "workspace:*",

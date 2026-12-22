@@ -69,6 +69,7 @@
     "@procedures/cli-kit": "workspace:*",
     "@procedures/cli-run": "workspace:*",
     "@procedures/client": "workspace:*",
+    "@procedures/coeval": "workspace:*",
     "@procedures/collections": "workspace:*",
     "@procedures/collections-graph": "workspace:*",
     "@procedures/collections-summary-tree": "workspace:*",
