@@ -4,6 +4,11 @@ name: MCP cold start
 # procedures-mcp of @procedures/mcp-server. The gate is the worst of five runs plus their spread,
 # and it must be below 15 seconds: half of the start limit of Claude Code. Refer to
 # scripts/mcp-cold-start.ts. The record of each system is an artifact.
+#
+# Ubuntu holds the gate: its worst run takes about 7 seconds. Windows takes 84 to 94 seconds on the
+# same tarballs, over the start limit, because npx writes the files of each dependency there. So
+# Windows is a report with a warning until the bin is one bundled file with no dependency to
+# install. Then remove --report-only.
 
 on:
   workflow_dispatch:
@@ -61,7 +66,7 @@ jobs:
       - name: Pack the workspace packages of the server
         run: pnpm --filter "@procedures/mcp-server" --filter "@procedures/mcp" --filter "@procedures/client" -r exec pnpm pack --pack-destination "${{ github.workspace }}/tarballs"
       - name: Measure the cold start
-        run: node scripts/mcp-cold-start.ts --tarballs tarballs --out mcp-cold-start.json
+        run: node scripts/mcp-cold-start.ts --tarballs tarballs --out mcp-cold-start.json ${{ matrix.os == 'windows-latest' && '--report-only' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

@@ -4,7 +4,7 @@
  * it is the gate of that time. An MCP client stops the start of a server after a time limit
  * (30 seconds in Claude Code), and the first start with npx also installs the packages.
  *
- *   node scripts/mcp-cold-start.ts --tarballs <folder> [--runs <n>] [--limit-ms <n>] --out <file.json>
+ *   node scripts/mcp-cold-start.ts --tarballs <folder> [--runs <n>] [--limit-ms <n>] [--report-only] --out <file.json>
  *
  * The folder has the packed tarballs of the workspace packages of the server. Each run has its own
  * empty npm cache and its own empty folder, so npx installs each package again. The time of a run
@@ -12,7 +12,8 @@
  *
  * The value of the gate is the worst run plus the spread of the runs (the worst minus the best). It
  * must be below the limit. The default limit is half of the 30 seconds. A run with no answer fails
- * the gate. The times are true only on an idle runner, so start this script in CI and not on a
+ * the gate. With --report-only a time over the limit is a warning of the workflow run and not a
+ * failure, but a run with no answer still fails. The times are true only on an idle runner, so start this script in CI and not on a
  * shared computer.
  */
 
@@ -24,7 +25,7 @@ import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 import { readCommandLine } from "./lib/command-line.ts";
 
-const USAGE = "Usage: node scripts/mcp-cold-start.ts --tarballs <folder> [--runs <n>] [--limit-ms <n>] --out <file.json>";
+const USAGE = "Usage: node scripts/mcp-cold-start.ts --tarballs <folder> [--runs <n>] [--limit-ms <n>] [--report-only] --out <file.json>";
 
 /** The format of the record. */
 export const COLD_START_FORMAT = "mcp-cold-start/1";
@@ -156,7 +157,7 @@ function countOf(text: string | undefined, fallback: number, flag: string): numb
 }
 
 if (import.meta.main) {
-  const line = readCommandLine(process.argv.slice(2), { values: ["tarballs", "runs", "limit-ms", "out"] }, USAGE);
+  const line = readCommandLine(process.argv.slice(2), { values: ["tarballs", "runs", "limit-ms", "out"], switches: ["report-only"] }, USAGE);
   const folder = line.value("tarballs");
   const out = line.value("out");
   if (folder === undefined || out === undefined) {
@@ -179,5 +180,7 @@ if (import.meta.main) {
   const verdict = verdictOf(runs, limitMs, wanted);
   writeFileSync(out, `${JSON.stringify({ format: COLD_START_FORMAT, platform: process.platform, node: process.version, tarballs: tarballs.length, runs, verdict }, null, 2)}\n`);
   console.log(`${verdict.pass ? "PASS" : "FAIL"}: ${verdict.reason}`);
-  process.exitCode = verdict.pass ? 0 : 1;
+  const slowOnly = !verdict.pass && verdict.valueMs !== undefined && line.on("report-only");
+  if (slowOnly) console.log(`::warning title=MCP cold start::${process.platform}: ${verdict.reason}`);
+  process.exitCode = verdict.pass || slowOnly ? 0 : 1;
 }

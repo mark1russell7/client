@@ -8,6 +8,9 @@ import { allProcedures } from "./all-procedures";
 import { procedures } from "./index";
 import { loadProcedure } from "./schemas";
 
+/** The packages of the procedures. Each one has its own test, because the first load of a module takes most of the time. */
+const packages = [...new Set(procedures.map((procedure) => procedure.package))];
+
 describe("the procedure schemas", () => {
   it("are not in the data of each page", () => {
     expect(procedures.length).toBeGreaterThan(0);
@@ -23,8 +26,9 @@ describe("the procedure schemas", () => {
     }
   });
 
-  it("load for each procedure from the module of its package", async () => {
-    const all = await Promise.all(procedures.map(async (procedure) => ({ procedure, loaded: await loadProcedure(procedure.key) })));
+  it.each(packages)("load for each procedure of %s from the module of its package", async (name) => {
+    const own = procedures.filter((procedure) => procedure.package === name);
+    const all = await Promise.all(own.map(async (procedure) => ({ procedure, loaded: await loadProcedure(procedure.key) })));
     for (const { procedure, loaded } of all) {
       expect(loaded?.key, procedure.key).toBe(procedure.key);
       expect(loaded?.package, procedure.key).toBe(procedure.package);
