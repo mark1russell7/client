@@ -16,6 +16,7 @@
 
 import { context, SpanKind, SpanStatusCode, type ContextManager } from "@opentelemetry/api";
 import { Client, LocalTransport, pathToMethod, type ProcedurePath, type ProcedureRegistry } from "../index.js";
+import { pathToKey } from "../procedures/types.js";
 import { CLIENT_CALL_DURATION } from "../tracing/call-metrics.js";
 import { SPAN_ATTRIBUTES, TRACER_NAME } from "../tracing/otel.js";
 
@@ -142,7 +143,7 @@ function parentsOf(span: CapturedSpan, spans: readonly CapturedSpan[]): string[]
 }
 
 /** The title of a case: the procedure, and its error code */
-const titleOf = ({ path, error }: CallTelemetryCase): string => `${path.join(".")} ${error === undefined ? "succeeds" : `fails with ${error}`}`;
+const titleOf = ({ path, error }: CallTelemetryCase): string => `${pathToKey(path)} ${error === undefined ? "succeeds" : `fails with ${error}`}`;
 
 /** This function declares the suite: one test for each case. */
 export function describeCallTelemetry(runner: CallTelemetryRunner, spec: CallTelemetrySpec): void {
@@ -161,7 +162,7 @@ export function describeCallTelemetry(runner: CallTelemetryRunner, spec: CallTel
     });
     for (const one of spec.cases) {
       it(titleOf(one), async () => {
-        const method = one.path.join(".");
+        const method = pathToKey(one.path);
         const input: unknown = typeof one.input === "function" ? (one.input as () => unknown)() : one.input;
         const registry = typeof spec.registry === "function" ? spec.registry() : spec.registry;
         const call = await captureCall(capture, registry, one.path, input);
