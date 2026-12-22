@@ -498,6 +498,9 @@ export type { MainPortLike, PortLike, PortTransportOptions } from "./adapters/po
 // The W3C trace context: one trace from the client to the handler (roadmap R16)
 export { TRACEPARENT_METADATA_KEY, formatTraceparent, parseTraceparent, newTraceId, newSpanId, isW3cIds } from "./tracing/traceparent.js";
 export type { TraceContext } from "./tracing/traceparent.js";
+// The trace shape of a call edge, a parent, a link or a junction, by a policy as data
+export { callShape, DEFAULT_CALL_SHAPE_POLICY } from "./tracing/call-shape.js";
+export type { CallEdge, CallPlace, CallShape, CallShapeChoice, CallShapeCondition, CallShapeRule } from "./tracing/call-shape.js";
 // Wire protocol v1: the version and the one list of error codes (roadmap R25)
 // The retryable flag of an error that ends a call: the default of its code before the first item (CLI-68)
 export { PROTOCOL_VERSION, PROTOCOL_HEADER, ERROR_CODES, isProtocolErrorCode, httpStatusOf, protocolVersionOf, retryableOf } from "./protocol.js";
