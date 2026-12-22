@@ -152,7 +152,8 @@ export async function sendToSink(
     try {
       const headers: Record<string, string> = { ...request.headers };
       withInternalCall(() => propagation.inject(context.active(), headers));
-      const signals = [AbortSignal.timeout(options.timeoutMs), ...(options.signal ? [options.signal] : [])];
+      const limit = AbortSignal.timeout(options.timeoutMs);
+      const signals = [limit, ...(options.signal ? [options.signal] : [])];
       let text: string;
       try {
         const response = await fetch(request.url, { headers, signal: AbortSignal.any(signals) });
@@ -163,7 +164,8 @@ export async function sendToSink(
           errorType = "HOST_NOT_ALLOWED";
           throw error;
         }
-        errorType = (error as { name?: string }).name === "TimeoutError" ? "timeout" : "request_failed";
+        // A fetch can put the time-out into an error of its own, as `defaultSinkWriteFetch()` does. The signal tells it.
+        errorType = limit.aborted || (error as { name?: string }).name === "TimeoutError" ? "timeout" : "request_failed";
         const reason = errorType === "timeout" ? `no answer in ${options.timeoutMs} ms` : "the request failed";
         throw new Error(`The sink at ${options.baseUrl} did not answer: ${reason}. Is the sink started?`, { cause: error });
       }

@@ -41,9 +41,9 @@ function fake(withRoot: boolean) {
 }
 
 describe("the gh procedures under the root of a host", () => {
-  it("are all confined, with the working folder as their rule", () => {
-    const kinds = new Set(ghModule.procedures.filter((p) => p.path[0] === "gh").map((p) => rootDecisionOf(p).kind));
-    expect([...kinds]).toEqual(["confined"]);
+  it("are all confined, with the working folder as their rule, and gh.pr.ref uses no file", () => {
+    const own = ghModule.procedures.filter((p) => p.path[0] === "gh");
+    expect(own.filter((p) => rootDecisionOf(p).kind !== "confined").map((p) => [p.path.join("."), rootDecisionOf(p).kind])).toEqual([["gh.pr.ref", "unchanged"]]);
     const rules = Object.fromEntries(ghModule.procedures.map((p) => [p.path.join("."), p.metadata.fsRoot]));
     expect(rules["gh.pr.list"]).toEqual({ cwd: "cwd" });
     expect(rules["gh.run.download"]).toEqual({ cwd: "cwd", names: ["dir"] });

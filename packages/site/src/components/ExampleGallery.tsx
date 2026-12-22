@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactElement } from "react";
-import { categoryOf, procedureByKey } from "../data";
+import { categoryOfKey } from "../data/composer";
 import { analyzeProgram } from "../lib/analysis";
 import type { Example } from "../lib/examples";
 import { buildGraph, edgeGeometry, NODE_HEIGHT, NODE_WIDTH } from "../lib/graph";
@@ -33,18 +33,15 @@ export function GraphThumbnail({ program }: { program: Json }): ReactElement {
         if (!from || !to) return null;
         return <path key={index} d={edgeGeometry(edge, from, to).d} className={`thumbnail-edge ${edge.kind}`} />;
       })}
-      {graph.nodes.map((node) => {
-        const info = procedureByKey(node.key);
-        return (
-          <g key={node.id} className={`thumbnail-node cat-${info ? categoryOf(info) : "other"}`} transform={`translate(${node.x} ${node.y})`}>
-            <rect width={NODE_WIDTH} height={NODE_HEIGHT} rx={8} />
-            <rect className="thumbnail-node-bar" width={7} height={NODE_HEIGHT} rx={3} />
-            <text x={18} y={NODE_HEIGHT / 2 + 1}>
-              {node.name}
-            </text>
-          </g>
-        );
-      })}
+      {graph.nodes.map((node) => (
+        <g key={node.id} className={`thumbnail-node cat-${categoryOfKey(node.key)}`} transform={`translate(${node.x} ${node.y})`}>
+          <rect width={NODE_WIDTH} height={NODE_HEIGHT} rx={8} />
+          <rect className="thumbnail-node-bar" width={7} height={NODE_HEIGHT} rx={3} />
+          <text x={18} y={NODE_HEIGHT / 2 + 1}>
+            {node.name}
+          </text>
+        </g>
+      ))}
     </svg>
   );
 }

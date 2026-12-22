@@ -19,6 +19,7 @@ import type { SinkFetch } from "./call.js";
 import { createSinkModule, sinkModule, SINK_EFFECTS } from "./module.js";
 import { DEFAULT_SINK_URL } from "./types.js";
 import { CHART_ANSWER } from "../test/chart-events.js";
+import { CARDINALITY, COVERAGE, COVERAGE_GATE, EXEMPLARS, RETIRED } from "../test/coverage.js";
 
 /** The query routes of the sink, as `QUERY_ROUTES` of `@mark1russell7/otel-sink` names them */
 const SINK_QUERY_ROUTES = [
@@ -44,6 +45,11 @@ const SINK_QUERY_ROUTES = [
   "GET /api/profiles",
   "GET /api/flame",
   "GET /api/chart-events",
+  "GET /api/coverage",
+  "GET /api/coverage/floors",
+  "GET /api/cardinality",
+  "GET /api/exemplars",
+  "GET /api/trace-shape/retired",
 ] as const;
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
@@ -325,12 +331,17 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   profiles: [profileRow],
   flame: flameGraph,
   chartEvents: CHART_ANSWER,
+  coverage: COVERAGE,
+  coverageFloors: COVERAGE_GATE,
+  cardinality: CARDINALITY,
+  exemplars: EXEMPLARS,
+  retiredServices: RETIRED,
 };
 
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
 function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "trace") return { route, id: TRACE };
-  if (route === "stats" || route === "metrics" || route === "slo" || route === "alerts" || route === "links" || route === "traceShapeRatchet") return { route };
+  if (route === "stats" || route === "metrics" || route === "slo" || route === "alerts" || route === "links" || route === "traceShapeRatchet" || route === "coverageFloors" || route === "retiredServices") return { route };
   const window = { since: 1_764_000_000_000, until: 1_764_000_600_000, limit: 7, service: "shop" };
   if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window" };
   if (route === "points") return { route, window, name: "nodejs.*" };
@@ -339,6 +350,8 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "names") return { route, window, of: "spans" };
   if (route === "logql") return { route, window, query: LOGQL, step: 60_000 };
   if (route === "promql") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
+  if (route === "exemplars") return { route, window, query: PROMQL, step: 60_000, time: 1_764_000_000_000 };
+  if (route === "coverage") return { route, window, keys: ["app.workspace.id", "trace_id"] };
   if (route === "traceql") return { route, window, query: TRACEQL, spans: 5, hidden: ["payments", "billing"] };
   if (route === "flame") return { route, window, type: "cpu", unit: "nanoseconds" };
   if (route === "chartEvents") return { route, window, names: ["deploy.*", "ci.run"], notes: false, tags: ["prod", "shop"], matchAny: true };
@@ -689,9 +702,9 @@ describe("the procedures", () => {
     vi.unstubAllGlobals();
   });
 
-  it("declares the same read-only network effects for each query procedure, and a network write for each note procedure", () => {
+  it("declares the same read-only network effects for each query procedure, and a network write for each note and retire procedure", () => {
     const names = sinkModule.procedures.map((procedure) => procedure.path.join("."));
-    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote"]);
+    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote", "sink.retireService"]);
     for (const procedure of sinkModule.procedures.slice(0, SINK_ROUTE_NAMES.length)) expect(procedure.metadata.effects).toEqual(SINK_EFFECTS);
     expect(SINK_EFFECTS).toEqual({ reads: ["network"], writes: [], idempotent: true });
     const effects = Object.fromEntries(sinkModule.procedures.slice(SINK_ROUTE_NAMES.length).map((procedure) => [procedure.path.join("."), procedure.metadata.effects]));
@@ -699,6 +712,7 @@ describe("the procedures", () => {
       "sink.addNote": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
       "sink.changeNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
       "sink.deleteNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
+      "sink.retireService": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
     });
   });
 

@@ -19,3 +19,5 @@ export * from "./time-zone.js";
 export * from "./states.js";
 // The log of a job of GitHub Actions: its time stamps, groups, echoes and step spans, as pure readers
 export * from "./job-log.js";
+// The ref of a pull request as text: a parser, a formatter and a search in a free text
+export * from "./pull-ref.js";

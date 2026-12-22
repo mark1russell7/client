@@ -1,9 +1,10 @@
 /**
  * The data of the site. `scripts/gen-data.ts` generates it from the workspace before each build.
  *
- * Only the pages that show procedures or packages load this module: the catalog grows with each
- * library that becomes procedures. The page of the catalog and the page of a
+ * Only the command palette and the page of the Claude tools load this module: the catalog grows with
+ * each library that becomes procedures. The page of the catalog and the page of a
  * procedure do not load it: they load the procedures of each package on demand (`summaries.ts`).
+ * The Composer loads the procedures of the browser (`composer.ts`).
  * The main bundle has the facts of the build in `site.ts`. This module has the procedures without
  * their input and output schemas. The page of a procedure loads the schemas of its package (refer
  * to `schemas.ts`).
@@ -214,9 +215,4 @@ export interface ReleasesIndex {
   releases: ReleaseEntry[];
   /** The changes of the newest version. The module `release-changes` has the changes of each version. */
   changes: Record<string, ReleaseChange[]>;
-}
-
-/** The category of a core procedure, from its tags: "control-flow", "math", "string" and so on. */
-export function categoryOf(procedure: ProcedureSummary): string {
-  return procedure.tags.find((tag) => tag !== "core") ?? procedure.path[0] ?? "other";
 }
