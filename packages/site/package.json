@@ -125,6 +125,7 @@
     "@procedures/coeval": "workspace:*",
     "@procedures/files": "workspace:*",
     "@procedures/ireko": "workspace:*",
+    "@procedures/layout-contract": "workspace:*",
     "@procedures/market": "workspace:*",
     "@procedures/market-sources": "workspace:*",
     "@procedures/optional": "workspace:*",

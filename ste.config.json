@@ -82,6 +82,8 @@
     "packages/strategy-space/README.md",
     "packages/strategy-space/src/module.ts",
     "packages/stack-setup/README.md",
+    "packages/layout-contract/README.md",
+    "packages/layout-contract/src/module.ts",
     "packages/coeval/README.md",
     "packages/coeval/src/module.ts",
     "packages/market-sources/README.md",
