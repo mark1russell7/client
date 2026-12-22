@@ -2845,6 +2845,61 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/ireko:
+    dependencies:
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      ireko:
+        specifier: ^0.2.11
+        version: 0.2.11
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/json:
     dependencies:
       '@procedures/client':
@@ -3003,6 +3058,9 @@ importers:
       '@procedures/fs':
         specifier: workspace:*
         version: link:../client-fs
+      '@procedures/ireko':
+        specifier: workspace:*
+        version: link:../ireko
       '@procedures/lib':
         specifier: workspace:*
         version: link:../client-lib
@@ -4525,6 +4583,9 @@ importers:
       '@procedures/files':
         specifier: workspace:*
         version: link:../files
+      '@procedures/ireko':
+        specifier: workspace:*
+        version: link:../ireko
       '@procedures/market':
         specifier: workspace:*
         version: link:../market
@@ -9113,6 +9174,18 @@ packages:
   ipaddr.js@1.9.1:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
     engines: {node: '>= 0.10'}
+
+  ireko@0.2.11:
+    resolution: {integrity: sha512-hNk8zUB0myS5UKXi9Pdg7TcPfpflBnKjde6BhOxdScF/f388cmBFWzwJ6g1IJnVTZ0s5rlHuy27eQeWI4r/V2g==}
+    engines: {node: '>=22.12'}
+    peerDependencies:
+      '@xyflow/react': ^12.0.0
+      react: '>=18'
+    peerDependenciesMeta:
+      '@xyflow/react':
+        optional: true
+      react:
+        optional: true
 
   is-core-module@2.17.0:
     resolution: {integrity: sha512-J/vG0zBCbIKOQFfufSwyXdMrsohyJIUNkrnmo6WZGzoM7tr/lsbfW5b2BvisL6zsyMzK9UxV9L6c7AoFbyXHOA==}
@@ -13881,6 +13954,8 @@ snapshots:
   ip-address@10.7.3: {}
 
   ipaddr.js@1.9.1: {}
+
+  ireko@0.2.11: {}
 
   is-core-module@2.17.0:
     dependencies:

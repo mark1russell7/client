@@ -75,6 +75,7 @@
     "@procedures/collections-testing": "workspace:*",
     "@procedures/files": "workspace:*",
     "@procedures/fs": "workspace:*",
+    "@procedures/ireko": "workspace:*",
     "@procedures/lib": "workspace:*",
     "@procedures/market": "workspace:*",
     "@procedures/mcp-dev-tools": "workspace:*",

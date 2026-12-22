@@ -123,6 +123,7 @@
     "@procedures/chaos": "workspace:*",
     "@procedures/client": "workspace:*",
     "@procedures/files": "workspace:*",
+    "@procedures/ireko": "workspace:*",
     "@procedures/market": "workspace:*",
     "@procedures/optional": "workspace:*",
     "@procedures/optional-read": "workspace:*",
