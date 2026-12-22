@@ -129,6 +129,7 @@ isRateRefusal: dist/rest.d.ts#isRateRefusal
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
+logLineText: dist/job-log.d.ts#logLineText
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
 outputLines: dist/job-log.d.ts#outputLines
@@ -143,7 +144,6 @@ registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
 stampOf: dist/job-log.d.ts#stampOf
-textOf: dist/job-log.d.ts#textOf
 usageAmounts: dist/billing.d.ts#usageAmounts
 usageAmountsBy: dist/billing.d.ts#usageAmountsBy
 usageDay: dist/billing.d.ts#usageDay
@@ -182,9 +182,9 @@ firstOutput: dist/job-log.d.ts#firstOutput
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
+logLineText: dist/job-log.d.ts#logLineText
 outputLines: dist/job-log.d.ts#outputLines
 stampOf: dist/job-log.d.ts#stampOf
-textOf: dist/job-log.d.ts#textOf
 
 ## ./conditional-get (dist/conditional-get.d.ts): names
 
@@ -763,14 +763,14 @@ export declare function jobLogLines(log: string): JobLogLine[];
 ### dist/job-log.d.ts#jobLogSteps
 export declare function jobLogSteps(lines: readonly JobLogLine[]): JobLogStep[];
 
+### dist/job-log.d.ts#logLineText
+export declare function logLineText(line: string): string;
+
 ### dist/job-log.d.ts#outputLines
 export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
 
 ### dist/job-log.d.ts#stampOf
 export declare function stampOf(line: string): string | null;
-
-### dist/job-log.d.ts#textOf
-export declare function textOf(line: string): string;
 
 ### dist/module.d.ts#ghModule
 export declare const ghModule: ProcedureModule;

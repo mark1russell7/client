@@ -241,7 +241,7 @@ GitHub prints the script of each run step in the log, in a group that starts wit
 - `firstOutput(lines, pattern)` gives the first output line that matches a pattern.
 - `jobLogGroups(lines)` gives each group: its title, its first line and its last line.
 - `jobLogSteps(lines)` gives the span of each step: its title, its lines and its seconds.
-- `stampOf(line)` and `textOf(line)` read one line.
+- `stampOf(line)` and `logLineText(line)` read one line.
 
 ```typescript
 import { firstOutput, jobLogLines } from "@procedures/gh/job-log";

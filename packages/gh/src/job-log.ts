@@ -64,7 +64,7 @@ export function stampOf(line: string): string | null {
 }
 
 /** This function gives the text of one line of a log, with no time stamp and no color code. */
-export function textOf(line: string): string {
+export function logLineText(line: string): string {
   return line.replace(STAMP, "").replace(COLOR, "");
 }
 
@@ -72,7 +72,7 @@ export function textOf(line: string): string {
 export function jobLogLines(log: string): JobLogLine[] {
   const raw = log.split(/\r?\n/);
   if (raw.at(-1) === "") raw.pop();
-  return raw.map((line, index) => ({ index, at: stampOf(line), text: textOf(line) }));
+  return raw.map((line, index) => ({ index, at: stampOf(line), text: logLineText(line) }));
 }
 
 /**

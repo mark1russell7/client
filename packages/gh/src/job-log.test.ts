@@ -2,7 +2,7 @@
  * The reader of a job log: the stamps, the echo of the scripts, the groups and the step spans.
  */
 import { describe, expect, it } from "vitest";
-import { firstOutput, jobLogGroups, jobLogLines, jobLogSteps, outputLines, stampOf, textOf } from "./job-log.js";
+import { firstOutput, jobLogGroups, jobLogLines, jobLogSteps, outputLines, stampOf, logLineText } from "./job-log.js";
 
 const LOG = [
   "\uFEFF2026-12-01T10:00:00.0000000Z Current runner version: '2.0.0'",
@@ -28,7 +28,7 @@ describe("the lines of a job log", () => {
     expect(lines[9]).toEqual({ index: 9, at: "2026-12-01T10:00:07.5000000Z", text: "  Pushed registry/app" });
     expect(stampOf("no stamp")).toBeNull();
     expect(stampOf("text 2026-12-01T10:00:00Z")).toBeNull();
-    expect(textOf("2026-12-01T10:00:00Z")).toBe("");
+    expect(logLineText("2026-12-01T10:00:00Z")).toBe("");
     expect(jobLogLines("")).toEqual([]);
     expect(jobLogLines("a\n\nb").map((line) => line.text)).toEqual(["a", "", "b"]);
   });
