@@ -1,0 +1,99 @@
+{
+  "homes": {
+    "@mark1russell7/packing": {
+      "aspectFit": {
+        "kind": "object-input",
+        "reason": "It takes a strategy, an object with the method pack. The procedure packing.packWith with the strategy aspect-fit takes the id of a strategy."
+      },
+      "compareRects": {
+        "kind": "object-output",
+        "reason": "It gives a comparator, a function of two rectangles of the class Rect. The procedure packing.sortKey gives the key of a box."
+      },
+      "createContext": {
+        "kind": "object-output",
+        "reason": "It gives the context of a run with its random function. The procedure packing.packWith takes the seed."
+      },
+      "defaultLayoutOf": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.selectLeaf gives the choice for an input as data."
+      },
+      "freeSpace": {
+        "kind": "object-output",
+        "reason": "It gives the free space of a container as an object with methods."
+      },
+      "fromRects": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. An input of packing.packWith is data already."
+      },
+      "generator": {
+        "kind": "object-output",
+        "reason": "It gives a generator of the corpus, an object with methods. The procedure packing.corpus gives the inputs."
+      },
+      "graphOrder": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. An order of the items is an option of packing.packWith."
+      },
+      "orderRects": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.sortKey gives the key of a box."
+      },
+      "pack": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packDefault takes the boxes as data."
+      },
+      "packFree": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy aspect-fit takes the boxes as data."
+      },
+      "packGuillotine": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy guillotine takes the boxes as data."
+      },
+      "packMaxRects": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy maxrects takes the boxes as data."
+      },
+      "packParts": {
+        "kind": "object-input",
+        "reason": "It takes a split and a strategy, and each one is an object with a method."
+      },
+      "packPortfolio": {
+        "kind": "object-output",
+        "reason": "It gives a portfolio, an object with methods. The procedure packing.packWith with the strategy portfolio packs an input with its members."
+      },
+      "packRows": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy rows takes the boxes as data."
+      },
+      "packShelf": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy shelf takes the boxes as data."
+      },
+      "packSkyline": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy skyline takes the boxes as data."
+      },
+      "packingMetrics": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.measure takes the input and the output as data."
+      },
+      "pushCascade": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.packWith with the strategy push takes the boxes as data."
+      },
+      "rectFeatures": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. The procedure packing.selectFeatures takes the boxes as data."
+      },
+      "strategy": {
+        "kind": "hand-written",
+        "procedure": "packing.strategies",
+        "reason": "It gives a strategy, an object with the method pack. The procedure gives the strategies as data, and packing.packWith takes the id of one."
+      },
+      "toRects": {
+        "kind": "object-input",
+        "reason": "It takes rectangles of the class Rect and changes them. An output of packing.packWith is data already."
+      }
+    }
+  }
+}

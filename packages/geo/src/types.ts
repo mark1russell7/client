@@ -3,7 +3,7 @@
  */
 
 import type { SoilComponent } from "./soil.js";
-import type { Earthquake, WeatherAlert } from "./hazards.js";
+import type { ArchivedAlert, Earthquake, WeatherAlert } from "./hazards.js";
 import type { CensusMatch } from "./census.js";
 import { PVGIS_DATABASES, PVGIS_VERSIONS, pvgisHasDatabase, type PvgisDatabase, type PvgisVersion, type SolarRadiation } from "./solar.js";
 import * as z from "zod";
@@ -689,7 +689,7 @@ export const GeoSolarAtPointOutputSchema: z.ZodType<GeoSolarAtPointOutput> = z.o
 });
 
 // =============================================================================
-// geo.weatherAlerts and geo.earthquakes Types - Give the hazards at a point
+// geo.weatherAlerts, geo.earthquakes and geo.archivedAlerts Types - Give the hazards at a point
 // =============================================================================
 
 /** The input of `geo.weatherAlerts`: a point. */
@@ -745,6 +745,73 @@ export const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput> = z
     )
     .describe("The active alerts, in the sequence of the service"),
   updated: optionalText.describe("The time of the last change of the list"),
+  attribution: z.string(),
+});
+
+/** The input of `geo.archivedAlerts`: a point, a time window and the kind of the messages. */
+export interface GeoArchivedAlertsInput {
+  lat: number;
+  lon: number;
+  since?: string | undefined;
+  until?: string | undefined;
+  status?: "Actual" | "Exercise" | "System" | undefined;
+  limit?: number | undefined;
+  userAgent: string;
+  timeoutMs?: number | undefined;
+}
+
+/** The output of `geo.archivedAlerts`: the messages, newest first. */
+export interface GeoArchivedAlertsOutput {
+  alerts: ArchivedAlert[];
+  /** True when the answer has as many messages as the limit. The archive can have more. */
+  limitReached: boolean;
+  attribution: string;
+}
+
+export const GeoArchivedAlertsInputSchema: z.ZodType<GeoArchivedAlertsInput> = z.object({
+  lat: latitude,
+  lon: longitude,
+  since: z.iso.datetime({ offset: true }).optional().describe("The start of the time window, ISO 8601 (default: 30 days before its end)"),
+  until: z.iso.datetime({ offset: true }).optional().describe("The end of the time window, ISO 8601 (default: now). The archive gets a message 24 hours after its sent time"),
+  status: z.enum(["Actual", "Exercise", "System"]).optional().describe("The kind of the messages (default: Actual)"),
+  limit: z.number().int().min(1).max(1000).optional().describe("The most messages (default: 50)"),
+  userAgent,
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 60000)"),
+});
+
+export const GeoArchivedAlertsOutputSchema: z.ZodType<GeoArchivedAlertsOutput> = z.object({
+  alerts: z
+    .array(
+      z.object({
+        id: z.string().describe("The id of the row in the archive"),
+        identifier: z.string().describe("The identifier of the CAP message"),
+        sender: z.string(),
+        sent: z.string().describe("The time of the message, in UTC"),
+        status: z.string().describe("Actual, Exercise or System"),
+        messageType: z.string().describe("Alert, Update, Cancel or Ack"),
+        infos: z
+          .array(
+            z.object({
+              event: z.string().describe("The kind of event, for example Flash Flood Warning"),
+              severity: z.string().describe("Extreme, Severe, Moderate, Minor or Unknown"),
+              urgency: z.string(),
+              certainty: z.string(),
+              areas: z.array(z.string()).describe("The description of each area"),
+              language: optionalText,
+              headline: optionalText,
+              description: optionalText,
+              instruction: optionalText,
+              effective: optionalText,
+              onset: optionalText,
+              expires: optionalText,
+              senderName: optionalText,
+            }),
+          )
+          .describe("The text of the message, one block for each language or event"),
+      }),
+    )
+    .describe("The messages, newest first"),
+  limitReached: z.boolean().describe("True when the answer has as many messages as the limit"),
   attribution: z.string(),
 });
 

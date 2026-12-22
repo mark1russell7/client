@@ -1866,6 +1866,61 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/coeval:
+    dependencies:
+      '@mark1russell7/coeval':
+        specifier: ^0.39.7
+        version: 0.39.7(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/collections-graph:
     dependencies:
       '@mark1russell7/collections':
@@ -2076,6 +2131,61 @@ importers:
       typescript-api:
         specifier: npm:typescript@^5.9.3
         version: typescript@5.9.3
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/crawler:
+    dependencies:
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      polite-crawler:
+        specifier: ^0.7.14
+        version: 0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
       vitest:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
@@ -2760,6 +2870,61 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/highways:
+    dependencies:
+      '@mark1russell7/highways':
+        specifier: ^0.20.0
+        version: 0.20.0(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/http:
     dependencies:
       '@procedures/client':
@@ -2899,6 +3064,61 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/ireko:
+    dependencies:
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      ireko:
+        specifier: ^0.2.11
+        version: 0.2.11
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/json:
     dependencies:
       '@procedures/client':
@@ -2975,6 +3195,61 @@ importers:
       '@procedures/fs':
         specifier: workspace:*
         version: link:../client-fs
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/layout-contract:
+    dependencies:
+      '@mark1russell7/layout-contract':
+        specifier: ^0.12.1
+        version: 0.12.1(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
@@ -3158,6 +3433,9 @@ importers:
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/coeval':
+        specifier: workspace:*
+        version: link:../coeval
       '@procedures/collections':
         specifier: workspace:*
         version: link:../client-collections
@@ -3170,18 +3448,33 @@ importers:
       '@procedures/collections-testing':
         specifier: workspace:*
         version: link:../collections-testing
+      '@procedures/crawler':
+        specifier: workspace:*
+        version: link:../crawler
       '@procedures/files':
         specifier: workspace:*
         version: link:../files
       '@procedures/fs':
         specifier: workspace:*
         version: link:../client-fs
+      '@procedures/highways':
+        specifier: workspace:*
+        version: link:../highways
+      '@procedures/ireko':
+        specifier: workspace:*
+        version: link:../ireko
+      '@procedures/layout-contract':
+        specifier: workspace:*
+        version: link:../layout-contract
       '@procedures/lib':
         specifier: workspace:*
         version: link:../client-lib
       '@procedures/market':
         specifier: workspace:*
         version: link:../market
+      '@procedures/market-sources':
+        specifier: workspace:*
+        version: link:../market-sources
       '@procedures/mcp-dev-tools':
         specifier: workspace:*
         version: link:../impl-mcp-dev
@@ -3197,6 +3490,9 @@ importers:
       '@procedures/package-id':
         specifier: workspace:*
         version: link:../package-id
+      '@procedures/packing':
+        specifier: workspace:*
+        version: link:../packing
       '@procedures/peer':
         specifier: workspace:*
         version: link:../client-server
@@ -3218,6 +3514,9 @@ importers:
       '@procedures/rational':
         specifier: workspace:*
         version: link:../rational
+      '@procedures/render-dsl':
+        specifier: workspace:*
+        version: link:../render-dsl
       '@procedures/server':
         specifier: workspace:*
         version: link:../server
@@ -3230,6 +3529,15 @@ importers:
       '@procedures/testkit':
         specifier: workspace:*
         version: link:../testkit
+      '@procedures/typeset':
+        specifier: workspace:*
+        version: link:../typeset
+      '@procedures/vex':
+        specifier: workspace:*
+        version: link:../vex
+      '@procedures/vex-compiler':
+        specifier: workspace:*
+        version: link:../vex-compiler
       '@procedures/vitest':
         specifier: workspace:*
         version: link:../client-vitest
@@ -3550,6 +3858,64 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/market-sources:
+    dependencies:
+      '@mark1russell7/market-sources':
+        specifier: ^0.6.15
+        version: 0.6.15(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      polite-crawler:
+        specifier: ^0.7.10
+        version: 0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
@@ -3950,6 +4316,61 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/packing:
+    dependencies:
+      '@mark1russell7/packing':
+        specifier: ^0.20.0
+        version: 0.20.0(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/pages:
     dependencies:
       '@mark1russell7/coeval':
@@ -4327,6 +4748,64 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.0
         version: 2.1.5
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/render-dsl:
+    dependencies:
+      '@mark1russell7/coeval':
+        specifier: ^0.39.7
+        version: 0.39.7(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/render-dsl':
+        specifier: ^0.7.1
+        version: 0.7.1(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -4723,12 +5202,30 @@ importers:
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
+      '@procedures/coeval':
+        specifier: workspace:*
+        version: link:../coeval
+      '@procedures/crawler':
+        specifier: workspace:*
+        version: link:../crawler
       '@procedures/files':
         specifier: workspace:*
         version: link:../files
+      '@procedures/highways':
+        specifier: workspace:*
+        version: link:../highways
+      '@procedures/ireko':
+        specifier: workspace:*
+        version: link:../ireko
+      '@procedures/layout-contract':
+        specifier: workspace:*
+        version: link:../layout-contract
       '@procedures/market':
         specifier: workspace:*
         version: link:../market
+      '@procedures/market-sources':
+        specifier: workspace:*
+        version: link:../market-sources
       '@procedures/optional':
         specifier: workspace:*
         version: link:../optional
@@ -4741,6 +5238,9 @@ importers:
       '@procedures/package-id':
         specifier: workspace:*
         version: link:../package-id
+      '@procedures/packing':
+        specifier: workspace:*
+        version: link:../packing
       '@procedures/predicates':
         specifier: workspace:*
         version: link:../predicates
@@ -4753,6 +5253,9 @@ importers:
       '@procedures/rational':
         specifier: workspace:*
         version: link:../rational
+      '@procedures/render-dsl':
+        specifier: workspace:*
+        version: link:../render-dsl
       '@procedures/service':
         specifier: workspace:*
         version: link:../service
@@ -4762,6 +5265,15 @@ importers:
       '@procedures/testkit':
         specifier: workspace:*
         version: link:../testkit
+      '@procedures/typeset':
+        specifier: workspace:*
+        version: link:../typeset
+      '@procedures/vex':
+        specifier: workspace:*
+        version: link:../vex
+      '@procedures/vex-compiler':
+        specifier: workspace:*
+        version: link:../vex-compiler
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -5450,6 +5962,180 @@ importers:
       '@procedures/compiler':
         specifier: workspace:*
         version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/typeset:
+    dependencies:
+      '@mark1russell7/typeset':
+        specifier: ^0.8.2
+        version: 0.8.2(55c56c64a1ac552cef68584c993eb321)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/vex:
+    dependencies:
+      '@mark1russell7/vex':
+        specifier: ^0.20.5
+        version: 0.20.5(zod@4.6.7)
+      '@mark1russell7/vex-domains':
+        specifier: ^0.20.5
+        version: 0.20.5(zod@4.6.7)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.5
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.10
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.2.10
+        version: 0.2.10(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.1.1(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.1.1(@opentelemetry/api@1.10.0))(fast-check@4.11.0)
+      '@opentelemetry/api':
+        specifier: ^1.9.0
+        version: 1.10.0
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.7)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/vex-compiler:
+    dependencies:
+      '@mark1russell7/vex':
+        specifier: ^0.20.5
+        version: 0.20.5(zod@4.6.7)
+      '@mark1russell7/vex-compiler':
+        specifier: ^0.20.5
+        version: 0.20.5(zod@4.6.7)
+      '@procedures/client':
+        specifier: workspace:*
+        version: link:../client
+      '@procedures/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@procedures/vex':
+        specifier: workspace:*
+        version: link:../vex
       zod:
         specifier: ^4.6.5
         version: 4.6.7
@@ -6893,6 +7579,9 @@ packages:
     resolution: {integrity: sha512-s/jo9l4FWYX8JlFoQv9bMyipisrtUaYRLNmp5zzAXUy/lwtVskO9TwCX/qhpypx99Rhveo0+APzebHVo4onE/w==}
     engines: {node: '>=22.12'}
 
+  '@mark1russell7/highways@0.20.0':
+    resolution: {integrity: sha512-GiBs1/wSm4UwKOCz6oRMeU/7OpvNfck4sZpIws9wEHc48sSeTXIKxy7ft7PbqCWcAXA2wnH+Qxf720sTyTHpuA==}
+
   '@mark1russell7/integer@0.1.2':
     resolution: {integrity: sha512-8l+uassBEmDKYLUiYMx/IUyftrUTMi5zSOO7UlPNLSrVOOtDdBPNmo7mTA5OW783S8ujIyg0aabBjO1NfKSjIg==}
     engines: {node: '>=22'}
@@ -6923,6 +7612,14 @@ packages:
   '@mark1russell7/layout-contract@0.12.1':
     resolution: {integrity: sha512-baMXbeSJSCY11F55tcIBmiKjq4a0gVOPAEkohjXJjsECcXrx4kbrRho3ZDwpnSNY9pRz0zXcKUOO8KjzKoMuuQ==}
     engines: {node: '>=22.12'}
+
+  '@mark1russell7/market-sources@0.6.15':
+    resolution: {integrity: sha512-9awU3schlcmfywtlXpR1aQIzloPm9iWu+EnyjajE1VqgYZ4Hv4XCRJmcXDrWSgDa6dstS67gFHbwIdushwJX+g==}
+    engines: {node: '>=22'}
+
+  '@mark1russell7/market@0.12.4':
+    resolution: {integrity: sha512-5fGOiM99XQdqXQdctPiL2GRBPIc9ihuock0dfimJ9meCoLpnQGTOuOcZDATStBvM1EjuKYP9C1VutoSLNmL+CA==}
+    engines: {node: '>=22'}
 
   '@mark1russell7/market@0.12.7':
     resolution: {integrity: sha512-1LvAQ5HDF1aS644+fvIZ1rqWGOtDdJRrS+U23Glsq/adFwG5DaWbGmi1rJYnMQtGbWqE26zksjlOqnuhk6nKRA==}
@@ -7090,6 +7787,10 @@ packages:
     resolution: {integrity: sha512-jPG0X39f2CXaunplyYQXRbP52vvTdh4T144rtvH01kL7ArdxgZgOb5fMBiodcczGhmu93mnTIQwHyjsQcg7AbQ==}
     engines: {node: '>=22.12'}
 
+  '@mark1russell7/packing@0.20.0':
+    resolution: {integrity: sha512-Wi3KNb1y/wlluFZ7GlhD4h28F1+495G7DAnuzhvWS2jhuwJfdd1TH0UEKZ05fqx1IOXoaEB28JPvehtGQwv50w==}
+    engines: {node: '>=22.12'}
+
   '@mark1russell7/predicates@0.1.6':
     resolution: {integrity: sha512-BSKFWxV4aSLLJ4cJgZ1jiDzV+LhbtNXaY0tf6WbL2tf4vICPBjb9r0Oxb1UNmR/Om+5Rn2vwyHy+/px4WhmpZg==}
     engines: {node: '>=22'}
@@ -7145,6 +7846,14 @@ packages:
 
   '@mark1russell7/render-context-pool@0.2.1':
     resolution: {integrity: sha512-8gsZS7snRdYBiCkljouZP9hmGt88UXc4d2A5MOJw5QNr7sUqz5kppUi71W7dTHT5cmyVupOPXSpIw6ddZtKqVA==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/render-dsl@0.7.1':
+    resolution: {integrity: sha512-QMkZhq53Nl0weScwT8wb83n+2rQCtfTSJAAgYrRBRtdyIBAT2YrhfMoDuh/5y36qKLMdNlIKtO0exXmHz+nlmg==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/render-optional@0.1.1':
+    resolution: {integrity: sha512-Nx9y2bM6680kfDz61I2Jz4EdItJI+PMlDfkea2yQUXN8JqedJ2eRTjcNn+SwUdSBDlOAYJ4aEDw+MBi8A1iJwg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/render-page@0.1.1':
@@ -7540,6 +8249,10 @@ packages:
 
   '@mark1russell7/text@0.0.13':
     resolution: {integrity: sha512-8Tu7DTTpfmpXIy0F2JCyOW1RD91X7tm38c5xiqz3cLdmEkUQViH/06kTBLj+hrzuQPMBGVyxd7snqVG6EpNLdQ==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.16':
+    resolution: {integrity: sha512-hq2AWdtbKtXlibTTcVA/6GQAxgPj+6U3Hdmkh1I4sRMQZn/SiKh1k78UtcMgtcLJxwHHG9GVs2O2VNQxJP7R1Q==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.17':
@@ -9133,6 +9846,18 @@ packages:
   ipaddr.js@1.9.1:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
     engines: {node: '>= 0.10'}
+
+  ireko@0.2.11:
+    resolution: {integrity: sha512-hNk8zUB0myS5UKXi9Pdg7TcPfpflBnKjde6BhOxdScF/f388cmBFWzwJ6g1IJnVTZ0s5rlHuy27eQeWI4r/V2g==}
+    engines: {node: '>=22.12'}
+    peerDependencies:
+      '@xyflow/react': ^12.0.0
+      react: '>=18'
+    peerDependenciesMeta:
+      '@xyflow/react':
+        optional: true
+      react:
+        optional: true
 
   is-core-module@2.17.0:
     resolution: {integrity: sha512-J/vG0zBCbIKOQFfufSwyXdMrsohyJIUNkrnmo6WZGzoM7tr/lsbfW5b2BvisL6zsyMzK9UxV9L6c7AoFbyXHOA==}
@@ -11570,6 +12295,38 @@ snapshots:
     dependencies:
       '@mark1russell7/text': 0.0.18
 
+  '@mark1russell7/highways@0.20.0(55c56c64a1ac552cef68584c993eb321)':
+    dependencies:
+      '@mark1russell7/layout-contract': 0.12.1(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/predicates': 0.1.6
+      '@mark1russell7/rigor-generators': 0.2.10
+      '@mark1russell7/rigor-statistics': 0.2.44
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
   '@mark1russell7/integer@0.1.2': {}
 
   '@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0)':
@@ -11642,6 +12399,37 @@ snapshots:
       - async-browser-context
       - page-lifecycle-tracker
       - zod
+
+  '@mark1russell7/market-sources@0.6.15(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)':
+    dependencies:
+      '@mark1russell7/market': 0.12.4
+      '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
+      '@mark1russell7/text': 0.0.16
+      polite-crawler: 0.7.14(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.9.1(socks@2.8.11))(playwright-core@1.65.1)(ws@8.23.1)(zod@4.6.7)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@grpc/grpc-js'
+      - '@huggingface/transformers'
+      - '@napi-rs/canvas'
+      - '@opentelemetry/api'
+      - amqplib
+      - canvas
+      - ioredis
+      - mongodb
+      - pg
+      - playwright-core
+      - ws
+
+  '@mark1russell7/market@0.12.4':
+    dependencies:
+      '@mark1russell7/guidebook': 0.5.2
+      '@mark1russell7/optional': 1.7.0
+      '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
+      '@mark1russell7/strategy-search': 0.1.4
+      '@mark1russell7/strategy-space': 0.1.2
+      '@mark1russell7/vex': 0.19.1(zod@4.6.7)
+      '@mark1russell7/vex-domains': 0.19.1(zod@4.6.7)
+      zod: 4.6.7
 
   '@mark1russell7/market@0.12.7(9284bb59a101e5f035fe2a505d76f515)':
     dependencies:
@@ -11762,6 +12550,38 @@ snapshots:
       - page-lifecycle-tracker
       - zod
 
+  '@mark1russell7/packing@0.20.0(55c56c64a1ac552cef68584c993eb321)':
+    dependencies:
+      '@mark1russell7/collections': 0.12.6(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/layout-contract': 0.12.1(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/rigor-generators': 0.2.10
+      '@mark1russell7/strategy-space': 0.1.2
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
   '@mark1russell7/predicates@0.1.6': {}
 
   '@mark1russell7/quantity@0.4.0(zod@4.6.7)':
@@ -11827,6 +12647,38 @@ snapshots:
       - async-browser-context
       - page-lifecycle-tracker
       - zod
+
+  '@mark1russell7/render-dsl@0.7.1(55c56c64a1ac552cef68584c993eb321)':
+    dependencies:
+      '@mark1russell7/coeval': 0.39.7(55c56c64a1ac552cef68584c993eb321)
+      '@mark1russell7/render-optional': 0.1.1
+    transitivePeerDependencies:
+      - '@grafana/faro-web-sdk'
+      - '@mark1russell7/lag'
+      - '@opentelemetry/auto-instrumentations-web'
+      - '@opentelemetry/context-async-hooks'
+      - '@opentelemetry/context-zone'
+      - '@opentelemetry/core'
+      - '@opentelemetry/exporter-logs-otlp-http'
+      - '@opentelemetry/exporter-logs-otlp-proto'
+      - '@opentelemetry/exporter-metrics-otlp-http'
+      - '@opentelemetry/exporter-metrics-otlp-proto'
+      - '@opentelemetry/exporter-trace-otlp-http'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/instrumentation'
+      - '@opentelemetry/instrumentation-long-task'
+      - '@opentelemetry/instrumentation-runtime-node'
+      - '@opentelemetry/resources'
+      - '@opentelemetry/sdk-logs'
+      - '@opentelemetry/sdk-metrics'
+      - '@opentelemetry/sdk-node'
+      - '@opentelemetry/sdk-trace'
+      - '@opentelemetry/semantic-conventions'
+      - async-browser-context
+      - page-lifecycle-tracker
+      - zod
+
+  '@mark1russell7/render-optional@0.1.1': {}
 
   '@mark1russell7/render-page@0.1.1(55c56c64a1ac552cef68584c993eb321)':
     dependencies:
@@ -12213,6 +13065,8 @@ snapshots:
       - page-lifecycle-tracker
 
   '@mark1russell7/text@0.0.13': {}
+
+  '@mark1russell7/text@0.0.16': {}
 
   '@mark1russell7/text@0.0.17': {}
 
@@ -13898,6 +14752,8 @@ snapshots:
   ip-address@10.7.3: {}
 
   ipaddr.js@1.9.1: {}
+
+  ireko@0.2.11: {}
 
   is-core-module@2.17.0:
     dependencies:

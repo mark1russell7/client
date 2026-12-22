@@ -1,0 +1,269 @@
+{
+  "home": "polite-crawler",
+  "entry": ".",
+  "namespace": [
+    "crawler"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "canonicalUrl": {
+        "exempt": "The procedure crawler.urls.canonicalUrl covers it: the two entries export one function."
+      },
+      "cacheKeyOf": {
+        "exempt": "The procedure crawler.urls.cacheKeyOf covers it: the two entries export one function."
+      },
+      "siteOf": {
+        "exempt": "The procedure crawler.urls.siteOf covers it: the two entries export one function."
+      },
+      "bodyEncoding": {
+        "exempt": "The procedure crawler.text.bodyEncoding covers it: the two entries export one function."
+      },
+      "decodeBody": {
+        "exempt": "The procedure crawler.text.decodeBody covers it: the two entries export one function."
+      },
+      "extractPage": {
+        "exempt": "The procedure crawler.html.extractPage covers it: the two entries export one function."
+      },
+      "typesOf": {
+        "exempt": "The procedure crawler.html.typesOf covers it: the two entries export one function."
+      },
+      "compareHours": {
+        "exempt": "The procedure crawler.hours.compareHours covers it: the two entries export one function."
+      },
+      "describeWeek": {
+        "exempt": "The procedure crawler.hours.describeWeek covers it: the two entries export one function."
+      },
+      "disagreements": {
+        "exempt": "The procedure crawler.hours.disagreements covers it: the two entries export one function."
+      },
+      "fromCompact": {
+        "exempt": "The procedure crawler.hours.fromCompact covers it: the two entries export one function."
+      },
+      "fromSchemaOrg": {
+        "exempt": "The procedure crawler.hours.fromSchemaOrg covers it: the two entries export one function."
+      },
+      "fromText": {
+        "exempt": "The procedure crawler.hours.fromText covers it: the two entries export one function."
+      },
+      "toHoursWeek": {
+        "exempt": "The procedure crawler.hours.toHoursWeek covers it: the two entries export one function."
+      },
+      "parseRobots": {
+        "exempt": "The procedure crawler.robots.parseRobots covers it: the two entries export one function."
+      },
+      "decide": {
+        "exempt": "The procedure crawler.robots.decide covers it: the two entries export one function."
+      },
+      "nextValidatorMemo": {
+        "exempt": "The procedure crawler.politeness.nextValidatorMemo covers it: the two entries export one function."
+      },
+      "exportWacz": {
+        "exempt": "It takes the store of the crawler, an object with methods, and it writes a file. The command line of the home does it."
+      },
+      "exportWarc": {
+        "exempt": "It takes the store of the crawler, an object with methods, and it writes a file. The command line of the home does it."
+      },
+      "browserMissing": {
+        "exempt": "It takes the function that loads the browser package, and it reads the files of the host."
+      },
+      "changeCommand": {
+        "exempt": "It gives a function that starts a command of the host with a shell. Commands go through the procedures of @procedures/shell."
+      },
+      "defineRecipe": {
+        "exempt": "It takes a recipe, and a recipe holds its function extract."
+      },
+      "registerRecipe": {
+        "exempt": "It changes the extractors of a runtime, an object with methods."
+      },
+      "readDaemonState": {
+        "exempt": "It reads a file of the daemon. The daemon has its own commands."
+      },
+      "verifySignature": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": [],
+          "idempotent": true
+        }
+      }
+    }
+  },
+  "entries": [
+    {
+      "entry": "./api",
+      "namespace": [
+        "crawler",
+        "api"
+      ],
+      "manifest": "src/manifests/api.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "openKept": {
+            "exempt": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+          },
+          "readGrant": {
+            "exempt": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+          },
+          "sealKept": {
+            "exempt": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+          },
+          "signSigV4": {
+            "exempt": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./classify",
+      "namespace": [
+        "crawler",
+        "classify"
+      ],
+      "manifest": "src/manifests/classify.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./hours",
+      "namespace": [
+        "crawler",
+        "hours"
+      ],
+      "manifest": "src/manifests/hours.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./html",
+      "namespace": [
+        "crawler",
+        "html"
+      ],
+      "manifest": "src/manifests/html.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "bodyEncoding": {
+            "exempt": "The procedure crawler.text.bodyEncoding covers it: the two entries export one function."
+          },
+          "decodeBody": {
+            "exempt": "The procedure crawler.text.decodeBody covers it: the two entries export one function."
+          },
+          "canonicalUrl": {
+            "exempt": "The procedure crawler.urls.canonicalUrl covers it: the two entries export one function."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./pinned",
+      "namespace": [
+        "crawler",
+        "pinned"
+      ],
+      "manifest": "src/manifests/pinned.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "isNoRead": {
+            "exempt": "It tests for an instance of a class, and a JSON value is not such an instance."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./politeness",
+      "namespace": [
+        "crawler",
+        "politeness"
+      ],
+      "manifest": "src/manifests/politeness.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./robots",
+      "namespace": [
+        "crawler",
+        "robots"
+      ],
+      "manifest": "src/manifests/robots.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./signals",
+      "namespace": [
+        "crawler",
+        "signals"
+      ],
+      "manifest": "src/manifests/signals.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./text",
+      "namespace": [
+        "crawler",
+        "text"
+      ],
+      "manifest": "src/manifests/text.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./urls",
+      "namespace": [
+        "crawler",
+        "urls"
+      ],
+      "manifest": "src/manifests/urls.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "ireko": {
+    "procedures": 19,
+    "functions": 23,
+    "undescribed": 34
+  },
+  "ireko/render": {
+    "procedures": 12,
+    "functions": 15,
+    "undescribed": 22
+  },
+  "ireko/shapes": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 2
+  },
+  "ireko/strategies/force": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 1
+  },
+  "ireko/svg": {
+    "procedures": 1,
+    "functions": 4,
+    "undescribed": 0
+  },
+  "ireko/text": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 0
+  }
+}

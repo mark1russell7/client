@@ -110,7 +110,18 @@
       "@procedures/testkit",
       "@procedures/service",
       "@procedures/room-view",
-      "@procedures/electrical"
+      "@procedures/electrical",
+      "@procedures/crawler",
+      "@procedures/render-dsl",
+      "@procedures/highways",
+      "@procedures/packing",
+      "@procedures/layout-contract",
+      "@procedures/coeval",
+      "@procedures/market-sources",
+      "@procedures/ireko",
+      "@procedures/typeset",
+      "@procedures/vex-compiler",
+      "@procedures/vex"
     ]
   ],
   "linked": [],
