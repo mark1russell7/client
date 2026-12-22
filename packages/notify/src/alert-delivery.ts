@@ -96,7 +96,7 @@ function settingsOf(point: AlertContactPoint): Readonly<Record<string, string>> 
 const listOf = (text: string): string[] => text.split(",").flatMap((part) => (part.trim() === "" ? [] : [part.trim()]));
 
 /** The text of a notice: one line for each label, then the rule and the time. */
-function textOf(notice: AlertNotice): string {
+function noticeText(notice: AlertNotice): string {
   const labels = Object.entries(notice.labels).map(([name, value]) => `${name}: ${value}`);
   return [...labels, `rule: ${notice.rule}`, `time: ${new Date(notice.atMs).toISOString()}`].join("\n");
 }
@@ -119,7 +119,7 @@ function pushoverCalls(notice: AlertNotice, settings: Readonly<Record<string, st
     path: ["notify", "pushover", "send"],
     input: {
       title: truncate(notice.cap.headline, PUSHOVER_LIMITS.title, CODE_POINTS),
-      message: truncate(textOf(notice), PUSHOVER_LIMITS.message, CODE_POINTS),
+      message: truncate(noticeText(notice), PUSHOVER_LIMITS.message, CODE_POINTS),
       priority,
       ...(priority === 2 ? { ...EMERGENCY, tags: [tag] } : {}),
       ...(userEnv === undefined ? {} : { userEnv }),
@@ -157,7 +157,7 @@ export function alertCallsOf(notice: AlertNotice, contactPoint: AlertContactPoin
       from: { address: from.trim() },
       to: listOf(to).map((address) => ({ address })),
       subject: truncate(notice.cap.headline, 300),
-      text: textOf(notice),
+      text: noticeText(notice),
       ...(passwordEnv === undefined ? {} : { passwordEnv }),
     };
     return [{ path: ["notify", "email", "send"], input }];
@@ -167,7 +167,7 @@ export function alertCallsOf(notice: AlertNotice, contactPoint: AlertContactPoin
   const input = {
     topic,
     title: truncate(notice.cap.headline, 250),
-    message: truncate(textOf(notice), 4096),
+    message: truncate(noticeText(notice), 4096),
     priority: ended ? "default" : PRIORITIES[notice.cap.severity].ntfy,
     tags: [ended ? "white_check_mark" : "warning"],
     ...(server === undefined ? {} : { server }),
