@@ -28,6 +28,7 @@
       "@procedures/restic",
       "@procedures/tailscale",
       "@procedures/schtasks",
+      "@procedures/kube",
       "@procedures/etcdctl",
       "@procedures/ffmpeg",
       "@procedures/ps",

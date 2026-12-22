@@ -128,6 +128,7 @@
     "@procedures/datastore": "workspace:*",
     "@procedures/docker": "workspace:*",
     "@procedures/env": "workspace:*",
+    "@procedures/kube": "workspace:*",
     "@procedures/etcdctl": "workspace:*",
     "@procedures/eventlog": "workspace:*",
     "@procedures/exif": "workspace:*",

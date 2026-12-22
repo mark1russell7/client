@@ -109,6 +109,8 @@
     "packages/schtasks/src/**/*.ts",
     "packages/powershell/README.md",
     "packages/powershell/src/**/*.ts",
+    "packages/kube/README.md",
+    "packages/kube/src/**/*.ts",
     "packages/etcdctl/README.md",
     "packages/etcdctl/src/**/*.ts",
     "packages/ffmpeg/README.md",
