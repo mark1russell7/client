@@ -142,6 +142,8 @@
     "packages/cli-kit/src/cli.ts",
     "packages/signaldb/README.md",
     "packages/signaldb/src/**/*.ts",
+    "packages/comments/README.md",
+    "packages/comments/src/**/*.ts",
     "packages/eventlog/README.md",
     "packages/eventlog/src/**/*.ts",
     "packages/copilot/README.md",

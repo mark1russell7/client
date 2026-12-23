@@ -96,6 +96,7 @@
       "@procedures/speech",
       "@procedures/eventlog",
       "@procedures/copilot",
+      "@procedures/comments",
       "@procedures/text",
       "@procedures/pages",
       "@procedures/people",

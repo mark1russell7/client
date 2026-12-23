@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@procedures/comments",
+  "version": "0.74.1",
+  "description": "Comments and threads as procedures: a comment on a target of any app, replies, resolve and reopen, edits with their history, mentions, reactions and read marks, over a store of the host.",
+  "keywords": [
+    "comments",
+    "threads",
+    "mentions",
+    "reactions",
+    "procedures"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./datastore": {
+      "types": "./dist/datastore/index.d.ts",
+      "import": "./dist/datastore/index.js",
+      "default": "./dist/datastore/index.js"
+    },
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js",
+      "default": "./dist/module.js"
+    },
+    "./register": {
+      "types": "./dist/register.d.ts",
+      "import": "./dist/register.js",
+      "default": "./dist/register.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/**/__tests__",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "clean": "rm -rf dist .tsbuildinfo",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "sideEffects": [
+    "./dist/register.js"
+  ],
+  "devDependencies": {
+    "@mark1russell7/algebra": "^0.9.6",
+    "@mark1russell7/cue": "^2.1.1",
+    "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/rigor-chaos": "^0.5.0",
+    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/context-async-hooks": "^3.1.1",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "@procedures/mcp-server": "workspace:*",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.0.0",
+    "express": "^5.2.1",
+    "fast-check": "^4.10.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "client": {
+    "procedures": "./dist/register.js",
+    "browser": [
+      ".",
+      "./module",
+      "./register"
+    ]
+  },
+  "dependencies": {
+    "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/rigor-generators": "^0.2.0",
+    "@mark1russell7/service": "^0.13.7",
+    "@opentelemetry/api": "^1.10.0",
+    "@procedures/access": "workspace:*",
+    "@procedures/client": "workspace:*",
+    "@procedures/datastore": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "homepage": "https://mark1russell7.github.io/client/",
+  "bugs": {
+    "url": "https://github.com/mark1russell7/client/issues"
+  },
+  "license": "MIT",
+  "author": "Mark Russell (https://github.com/mark1russell7)",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mark1russell7/client.git",
+    "directory": "packages/comments"
+  }
+}

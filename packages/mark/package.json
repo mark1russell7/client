@@ -152,6 +152,7 @@
     "@procedures/linux-net": "workspace:*",
     "@procedures/etcdctl": "workspace:*",
     "@procedures/eventlog": "workspace:*",
+    "@procedures/comments": "workspace:*",
     "@procedures/exif": "workspace:*",
     "@procedures/ffmpeg": "workspace:*",
     "@procedures/generators": "workspace:*",
