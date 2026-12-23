@@ -30,6 +30,8 @@ export function portableRule(schema: unknown): JsonSchema | undefined {
   const words: Record<string, unknown> = {};
   for (const [word, value] of Object.entries(schema)) {
     if (NOTES.has(word)) continue;
+    // Two stores can compare the objects and the lists of an `enum` in two ways.
+    if (word === "enum" && (value as unknown[]).some((one) => typeof one === "object" && one !== null)) return undefined;
     if (PLAIN.has(word)) words[word] = value;
     // The parts of a decimal number are not exact, and two stores can round them in two ways.
     else if (word === "multipleOf" && Number.isInteger(value)) words[word] = value;

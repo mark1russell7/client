@@ -149,6 +149,9 @@ export function documentFormProblems(catalog: Catalog): string[] {
     for (const { id, fields, kind } of form.indexes) {
       if (kind === "text" && fields.some(({ type }) => type !== "string")) problems.push(`${name}: the index ${id} of the words has a field that is not a text.`);
       if (kind === "value" && inTwoLists(fields, form)) problems.push(`${name}: the index ${id} has fields of two lists.`);
+      // A field with no type can hold a list. A store cannot index two lists of one document, and a block has no index of a list.
+      if (kind === "value" && fields.length > 1 && fields.some(({ type }) => type === undefined)) problems.push(`${name}: the index ${id} has more than one field, and one of them has no type.`);
+      if (kind === "value" && form.timeField !== undefined && fields.some(({ lists, type }) => lists > 0 || type === undefined)) problems.push(`${name}: the index ${id} has a list or a field with no type, and the container keeps its documents in the order of the time.`);
     }
     if (form.indexes.filter(({ kind }) => kind === "text").length > 1) problems.push(`${name}: it has more than one index of the words.`);
     for (const field of [form.timeField, form.timeLimit?.field]) if (field !== undefined && (field.lists > 0 || field.type !== "string")) problems.push(`${name}: the field ${field.id} of the time is not one text.`);

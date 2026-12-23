@@ -71,7 +71,8 @@ export function isJson(value: unknown): boolean {
   if (typeof value === "number") return Number.isFinite(value);
   if (Array.isArray(value)) return value.every(isJson);
   const kind: unknown = typeof value === "object" ? Object.getPrototypeOf(value) : undefined;
-  return (kind === Object.prototype || kind === null) && Object.values(value as object).every(isJson);
+  // The sign NUL ends a name in a store, so no name has it.
+  return (kind === Object.prototype || kind === null) && Object.entries(value as object).every(([name, one]) => !name.includes("\0") && isJson(one));
 }
 
 const TESTS = new WeakMap<object, (value: unknown) => boolean>();
@@ -96,7 +97,7 @@ export function timeAt(value: unknown, field: DocumentPath): number | undefined 
 export function documentProblems(form: DocumentForm, document: unknown): DocumentProblem[] {
   if (!isRecord(document) || !isJson(document)) return [{ problem: "the document is not an object of JSON values" }];
   const values = document as Record<string, unknown>;
-  if (Object.keys(values).some((name) => name.startsWith("_"))) return [{ problem: "a name of the first level starts with _. The store has its own fields with such names" }];
+  if (Object.keys(values).some((name) => /^[_$]/.test(name))) return [{ problem: "a name of the first level starts with _ or $. The store has its own fields and words with such names" }];
   const problems = [...levelProblems(form.fields, values)];
   // A rule reads values of correct types only.
   if (problems.length > 0) return problems;
