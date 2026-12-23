@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate as turn } from "node:timers/promises";
+import { setImmediate as turn, setTimeout as pause } from "node:timers/promises";
 import { fakeClock } from "@mark1russell7/algebra/clock";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { captureTelemetry, type TelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
@@ -81,6 +81,8 @@ describe("openLogThread", () => {
     let done = false;
     const append = Promise.resolve(log.append([doc(1)], SITE)).finally(() => (done = true));
     for (let turns = 0; turns < 500; turns += 1) await turn();
+    // The pause lets the append reach the lock. With no wait for the lock, the append fails here on each run
+    await pause(200);
     expect(done).toBe(false);
     other.exec("ROLLBACK");
     expect(await append).toMatchObject([{ kind: "added" }]);

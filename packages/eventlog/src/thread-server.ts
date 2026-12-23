@@ -39,10 +39,16 @@ export interface ThreadFunctions extends Pick<Log, "read" | "head" | "ack" | "po
   close(): void;
 }
 
+/**
+ * The time in milliseconds that a call waits for the lock of a different connection. Only this thread waits, so the event
+ * loop of the caller stays free. With no wait, an append fails at once while a different process writes.
+ */
+const LOCK_WAIT_MS = 5000;
+
 /** This function opens the log, and gives its functions by name. */
 function functionsOf(setup: ThreadSetup, now: () => number): ThreadFunctions {
   let rules: AppendRules;
-  const db = openDatabase(setup.path);
+  const db = openDatabase(setup.path, { busyTimeoutMs: LOCK_WAIT_MS });
   const log = openLog({ db, catalog: setup.catalog, table: setup.table, now, dailyBytes: () => rules.budget ?? DEFAULT_DAILY_BYTES });
   return {
     append(events: readonly unknown[], appender: Omit<Appender, "canWrite">, given: AppendRules) {
