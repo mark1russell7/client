@@ -92,6 +92,9 @@ export function definitionNeeds(before: Catalog, after: Catalog): readonly Capab
   return [...new Set(needs)];
 }
 
+/** This function gives each capability that an open datastore needs for a change of its catalog. The records of a change are one commit. */
+export const changeNeeds = (before: Catalog, after: Catalog): readonly CapabilityId[] => ["commit", ...definitionNeeds(before, after)];
+
 /** The shapes of the containers whose data an open datastore gives. */
 export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file"];
 

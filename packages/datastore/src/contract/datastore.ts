@@ -23,7 +23,7 @@ import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContai
 import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
-import { definitionNeeds, shapesWithNoData } from "./definitions.js";
+import { changeNeeds, shapesWithNoData } from "./definitions.js";
 import { keySpaceOf, type ContainerHost, type KeySpace } from "./key-space.js";
 import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
@@ -465,10 +465,9 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           const next = applied.value;
           const problems = [...historyProblems(catalog, next), ...checkCatalog(next).problems.map(({ message }) => message)];
           if (problems.length > 0) return { ok: false, problems };
-          need("commit");
           const [shape] = shapesWithNoData(catalog, next);
           if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
-          definitionNeeds(catalog, next).forEach(need);
+          changeNeeds(catalog, next).forEach(need);
           const nextSchema = schemaOf(next);
           const rows = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };

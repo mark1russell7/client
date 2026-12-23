@@ -139,6 +139,25 @@ describe("the telemetry of datastore.catalog.check", () => {
     });
   });
 
+  it("gives datastore.catalog.needs a span with the count of the changes and the codes, and no name", async () => {
+    const NEEDS = "datastore.catalog.needs";
+    const needs = (input: object) => invokePath(NEEDS.split("."), { catalog: VALID, ...input }, { registry });
+    const change = (table: string) => [{ op: "rename-table", table, name: `${SECRET}2` }];
+    await needs({ changes: change(`tbl-${SECRET}`) });
+    await needs({ changes: change("tbl-0000000009") });
+    await needs({ changes: change(`tbl-${SECRET}`), store: SECRET });
+    const spans = await ownSpans();
+    const { changes, method, outcome, problemCodes } = DATASTORE_ATTRIBUTES;
+    expect(spans.map(({ name, kind, attributes }) => [name, kind, attributes])).toEqual([
+      [NEEDS, SpanKind.INTERNAL, { [method]: NEEDS, [outcome]: "ok", [changes]: 1 }],
+      [NEEDS, SpanKind.INTERNAL, { [method]: NEEDS, [outcome]: "problems", [changes]: 1, [problemCodes]: ["NO_RECORD"] }],
+      [NEEDS, SpanKind.INTERNAL, { [method]: NEEDS, [outcome]: "problems", [changes]: 1, [problemCodes]: ["NOT_FOUND"] }],
+    ]);
+    const points = await durations();
+    expect(points.map(({ attributes, count }) => [attributes[outcome], count])).toEqual([["ok", 1], ["problems", 2]]);
+    expect(JSON.stringify([points, spans.map(({ attributes, events, status }) => [attributes, events, status])])).not.toContain(SECRET);
+  });
+
   it.each([
     ["the code of the error", Object.assign(new Error(SECRET), { code: "NO_STORE" }), "NO_STORE"],
     ["the class of the error", new RangeError(SECRET), "RangeError"],

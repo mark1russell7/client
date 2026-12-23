@@ -55,7 +55,7 @@ function family(name: string, title: string, levels: Readonly<Record<string, rea
 /** The families of the SDK. A procedure that is not in this list is not open to an app. */
 export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
   family("tables", "Tables and their rows", {
-    // The four procedures of a catalog are pure: each one gets the catalog as its input and saves nothing
+    // The five procedures of a catalog save nothing: each one gets the catalog as its input, or reads it from a store
     read: [
       "datastore.tables",
       "datastore.rows",
@@ -64,6 +64,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.catalog.check",
       "datastore.catalog.change",
       "datastore.catalog.fromSchemas",
+      "datastore.catalog.needs",
       "datastore.catalog.toSchemas",
       "datastore.file.list",
       "datastore.file.read",
