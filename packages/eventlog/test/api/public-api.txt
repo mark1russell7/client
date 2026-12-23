@@ -14,8 +14,15 @@ type ArchiveSource: dist/archive.d.ts#ArchiveSource
 type ArchiveStore: dist/archive.d.ts#ArchiveStore
 type ArchivedBatch: dist/archive.d.ts#ArchivedBatch
 type Awaitable: dist/backend.d.ts#Awaitable
+BROKER_ATTRIBUTES: dist/telemetry.d.ts#BROKER_ATTRIBUTES
+BROKER_DURATION: dist/telemetry.d.ts#BROKER_DURATION
 type BackendDeadLetters: dist/backend.d.ts#BackendDeadLetters
 type BackendSupport: dist/backend.d.ts#BackendSupport
+type Broker: dist/broker.d.ts#Broker
+type BrokerLogOptions: dist/broker-log.d.ts#BrokerLogOptions
+type BrokerRecord: dist/broker.d.ts#BrokerRecord
+type BrokerTopic: dist/broker.d.ts#BrokerTopic
+type BrokerTopicName: dist/broker.d.ts#BrokerTopicName
 CURSOR_PRUNED: dist/follow.d.ts#CURSOR_PRUNED
 CURSOR_UNKNOWN: dist/cursor.d.ts#CURSOR_UNKNOWN
 type CallFault: dist/conformance.d.ts#CallFault
@@ -120,6 +127,7 @@ type Processed: dist/processed.d.ts#Processed
 type ProcessedOptions: dist/processed.d.ts#ProcessedOptions
 type Producer: dist/catalog.d.ts#Producer
 type PrunedRange: dist/log.d.ts#PrunedRange
+type PublishResult: dist/broker.d.ts#PublishResult
 REPLICATED_SUPPORT: dist/backend.d.ts#REPLICATED_SUPPORT
 REPLICA_BATCH: dist/replica.d.ts#REPLICA_BATCH
 REPLICA_BYTES: dist/replica.d.ts#REPLICA_BYTES
@@ -169,12 +177,14 @@ type WorkCall: dist/conformance.d.ts#WorkCall
 archiveLoop: dist/loops.d.ts#archiveLoop
 archiveStep: dist/archive.d.ts#archiveStep
 backendProblems: dist/backend.d.ts#backendProblems
+brokerSupport: dist/broker-log.d.ts#brokerSupport
 buildEvent: dist/identity.d.ts#buildEvent
 changedRows: dist/documents.d.ts#changedRows
 checkEventOfType: dist/identity.d.ts#checkEventOfType
 compactOptions: dist/options.d.ts#compactOptions
 consumeStep: dist/consume.d.ts#consumeStep
 createDoorbell: dist/doorbell.d.ts#createDoorbell
+createMemoryBroker: dist/broker.d.ts#createMemoryBroker
 cursorPosition: dist/cursor.d.ts#cursorPosition
 decodeCatalogEntry: dist/catalog.d.ts#decodeCatalogEntry
 decodeCursor: dist/cursor.d.ts#decodeCursor
@@ -192,6 +202,7 @@ eventId: dist/identity.d.ts#eventId
 eventKey: dist/identity.d.ts#eventKey
 followEvents: dist/follow-stream.d.ts#followEvents
 followStep: dist/follow.d.ts#followStep
+openBrokerLog: dist/broker-log.d.ts#openBrokerLog
 openLog: dist/log.d.ts#openLog
 openMemoryLog: dist/memory-log.d.ts#openMemoryLog
 openOutbox: dist/outbox.d.ts#openOutbox
@@ -265,6 +276,20 @@ previewOptions: dist/options.d.ts#previewOptions
 promiseText: dist/options.d.ts#promiseText
 promisesOf: dist/options.d.ts#promisesOf
 settingsOf: dist/options.d.ts#settingsOf
+
+## ./brokers (dist/brokers.d.ts): names
+
+type BrokerAddress: dist/brokers/wire.d.ts#BrokerAddress
+BrokerError: dist/brokers/wire.d.ts#BrokerError
+type BrokerErrorCode: dist/brokers/wire.d.ts#BrokerErrorCode
+DEFAULT_TIMEOUT_MS: dist/brokers/wire.d.ts#DEFAULT_TIMEOUT_MS
+EventBackendOptions: dist/brokers.d.ts#EventBackendOptions
+NATS_PORT: dist/brokers/nats.d.ts#NATS_PORT
+OpenEventBackend: dist/brokers.d.ts#OpenEventBackend
+REDIS_PORT: dist/brokers/redis.d.ts#REDIS_PORT
+connectNats: dist/brokers/nats.d.ts#connectNats
+connectRedis: dist/brokers/redis.d.ts#connectRedis
+openEventBackend: dist/brokers.d.ts#openEventBackend
 
 ## ./host (dist/host.d.ts): names
 
@@ -401,6 +426,111 @@ export declare const SQLITE_SUPPORT: BackendSupport;
 
 ### dist/backend.d.ts#backendProblems
 export declare function backendProblems(catalog: readonly EventTypeEntry[], support: BackendSupport): readonly string[];
+
+### dist/broker-log.d.ts#BrokerLogOptions
+export interface BrokerLogOptions extends MemoryLogOptions {
+    readonly broker: Broker;
+}
+
+### dist/broker-log.d.ts#brokerSupport
+export declare function brokerSupport(broker: Pick<Broker, "name" | "durability">): BackendSupport;
+
+### dist/broker-log.d.ts#openBrokerLog
+export declare function openBrokerLog(options: BrokerLogOptions): Promise<EventBackend>;
+
+### dist/broker.d.ts#Broker
+export interface Broker {
+    readonly name: string;
+    readonly durability: readonly SwitchValueId<"durability">[];
+    topic(name: BrokerTopicName, options: {
+        readonly latest: boolean;
+    }): Promise<BrokerTopic>;
+    ring(): Promise<void>;
+    onRing(listener: () => void): Promise<void>;
+    close(): Promise<void>;
+}
+
+### dist/broker.d.ts#BrokerRecord
+export interface BrokerRecord {
+    readonly position: number;
+    readonly key: string;
+    readonly body: string;
+}
+
+### dist/broker.d.ts#BrokerTopic
+export interface BrokerTopic {
+    publish(key: string, body: string, expected: number): Promise<PublishResult>;
+    last(key: string): Promise<BrokerRecord | undefined>;
+    read(after: number, limit: number): Promise<readonly BrokerRecord[]>;
+    remove(records: readonly Pick<BrokerRecord, "key" | "position">[]): Promise<void>;
+    head(): Promise<number>;
+}
+
+### dist/broker.d.ts#BrokerTopicName
+export type BrokerTopicName = "events" | "consumers" | "letters" | "state";
+
+### dist/broker.d.ts#PublishResult
+export type PublishResult = {
+    readonly kind: "published";
+    readonly position: number;
+} | {
+    readonly kind: "held";
+    readonly record?: BrokerRecord | undefined;
+};
+
+### dist/broker.d.ts#createMemoryBroker
+export declare function createMemoryBroker(): Broker;
+
+### dist/brokers.d.ts#EventBackendOptions
+export interface EventBackendOptions extends MemoryLogOptions {
+    readonly address: string;
+    readonly timeoutMs?: number | undefined;
+}
+
+### dist/brokers.d.ts#OpenEventBackend
+export interface OpenEventBackend {
+    readonly log: EventBackend;
+    readonly doorbell: Doorbell;
+    close(): Promise<void>;
+}
+
+### dist/brokers.d.ts#openEventBackend
+export declare function openEventBackend(options: EventBackendOptions): Promise<OpenEventBackend>;
+
+### dist/brokers/nats.d.ts#NATS_PORT
+export declare const NATS_PORT: number;
+
+### dist/brokers/nats.d.ts#connectNats
+export declare function connectNats(address: BrokerAddress): Promise<Broker>;
+
+### dist/brokers/redis.d.ts#REDIS_PORT
+export declare const REDIS_PORT: number;
+
+### dist/brokers/redis.d.ts#connectRedis
+export declare function connectRedis(address: BrokerAddress): Promise<Broker>;
+
+### dist/brokers/wire.d.ts#BrokerAddress
+export interface BrokerAddress {
+    readonly host: string;
+    readonly port?: number | undefined;
+    readonly user?: string | undefined;
+    readonly password?: string | undefined;
+    readonly log: string;
+    readonly timeoutMs?: number | undefined;
+}
+
+### dist/brokers/wire.d.ts#BrokerError
+export declare class BrokerError extends Error {
+    readonly name = "BrokerError";
+    readonly code: BrokerErrorCode;
+    constructor(code: BrokerErrorCode, message: string);
+}
+
+### dist/brokers/wire.d.ts#BrokerErrorCode
+export type BrokerErrorCode = "DISCONNECTED" | "TIMEOUT" | "REFUSED" | "PROTOCOL";
+
+### dist/brokers/wire.d.ts#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS: number;
 
 ### dist/catalog.d.ts#EventTypeEntry
 export interface EventTypeEntry {
@@ -1621,6 +1751,16 @@ export type Upcaster = (data: JsonValue | undefined) => JsonValue | undefined;
 
 ### dist/subscription.d.ts#openSubscription
 export declare function openSubscription(db: SqlConnection, options: SubscriptionOptions): Subscription;
+
+### dist/telemetry.d.ts#BROKER_ATTRIBUTES
+export declare const BROKER_ATTRIBUTES: {
+    readonly system: "messaging.system";
+    readonly operation: "messaging.operation.name";
+    readonly topic: "messaging.destination.name";
+};
+
+### dist/telemetry.d.ts#BROKER_DURATION
+export declare const BROKER_DURATION = "messaging.client.operation.duration";
 
 ### dist/telemetry.d.ts#DELIVERIES
 export declare const DELIVERIES = "procedures.eventlog.deliveries";

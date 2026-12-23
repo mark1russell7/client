@@ -1,0 +1,90 @@
+name: Event brokers
+
+# The tests of the event log on real servers of NATS JetStream and Redis Streams, and the bench that
+# compares the delay and the cost of each backend (packages/eventlog/bench/backends.ts). The usual
+# tests use servers in the test process, so only this workflow shows a fault of a real broker.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-brokers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      match: ${{ steps.changes.outputs.match }}
+    steps:
+      - id: changes
+        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          paths: |
+            packages/eventlog/**
+            .github/workflows/event-brokers.yml
+
+  brokers:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: NATS and Redis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EVENTLOG_NATS_PORT: "4222"
+      EVENTLOG_REDIS_PORT: "6379"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pnpm version comes from "packageManager" in package.json
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - name: Start NATS with JetStream, and Redis with a sync at each write
+        run: |
+          docker run -d --name nats -p 4222:4222 -p 8222:8222 nats:2.11-alpine -js -sd /data -m 8222
+          docker run -d --name redis -p 6379:6379 redis:7.4-alpine redis-server --appendonly yes --appendfsync always
+          for i in $(seq 1 30); do
+            curl -sf "http://localhost:8222/healthz?js-enabled-only=true" >/dev/null && [ "$(docker exec redis redis-cli ping)" = "PONG" ] && exit 0
+            sleep 1
+          done
+          docker logs nats
+          docker logs redis
+          exit 1
+      - run: pnpm --filter "@procedures/eventlog..." run build
+      - name: The tests on each broker
+        run: pnpm exec vitest run src/broker-log.test.ts src/conformance.test.ts
+        working-directory: packages/eventlog
+      - name: The delay and the cost of each backend
+        run: node --import tsx bench/backends.ts --out=backends.json
+        working-directory: packages/eventlog
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: event-backends
+          path: packages/eventlog/backends.json
+          if-no-files-found: warn
+
+  event-brokers-ok:
+    name: Event brokers OK
+    if: ${{ !cancelled() }}
+    needs: [changes, brokers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: property

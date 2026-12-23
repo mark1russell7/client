@@ -2,7 +2,7 @@
 import { openDatabase } from "@mark1russell7/sqlite";
 import { describe, expect, it } from "vitest";
 import { optionsProblems, optionsSettings, promiseBreaks, simulate } from "./index.js";
-import { memoryAdapter, replicatedAdapter, sqliteAdapter } from "../test/backends.js";
+import { memoryAdapter, memoryBrokerAdapter, replicatedAdapter, sqliteAdapter } from "../test/backends.js";
 import { DIMENSIONS, callFault, cellFaults, cellName, cellOptions, matrixCells, missingPairs, permitted, seededPlan } from "../test/matrix.js";
 
 const CELLS = matrixCells();
@@ -18,7 +18,7 @@ describe("the matrix of the switches", () => {
     expect(CELLS.length).toBeLessThan(Object.values(DIMENSIONS).reduce((product, values) => product * values.length, 1) / 1_000);
   });
 
-  it.each([memoryAdapter, sqliteAdapter, replicatedAdapter()].map((adapter) => [adapter.support.name, adapter] as const))(
+  it.each([memoryAdapter, sqliteAdapter, replicatedAdapter(), memoryBrokerAdapter].map((adapter) => [adapter.support.name, adapter] as const))(
     "holds the promises of each cell on the backend %s",
     async (_, adapter) => {
       const failed: string[] = [];
