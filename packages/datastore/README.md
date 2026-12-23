@@ -236,7 +236,7 @@ Each adapter gives a capability list: one line for each of the 63 capabilities. 
 - A batch needs the smallest level of a transaction that holds it: `one-record`, `one-container` or `commit`.
 - A change of the catalog needs `commit` and the definition lines of its records. `changeNeeds` gives them for two catalogs.
 
-The core can do 14 lines: `filter`, `totals`, `link`, `values`, `unique`, `keys` and eight definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
+The core can do 15 lines: `filter`, `totals`, `link`, `nested`, `values`, `unique`, `keys` and eight definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
 
 ## Open a store
 
@@ -255,7 +255,7 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `explain` gives the plan of a query: the program that does each step. It reads no row.
 - `keySpace`, `bucket` and `documents` give the keys, the files and the documents of a container.
-- `data` gives one set of operations for a table, a container of keys or a container of files, and `transact` writes many records as one transaction.
+- `data` gives one set of operations for a table, a container of keys or a container of files. `transact` writes many records as one transaction.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
@@ -340,6 +340,59 @@ Three settings of a container give its documents an end or an order.
 - A container with a `sizeLimit` or a `timeField` writes a document one time. It has no delete of one document. It gets the setting when it is made.
 - A container with a `timeField` has no key and no index of the words.
 - A stricter change reads the documents of its container, 10,000 at most. The answer names each document that breaks the new rule.
+
+### A query of documents
+
+`Documents.query` gives the rows of a `document-query/1` document. It has the steps of `query/1`, and it adds paths and lists.
+
+```ts
+await documents.query({
+  format: "document-query/1",
+  lists: [{ path: "doc.lines", as: "line" }],
+  where: { "doc.buyer.city": "Bern" },
+  group: { by: ["line.sku"], totals: [{ as: "pieces", fn: "sum", column: "line.count" }] },
+  order: [{ column: "pieces", direction: "desc" }],
+  select: [{ column: "line.sku", as: "sku" }, { column: "pieces", as: "pieces" }],
+});
+```
+
+- `doc` is the short name of the document. A path goes into nested fields by their names, for example `doc.buyer.city`.
+- Each step of `lists` gives a row for each item of a list. The kind `left` keeps a document with an empty list.
+- `doc._id` is the id of the document, `line._place` is the place of an item, and `line._value` is an item that is one value.
+- A value of a different type than its field is an empty cell.
+- MongoDB does the query as one pipeline. For the memory adapter, the core reads 10,000 documents at most.
+- The filter of the pipeline comes after the steps over the lists. Thus MongoDB reads each document of the container, and no index makes the filter faster.
+
+### Documents in tables
+
+A mapping keeps the documents of a container in the tables of a SQL store. The mapping is data, and a person can change the choice of each field.
+
+```ts
+import { documentMapping, mappedDocuments, openDatastore, withMappedTables } from "@procedures/datastore/contract";
+
+const answer = documentMapping(catalog, "ctr-orders0000", { "fld-notes00000": "json" });
+if (answer.ok) {
+  const tables = withMappedTables(catalog, answer.mapping);
+  const store = openDatastore({ catalog: tables, adapter: sqliteAdapter({ file: "orders.db", catalog: tables }) });
+  const orders = mappedDocuments(store, answer.mapping);
+}
+```
+
+| Field | Choices, the default first |
+| --- | --- |
+| A text, a number or a yes-no value | `column`, `json` |
+| An object with fields | `columns`, `json` |
+| A list of single values, or of objects with fields | `table`, `json` |
+| A field with no type, a list of lists, or an object with free names | `json` |
+
+- A child table has a row for each item, with the place of the item. Thus a list keeps its order.
+- `rowsOfDocument` gives the rows of a document, and `documentOfRows` gives the document again.
+- A value that no typed cell holds goes to the JSON column `rest` of its row. Thus a field with two types loses no value.
+- `notes` names each case that the tables do not hold as a typed cell. `MAPPING_CASES` has the words of each case.
+- The order of the names in an object is not kept, and the number `-0` becomes `0`.
+- `mappedDocuments` has `get`, `set`, `delete`, `list` and `query`. One commit writes all rows of a document.
+- One query runs on the two families: a `document-query/1` becomes one `query/1` over the tables. A query of a field with the choice `json` reads the documents in the core, 10,000 rows at most.
+- A container with a `timeLimit`, a `sizeLimit` or a `timeField` has no such store, because a table has no such limit.
 
 A named group of a key pattern is a part of the key. A query reads the keys as a table: `_id` is the key, `value` is its value, and each part is a text column. For example, `^cart:(?<user>[^:]+)$` gives the column `user`. The core does these queries, on 10,000 keys at most.
 
@@ -810,11 +863,27 @@ describeAdapterContract("my store", { create: (catalog) => myAdapter(catalog) },
 
 The suite has one case for each line of the list, one for a change of the catalog, and the cases of a collection. No case names a product. A line with the level `store` or `core` must do its work. A line with the level `none` must give a refusal. A false line fails the case of its line.
 
-The datastore has no call yet for twelve capabilities, for example `search` and `index`. Their level must be `none`.
+The datastore has no call yet for nine capabilities, for example `path` and `index`. Their level must be `none`.
 
 - The option `table` has the text of a table and the name of a column. The last case compares the levels that the other cases showed with that column.
 - The option `pass` moves the clock of an adapter. Without it, the cases of a time limit wait.
 - `capabilityTable` and `readCapabilityTable` write and read the table.
+
+### The same rows from each store
+
+`runDifferential` makes definitions, documents and queries from a seed. Each store does the queries, and the evaluator of the core is the judge.
+
+```ts
+import { documentContender, runDifferential, tableContender } from "@procedures/datastore/testing";
+
+const { findings } = await runDifferential([tableContender("SQLite", (catalog) => sqliteAdapter({ catalog }))], { seeds: [1, 2, 3] });
+```
+
+- A store with documents does the query itself. A store with tables gets the tables of a random mapping.
+- A finding has its seed, so the same case can run again.
+- `DIFFERENCES` has the known differences of the products: the order of some texts, and the rounding of a sum. A line of a capability list names them in `differs`.
+- `shownDifferences` shows them with one small case each. A store must show the differences that its list names, and no other one.
+- In CI, the test runs on real servers of MongoDB, Postgres, MySQL and MariaDB. On one computer, it runs on SQLite, in memory and on a false MongoDB.
 
 ### The size of an adapter
 
@@ -831,6 +900,9 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.document.search` | `{ store, container, text, limit }` | It gives `{ ok, documents }`: the documents with one of the words of a text. |
 | `datastore.document.span` | `{ store, container, from, to, limit }` | It gives `{ ok, documents }`: the documents of a part of the time. |
 | `datastore.document.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
+| `datastore.document.query` | `{ store, container, query }` | It gives `{ ok, columns, rows }` for a `document-query/1` document, or the code `PROBLEMS` with each problem and its JSON Pointer. |
+| `datastore.document.map` | `{ catalog, container, choices, documents }` | It gives `{ ok, mapping, records, cases, documents }`: the mapping to tables, and the rows of each document. It is pure. |
+| `datastore.document.unmap` | `{ catalog, container, choices, documents }` | It gives `{ ok, documents }`: the documents of their rows. It is the inverse of `datastore.document.map`. |
 | `datastore.graph.get` | `{ store, container, part, kind, id }` | It gives `{ ok, entry }`: a node or an edge, or `null`. `part` is `node` or `edge`. |
 | `datastore.graph.list` | `{ store, container, part, kind, prefix, after, limit }` | It gives `{ ok, entries }`: a page of one kind. |
 | `datastore.graph.find` | `{ store, container, part, kind, index, values, after, limit }` | It gives `{ ok, entries }`: a page with the values of an index. |
@@ -877,7 +949,7 @@ const module = createDatastoreModule({
 ```
 
 - The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the uses `read` and `write` name the container.
-- Without the option, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store. `storeOf` alone gives no caller a write.
+- Without the option, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store. The two pure procedures of the mapping need none. `storeOf` alone gives no caller a write.
 - A refused change gives `{ ok: false, code }`. The code `PROBLEMS` has the problems in words, and the first 100 rows or documents with a problem.
 
 ### Saved queries
@@ -908,7 +980,7 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 
-The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents or of the indexes. The spans of `datastore.graph.*` have the count of the nodes or edges.
+The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents, the rows or the indexes. The spans of the mapping have the count of the documents, the tables or the problems. The spans of `datastore.graph.*` have the count of the nodes or edges.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 

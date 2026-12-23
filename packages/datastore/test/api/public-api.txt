@@ -70,6 +70,10 @@ DocumentListOutput: dist/document/procedure-schemas.d.ts#DocumentListOutput
 DocumentListOutputSchema: dist/document/procedure-schemas.d.ts#DocumentListOutputSchema
 DocumentPlace: dist/document/procedure-schemas.d.ts#DocumentPlace
 DocumentPlaceSchema: dist/document/procedure-schemas.d.ts#DocumentPlaceSchema
+DocumentQueryInput: dist/document/procedure-schemas.d.ts#DocumentQueryInput
+DocumentQueryInputSchema: dist/document/procedure-schemas.d.ts#DocumentQueryInputSchema
+DocumentQueryOutput: dist/document/procedure-schemas.d.ts#DocumentQueryOutput
+DocumentQueryOutputSchema: dist/document/procedure-schemas.d.ts#DocumentQueryOutputSchema
 DocumentSearchInput: dist/document/procedure-schemas.d.ts#DocumentSearchInput
 DocumentSearchInputSchema: dist/document/procedure-schemas.d.ts#DocumentSearchInputSchema
 DocumentSpanInput: dist/document/procedure-schemas.d.ts#DocumentSpanInput
@@ -241,6 +245,8 @@ valueOfColumn: dist/catalog/shapes.d.ts#valueOfColumn
 ## ./contract (dist/contract/index.d.ts): names
 
 AdapterProblem: dist/contract/adapter.d.ts#AdapterProblem
+type AsideReason: dist/document/table-rows.d.ts#AsideReason
+type AsideValue: dist/document/table-rows.d.ts#AsideValue
 type Bucket: dist/contract/bucket.d.ts#Bucket
 CAPABILITIES: dist/contract/capabilities.d.ts#CAPABILITIES
 CAPABILITY_GROUPS: dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
@@ -259,6 +265,10 @@ ClosedContext: dist/contract/closed.d.ts#ClosedContext
 ClosedPart: dist/contract/closed.d.ts#ClosedPart
 type ContainerData: dist/contract/operations.d.ts#ContainerData
 DEFAULT_LIVE_BEAT_MS: dist/contract/live/source.d.ts#DEFAULT_LIVE_BEAT_MS
+DIFFERENCES: dist/contract/capabilities.d.ts#DIFFERENCES
+DOCUMENT_CELLS: dist/document/query.d.ts#DOCUMENT_CELLS
+DOCUMENT_NAME: dist/document/query.d.ts#DOCUMENT_NAME
+DOCUMENT_QUERY_FORMAT: dist/document/query.d.ts#DOCUMENT_QUERY_FORMAT
 type DataRecord: dist/contract/operations.d.ts#DataRecord
 type DataWrite: dist/contract/operations.d.ts#DataWrite
 Datastore: dist/contract/datastore.d.ts#Datastore
@@ -268,11 +278,20 @@ DatastoreRefusal: dist/contract/refusal.d.ts#DatastoreRefusal
 DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
 DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
 type DatastoreWrite: dist/contract/operations.d.ts#DatastoreWrite
+DifferenceId: dist/contract/capabilities.d.ts#DifferenceId
 type DocumentEntry: dist/contract/documents.d.ts#DocumentEntry
 type DocumentField: dist/document/form.d.ts#DocumentField
 type DocumentForm: dist/document/form.d.ts#DocumentForm
+type DocumentListStep: dist/document/query.d.ts#DocumentListStep
+type DocumentMapping: dist/document/mapping.d.ts#DocumentMapping
 type DocumentPart: dist/document/form.d.ts#DocumentPart
 type DocumentPath: dist/document/form.d.ts#DocumentPath
+type DocumentPlan: dist/document/query.d.ts#DocumentPlan
+type DocumentPlanAnswer: dist/document/query.d.ts#DocumentPlanAnswer
+type DocumentPlanCell: dist/document/query.d.ts#DocumentPlanCell
+type DocumentPlanList: dist/document/query.d.ts#DocumentPlanList
+type DocumentQuery: dist/document/query.d.ts#DocumentQuery
+type DocumentRows: dist/document/table-rows.d.ts#DocumentRows
 type DocumentRule: dist/document/form.d.ts#DocumentRule
 type DocumentSpan: dist/contract/documents.d.ts#DocumentSpan
 type DocumentValue: dist/contract/documents.d.ts#DocumentValue
@@ -344,6 +363,21 @@ LiveStrategy: dist/contract/live/reader.d.ts#LiveStrategy
 LiveStrategyName: dist/contract/live/reader.d.ts#LiveStrategyName
 LiveWatchInput: dist/contract/live/format.d.ts#LiveWatchInput
 LiveWatchInputSchema: dist/contract/live/format.d.ts#LiveWatchInputSchema
+MAPPING_CASES: dist/document/mapping.d.ts#MAPPING_CASES
+MAPPING_CHOICES: dist/document/mapping.d.ts#MAPPING_CHOICES
+MAPPING_COLUMNS: dist/document/mapping.d.ts#MAPPING_COLUMNS
+MAPPING_FORMAT: dist/document/mapping.d.ts#MAPPING_FORMAT
+type MappedColumn: dist/document/mapping.d.ts#MappedColumn
+type MappedDocuments: dist/document/mapped.d.ts#MappedDocuments
+type MappedRows: dist/document/table-rows.d.ts#MappedRows
+MappedRowsError: dist/document/table-rows.d.ts#MappedRowsError
+type MappedTable: dist/document/mapping.d.ts#MappedTable
+type MappedType: dist/document/mapping.d.ts#MappedType
+type MappingAnswer: dist/document/mapping.d.ts#MappingAnswer
+type MappingCase: dist/document/mapping.d.ts#MappingCase
+type MappingChoice: dist/document/mapping.d.ts#MappingChoice
+type MappingNote: dist/document/mapping.d.ts#MappingNote
+type MappingRecords: dist/document/mapping.d.ts#MappingRecords
 MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
 MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
 NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
@@ -385,8 +419,11 @@ builtOn: dist/contract/capabilities.d.ts#builtOn
 changeNeeds: dist/contract/definitions.d.ts#changeNeeds
 compareNames: dist/contract/order.d.ts#compareNames
 definitionNeeds: dist/contract/definitions.d.ts#definitionNeeds
+documentMapping: dist/document/mapping.d.ts#documentMapping
+documentOfRows: dist/document/table-rows.d.ts#documentOfRows
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 explainQuery: dist/contract/planner.d.ts#explainQuery
+finishDocuments: dist/document/query.d.ts#finishDocuments
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 liveAbort: dist/contract/live/format.d.ts#liveAbort
 liveAnswer: dist/contract/live/source.d.ts#liveAnswer
@@ -396,12 +433,17 @@ liveRows: dist/contract/live/apply.d.ts#liveRows
 liveSession: dist/contract/live/source.d.ts#liveSession
 liveSince: dist/contract/live/apply.d.ts#liveSince
 longPollStrategy: dist/contract/live/reader.d.ts#longPollStrategy
+mappedDocuments: dist/document/mapped.d.ts#mappedDocuments
+mappingRecords: dist/document/mapping.d.ts#mappingRecords
 memoryLiveSource: dist/contract/live/source.d.ts#memoryLiveSource
 openDatastore: dist/contract/datastore.d.ts#openDatastore
 pollStrategy: dist/contract/live/reader.d.ts#pollStrategy
+prepareDocumentQuery: dist/document/query.d.ts#prepareDocumentQuery
 readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
+rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
+withMappedTables: dist/document/mapping.d.ts#withMappedTables
 
 ## ./etcd (dist/etcd/index.d.ts): names
 
@@ -637,13 +679,27 @@ sqliteAdapter: dist/sqlite/index.d.ts#sqliteAdapter
 AdapterContractCase: dist/testing/contract.d.ts#AdapterContractCase
 AdapterContractOptions: dist/testing/contract.d.ts#AdapterContractOptions
 CONTRACT_CATALOG: dist/testing/fixtures.d.ts#CONTRACT_CATALOG
+CaseDefinitions: dist/testing/differential.d.ts#CaseDefinitions
+CaseDocument: dist/testing/differential.d.ts#CaseDocument
+Contender: dist/testing/differential.d.ts#Contender
+ContenderStore: dist/testing/differential.d.ts#ContenderStore
+DifferentialCase: dist/testing/differential.d.ts#DifferentialCase
+DifferentialFinding: dist/testing/differential.d.ts#DifferentialFinding
+DifferentialReport: dist/testing/differential.d.ts#DifferentialReport
 LineResult: dist/testing/table.d.ts#LineResult
 ProvenLevels: dist/testing/table.d.ts#ProvenLevels
+ShownDifferences: dist/testing/differential.d.ts#ShownDifferences
 adapterContract: dist/testing/contract.d.ts#adapterContract
 capabilityTable: dist/testing/table.d.ts#capabilityTable
 describeAdapterContract: dist/testing/contract.d.ts#describeAdapterContract
+differentialCase: dist/testing/differential.d.ts#differentialCase
+documentContender: dist/testing/differential.d.ts#documentContender
 provenLevels: dist/testing/table.d.ts#provenLevels
 readCapabilityTable: dist/testing/table.d.ts#readCapabilityTable
+rowsDifference: dist/testing/differential.d.ts#rowsDifference
+runDifferential: dist/testing/differential.d.ts#runDifferential
+shownDifferences: dist/testing/differential.d.ts#shownDifferences
+tableContender: dist/testing/differential.d.ts#tableContender
 
 ## Declarations
 
@@ -1750,10 +1806,20 @@ export interface CapabilityLine {
     readonly how: string;
     readonly evidence: (typeof EVIDENCE)[number];
     readonly needs?: string;
+    readonly differs?: readonly DifferenceId[];
 }
 
 ### dist/contract/capabilities.d.ts#CapabilityList
 export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
+
+### dist/contract/capabilities.d.ts#DIFFERENCES
+export declare const DIFFERENCES: {
+    readonly "text-order": "The store compares texts by their code points, and the core compares them by their UTF-16 code units. The answer is different only for a character after U+FFFF next to one from U+E000 to U+FFFF.";
+    readonly "sum-rounding": "The store adds the numbers of a total with a smaller error of rounding than the core. The last digits of a sum or a mean can be different.";
+};
+
+### dist/contract/capabilities.d.ts#DifferenceId
+export type DifferenceId = keyof typeof DIFFERENCES;
 
 ### dist/contract/capabilities.d.ts#EVIDENCE
 export declare const EVIDENCE: readonly ["contract", "product"];
@@ -1867,6 +1933,7 @@ export interface Documents {
     }): Promise<readonly DocumentEntry[]>;
     span(span?: DocumentSpan): Promise<readonly DocumentEntry[]>;
     indexes(): Promise<readonly StoreIndex[]>;
+    query(query: unknown): Promise<QueryResult>;
 }
 
 ### dist/contract/documents.d.ts#StoreDocumentWrite
@@ -1890,6 +1957,7 @@ export interface StoreDocuments {
         readonly limit: number;
     }): Promise<readonly DocumentEntry[]>;
     indexes?(): Promise<readonly StoreIndex[]>;
+    query?(plan: DocumentPlan): Promise<readonly (readonly (QueryCell | null)[])[]>;
 }
 
 ### dist/contract/documents.d.ts#StoreIndex
@@ -2590,6 +2658,120 @@ export interface DocumentRule {
     readonly schema: Readonly<Record<string, unknown>>;
 }
 
+### dist/document/mapped.d.ts#MappedDocuments
+export interface MappedDocuments extends Pick<Documents, "get" | "delete" | "list" | "query"> {
+    readonly mapping: DocumentMapping;
+    set(id: string, value: DocumentValue, options?: ExpectedOptions): Promise<void>;
+}
+
+### dist/document/mapped.d.ts#mappedDocuments
+export declare function mappedDocuments(store: Datastore, mapping: DocumentMapping): MappedDocuments;
+
+### dist/document/mapping.d.ts#DocumentMapping
+export interface DocumentMapping {
+    readonly format: typeof MAPPING_FORMAT;
+    readonly container: string;
+    readonly choices: Readonly<Record<string, MappingChoice>>;
+    readonly tables: readonly MappedTable[];
+    readonly keys: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly columns: readonly string[];
+    }[];
+    readonly notes: readonly MappingNote[];
+}
+
+### dist/document/mapping.d.ts#MAPPING_CASES
+export declare const MAPPING_CASES: {
+    readonly "two-types": "The field has no type, so its values can have two types. A JSON cell keeps each value, and no query reads it.";
+    readonly "list-of-lists": "The items of the list are lists. A JSON cell keeps the list, and no query reads it.";
+    readonly "free-items": "The items of the list have no fields in the catalog. A JSON cell keeps the list, and no query reads it.";
+    readonly "free-names": "The object has no fields in the catalog. A JSON cell keeps it, and no query reads it.";
+    readonly "json-choice": "The choice of the field is json. One cell keeps the value with its nested fields, and no query of the tables reads it.";
+    readonly "no-value": "The type of the field is null, so it has no column. The cell of the rest keeps the value.";
+    readonly dropped: "The field is dropped, so it has no column. The cell of the rest keeps an old value.";
+    readonly rules: "The container has rules of its values. The tables do not have them. The check of the document before the write holds them.";
+    readonly key: "A field of the key has no column in the table of the documents. The tables do not hold the key.";
+    readonly end: "The container has a limit of time or size, or the order of the time. A table has none, so the store of the tables refuses the container.";
+};
+
+### dist/document/mapping.d.ts#MAPPING_CHOICES
+export declare const MAPPING_CHOICES: readonly ["column", "columns", "table", "json"];
+
+### dist/document/mapping.d.ts#MAPPING_COLUMNS
+export declare const MAPPING_COLUMNS: {
+    readonly digest: "m_digest";
+    readonly rest: "m_rest";
+    readonly document: "m_document";
+    readonly parent: "m_parent";
+    readonly place: "m_place";
+};
+
+### dist/document/mapping.d.ts#MAPPING_FORMAT
+export declare const MAPPING_FORMAT = "document-mapping/1";
+
+### dist/document/mapping.d.ts#MappedColumn
+export interface MappedColumn {
+    readonly id: string;
+    readonly name: string;
+    readonly stored: string;
+    readonly field: string;
+    readonly path: readonly string[];
+    readonly type: MappedType;
+}
+
+### dist/document/mapping.d.ts#MappedTable
+export interface MappedTable {
+    readonly id: string;
+    readonly name: string;
+    readonly stored: string;
+    readonly field?: string;
+    readonly parent?: string;
+    readonly path: readonly string[];
+    readonly columns: readonly MappedColumn[];
+}
+
+### dist/document/mapping.d.ts#MappedType
+export type MappedType = "text" | "number" | "yes-no" | "json";
+
+### dist/document/mapping.d.ts#MappingAnswer
+export type MappingAnswer = {
+    readonly ok: true;
+    readonly mapping: DocumentMapping;
+} | {
+    readonly ok: false;
+    readonly problems: readonly string[];
+};
+
+### dist/document/mapping.d.ts#MappingCase
+export type MappingCase = keyof typeof MAPPING_CASES;
+
+### dist/document/mapping.d.ts#MappingChoice
+export type MappingChoice = (typeof MAPPING_CHOICES)[number];
+
+### dist/document/mapping.d.ts#MappingNote
+export interface MappingNote {
+    readonly case: MappingCase;
+    readonly record?: string;
+}
+
+### dist/document/mapping.d.ts#MappingRecords
+export interface MappingRecords {
+    readonly tables: readonly TableRecord[];
+    readonly columns: readonly ColumnRecord[];
+    readonly links: readonly LinkRecord[];
+    readonly keys: readonly KeyRecord[];
+}
+
+### dist/document/mapping.d.ts#documentMapping
+export declare function documentMapping(catalog: Catalog, container: string, choices?: Readonly<Record<string, MappingChoice>>): MappingAnswer;
+
+### dist/document/mapping.d.ts#mappingRecords
+export declare function mappingRecords({ container, tables, keys }: DocumentMapping): MappingRecords;
+
+### dist/document/mapping.d.ts#withMappedTables
+export declare function withMappedTables(catalog: Catalog, mapping: DocumentMapping): Catalog;
+
 ### dist/document/procedure-schemas.d.ts#CHANGE_ROWS
 export declare const CHANGE_ROWS = 100;
 
@@ -2619,6 +2801,28 @@ export interface DocumentPlace {
 
 ### dist/document/procedure-schemas.d.ts#DocumentPlaceSchema
 export declare const DocumentPlaceSchema: z.ZodType<DocumentPlace>;
+
+### dist/document/procedure-schemas.d.ts#DocumentQueryInput
+export interface DocumentQueryInput extends DocumentPlace {
+    readonly query?: unknown;
+}
+
+### dist/document/procedure-schemas.d.ts#DocumentQueryInputSchema
+export declare const DocumentQueryInputSchema: z.ZodType<DocumentQueryInput>;
+
+### dist/document/procedure-schemas.d.ts#DocumentQueryOutput
+export type DocumentQueryOutput = {
+    readonly ok: true;
+    readonly columns: readonly QueryColumn[];
+    readonly rows: readonly Readonly<Record<string, QueryCell | null>>[];
+} | {
+    readonly ok: false;
+    readonly code: "PROBLEMS";
+    readonly problems: readonly QueryProblem[];
+} | OpenStoreRefusal;
+
+### dist/document/procedure-schemas.d.ts#DocumentQueryOutputSchema
+export declare const DocumentQueryOutputSchema: z.ZodType<DocumentQueryOutput>;
 
 ### dist/document/procedure-schemas.d.ts#DocumentSearchInput
 export interface DocumentSearchInput extends DocumentPlace {
@@ -2689,6 +2893,112 @@ export type OpenStoreUse = {
     readonly store: string;
     readonly use: "define";
 };
+
+### dist/document/query.d.ts#DOCUMENT_CELLS
+export declare const DOCUMENT_CELLS: {
+    readonly id: "_id";
+    readonly place: "_place";
+    readonly value: "_value";
+};
+
+### dist/document/query.d.ts#DOCUMENT_NAME
+export declare const DOCUMENT_NAME = "doc";
+
+### dist/document/query.d.ts#DOCUMENT_QUERY_FORMAT
+export declare const DOCUMENT_QUERY_FORMAT = "document-query/1";
+
+### dist/document/query.d.ts#DocumentListStep
+export interface DocumentListStep {
+    readonly path: string;
+    readonly as: string;
+    readonly kind?: JoinKind | undefined;
+}
+
+### dist/document/query.d.ts#DocumentPlan
+export interface DocumentPlan {
+    readonly ok: true;
+    readonly container: string;
+    readonly lists: readonly DocumentPlanList[];
+    readonly cells: readonly DocumentPlanCell[];
+    readonly columns: readonly QueryColumn[];
+    readonly work: CoreWork;
+}
+
+### dist/document/query.d.ts#DocumentPlanAnswer
+export type DocumentPlanAnswer = DocumentPlan | {
+    readonly ok: false;
+    readonly problems: readonly QueryProblem[];
+};
+
+### dist/document/query.d.ts#DocumentPlanCell
+export interface DocumentPlanCell {
+    readonly reference: string;
+    readonly source: number;
+    readonly holds: keyof typeof DOCUMENT_CELLS;
+    readonly field?: string;
+    readonly path: readonly string[];
+    readonly type: Exclude<MappedType, "json">;
+}
+
+### dist/document/query.d.ts#DocumentPlanList
+export interface DocumentPlanList {
+    readonly field: string;
+    readonly source: number;
+    readonly path: readonly string[];
+    readonly kind: JoinKind;
+}
+
+### dist/document/query.d.ts#DocumentQuery
+export interface DocumentQuery extends Pick<QueryDocument, "compute" | "where" | "group" | "order" | "limit"> {
+    readonly format: typeof DOCUMENT_QUERY_FORMAT;
+    readonly as?: string | undefined;
+    readonly lists?: readonly DocumentListStep[] | undefined;
+    readonly select: NonNullable<QueryDocument["select"]>;
+}
+
+### dist/document/query.d.ts#finishDocuments
+export declare function finishDocuments(plan: DocumentPlan, documents: Iterable<{
+    readonly id: string;
+    readonly value: DocumentValue;
+}>): QueryResult;
+
+### dist/document/query.d.ts#prepareDocumentQuery
+export declare function prepareDocumentQuery(value: unknown, catalog: Catalog, container: string): DocumentPlanAnswer;
+
+### dist/document/table-rows.d.ts#AsideReason
+export type AsideReason = "empty" | "type" | "no-column";
+
+### dist/document/table-rows.d.ts#AsideValue
+export interface AsideValue {
+    readonly table: string;
+    readonly row: string;
+    readonly path: readonly string[];
+    readonly reason: AsideReason;
+}
+
+### dist/document/table-rows.d.ts#DocumentRows
+export interface DocumentRows {
+    readonly tables: readonly MappedRows[];
+    readonly aside: readonly AsideValue[];
+}
+
+### dist/document/table-rows.d.ts#MappedRows
+export interface MappedRows {
+    readonly table: string;
+    readonly rows: readonly DatastoreRow[];
+}
+
+### dist/document/table-rows.d.ts#MappedRowsError
+export declare class MappedRowsError extends Error {
+    readonly code = "BAD_MAPPED_ROWS";
+    constructor(message: string);
+}
+
+### dist/document/table-rows.d.ts#documentOfRows
+export declare function documentOfRows(mapping: DocumentMapping, tables: readonly MappedRows[]): DocumentValue | undefined;
+
+### dist/document/table-rows.d.ts#rowsOfDocument
+export declare function rowsOfDocument(mapping: DocumentMapping, id: string, document: DocumentValue): DocumentRows;
 
 ### dist/etcd/index.d.ts#ETCD_CAPABILITIES
 export declare const ETCD_CAPABILITIES: CapabilityList;
@@ -3473,6 +3783,7 @@ export interface SqlWords {
     readonly container: string;
     readonly type: string;
     readonly feed: CapabilityLine;
+    readonly totals?: readonly DifferenceId[];
     readonly definitions?: string;
 }
 
@@ -3480,7 +3791,7 @@ export interface SqlWords {
 export declare const contractLine: (level: CapabilityLine["level"], how: string) => CapabilityLine;
 
 ### dist/sql/capabilities.d.ts#sqlCapabilities
-export declare function sqlCapabilities({ product, values, keys, container, type, feed, definitions }: SqlWords): CapabilityList;
+export declare function sqlCapabilities({ product, values, keys, container, type, feed, totals, definitions }: SqlWords): CapabilityList;
 
 ### dist/sql/definitions.d.ts#DefinitionPlan
 export interface DefinitionPlan {
@@ -3831,6 +4142,81 @@ export declare function adapterContract(options: AdapterContractOptions): Adapte
 
 ### dist/testing/contract.d.ts#describeAdapterContract
 export declare function describeAdapterContract(name: string, options: AdapterContractOptions, api: ContractTestApi): void;
+
+### dist/testing/differential.d.ts#CaseDefinitions
+export interface CaseDefinitions {
+    readonly catalog: Catalog;
+    readonly container: string;
+    readonly choices: Readonly<Record<string, MappingChoice>>;
+}
+
+### dist/testing/differential.d.ts#CaseDocument
+export type CaseDocument = Pick<DocumentEntry, "id" | "value">;
+
+### dist/testing/differential.d.ts#Contender
+export interface Contender {
+    readonly name: string;
+    readonly open: (definitions: CaseDefinitions) => Promise<ContenderStore>;
+}
+
+### dist/testing/differential.d.ts#ContenderStore
+export interface ContenderStore {
+    readonly capabilities: CapabilityList;
+    set(id: string, value: DocumentValue): Promise<void>;
+    get(id: string): Promise<CaseDocument | undefined>;
+    query(query: DocumentQuery): Promise<QueryResult>;
+    close(): Promise<void>;
+}
+
+### dist/testing/differential.d.ts#DifferentialCase
+export interface DifferentialCase extends CaseDefinitions {
+    readonly seed: number;
+    readonly documents: readonly CaseDocument[];
+    readonly queries: readonly DocumentQuery[];
+}
+
+### dist/testing/differential.d.ts#DifferentialFinding
+export interface DifferentialFinding {
+    readonly contender: string;
+    readonly seed: number;
+    readonly query?: DocumentQuery;
+    readonly problem: string;
+}
+
+### dist/testing/differential.d.ts#DifferentialReport
+export interface DifferentialReport {
+    readonly queries: number;
+    readonly rows: number;
+    readonly findings: readonly DifferentialFinding[];
+}
+
+### dist/testing/differential.d.ts#ShownDifferences
+export interface ShownDifferences {
+    readonly shown: readonly DifferenceId[];
+    readonly named: readonly DifferenceId[];
+    readonly findings: readonly DifferentialFinding[];
+}
+
+### dist/testing/differential.d.ts#differentialCase
+export declare function differentialCase(seed: number, queries?: number): DifferentialCase;
+
+### dist/testing/differential.d.ts#documentContender
+export declare const documentContender: (name: string, create: (catalog: Catalog) => StoreAdapter | Promise<StoreAdapter>) => Contender;
+
+### dist/testing/differential.d.ts#rowsDifference
+export declare function rowsDifference({ order, select }: Pick<DocumentQuery, "order" | "select">, expected: readonly Row[], actual: readonly Row[]): string | undefined;
+
+### dist/testing/differential.d.ts#runDifferential
+export declare function runDifferential(contenders: readonly Contender[], { seeds, queries: each }: {
+    readonly seeds: Iterable<number>;
+    readonly queries?: number;
+}): Promise<DifferentialReport>;
+
+### dist/testing/differential.d.ts#shownDifferences
+export declare function shownDifferences(contender: Contender): Promise<ShownDifferences>;
+
+### dist/testing/differential.d.ts#tableContender
+export declare const tableContender: (name: string, create: (catalog: Catalog) => StoreAdapter | Promise<StoreAdapter>) => Contender;
 
 ### dist/testing/fixtures.d.ts#CONTRACT_CATALOG
 export declare const CONTRACT_CATALOG: Catalog;
