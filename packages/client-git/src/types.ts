@@ -1260,6 +1260,39 @@ export interface GitMergeAbortOutput {
   hash: string;
 }
 
+export const GitMergeProbeInputSchema: z.ZodObject<{
+  owner: z.ZodString;
+  repo: z.ZodString;
+  number: z.ZodNumber;
+  base: z.ZodString;
+  head: z.ZodString;
+  cache: z.ZodString;
+  url: z.ZodOptional<z.ZodString>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  owner: z.string().describe("The owner of the repository on GitHub"),
+  repo: z.string().describe("The name of the repository"),
+  number: z.number().int().min(1).describe("The number of the pull request"),
+  base: z.string().describe("The name of the base branch"),
+  head: z.string().describe("The full id of the head commit of the pull request"),
+  cache: z.string().describe("The folder of the bare caches. Each repository gets the folder <owner>/<repo>.git in it"),
+  url: z.string().optional().describe("The URL to fetch (default: the repository on GitHub)"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitMergeProbeInput = z.infer<typeof GitMergeProbeInputSchema>;
+
+/** The result of a merge test: a clean merge, or the paths with a conflict */
+export type GitMergeProbeOutput = { conflict: false } | { conflict: true; conflicts: string[] };
+
+export const GitMergeProbeOutputSchema: z.ZodType<GitMergeProbeOutput> = z.discriminatedUnion("conflict", [
+  z.looseObject({ conflict: z.literal(false).describe("False when the pull request merges with no conflict") }),
+  z.looseObject({
+    conflict: z.literal(true).describe("True when the merge has a conflict"),
+    conflicts: z.array(z.string()).describe("The files with conflicts"),
+  }),
+]);
+
 // =============================================================================
 // git.rebase.* Types - A rebase that is not interactive (roadmap R40)
 // =============================================================================

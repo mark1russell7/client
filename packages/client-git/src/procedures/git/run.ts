@@ -22,6 +22,8 @@ export interface GitRunOptions extends GitContext {
   input?: string | undefined;
   /** The encoding of the output (default: utf8). With `latin1`, one character is one byte, so the output keeps its bytes. */
   encoding?: BufferEncoding | undefined;
+  /** The time limit in milliseconds. At the limit, the whole process tree of git stops. The default is no limit. */
+  timeout?: number | undefined;
   /** Environment variables to add for git (for example `GIT_EDITOR`). */
   env?: Record<string, string> | undefined;
 }
@@ -58,6 +60,8 @@ export interface GitTryResult {
   readonly success: boolean;
   /** True when the signal of the call stopped git. */
   readonly aborted: boolean;
+  /** True when git passed the time limit of the call. */
+  readonly timedOut: boolean;
   /** True when `stdout` passed the limit `GIT_MAX_BUFFER`: its text is not whole. */
   readonly truncated: boolean;
   /** The error that kept git from starting, for example `spawn git ENOENT`. */
@@ -90,14 +94,16 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
     input: options.input,
     encoding: options.encoding,
     env: command.env,
+    timeout: options.timeout,
     maxOutputBytes: GIT_MAX_BUFFER,
   });
   return {
     exitCode: result.exitCode,
     stdout: result.stdout,
     stderr: result.stderr,
-    success: result.success && result.aborted !== true && result.error === undefined && result.truncated?.stdout !== true,
+    success: result.success && result.aborted !== true && result.timedOut !== true && result.error === undefined && result.truncated?.stdout !== true,
     aborted: result.aborted === true,
+    timedOut: result.timedOut === true,
     truncated: result.truncated?.stdout === true,
     ...(result.error === undefined ? {} : { error: result.error }),
   };
@@ -115,6 +121,9 @@ export async function git(args: string[], options: GitRunOptions = {}): Promise<
     const error = new Error(`git ${args[0]} was aborted`);
     error.name = "AbortError";
     throw error;
+  }
+  if (result.timedOut) {
+    throw new Error(`git ${args[0]} passed its time limit of ${options.timeout} ms`);
   }
   if (result.error !== undefined) {
     throw new Error(`git did not start: ${result.error}`);

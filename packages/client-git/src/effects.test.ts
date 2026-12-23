@@ -70,6 +70,7 @@ const DECLARED: Record<string, Effects> = {
   "git.worktree.remove": DELETES,
   "git.merge.abort": DELETES,
   "git.rebase.abort": DELETES,
+  "git.merge.probe": { reads: ["fs", "network"], writes: ["fs"], destructive: false, idempotent: true },
   "git.objects.read": READS,
   "git.mergeFile": READS,
   "git.sharedTree.check": { reads: [], writes: [] },
@@ -166,6 +167,7 @@ function setUp(key: string): void {
     writeFileSync(join(repo, "a.txt"), "resolved\n");
     git(repo, "add", "a.txt");
   }
+  if (key === "git.merge.probe") git(origin, "update-ref", "refs/pull/1/head", "main");
   if (key === "git.worktree.remove") git(repo, "worktree", "add", "-q", "--detach", join(base, "wt-remove"));
 }
 
@@ -212,6 +214,8 @@ function effectsInput(key: string): Record<string, unknown> {
       return { cwd: repo, mode: "hard" };
     case "git.restore":
       return { cwd: repo, paths: ["a.txt"] };
+    case "git.merge.probe":
+      return { cwd: base, owner: "o", repo: "r", number: 1, base: "main", head: git(origin, "rev-parse", "refs/pull/1/head").trim(), cache: "cache", url: origin };
     case "git.objects.read":
       return { cwd: repo, names: ["HEAD", "HEAD:a.txt", "HEAD:none.txt"] };
     case "git.mergeFile":

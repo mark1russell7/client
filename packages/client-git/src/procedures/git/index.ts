@@ -31,6 +31,7 @@ export { gitReset } from "./reset.js";
 export { gitRestore } from "./restore.js";
 export { gitMerge } from "./merge.js";
 export { gitMergeAbort } from "./merge/abort.js";
+export { gitMergeProbe } from "./merge/probe.js";
 export { gitRebase } from "./rebase.js";
 export { gitRebaseContinue } from "./rebase/continue.js";
 export { gitRebaseAbort } from "./rebase/abort.js";

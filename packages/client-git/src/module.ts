@@ -143,6 +143,7 @@ import { gitReset } from "./procedures/git/reset.js";
 import { gitRestore } from "./procedures/git/restore.js";
 import { gitMerge } from "./procedures/git/merge.js";
 import { gitMergeAbort } from "./procedures/git/merge/abort.js";
+import { gitMergeProbe } from "./procedures/git/merge/probe.js";
 import { gitRebase } from "./procedures/git/rebase.js";
 import { gitRebaseContinue } from "./procedures/git/rebase/continue.js";
 import { gitRebaseAbort } from "./procedures/git/rebase/abort.js";
@@ -199,6 +200,10 @@ import {
   GitMergeAbortOutputSchema,
   type GitMergeAbortInput,
   type GitMergeAbortOutput,
+  GitMergeProbeInputSchema,
+  GitMergeProbeOutputSchema,
+  type GitMergeProbeInput,
+  type GitMergeProbeOutput,
   GitRebaseInputSchema,
   GitRebaseOutputSchema,
   type GitRebaseInput,
@@ -313,6 +318,7 @@ const ROOT_RULES: Readonly<Record<string, FsRootRules>> = {
   "git.blame": { cwd: "cwd", names: ["path"] },
   // The URL goes to the network only: the transports file and ext are off under a root
   "git.clone": { cwd: "cwd", names: ["dest"] },
+  "git.merge.probe": { cwd: "cwd", names: ["cache"] },
   "git.worktree.add": { cwd: "cwd", names: ["path"] },
   "git.worktree.remove": { cwd: "cwd", names: ["path"] },
 };
@@ -971,6 +977,21 @@ const gitMergeAbortProcedure = createProcedure()
   .handler(async (input: GitMergeAbortInput, ctx): Promise<GitMergeAbortOutput> => gitMergeAbort(input, ctx))
   .build();
 
+const gitMergeProbeProcedure = createProcedure()
+  .path(["git", "merge", "probe"])
+  .input(GitMergeProbeInputSchema)
+  .output(GitMergeProbeOutputSchema)
+  .meta({
+    description: "Test the merge of a pull request into its base branch in a bare cache, and give the files with conflicts. No checkout changes",
+    args: ["owner", "repo", "number"],
+    shorts: { base: "b", cwd: "C" },
+    output: "json",
+    // The fetch writes the cache. A second call fetches the same commits, and it changes nothing more
+    effects: { reads: ["fs", "network"], writes: ["fs"], destructive: false, idempotent: true },
+  })
+  .handler(async (input: GitMergeProbeInput, ctx): Promise<GitMergeProbeOutput> => gitMergeProbe(input, ctx))
+  .build();
+
 const gitRebaseProcedure = createProcedure()
   .path(["git", "rebase"])
   .input(GitRebaseInputSchema)
@@ -1233,6 +1254,7 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitRestoreProcedure,
     gitMergeProcedure,
     gitMergeAbortProcedure,
+    gitMergeProbeProcedure,
     gitRebaseProcedure,
     gitRebaseContinueProcedure,
     gitRebaseAbortProcedure,

@@ -32,6 +32,7 @@ gitLog: dist/procedures/git/log.d.ts#gitLog
 gitMerge: dist/procedures/git/merge.d.ts#gitMerge
 gitMergeAbort: dist/procedures/git/merge/abort.d.ts#gitMergeAbort
 gitMergeFile: dist/procedures/git/mergeFile.d.ts#gitMergeFile
+gitMergeProbe: dist/procedures/git/merge/probe.d.ts#gitMergeProbe
 gitModule: dist/module.d.ts#gitModule
 gitNameStatus: dist/procedures/git/nameStatus.d.ts#gitNameStatus
 gitObjectsRead: dist/procedures/git/objects/read.d.ts#gitObjectsRead
@@ -97,6 +98,31 @@ nodeGitFileAccess: dist/repo-files.d.ts#nodeGitFileAccess
 parseIndex: dist/repo-files.d.ts#parseIndex
 worktreesFromFiles: dist/repo-files.d.ts#worktreesFromFiles
 
+## ./merge-probe (dist/merge-probe.d.ts): names
+
+CacheFetch: dist/merge-probe.d.ts#CacheFetch
+MERGE_PROBE_ATTRIBUTES: dist/merge-probe.d.ts#MERGE_PROBE_ATTRIBUTES
+MERGE_PROBE_FETCH_MS: dist/merge-probe.d.ts#MERGE_PROBE_FETCH_MS
+MERGE_PROBE_GIT_MS: dist/merge-probe.d.ts#MERGE_PROBE_GIT_MS
+MERGE_PROBE_SCOPE: dist/merge-probe.d.ts#MERGE_PROBE_SCOPE
+MergeProbe: dist/merge-probe.d.ts#MergeProbe
+MergeProbeOptions: dist/merge-probe.d.ts#MergeProbeOptions
+MergeProbeTarget: dist/merge-probe.d.ts#MergeProbeTarget
+NO_PROMPT_ENV: dist/merge-probe.d.ts#NO_PROMPT_ENV
+ProbeRun: dist/merge-probe.d.ts#ProbeRun
+ProbeRunOptions: dist/merge-probe.d.ts#ProbeRunOptions
+ProbeRunResult: dist/merge-probe.d.ts#ProbeRunResult
+TakeBaseRule: dist/merge-probe.d.ts#TakeBaseRule
+badTarget: dist/merge-probe.d.ts#badTarget
+cacheDir: dist/merge-probe.d.ts#cacheDir
+conflictNext: dist/merge-probe.d.ts#conflictNext
+conflictedPaths: dist/merge-probe.d.ts#conflictedPaths
+fetchCache: dist/merge-probe.d.ts#fetchCache
+pathsText: dist/merge-probe.d.ts#pathsText
+probeMerge: dist/merge-probe.d.ts#probeMerge
+pullRef: dist/merge-probe.d.ts#pullRef
+reasonOf: dist/merge-probe.d.ts#reasonOf
+
 ## ./network (dist/network.d.ts): names
 
 GH_CREDENTIAL_ARGS: dist/network.d.ts#GH_CREDENTIAL_ARGS
@@ -155,6 +181,112 @@ gitModule: dist/module.d.ts#gitModule
 registerGitProcedures: dist/module.d.ts#registerGitProcedures
 
 ## Declarations
+
+### dist/merge-probe.d.ts#CacheFetch
+export type CacheFetch = {
+    readonly dir: string;
+    readonly env: Readonly<Record<string, string>>;
+    readonly base: string;
+} | {
+    readonly why: string;
+};
+
+### dist/merge-probe.d.ts#MERGE_PROBE_ATTRIBUTES
+export declare const MERGE_PROBE_ATTRIBUTES: {
+    readonly outcome: "procedure.git.merge_probe.outcome";
+    readonly conflicts: "procedure.git.merge_probe.conflicts";
+    readonly errorType: "error.type";
+};
+
+### dist/merge-probe.d.ts#MERGE_PROBE_FETCH_MS
+export declare const MERGE_PROBE_FETCH_MS = 120000;
+
+### dist/merge-probe.d.ts#MERGE_PROBE_GIT_MS
+export declare const MERGE_PROBE_GIT_MS = 30000;
+
+### dist/merge-probe.d.ts#MERGE_PROBE_SCOPE
+export declare const MERGE_PROBE_SCOPE = "@procedures/git/merge-probe";
+
+### dist/merge-probe.d.ts#MergeProbe
+export type MergeProbe = {
+    readonly outcome: "conflict";
+    readonly paths: readonly string[];
+} | {
+    readonly outcome: "clean";
+} | {
+    readonly outcome: "failed";
+    readonly why: string;
+};
+
+### dist/merge-probe.d.ts#MergeProbeOptions
+export interface MergeProbeOptions {
+    readonly cache: string;
+    readonly objects?: string | undefined;
+    readonly exists?: ((path: string) => boolean) | undefined;
+    readonly url?: string | undefined;
+}
+
+### dist/merge-probe.d.ts#MergeProbeTarget
+export interface MergeProbeTarget {
+    readonly owner: string;
+    readonly repo: string;
+    readonly n: string | number;
+    readonly base: string;
+    readonly head: string;
+}
+
+### dist/merge-probe.d.ts#NO_PROMPT_ENV
+export declare const NO_PROMPT_ENV: Readonly<Record<string, string>>;
+
+### dist/merge-probe.d.ts#ProbeRun
+export type ProbeRun = (cmd: "git", args: readonly string[], options?: ProbeRunOptions) => Promise<ProbeRunResult>;
+
+### dist/merge-probe.d.ts#ProbeRunOptions
+export interface ProbeRunOptions {
+    readonly cwd?: string;
+    readonly timeoutMs?: number;
+    readonly env?: Readonly<Record<string, string>>;
+}
+
+### dist/merge-probe.d.ts#ProbeRunResult
+export interface ProbeRunResult {
+    readonly code: number | null;
+    readonly stdout: string;
+    readonly stderr: string;
+}
+
+### dist/merge-probe.d.ts#TakeBaseRule
+export interface TakeBaseRule {
+    readonly test: (path: string) => boolean;
+    readonly label: string;
+}
+
+### dist/merge-probe.d.ts#badTarget
+export declare function badTarget(t: MergeProbeTarget): string | undefined;
+
+### dist/merge-probe.d.ts#cacheDir
+export declare const cacheDir: (cache: string, t: Pick<MergeProbeTarget, "owner" | "repo">) => string;
+
+### dist/merge-probe.d.ts#conflictNext
+export declare function conflictNext(t: Pick<MergeProbeTarget, "base">, paths?: readonly string[], takeBase?: TakeBaseRule): string;
+
+### dist/merge-probe.d.ts#conflictedPaths
+export declare function conflictedPaths(out: string): string[];
+
+### dist/merge-probe.d.ts#fetchCache
+export declare function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run?: ProbeRun): Promise<CacheFetch>;
+
+### dist/merge-probe.d.ts#pathsText
+export declare function pathsText(paths: readonly string[], limit?: number): string;
+
+### dist/merge-probe.d.ts#probeMerge
+export declare function probeMerge(t: MergeProbeTarget, options: MergeProbeOptions, run?: ProbeRun): Promise<MergeProbe>;
+
+### dist/merge-probe.d.ts#pullRef
+export declare const pullRef: (n: string | number) => string;
+
+### dist/merge-probe.d.ts#reasonOf
+export declare function reasonOf(what: string, r: ProbeRunResult): string;
 
 ### dist/module.d.ts#gitModule
 export declare const gitModule: ProcedureModule;
@@ -320,6 +452,9 @@ export declare function gitMerge(input: GitMergeInput, ctx?: GitContext): Promis
 ### dist/procedures/git/merge/abort.d.ts#gitMergeAbort
 export declare function gitMergeAbort(input: GitMergeAbortInput, ctx?: GitContext): Promise<GitMergeAbortOutput>;
 
+### dist/procedures/git/merge/probe.d.ts#gitMergeProbe
+export declare function gitMergeProbe(input: GitMergeProbeInput, ctx?: GitContext): Promise<GitMergeProbeOutput>;
+
 ### dist/procedures/git/mergeFile.d.ts#gitMergeFile
 export declare function gitMergeFile(input: GitMergeFileInput, ctx?: GitContext): Promise<GitMergeFileOutput>;
 
@@ -398,6 +533,7 @@ export interface GitRunOptions extends GitContext {
     cwd?: string | undefined;
     input?: string | undefined;
     encoding?: BufferEncoding | undefined;
+    timeout?: number | undefined;
     env?: Record<string, string> | undefined;
 }
 
@@ -408,6 +544,7 @@ export interface GitTryResult {
     readonly stderr: string;
     readonly success: boolean;
     readonly aborted: boolean;
+    readonly timedOut: boolean;
     readonly truncated: boolean;
     readonly error?: string | undefined;
 }

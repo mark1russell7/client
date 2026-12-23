@@ -3,11 +3,11 @@
 [![npm version](https://img.shields.io/npm/v/@procedures/git.svg)](https://www.npmjs.com/package/@procedures/git)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 49 more git commands exposed as type-safe procedures.
+> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 50 more git commands exposed as type-safe procedures.
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 53 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 54 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>53 Procedures] --> B[Repository State<br/>7 procedures]
+    A[client-git<br/>54 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>5 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects<br/>25 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects<br/>26 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -1002,6 +1002,21 @@ const check = await client.exec(["git", "sharedTree", "check"], { args: ["reset"
 // { command: "reset", safe: false, reason: "git reset --hard changes the work files of other sessions" }
 ```
 
+### The merge test of a pull request
+
+| Procedure | Input | Output | Effects |
+|---|---|---|---|
+| `git.merge.probe` | `owner`, `repo`, `number`, `base`, `head`, `cache`, `url` | `conflict`, `conflicts` | writes the cache, reads the network |
+
+- The procedure fetches the base branch and the head of the pull request into the bare repository `<cache>/<owner>/<repo>.git`.
+- Then it does `git merge-tree --write-tree`. It uses no work tree, and it changes no checkout.
+- A conflict is a result. A failure of git, for example a head that the remote does not have, is an error.
+
+```typescript
+const test = await client.exec(["git", "merge", "probe"], { owner: "octocat", repo: "hello", number: 7, base: "main", head: "0123456789abcdef0123456789abcdef01234567", cache: "/tmp/merge-cache" });
+if (test.conflict) console.log(test.conflicts);
+```
+
 ### Functions for tools of a checkout
 
 These entries register no procedures. A tool uses them when it commits its own files to a checkout that other processes also use.
@@ -1011,6 +1026,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/objects` | `readObjects` and `readObjectsSync` read many objects with one start of git. `catFileReader` reads the output in chunks, with no buffer limit. |
 | `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
+| `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
 
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
@@ -1038,6 +1054,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | | `git.tag.delete` | Delete a tag |
 | **Merge and Rebase** | `git.merge` | Merge into the current branch |
 | | `git.merge.abort` | Stop a merge with conflicts |
+| | `git.merge.probe` | Test the merge of a pull request in a bare cache |
 | | `git.rebase` | Rebase the current branch |
 | | `git.rebase.continue` | Continue a rebase |
 | | `git.rebase.abort` | Stop a rebase |
