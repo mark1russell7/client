@@ -158,9 +158,17 @@ describe("the statements of a feature", () => {
   });
 });
 
-describe("the person who made a definition", () => {
-  it.each(["`root`@`%`", "CURRENT_USER()", "CURRENT_USER", "ada"])("is not a part of the feature: %s", (person) => {
+describe("the reader of a definition", () => {
+  it.each(["`root`@`%`", "CURRENT_USER()", "CURRENT_USER", "ada"])("does not keep the person who made it: %s", (person) => {
     expect(readCreate(MYSQL_DIALECT.features!.marks, `CREATE DEFINER=${person} SQL SECURITY INVOKER VIEW names AS SELECT 1`)).toEqual([{ kind: "view", stored: "names", head: "SQL SECURITY INVOKER", text: "AS SELECT 1" }]);
+  });
+
+  it("has the name after the words that ask for a definition that is not there", () => {
+    expect(readCreate(MYSQL_DIALECT.features!.marks, "CREATE VIEW IF NOT EXISTS names AS SELECT 1")).toEqual([{ kind: "view", stored: "names", text: "AS SELECT 1" }]);
+  });
+
+  it("gives no feature for a statement that the reader does not know", () => {
+    for (const sql of ["GRANT SELECT ON names TO ada", "CREATE ROLE ada", "DROP VIEW names"]) expect(readCreate(MYSQL_DIALECT.features!.marks, sql), sql).toEqual([]);
   });
 });
 
