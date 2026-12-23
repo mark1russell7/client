@@ -6,6 +6,7 @@ import {
   applyChange,
   canIn,
   changeEvent,
+  changeWorkspaces,
   checkChange,
   explainRight,
   MEMBER_ROLES,
@@ -216,6 +217,112 @@ describe("the guard of a change with custom roles", () => {
   });
 });
 
+/** The made-up model with the custom roles, where Ben is also an owner of the lab and Ada is also an owner of the shop. */
+const shared = [
+  { kind: "member.set", workspace: "lab", person: "ben", role: "owner" },
+  { kind: "member.set", workspace: "shop", person: "ada", role: "owner" },
+].reduce<WorkspaceModel>((model, change) => applyChange(model, change as PeopleChange), { ...MODEL, memberRoles: CUSTOM });
+const AUDITOR: Role = { id: "auditor", title: "Auditor", rights: ["read"], workspaces: ["lab"] };
+const define = (role: Role, workspace = "lab"): PeopleChange => ({ kind: "role.set", workspace, role });
+const drop = (role: string, workspace = "lab"): PeopleChange => ({ kind: "role.remove", workspace, role });
+
+describe("the guard of a change of a role", () => {
+  it("lets an owner define a role, change it and remove it, and gives the state before", () => {
+    const added = checkChange(MODEL, asked("ada", define(AUDITOR)));
+    expect(added).toMatchObject({ ok: true, changed: true, workspace: "lab", right: "admin", before: null });
+    if (!added.ok) throw new Error("accepted");
+    expect(added.model.memberRoles).toEqual([AUDITOR]);
+    expect(MODEL.memberRoles).toBeUndefined();
+    const wider: Role = { ...AUDITOR, rights: ["read", "write"] };
+    const changed = checkChange(added.model, asked("ada", define(wider)));
+    expect(changed).toMatchObject({ ok: true, changed: true, before: AUDITOR });
+    if (!changed.ok) throw new Error("accepted");
+    expect(changed.model.memberRoles).toEqual([wider]);
+    const removed = checkChange(changed.model, asked("ada", drop("auditor")));
+    expect(removed).toMatchObject({ ok: true, changed: true, before: wider });
+    if (!removed.ok) throw new Error("accepted");
+    expect(removed.model.memberRoles).toEqual([]);
+  });
+
+  it("keeps the place of a role that changes, and copies the role", () => {
+    const next = applyChange({ ...MODEL, memberRoles: CUSTOM }, define({ id: "looker", title: "Looks", rights: ["read"] }));
+    expect(next.memberRoles?.map((role) => role.id)).toEqual(CUSTOM.map((role) => role.id));
+    expect(next.memberRoles?.[3]).toEqual({ id: "looker", title: "Looks", rights: ["read"] });
+  });
+
+  it("marks a role change with no effect", () => {
+    const clerk = CUSTOM.find((role) => role.id === "clerk")!;
+    // The order of the fields of the record makes no change
+    const same = { workspaces: clerk.workspaces, rights: clerk.rights, title: clerk.title, id: clerk.id } as Role;
+    expect(checkChange(shared, asked("ben", define(same, "shop")))).toMatchObject({ ok: true, changed: false });
+    expect(checkChange(MODEL, asked("ada", drop("ghost")))).toMatchObject({ ok: true, changed: false, before: null });
+  });
+
+  it("needs admin in each workspace where the role applies, before and after the change", () => {
+    // Ada is an owner of the lab, and only a member of the shop
+    expect(checkChange(MODEL, asked("ada", define({ ...AUDITOR, workspaces: ["lab", "shop"] })))).toMatchObject({ ok: false, code: "right" });
+    // A role with no list of workspaces applies in each one, also in the personal workspace of Ada and in the shop of Ben
+    const { workspaces: _none, ...everywhere } = AUDITOR;
+    expect(checkChange(MODEL, asked("ada", define(everywhere)))).toMatchObject({ ok: false, code: "right" });
+    expect(checkChange(MODEL, asked("ben", define(AUDITOR)))).toMatchObject({ ok: false, code: "right" });
+    // The clerk applies in the shop: an owner of the lab cannot move it into the lab, and cannot remove it
+    const model: WorkspaceModel = { ...MODEL, memberRoles: CUSTOM };
+    const clerk = CUSTOM.find((role) => role.id === "clerk")!;
+    expect(checkChange(model, asked("ada", define({ ...clerk, workspaces: ["lab"] })))).toMatchObject({ ok: false, code: "right" });
+    expect(checkChange(model, asked("ada", drop("clerk")))).toMatchObject({ ok: false, code: "right" });
+    // The refusal names no workspace that the actor did not name
+    expect(JSON.stringify(checkChange(model, asked("ada", drop("clerk"))))).not.toContain("shop");
+    // An owner of the two workspaces can move it
+    expect(checkChange(shared, asked("ada", define({ ...clerk, workspaces: ["lab"] })))).toMatchObject({ ok: true, changed: true });
+  });
+
+  it("needs an owner of each workspace, and not a custom role with admin", () => {
+    expect(checkChange(custom("chief"), asked("ben", define(AUDITOR)))).toMatchObject({ ok: false, code: "step-up", why: 'Only an owner of "lab" can confirm a change of its rights.' });
+    // Ben is an owner of the shop, but only a chief of the lab
+    expect(checkChange(custom("chief"), asked("ben", define({ ...AUDITOR, workspaces: ["shop", "lab"] }, "shop")))).toMatchObject({ ok: false, code: "step-up" });
+    expect(checkChange(MODEL, asked("ada", define(AUDITOR), null))).toMatchObject({ ok: false, code: "step-up", why: expect.stringContaining("needs a passkey step-up") });
+    expect(checkChange(MODEL, asked("eve", define(AUDITOR)))).toMatchObject({ ok: false, code: "actor" });
+  });
+
+  it("refuses a person who raises their own role through its definition, also through an inclusion", () => {
+    expect(checkChange(custom("looker"), asked("ben", define({ id: "looker", title: "Looker", rights: ["read", "write"], workspaces: ["lab"] })))).toMatchObject({ ok: false, code: "self-raise" });
+    // The editor has share and includes no chief. The deputy gets its rights from the chief
+    const part: WorkspaceModel = { ...custom("deputy"), memberRoles: [{ id: "chief", title: "Chief", rights: ["read"] }, ...CUSTOM.slice(1)] };
+    expect(modelProblems(part)).toEqual([]);
+    expect(checkChange(part, asked("ben", define({ id: "chief", title: "Chief", rights: ["admin"] })))).toMatchObject({ ok: false, code: "self-raise" });
+    // A lower role is no raise: the right refuses it
+    expect(checkChange(custom("editor"), asked("ben", define({ id: "editor", title: "Editor", rights: ["read"] })))).toMatchObject({ ok: false, code: "right" });
+  });
+
+  it("refuses a role that gives the model a problem", () => {
+    const problem = (change: PeopleChange) => checkChange(shared, asked("ada", change));
+    expect(problem(define({ ...AUDITOR, rights: ["fly"] }))).toMatchObject({ ok: false, code: "model", problems: [expect.stringContaining('the right "fly"')] });
+    expect(problem(define({ ...AUDITOR, workspaces: ["lab", "none"] }))).toMatchObject({ ok: false, code: "model", problems: [expect.stringContaining('"none" is not a workspace')] });
+    expect(problem(define({ ...AUDITOR, includes: ["clerk"] }))).toMatchObject({ ok: false, code: "model", problems: [expect.stringContaining('"clerk" does not apply in lab')] });
+    // A role of no workspace, and a role that does not apply in the workspace of the change
+    expect(problem(define({ ...AUDITOR, workspaces: [] }))).toMatchObject({ ok: false, code: "model" });
+    expect(problem(define({ ...AUDITOR, workspaces: ["shop"] }))).toMatchObject({ ok: false, code: "model", why: expect.stringContaining('does not apply in "lab"') });
+  });
+
+  it("refuses the removal of a role in use, and each change of a built-in role", () => {
+    const used = applyChange(shared, { kind: "member.set", workspace: "shop", person: "cai", role: "clerk" });
+    expect(checkChange(used, asked("ben", drop("clerk", "shop")))).toMatchObject({ ok: false, code: "model", problems: [expect.stringContaining('the role "clerk"')] });
+    // Ada is an owner of each workspace of this model
+    const all = applyChange(MODEL, { kind: "member.set", workspace: "shop", person: "ada", role: "owner" });
+    expect(checkChange(all, asked("ada", define({ id: "reader", title: "Reader", rights: ["admin"] })))).toMatchObject({ ok: false, code: "model" });
+    expect(checkChange(all, asked("ada", drop("reader")))).toMatchObject({ ok: false, code: "model", why: expect.stringContaining("built in") });
+  });
+
+  it("names each workspace of a role in the event of its change", () => {
+    const change = define({ ...AUDITOR, workspaces: ["lab", "shop"] });
+    const event = changeEvent({ actor: "ada", change, now: NOW }, AUDITOR);
+    expect(event).toMatchObject({ type: "access.role.set", workspace: "lab", before: AUDITOR, change });
+    expect(changeWorkspaces(shared, drop("clerk", "shop"))).toEqual(["shop"]);
+    expect(changeWorkspaces(shared, change)).toEqual(["lab", "shop"]);
+    expect(changeWorkspaces(shared, { kind: "grant.revoke", from: "lab", to: "shop" })).toEqual(["shop"]);
+  });
+});
+
 describe("the explanation of a right", () => {
   it("names a custom role with the rights of its included roles, and a role that gives no right", () => {
     expect(explainRight(custom("editor"), "ben", "share", "lab")).toEqual({
@@ -298,6 +405,17 @@ const changes: fc.Arbitrary<PeopleChange> = fc.oneof(
   fc.record({ kind: fc.constant("grant.set" as const), from: fc.constantFrom(...SPACES), to: fc.constantFrom(...SPACES), access: fc.subarray(["read", "write"] as ("read" | "write")[], { minLength: 1 }) }),
   fc.record({ kind: fc.constant("grant.revoke" as const), from: fc.constantFrom(...SPACES), to: fc.constantFrom(...SPACES) }),
 );
+const roleChanges: fc.Arbitrary<PeopleChange> = fc.oneof(
+  fc.record({
+    kind: fc.constant("role.set" as const),
+    workspace: fc.constantFrom(...SPACES),
+    role: fc.record(
+      { id: fc.constantFrom(...CUSTOM.map((role) => role.id), "fresh", "owner"), title: fc.constant("Role"), rights: fc.subarray([...WORKSPACE_RIGHTS.all]), includes: fc.subarray(["member", "chief", "fresh"]), workspaces: fc.subarray([...SPACES]) },
+      { requiredKeys: ["id", "title", "rights"] },
+    ),
+  }),
+  fc.record({ kind: fc.constant("role.remove" as const), workspace: fc.constantFrom(...SPACES), role: fc.constantFrom(...CUSTOM.map((role) => role.id), "ghost", "owner") }),
+);
 const steps = fc.array(fc.record({ actor: fc.constantFrom(...PEOPLE), change: changes, stepUp: fc.boolean() }), { maxLength: 30 });
 
 /** This function freezes a value and each value in it. */
@@ -310,6 +428,26 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe("the properties of the guard", () => {
+  it("changes the rights of a person through a role only in the workspaces that the actor owns", () => {
+    const start = [setRole("ben", "chief"), setRole("cai", "deputy")].reduce(applyChange, shared);
+    fc.assert(
+      fc.property(fc.array(fc.record({ actor: fc.constantFrom(...PEOPLE), change: roleChanges }), { maxLength: 20 }), (list) => {
+        let model: WorkspaceModel = start;
+        for (const step of list) {
+          const decision = checkChange(model, asked(step.actor, step.change));
+          if (!decision.ok) continue;
+          expect(modelProblems(decision.model)).toEqual([]);
+          for (const workspace of model.workspaces) {
+            if (memberships(model, step.actor).get(workspace.id) === "owner") continue;
+            for (const member of workspace.members) for (const right of WORKSPACE_RIGHTS.all) expect(canIn(decision.model, right, workspace.id, personSubject(member.person))).toBe(canIn(model, right, workspace.id, personSubject(member.person)));
+          }
+          model = decision.model;
+        }
+      }),
+      { seed: seedOf("access/changes/role-scope"), numRuns: 300 },
+    );
+  });
+
   it("keeps a good model and an owner in each workspace after each accepted change", () => {
     fc.assert(
       fc.property(steps, (list) => {

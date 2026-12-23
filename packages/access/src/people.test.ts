@@ -86,7 +86,7 @@ describe("the module of the procedures", () => {
     const module = createPeopleModule({ store: memoryStore(MODEL).store, callerOf: () => caller("ada") });
     expect(module.name).toBe(PEOPLE_MODULE_NAME);
     expect(module.procedures.map((item) => item.path.join(".")).sort()).toEqual(
-      ["check", "explain", "grant.revoke", "grant.set", "list", "member.remove", "member.set"].map((name) => `access.people.${name}`),
+      ["check", "explain", "grant.revoke", "grant.set", "list", "member.remove", "member.set", "role.remove", "role.set"].map((name) => `access.people.${name}`),
     );
   });
 });
@@ -134,6 +134,32 @@ describe("the procedures access.people.*", () => {
     await expect(call("grant.set", { from: "lab", to: "vault", access: [] })).rejects.toThrow();
   });
 
+  it("defines a role, changes it and removes it, each with its event", async () => {
+    const { state, call } = setup(caller("ada"));
+    const role = { id: "auditor", title: "Auditor", rights: ["read"], workspaces: ["lab", "vault"] };
+    const output = await call<PeopleChangeOutput>("role.set", { workspace: "lab", role });
+    expect(output).toMatchObject({ changed: true, version: "2", event: { type: "access.role.set", workspace: "lab", workspaces: ["lab", "vault"], actor: "ada", before: null } });
+    expect(state.model.memberRoles).toEqual([role]);
+    expect(await call("role.set", { workspace: "lab", role })).toEqual({ changed: false, version: "2", event: null });
+    // The event of the removal names the workspaces that the role had
+    expect(await call("role.remove", { workspace: "lab", role: "auditor" })).toMatchObject({ changed: true, version: "3", event: { type: "access.role.remove", workspaces: ["lab", "vault"], before: role } });
+    expect(state.model.memberRoles).toEqual([]);
+    // A second call has no effect, so a caller can send it again
+    expect(await call("role.remove", { workspace: "lab", role: "auditor" })).toEqual({ changed: false, version: "3", event: null });
+  });
+
+  it("refuses a role change of a member, one with no step-up, and one with a bad input", async () => {
+    const role = { id: "auditor", title: "Auditor", rights: ["read"], workspaces: ["lab"] };
+    const ben = setup(caller("ben"));
+    await expect(ben.call("role.set", { workspace: "lab", role })).rejects.toMatchObject({ refusal: "right", code: "FORBIDDEN" });
+    await expect(ben.call("role.remove", { workspace: "lab", role: "auditor" })).rejects.toMatchObject({ refusal: "right" });
+    await expect(setup(caller("ada", false)).call("role.set", { workspace: "lab", role })).rejects.toMatchObject({ refusal: "step-up", code: "UNAUTHORIZED" });
+    await expect(setup(caller("ada")).call("role.set", { workspace: "lab", role: { ...role, rights: ["fly"] } })).rejects.toThrow();
+    expect(ben.state.commits).toEqual([]);
+    expect(await setup(caller("ada")).call("check", { kind: "role.set", workspace: "lab", role })).toEqual({ ok: true, changed: true, workspace: "lab", right: "admin" });
+    expect(await ben.call("check", { kind: "role.remove", workspace: "lab", role: "auditor" })).toMatchObject({ ok: false, code: "right" });
+  });
+
   it("lists, explains and checks for the caller", async () => {
     const { call } = setup(caller("ben", false));
     expect(await call("list", {})).toMatchObject({ workspaces: [{ id: "lab", canAdmin: false }], people: [{ id: "ada" }, { id: "ben" }] });
@@ -176,6 +202,17 @@ describe("the telemetry of a change", () => {
     expect(points.map((point) => point.attributes)).toEqual([{ [ACCESS_ATTRIBUTES.kind]: "member.set", [ACCESS_ATTRIBUTES.outcome]: "applied" }]);
     // No span, point or record holds a person or a workspace
     expect(JSON.stringify([span.attributes, points])).not.toMatch(/ada|dot|lab/u);
+  });
+
+  it("gives a change of a role its span and its count, with no name of the role", async () => {
+    const capture = startSdk();
+    const { call } = setup(caller("ada"));
+    await call("role.set", { workspace: "lab", role: { id: "auditor", title: "Auditor", rights: ["read"], workspaces: ["lab"] } });
+    const span = (await capture.spans()).find((item) => item.name === CHANGE_SPAN);
+    expect(span?.attributes).toMatchObject({ [ACCESS_ATTRIBUTES.kind]: "role.set", [ACCESS_ATTRIBUTES.outcome]: "applied" });
+    const points = (await capture.metricPoints()).filter((point) => point.name === CHANGE_COUNT);
+    expect(points.map((point) => point.attributes)).toEqual([{ [ACCESS_ATTRIBUTES.kind]: "role.set", [ACCESS_ATTRIBUTES.outcome]: "applied" }]);
+    expect(JSON.stringify([span?.attributes, points])).not.toMatch(/auditor|lab/u);
   });
 
   it("gives a refused change an error span and a log record with its trace link", async () => {

@@ -135,6 +135,7 @@ changeBefore: dist/workspaces/changes.d.ts#changeBefore
 changeEvent: dist/workspaces/changes.d.ts#changeEvent
 changeRight: dist/workspaces/changes.d.ts#changeRight
 changeWorkspace: dist/workspaces/changes.d.ts#changeWorkspace
+changeWorkspaces: dist/workspaces/changes.d.ts#changeWorkspaces
 checkChange: dist/workspaces/changes.d.ts#checkChange
 countLabels: dist/workspaces/labels.d.ts#countLabels
 explainRight: dist/workspaces/changes.d.ts#explainRight
@@ -431,10 +432,10 @@ export declare function peopleProcedures(options: PeopleProceduresOptions): AnyP
 export declare const CHANGE_EVENT_PREFIX = "access.";
 
 ### dist/workspaces/changes.d.ts#CHANGE_KINDS
-export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke"];
+export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove"];
 
 ### dist/workspaces/changes.d.ts#ChangeBefore
-export type ChangeBefore = Member | Grant | null;
+export type ChangeBefore = Member | Grant | Role | null;
 
 ### dist/workspaces/changes.d.ts#ChangeDecision
 export type ChangeDecision = {
@@ -487,6 +488,16 @@ export type PeopleChange =
     readonly kind: "grant.revoke";
     readonly from: string;
     readonly to: string;
+}
+ | {
+    readonly kind: "role.set";
+    readonly workspace: string;
+    readonly role: Role;
+}
+ | {
+    readonly kind: "role.remove";
+    readonly workspace: string;
+    readonly role: string;
 };
 
 ### dist/workspaces/changes.d.ts#PeopleEvent
@@ -497,6 +508,7 @@ export interface PeopleEvent {
     readonly actor: string;
     readonly change: PeopleChange;
     readonly before: ChangeBefore;
+    readonly workspaces?: readonly string[] | undefined;
     readonly traceparent?: string | undefined;
 }
 
@@ -560,13 +572,16 @@ export declare function changeBefore(model: WorkspaceModel, change: PeopleChange
 ### dist/workspaces/changes.d.ts#changeEvent
 export declare function changeEvent(request: ChangeRequest & {
     readonly actor: string;
-}, before: ChangeBefore, traceparent?: string): PeopleEvent;
+}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent;
 
 ### dist/workspaces/changes.d.ts#changeRight
 export declare function changeRight(change: PeopleChange): Right;
 
 ### dist/workspaces/changes.d.ts#changeWorkspace
 export declare function changeWorkspace(change: PeopleChange): string;
+
+### dist/workspaces/changes.d.ts#changeWorkspaces
+export declare function changeWorkspaces(model: WorkspaceModel, change: PeopleChange): readonly string[];
 
 ### dist/workspaces/changes.d.ts#checkChange
 export declare function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision;

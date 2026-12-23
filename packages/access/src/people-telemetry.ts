@@ -1,5 +1,5 @@
 /**
- * The telemetry of a change of people, members and grants, with the API of OpenTelemetry. The host registers the providers,
+ * The telemetry of a change of members, roles and grants, with the API of OpenTelemetry. The host registers the providers,
  * for example with `@mark1russell7/otel-ts`. With no provider, the API does nothing.
  *
  * - Each change is one span `access.people.change` of kind INTERNAL. Its parent is the active span, for example the span of the
@@ -8,7 +8,7 @@
  *   Each point has the kind and the outcome: `applied`, `unchanged`, `refused`, `stale` or `error`.
  * - Each log record goes through `diagnostics(name)` of `@mark1russell7/otel-ts/log`, in the context of the span, so it has the trace link.
  *   A refused or stale change is a record of severity WARN. A failure is an error record of severity ERROR, with the class and the id of the error.
- * - No span, point or refusal record holds a person, a workspace or a model. The event of the change holds the actor: it is audit data.
+ * - No span, point or refusal record holds a person, a workspace, a role or a model. The event of the change holds the actor: it is audit data.
  *   The error record of a failure holds the redacted text of the error of the store.
  */
 
@@ -83,8 +83,8 @@ function instrumentsOf(): Instruments {
   if (found === undefined) {
     const meter = provider.getMeter(ACCESS_SCOPE);
     found = {
-      count: meter.createCounter(CHANGE_COUNT, { unit: "{change}", description: "The changes of people, members and grants, by kind and outcome." }),
-      duration: meter.createHistogram(CHANGE_DURATION, { unit: "s", description: "The duration of one change of people, members and grants." }),
+      count: meter.createCounter(CHANGE_COUNT, { unit: "{change}", description: "The changes of members, roles and grants, by kind and outcome." }),
+      duration: meter.createHistogram(CHANGE_DURATION, { unit: "s", description: "The duration of one change of members, roles and grants." }),
     };
     instruments.set(provider, found);
   }
