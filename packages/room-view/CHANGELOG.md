@@ -1,0 +1,32 @@
+# @procedures/room-view
+
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: Two new packages give the room model as procedures, so a person or an agent makes and checks a room from the CLI or from MCP.
+  
+  - `@procedures/room-view` has `room.read`, `room.check` and `room.marks`. Each takes the JSON of a room file: a room, a scene, a survey or a level, in version 1 or 2. The package names no topic. A host gives its add-ons to `createRoomViewModule`, or the `./register` entry of an add-on package adds its layer.
+  - `@procedures/electrical` is the first add-on. It has `electrical.circuits`: the known load of each circuit against its limit, with the feeds of unknown power.
+  
+  Each procedure has no effects. Each call has a span, a duration and a log record for a failure. `room.check` counts its findings. A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0

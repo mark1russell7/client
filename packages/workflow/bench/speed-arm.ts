@@ -14,7 +14,13 @@ import { median } from "@mark1russell7/rigor-statistics";
 import { invokePath, outputValue } from "@procedures/client";
 import { benchHost, benchInput, benchWorkflow, parseCase } from "./speed-cases.js";
 
+/**
+ * The warm-up of a child: at least this count of calls and at least this time. A count alone ends in the middle of the work
+ * of the JIT compiler for some sizes: then the samples of one size run code that is not optimized, the samples of the next
+ * size run optimized code, and the growth between the two sizes is not the growth of the procedure.
+ */
 const WARM_CALLS = 30;
+const WARM_MS = 1000;
 const SAMPLES = 30;
 /** The least time of one sample in milliseconds. A sample repeats a short call until it takes this time. */
 const SAMPLE_MS = 5;
@@ -28,7 +34,8 @@ const call = async (): Promise<unknown> => outputValue(await invokePath(["workfl
 
 const answer = (await call()) as { readonly ok: boolean };
 if (!answer.ok) throw new Error(`workflow.${operation} did not take the seeded workflow: ${JSON.stringify(answer).slice(0, 500)}`);
-for (let i = 0; i < WARM_CALLS; i++) await call();
+const warmEnd = performance.now() + WARM_MS;
+for (let i = 0; i < WARM_CALLS || performance.now() < warmEnd; i++) await call();
 
 const start = performance.now();
 await call();

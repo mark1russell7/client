@@ -1,5 +1,148 @@
 # @procedures/bundle-mcp
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: A generated procedure becomes an MCP tool when each field of its input, and each field of an object output, has a description. The model reads these descriptions to call a tool.
+  
+  - `@procedures/compiler` has two new functions. `fieldsWithoutText(manifest, procedure)` gives the fields of a procedure of an exports manifest with no description. `proceduresWithoutText(manifest)` gives the keys of the procedures with such a field.
+  - `@procedures/bundle-assistant` gives 28 generated procedures of `geo` as new tools: the procedures with a description for each field, for example `geo.areaSquareMeters`, `geo.sunPosition` and `geo.viewshed`. Each one is pure. The other generated procedures of `geo` stay out of the tools until the home gives the text of their fields. `geo.distanceKm` stays a tool.
+  - `@procedures/bundle-mcp` keeps the generated procedures of `@mark1russell7/cue` out of the tools by the same rule. The tools do not change, because the home gives no text for the fields yet.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The compiler has two new exports, and the assistant bundle has new tools. No tool goes away, and no schema changes.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 333fc00: The dev-tools server refuses a global pnpm change, and a new bundle serves only the pnpm tools.
+  
+  - `mcp-dev-tools` refuses each call of a `pnpm` procedure with `global: true`, for example `pnpm.add` and `pnpm.remove`. The error has the code `FORBIDDEN`, and the command does not start. The refusal holds inside a program of `client.chain` too. A call with no `global` option works as before.
+  - `bundle-mcp` has the new entry `@procedures/bundle-mcp/pnpm`. Its `mcpNamespaces` is `["pnpm"]`, and its `mcpExclude` is the `pnpm.*` list of the full bundle. Set `MCP_BUNDLES=@procedures/bundle-mcp/pnpm` to serve only the six pnpm tools. At start, the host holds approximately 114 MB of resident memory, against approximately 205 MB for the full bundle.
+  - The exclusions of `pnpm.*` are in `pnpm-exclude.ts`, shared by the two bundles.
+  
+  A patch: the rule of decision D13 gives a PATCH to an additive change, and the new entry and the refusal do not change a tool of the full bundle.
+- 333fc00: New procedures for the events of the time charts of the OTLP sink (otel-sink 0.4.21 and later).
+  
+  - `sink.chartEvents` reads `GET /api/chart-events`: the event records of the logs and the notes of persons in a window, with the count of each kind. It takes `names`, `notes`, `tags` and `matchAny`.
+  - `sink.addNote`, `sink.changeNote` and `sink.deleteNote` write a note through `POST /api/annotations`, `PATCH /api/annotations/{id}` and `DELETE /api/annotations/{id}`.
+  - The new option `writeFetch` sends the note writes. Its default is `defaultSinkWriteFetch()`, with the loopback hosts of the sink. The new option `noteHeaders` gives the headers for the request hook of the sink.
+  - A refused note write gives a `SinkNoteError` with a code. A sink with no note route gives `SINK_TOO_OLD`, with the version that the route needs.
+  - Each request to the sink is now a client span `{method} {url.template}` and one value of `http.client.request.duration`. The request carries the trace context.
+  - `@procedures/bundle-mcp` keeps the four new procedures out of the MCP tools.
+  - `@opentelemetry/api` is now a dependency of `@procedures/sink`.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 6d09833: New procedures for the coverage of the context keys, the series, the exemplars and the retired services of the OTLP sink.
+  
+  - `sink.coverage` reads `GET /api/coverage`: how many records of each service and signal carry each attribute key. `sink.coverageFloors` reads `GET /api/coverage/floors`: the floors, the budgets of the series and the newest check.
+  - `sink.cardinality` reads `GET /api/cardinality`: the count of the series and the points of each metric.
+  - `sink.exemplars` reads `GET /api/exemplars`: the exemplars of the series that a PromQL query reads.
+  - `sink.retiredServices` reads `GET /api/trace-shape/retired`, and `sink.retireService` adds a record with `POST` on the same path.
+  - A fix: `SINK_ROUTE_SINCE` and `CHART_EVENTS_SINK_VERSION` gave `0.4.21` for the alerts, the service graph, the events of the charts and the notes. The release tags show that otel-sink `0.5.0` is the first version with these routes. Thus `SINK_TOO_OLD` now names a version that has the route.
+  - A fix: a write that passes its time limit now gives "no answer in <limit> ms" and the error type `timeout`, as a read does. Before, it gave `request_failed`.
+  - `@procedures/bundle-mcp` keeps the six new procedures out of the MCP tools.
+  
+  A patch, as the rule for 0.x gives for a new feature and a fix.
+- 92e9dd3: Two new procedures read each record of a window, one page at a time: `sink.logsPage` (`GET /api/logs/page`) and `sink.tracesPage` (`GET /api/traces/page`).
+  
+  - Each answer has the records, `total` (the count of all the matches) and `next` (the cursor of the next page, or null).
+  - The input is the input of `sink.logs` or `sink.traces`, and `cursor`. The request builder refuses a bad cursor before the request.
+  - They need otel-sink 0.4.20. An older sink gives `SINK_TOO_OLD`.
+  - The two procedures read only. They are in the registry, but they are not MCP tools of `@procedures/bundle-mcp`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 0050a3b: The MCP server of the dev tools gives `sink.promql` as a read-only tool. It queries the metric points of the OTLP sink with PromQL. A patch, as the rule for 0.x gives for a new feature.
+- 333fc00: Three new procedures read the routes of otel-sink 0.4.21: `sink.alerts` (`GET /api/alerts`), `sink.serviceGraph` (`GET /api/service-graph`) and `sink.chartEvents` (`GET /api/chart-events`).
+  
+  - The request builder examines the rules of the sink before a request: a service graph window of at most 24 hours, at most 32 names and 16 tags, and no comma in a name or a tag.
+  - A sink older than 0.4.21 answers with a `404`, and each procedure gives `SINK_TOO_OLD`.
+  - The three procedures read only. They are in the registry, but they are not MCP tools of `@procedures/bundle-mcp` yet.
+  - New tests: the telemetry of each procedure with `captureTelemetry`, property tests of the request builder with seeds from `rigor-generators`, and fault tests of the client with the plans of `rigor-chaos` through `rigor-proxy`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 4395c07: The procedure `sink.traceql` sends a TraceQL query to `GET /api/traceql` of the sink. It takes the window, `query`, `spans` and `hidden`. `hidden` is the access rule of the caller: the query does not see the spans of these services. A sink older than otel-sink 0.4.17 gives a `SinkTooOldError`. `sink.traceql` is not an MCP tool.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- f6887c1: The operations of the workflow builder are tools of the dev-tools MCP server.
+  
+  - `bundle-mcp` adds the module of `@procedures/workflow`, and `workflow` joins `mcpNamespaces`. The server gets these tools: `workflow.create`, one tool for each operation of the table `OPERATIONS`, and `workflow.check`.
+  - Each workflow tool is read only: it gives a new document and stores nothing. Its catalog is the tool list of the call.
+  - `@procedures/workflow` gives each input field a description. The new export `FIELD_DESCRIPTIONS` holds the texts for the fields of the core table.
+  - The new parity test of `mcp-dev-tools` fails when an operation of the builder has no procedure, no tool or no pin in the snapshots.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: More functions of the libraries are procedures.
+  
+  - `@procedures/collections`: the functions of a lazy sequence (`map`, `filter`, `flatMap`, `take`, `skip`, `chunk`, `window`, `zip` and the others), `toMap`, `ttlCache`, `lruCache` and `hasCapability`. A sequence gives a list of at most 100,000 items.
+  - `@procedures/collections-summary-tree`: `leaves`.
+  - `@procedures/cue`: `resolveFeatures`.
+  - `@procedures/optional`: `filter` and `tryCatch`. The error of `tryCatch` is a record with no stack.
+  - `@procedures/service`: `quotaStep`.
+  - `@procedures/sqlite`: `ensureProjection`, `listRecoveries` and `sqliteFault`. A host with a root refuses the first two.
+  - `@procedures/text`: `text.lines.textLines`, `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue` and `text.redact.redactSecretShapes`.
+  - `@procedures/bundle-mcp`: the list of the tools does not change. `mcpExclude` names the three new procedures of `@procedures/sqlite`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export goes or changes its type.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [dc9420c]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [6d09833]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [333fc00]
+- Updated dependencies [6d09833]
+- Updated dependencies [92e9dd3]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+- Updated dependencies [333fc00]
+- Updated dependencies [f6887c1]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/compiler@0.74.0
+  - @procedures/client@0.74.0
+  - @procedures/sqlite@0.74.0
+  - @procedures/json@0.74.0
+  - @procedures/mongo@0.74.0
+  - @procedures/dag@0.74.0
+  - @procedures/pnpm@0.74.0
+  - @procedures/vitest@0.74.0
+  - @procedures/docker@0.74.0
+  - @procedures/lib@0.74.0
+  - @procedures/workflow@0.74.0
+  - @procedures/procedure@0.74.0
+  - @procedures/sink@0.74.0
+  - @procedures/cue@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

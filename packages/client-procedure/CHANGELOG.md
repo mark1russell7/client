@@ -1,5 +1,31 @@
 # @procedures/procedure
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: `procedure.new` adds a procedure to a module whose list is the return value of a function of `module.ts`, for example `createSinkProcedures(options)`. Before, it refused such a module. A function with two returns, or with no array literal in its return, gives an error that names the function, and nothing is written.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

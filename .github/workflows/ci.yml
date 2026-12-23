@@ -27,6 +27,7 @@ jobs:
   # and 26: the lowest Node version that the root package.json allows, the active LTS and the
   # current one. Renovate moves the pin to the newest commit of the template main (the comment).
   # The check names are "CI / checks (ubuntu-latest, node <version>)".
+  # Its job changesets is the check of decision D13: a change of a published package needs a changeset.
   ci:
     name: CI
     uses: mark1russell7/template/.github/workflows/reusable-ci.yml@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
@@ -40,6 +41,9 @@ jobs:
       # `lib new` runs cue-config, which needs the CUE binary (the scaffold test of mark). The
       # shared action setup-cue installs it from a cache, or from the release with retries.
       cue-version: "0.15.1"
+      # The jobs coverage and coverage-floors measure the same tests, with a MongoDB and an S3 gateway
+      # that the shared job does not have. The shared job took 30 minutes for lower values.
+      coverage-on-main: false
       # The script typecheck of each package also type-checks its tests with tsconfig.test.json
       # (the test feature of cue 1.1.0), so `pnpm typecheck` of the job checks examines them.
       # On each Node version, after the scripts: the built mark CLI as a process: help, commands,
@@ -47,26 +51,9 @@ jobs:
       run: |
         pnpm --filter @procedures/mark test:e2e
 
-  # The changesets of a pull request (decision D13): changeset-check of the template
-  # fails a change of a published package without a changeset, a changeset of an unknown package,
-  # and a "major" of a 0.x package. The version PR, an empty changeset and the label no-changeset pass.
-  changesets:
-    name: Changesets
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/changeset-check@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-
   # The checks of this repository, once, on Node 26. They need the build, but not each Node version.
   checks:
-    name: Repository checks (catalogs, imports, packages, lifecycle, coverage)
+    name: Repository checks (catalogs, imports, packages, lifecycle)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -246,6 +233,10 @@ jobs:
       - name: Test the flip script
         if: ${{ !cancelled() }}
         run: node --test scripts/check-flips.test.ts
+      # The timed gates that a pull request starts (gates.yml), from the imports of each gate
+      - name: Test the plan of the timed gates
+        if: ${{ !cancelled() }}
+        run: node --test scripts/gate-plan.test.ts
       # The import boundaries of invariant I9 (CLI-83), with dependency-cruiser: a transport does not
       # import the server, an import of another package goes through an entry of its exports map, and
       # no package imports an app. The shared rules are in the package @mark1russell7/boundaries, and
@@ -279,7 +270,7 @@ jobs:
             }
           ' "$RUNNER_TEMP/audit.json"
 
-      # The jobs lifecycle, package and coverage were here before roadmap O87: each one repeated the
+      # The jobs lifecycle and package were here before roadmap O87: each one repeated the
       # checkout, the install and the build of this job. The ruleset requires only CI OK and
       # Security OK, so these steps feed CI OK through this job. Each one runs also after a
       # failure of an earlier step, so a run shows each failure.
@@ -301,25 +292,37 @@ jobs:
         timeout-minutes: 10
         run: pnpm --filter @procedures/server exec vitest run --config vitest.e2e.config.ts
 
+  # The coverage of each package, in three jobs of near-equal time. One job for all of them took
+  # 8 to 10 minutes of tests after 12 minutes of checks. Each job finds the same plan from the
+  # test files (scripts/lib/coverage-shards.ts). A failed test fails the job of its shard.
+  coverage:
+    name: Coverage (shard ${{ matrix.shard }} of 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm build
       # The storage and view tests of @procedures/mongo run against this MongoDB, so their coverage
       # counts. A single-node replica set: the materialized views need change streams.
-      - name: Start MongoDB 7 for the coverage (a single-node replica set)
-        if: ${{ !cancelled() }}
-        run: |
-          docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all --setParameter enableTestCommands=1
-          for i in $(seq 1 60); do
-            docker exec mongo mongosh --quiet --eval "db.adminCommand('ping').ok" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          docker exec mongo mongosh --quiet --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"
-          for i in $(seq 1 60); do
-            [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break
-            sleep 1
-          done
-          [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ]
+      - uses: ./.github/actions/start-mongo
+        with:
+          topology: replica-set
+          test-commands: "1"
       # The test of s3.upload against a service with a custom endpoint (roadmap CLI-99)
       - name: Start the S3 gateway
-        if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/s3-data"
           docker run -d --name s3-gateway --user "$(id -u):$(id -g)" -p 9000:9000 -v "$RUNNER_TEMP/s3-data:/data" versity/versitygw:v1.10.0 --access test-access --secret test-secret-key --port :9000 posix /data
@@ -330,21 +333,12 @@ jobs:
           curl -s -o /dev/null http://localhost:9000/ || { docker logs s3-gateway; exit 1; }
       # The scaffold test of mark runs cue-config, which needs the CUE binary
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
-      - name: Install CUE for the coverage
-        if: ${{ !cancelled() }}
+      - name: Install CUE
         uses: mark1russell7/template/.github/actions/setup-cue@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
-      # Each package against its floor in packages/<folder>/coverage-floor.json (roadmap R31). The raised
-      # floors are an artifact: copy its folder packages over the repository to raise them. A package without
-      # a floor fails the step: a pull request that adds a package also adds its floor.
-      - name: The files of the coverage floors
-        if: ${{ !cancelled() }}
-        run: node --test scripts/coverage-floors.test.ts
-      - name: Coverage (the floors only go up)
-        if: ${{ !cancelled() }}
-        timeout-minutes: 30
+      - name: Measure the packages of this shard
         env:
           MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
           MONGO_TEST_TOPOLOGY: replica-set
@@ -352,12 +346,53 @@ jobs:
           S3_TEST_ENDPOINT: http://localhost:9000
           S3_TEST_ACCESS_KEY: test-access
           S3_TEST_SECRET_KEY: test-secret-key
-        run: node scripts/coverage.ts --out "$RUNNER_TEMP/coverage-floors" --reports "$RUNNER_TEMP/coverage"
+        run: node scripts/coverage.ts --shard ${{ matrix.shard }}/3 --reports "$RUNNER_TEMP/coverage"
+      # The name does not start with "coverage": a reader of the artifacts of main takes each name with
+      # that start as a full set of reports. A rerun of a failed shard writes over its artifact.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/coverage
+          overwrite: true
+          retention-days: 7
+
+  # Each package against its floor in packages/<folder>/coverage-floor.json (roadmap R31), from the reports
+  # of the shards. A shard or a package with no report fails the job. The raised floors are an
+  # artifact: copy its folder packages over the repository to raise them. A package without a floor
+  # fails the job: a pull request that adds a package also adds its floor.
+  # The job needs no install: the scripts import only Node.js modules.
+  coverage-floors:
+    name: Coverage (the floors only go up)
+    needs: coverage
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Test the floors and the shards
+        run: node --test scripts/coverage-floors.test.ts scripts/coverage-shards.test.ts
+      # One folder for each artifact: shard-1, shard-2 and shard-3
+      - if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+      - name: Coverage (the floors only go up)
+        if: ${{ !cancelled() }}
+        run: node scripts/coverage.ts --join "$RUNNER_TEMP/shards" --out "$RUNNER_TEMP/coverage-floors" --reports "$RUNNER_TEMP/coverage"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-floors
           path: ${{ runner.temp }}/coverage-floors
+          overwrite: true
           retention-days: 30
       # The reports of each package: coverage-final.json gives the coverage of each function to the
       # code atlas, which reads the artifact "coverage" of main
@@ -366,6 +401,7 @@ jobs:
         with:
           name: coverage
           path: ${{ runner.temp }}/coverage
+          overwrite: true
           if-no-files-found: ignore
           retention-days: 30
 
@@ -447,32 +483,37 @@ jobs:
           GRAPH_TEST_URL: http://localhost:7474
         run: pnpm --filter @procedures/datastore exec vitest run src/graph
 
-  # The speed gate of the store (roadmap CLI-94). A pull request that changes the source of the store
-  # compares the reads and the writes of its merge with its base on a real MongoDB, with an A/A beside
-  # them. Two jobs take 12 rounds. A case with no outcome takes 12 more rounds in each job, and then the
-  # gate is final. "No read" is red with its own text: it is not a block and not a pass. The gate holds
-  # a slowdown of 25 percent or more in each gated case, and a smaller slowdown can pass. The limit,
-  # its CI runs and its formula are in bench/gate-limit.json.
-  mongo-speed-plan:
-    name: MongoDB (a change of the store)
+  # The two questions that a pull request answers before the work: the speed gate of the store, and the
+  # mutation lane. They are one job, because each more job waits for a runner of its own.
+  plan:
+    name: Plan (a change of the store or of the mutation lane)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      changed: ${{ steps.store.outputs.changed }}
-      # The summary job MongoDB speed OK reads match: "false" lets it pass the skipped jobs of the gate
-      match: ${{ steps.store.outputs.changed == 'true' && 'true' || 'false' }}
+      store: ${{ steps.store.outputs.changed }}
+      mutation: ${{ steps.mutation.outputs.match }}
     steps:
+      - id: mutation
+        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          paths: |
+            mutation.json
+            mutation-disables.json
+            .github/workflows/nightly.yml
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2
       # HEAD is the merge of the pull request, and its first parent is the base of that merge
       - name: Find a change of the store
         id: store
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD | grep -E '^packages/client-mongo/(src/|bench/(gate|read-|write-))' | grep -vE '\.test\.tsx?$' || true)
-          if [ -n "$changed" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "No file of the store changed, so this gate has nothing to compare."; fi
+          if [ -n "$changed" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; echo "No file of the store changed, so this gate has nothing to compare."; fi
       # The tests of the verdict come first, because a fault in them makes the 34 minutes of the jobs worth nothing
       - uses: ./.github/actions/store-gate-tools
         if: steps.store.outputs.changed == 'true'
@@ -480,10 +521,16 @@ jobs:
         if: steps.store.outputs.changed == 'true'
         run: pnpm --filter @procedures/mongo exec vitest run bench/gate-verdict.test.ts
 
+  # The speed gate of the store (roadmap CLI-94). A pull request that changes the source of the store
+  # compares the reads and the writes of its merge with its base on a real MongoDB, with an A/A beside
+  # them. Two jobs take 12 rounds. A case with no outcome takes 12 more rounds in each job, and then the
+  # gate is final. "No read" is red with its own text: it is not a block and not a pass. The gate holds
+  # a slowdown of 25 percent or more in each gated case, and a smaller slowdown can pass. The limit,
+  # its CI runs and its formula are in bench/gate-limit.json.
   mongo-speed:
     name: MongoDB (the speed gate of the store, job ${{ matrix.job }})
-    needs: mongo-speed-plan
-    if: needs.mongo-speed-plan.outputs.changed == 'true'
+    needs: plan
+    if: needs.plan.outputs.store == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -504,8 +551,8 @@ jobs:
 
   mongo-speed-look:
     name: MongoDB (the first look of the speed gate)
-    needs: [mongo-speed-plan, mongo-speed]
-    if: ${{ !cancelled() && needs.mongo-speed-plan.outputs.changed == 'true' }}
+    needs: [plan, mongo-speed]
+    if: ${{ !cancelled() && needs.plan.outputs.store == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -552,8 +599,8 @@ jobs:
 
   mongo-speed-verdict:
     name: MongoDB (the verdict of the speed gate)
-    needs: [mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more]
-    if: ${{ !cancelled() && needs.mongo-speed-plan.outputs.changed == 'true' }}
+    needs: [plan, mongo-speed, mongo-speed-look, mongo-speed-more]
+    if: ${{ !cancelled() && needs.plan.outputs.store == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -595,12 +642,12 @@ jobs:
           if-no-files-found: warn
 
   # The summary of the speed gate of the store, with the kind of the gate for the tools that read the
-  # gates. It passes when each job of the gate passed, or when no file of the store changed and the
-  # jobs of the gate were skipped. A push has no gate, so the job runs only on a pull request.
+  # gates. It passes when each job of the gate passed. When no file of the store changed, it is skipped as
+  # the jobs of the gate are, so it uses no runner. A push has no gate, so the job runs only on a pull request.
   mongo-speed-ok:
     name: MongoDB speed OK
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: [mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.store != 'false' }}
+    needs: [plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -608,7 +655,7 @@ jobs:
       - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
         with:
           needs: ${{ toJSON(needs) }}
-          changes: mongo-speed-plan
+          changes: none
           # The second look runs only for the cases with no outcome after the first look
           allow-skip: mongo-speed-more
           gate: speed
@@ -663,47 +710,28 @@ jobs:
   # its package thus fails the pull request that adds it. A pull request that changes the lane also
   # starts the tests of each selection under Stryker with no mutant (a dry run), with the build of
   # the nightly. The scores and the gates run only in the nightly, because a full run is long.
-  mutation-changes:
-    name: Mutation lane files
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            mutation.json
-            mutation-disables.json
-            .github/workflows/nightly.yml
-
-  # The if of this job reads no output: an if that reads the output match skips the plan, and then
+  # The if of this job reads no output: an if that reads the output mutation skips the plan, and then
   # a new source file in no part merges green (template CI.md). A push to main starts only the plan.
   mutation:
     name: Mutation lane
-    needs: mutation-changes
+    needs: plan
     if: ${{ !cancelled() }}
     permissions:
       contents: read
     uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
     with:
-      dry-run: ${{ github.event_name == 'pull_request' && needs.mutation-changes.outputs.match == 'true' }}
-      plan-only: ${{ github.event_name != 'pull_request' || needs.mutation-changes.outputs.match != 'true' }}
+      dry-run: ${{ github.event_name == 'pull_request' && needs.plan.outputs.mutation == 'true' }}
+      plan-only: ${{ github.event_name != 'pull_request' || needs.plan.outputs.mutation != 'true' }}
       build: pnpm --filter "{$DIR}..." build
 
   # The one check that the ruleset of main names (template CI.md, "The check of the ruleset").
   # It needs each job of the merge gate, starts also after a failure, and fails when one of them
-  # did not pass. Only a job that ALLOW_SKIP names can be skipped (changesets skips on a push).
+  # did not pass. Only a job that ALLOW_SKIP names can be skipped (plan skips on a push).
   # Add each new job of the gate to `needs`, and to ALLOW_SKIP when its own `if` can skip it.
   ci-ok:
     name: CI OK
     if: ${{ !cancelled() }}
-    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation-changes, mutation]
+    needs: [ci, checks, coverage, coverage-floors, mongo, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -712,7 +740,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           # The jobs that their own if may skip, separated by spaces. Each other job must pass.
-          ALLOW_SKIP: "changesets mutation-changes mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
+          ALLOW_SKIP: "plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
           cat results

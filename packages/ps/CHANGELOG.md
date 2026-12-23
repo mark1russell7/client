@@ -1,0 +1,37 @@
+# @procedures/ps
+
+## 0.74.0
+
+### Patch Changes
+
+- 3850c2e: Four programs as typed procedures, each in a new package. Each run goes through `defineCliTool` of `@procedures/shell`, with argv and no shell, so it has a span, a point of `procedure.cli.duration` and, for a failure, a log record.
+  
+  - `ps.list` gives the processes of Linux and macOS as data.
+  - `systemctl.show`, `isActive`, `isEnabled`, `start`, `stop`, `restart`, `enable`, `disable`, `daemonReload` and `setProperty` work with the units of systemd.
+  - `ffmpeg.convert`, `ffmpeg.probe` and `ffmpeg.version` convert and examine media files.
+  - `etcdctl.get`, `put`, `delete`, `leaseGrant`, `leaseRevoke` and `version` work with the keys and leases of etcd.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/shell@0.74.0

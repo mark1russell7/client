@@ -1,0 +1,105 @@
+// The timed gates of a pull request (scripts/gate-plan.ts and .github/workflows/gates.yml).
+// Start: node --test scripts/gate-plan.test.ts
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { GATES, inputsOf, lockedPackages, planOf } from "./gate-plan.ts";
+import { root } from "./lib/workspace.ts";
+
+const workflow = (id: string): string => readFileSync(join(root, ".github/workflows", `${id}.yml`), "utf8");
+const none = new Set<string>();
+
+/** The ids of the gates that a change starts. */
+async function started(changed: readonly string[], locked: ReadonlySet<string> = none): Promise<string[]> {
+  return [...(await planOf(changed, locked))].filter(([, reason]) => reason !== undefined).map(([id]) => id);
+}
+
+describe("the gates that a change starts", () => {
+  // Each gate has the file that measures and a file that it loads through its imports
+  const inputs: Readonly<Record<string, readonly string[]>> = {
+    "store-gate-spread": ["packages/client-mongo/bench/write-paired-arm.ts", "packages/client-mongo/bench/write-blocks.ts", ".github/actions/start-mongo/action.yml"],
+    "event-fan-out": ["packages/client/bench/fan-out-arm.ts", "packages/client/src/events/bus.ts", "packages/client/src/procedures/invoke.ts"],
+    harness: ["harness/procedures-subject/Dockerfile", "harness/procedures-subject/server-ws.ts", "packages/client/src/adapters/websocket/client/transport.ts", ".github/scripts/harness-verdicts.ts"],
+    "workflow-speed": ["packages/workflow/bench/speed-arm.ts", "packages/workflow/src/module.ts", "packages/client/src/procedures/invoke.ts"],
+    "page-speed": ["packages/pages/bench/page-arm.ts", "packages/pages/test/pages.ts", "packages/pages/src/draw.ts", "packages/client/src/procedures/invoke.ts"],
+    "schema-change-speed": ["packages/datastore/bench/change-arm.ts", "packages/datastore/src/catalog/index.ts"],
+    "mongo-contract-repeat": ["packages/client-mongo/src/storage/document-storage.ts", "packages/client-mongo/test/contract-it.ts", "packages/client-collections/src/testing/storage-contract.ts"],
+    "eventlog-gates": ["packages/eventlog/bench/gates.ts", "packages/eventlog/src/index.ts"],
+  };
+
+  for (const { id } of GATES) {
+    it(`starts ${id} for its workflow, its bench and its imports`, async () => {
+      for (const file of [`.github/workflows/${id}.yml`, ...inputs[id]!]) assert.ok((await started([file])).includes(id), `${file} does not start ${id}`);
+    });
+  }
+
+  it("starts no gate for a file that no gate loads", async () => {
+    assert.deepEqual(await started(["README.md", ".changeset/a.md", ".github/workflows/ci.yml", "packages/weather/src/index.ts", "packages/client/src/procedures/invoke.test.ts"]), []);
+  });
+
+  it("starts only the gates that load a file", async () => {
+    assert.deepEqual(await started(["packages/workflow/src/module.ts"]), ["workflow-speed"]);
+    // The catalog of the datastore loads no file of the client, so the old path of that gate was too wide
+    assert.ok(!(await started(["packages/client/src/procedures/invoke.ts"])).includes("schema-change-speed"));
+  });
+
+  it("starts a gate for a new version of an npm package that it imports", async () => {
+    const locked = lockedPackages(["--- a/pnpm-lock.yaml", "+++ b/pnpm-lock.yaml", "-  '@mark1russell7/lag@0.1.0':", "+  '@mark1russell7/lag@0.1.1':", "+  left-pad@1.0.0:", "+      zod: 4.0.0"].join("\n"));
+    assert.deepEqual([...locked], ["@mark1russell7/lag", "left-pad"]);
+    assert.deepEqual(await started(["pnpm-lock.yaml"], locked), ["eventlog-gates"]);
+    assert.deepEqual(await started(["pnpm-lock.yaml"], new Set(["left-pad"])), []);
+  });
+
+  it("starts a gate when a program of its folder is gone, because a text can still name it", async () => {
+    assert.deepEqual(await started(["packages/workflow/bench/gone-arm.ts"]), ["workflow-speed"]);
+    assert.deepEqual(await started(["packages/workflow/bench/gone.md", "packages/workflow/src/gone.ts"]), []);
+  });
+
+  it("fails for a gate whose workflow names no program", async () => {
+    await assert.rejects(inputsOf({ id: "security", folder: "packages/client" }), /names no program/);
+  });
+});
+
+describe("gates.yml", () => {
+  const gates = workflow("gates");
+  const job = (id: string): string => new RegExp(`^  ${id}:\\n(?:(?: {3}.*)?\\n)*`, "m").exec(gates)?.[0] ?? "";
+
+  it("calls each gate of the plan, and no other", () => {
+    const called = [...gates.matchAll(/uses: \.\/\.github\/workflows\/([\w-]+)\.yml/g)].map(([, id]) => id!);
+    assert.deepEqual([...called].sort(), GATES.map(({ id }) => id).sort());
+    for (const { id } of GATES) assert.match(job(id), new RegExp(`needs: changes\\n    if: contains\\(needs\\.changes\\.outputs\\.gates, '${id}'\\)`));
+  });
+
+  it("reads the id of each gate in the output, so no id is a part of another id", () => {
+    for (const { id } of GATES) assert.deepEqual(GATES.filter((other) => other.id.includes(id)).map((other) => other.id), [id]);
+  });
+
+  it("holds the required check until each gate ends", () => {
+    const needs = /needs: \[(.*)\]/.exec(job("harness-ok"))![1]!.split(", ");
+    assert.deepEqual([...needs].sort(), ["changes", ...GATES.map(({ id }) => id)].sort());
+  });
+
+  it("starts nothing on a draft, starts at ready, and gives a draft no check with the required name", () => {
+    assert.match(gates, /types: \[opened, synchronize, reopened, ready_for_review\]/);
+    assert.match(job("changes"), /if: \$\{\{ !github\.event\.pull_request\.draft \}\}/);
+    assert.match(job("harness-ok"), /if: \$\{\{ !cancelled\(\) && !github\.event\.pull_request\.draft \}\}/);
+    assert.match(job("harness-ok"), /name: \$\{\{ github\.event\.pull_request\.draft && '[^']*[^K]' \|\| 'Harness OK' \}\}/);
+  });
+
+  it("is the only workflow that starts these gates on a pull request, and each group has its own name", () => {
+    for (const { id } of GATES) {
+      const text = workflow(id);
+      assert.match(text, /^ {2}workflow_call:/m);
+      assert.doesNotMatch(text, /^ {2}pull_request:/m);
+      // In a called workflow github.workflow is the name of the caller, so two gates would cancel each other
+      assert.match(text, new RegExp(`\\n  group: ${id}-`));
+    }
+  });
+
+  it("knows each workflow with a required name", () => {
+    const owners = readdirSync(join(root, ".github/workflows")).filter((file) => readFileSync(join(root, ".github/workflows", file), "utf8").includes("Harness OK' }}"));
+    assert.deepEqual(owners, ["gates.yml"]);
+  });
+});

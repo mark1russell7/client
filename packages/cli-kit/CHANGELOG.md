@@ -1,5 +1,37 @@
 # @procedures/cli-kit
 
+## 0.74.0
+
+### Patch Changes
+
+- 97ccd66: The parse gives each problem as a record: a `code`, the `flag`, the `field` and the `message`.
+  
+  - `parseCommandLine()` and `parseLeadingGlobals()` give `problems` next to `errors`. The `errors` list holds the messages of the same records, in the same order.
+  - `PARSE_PROBLEM_CODES` gives the codes: `UNKNOWN_GLOBAL`, `UNKNOWN_FLAG`, `NEEDS_VALUE`, `TAKES_NO_VALUE`, `BAD_VALUE`, `FILE_NOT_READ`, `GIVEN_TWICE` and `EXTRA_ARGUMENTS`.
+  - The output of `cli.parse` has `problems`. A problem without a flag or a field has no such key.
+  - The new option `onProblems` of `createProcedureCli()` gets the records before the program prints the messages.
+  - The `parseLeadingGlobals()` of `mark` gives the `problems` too.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes
