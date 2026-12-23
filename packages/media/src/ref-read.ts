@@ -15,8 +15,9 @@
 import type { ProcedureContext } from "@procedures/client";
 import { encodeBase64 } from "./base64.js";
 import { MediaStoreError, type ReadableMediaStore } from "./media-store.js";
-import { mediaRefAt } from "./reference.js";
-import type { MediaRefReadInput, MediaRefReadOutput } from "./types.js";
+import { storedText, type MediaTexts } from "./media-text.js";
+import { mediaRefAt, type MediaRef } from "./reference.js";
+import type { MediaRefReadInput, MediaRefReadOutput, MediaRefTextInput, MediaRefTextOutput } from "./types.js";
 
 /**
  * A holder: a function that gives a document of one kind for the caller of the context. It gives `undefined` (or
@@ -41,18 +42,44 @@ export function holderOf(holders: MediaHolders, kind: string): MediaHolder | und
   return Object.hasOwn(holders, kind) ? holders[kind] : undefined;
 }
 
+/** This function gives the reference at the path of the holding document, with the rights of that document, or `undefined`. */
+async function heldRef(holders: MediaHolders, input: MediaRefTextInput, context: ProcedureContext): Promise<MediaRef | undefined> {
+  const holder = holderOf(holders, input.kind);
+  if (holder === undefined) return undefined;
+  const document = await holder(input.holder, context);
+  if (document === undefined || document === null) return undefined;
+  const ref = mediaRefAt(document, input.path);
+  return ref === undefined || (input.file !== undefined && input.file !== ref.id) ? undefined : ref;
+}
+
+/**
+ * This function gives the text of the file that a document references at a path, with the rights of that document. The
+ * name in the reference tells the kind of an office document. An error of the holder or of the store goes to the caller,
+ * except the codes of the answer.
+ */
+export async function readMediaRefText(host: MediaRefHost & { readonly texts: MediaTexts }, input: MediaRefTextInput, context: ProcedureContext): Promise<MediaRefTextOutput> {
+  const ref = await heldRef(host.holders, input, context);
+  if (ref === undefined) return NOT_FOUND;
+  try {
+    const { size, text } = await storedText(host.media, host.texts, ref.id, ref.name ?? "");
+    return { ok: true, file: ref.id, size, text };
+  } catch (error) {
+    if (error instanceof MediaStoreError) {
+      if (error.code === "NO_FILE" || error.code === "NOT_OWNER") return NOT_FOUND;
+      if (error.code === "NOT_COMPLETE") return { ok: false, code: error.code };
+    }
+    throw error;
+  }
+}
+
 /**
  * This function gives a range of the bytes of the file that a document references at a path, with the rights of that
  * document. Without `length`, it gives the bytes to the end, at most 4 MiB. A read with `length: 0` gives only the size.
  * An error of the holder or of the store goes to the caller, except the codes of the answer.
  */
 export async function readMediaRef(host: MediaRefHost, input: MediaRefReadInput, context: ProcedureContext): Promise<MediaRefReadOutput> {
-  const holder = holderOf(host.holders, input.kind);
-  if (holder === undefined) return NOT_FOUND;
-  const document = await holder(input.holder, context);
-  if (document === undefined || document === null) return NOT_FOUND;
-  const ref = mediaRefAt(document, input.path);
-  if (ref === undefined || (input.file !== undefined && input.file !== ref.id)) return NOT_FOUND;
+  const ref = await heldRef(host.holders, input, context);
+  if (ref === undefined) return NOT_FOUND;
   try {
     const { size, offset, bytes } = await host.media.read(ref.id, input.offset, input.length);
     return { ok: true, file: ref.id, ...(ref.type === undefined ? {} : { type: ref.type }), size, offset, base64: encodeBase64(bytes) };
