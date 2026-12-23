@@ -97,10 +97,13 @@ function sized(text: string): Buffer {
   return Buffer.concat([size, bytes]);
 }
 
+/** The names of the errors of a lock and of a server that stops. `mysql2` gives each error of the server its name in `code`. */
+const NAMES: ReadonlyMap<number, string> = new Map([[1040, "ER_CON_COUNT_ERROR"], [1053, "ER_SERVER_SHUTDOWN"], [1205, "ER_LOCK_WAIT_TIMEOUT"], [1213, "ER_LOCK_DEADLOCK"]]);
+
 /** This function gives the error of a packet with the fields of `mysql2`. */
 function errorOf(packet: Buffer): Error {
-  const [sqlState, message] = [packet.subarray(4, 9).toString(), packet.subarray(9).toString()];
-  return Object.assign(new Error(message), { errno: packet.readUInt16LE(1), sqlState });
+  const [errno, sqlState, message] = [packet.readUInt16LE(1), packet.subarray(4, 9).toString(), packet.subarray(9).toString()];
+  return Object.assign(new Error(message), { errno, sqlState, code: NAMES.get(errno) });
 }
 
 /** One connection with a server. */
@@ -127,7 +130,7 @@ class Wire {
       this.#wake();
     });
     const end = (error?: Error): void => {
-      this.#error ??= error ?? new Error("The server closed the connection");
+      this.#error ??= error ?? Object.assign(new Error("Connection lost: The server closed the connection."), { code: "PROTOCOL_CONNECTION_LOST" });
       this.#wake();
     };
     socket.on("error", end);

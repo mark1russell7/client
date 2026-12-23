@@ -197,6 +197,19 @@ describe("the telemetry of an open datastore", () => {
     expect(words).not.toContain(SECRET);
   });
 
+  it("gives a read of the definitions a span with the count of the containers, and a refusal with no reader", async () => {
+    const container = { shape: "table" as const, stored: SECRET, declared: true, fields: [], keys: [], indexes: [], links: [] };
+    expect((await open({ definitions: async () => ({ system: "memory", declared: true, containers: [container] }) }).definitions()).containers).toEqual([container]);
+    await expect(open().definitions()).rejects.toMatchObject({ code: "NO_DEFINITIONS", retryable: false });
+    const spans = await ownSpans();
+    const [read, refusal] = spans.filter(({ name }) => name === "datastore.definitions");
+    expect(read!.attributes).toEqual({ [A.system]: "memory", [A.operation]: "definitions", [A.outcome]: "ok", [A.containers]: 1 });
+    expect(spans.find(({ kind }) => kind === SpanKind.CLIENT)).toMatchObject({ name: "definitions", parentSpanContext: { spanId: read!.spanContext().spanId } });
+    expect(refusal!.attributes).toMatchObject({ [A.outcome]: "refused", [A.errorType]: "NO_DEFINITIONS" });
+    expect((await capture.logRecords()).map(({ eventName }) => eventName)).toEqual([DATASTORE_REFUSAL_EVENT]);
+    expect(JSON.stringify(spans.map(({ name, attributes }) => [name, attributes]))).not.toContain(SECRET);
+  });
+
   it("gives a failure of the store one log record, from the operation or from the read", async () => {
     const broken = async (): Promise<never> => {
       throw new RangeError(SECRET);

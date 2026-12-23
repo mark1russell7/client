@@ -28,8 +28,8 @@ import type { CapabilityList } from "../contract/capabilities.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { openSqlAdapter } from "../sql/adapter.js";
 import { contractLine, sqlCapabilities } from "../sql/capabilities.js";
-import type { SqlRecord } from "../sql/program.js";
-import { serverDriver, type SqlConnection } from "../sql/server.js";
+import { read, type SqlRecord } from "../sql/program.js";
+import { isLostBy, serverDriver, type SqlConnection } from "../sql/server.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "./dialect.js";
 
 export { MARIADB_DIALECT, MYSQL_DIALECT } from "./dialect.js";
@@ -90,14 +90,18 @@ async function connectionOf(pool: MysqlPool): Promise<SqlConnection> {
 
 /** This function tells if a server is MariaDB, and refuses a session that takes a bad value with only a warning. */
 async function isMariaDb(pool: MysqlPool): Promise<boolean> {
-  const connection = await pool.getConnection();
+  const connection = await connectionOf(pool);
+  let isBroken = false;
   try {
-    const [rows] = await connection.query("SELECT VERSION() AS version, @@SESSION.sql_mode AS mode");
-    const { version, mode } = (rows as SqlRecord[])[0]!;
+    const { rows } = await connection.run(read("SELECT VERSION() AS version, @@SESSION.sql_mode AS mode"));
+    const { version, mode } = rows[0]!;
     if (!/STRICT_(?:TRANS|ALL)_TABLES|TRADITIONAL/.test(String(mode))) throw new DatastoreRefusal("BAD_ADAPTER", "The session has no strict sql_mode, so the store can change a value and give only a warning. Set STRICT_TRANS_TABLES");
     return /mariadb/i.test(String(version));
+  } catch (error) {
+    isBroken = isLostBy(error);
+    throw error;
   } finally {
-    connection.release();
+    connection.release(isBroken);
   }
 }
 

@@ -3,6 +3,7 @@
  * behind a lock. An adapter gives the function that takes one connection of its product.
  */
 
+import { storeFaultCode } from "../contract/faults.js";
 import type { SqlDriver } from "./adapter.js";
 import { definitionPlan, readState, undoSteps, type SqlState } from "./definitions.js";
 import type { SqlDialect, SqlFrame } from "./dialect.js";
@@ -23,6 +24,15 @@ export const TRANSACTION_TRIES = 8;
 /** The name of the cell that tells if a statement of a frame has its lock. */
 const LOCKED = "locked";
 
+/**
+ * This function tells if a connection cannot have more work after an error. It is cut, or the answer to an old statement can still
+ * come. After an error of a statement, the connection is good.
+ */
+export function isLostBy(error: unknown): boolean {
+  const code = storeFaultCode(error);
+  return code !== undefined && code !== "STORE_BUSY";
+}
+
 /** This function makes the driver of a store with a server. */
 export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConnection>): Omit<SqlDriver, "watch" | "close"> {
   /** This function does a piece of work in a frame on one connection. */
@@ -32,14 +42,16 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
     try {
       for (const statement of begin) {
         const { rows } = await connection.run(statement);
-        if (rows[0]?.[LOCKED] !== undefined && Number(rows[0][LOCKED]) !== 1) throw new Error("A different program holds the lock of the definitions. Start the change again");
+        if (rows[0]?.[LOCKED] !== undefined && Number(rows[0][LOCKED]) !== 1) throw Object.assign(new Error("A different program holds the lock of the definitions. Start the change again"), { code: "STORE_BUSY" });
       }
       const result = await work(connection);
       for (const statement of end) await connection.run(statement);
       return result;
     } catch (error) {
+      // The end of a lost connection ends its transaction and its lock in the store, so it gets no more statements.
+      isBroken = isLostBy(error);
       try {
-        for (const statement of fail) await connection.run(statement);
+        for (const statement of isBroken ? [] : fail) await connection.run(statement);
       } catch {
         // The state of the connection is not known, so no other work gets it. The first error goes to the caller.
         isBroken = true;
@@ -72,8 +84,9 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
         await runAll(definitionPlan(dialect, next, first).steps);
       } catch (error) {
         // Without a rollback, the first steps stay. The old tables come back as far as the store lets them, and the first error goes
-        // to the caller. The lock stays until then, so no other program uses a new table before it goes.
-        if (!dialect.rollsBack && before !== next) await stateNow().then((now) => runAll(undoSteps(dialect, { next, before, first, now }))).catch(() => undefined);
+        // to the caller. The lock stays until then, so no other program uses a new table before it goes. A lost connection gets no
+        // undo, because its last statement can still run. The next open continues the change.
+        if (!dialect.rollsBack && before !== next && !isLostBy(error)) await stateNow().then((now) => runAll(undoSteps(dialect, { next, before, first, now }))).catch(() => undefined);
         throw error;
       }
     });
@@ -81,10 +94,14 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
   return {
     read: async (program) => {
       const connection = await connect();
+      let isBroken = false;
       try {
         return await runLater(program(), connection.run);
+      } catch (error) {
+        isBroken = isLostBy(error);
+        throw error;
       } finally {
-        connection.release(false);
+        connection.release(isBroken);
       }
     },
     write,

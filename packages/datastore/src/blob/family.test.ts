@@ -60,6 +60,47 @@ describe("the bytes of the files", () => {
     expect(await files.get("a", {})).toMatchObject({ info: { size: 2 }, bytes: one(2, 2) });
   });
 
+  it("stay when the answer to the write of the record is lost, because the record can be in the store", async () => {
+    const { time, bytes, records } = bucketOf();
+    for (const isInStore of [true, false]) {
+      let isCut = false;
+      const write: typeof records.write = async (...args) => {
+        if (!isCut) return records.write(...args);
+        if (isInStore) await records.write(...args);
+        throw Object.assign(new Error("cut"), { code: "ECONNRESET" });
+      };
+      const files = bucketFamily({ ...records, write }, bytes, () => time.now);
+      const first = await files.put("a", one(1), text);
+      isCut = true;
+      expect(await rejects(() => files.put("a", one(2), text), "a lost answer")).toMatchObject({ code: "ECONNRESET" });
+      expect((await files.get("a", {}))?.bytes).toEqual(one(isInStore ? 2 : 1));
+      isCut = false;
+      // The bytes that no record has go with a sweep after a day.
+      const { version } = (await files.versions!("a"))[0]!;
+      expect(version === first.version).toBe(!isInStore);
+      time.now += DAY + 1;
+      await files.sweep!();
+      expect(await bytes.ids()).toEqual([version]);
+    }
+  });
+
+  it("wait for the sweep when their drop fails, and the write and the delete have a success answer", async () => {
+    let isDown = false;
+    const { files, bytes, time } = bucketOf((own) => ({ drop: async (id) => (isDown ? Promise.reject(Object.assign(new Error("down"), { code: "ECONNREFUSED" })) : own.drop(id)) }));
+    await files.put("a", one(1), text);
+    isDown = true;
+    const second = await files.put("a", one(2), text);
+    expect(await files.get("a", {})).toEqual({ info: second, bytes: one(2) });
+    // The first error of a write goes to the caller, and not the error of the drop after it.
+    expect(await rejects(() => files.put("a", one(3), { ...text, expectedVersion: "old" }), "an old version")).toMatchObject({ code: "VERSION_CONFLICT" });
+    expect([await files.delete("a", {}), await files.get("a", {}), (await bytes.ids()).length]).toEqual([true, undefined, 3]);
+    time.now += DAY + 1;
+    expect(await rejects(() => files.sweep!(), "a sweep with no store")).toMatchObject({ code: "ECONNREFUSED" });
+    isDown = false;
+    await files.sweep!();
+    expect(await bytes.ids()).toEqual([]);
+  });
+
   it("give a conflict when the bytes of a file are lost", async () => {
     const { files, bytes } = bucketOf();
     const { version } = await files.put("a", one(1), text);

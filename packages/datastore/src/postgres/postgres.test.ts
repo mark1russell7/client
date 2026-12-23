@@ -125,6 +125,22 @@ describe("the adapter", () => {
     await adapter.close();
   });
 
+  it("closes the connection of a read that got no answer in time, because the answer can come later", async () => {
+    let error: Error | undefined;
+    const { pool, clients } = fakePool(() => {
+      if (error !== undefined) throw error;
+      return {};
+    });
+    const adapter = await postgresAdapter({ catalog: CONTRACT_CATALOG, pool });
+    // The next line is the text of `pg`. An error of a statement leaves the connection good.
+    for (const [reason, isBroken] of [[new Error("Query read timeout"), true], [Object.assign(new Error("no table"), { code: "42P01" }), false]] as const) {
+      error = reason;
+      await expect(adapter.collection("s-people").get("p1")).rejects.toBe(reason);
+      expect(clients.at(-1)!.released).toEqual([isBroken]);
+    }
+    await adapter.close();
+  });
+
   it("uses the schema public, and names its writer in each transaction of rows", async () => {
     const { pool, queries } = fakePool();
     const adapter = await postgresAdapter({ catalog: CONTRACT_CATALOG, pool });

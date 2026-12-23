@@ -1,12 +1,15 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.change`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graphql.schema`, `datastore.graphql.query` and `datastore.graphql.mutate`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
+ * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.explain`,
+ * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.document.search`,
+ * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set` and `datastore.graphql.*`.
+ * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
  * The calls of `datastore.capabilities`, `datastore.data.get` and `datastore.explain` reach the gate in the host function that gives the store. The calls of
- * `datastore.file.*` reach it in the host function that gives the row, and the calls of the last two reach it in the host function that
- * gives the open store. The procedures of the move and of the mapping are
+ * `datastore.file.*` reach it in the host function that gives the row. The calls that use an open store reach it in `openStoreOf`. The calls of the
+ * owner of a store reach it in `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move and of the mapping are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
  * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id.
  *
@@ -34,7 +37,9 @@ import { createMcpHost } from "@procedures/mcp-server";
 import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
 import { documentMapping, openDatastore, rowsOfDocument } from "./contract/index.js";
 import { graphAdapter, sqliteGraph } from "./graph/index.js";
+import { withDefinitions, type StoreDefinitions } from "./import/index.js";
 import { memoryAdapter } from "./memory/index.js";
+import { planMigration } from "./migrate/index.js";
 import { createDatastoreModule } from "./module.js";
 import { uploadCellFiles } from "./file-cell/index.js";
 import { catalogOfSchemas } from "./move/index.js";
@@ -61,6 +66,13 @@ const MAPPED = documentMapping(WORDS, DOCS);
 if (!MAPPED.ok) throw new Error(MAPPED.problems.join(". "));
 const MAPPING = MAPPED.mapping;
 
+/** A new store for each call of its owner. Its reader gives one table that the catalog does not have. */
+const OUTSIDE: StoreDefinitions = { system: "memory", declared: true, containers: [{ shape: "table", stored: "seeds", declared: true, fields: [{ path: ["size"], value: { type: "number" }, type: "number", holds: [] }], keys: [], indexes: [], links: [] }] };
+const owned = () => openDatastore({ catalog: CONTRACT_CATALOG, adapter: withDefinitions(memoryAdapter(), async () => OUTSIDE), changes: schemaAlgebra("contract") });
+const CHANGES: SchemaChange[] = [{ op: "rename-table", table: "tbl-people0000", name: "persons" }];
+const planned = await planMigration(owned(), CHANGES);
+if (!planned.ok) throw new Error("the change of the gate has no plan");
+
 /** The input of each procedure, and a part of its answer. */
 const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
@@ -81,6 +93,10 @@ const CALLS = {
   "datastore.graphql.schema": { input: { store: STORE }, answer: { ok: true } },
   "datastore.graphql.query": { input: { store: STORE, query: "{ people { name } }" }, answer: { data: { people: [{ name: "Ada" }] } } },
   "datastore.graphql.mutate": { input: { store: STORE, query: 'mutation { people_delete(_id: "p1") }' }, answer: { data: { people_delete: true } } },
+  "datastore.store.import": { input: { store: STORE }, answer: { ok: true, system: "memory", changes: [{ op: "set-records", tables: [{ stored: "seeds" }] }] } },
+  "datastore.store.drift": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
+  "datastore.migration.plan": { input: { store: STORE, changes: CHANGES }, answer: { ok: true, plan: { steps: [{ change: CHANGES[0]! }] } } },
+  "datastore.migration.run": { input: { store: STORE, plan: planned.plan }, answer: { ok: true, run: { outcome: "done", steps: ["done"] } } },
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
@@ -127,6 +143,10 @@ const datastore = createDatastoreModule({
     const docs = openDatastore({ catalog: WORDS, adapter: memoryAdapter(), changes: schemaAlgebra("docs") });
     await docs.documents("docs").set("a", { title: "Fern" });
     return docs;
+  },
+  ownerOf: async (id) => {
+    await reached();
+    return id === STORE ? owned() : undefined;
   },
   files: {
     rowOf: async ({ row: id }) => {
@@ -257,7 +277,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(91);
+    expect(report.lines).toHaveLength(111);
     expect(report.ok).toBe(true);
   });
 });

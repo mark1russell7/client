@@ -169,6 +169,27 @@ describe("a store with no rollback", () => {
   });
 });
 
+describe("a store with no rollback after a time-out", () => {
+  it("gets no undo, because the statement that lost its answer can still run", async () => {
+    const { adapter, faults } = await open({ dialect: { ...dialect, rollsBack: false, definitions: { begin: [], end: [], fail: [] } } });
+    const later: string[] = [];
+    let isLost = false;
+    faults.before = (text) => {
+      if (isLost) later.push(text);
+      if (isLost || !text.startsWith("CREATE TABLE")) return;
+      isLost = true;
+      throw Object.assign(new Error("Query inactivity timeout"), { code: "PROTOCOL_SEQUENCE_TIMEOUT" });
+    };
+    await expect(adapter.reshape!({ before: CONTRACT_CATALOG, after: NEXT_CATALOG })).rejects.toMatchObject({ code: "PROTOCOL_SEQUENCE_TIMEOUT" });
+    expect(later).toEqual([]);
+    expect(faults.released).toEqual([true]);
+    // The same change again ends it on a new connection.
+    faults.before = () => undefined;
+    await adapter.reshape!({ before: CONTRACT_CATALOG, after: NEXT_CATALOG });
+    await adapter.close();
+  });
+});
+
 describe("a store that checks a key at each write", () => {
   const early: SqlDialect = { ...secondDialect("early"), faultOf: dialect.faultOf };
 

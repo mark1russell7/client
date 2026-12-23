@@ -15,6 +15,7 @@ import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
 import { listWithoutTables, WITHOUT_TABLES } from "../contract/no-tables.js";
 import type { Clock } from "../key/memory.js";
+import { badStatus, isFaultStatus, noAnswer } from "../server-faults.js";
 import { bytesOf, S3_NAME_BYTES, s3Records, type S3StoreFetch } from "./index-records.js";
 import { S3_PROVIDERS, type S3Provider, type S3ProviderName } from "./providers.js";
 
@@ -76,11 +77,14 @@ export function s3Adapter(options: S3AdapterOptions): StoreAdapter {
   const { endpoint, bucket, region, credentials, prefix = "", chunkBytes, now = Date.now } = options;
   const provider = typeof options.provider === "string" ? S3_PROVIDERS[options.provider] : options.provider;
   const send = options.fetch ?? node.fetch;
-  /** This function sends a request. An error of `fetch` can have the address, so the caller gets a different one. */
-  const fetch: S3StoreFetch = (url, request) =>
-    send(url, request).catch(() => {
-      throw new Error("The S3 server gave no answer");
+  /** This function sends a request of the index or of the bytes. An error of `fetch` can have the address, so the caller gets a different one. */
+  const fetch: S3StoreFetch = async (url, request) => {
+    const answer = await send(url, request).catch((reason: unknown) => {
+      throw noAnswer("The S3 server gave no answer", reason);
     });
+    if (isFaultStatus(answer.status)) throw badStatus(`The S3 server gave the status ${answer.status}`, answer.status);
+    return answer;
+  };
   const folder = trimmed(prefix);
   const { bytes, root } = (() => {
     try {

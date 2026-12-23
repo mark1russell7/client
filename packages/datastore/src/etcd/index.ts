@@ -19,6 +19,7 @@ import { liveAbort, type LiveSignal } from "../contract/live/format.js";
 import { listWithoutTables, WITHOUT_TABLES } from "../contract/no-tables.js";
 import { compareNames } from "../contract/order.js";
 import { keyFamily, type KeyRecords } from "../key/family.js";
+import { badStatus, noAnswer } from "../server-faults.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (how: string): CapabilityLine => ({ level: "store", how, evidence: "contract" });
@@ -121,15 +122,18 @@ async function* linesOf(body: AsyncIterable<Uint8Array>): AsyncIterable<string> 
  */
 async function* messagesOf<T>({ url, fetch, headers }: EtcdAdapterOptions, path: string, body: unknown, signal?: LiveSignal): AsyncIterable<T> {
   const request = { method: "POST" as const, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), ...(signal && { signal }) };
-  const response = await fetch(withoutEndSlash(url) + path, request).catch(() => undefined);
-  if (response === undefined) throw new Error(`The etcd server gave no answer to ${path}`);
-  if (!response.ok || response.body === null) throw new Error(`The etcd server refused ${path} with the status ${response.status}`);
+  const response = await fetch(withoutEndSlash(url) + path, request).catch((reason: unknown) => {
+    throw noAnswer(`The etcd server gave no answer to ${path}`, reason);
+  });
+  if (!response.ok || response.body === null) throw badStatus(`The etcd server refused ${path} with the status ${response.status}`, response.status);
+  let reason: unknown;
   try {
     for await (const one of linesOf(response.body)) yield JSON.parse(one) as T;
-  } catch {
+  } catch (error) {
     // The error below tells it with no text of the answer.
+    reason = error;
   }
-  throw new Error(`The etcd server ended its answer to ${path}`);
+  throw noAnswer(`The etcd server ended its answer to ${path}`, reason);
 }
 
 /** This function gives the records of one container of a server. */
