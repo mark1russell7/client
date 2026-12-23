@@ -8,6 +8,8 @@ export * from "./graph/procedure-schemas.js";
 export * from "./native/procedure-schemas.js";
 export type { CallerOf } from "./native/procedures.js";
 export type { OpenHostStore, OpenStoreHost, OpenStoreUse } from "./document/procedures.js";
+export * from "./owner-types.js";
+export type { OwnerHostOptions } from "./owner.js";
 export type { FileCellHost, HostRow } from "./file-cell/read.js";
 export {
   DATASTORE_ATTRIBUTES,

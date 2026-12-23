@@ -414,7 +414,7 @@ jobs:
           MONGO_TEST_TOPOLOGY: ${{ matrix.topology }}
         run: |
           pnpm --filter "@procedures/datastore^..." build
-          pnpm --filter @procedures/datastore exec vitest run src/mongo
+          pnpm --filter @procedures/datastore exec vitest run src/mongo src/import src/contract/faults
 
   graph:
     # The graph adapter of @procedures/datastore against a real graph server: the contract tests, and a path of five steps

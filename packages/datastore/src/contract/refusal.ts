@@ -14,8 +14,10 @@ import type { CapabilityId } from "./capabilities.js";
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
  * - `READ_ONLY`: the store is open for reads only, and the call is a write. It is also a write in a text that reads.
  * - `NO_RIGHT`: the host did not give the right to use a text in the language of the store.
+ * - `NO_DEFINITIONS`: the adapter has no reader of the definitions of its store.
+ * - `OLD_DEFINITIONS`: the store does not have the definitions that the changes or the plan are for.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
 /** One problem of a row. The table and the column are ids of the catalog. For a key, a file or a document, `table` is its container and `row` is its name. */
 export interface RowProblem {

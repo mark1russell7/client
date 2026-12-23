@@ -18,6 +18,7 @@ import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
 import { CORE_DEFINITIONS, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { withFaults } from "../contract/faults.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
@@ -209,7 +210,7 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
         "path",
         async () => {
           const walk = walkOf(catalog, shapes, query);
-          const paths = await telemetry.store("path", () => store.walk(walk, maxPaths + 1));
+          const paths = await telemetry.store("path", () => withFaults("read", () => store.walk(walk, maxPaths + 1)));
           if (paths.length > maxPaths) throw new DatastoreRefusal("TOO_MANY_ROWS", `The graph has more than ${maxPaths} paths for the question`, { capability: "path" });
           const keys = new Map(paths.map((path) => [path, JSON.stringify([path.nodes, path.edges.map(({ id }) => id)])]));
           return [...paths].sort((a, b) => byIds(keys.get(a)!, keys.get(b)!));

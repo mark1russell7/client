@@ -142,15 +142,15 @@ describe.runIf(live)(`the definitions of ${product}`, () => {
   it("puts the old tables back after a change that fails in the middle, because a definition commits at once", async () => {
     const database = place();
     const adapter = await open(CONTRACT_CATALOG, database);
-    await adapter.write([0, 1].map((n) => ({ type: "set", collection: "s-people", id: `p${n}`, row: PEOPLE[n]! })));
-    await adapter.write([0, 1].map((n) => ({ type: "set", collection: "s-notes", id: `n${n}`, row: row(`n${n}`, { person: "p0" }) })));
+    await adapter.write(PEOPLE.slice(0, 2).map((one) => ({ type: "set", collection: "s-people", id: one.id, row: one })));
+    await adapter.write([0, 1].map((n) => ({ type: "set", collection: "s-notes", id: `n${n}`, row: row(`n${n}`, { person: "p1" }) })));
     // The new catalog adds a table, and it changes a link to one row for each person. Two notes have the same person, so the unique index fails.
     const after: Catalog = { ...NEXT_CATALOG, links: NEXT_CATALOG.links.map((link) => (link.id.startsWith("lnk-notes") ? { ...link, cardinality: "one-to-one" as const } : link)) };
     await expect(adapter.reshape!({ before: CONTRACT_CATALOG, after })).rejects.toMatchObject({ code: "BAD_ROWS" });
     const tables = (await ask(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = '${database}'`)) as { name: string }[];
     expect(tables.map(({ name }) => name)).not.toContain("s-plants");
     expect(await adapter.collection("s-people").getAll()).toEqual(PEOPLE.slice(0, 2));
-    await adapter.write([{ type: "set", collection: "s-notes", id: "n2", row: row("n2", { person: "p0" }) }]);
+    await adapter.write([{ type: "set", collection: "s-notes", id: "n2", row: row("n2", { person: "p1" }) }]);
     expect(await adapter.collection("s-notes").getAll()).toHaveLength(3);
     // The same change passes after the bad rows go.
     await adapter.write(["n1", "n2"].map((id) => ({ type: "delete", collection: "s-notes", id })));

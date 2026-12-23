@@ -28,7 +28,7 @@ import type { CapabilityList } from "../contract/capabilities.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { openSqlAdapter } from "../sql/adapter.js";
 import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
-import type { SqlRecord } from "../sql/program.js";
+import { read, type SqlAnswer, type SqlProgram, type SqlRecord } from "../sql/program.js";
 import { serverDriver, type SqlConnection } from "../sql/server.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "./dialect.js";
 
@@ -91,15 +91,12 @@ async function connectionOf(pool: MysqlPool): Promise<SqlConnection> {
 
 /** This function tells if a server is MariaDB, and refuses a session that takes a bad value with only a warning. */
 async function isMariaDb(pool: MysqlPool): Promise<boolean> {
-  const connection = await pool.getConnection();
-  try {
-    const [rows] = await connection.query("SELECT VERSION() AS version, @@SESSION.sql_mode AS mode");
-    const { version, mode } = (rows as SqlRecord[])[0]!;
-    if (!/STRICT_(?:TRANS|ALL)_TABLES|TRADITIONAL/.test(String(mode))) throw new DatastoreRefusal("BAD_ADAPTER", "The session has no strict sql_mode, so the store can change a value and give only a warning. Set STRICT_TRANS_TABLES");
-    return /mariadb/i.test(String(version));
-  } finally {
-    connection.release();
-  }
+  const { rows } = await serverDriver(MYSQL_DIALECT, () => connectionOf(pool)).read(function* (): SqlProgram<SqlAnswer> {
+    return yield read("SELECT VERSION() AS version, @@SESSION.sql_mode AS mode");
+  });
+  const { version, mode } = rows[0]!;
+  if (!/STRICT_(?:TRANS|ALL)_TABLES|TRADITIONAL/.test(String(mode))) throw new DatastoreRefusal("BAD_ADAPTER", "The session has no strict sql_mode, so the store can change a value and give only a warning. Set STRICT_TRANS_TABLES");
+  return /mariadb/i.test(String(version));
 }
 
 /** This function makes an adapter of a database of MySQL or MariaDB with the tables of a catalog. It finds the product from the version of the server. */

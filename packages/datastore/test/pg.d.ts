@@ -4,7 +4,7 @@ declare module "pg" {
 
   /** A pool of connections. */
   class Pool implements PostgresPool {
-    constructor(options: { readonly connectionString: string; readonly max?: number });
+    constructor(options: { readonly connectionString: string; readonly max?: number; readonly connectionTimeoutMillis?: number; readonly query_timeout?: number });
     connect: PostgresPool["connect"];
     query(text: string, values?: unknown[]): Promise<{ readonly rows: Record<string, unknown>[] }>;
     on(event: "error", listener: (error: Error) => void): this;

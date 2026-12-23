@@ -77,6 +77,23 @@ describe("the adapter", () => {
     await adapter.close();
   });
 
+  it("closes a lost connection, also in the first question to the server, and sends no more statements to it", async () => {
+    const cut = Object.assign(new Error("Connection lost: The server closed the connection."), { code: "PROTOCOL_CONNECTION_LOST" });
+    const first = fakePool({ fail: () => { throw cut; } });
+    await expect(mysqlAdapter({ catalog: CONTRACT_CATALOG, pool: first.pool })).rejects.toBe(cut);
+    expect([first.queries.length, first.ends]).toEqual([1, ["destroy"]]);
+
+    let isLost = false;
+    const { pool, queries, ends } = fakePool({ fail: (sql) => { if (isLost && !sql.startsWith("SET")) throw cut; } });
+    const adapter = await mysqlAdapter({ catalog: CONTRACT_CATALOG, pool });
+    [ends.length, queries.length, isLost] = [0, 0, true];
+    await expect(adapter.write([{ type: "set", collection: "s-people", id: "p1", row: PEOPLE[0]! }])).rejects.toBe(cut);
+    await expect(adapter.collection("s-people").get("p1")).rejects.toBe(cut);
+    expect(ends).toEqual(["destroy", "destroy"]);
+    expect(queries).not.toContain("ROLLBACK");
+    await adapter.close();
+  });
+
   it("does not use a connection again when its rollback fails", async () => {
     let isLost = false;
     const { pool, ends } = fakePool({

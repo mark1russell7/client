@@ -24,7 +24,12 @@
  * - `datastore.document.map` gives the mapping of a container of documents to tables, with the rows of documents.
  *   `datastore.document.unmap` gives the documents of the rows again. They are pure.
  * - `datastore.graph.get`, `list`, `find` and `indexes` read the nodes and the edges of a graph container. `datastore.graph.set`
- *   and `datastore.graph.delete` write one of them. Only these two, `datastore.store.change` and `datastore.native.write` write.
+ *   and `datastore.graph.delete` write one of them. Only these two, `datastore.store.change`, `datastore.native.write`
+ *   and `datastore.migration.run` write.
+ * - `datastore.store.import` reads the definitions of a store, and gives the change that adds them to the catalog.
+ *   `datastore.store.drift` gives each difference of the two. They change nothing: refer to `@procedures/datastore/import`.
+ * - `datastore.migration.plan` makes the plan of typed changes for a live store, and `datastore.migration.run` does its steps.
+ *   Refer to `@procedures/datastore/migrate`. Only the owner of a store has these four procedures: refer to `ownerOf`.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
@@ -47,6 +52,7 @@ import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
 import { changeNeeds, shapesWithNoData } from "./contract/definitions.js";
 import { explainQuery } from "./contract/planner.js";
 import { DatastoreRefusal } from "./contract/refusal.js";
+import { ownerProcedures, type OwnerHostOptions } from "./owner.js";
 import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
 import {
@@ -232,7 +238,7 @@ const CATALOG_READ: Effects = { reads: ["datastore"], writes: [], idempotent: tr
 export type HostStore = Pick<Datastore, "system" | "capabilities"> & { readonly catalog?: Catalog | undefined };
 
 /** The settings of a host. */
-export interface DatastoreHostOptions {
+export interface DatastoreHostOptions extends OwnerHostOptions {
   /**
    * This function gives an open store by its id, for the caller of the context. It gives `undefined` for an id with no
    * store, and for a store that the caller cannot see. The two cases have one answer, so a caller does not learn which
@@ -478,7 +484,7 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf)), ...nativeProcedures(openProcedures(options.openStoreOf), options.callerOf)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf)), ...ownerProcedures(options), ...nativeProcedures(openProcedures(options.openStoreOf), options.callerOf)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */
