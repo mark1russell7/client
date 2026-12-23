@@ -70,12 +70,34 @@ const NAMES: ReadonlyMap<string, StoreFaultCode> = new Map(
   (
     [
       ["STORE_UNREACHABLE", ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "EHOSTDOWN", "ENETUNREACH", "ENETDOWN", "UND_ERR_CONNECT_TIMEOUT", "MongoServerSelectionError", "ER_CON_COUNT_ERROR", "08001", "08004", "53300", "57P03"]],
-      ["STORE_CUT", ["ECONNRESET", "ECONNABORTED", "EPIPE", "UND_ERR_SOCKET", "MongoNetworkError", "MongoPoolClearedError", "MongoPoolClosedError", "PROTOCOL_CONNECTION_LOST", "ER_SERVER_SHUTDOWN", "SocketClosedUnexpectedlyError", "08000", "08003", "08006", "08007", "57P01", "57P02"]],
-      ["STORE_TIMEOUT", ["ETIMEDOUT", "ESOCKETTIMEDOUT", "TimeoutError", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "MongoNetworkTimeoutError", "MongoOperationTimeoutError", "PROTOCOL_SEQUENCE_TIMEOUT", "57014"]],
+      ["STORE_CUT", ["ECONNRESET", "ECONNABORTED", "EPIPE", "UND_ERR_SOCKET", "MongoNetworkError", "MongoPoolClearedError", "MongoPoolClosedError", "PROTOCOL_CONNECTION_LOST", "ER_SERVER_SHUTDOWN", "SocketClosedUnexpectedlyError", "MaxRetriesPerRequestError", "08000", "08003", "08006", "08007", "57P01", "57P02"]],
+      ["STORE_TIMEOUT", ["ETIMEDOUT", "ESOCKETTIMEDOUT", "TimeoutError", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "MongoNetworkTimeoutError", "MongoOperationTimeoutError", "PROTOCOL_SEQUENCE_TIMEOUT", "ER_QUERY_TIMEOUT", "ER_STATEMENT_TIMEOUT", "57014"]],
       ["STORE_BUSY", ["ER_LOCK_DEADLOCK", "ER_LOCK_WAIT_TIMEOUT", "40001", "40P01", "55P03"]],
     ] as const
   ).flatMap(([code, names]) => names.map((name) => [name, code] as const)),
 );
+
+/**
+ * The texts of the errors that have no code of their own, each at the start of its message. The first six lines are texts of the
+ * package `pg` and its pool. The next line is a text of `mysql2`, and the rest are texts of the clients of Redis and of its server.
+ */
+const TEXTS: readonly (readonly [text: string, code: StoreFaultCode])[] = [
+  // The pool sends no statement before it has a connection.
+  ["timeout exceeded when trying to connect", "STORE_UNREACHABLE"],
+  ["Connection terminated due to connection timeout", "STORE_UNREACHABLE"],
+  ["Connection terminated", "STORE_CUT"],
+  ["Client has encountered a connection error", "STORE_CUT"],
+  ["Query read timeout", "STORE_TIMEOUT"],
+  ["timeout expired", "STORE_TIMEOUT"],
+  ["Can't add new command when connection is in closed state", "STORE_CUT"],
+  ["Socket closed unexpectedly", "STORE_CUT"],
+  ["The client is closed", "STORE_CUT"],
+  ["Connection is closed.", "STORE_CUT"],
+  ["Command timed out", "STORE_TIMEOUT"],
+  // The server refuses the command before it does it: it reads its file, or a script runs too long.
+  ["LOADING ", "STORE_UNREACHABLE"],
+  ["BUSY ", "STORE_BUSY"],
+];
 
 /** The number codes of MongoDB: a server that stops or gives its role away, a passed time limit, and a lock. */
 const MONGO_CODES: ReadonlyMap<unknown, StoreFaultCode> = new Map([
@@ -123,6 +145,9 @@ function canHaveWritten(cause: unknown): boolean {
 
 /** This function gives the code of one error of a driver, without its causes. */
 function ownCode({ name, code, errcode, syscall, message, errorLabels }: DriverError): StoreFaultCode | undefined {
+  // An adapter that makes its own error gives the code of the fault.
+  const stated = STORE_FAULT_CODES.find((one) => one === code);
+  if (stated !== undefined) return stated;
   // The driver does not know if the server did the commit of the transaction.
   if (Array.isArray(errorLabels) && errorLabels.includes("UnknownTransactionCommitResult")) return "STORE_CUT";
   if (code === "ERR_SQLITE_ERROR") return SQLITE_LOCKS.has(Number(errcode) & 0xff) ? "STORE_BUSY" : undefined;
@@ -130,8 +155,7 @@ function ownCode({ name, code, errcode, syscall, message, errorLabels }: DriverE
   // A connection that did not open sent nothing, whatever the reason.
   if (known !== undefined) return syscall === "connect" ? "STORE_UNREACHABLE" : known;
   if (typeof name === "string" && name.startsWith("Mongo")) return MONGO_CODES.get(code);
-  // The driver of Postgres gives no code for a connection that closes.
-  return typeof message === "string" && message.startsWith("Connection terminated") ? "STORE_CUT" : undefined;
+  return typeof message === "string" ? TEXTS.find(([text]) => message.startsWith(text))?.[1] : undefined;
 }
 
 /** This function gives the code of the fault of an error, or nothing for an error of a different kind. It also reads the causes. */

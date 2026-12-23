@@ -20,11 +20,17 @@ export interface FaultyAdapter extends StoreAdapter {
   readonly calls: string[];
 }
 
-/** This function gives an adapter behind the faults of a plan. A kind with no meaning for a call is an error of the test. */
-export function faultyAdapter(adapter: StoreAdapter, plan: FaultPlan): FaultyAdapter {
+/** This function does one call behind the faults of a plan. */
+export type BehindFaults = <T>(run: () => Promise<T>) => Promise<T>;
+
+/**
+ * This function gives the function that puts each call behind the faults of a plan. A kind with no meaning for a call is an error
+ * of the test.
+ */
+export function behindFaults(plan: FaultPlan): BehindFaults {
   const problems = checkFaultPlan(plan);
   if (problems.length > 0) throw new RangeError(problems.join("; "));
-  const calls: string[] = [];
+  let count = 0;
   const apply = async (call: number, direction: Direction): Promise<void> => {
     for (const fault of faultsOf(plan, call)) {
       if (fault.direction !== direction) continue;
@@ -34,18 +40,28 @@ export function faultyAdapter(adapter: StoreAdapter, plan: FaultPlan): FaultyAda
       else throw new RangeError(`a call to a store has no fault of the kind ${fault.kind}`);
     }
   };
+  return async (run) => {
+    const call = count++;
+    await apply(call, "up");
+    const answer = await run();
+    await apply(call, "down");
+    return answer;
+  };
+}
+
+/** This function gives an adapter behind the faults of a plan. */
+export function faultyAdapter(adapter: StoreAdapter, plan: FaultPlan): FaultyAdapter {
+  const behindPlan = behindFaults(plan);
+  const calls: string[] = [];
   /** This function puts each method of an object behind the faults. */
   const behind = <T extends object>(target: T, name: (method: string) => string): T =>
     new Proxy(target, {
       get: (own, key) => {
         const method = Reflect.get(own, key) as unknown;
         if (typeof method !== "function" || typeof key !== "string") return method;
-        return async (...input: unknown[]) => {
-          const call = calls.push(name(key)) - 1;
-          await apply(call, "up");
-          const answer = (await Reflect.apply(method, own, input)) as unknown;
-          await apply(call, "down");
-          return answer;
+        return (...input: unknown[]) => {
+          calls.push(name(key));
+          return behindPlan(async () => (await Reflect.apply(method, own, input)) as unknown);
         };
       },
     });

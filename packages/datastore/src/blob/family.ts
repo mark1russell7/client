@@ -5,10 +5,15 @@
  *
  * A write first keeps the new bytes, and then changes the record in one step. Thus a reader sees the old file or the new
  * file, and a write that fails leaves the old one.
+ *
+ * The record decides. A write whose record can be in the store keeps its bytes, also after an error. Bytes that no record
+ * has wait for the sweep.
  */
 
+import { VersionConflictError } from "@procedures/client/query";
 import { StorageListeners } from "@procedures/collections";
 import type { FileContent, FileInfo, FileSource, StoreBucket } from "../contract/bucket.js";
+import { storeFaultCode } from "../contract/faults.js";
 import { conflictOf, refuseEntry, type EntryChange, type StorePage } from "../contract/key-space.js";
 import { pageMethod, untilDone, type KeyRecords } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
@@ -67,8 +72,13 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
   const parsedRecord = (text: string | undefined): FileRecord | undefined => (text === undefined ? undefined : (JSON.parse(text) as FileRecord));
   const infoOf = (name: string, { version, type, size }: VersionRecord): FileInfo => ({ name, type, size, version });
   const read = async (name: string): Promise<FileRecord | undefined> => liveOf(parsedRecord((await records.read(name))?.text));
-  const dropAll = async (versions: readonly VersionRecord[]): Promise<void> => {
-    for (const { version } of versions) await bytes.drop(version);
+  /** This function drops the bytes that no record has. A fault of the connection changes no file here, so the call has its answer, and the sweep does the rest. */
+  const dropAll = async (versions: readonly Pick<VersionRecord, "version">[]): Promise<void> => {
+    try {
+      for (const { version } of versions) await bytes.drop(version);
+    } catch (error) {
+      if (storeFaultCode(error) === undefined) throw error;
+    }
   };
 
   /**
@@ -117,14 +127,17 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
       }),
     put: async (name, source, { type, keep, seconds, expectedVersion }) => {
       const version = idOf(clock());
+      let isSent = false;
       try {
         const own: VersionRecord = { version, type, ...(await bytes.write(version, chunksOf(source))) };
-        await change(name, expectedVersion, (record) => ({
-          record: { versions: [own, ...(liveOf(record)?.versions ?? []).slice(0, keep - 1)], ...(seconds === undefined ? {} : { ends: clock() + seconds * 1000 }) },
-        }));
+        await change(name, expectedVersion, (record) => {
+          isSent = true;
+          return { record: { versions: [own, ...(liveOf(record)?.versions ?? []).slice(0, keep - 1)], ...(seconds === undefined ? {} : { ends: clock() + seconds * 1000 }) } };
+        });
         return infoOf(name, own);
       } catch (error) {
-        await bytes.drop(version);
+        // A record with a lost answer can be in the store, and then it needs these bytes. A conflict tells that it is not there.
+        if (!isSent || error instanceof VersionConflictError) await dropAll([{ version }]);
         throw error;
       }
     },

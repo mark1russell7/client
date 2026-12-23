@@ -68,22 +68,37 @@ describe("the keys in etcd", () => {
     const { server, store } = open();
     const keys = store.keySpace("cache");
     const cases = [
-      [() => ({ status: 503, text: SECRET }), "The etcd server refused /v3/kv/range with the status 503"],
-      [() => ({ status: 200, text: `${SECRET} {` }), "The etcd server ended its answer to /v3/kv/range"],
-      [() => ({ status: 200, text: "" }), "The etcd server ended its answer to /v3/kv/range"],
+      [() => ({ status: 503, text: SECRET }), "The etcd server refused /v3/kv/range with the status 503", "STORE_TIMEOUT"],
+      [() => ({ status: 502, text: SECRET }), "The etcd server refused /v3/kv/range with the status 502", "STORE_CUT"],
+      [() => ({ status: 200, text: `${SECRET} {` }), "The etcd server ended its answer to /v3/kv/range", "STORE_CUT"],
+      [() => ({ status: 200, text: "" }), "The etcd server ended its answer to /v3/kv/range", "STORE_CUT"],
       [
         () => {
           throw new Error(`connect ${url}`);
         },
         "The etcd server gave no answer to /v3/kv/range",
+        "STORE_CUT",
+      ],
+      [
+        () => {
+          throw new TypeError("fetch failed", { cause: Object.assign(new Error(`connect ECONNREFUSED ${url}`), { code: "ECONNREFUSED", syscall: "connect" }) });
+        },
+        "The etcd server gave no answer to /v3/kv/range",
+        "STORE_UNREACHABLE",
       ],
     ] as const;
-    for (const [fault, message] of cases) {
+    for (const [fault, message, code] of cases) {
       server.faults.push(fault);
       const error = await rejects(() => keys.get("a"), message);
-      expect(error).toMatchObject({ message });
-      expect(JSON.stringify([String(error), (error as Error).stack, (error as Error).cause])).not.toContain(SECRET);
+      expect(error).toMatchObject({ name: "StoreFault", code, changed: "nothing", retryable: true, cause: { message } });
+      const { cause } = error as { readonly cause: Error };
+      expect(JSON.stringify([String(error), (error as Error).stack, cause, String(cause), cause.stack, cause.cause])).not.toContain(SECRET);
     }
+    // An answer with a different status is not a fault of the connection.
+    server.faults.push(() => ({ status: 401, text: SECRET }));
+    const refused = await rejects(() => keys.get("a"), "a refused request");
+    expect(refused).toMatchObject({ name: "Error", message: "The etcd server refused /v3/kv/range with the status 401" });
+    expect(refused).not.toHaveProperty("code");
   });
 });
 
