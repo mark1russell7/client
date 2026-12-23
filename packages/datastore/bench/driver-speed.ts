@@ -1,5 +1,5 @@
 /**
- * The speed gate of the stores. The claim: the extra time of a call through the datastore is `LIMIT_MS` or less. The gate has a read,
+ * The speed gate against the drivers. The claim: the extra time of a call through the datastore is `LIMIT_MS` or less. The gate has a read,
  * a write and a page of a list, on SQLite and on MongoDB.
  *
  * - The extra time of a round is the time of the arm minus the time of the driver. The two are from the same round on the same runner.

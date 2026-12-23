@@ -91,7 +91,8 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graphql.query",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.writeMany", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete", "datastore.key.set", "datastore.key.add", "datastore.bucket.put", "datastore.bucket.delete", "datastore.bucket.restore", "datastore.bucket.sweep", "datastore.graphql.mutate"],
-    // The definitions of a store show each of its containers, so a read of them is not in the level read
+    // The definitions of a store show each of its containers, so a read of them is not in the level read.
+    // A text in the language of a store can use each table, so no right on one table is sufficient
     manage: ["datastore.tableMake", "datastore.change", "datastore.store.change", "datastore.store.import", "datastore.store.drift", "datastore.migration.plan", "datastore.migration.run", "datastore.native.read", "datastore.native.write"],
   }),
   family("workflows", "Workflow documents", {

@@ -1,5 +1,6 @@
 ---
 "@procedures/datastore": minor
+"@procedures/access": patch
 "@procedures/apps": patch
 ---
 

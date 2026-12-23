@@ -1,5 +1,5 @@
 /**
- * The cases of the speed gate of the stores: a read, a write and a page of a list, on SQLite and on MongoDB. The arm `plain` does the
+ * The cases of the speed gate against the drivers: a read, a write and a page of a list, on SQLite and on MongoDB. The arm `plain` does the
  * work with the driver of the store, and the arm `datastore` does the same work through the datastore. The gate holds the extra time.
  */
 

@@ -1,5 +1,5 @@
 /**
- * One child of the speed gate of the stores, in its own process: `--arm <arm> --case <id>`. It prints the JSON line of `freshRun`.
+ * One child of the speed gate against the drivers, in its own process: `--arm <arm> --case <id>`. It prints the JSON line of `freshRun`.
  *
  * - `ms` is the median time of one call over the samples. One sample is `CALLS` calls, one after the other.
  * - `hash` is the hash of the answers. Two children of one arm with different answers stop the run.

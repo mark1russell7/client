@@ -1399,11 +1399,11 @@ const { findings } = await runDifferential([tableContender("SQLite", (catalog) =
 
 An adapter has only the differences of its store. The common part of each group is a family: keys, files, documents, graphs, the systems of others, and the SQL products. The test `src/adapter-size.test.ts` names the files of each family, and it prints one row for each adapter. It fails for an adapter that is larger than its budget, and for one that repeats code of its family.
 
-### The speed of a store
+### The extra time of a call
 
-The workflow `store-speed.yml` compares a read, a write and a page of a list with the driver of the store, on SQLite and on MongoDB. The limit is the extra time of one call. `bench/driver-cases.ts` has the limits.
+The scripts `bench/driver-run.ts` and `bench/driver-gate.ts` compare a read, a write and a page of a list with the driver of the store. They measure SQLite and MongoDB. The limit is the extra time of one call. `bench/driver-cases.ts` has the limits.
 
-Each run also has an arm with a planted delay. A gate that does not see the delay gives no pass. A start of the workflow with `plant` puts the delay in the datastore, and the gate must fail.
+Each run also has an arm with a planted delay. A gate that does not see the delay gives no pass. The flag `--plant` of `bench/driver-run.ts` puts the delay in the datastore, and the gate must fail.
 
 ## The procedures
 

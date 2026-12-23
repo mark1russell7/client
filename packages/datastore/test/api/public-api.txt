@@ -579,6 +579,7 @@ documentOfRows: dist/document/table-rows.d.ts#documentOfRows
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 explainQuery: dist/contract/explain.d.ts#explainQuery
 fallbackStrategy: dist/contract/live/fallback.d.ts#fallbackStrategy
+featureRecords: dist/contract/features.d.ts#featureRecords
 finishDocuments: dist/document/query.d.ts#finishDocuments
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 liveAbort: dist/contract/live/format.d.ts#liveAbort
@@ -619,6 +620,18 @@ type TextPlace: dist/definition-text/draft.d.ts#TextPlace
 type TextProblem: dist/definition-text/draft.d.ts#TextProblem
 planOfText: dist/definition-text/text.d.ts#planOfText
 textOfCatalog: dist/definition-text/text.d.ts#textOfCatalog
+
+## ./duckdb (dist/duckdb/index.d.ts): names
+
+DUCKDB_CAPABILITIES: dist/duckdb/index.d.ts#DUCKDB_CAPABILITIES
+DUCKDB_DIALECT: dist/duckdb/dialect.d.ts#DUCKDB_DIALECT
+DuckdbAdapterOptions: dist/duckdb/index.d.ts#DuckdbAdapterOptions
+type DuckdbConnection: dist/duckdb/pool.d.ts#DuckdbConnection
+type DuckdbFiles: dist/duckdb/files.d.ts#DuckdbFiles
+type DuckdbInstance: dist/duckdb/pool.d.ts#DuckdbInstance
+type DuckdbReader: dist/duckdb/pool.d.ts#DuckdbReader
+type DuckdbStatement: dist/duckdb/pool.d.ts#DuckdbStatement
+duckdbAdapter: dist/duckdb/index.d.ts#duckdbAdapter
 
 ## ./etcd (dist/etcd/index.d.ts): names
 
@@ -3893,7 +3906,7 @@ export interface DocumentSpanInput extends DocumentPlace, DocumentSpan {
 export declare const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput>;
 
 ### dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
-export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "NOT_COMPLETE", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY"];
+export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "NOT_COMPLETE", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY", "NO_RIGHT"];
 
 ### dist/document/procedure-schemas.d.ts#OpenStoreRefusal
 export interface OpenStoreRefusal {
@@ -3931,7 +3944,7 @@ export type StoreChangeOutput = {
 export declare const StoreChangeOutputSchema: z.ZodType<StoreChangeOutput>;
 
 ### dist/document/procedures.d.ts#OpenHostStore
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph" | "keySpace" | "bucket">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph" | "keySpace" | "bucket" | "features" | "native">;
 
 ### dist/document/procedures.d.ts#OpenStoreHost
 export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => OpenHostStore | undefined | Promise<OpenHostStore | undefined>;
@@ -5245,6 +5258,7 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly openStoreOf?: OpenStoreHost;
     readonly uploadsOf?: UploadHost;
     readonly graphqlOf?: GraphqlHost;
+    readonly callerOf?: CallerOf;
 }
 
 ### dist/module.d.ts#HostSearch

@@ -1,5 +1,5 @@
 /**
- * The tests of the speed gate of the stores: the verdict on made-up records, and the answers of the two arms. The records show that
+ * The tests of the speed gate against the drivers: the verdict on made-up records, and the answers of the two arms. The records show that
  * the gate blocks a slow call, and that a gate that does not see its planted delay is no pass. No test here reads a clock.
  */
 
@@ -26,7 +26,7 @@ function jobsOf(extra: { readonly own?: (operation: Operation) => number; readon
   });
 }
 
-describe("the speed gate of the stores", () => {
+describe("the speed gate against the drivers", () => {
   it("passes a small extra time, and sees the planted delay", () => {
     const speed = storeSpeed(jobsOf({}));
     expect(speed).toMatchObject({ outcome: "pass", reasons: [] });

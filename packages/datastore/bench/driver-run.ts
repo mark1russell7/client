@@ -1,5 +1,5 @@
 /**
- * One job of the speed gate of the stores: `--job <n> --rounds <n> --out <file> [--plant]`. Each child is a fresh process, and one
+ * One job of the speed gate against the drivers: `--job <n> --rounds <n> --out <file> [--plant]`. Each child is a fresh process, and one
  * child starts at a time. The job writes the records of each arm against the driver. `--plant` is the flip test: the gate must fail.
  */
 

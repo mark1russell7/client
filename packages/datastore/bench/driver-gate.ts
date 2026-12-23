@@ -1,5 +1,5 @@
 /**
- * The speed gate of the stores: `--jobs <folder>`. This script reads the job files of one run and prints the reading of each case.
+ * The speed gate against the drivers: `--jobs <folder>`. This script reads the job files of one run and prints the reading of each case.
  * It fails for a `block` and for a `no read`, with an error annotation that names the cases and the CPU models.
  */
 
@@ -23,9 +23,9 @@ for (const { case: id, limit, own, planted } of readings) {
   console.log(`${id}: ${one.median.toFixed(3)} ms extra (${one.low.toFixed(3)} to ${one.high.toFixed(3)}), limit ${limit} ms: ${own.outcome}. With the planted delay: ${delayed.median.toFixed(3)} ms, ${planted.outcome}`);
 }
 const reason = reasons.join("; ");
-console.log(`store speed gate over ${jobs.length} jobs: ${outcome}${reason === "" ? "" : `: ${reason}`}`);
+console.log(`driver speed gate over ${jobs.length} jobs: ${outcome}${reason === "" ? "" : `: ${reason}`}`);
 if (outcome !== "pass") {
   const read = outcome === "block" ? "beyond" : "no read";
-  writeGateLine(gateLine(STORE_CASES.map((id) => ({ case: id, outcome: read })), { title: "The speed gate of the stores", enforced: true, models: jobModels(jobs.map(({ env }) => env)), reason }));
+  writeGateLine(gateLine(STORE_CASES.map((id) => ({ case: id, outcome: read })), { title: "The speed gate against the drivers", enforced: true, models: jobModels(jobs.map(({ env }) => env)), reason }));
   process.exitCode = 1;
 }

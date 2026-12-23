@@ -1,4 +1,4 @@
-/** The arms of the speed gate of the stores. The two arms of a store give the same answer, so the gate compares the same work. */
+/** The arms of the speed gate against the drivers. The two arms of a store give the same answer, so the gate compares the same work. */
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
