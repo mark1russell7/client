@@ -64,9 +64,9 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
   const isOver = (time: number | undefined): boolean => time !== undefined && time <= clock();
   /** This function gives the record of a text, when the file is there. A deleted file and a file after its time are not there. */
   const liveOf = (record: FileRecord | undefined): FileRecord | undefined => (record === undefined || record.grace !== undefined || isOver(record.ends) ? undefined : record);
-  const recordOf = (text: string | undefined): FileRecord | undefined => (text === undefined ? undefined : (JSON.parse(text) as FileRecord));
+  const parsedRecord = (text: string | undefined): FileRecord | undefined => (text === undefined ? undefined : (JSON.parse(text) as FileRecord));
   const infoOf = (name: string, { version, type, size }: VersionRecord): FileInfo => ({ name, type, size, version });
-  const read = async (name: string): Promise<FileRecord | undefined> => liveOf(recordOf((await records.read(name))?.text));
+  const read = async (name: string): Promise<FileRecord | undefined> => liveOf(parsedRecord((await records.read(name))?.text));
   const dropAll = async (versions: readonly VersionRecord[]): Promise<void> => {
     for (const { version } of versions) await bytes.drop(version);
   };
@@ -78,7 +78,7 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
   const change = async (name: string, expected: string | null | undefined, next: (record: FileRecord | undefined) => { readonly record: FileRecord | undefined } | undefined): Promise<boolean> => {
     const lost = await untilDone(name, async () => {
       const found = await records.read(name);
-      const record = recordOf(found?.text);
+      const record = parsedRecord(found?.text);
       const last = liveOf(record)?.versions[0];
       if (expected !== undefined && (last?.version ?? null) !== expected) throw conflictOf(name, expected, last && { value: infoOf(name, last), version: last.version });
       const result = next(record);
@@ -99,7 +99,7 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
   const all = async function* ({ prefix, after, limit }: StorePage): AsyncIterable<readonly [name: string, record: FileRecord]> {
     for (let last = after; ; ) {
       const texts = await page!({ prefix, after: last, limit });
-      for (const { name, text } of texts) yield [name, recordOf(text)!];
+      for (const { name, text } of texts) yield [name, parsedRecord(text)!];
       if (texts.length < limit) return;
       last = texts.at(-1)!.name;
     }

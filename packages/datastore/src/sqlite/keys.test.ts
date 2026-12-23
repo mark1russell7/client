@@ -11,7 +11,7 @@ import { inProcesses } from "../../test/processes.js";
 import { openDatastore, type EntryChange } from "../contract/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { KEYS_TABLE, sqliteAdapter } from "./index.js";
-import { sqliteKeys } from "./keys.js";
+import { POLL_MS, sqliteKeys } from "./keys.js";
 
 let folder = "";
 beforeAll(() => void (folder = mkdtempSync(join(tmpdir(), "datastore-keys-"))));
@@ -81,6 +81,25 @@ describe("the keys of a SQLite file", () => {
     await wait(20);
     expect(seen).toEqual(["set a", "set b", "set c"]);
     await store.close();
+  });
+
+  it("have a feed that tells the changes of a different connection one time, also when a listener writes between them", async () => {
+    const path = join(folder, "between.db");
+    const [db, other] = [openDatabase(path), openDatabase(path)];
+    const [keys, others] = [sqliteKeys(db, { now: Date.now }), sqliteKeys(other, { now: Date.now })];
+    const records = keys.records("ctr-a");
+    const seen: string[] = [];
+    await records.observe!(({ type, name }) => {
+      seen.push(`${type} ${name}`);
+      if (name === "a") void records.write("d", "1", {});
+    });
+    await others.records("ctr-a").write("a", "1", {});
+    await others.records("ctr-a").write("b", "1", {});
+    await records.write("c", "1", {});
+    // The looks after this time find no more changes.
+    await wait(3 * POLL_MS);
+    expect(seen).toEqual(["set a", "set b", "set c", "set d"]);
+    for (const one of [keys, others, db, other]) one.close();
   });
 
   it("leave the file as it was after a start that fails", () => {

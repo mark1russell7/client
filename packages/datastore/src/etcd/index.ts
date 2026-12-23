@@ -40,7 +40,7 @@ export interface EtcdResponse {
   readonly body: AsyncIterable<Uint8Array> | null;
 }
 
-/** The function that sends a request. The `fetch` of Node.js has this form. */
+/** The function that sends a request, for example `(url, request) => fetch(url, request as RequestInit)` in Node.js. */
 export type EtcdFetch = (
   url: string,
   request: { readonly method: "POST"; readonly headers: Readonly<Record<string, string>>; readonly body: string; readonly signal?: LiveSignal },

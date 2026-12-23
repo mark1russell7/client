@@ -52,7 +52,7 @@ export async function followsModel(create: () => RecordsUnderTest | Promise<Reco
       const model = memoryRecords(() => time);
       /** An old version of a name, in the store and in the model. */
       const old = new Map<string, readonly [own: string, model: string]>();
-      const textOf = async (records: KeyRecords, one: string): Promise<string | undefined> => (await records.read(one))?.text;
+      const storedText = async (records: KeyRecords, one: string): Promise<string | undefined> => (await records.read(one))?.text;
       try {
         for (const step of list) {
           if (step.kind === "pass") {
@@ -76,9 +76,9 @@ export async function followsModel(create: () => RecordsUnderTest | Promise<Reco
             // A hash of an equal text is an equal version in some stores, so only a different text makes an old version.
             old.delete(step.name);
             const [before] = sides;
-            if (before !== undefined && (await textOf(model, step.name)) !== before.text) old.set(step.name, [before.version, sides[1]!.version]);
+            if (before !== undefined && (await storedText(model, step.name)) !== before.text) old.set(step.name, [before.version, sides[1]!.version]);
           }
-          for (const one of NAMES) expect(await textOf(own.records, one), one).toBe(await textOf(model, one));
+          for (const one of NAMES) expect(await storedText(own.records, one), one).toBe(await storedText(model, one));
         }
       } finally {
         await own.close?.();

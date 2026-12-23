@@ -40,6 +40,6 @@ export {
 } from "./key-space.js";
 export { compareNames } from "./order.js";
 export * from "./datastore.js";
-export { TRANSACTION_LEVELS, type ContainerData, type DataRecord, type DataWrite, type TransactionLevel } from "./operations.js";
+export { TRANSACTION_LEVELS, type ContainerData, type DataRecord, type DatastoreWrite, type DataWrite, type TransactionLevel } from "./operations.js";
 export { explainQuery, PLAN_STEPS, type PlanStep, type PlanStepName, type QueryExplanation } from "./planner.js";
 export * from "./live/index.js";

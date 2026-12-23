@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter } from "../contract/adapter.js";
 import { builtOn, type CapabilityId } from "../contract/capabilities.js";
-import type { Datastore, DatastoreWrite } from "../contract/datastore.js";
+import type { Datastore } from "../contract/datastore.js";
+import type { DatastoreWrite } from "../contract/operations.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 
 /** What a proof gets with its open datastore. */

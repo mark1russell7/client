@@ -1,6 +1,8 @@
 // The root registers nothing: import "@procedures/datastore/register", or give the module to createRegistry()
 export * from "./module.js";
 export * from "./types.js";
+export * from "./data/schemas.js";
+export type { DataHost } from "./data/procedures.js";
 export type { FileCellHost, HostRow } from "./file-cell/read.js";
 export {
   DATASTORE_ATTRIBUTES,

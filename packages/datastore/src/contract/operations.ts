@@ -15,7 +15,6 @@ import type { CollectionStorage } from "@procedures/collections";
 import type { DatastoreRow } from "./adapter.js";
 import type { Bucket } from "./bucket.js";
 import type { CapabilityId } from "./capabilities.js";
-import type { DatastoreWrite } from "./datastore.js";
 import { pageOf, refuseEntry, type ExpectedOptions, type KeySpace, type PageOptions } from "./key-space.js";
 import { compareNames } from "./order.js";
 
@@ -121,6 +120,12 @@ export function cellsOf(container: string, id: string, value: unknown): Readonly
   return isRecord(value) ? value : refuseEntry(container, id, "the value of a row is not an object of cells");
 }
 
+/** One write of `write`. `table` is the id or the name of a table. */
+export type DatastoreWrite =
+  | { readonly type: "set"; readonly table: string; readonly id: string; readonly row: DatastoreRow; readonly expectedVersion?: string | null | undefined }
+  | { readonly type: "delete"; readonly table: string; readonly id: string; readonly expectedVersion?: string | null | undefined }
+  | { readonly type: "clear"; readonly table: string };
+
 /** What the operations of a table need from the open datastore. */
 export interface TableParts {
   readonly table: string;
@@ -132,7 +137,7 @@ export interface TableParts {
 
 /** This function makes the operations of a table. */
 export function tableData({ table, rows, write, versionOf, level }: TableParts): ContainerData {
-  const recordOf = (row: DatastoreRow): DataRecord => {
+  const rowRecord = (row: DatastoreRow): DataRecord => {
     const version = versionOf(row);
     return { id: row.id, value: row.values, ...(version === undefined ? {} : { version }) };
   };
@@ -141,12 +146,12 @@ export function tableData({ table, rows, write, versionOf, level }: TableParts):
     shape: "table",
     get: async (id) => {
       const row = await rows.get(id);
-      return row && recordOf(row);
+      return row && rowRecord(row);
     },
     list: async (page = {}) => {
       const { prefix = "", after, limit } = pageOf(page);
       const own = (await rows.getAll()).filter(({ id }) => id.startsWith(prefix) && (after === undefined || compareNames(id, after) > 0));
-      return own.sort((a, b) => compareNames(a.id, b.id)).slice(0, limit).map(recordOf);
+      return own.sort((a, b) => compareNames(a.id, b.id)).slice(0, limit).map(rowRecord);
     },
     write: async (id, value, options) => void (await write([setOf(id, value, options)])),
     delete: async (id, options) => (await write([{ type: "delete", table, id, ...options }]))[0]!,

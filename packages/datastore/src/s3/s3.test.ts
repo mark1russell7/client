@@ -131,14 +131,14 @@ describe("the S3 adapter", () => {
 
 describe("the key of the account", () => {
   const SECRETS = ["secret7f3a", "session7f3a", "AKIDPLANTED"];
-  const textOf = (error: unknown): string => `${String(error)} ${(error as Error).stack ?? ""} ${JSON.stringify(error)} ${String((error as Error).cause ?? "")}`;
+  const wordsOfError = (error: unknown): string => `${String(error)} ${(error as Error).stack ?? ""} ${JSON.stringify(error)} ${String((error as Error).cause ?? "")}`;
 
   it("is not in an error of a server that gives no answer, or that repeats the key in its answer", async () => {
     const { files, plant, answer } = open();
     for (const fault of [new TypeError(`fetch failed for https://AKIDPLANTED:secret7f3a@s3.example.test`), answer(403, `<Error><Code>SignatureDoesNotMatch</Code><Message>${SECRETS.join(" ")}</Message></Error>`)]) {
       plant(() => fault);
       for (const call of [() => files.get("a"), () => files.put("a", one(1), text), () => files.list(), () => files.sweep()]) {
-        const error = textOf(await rejects(call, "a call"));
+        const error = wordsOfError(await rejects(call, "a call"));
         for (const secret of SECRETS) expect(error).not.toContain(secret);
       }
     }

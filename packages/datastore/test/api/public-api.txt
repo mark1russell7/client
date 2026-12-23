@@ -39,6 +39,28 @@ DATASTORE_REFUSAL_EVENT: dist/telemetry.d.ts#DATASTORE_REFUSAL_EVENT
 DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
 DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 DATASTORE_WATCH_EVENT: dist/telemetry.d.ts#DATASTORE_WATCH_EVENT
+DATA_CODES: dist/data/schemas.d.ts#DATA_CODES
+DataDeleteInput: dist/data/schemas.d.ts#DataDeleteInput
+DataDeleteInputSchema: dist/data/schemas.d.ts#DataDeleteInputSchema
+DataGetInput: dist/data/schemas.d.ts#DataGetInput
+DataGetInputSchema: dist/data/schemas.d.ts#DataGetInputSchema
+type DataHost: dist/data/procedures.d.ts#DataHost
+DataListInput: dist/data/schemas.d.ts#DataListInput
+DataListInputSchema: dist/data/schemas.d.ts#DataListInputSchema
+DataListOutput: dist/data/schemas.d.ts#DataListOutput
+DataListOutputSchema: dist/data/schemas.d.ts#DataListOutputSchema
+DataPatchInput: dist/data/schemas.d.ts#DataPatchInput
+DataPatchInputSchema: dist/data/schemas.d.ts#DataPatchInputSchema
+DataPlace: dist/data/schemas.d.ts#DataPlace
+DataRecordOutput: dist/data/schemas.d.ts#DataRecordOutput
+DataRecordOutputSchema: dist/data/schemas.d.ts#DataRecordOutputSchema
+DataRefusal: dist/data/schemas.d.ts#DataRefusal
+DataTransactInput: dist/data/schemas.d.ts#DataTransactInput
+DataTransactInputSchema: dist/data/schemas.d.ts#DataTransactInputSchema
+DataWriteInput: dist/data/schemas.d.ts#DataWriteInput
+DataWriteInputSchema: dist/data/schemas.d.ts#DataWriteInputSchema
+DataWriteOutput: dist/data/schemas.d.ts#DataWriteOutput
+DataWriteOutputSchema: dist/data/schemas.d.ts#DataWriteOutputSchema
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
 ExplainInput: dist/types.d.ts#ExplainInput
@@ -66,6 +88,15 @@ SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
+
+## ./blob (dist/blob/index.d.ts): names
+
+BlobFileBytesOptions: dist/blob/index.d.ts#BlobFileBytesOptions
+type FileBytes: dist/blob/family.d.ts#FileBytes
+blobFileBytes: dist/blob/index.d.ts#blobFileBytes
+bucketFamily: dist/blob/family.d.ts#bucketFamily
+checkedNames: dist/blob/family.d.ts#checkedNames
+fileFromMedia: dist/blob/index.d.ts#fileFromMedia
 
 ## ./catalog (dist/catalog/index.d.ts): names
 
@@ -187,22 +218,33 @@ CatalogChange: dist/contract/datastore.d.ts#CatalogChange
 CatalogChanges: dist/contract/datastore.d.ts#CatalogChanges
 ClosedContext: dist/contract/closed.d.ts#ClosedContext
 ClosedPart: dist/contract/closed.d.ts#ClosedPart
+type ContainerData: dist/contract/operations.d.ts#ContainerData
 DEFAULT_LIVE_BEAT_MS: dist/contract/live/source.d.ts#DEFAULT_LIVE_BEAT_MS
+type DataRecord: dist/contract/operations.d.ts#DataRecord
+type DataWrite: dist/contract/operations.d.ts#DataWrite
 Datastore: dist/contract/datastore.d.ts#Datastore
 DatastoreClosedError: dist/contract/closed.d.ts#DatastoreClosedError
 DatastoreOptions: dist/contract/datastore.d.ts#DatastoreOptions
 DatastoreRefusal: dist/contract/refusal.d.ts#DatastoreRefusal
 DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
 DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
-DatastoreWrite: dist/contract/datastore.d.ts#DatastoreWrite
+type DatastoreWrite: dist/contract/operations.d.ts#DatastoreWrite
 EVIDENCE: dist/contract/capabilities.d.ts#EVIDENCE
+type EntryChange: dist/contract/key-space.d.ts#EntryChange
+type EntryListener: dist/contract/key-space.d.ts#EntryListener
+type ExpectedOptions: dist/contract/key-space.d.ts#ExpectedOptions
 type FileContent: dist/contract/bucket.d.ts#FileContent
+type FileDeleteOptions: dist/contract/bucket.d.ts#FileDeleteOptions
 type FileGetOptions: dist/contract/bucket.d.ts#FileGetOptions
 type FileInfo: dist/contract/bucket.d.ts#FileInfo
 type FilePutOptions: dist/contract/bucket.d.ts#FilePutOptions
 type FileRange: dist/contract/bucket.d.ts#FileRange
+type FileSource: dist/contract/bucket.d.ts#FileSource
+type FileStream: dist/contract/bucket.d.ts#FileStream
+type FileStreamOptions: dist/contract/bucket.d.ts#FileStreamOptions
 type KeyEntry: dist/contract/key-space.d.ts#KeyEntry
 type KeySpace: dist/contract/key-space.d.ts#KeySpace
+type KeySpaceEntry: dist/contract/key-space.d.ts#KeySpaceEntry
 type KeyWriteOptions: dist/contract/key-space.d.ts#KeyWriteOptions
 LEVELS: dist/contract/capabilities.d.ts#LEVELS
 LIVE_MESSAGE_TYPES: dist/contract/live/format.d.ts#LIVE_MESSAGE_TYPES
@@ -247,6 +289,7 @@ LiveWatchInputSchema: dist/contract/live/format.d.ts#LiveWatchInputSchema
 MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
 MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
 NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
+type NamedKeyEntry: dist/contract/key-space.d.ts#NamedKeyEntry
 PAGE_LIMIT: dist/contract/key-space.d.ts#PAGE_LIMIT
 PLAN_STEPS: dist/contract/planner.d.ts#PLAN_STEPS
 type PageOptions: dist/contract/key-space.d.ts#PageOptions
@@ -254,21 +297,27 @@ type PlanStep: dist/contract/planner.d.ts#PlanStep
 type PlanStepName: dist/contract/planner.d.ts#PlanStepName
 type QueryExplanation: dist/contract/planner.d.ts#QueryExplanation
 RowProblem: dist/contract/refusal.d.ts#RowProblem
+STREAM_BYTES: dist/contract/bucket.d.ts#STREAM_BYTES
+type StopFeed: dist/contract/key-space.d.ts#StopFeed
 StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
 type StoreBucket: dist/contract/bucket.d.ts#StoreBucket
 StoreChange: dist/contract/adapter.d.ts#StoreChange
 StoreCollection: dist/contract/adapter.d.ts#StoreCollection
 StoreContainer: dist/contract/adapter.d.ts#StoreContainer
 type StoreKeySpace: dist/contract/key-space.d.ts#StoreKeySpace
+type StorePage: dist/contract/key-space.d.ts#StorePage
 StorePlan: dist/contract/adapter.d.ts#StorePlan
 StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
 StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
 StoreReshape: dist/contract/adapter.d.ts#StoreReshape
 StoreWrite: dist/contract/adapter.d.ts#StoreWrite
+TRANSACTION_LEVELS: dist/contract/operations.d.ts#TRANSACTION_LEVELS
+type TransactionLevel: dist/contract/operations.d.ts#TransactionLevel
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
 applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
 builtOn: dist/contract/capabilities.d.ts#builtOn
 changeNeeds: dist/contract/definitions.d.ts#changeNeeds
+compareNames: dist/contract/order.d.ts#compareNames
 definitionNeeds: dist/contract/definitions.d.ts#definitionNeeds
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 explainQuery: dist/contract/planner.d.ts#explainQuery
@@ -288,6 +337,15 @@ readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
 
+## ./etcd (dist/etcd/index.d.ts): names
+
+ETCD_CAPABILITIES: dist/etcd/index.d.ts#ETCD_CAPABILITIES
+EtcdAdapterOptions: dist/etcd/index.d.ts#EtcdAdapterOptions
+EtcdFetch: dist/etcd/index.d.ts#EtcdFetch
+EtcdResponse: dist/etcd/index.d.ts#EtcdResponse
+etcdAdapter: dist/etcd/index.d.ts#etcdAdapter
+etcdRecords: dist/etcd/index.d.ts#etcdRecords
+
 ## ./file-cell (dist/file-cell/index.d.ts): names
 
 CellFileError: dist/file-cell/index.d.ts#CellFileError
@@ -306,6 +364,12 @@ uploadCellFiles: dist/file-cell/index.d.ts#uploadCellFiles
 viewOfType: dist/file-cell/index.d.ts#viewOfType
 withCellFiles: dist/file-cell/index.d.ts#withCellFiles
 withoutCellFile: dist/file-cell/index.d.ts#withoutCellFile
+
+## ./folder (dist/folder/index.d.ts): names
+
+FOLDER_CAPABILITIES: dist/folder/index.d.ts#FOLDER_CAPABILITIES
+FolderAdapterOptions: dist/folder/index.d.ts#FolderAdapterOptions
+folderAdapter: dist/folder/index.d.ts#folderAdapter
 
 ## ./graph (dist/graph/index.d.ts): names
 
@@ -376,6 +440,16 @@ SchemasOfCatalog: dist/move/move.d.ts#SchemasOfCatalog
 catalogOfSchemas: dist/move/move.d.ts#catalogOfSchemas
 schemasOfCatalog: dist/move/move.d.ts#schemasOfCatalog
 
+## ./redis (dist/redis/index.d.ts): names
+
+REDIS_CAPABILITIES: dist/redis/index.d.ts#REDIS_CAPABILITIES
+REDIS_KINDS: dist/redis/kinds.d.ts#REDIS_KINDS
+RedisAdapterOptions: dist/redis/index.d.ts#RedisAdapterOptions
+type RedisKind: dist/redis/kinds.d.ts#RedisKind
+type RedisKindRecord: dist/redis/kinds.d.ts#RedisKindRecord
+redisAdapter: dist/redis/index.d.ts#redisAdapter
+redisRecords: dist/redis/index.d.ts#redisRecords
+
 ## ./register (dist/register.d.ts): names
 
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
@@ -385,9 +459,22 @@ createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 
+## ./s3 (dist/s3/index.d.ts): names
+
+S3AdapterOptions: dist/s3/index.d.ts#S3AdapterOptions
+type S3Provider: dist/s3/providers.d.ts#S3Provider
+type S3ProviderName: dist/s3/providers.d.ts#S3ProviderName
+type S3StoreAnswer: dist/s3/index-records.d.ts#S3StoreAnswer
+type S3StoreFetch: dist/s3/index-records.d.ts#S3StoreFetch
+S3_NAME_BYTES: dist/s3/index-records.d.ts#S3_NAME_BYTES
+S3_PROVIDERS: dist/s3/providers.d.ts#S3_PROVIDERS
+s3Adapter: dist/s3/index.d.ts#s3Adapter
+s3Capabilities: dist/s3/index.d.ts#s3Capabilities
+
 ## ./sqlite (dist/sqlite/index.d.ts): names
 
 ID_COLUMN: dist/sqlite/tables.d.ts#ID_COLUMN
+KEYS_TABLE: dist/sqlite/keys.d.ts#KEYS_TABLE
 META_TABLE: dist/sqlite/tables.d.ts#META_TABLE
 REST_COLUMN: dist/sqlite/tables.d.ts#REST_COLUMN
 SQLITE_CAPABILITIES: dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
@@ -414,6 +501,34 @@ provenLevels: dist/testing/table.d.ts#provenLevels
 readCapabilityTable: dist/testing/table.d.ts#readCapabilityTable
 
 ## Declarations
+
+### dist/blob/family.d.ts#FileBytes
+export interface FileBytes {
+    write(id: string, chunks: AsyncIterable<Uint8Array>): Promise<{
+        readonly size: number;
+        readonly parts?: unknown;
+    }>;
+    read(id: string, parts: unknown, start: number, end: number): Promise<Uint8Array | undefined>;
+    drop(id: string): Promise<void>;
+    ids(): Promise<readonly string[]>;
+}
+
+### dist/blob/family.d.ts#bucketFamily
+export declare function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock): StoreBucket;
+
+### dist/blob/family.d.ts#checkedNames
+export declare function checkedNames(container: string, files: StoreBucket, problemOf: (name: string) => string | undefined): StoreBucket;
+
+### dist/blob/index.d.ts#BlobFileBytesOptions
+export interface BlobFileBytesOptions {
+    readonly chunkBytes?: number | undefined;
+}
+
+### dist/blob/index.d.ts#blobFileBytes
+export declare function blobFileBytes(bytes: ByteStore, folder: string, { chunkBytes }?: BlobFileBytesOptions): FileBytes;
+
+### dist/blob/index.d.ts#fileFromMedia
+export declare function fileFromMedia(media: ReadableMediaStore, id: string): AsyncIterable<Uint8Array>;
 
 ### dist/catalog/algebra.d.ts#SchemaAlgebra
 export type SchemaAlgebra = ChangeAlgebra<Catalog, SchemaChange, ChangeProblem>;
@@ -1043,6 +1158,7 @@ export interface DatastoreRow {
 export interface StoreAdapter {
     readonly system: string;
     readonly capabilities: CapabilityList;
+    readonly readOnly?: string | undefined;
     collection(stored: string): StoreCollection;
     write(batch: readonly StoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     versionOf?(row: DatastoreRow): string | undefined;
@@ -1115,16 +1231,25 @@ export declare function adapterProblems(adapter: StoreAdapter): AdapterProblem[]
 ### dist/contract/bucket.d.ts#Bucket
 export interface Bucket {
     get(name: string, options?: FileGetOptions): Promise<FileContent | undefined>;
-    put(name: string, bytes: Uint8Array, options: FilePutOptions): Promise<FileInfo>;
-    delete(name: string): Promise<boolean>;
+    stream(name: string, options?: FileStreamOptions): Promise<FileStream | undefined>;
+    put(name: string, source: FileSource, options: FilePutOptions): Promise<FileInfo>;
+    delete(name: string, options?: FileDeleteOptions): Promise<boolean>;
+    restore(name: string): Promise<boolean>;
     list(page?: PageOptions): Promise<readonly FileInfo[]>;
     versions(name: string): Promise<readonly FileInfo[]>;
+    observe(listener: EntryListener): Promise<StopFeed>;
+    sweep(): Promise<number>;
 }
 
 ### dist/contract/bucket.d.ts#FileContent
 export interface FileContent {
     readonly info: FileInfo;
     readonly bytes: Uint8Array;
+}
+
+### dist/contract/bucket.d.ts#FileDeleteOptions
+export interface FileDeleteOptions extends ExpectedOptions {
+    readonly graceSeconds?: number | undefined;
 }
 
 ### dist/contract/bucket.d.ts#FileGetOptions
@@ -1142,7 +1267,7 @@ export interface FileInfo {
 }
 
 ### dist/contract/bucket.d.ts#FilePutOptions
-export interface FilePutOptions {
+export interface FilePutOptions extends ExpectedOptions {
     readonly type: string;
     readonly seconds?: number | undefined;
 }
@@ -1153,17 +1278,35 @@ export interface FileRange {
     readonly end: number;
 }
 
+### dist/contract/bucket.d.ts#FileSource
+export type FileSource = Uint8Array | AsyncIterable<Uint8Array>;
+
+### dist/contract/bucket.d.ts#FileStream
+export interface FileStream {
+    readonly info: FileInfo;
+    readonly chunks: AsyncIterable<Uint8Array>;
+}
+
+### dist/contract/bucket.d.ts#FileStreamOptions
+export interface FileStreamOptions extends Pick<FileGetOptions, "version"> {
+    readonly chunkBytes?: number | undefined;
+}
+
+### dist/contract/bucket.d.ts#STREAM_BYTES
+export declare const STREAM_BYTES: number;
+
 ### dist/contract/bucket.d.ts#StoreBucket
 export interface StoreBucket {
     get(name: string, options: FileGetOptions): Promise<FileContent | undefined>;
-    put(name: string, bytes: Uint8Array, options: FilePutOptions & {
+    put(name: string, source: FileSource, options: FilePutOptions & {
         readonly keep: number;
     }): Promise<FileInfo>;
-    delete(name: string): Promise<boolean>;
-    list?(page: PageOptions & {
-        readonly limit: number;
-    }): Promise<readonly FileInfo[]>;
+    delete(name: string, options: FileDeleteOptions): Promise<boolean>;
+    restore?(name: string): Promise<boolean>;
+    list?(page: StorePage): Promise<readonly FileInfo[]>;
     versions?(name: string): Promise<readonly FileInfo[]>;
+    observe?(listener: EntryListener): Promise<StopFeed>;
+    sweep?(): Promise<number>;
 }
 
 ### dist/contract/capabilities.d.ts#CAPABILITIES
@@ -1320,6 +1463,10 @@ export declare const CAPABILITIES: {
         readonly group: "key";
         readonly title: "Add to a number in one step";
     };
+    readonly "key-feed": {
+        readonly group: "key";
+        readonly title: "Tell each change of a key";
+    };
     readonly "file-value": {
         readonly group: "file";
         readonly title: "Keep a file with its type";
@@ -1339,6 +1486,18 @@ export declare const CAPABILITIES: {
     readonly "file-expiry": {
         readonly group: "file";
         readonly title: "Remove a file after a time";
+    };
+    readonly "file-swap": {
+        readonly group: "file";
+        readonly title: "Refuse a file over a newer file";
+    };
+    readonly "file-grace": {
+        readonly group: "file";
+        readonly title: "Give a deleted file back";
+    };
+    readonly "file-feed": {
+        readonly group: "file";
+        readonly title: "Tell each change of a file";
     };
 };
 
@@ -1424,6 +1583,9 @@ export interface Datastore<C = never> {
     readonly catalog: Catalog;
     readonly system: string;
     readonly capabilities: CapabilityList;
+    readonly readOnly?: string;
+    data(container: string): ContainerData;
+    transact(level: TransactionLevel, writes: readonly DataWrite[]): Promise<readonly boolean[]>;
     collection(table: string): CollectionStorage<DatastoreRow>;
     keySpace(container: string): KeySpace;
     bucket(container: string): Bucket;
@@ -1441,23 +1603,6 @@ export interface DatastoreOptions<C = never, P = unknown> {
     readonly changes?: CatalogChanges<C, P>;
 }
 
-### dist/contract/datastore.d.ts#DatastoreWrite
-export type DatastoreWrite = {
-    readonly type: "set";
-    readonly table: string;
-    readonly id: string;
-    readonly row: DatastoreRow;
-    readonly expectedVersion?: string | null | undefined;
-} | {
-    readonly type: "delete";
-    readonly table: string;
-    readonly id: string;
-    readonly expectedVersion?: string | null | undefined;
-} | {
-    readonly type: "clear";
-    readonly table: string;
-};
-
 ### dist/contract/datastore.d.ts#openDatastore
 export declare function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C>;
 
@@ -1466,6 +1611,20 @@ export declare const changeNeeds: (before: Catalog, after: Catalog) => readonly 
 
 ### dist/contract/definitions.d.ts#definitionNeeds
 export declare function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[];
+
+### dist/contract/key-space.d.ts#EntryChange
+export interface EntryChange {
+    readonly type: "set" | "delete";
+    readonly name: string;
+}
+
+### dist/contract/key-space.d.ts#EntryListener
+export type EntryListener = (change: EntryChange) => void;
+
+### dist/contract/key-space.d.ts#ExpectedOptions
+export interface ExpectedOptions {
+    readonly expectedVersion?: string | null | undefined;
+}
 
 ### dist/contract/key-space.d.ts#KeyEntry
 export interface KeyEntry {
@@ -1477,15 +1636,26 @@ export interface KeyEntry {
 export interface KeySpace {
     get(key: string): Promise<KeyEntry | undefined>;
     set(key: string, value: unknown, options?: KeyWriteOptions): Promise<void>;
-    delete(key: string): Promise<boolean>;
+    delete(key: string, options?: ExpectedOptions): Promise<boolean>;
     keys(page?: PageOptions): Promise<readonly string[]>;
+    entries(page?: PageOptions): Promise<readonly KeySpaceEntry[]>;
     add(key: string, by: number, options?: Pick<KeyWriteOptions, "seconds">): Promise<number>;
+    observe(listener: EntryListener): Promise<StopFeed>;
+}
+
+### dist/contract/key-space.d.ts#KeySpaceEntry
+export interface KeySpaceEntry extends NamedKeyEntry {
+    readonly parts: Readonly<Record<string, string>>;
 }
 
 ### dist/contract/key-space.d.ts#KeyWriteOptions
-export interface KeyWriteOptions {
+export interface KeyWriteOptions extends ExpectedOptions {
     readonly seconds?: number | undefined;
-    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/contract/key-space.d.ts#NamedKeyEntry
+export interface NamedKeyEntry extends KeyEntry {
+    readonly key: string;
 }
 
 ### dist/contract/key-space.d.ts#PAGE_LIMIT
@@ -1498,16 +1668,24 @@ export interface PageOptions {
     readonly limit?: number | undefined;
 }
 
+### dist/contract/key-space.d.ts#StopFeed
+export type StopFeed = () => void;
+
 ### dist/contract/key-space.d.ts#StoreKeySpace
 export interface StoreKeySpace {
     get(key: string): Promise<KeyEntry | undefined>;
     set(key: string, value: unknown, options: KeyWriteOptions): Promise<void>;
-    delete(key: string): Promise<boolean>;
-    keys?(page: PageOptions & {
-        readonly limit: number;
-    }): Promise<readonly string[]>;
+    delete(key: string, options: ExpectedOptions): Promise<boolean>;
+    keys?(page: StorePage): Promise<readonly string[]>;
+    entries?(page: StorePage): Promise<readonly NamedKeyEntry[]>;
     add?(key: string, by: number, options: Pick<KeyWriteOptions, "seconds">): Promise<number | undefined>;
+    observe?(listener: EntryListener): Promise<StopFeed>;
 }
+
+### dist/contract/key-space.d.ts#StorePage
+export type StorePage = PageOptions & {
+    readonly limit: number;
+};
 
 ### dist/contract/live/apply.d.ts#LiveApplied
 export interface LiveApplied {
@@ -1795,6 +1973,65 @@ export declare function liveSession(source: LiveSource, options?: LiveSessionOpt
 ### dist/contract/live/source.d.ts#memoryLiveSource
 export declare function memoryLiveSource(options?: MemoryLiveSourceOptions): MemoryLiveSource;
 
+### dist/contract/operations.d.ts#ContainerData
+export interface ContainerData {
+    readonly shape: "table" | "key" | "file";
+    get(id: string): Promise<DataRecord | undefined>;
+    list(page?: PageOptions): Promise<readonly DataRecord[]>;
+    write(id: string, value: unknown, options?: ExpectedOptions): Promise<void>;
+    patch(id: string, fields: Readonly<Record<string, unknown>>): Promise<DataRecord | undefined>;
+    delete(id: string, options?: ExpectedOptions): Promise<boolean>;
+    writeMany(records: Iterable<Pick<DataRecord, "id" | "value">> | AsyncIterable<Pick<DataRecord, "id" | "value">>): Promise<number>;
+    stream(page?: Pick<PageOptions, "prefix" | "after">): AsyncIterable<DataRecord>;
+}
+
+### dist/contract/operations.d.ts#DataRecord
+export interface DataRecord {
+    readonly id: string;
+    readonly value: unknown;
+    readonly version?: string;
+}
+
+### dist/contract/operations.d.ts#DataWrite
+export type DataWrite = {
+    readonly container: string;
+    readonly id: string;
+} & ExpectedOptions & ({
+    readonly type: "set";
+    readonly value: unknown;
+} | {
+    readonly type: "patch";
+    readonly fields: Readonly<Record<string, unknown>>;
+} | {
+    readonly type: "delete";
+});
+
+### dist/contract/operations.d.ts#DatastoreWrite
+export type DatastoreWrite = {
+    readonly type: "set";
+    readonly table: string;
+    readonly id: string;
+    readonly row: DatastoreRow;
+    readonly expectedVersion?: string | null | undefined;
+} | {
+    readonly type: "delete";
+    readonly table: string;
+    readonly id: string;
+    readonly expectedVersion?: string | null | undefined;
+} | {
+    readonly type: "clear";
+    readonly table: string;
+};
+
+### dist/contract/operations.d.ts#TRANSACTION_LEVELS
+export declare const TRANSACTION_LEVELS: readonly ["one-record", "one-container", "commit", "snapshot", "serial"];
+
+### dist/contract/operations.d.ts#TransactionLevel
+export type TransactionLevel = (typeof TRANSACTION_LEVELS)[number];
+
+### dist/contract/order.d.ts#compareNames
+export declare function compareNames(a: string, b: string): number;
+
 ### dist/contract/planner.d.ts#PLAN_STEPS
 export declare const PLAN_STEPS: readonly ["from", "joins", "compute", "where", "group", "order", "limit", "select"];
 
@@ -1835,7 +2072,7 @@ export declare class DatastoreRefusal extends Error {
 }
 
 ### dist/contract/refusal.d.ts#DatastoreRefusalCode
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY";
 
 ### dist/contract/refusal.d.ts#RowProblem
 export interface RowProblem {
@@ -1849,6 +2086,136 @@ export interface RowProblem {
 
 ### dist/contract/refusal.d.ts#isDatastoreRefusal
 export declare function isDatastoreRefusal(error: unknown): boolean;
+
+### dist/data/procedures.d.ts#DataHost
+export type DataHost = (place: DataPlace & {
+    readonly access: "read" | "write";
+}, context: ProcedureContext) => Pick<Datastore, "data" | "transact"> | undefined | Promise<Pick<Datastore, "data" | "transact"> | undefined>;
+
+### dist/data/schemas.d.ts#DATA_CODES
+export declare const DATA_CODES: readonly ["NOT_FOUND", "BAD_LEVEL", "VERSION_CONFLICT", "TOO_LARGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY"];
+
+### dist/data/schemas.d.ts#DataDeleteInput
+export interface DataDeleteInput extends DataGetInput, ExpectedOptions {
+}
+
+### dist/data/schemas.d.ts#DataDeleteInputSchema
+export declare const DataDeleteInputSchema: z.ZodType<DataDeleteInput>;
+
+### dist/data/schemas.d.ts#DataGetInput
+export interface DataGetInput extends DataPlace {
+    readonly id: string;
+}
+
+### dist/data/schemas.d.ts#DataGetInputSchema
+export declare const DataGetInputSchema: z.ZodType<DataGetInput>;
+
+### dist/data/schemas.d.ts#DataListInput
+export interface DataListInput extends DataPlace, PageOptions {
+}
+
+### dist/data/schemas.d.ts#DataListInputSchema
+export declare const DataListInputSchema: z.ZodType<DataListInput>;
+
+### dist/data/schemas.d.ts#DataListOutput
+export type DataListOutput = {
+    readonly ok: true;
+    readonly records: readonly DataRecord[];
+} | DataRefusal;
+
+### dist/data/schemas.d.ts#DataListOutputSchema
+export declare const DataListOutputSchema: z.ZodType<DataListOutput>;
+
+### dist/data/schemas.d.ts#DataPatchInput
+export interface DataPatchInput extends DataGetInput {
+    readonly fields: Readonly<Record<string, unknown>>;
+}
+
+### dist/data/schemas.d.ts#DataPatchInputSchema
+export declare const DataPatchInputSchema: z.ZodType<DataPatchInput>;
+
+### dist/data/schemas.d.ts#DataPlace
+export interface DataPlace {
+    readonly store: string;
+    readonly container: string;
+}
+
+### dist/data/schemas.d.ts#DataRecordOutput
+export type DataRecordOutput = {
+    readonly ok: true;
+    readonly record?: DataRecord;
+} | DataRefusal;
+
+### dist/data/schemas.d.ts#DataRecordOutputSchema
+export declare const DataRecordOutputSchema: z.ZodType<DataRecordOutput>;
+
+### dist/data/schemas.d.ts#DataRefusal
+export interface DataRefusal {
+    readonly ok: false;
+    readonly code: (typeof DATA_CODES)[number];
+    readonly message: string;
+    readonly capability?: CapabilityId;
+}
+
+### dist/data/schemas.d.ts#DataTransactInput
+export interface DataTransactInput {
+    readonly store: string;
+    readonly level: TransactionLevel;
+    readonly writes: readonly DataWrite[];
+}
+
+### dist/data/schemas.d.ts#DataTransactInputSchema
+export declare const DataTransactInputSchema: z.ZodType<DataTransactInput>;
+
+### dist/data/schemas.d.ts#DataWriteInput
+export interface DataWriteInput extends DataGetInput, ExpectedOptions {
+    readonly value: unknown;
+}
+
+### dist/data/schemas.d.ts#DataWriteInputSchema
+export declare const DataWriteInputSchema: z.ZodType<DataWriteInput>;
+
+### dist/data/schemas.d.ts#DataWriteOutput
+export type DataWriteOutput = {
+    readonly ok: true;
+    readonly changed: readonly boolean[];
+} | DataRefusal;
+
+### dist/data/schemas.d.ts#DataWriteOutputSchema
+export declare const DataWriteOutputSchema: z.ZodType<DataWriteOutput>;
+
+### dist/etcd/index.d.ts#ETCD_CAPABILITIES
+export declare const ETCD_CAPABILITIES: CapabilityList;
+
+### dist/etcd/index.d.ts#EtcdAdapterOptions
+export interface EtcdAdapterOptions {
+    readonly url: string;
+    readonly fetch: EtcdFetch;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+    readonly writes?: boolean | undefined;
+    readonly prefixOf?: ((container: StoreContainer) => string) | undefined;
+}
+
+### dist/etcd/index.d.ts#EtcdFetch
+export type EtcdFetch = (url: string, request: {
+    readonly method: "POST";
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: string;
+    readonly signal?: LiveSignal;
+}) => Promise<EtcdResponse>;
+
+### dist/etcd/index.d.ts#EtcdResponse
+export interface EtcdResponse {
+    readonly ok: boolean;
+    readonly status: number;
+    readonly body: AsyncIterable<Uint8Array> | null;
+}
+
+### dist/etcd/index.d.ts#etcdAdapter
+export declare function etcdAdapter(options: EtcdAdapterOptions): StoreAdapter;
+
+### dist/etcd/index.d.ts#etcdRecords
+export declare function etcdRecords(options: EtcdAdapterOptions, start: string): KeyRecords;
 
 ### dist/file-cell/cell.d.ts#CellFileRecord
 export interface CellFileRecord {
@@ -1944,6 +2311,19 @@ export interface HostRow {
     readonly catalog: Catalog;
     readonly row: DatastoreRow;
 }
+
+### dist/folder/index.d.ts#FOLDER_CAPABILITIES
+export declare const FOLDER_CAPABILITIES: CapabilityList;
+
+### dist/folder/index.d.ts#FolderAdapterOptions
+export interface FolderAdapterOptions {
+    readonly root: string;
+    readonly chunkBytes?: number | undefined;
+    readonly now?: Clock | undefined;
+}
+
+### dist/folder/index.d.ts#folderAdapter
+export declare function folderAdapter({ root: folder, chunkBytes, now }: FolderAdapterOptions): Promise<StoreAdapter>;
 
 ### dist/graph/index.d.ts#GRAPH_CAPABILITIES
 export declare const GRAPH_CAPABILITIES: CapabilityList;
@@ -2114,6 +2494,7 @@ export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
 export interface DatastoreHostOptions {
     readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
     readonly files?: FileCellHost;
+    readonly dataOf?: DataHost;
 }
 
 ### dist/module.d.ts#HostStore
@@ -2258,6 +2639,95 @@ export declare function catalogOfSchemas(workspace: string, documents: readonly 
 ### dist/move/move.d.ts#schemasOfCatalog
 export declare function schemasOfCatalog(catalog: Catalog): SchemasOfCatalog;
 
+### dist/redis/index.d.ts#REDIS_CAPABILITIES
+export declare const REDIS_CAPABILITIES: CapabilityList;
+
+### dist/redis/index.d.ts#RedisAdapterOptions
+export interface RedisAdapterOptions {
+    readonly send: (words: readonly string[]) => Promise<unknown>;
+    readonly subscribe?: ((pattern: string, listener: (channel: string, message: string) => void) => Promise<() => void>) | undefined;
+    readonly database?: number | undefined;
+    readonly prefixOf?: ((container: StoreContainer) => string) | undefined;
+    readonly kinds?: Readonly<Record<string, RedisKind>> | undefined;
+    readonly readOnly?: string | undefined;
+    readonly close?: (() => Promise<void>) | undefined;
+}
+
+### dist/redis/index.d.ts#redisAdapter
+export declare function redisAdapter(options: RedisAdapterOptions): StoreAdapter;
+
+### dist/redis/index.d.ts#redisRecords
+export declare function redisRecords({ send, subscribe, database }: RedisAdapterOptions, start: string, kind: RedisKind): KeyRecords;
+
+### dist/redis/kinds.d.ts#REDIS_KINDS
+export declare const REDIS_KINDS: Readonly<Record<RedisKind, RedisKindRecord>>;
+
+### dist/redis/kinds.d.ts#RedisKind
+export type RedisKind = "string" | "hash" | "list" | "set" | "zset" | "stream";
+
+### dist/redis/kinds.d.ts#RedisKindRecord
+export interface RedisKindRecord {
+    readonly title: string;
+    readonly valueType: ValueType;
+    readonly textOf: (reply: unknown) => string;
+    readonly commandsOf: (text: string) => readonly Command[] | undefined;
+}
+
+### dist/s3/index-records.d.ts#S3StoreAnswer
+export interface S3StoreAnswer {
+    readonly status: number;
+    readonly headers: {
+        get(name: string): string | null;
+    };
+    arrayBuffer(): Promise<ArrayBuffer>;
+    text(): Promise<string>;
+}
+
+### dist/s3/index-records.d.ts#S3StoreFetch
+export type S3StoreFetch = (url: string, request: {
+    readonly method: "GET" | "PUT" | "HEAD" | "DELETE";
+    readonly headers: Record<string, string>;
+    readonly body?: Uint8Array<ArrayBuffer>;
+}) => Promise<S3StoreAnswer>;
+
+### dist/s3/index-records.d.ts#S3_NAME_BYTES
+export declare const S3_NAME_BYTES: number;
+
+### dist/s3/index.d.ts#S3AdapterOptions
+export interface S3AdapterOptions {
+    readonly endpoint: string;
+    readonly bucket: string;
+    readonly region: string;
+    readonly credentials: SigV4Credentials;
+    readonly provider: S3ProviderName | S3Provider;
+    readonly prefix?: string | undefined;
+    readonly fetch?: S3StoreFetch | undefined;
+    readonly chunkBytes?: number | undefined;
+    readonly now?: Clock | undefined;
+}
+
+### dist/s3/index.d.ts#s3Adapter
+export declare function s3Adapter(options: S3AdapterOptions): StoreAdapter;
+
+### dist/s3/index.d.ts#s3Capabilities
+export declare const s3Capabilities: ({ conditionalWrites }: Pick<S3Provider, "conditionalWrites">) => CapabilityList;
+
+### dist/s3/providers.d.ts#S3Provider
+export interface S3Provider {
+    readonly title: string;
+    readonly conditionalWrites: boolean;
+    readonly conditionalDeletes: boolean;
+    readonly objectVersions: "option" | "none" | "unknown";
+    readonly sources: readonly string[];
+    readonly notes?: string | undefined;
+}
+
+### dist/s3/providers.d.ts#S3ProviderName
+export type S3ProviderName = "aws" | "b2" | "minio" | "r2" | "versitygw";
+
+### dist/s3/providers.d.ts#S3_PROVIDERS
+export declare const S3_PROVIDERS: Readonly<Record<S3ProviderName, S3Provider>>;
+
 ### dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
 export declare const SQLITE_CAPABILITIES: CapabilityList;
 
@@ -2266,10 +2736,14 @@ export interface SqliteAdapterOptions {
     readonly catalog: Catalog;
     readonly path?: string;
     readonly open?: OpenOptions;
+    readonly now?: Clock;
 }
 
 ### dist/sqlite/index.d.ts#sqliteAdapter
-export declare function sqliteAdapter({ catalog, path, open }: SqliteAdapterOptions): StoreAdapter;
+export declare function sqliteAdapter({ catalog, path, open, now }: SqliteAdapterOptions): StoreAdapter;
+
+### dist/sqlite/keys.d.ts#KEYS_TABLE
+export declare const KEYS_TABLE = "_datastore_keys";
 
 ### dist/sqlite/tables.d.ts#ID_COLUMN
 export declare const ID_COLUMN = "_id";

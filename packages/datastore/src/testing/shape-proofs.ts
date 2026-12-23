@@ -186,7 +186,7 @@ export const KEY_PROOFS: Proofs = {
       await setImmediate();
       assert.deepEqual(seen, changes, "the changes after the end of the feed");
     },
-    (keys) => keys.observe(() => undefined),
+    (keys) => keys.observe(Boolean),
   ),
 };
 
@@ -326,6 +326,6 @@ export const FILE_PROOFS: Proofs = {
       await setImmediate();
       assert.deepEqual(seen, changes, "the changes after the end of the feed");
     },
-    (files) => files.observe(() => undefined),
+    (files) => files.observe(Boolean),
   ),
 };

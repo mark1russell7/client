@@ -26,7 +26,7 @@ import { DatastoreClosedError } from "./closed.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
 import { keyParts, VALUE_COLUMN } from "./key-parts.js";
 import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace, type NamedKeyEntry } from "./key-space.js";
-import { cellsOf, checkLevel, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
+import { type DatastoreWrite, cellsOf, checkLevel, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
 import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
@@ -42,12 +42,6 @@ export interface DatastoreOptions<C = never, P = unknown> {
   /** The language of `change`. Without it, `change` is refused. */
   readonly changes?: CatalogChanges<C, P>;
 }
-
-/** One write of `write`. `table` is the id or the name of a table. */
-export type DatastoreWrite =
-  | { readonly type: "set"; readonly table: string; readonly id: string; readonly row: DatastoreRow; readonly expectedVersion?: string | null | undefined }
-  | { readonly type: "delete"; readonly table: string; readonly id: string; readonly expectedVersion?: string | null | undefined }
-  | { readonly type: "clear"; readonly table: string };
 
 /**
  * The result of `change`: the new catalog with the number of its written records, or the problems in words. `rows` has
