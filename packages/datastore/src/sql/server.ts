@@ -4,7 +4,7 @@
  */
 
 import type { SqlDriver } from "./adapter.js";
-import { definitionPlan, readState } from "./definitions.js";
+import { definitionPlan, readState, undoSteps, type SqlState } from "./definitions.js";
 import type { SqlDialect, SqlFrame } from "./dialect.js";
 import { runLater, type SqlAnswer, type SqlProgram, type SqlStatement } from "./program.js";
 import type { SqlSchema } from "./tables.js";
@@ -61,10 +61,21 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
     }
   };
 
-  const follow = (next: SqlSchema): Promise<void> =>
-    framed(dialect.definitions, async (connection) => {
-      const { steps } = definitionPlan(dialect, next, await runLater(readState(dialect), connection.run));
-      for (const step of steps) await connection.run(step);
+  const follow = (next: SqlSchema, before: SqlSchema): Promise<void> =>
+    framed(dialect.definitions, async ({ run }) => {
+      const stateNow = (): Promise<SqlState> => runLater(readState(dialect), run);
+      const runAll = async (steps: readonly SqlStatement[]): Promise<void> => {
+        for (const step of steps) await run(step);
+      };
+      const first = await stateNow();
+      try {
+        await runAll(definitionPlan(dialect, next, first).steps);
+      } catch (error) {
+        // Without a rollback, the first steps stay. The old tables come back as far as the store lets them, and the first error goes
+        // to the caller. The lock stays until then, so no other program uses a new table before it goes.
+        if (!dialect.rollsBack && before !== next) await stateNow().then((now) => runAll(undoSteps(dialect, { next, before, first, now }))).catch(() => undefined);
+        throw error;
+      }
     });
 
   return {
@@ -77,14 +88,6 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
       }
     },
     write,
-    follow: async (next, before) => {
-      try {
-        await follow(next);
-      } catch (error) {
-        // Without a rollback, the first steps stay. The old tables come back as far as the store lets them, and the first error goes to the caller.
-        if (!dialect.rollsBack && before !== next) await follow(before).catch(() => undefined);
-        throw error;
-      }
-    },
+    follow,
   };
 }

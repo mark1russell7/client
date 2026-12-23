@@ -185,3 +185,24 @@ export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state
     ],
   };
 }
+
+/** The parts of a change that failed in a store with no rollback. */
+export interface FailedChange {
+  readonly next: SqlSchema;
+  readonly before: SqlSchema;
+  /** The state before the change. */
+  readonly first: SqlState;
+  /** The state after the step that failed. */
+  readonly now: SqlState;
+}
+
+/**
+ * This function gives the statements that put the old tables back after a change that failed. A table that the change made goes
+ * again. A table that was there before the change stays, also when no catalog has it, because it can have rows.
+ */
+export function undoSteps(dialect: SqlDialect, { next, before, first, now }: FailedChange): readonly SqlStatement[] {
+  const made = [...next.tables.keys()].filter((stored) => now.tables.has(stored) && !first.tables.has(stored));
+  // Two new tables can point to each other, so each key goes before the first table.
+  const keys = made.flatMap((stored) => [...(now.objects.get(stored) ?? [])].filter((name) => name.startsWith("fk:")).map((name) => dropObject(dialect, stored, name)));
+  return [...definitionPlan(dialect, before, now).steps, ...keys, ...made.map((stored) => define(`DROP TABLE ${tableName(dialect, stored)}`))];
+}
