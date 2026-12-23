@@ -1,5 +1,14 @@
 # @procedures/node
 
+## 0.74.1
+
+### Patch Changes
+
+- Updated dependencies [17acd86]
+  - @procedures/shell@0.74.1
+  - @procedures/client@0.74.1
+  - @procedures/fs@0.74.1
+
 ## 0.74.0
 
 ### Patch Changes

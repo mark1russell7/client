@@ -27,6 +27,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
 | `gh.run.download` | Download the artifacts of a run: names, patterns, folder | writes `fs` |
 | `gh.run.log` | The steps and the output lines of one job, without the echo of each script: job, contains, limit | reads |
+| `gh.run.waiting` | The runs of a workflow that wait and that a merge can cancel, with the reason to hold the merge: repo, workflow | reads |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
@@ -48,6 +49,25 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 - `gh.run.download` writes the files of the artifacts into `dir`. It declares `writes: ["fs"]`.
 - `gh` puts each artifact in a folder with its name. When the input selects one artifact, the files go directly into `dir`.
 - `gh` does not replace a file that exists. The download then fails. Thus the procedure is not destructive.
+
+### Tools that merge pull requests and read GitHub
+
+A release workflow with a concurrency group keeps one pending run. The run of a new merge cancels it, and that release does not happen. `gh.run.waiting` finds such a run before the merge.
+
+```typescript
+const { waiting, hold } = await client.exec(["gh", "run", "waiting"], { repo: "owner/name" });
+// { workflow: "release.yml", exists: true, waiting: [{ run: 123, status: "queued" }], hold: "a release run waits (123 queued)" }
+```
+
+These entries register no procedures. A tool uses them when it starts `gh` itself.
+
+| Entry | What it gives |
+|---|---|
+| `@procedures/gh/release-runs` | `releaseRunArgs` gives the arguments of `gh`. `releaseReadOf` reads the result: the waiting runs, no such workflow, or no read. |
+| `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status or a cut answer. |
+| `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. `describeGh` names a call of `gh` with no number and no commit. |
+
+- An answer that does not read is not "no run waits". The procedure throws, and `releaseHold(null)` gives a reason to hold.
 
 ### The GitHub API
 

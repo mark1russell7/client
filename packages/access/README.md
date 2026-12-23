@@ -251,19 +251,22 @@ refusalOfCall(readRights(needs), "datastore.rowSave", open); // => a reason: the
 
 The procedures `apps.families` and `apps.rightsOfCall` of `@procedures/apps` give the list and the rights of a call.
 
-## Changes of members and grants
+## Changes of members, roles and grants
 
-A change of a member or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.
+A change of a member, a role or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.
 
 | Change | Right of the actor |
 | --- | --- |
 | `member.set`, `member.remove` | `admin` on the workspace |
+| `role.set`, `role.remove` | `admin` on each workspace where the role applies, before and after the change |
 | `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
 
-- A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds.
+- A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds. A person also cannot define a role that gives their own role a new right.
 - Each change needs a passkey step-up of the actor, 5 minutes old or less. The host verifies the passkey and gives a `StepUp` record.
-- The actor must have the role `owner` in the workspace. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
-- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
+- The actor must have the role `owner` in the workspace. For a change of a role, this applies to each workspace of the role. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
+- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace, and no change removes a role that a member has.
+- A role with no `workspaces` applies in each workspace. Only a person who owns each one can define it. `changeWorkspaces` gives the workspaces of a change.
+- No change edits a built-in role.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
 
 `createPeopleModule` gives the module of the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call. `peopleProcedures` gives the same procedures as a list.
@@ -281,6 +284,6 @@ const registry = createRegistry(
 ```
 
 - `list`, `explain` and `check` read the model. `explain` refuses a workspace that the caller does not read. `check` decides a change with no write, so a page can ask for the passkey first.
-- `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
-- Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span.
+- `member.set`, `member.remove`, `role.set`, `role.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
+- Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span. The event of a role change also has each workspace of the role.
 - Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN, and a failure is an error record of severity ERROR, through `diagnostics` of `@mark1russell7/otel-ts/log`.

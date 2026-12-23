@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/datastore",
-  "version": "0.74.0",
+  "version": "0.74.1",
   "description": "The catalog of a datastore as data, the contract of a store adapter with its capability list, a memory adapter, the SQL layer, the adapters of SQLite, Postgres, MySQL, MongoDB, a graph, Redis, etcd, a folder, the S3 interface, an event log, values over time and a GraphQL service, the contract tests, the move from schema documents, and the procedures datastore.*.",
   "keywords": [
     "datastore",
@@ -110,6 +110,11 @@
       "types": "./dist/import/sqlite.d.ts",
       "import": "./dist/import/sqlite.js",
       "default": "./dist/import/sqlite.js"
+    },
+    "./live": {
+      "types": "./dist/live/index.d.ts",
+      "import": "./dist/live/index.js",
+      "default": "./dist/live/index.js"
     },
     "./memory": {
       "types": "./dist/memory/index.d.ts",
@@ -308,6 +313,7 @@
       "./file-cell",
       "./graphql",
       "./import",
+      "./live",
       "./memory",
       "./migrate",
       "./module",

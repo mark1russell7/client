@@ -19,6 +19,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./graphql` | An adapter that gives a GraphQL service as tables, and the import of its schema. |
 | `./graphql-face` | The GraphQL schema of an open store for a caller, and the answer of a GraphQL request. |
 | `./import` | The definitions of a store that exists as catalog records, and the drift check. Its readers are `./import/sqlite` and `./import/mongo`, and they operate in Node.js. |
+| `./live` | The apply rule of a live query, with no package. It is for a page that has its own transport. |
 | `./memory` | An adapter that keeps its rows, keys and files in memory. |
 | `./migrate` | The plan of a change of a live store, and the run of a plan with a stop and a way back. |
 | `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
@@ -1054,7 +1055,20 @@ const reader = readLiveQuery(strategy, { onChange: render });
 - The first strategy gets its turn again `againMs` (5 minutes) after the last change of the strategy.
 - Make one fallback strategy for each reader. Its `name` is the transport of the last session.
 
-The reader opens a new session from its position at these events:
+A page with its own transport uses the entry `./live`. It has the apply rule only and it imports no package:
+
+```ts
+import { applyLiveMessage, emptyLiveState, liveRows, liveSince } from "@procedures/datastore/live";
+
+const state = emptyLiveState();
+const onMessage = (message) => {
+  const { changed, behind } = applyLiveMessage(state, message);
+  if (changed) render(liveRows(state));
+  if (behind) openAgain(liveSince(state));
+};
+```
+
+The reader of `readLiveQuery` opens a new session from its position at these events:
 
 - an error, or the end of a stream
 - a time with no message (`idleMs`)

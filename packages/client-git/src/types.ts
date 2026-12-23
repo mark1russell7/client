@@ -1260,6 +1260,39 @@ export interface GitMergeAbortOutput {
   hash: string;
 }
 
+export const GitMergeProbeInputSchema: z.ZodObject<{
+  owner: z.ZodString;
+  repo: z.ZodString;
+  number: z.ZodNumber;
+  base: z.ZodString;
+  head: z.ZodString;
+  cache: z.ZodString;
+  url: z.ZodOptional<z.ZodString>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  owner: z.string().describe("The owner of the repository on GitHub"),
+  repo: z.string().describe("The name of the repository"),
+  number: z.number().int().min(1).describe("The number of the pull request"),
+  base: z.string().describe("The name of the base branch"),
+  head: z.string().describe("The full id of the head commit of the pull request"),
+  cache: z.string().describe("The folder of the bare caches. Each repository gets the folder <owner>/<repo>.git in it"),
+  url: z.string().optional().describe("The URL to fetch (default: the repository on GitHub)"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitMergeProbeInput = z.infer<typeof GitMergeProbeInputSchema>;
+
+/** The result of a merge test: a clean merge, or the paths with a conflict */
+export type GitMergeProbeOutput = { conflict: false } | { conflict: true; conflicts: string[] };
+
+export const GitMergeProbeOutputSchema: z.ZodType<GitMergeProbeOutput> = z.discriminatedUnion("conflict", [
+  z.looseObject({ conflict: z.literal(false).describe("False when the pull request merges with no conflict") }),
+  z.looseObject({
+    conflict: z.literal(true).describe("True when the merge has a conflict"),
+    conflicts: z.array(z.string()).describe("The files with conflicts"),
+  }),
+]);
+
 // =============================================================================
 // git.rebase.* Types - A rebase that is not interactive (roadmap R40)
 // =============================================================================
@@ -1594,6 +1627,98 @@ export const GitBranchListOutputSchema: z.ZodType<GitBranchListOutput> = z.loose
   branches: z.array(branchInfo).describe("The branches"),
   current: z.string().describe('The current branch ("HEAD" when detached)'),
 });
+
+// =============================================================================
+// git.objects.read, git.mergeFile and git.sharedTree.check Types
+// =============================================================================
+
+export const GitObjectsReadInputSchema: z.ZodObject<{
+  names: z.ZodArray<z.ZodString>;
+  encoding: z.ZodOptional<z.ZodEnum<{ utf8: "utf8"; base64: "base64" }>>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  names: z.array(z.string()).describe("The names of the objects, for example HEAD:<path>, a commit or the hash of a blob. One start of git reads all of them"),
+  encoding: z.enum(["utf8", "base64"]).optional().describe("The encoding of the content (default: utf8). Use base64 for content that is no text"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitObjectsReadInput = z.infer<typeof GitObjectsReadInputSchema>;
+
+/** One object of git.objects.read. A name that the repository does not have gives `found: false` and no other field. */
+export interface GitObjectRead {
+  name: string;
+  found: boolean;
+  type?: string | undefined;
+  hash?: string | undefined;
+  size?: number | undefined;
+  content?: string | undefined;
+}
+
+export interface GitObjectsReadOutput {
+  objects: GitObjectRead[];
+}
+
+export const GitObjectsReadOutputSchema: z.ZodType<GitObjectsReadOutput> = z.looseObject({
+  objects: z
+    .array(
+      z.looseObject({
+        name: z.string().describe("The name of the input"),
+        found: z.boolean().describe("False when the repository does not have the object"),
+        type: z.string().optional().describe("The type: blob, tree, commit or tag"),
+        hash: z.string().optional().describe("The hash of the object"),
+        size: z.number().optional().describe("The size of the content in bytes"),
+        content: z.string().optional().describe("The content, in the encoding of the input"),
+      })
+    )
+    .describe("One entry for each different name, in the order of the names"),
+});
+
+export const GitMergeFileInputSchema: z.ZodObject<{
+  ours: z.ZodString;
+  base: z.ZodString;
+  theirs: z.ZodString;
+  union: z.ZodOptional<z.ZodBoolean>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  ours: z.string().describe("The first text that comes from the base"),
+  base: z.string().describe("The text from which the two others come"),
+  theirs: z.string().describe("The second text that comes from the base"),
+  union: z.boolean().optional().describe("Keep the lines of both texts at a conflict, as merge=union of .gitattributes does (default: false)"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitMergeFileInput = z.infer<typeof GitMergeFileInputSchema>;
+
+/** The merge of three texts. With a conflict, the text has the conflict marks of git. */
+export type GitMergeFileOutput = { conflict: false; text: string } | { conflict: true; conflicts: number; text: string };
+
+export const GitMergeFileOutputSchema: z.ZodType<GitMergeFileOutput> = z.discriminatedUnion("conflict", [
+  z.looseObject({ conflict: z.literal(false).describe("False when git merged the texts"), text: z.string().describe("The merged text") }),
+  z.looseObject({
+    conflict: z.literal(true).describe("True when the two texts change the same lines"),
+    conflicts: z.number().describe("The count of the conflicts"),
+    text: z.string().describe("The merged text, with conflict marks"),
+  }),
+]);
+
+export const GitSharedTreeCheckInputSchema: z.ZodObject<{
+  args: z.ZodArray<z.ZodString>;
+}> = z.object({
+  args: z.array(z.string()).describe("The arguments after git, for example reset and --hard. The command does not run"),
+});
+
+export type GitSharedTreeCheckInput = z.infer<typeof GitSharedTreeCheckInputSchema>;
+
+export type GitSharedTreeCheckOutput = { command: string; safe: true } | { command: string; safe: false; reason: string };
+
+export const GitSharedTreeCheckOutputSchema: z.ZodType<GitSharedTreeCheckOutput> = z.discriminatedUnion("safe", [
+  z.looseObject({ command: z.string().describe("The git command of the arguments"), safe: z.literal(true).describe("True when the command does not move, hide or replace uncommitted files") }),
+  z.looseObject({
+    command: z.string().describe("The git command of the arguments"),
+    safe: z.literal(false).describe("False when the command can change the uncommitted files of other processes"),
+    reason: z.string().describe("The reason as a text"),
+  }),
+]);
 
 export const GitTreeWriteOutputSchema: z.ZodType<GitTreeWriteOutput> = z.looseObject({
   tree: z.string().describe("The hash of the new tree"),

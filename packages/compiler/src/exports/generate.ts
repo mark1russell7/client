@@ -20,6 +20,7 @@ import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, errorSchema, nonFiniteNumberSchema 
 import { TYPED_ARRAYS } from "./typed-arrays.js";
 import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
+import { SourceFileStore } from "./source-files.js";
 import {
   CODEC_KEYWORD,
   CONSTRUCT_KEYWORD,
@@ -181,23 +182,20 @@ const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly 
   ["AsyncGenerator", { isAsync: true, gives: true }],
 ]);
 
-/** The parsed files of the TypeScript library and of `@types`, by path. Each manifest reads the same files with the same options, so one parse is enough. */
-const libraryFiles = new Map<string, TS.SourceFile | undefined>();
+/** The options of the TypeScript program of each manifest. */
+const COMPILER_OPTIONS: TS.CompilerOptions = {
+  strict: true,
+  noEmit: true,
+  skipLibCheck: true,
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.NodeNext,
+  moduleResolution: ts.ModuleResolutionKind.NodeNext,
+  // The types of Node.js resolve the node: modules, for example DatabaseSync of node:sqlite
+  types: ["node"],
+};
 
-/** This function gives a host that parses each library file one time for all manifests of the process. */
-function hostOf(compilerOptions: TS.CompilerOptions): TS.CompilerHost {
-  const host = ts.createCompilerHost(compilerOptions, true);
-  const read = host.getSourceFile.bind(host);
-  host.getSourceFile = (fileName, languageVersion, onError, fresh) => {
-    if (!/\/node_modules\/(?:typescript\/lib|@types\/node)\//.test(fileName)) return read(fileName, languageVersion, onError, fresh);
-    const known = libraryFiles.get(fileName);
-    if (known !== undefined) return known;
-    const file = read(fileName, languageVersion, onError, fresh);
-    libraryFiles.set(fileName, file);
-    return file;
-  };
-  return host;
-}
+/** The parsed files of all manifests of this process. */
+export const SOURCE_FILES: SourceFileStore = new SourceFileStore(COMPILER_OPTIONS);
 
 /**
  * This function reads the entry declaration file of a package and gives its exports manifest.
@@ -205,25 +203,13 @@ function hostOf(compilerOptions: TS.CompilerOptions): TS.CompilerHost {
  * the same on each run.
  */
 export function generateExportsManifest(options: GenerateExportsOptions): ExportsManifest {
-  const compilerOptions: TS.CompilerOptions = {
-    strict: true,
-    noEmit: true,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    // The types of Node.js resolve the node: modules, for example DatabaseSync of node:sqlite
-    types: ["node"],
-  };
   // Node.js resolves the imports of a package from its real path, not from a link to it: a link of
   // pnpm in node_modules has no sibling packages. So the program reads the real path.
   const absolute = ts.sys.resolvePath(options.declarations);
   const resolved = (ts.sys.realpath?.(absolute) ?? absolute).split("\\").join("/");
   // The folder of the declarations is the current folder, so the type roots are the folders above it
-  const host = hostOf(compilerOptions);
-  const folder = resolved.slice(0, resolved.lastIndexOf("/"));
-  host.getCurrentDirectory = () => folder;
-  const program = ts.createProgram({ rootNames: [resolved], options: compilerOptions, host });
+  const host = SOURCE_FILES.hostIn(resolved.slice(0, resolved.lastIndexOf("/")));
+  const program = ts.createProgram({ rootNames: [resolved], options: COMPILER_OPTIONS, host });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(resolved);
   if (!source) throw new Error(`The declaration file ${options.declarations} is not readable`);

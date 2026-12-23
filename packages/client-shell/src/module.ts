@@ -9,6 +9,7 @@ import { shellRun } from "./procedures/shell/run.js";
 import { shellExec } from "./procedures/shell/exec.js";
 import { shellWhich } from "./procedures/shell/which.js";
 import { shellStream } from "./procedures/shell/stream.js";
+import { shellLockRead } from "./procedures/shell/lock/read.js";
 import { readCommandLine } from "./command/parse.js";
 import {
   ShellRunInputSchema,
@@ -16,6 +17,7 @@ import {
   ShellWhichInputSchema,
   ShellStreamInputSchema,
   ShellParseInputSchema,
+  ShellLockReadInputSchema,
   type ShellRunInput,
   type ShellRunOutput,
   type ShellExecInput,
@@ -24,10 +26,13 @@ import {
   type ShellWhichOutput,
   type ShellParseInput,
   type ShellParseOutput,
+  type ShellLockReadInput,
+  type ShellLockReadOutput,
   ShellRunOutputSchema,
   ShellExecOutputSchema,
   ShellWhichOutputSchema,
   ShellParseOutputSchema,
+  ShellLockReadOutputSchema,
   ShellStreamItemSchema,
 } from "./types.js";
 
@@ -126,12 +131,28 @@ const shellParseProcedure = createProcedure()
   .handler(async (input: ShellParseInput): Promise<ShellParseOutput> => readCommandLine(input.command))
   .build();
 
+const shellLockReadProcedure = createProcedure()
+  .path(["shell", "lock", "read"])
+  .input(ShellLockReadInputSchema)
+  .output(ShellLockReadOutputSchema)
+  .meta({
+    description: "Read a lock file: its owner, its age, and whether a waiter can remove it. It changes nothing",
+    args: ["path"],
+    shorts: {},
+    output: "json",
+    effects: { reads: ["fs"], writes: [] },
+    fsRoot: { paths: ["path"] },
+  })
+  .handler(async (input: ShellLockReadInput): Promise<ShellLockReadOutput> => shellLockRead(input))
+  .build();
+
 const shellPackage: PackageDefinition = definePackage("@procedures/shell", [
     shellRunProcedure,
     shellExecProcedure,
     shellWhichProcedure,
     shellStreamProcedure,
     shellParseProcedure,
+    shellLockReadProcedure,
   ]);
 
 /**

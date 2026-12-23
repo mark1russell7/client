@@ -102,7 +102,7 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const all = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(all).toHaveLength(21);
+    expect(all).toHaveLength(22);
     // gh.pr.ref is a pure function of its input: no effect, and no call of shell.run
     const pure = all.filter((procedure) => (procedure.metadata as { calls?: string[] }).calls === undefined);
     expect(pure.map((procedure) => procedure.path.join("."))).toEqual(["gh.pr.ref"]);
@@ -125,6 +125,21 @@ describe("the gh procedures (R42)", () => {
     expect(flags("gh.api")).toEqual({ destructive: undefined, idempotent: undefined });
     expect(flags("gh.workflow.run")).toEqual({ destructive: false, idempotent: false });
     expect(flags("gh.run.download")).toEqual({ destructive: false, idempotent: false });
+  });
+
+  it("give the runs of a workflow that wait, and the reason to hold a merge", async () => {
+    const missing = "HTTP 404: workflow release.yml not found on the default branch (https://api.github.com/repos/o/r/actions/workflows/release.yml)";
+    const { calls, call } = fake([{ stdout: "44300000001 in_progress\n44300000002 queued\n" }, { stdout: "44300000001 completed\n" }, { exitCode: 1, stderr: missing }, { exitCode: 1, stderr: "HTTP 502: Bad Gateway" }, { stdout: "(.databaseId) (.status)" }]);
+    expect(await call("gh.run.waiting", { repo: "o/r" })).toEqual({ workflow: "release.yml", exists: true, waiting: [{ run: 44300000002, status: "queued" }], hold: "a release run waits (44300000002 queued)" });
+    expect(await call("gh.run.waiting", { repo: "o/r", workflow: "deploy.yml" })).toEqual({ workflow: "deploy.yml", exists: true, waiting: [] });
+    expect(await call("gh.run.waiting", { repo: "o/r" })).toEqual({ workflow: "release.yml", exists: false, waiting: [] });
+    // No read is an error: a caller must not take it as "no run waits"
+    await expect(call("gh.run.waiting", { repo: "o/r" })).rejects.toThrow("HTTP 502");
+    await expect(call("gh.run.waiting", { repo: "o/r" })).rejects.toThrow("is not <id> <status>");
+    expect(calls[0]!.args.slice(0, 6)).toEqual(["run", "list", "-R", "o/r", "--workflow", "release.yml"]);
+    expect(calls[1]!.args[5]).toBe("deploy.yml");
+    await expect(call("gh.run.waiting", { repo: "o/r", workflow: "--web" })).rejects.toThrow('starts with "-"');
+    expect(calls).toHaveLength(5);
   });
 
   it("read the URL from the last line of the output", () => {
