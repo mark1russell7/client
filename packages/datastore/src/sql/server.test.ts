@@ -144,6 +144,10 @@ describe("a change of the definitions", () => {
     // The store has the old key again: a delete of a person with a task is refused.
     const keys = pool.db.prepare("SELECT COUNT(*) AS n FROM temp.keys WHERE owner = 's-tasks'").get();
     expect(keys).toEqual({ n: 2 });
+    // The change made a table that was not there before, so it goes again. The old tables stay.
+    const names = pool.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(({ name }) => name);
+    expect(names).toContain("s-tasks");
+    expect(names).not.toContain("s-plants");
     await adapter.write([{ type: "set", collection: "s-people", id: "p1", row: PEOPLE[0]! }, { type: "set", collection: "s-tasks", id: "t1", row: row("t1", { owner: "p1" }) }]);
     await expect(adapter.write([{ type: "delete", collection: "s-people", id: "p1" }])).rejects.toMatchObject({ code: "BAD_ROWS" });
     await adapter.close();

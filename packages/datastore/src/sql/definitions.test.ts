@@ -12,6 +12,7 @@ import type { DatastoreRow } from "../contract/index.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "../mysql/index.js";
 import { postgresDialect } from "../postgres/index.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../testing/fixtures.js";
+import { undoSteps } from "./definitions.js";
 import { definitionPlan, ID_COLUMN, kindOf, readState, REST_COLUMN, runNow, sqlSchema, type SqlAnswer, type SqlDialect, type SqlState, type SqlStatement } from "./index.js";
 
 /** This function gives the values of the column of each row. */
@@ -92,6 +93,31 @@ describe("the plan of the definitions", () => {
     expect(() => sqlSchema(secondDialect("late"), long)).toThrow(expect.objectContaining({ code: "BAD_CATALOG" }) as Error);
     const reserved = { ...typedCatalog("text"), columns: [{ ...typedCatalog("text").columns[0]!, stored: "_seq" }] };
     expect(() => sqlSchema(secondDialect("late"), reserved)).toThrow(/reserved/);
+  });
+});
+
+describe("the undo of a change that failed", () => {
+  it("drops the keys of the new tables before the first new table, and keeps each old table", () => {
+    const names = (...entries: readonly string[]): ReadonlySet<string> => new Set(entries);
+    const state = (tables: readonly string[], objects: Readonly<Record<string, ReadonlySet<string>>>): SqlState => ({
+      tables: new Map(tables.map((stored) => [stored, new Map<string, string>()])),
+      objects: new Map(Object.entries(objects)),
+      known: new Map(),
+    });
+    const next = sqlSchema(MYSQL_DIALECT, CONTRACT_CATALOG);
+    const before = sqlSchema(MYSQL_DIALECT, { ...CONTRACT_CATALOG, tables: [], columns: [], links: [] });
+    // The change made three tables, and the table of the notes was there. The change stopped before it made the table of the teams.
+    const first = state(["s-notes"], {});
+    const now = state(["s-notes", "s-people", "s-tasks", "s-badges"], { "s-notes": names("fk:old"), "s-people": names("fk:a", "ix:a"), "s-tasks": names("fk:b") });
+    const steps = undoSteps(MYSQL_DIALECT, { next, before, first, now }).map(({ text }) => text);
+    expect(steps.slice(-5)).toEqual([
+      "ALTER TABLE `s-people` DROP FOREIGN KEY `fk:a`",
+      "ALTER TABLE `s-tasks` DROP FOREIGN KEY `fk:b`",
+      "DROP TABLE `s-people`",
+      "DROP TABLE `s-tasks`",
+      "DROP TABLE `s-badges`",
+    ]);
+    expect(steps.join("\n")).not.toContain("s-notes");
   });
 });
 
