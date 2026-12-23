@@ -177,10 +177,10 @@ export class CopilotRun {
     return n;
   }
 
-  /** This function adds a tool call to a step, and gives the id of its node. A step that left the run gives undefined. */
+  /** This function adds a tool call to a step, and gives the id of its node. A step that ended or left the run takes no call, and gives undefined. */
   tool(step: number, name: string, input: unknown, at: string): string | undefined {
     const one = this.step(step);
-    if (one === undefined) return undefined;
+    if (one === undefined || one.state !== "running") return undefined;
     if (one.tools.length >= RUN_TOOLS_MAX) {
       one.dropped += 1;
       this.change += 1;
