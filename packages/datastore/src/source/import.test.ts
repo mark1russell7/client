@@ -59,6 +59,16 @@ describe("importChanges", () => {
     expect(checkCatalog(next).problems).toEqual([]);
   });
 
+  it("gives a new field a free name when a person has its name on a different one", () => {
+    const first = imported(EMPTY, DRAFT);
+    const edited = change(first, { op: "rename-record", record: fieldOf(first, "author").id, name: "writer" });
+    const { operations: _none, ...draft } = DRAFT;
+    const next = imported(edited, { ...draft, types: [{ ...DRAFT.types[0]!, fields: [...DRAFT.types[0]!.fields, { name: "writer", value: { type: "string" } }] }, DRAFT.types[1]!] });
+    expect(fieldLines(next).filter((line) => line.startsWith("field Book"))).toEqual(["field Book > id string required", "field Book > writer object of Author", "field Book > writer 2 string"]);
+    // A draft with no operations drops the ones of the catalog.
+    expect(fieldLines(next).filter((line) => line.startsWith("operation"))).toEqual([]);
+  });
+
   it("drops the records that the system does not have, and the undo gives them back", () => {
     const first = imported(EMPTY, DRAFT);
     const small: ContainerDraft = { ...DRAFT, types: [{ name: "Book", fields: [{ name: "id", value: { type: "string" } }] }], operations: [] };

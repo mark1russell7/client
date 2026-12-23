@@ -516,12 +516,13 @@ it("finds the arguments of the other forms of a filter and of a mutation", async
     input CupCells { size: Float note: String! pen: ID }
     type CupError { reason: String }
     union CupResult = Cup | CupError
-    type Query { cups(size_gte: Float, big: One, id_in: [Int!], pen_id: ID, data: JSON): [Cup] cup(id: Int!): Cup }
+    type Query { cups(size_gte: Float, big: One, id_in: [Int!], pen_id: ID, data: JSON): [Cup] cup(id: Int!): Cup pen(id: ID!): Pen }
     type Mutation { cup_save(cup: CupCells!, where: CupKey!, data: JSON): CupResult cup_delete(where: CupKey!, reason: String!): Boolean savePen(id: ID!): Boolean }`;
   const saved: Bag[] = [];
   const cups = new Map<unknown, Bag>([[2, { id: 2, note: "old" }]]);
   const { adapter, service } = await small(sdl, {
     "Query.cup": ({ id }) => cups.get(id),
+    "Query.pen": () => null,
     "Mutation.cup_save": (args) => {
       saved.push(args);
       return { __typename: (args["cup"] as Bag)["note"] === "bad" ? "CupError" : "Cup" };
@@ -557,7 +558,7 @@ it("finds the arguments of the other forms of a filter and of a mutation", async
       "READ_ONLY: The type Cup has no field colour",
       "READ_ONLY: The mutation cup_delete of the type Cup needs an argument that a row does not have",
       "GRAPHQL_ERROR: The service gave an error: The result has the type CupError",
-      "NO_CAPABILITY: The service has no query with the name of a list of Pen",
+      "GRAPHQL_ERROR: The service gave an error: The mutation savePen did not save the object",
       "NO_CAPABILITY: A service has one mutation for each object, and no commit of many mutations.",
     ]
   `);
@@ -565,6 +566,41 @@ it("finds the arguments of the other forms of a filter and of a mutation", async
   const count = service.requests.length;
   expect(await adapter.collection("Cup").get("one")).toBeUndefined();
   expect(service.requests).toHaveLength(count);
+});
+
+it("finds the operations of the names of the host, a plural with ies, and an id that is deep in the input", async () => {
+  const saved: Bag[] = [];
+  const sdl = `
+    input Raw { a: Int }
+    input Range { eq: Raw must: Boolean }
+    input Deep { id: ID! ink: String! ripe: Boolean }
+    input Middle { berry: Deep }
+    input Outer { input: Middle }
+    type Berry { id: ID! ink: String ripe: Boolean size: Float }
+    type Query { berries(size: Raw, ripe: Boolean): [Berry] one(id: ID!): Berry }
+    type Mutation { keep(input: Middle!): Boolean tooDeep(input: Outer!): Boolean }`;
+  const open = (save: string) => small(sdl, { "Query.berries": () => [{ id: "b1" }], "Query.one": () => null, "Mutation.keep": (args) => saved.push(args) > 0 }, { operations: { Berry: { get: "one", save } } });
+  const { adapter } = await open("keep");
+  expect((await adapter.collection("Berry").getAll()).map(({ id }) => id)).toEqual(["b1"]);
+  expect(await adapter.collection("Berry").get("b1")).toBeUndefined();
+  const write = (own: typeof adapter, values: DatastoreRow["values"]) => own.write([{ type: "set", collection: "Berry", id: "b2", row: { id: "b2", values } }]);
+  expect(await write(adapter, { ink: "red", ripe: true })).toEqual([true]);
+  expect(saved).toEqual([{ input: { berry: { id: "b2", ink: "red", ripe: true } } }]);
+  expect([
+    await refusal("a text", () => write(adapter, { ink: 5 })),
+    await refusal("a yes or no", () => write(adapter, { ink: "red", ripe: "yes" })),
+    await refusal("an id at a depth of three", async () => write((await open("tooDeep")).adapter, { ink: "red" })),
+    adapter.takes!("Berry", { column: "ripe", type: "yes-no", operator: "$eq", value: "yes" }),
+    adapter.takes!("Berry", { column: "size", type: "number", operator: "$eq", value: 1 }),
+  ]).toMatchInlineSnapshot(`
+    [
+      "READ_ONLY: The mutation keep has the type String! for the field ink, and the value is not of it",
+      "READ_ONLY: The mutation keep has the type Boolean for the field ripe, and the value is not of it",
+      "READ_ONLY: The mutation tooDeep takes no id, so the service gives the ids of the type Berry",
+      "The filter of the field ripe has the type Boolean, and the value is not of it",
+      "The query berries has no filter eq for the field size",
+    ]
+  `);
 });
 
 it("refuses a new object when the service gives the ids", async () => {

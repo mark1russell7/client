@@ -72,6 +72,16 @@ it("gives each point one time for each page size, also when points have one time
   );
 });
 
+it("gives a value with no id the same id at each read, and an empty label no text", async () => {
+  const points = [1, 2].map((bed): SeriesPoint => ({ time: 5, value: null, labels: { bed } }));
+  const adapter = seriesAdapter({ source: { pages: async function* () { yield points; } } });
+  const ids = (await adapter.collection("m").getAll()).map(({ id }) => id);
+  expect(new Set(ids).size).toBe(2);
+  expect((await adapter.collection("m").getAll()).map(({ id }) => id)).toEqual(ids);
+  const odd = { timeMs: 5, service: "web", metric: "m", attributes: { route: undefined }, value: 1 } as unknown as SinkPoint;
+  for await (const [one] of sinkSeries(fakeSink([odd]).call).pages("m", {})) expect(one!.labels).toEqual({ service: "web", route: "" });
+});
+
 it("fails when one answer cannot give the points of one time", async () => {
   const points = [1, 2, 3].map((label): SinkPoint => ({ timeMs: 5, service: "web", metric: "m", attributes: { label }, value: 1 }));
   const adapter = seriesAdapter({ source: sinkSeries(fakeSink(points).call, { limit: 2 }) });

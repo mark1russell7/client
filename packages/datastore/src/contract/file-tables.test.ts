@@ -83,6 +83,17 @@ describe("the files of a container in a query", () => {
     ]);
   });
 
+  it("refuses the metadata of a file when the store does not keep it", async () => {
+    const adapter = memoryAdapter();
+    const bucket: NonNullable<StoreAdapter["bucket"]> = (container) => {
+      const { metadata: _keeps, ...own } = adapter.bucket!(container);
+      return own;
+    };
+    const files = openDatastore({ catalog: CATALOG, adapter: { ...adapter, bucket } }).bucket("photos");
+    await expect(files.put("a.png", bytes(1), { type, metadata: { width: "1" } })).rejects.toMatchObject({ code: "BAD_ROWS", message: expect.stringContaining("the store keeps no metadata of a file") });
+    expect(await files.put("a.png", bytes(1), { type })).toMatchObject({ name: "a.png" });
+  });
+
   it("refuses a write and has no feed, because a file has its own calls", async () => {
     const { store } = opened();
     const photos = store.collection("photos");
