@@ -760,7 +760,8 @@ await store.native.write("DELETE FROM drafts", { confirm: first.confirm }); // {
 - The store holds its own rules for a write. The rules of the core do not check it.
 - A read can use each table and each function that the user of the database can use. Give the pool a user with few rights.
 
-`native-read` and `native-write` are lines of the capability list. The SQL adapters have them.
+`native-read` and `native-write` are lines of the capability list. The SQL adapters have them. SQLite needs Node.js 24.10 or later for them.
+An older Node.js cannot hold a text to reads. The two lines have the level `none` there, and the code is `NO_CAPABILITY`.
 
 ## A MongoDB database
 
