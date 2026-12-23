@@ -116,6 +116,12 @@ function keyOf(list: AppList, item: unknown): string | undefined {
   return typeof item["name"] === "string" ? item["name"] : undefined;
 }
 
+/**
+ * This function gives the key that a change of a list finds an item by, or undefined for an item with no key of that list.
+ * The key is the name of the item. A grant has its role, and an upgrade has its shape and its version, for example `parts@1`.
+ */
+export const appItemKey = (list: AppList, item: unknown): string | undefined => keyOf(list, item);
+
 /** The words of a list for a person, in the singular. */
 const ITEM_WORDS: Readonly<Record<AppList, string>> = { shapes: "table or shape", operations: "operation", roles: "role", grants: "grant of the role", apps: "needed app", upgrades: "upgrade step", components: "component", procedures: "procedure" };
 
@@ -317,6 +323,13 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
 /** This function gives the problem of a list of changes that is too long or too large. */
 const tooLarge = (message: string): Result<never, readonly AppChangeProblem[]> => err([{ pointer: "/changes", message }]);
 
+/** This function gives the words of the size limit that a list of changes passes, or undefined for a list in the limits. */
+function sizeOfChanges(changes: readonly AppChange[]): string | undefined {
+  if (changes.filter((change) => fieldOf(change, "op") === "rename").length > APP_CHANGE_LIMIT) return `The list has too many renames. The limit is ${APP_CHANGE_LIMIT}.`;
+  const limit = 2 * APP_VALUE_LIMIT;
+  return moreValuesThan(limit, changes.flatMap((change) => ["item", "before", "after"].map((key) => fieldOf(change, key)))) ? `The changes have more than ${limit} values.` : undefined;
+}
+
 /**
  * This function applies the changes in order. The first change that does not fit stops the apply, with its problem.
  * It refuses more than `APP_CHANGE_LIMIT` changes, with a problem at `/changes`. `APP_CHANGES.apply` also accepts a longer diff.
@@ -333,9 +346,8 @@ export function applyAppChanges(manifest: AppManifest, changes: readonly AppChan
  * - No more values than two manifests have. A diff holds each item of the two manifests one time or less.
  */
 function applyAll(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]> {
-  if (changes.filter((change) => fieldOf(change, "op") === "rename").length > APP_CHANGE_LIMIT) return tooLarge(`The list has too many renames. The limit is ${APP_CHANGE_LIMIT}.`);
-  const limit = 2 * APP_VALUE_LIMIT;
-  if (moreValuesThan(limit, changes.flatMap((change) => ["item", "before", "after"].map((key) => fieldOf(change, key))))) return tooLarge(`The changes have more than ${limit} values.`);
+  const large = sizeOfChanges(changes);
+  if (large !== undefined) return tooLarge(large);
   if (jsonText(manifest) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
   const doc = copyOf(manifest);
   for (const [index, value] of changes.entries()) {
@@ -346,6 +358,32 @@ function applyAll(manifest: AppManifest, changes: readonly AppChange[]): Result<
     if (problem !== undefined) return err([{ pointer: `/changes/${index}`, message: `The change ${index + 1} does not fit: ${problem}.` }]);
   }
   return ok(doc as unknown as AppManifest);
+}
+
+/**
+ * This function tells, for each list of changes, if `applyAppChanges` accepts it for this manifest. It gives no new manifest.
+ * It makes one copy of the manifest for all the lists: it applies each list to the copy, and then it applies the inverse.
+ * Thus the check of a proposal with many changes does not copy the manifest for each change.
+ */
+export function appChangesFit(manifest: AppManifest, lists: readonly (readonly AppChange[])[]): boolean[] {
+  // The size limits of an apply count the values of one list. When all the changes together are in the limits, each list is also in them.
+  const all = [...new Set(lists.flat())];
+  if (jsonText(manifest) === undefined || sizeOfChanges(all) !== undefined) return lists.map((list) => applyAppChanges(manifest, list).tag === "ok");
+  const read = new Map(all.map((change) => [change, readAppChange(change)] as const));
+  let doc = copyOf(manifest);
+  return lists.map((list) => {
+    if (list.length > APP_CHANGE_LIMIT) return false;
+    const done: AppChange[] = [];
+    const fits = list.every((one) => {
+      const change = read.get(one)!;
+      if (change.tag === "err" || applyOne(doc, change.value) !== undefined) return false;
+      done.push(change.value);
+      return true;
+    });
+    // The inverse of a change that fits also fits. A new copy is the safe answer if it does not.
+    if (!inverseOf(done).every((change) => applyOne(doc, change) === undefined)) doc = copyOf(manifest);
+    return fits;
+  });
 }
 
 /** This function gives the change that undoes a change. */
@@ -480,14 +518,29 @@ export function readAppDoc(data: unknown): Result<AppManifest, readonly AppChang
   return ok(data as AppManifest);
 }
 
+/**
+ * This function gives the JSON Pointer of the part of a manifest that a change gives: a single field, or an item of a list.
+ * `manifest` is the manifest after the changes. A remove, and an item that is not in the manifest, have no pointer.
+ */
+export function appChangePointer(manifest: AppManifest, change: AppChange): string | undefined {
+  if (change.op === "set") return pointerText(placeOf(change.field));
+  if (change.op === "remove") return undefined;
+  const key = change.op === "add" ? keyOf(change.list, change.item) : change.op === "edit" ? change.key : change.to;
+  const index = key === undefined ? -1 : listOf(manifest as unknown as Mutable, change.list).findIndex((item) => keyOf(change.list, item) === key);
+  return index < 0 ? undefined : pointerText([...LIST_PATH[change.list], index]);
+}
+
 /** This function gives the name of an item for a person: its key, in quotes. */
 const named = (list: AppList, item: unknown): string => `the ${ITEM_WORDS[list]} "${keyOf(list, item) ?? "?"}"`;
 
-/** This function gives the words of one change for a person. `before` is the manifest that the change applies to. */
-export function appChangeText(change: AppChange, before: AppManifest): string {
+/**
+ * This function gives the words of one change for a person. `before` is the manifest that the change applies to.
+ * With no manifest, the words use the value that the change holds. For a change that fits, the two give the same words.
+ */
+export function appChangeText(change: AppChange, before?: AppManifest): string {
   switch (change.op) {
     case "set": {
-      const was = singleField(before, change.field);
+      const was = before === undefined ? change.before : singleField(before, change.field);
       // The empty manifest has empty texts. For a person, an empty text and an absent value are both nothing.
       const text = (value: unknown): string => (value === null || value === "" ? "nothing" : JSON.stringify(value));
       const what = isPowerField(change.field) ? `the line of the power ${change.field.slice(POWER_PREFIX.length)}` : `the ${change.field}`;
