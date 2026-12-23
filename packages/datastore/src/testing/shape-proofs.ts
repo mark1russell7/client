@@ -1,14 +1,16 @@
 /** The proofs of the groups `key` and `file`. The catalog of each store has the containers from the start. */
 
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import type { Catalog } from "../catalog/records.js";
 import type { ContainerRecord } from "../catalog/shapes.js";
 import type { CapabilityId } from "../contract/capabilities.js";
 import type { Datastore } from "../contract/datastore.js";
-import type { KeySpace } from "../contract/key-space.js";
+import type { EntryChange, KeySpace } from "../contract/key-space.js";
 import type { Bucket } from "../contract/bucket.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
-import { refused, rejectsWith, type Proof, type Proofs } from "./proof.js";
+import { refused, rejectsWith, rowsOf, type Proof, type Proofs } from "./proof.js";
 
 /** This function makes a container. Its stored name is not its name, so a store that reads a name of a person fails. */
 const container = (shape: "key" | "file", name: string, settings: Partial<ContainerRecord> = {}): ContainerRecord => ({ id: `ctr-${name.padEnd(10, "0")}`, shape, name, title: name, stored: `s-${name}`, ...settings });
@@ -21,6 +23,7 @@ export const SHAPES_CATALOG: Catalog = {
     container("key", "other"),
     container("key", "counts", { valueType: { type: "number" }, keyPattern: "^n:" }),
     container("key", "sessions", { timeLimit: { seconds: 1 } }),
+    container("key", "carts", { keyPattern: "^cart:(?<user>[^:]+):(?<item>[^:]+)$", valueType: { type: "number" } }),
     container("file", "photos", { types: ["image/*"], maxBytes: 8 }),
     container("file", "papers"),
     container("file", "history", { versions: 2 }),
@@ -52,6 +55,28 @@ const fileProof = (capability: CapabilityId, has: (store: Datastore<Catalog>, pa
 });
 
 const bytes = (...list: readonly number[]): Uint8Array => Uint8Array.from(list);
+
+/** This function gives the bytes as a stream of chunks of one byte. */
+async function* streamOf(...list: readonly number[]): AsyncIterable<Uint8Array> {
+  for (const one of list) yield bytes(one);
+}
+
+/** This function gives the bytes of a stream as a list of chunks. */
+async function chunksOf(chunks: AsyncIterable<Uint8Array>): Promise<Uint8Array[]> {
+  const all: Uint8Array[] = [];
+  for await (const chunk of chunks) all.push(chunk);
+  return all;
+}
+
+/** This function waits for the changes of a feed: a store of a server tells them after the write. */
+async function waitFor(seen: readonly EntryChange[], changes: readonly EntryChange[], pass: (ms: number) => Promise<void>, what: string): Promise<void> {
+  for (let turn = 0; turn < 250 && !isDeepStrictEqual(seen, changes); turn += 1) {
+    await setImmediate();
+    await pass(20);
+  }
+  assert.deepEqual(seen, changes, what);
+}
+
 const listOf = async (keys: KeySpace, names: readonly string[]): Promise<unknown[]> => Promise.all(names.map(async (name) => (await keys.get(name))?.value));
 
 /** The proofs of the keys. */
@@ -78,8 +103,17 @@ export const KEY_PROOFS: Proofs = {
       const keys = store.keySpace("cache");
       for (const name of ["b:1", "a:2", "a:10", "a:1", "B:1", "a%", "a_1"]) await keys.set(name, name);
       assert.deepEqual(await keys.keys({ prefix: "a:" }), ["a:1", "a:10", "a:2"], "the keys of a prefix");
-      assert.deepEqual(await keys.keys(), ["B:1", "a%", "a:1", "a:10", "a:2", "a_1", "b:1"], "all keys in the order of their code units");
+      assert.deepEqual(await keys.keys(), ["B:1", "a%", "a:1", "a:10", "a:2", "a_1", "b:1"], "all keys in their order");
       assert.deepEqual(await keys.keys({ prefix: "a", after: "a:1", limit: 2 }), ["a:10", "a:2"], "the second page of the keys");
+      assert.deepEqual(await keys.keys({ prefix: "b", after: "a:1" }), ["b:1"], "the keys of a prefix after a key before it");
+      assert.deepEqual((await keys.entries({ prefix: "a:", limit: 2 })).map(({ key, value }) => [key, value]), [["a:1", "a:1"], ["a:10", "a:10"]], "the keys with their values");
+      assert.equal((await keys.entries({ prefix: "b" }))[0]?.version, (await keys.get("b:1"))?.version, "the version of a key in a list");
+      for (const name of ["\u{1f331}", "\uffee", "\u00e9"]) await store.keySpace("other").set(name, 1);
+      assert.deepEqual(await store.keySpace("other").keys(), ["\u00e9", "\uffee", "\u{1f331}"], "keys in the order of their code points");
+      const carts = store.keySpace("carts");
+      for (const [key, count] of [["cart:ada:fern", 2], ["cart:ada:moss", 3], ["cart:ben:fern", 5]] as const) await carts.set(key, count);
+      const rows = await rowsOf(store, { format: "query/1", from: { table: "carts" }, where: { "carts.item": "fern" }, order: [{ column: "carts.value", direction: "desc" }], select: [{ column: "carts._id", as: "key" }, { column: "carts.user", as: "user" }, { column: "carts.value", as: "count" }] });
+      assert.deepEqual(rows, [{ key: "cart:ben:fern", user: "ben", count: 5 }, { key: "cart:ada:fern", user: "ada", count: 2 }], "the named parts of the keys as columns of a query");
     },
     (keys) => keys.keys(),
   ),
@@ -113,6 +147,9 @@ export const KEY_PROOFS: Proofs = {
       const now = (await keys.get("k"))!.version;
       const both = await Promise.allSettled(["a", "b"].map((value) => keys.set("k", value, { expectedVersion: now })));
       assert.deepEqual(both.map(({ status }) => status).sort(), ["fulfilled", "rejected"], "two writes at the same time with one version");
+      await rejectsWith("VERSION_CONFLICT", "a delete with an old version", () => keys.delete("k", { expectedVersion: now }));
+      assert.equal(await keys.delete("k", { expectedVersion: (await keys.get("k"))!.version }), true, "a delete with the version of now");
+      assert.equal(await keys.get("k"), undefined, "the value after the delete");
     },
     (keys) => keys.set("a", 1, { expectedVersion: null }),
   ),
@@ -128,6 +165,28 @@ export const KEY_PROOFS: Proofs = {
       await rejectsWith("BAD_ROWS", "a step of a value that is not a number", () => store.keySpace("cache").add("text", 1));
     },
     (keys) => keys.add("a", 1),
+  ),
+  "key-feed": keyProof(
+    "key-feed",
+    async (store, pass) => {
+      const [keys, other] = [store.keySpace("cache"), store.keySpace("other")];
+      const seen: EntryChange[] = [];
+      const stop = await keys.observe((change) => seen.push(change));
+      await keys.set("a", 1);
+      await other.set("b", 1);
+      await keys.delete("missing");
+      await keys.set("a", 2);
+      await keys.delete("a");
+      const changes = [{ type: "set", name: "a" }, { type: "set", name: "a" }, { type: "delete", name: "a" }] as const;
+      await waitFor(seen, changes, pass, "the changes of the keys of one container");
+      stop();
+      stop();
+      await keys.set("late", 1);
+      await pass(100);
+      await setImmediate();
+      assert.deepEqual(seen, changes, "the changes after the end of the feed");
+    },
+    (keys) => keys.observe(() => undefined),
   ),
 };
 
@@ -147,6 +206,11 @@ export const FILE_PROOFS: Proofs = {
       assert.deepEqual([await files.delete("a/b.txt"), await files.delete("a/b.txt"), await files.get("a/b.txt")], [true, false, undefined], "a delete, a second delete, and the file after them");
       await rejectsWith("BAD_ROWS", "a file of a type that the container does not permit", () => store.bucket("photos").put("a", bytes(1), { type: "text/plain" }));
       await rejectsWith("BAD_ROWS", "a file that is too large", () => store.bucket("photos").put("a", new Uint8Array(9), { type: "image/png" }));
+      const photos = store.bucket("photos");
+      await photos.put("b", streamOf(1, 2, 3), { type: "image/png" });
+      assert.deepEqual((await photos.get("b"))?.bytes, bytes(1, 2, 3), "the bytes of a stream");
+      await rejectsWith("BAD_ROWS", "a stream that is too large", () => photos.put("b", streamOf(1, 2, 3, 4, 5, 6, 7, 8, 9), { type: "image/png" }));
+      assert.deepEqual((await photos.get("b"))?.bytes, bytes(1, 2, 3), "the bytes after a refused stream");
     },
   ),
   "file-range": fileProof(
@@ -157,6 +221,12 @@ export const FILE_PROOFS: Proofs = {
       const part = async (start: number, end: number) => (await files.get("a", { range: { start, end } }))?.bytes;
       assert.deepEqual([await part(1, 3), await part(3, 9), await part(7, 9), await part(2, 2)], [bytes(1, 2), bytes(3, 4), bytes(), bytes()], "the parts of a file");
       assert.equal((await files.get("a", { range: { start: 0, end: 1 } }))?.info.size, 5, "the size of the full file");
+      const stream = (await files.stream("a", { chunkBytes: 2 }))!;
+      assert.deepEqual([stream.info.size, await chunksOf(stream.chunks)], [5, [bytes(0, 1), bytes(2, 3), bytes(4)]], "the chunks of a stream");
+      assert.equal(await files.stream("missing"), undefined, "the stream of a missing file");
+      const cut = (await files.stream("a", { chunkBytes: 2 }))!;
+      await files.put("a", bytes(5, 6, 7, 8), { type: "text/plain" });
+      await rejectsWith("VERSION_CONFLICT", "a stream of a file that a write changes", () => chunksOf(cut.chunks));
     },
     (files) => files.get("a", { range: { start: 0, end: 1 } }),
   ),
@@ -198,5 +268,64 @@ export const FILE_PROOFS: Proofs = {
       assert.deepEqual(await there(), [false, true, false], "the files after the end of the time");
     },
     (files) => files.put("a", bytes(1), { type: "text/plain", seconds: 1 }),
+  ),
+  "file-swap": fileProof(
+    "file-swap",
+    async (store) => {
+      const files = store.bucket("papers");
+      const text = { type: "text/plain" };
+      const { version } = await files.put("a", bytes(1), { ...text, expectedVersion: null });
+      await rejectsWith("VERSION_CONFLICT", "a write that expects no file", () => files.put("a", bytes(9), { ...text, expectedVersion: null }));
+      const second = await files.put("a", bytes(2), { ...text, expectedVersion: version });
+      await rejectsWith("VERSION_CONFLICT", "a write with an old version", () => files.put("a", bytes(9), { ...text, expectedVersion: version }));
+      await rejectsWith("VERSION_CONFLICT", "a write that expects a file", () => files.put("missing", bytes(9), { ...text, expectedVersion: version }));
+      await rejectsWith("VERSION_CONFLICT", "a delete with an old version", () => files.delete("a", { expectedVersion: version }));
+      assert.deepEqual([await files.get("a"), await files.get("missing")], [{ info: second, bytes: bytes(2) }, undefined], "the files after the refused writes");
+      const both = await Promise.allSettled([3, 4].map((one) => files.put("a", bytes(one), { ...text, expectedVersion: second.version })));
+      assert.deepEqual(both.map(({ status }) => status).sort(), ["fulfilled", "rejected"], "two writes at the same time with one version");
+      assert.equal(await files.delete("a", { expectedVersion: (await files.get("a"))!.info.version }), true, "a delete with the version of now");
+      assert.equal(await files.get("a"), undefined, "the file after the delete");
+      assert.equal((await files.put("a", bytes(5), { ...text, expectedVersion: null })).size, 1, "a write that expects no file after a delete");
+    },
+    (files) => files.put("a", bytes(1), { type: "text/plain", expectedVersion: null }),
+  ),
+  "file-grace": fileProof(
+    "file-grace",
+    async (store, pass) => {
+      const files = store.bucket("papers");
+      const infos = [];
+      for (const name of ["a", "b", "c"]) infos.push(await files.put(name, bytes(1, 2), { type: "text/plain" }));
+      assert.deepEqual([await files.delete("a", { graceSeconds: 600 }), await files.delete("b", { graceSeconds: 1 }), await files.delete("c")], [true, true, true], "three deletes");
+      assert.deepEqual([await files.get("a"), await files.delete("a")], [undefined, false], "a deleted file in its grace time, and a second delete");
+      assert.equal(await files.restore("a"), true, "the restore of a file");
+      assert.deepEqual(await files.get("a"), { info: infos[0], bytes: bytes(1, 2) }, "the file after the restore");
+      await pass(AFTER);
+      assert.deepEqual([await files.restore("b"), await files.restore("c"), await files.restore("a")], [false, false, false], "the restore after the grace time, with no grace time, and of a file that is there");
+      assert.deepEqual([await files.sweep(), await files.sweep()], [1, 0], "the files that two sweeps remove");
+      assert.deepEqual((await files.get("a"))?.bytes, bytes(1, 2), "a file after the sweeps");
+    },
+    (files) => files.delete("a", { graceSeconds: 1 }),
+  ),
+  "file-feed": fileProof(
+    "file-feed",
+    async (store, pass) => {
+      const files = store.bucket("papers");
+      const seen: EntryChange[] = [];
+      const stop = await files.observe((change) => seen.push(change));
+      await files.put("a/b", bytes(1), { type: "text/plain" });
+      await store.bucket("photos").put("c", bytes(1), { type: "image/png" });
+      await files.delete("missing");
+      const first = [{ type: "set", name: "a/b" }] as const;
+      await waitFor(seen, first, pass, "the change of a new file");
+      await files.delete("a/b");
+      const changes = [...first, { type: "delete", name: "a/b" }] as const;
+      await waitFor(seen, changes, pass, "the changes of the files of one container");
+      stop();
+      await files.put("late", bytes(1), { type: "text/plain" });
+      await pass(100);
+      await setImmediate();
+      assert.deepEqual(seen, changes, "the changes after the end of the feed");
+    },
+    (files) => files.observe(() => undefined),
   ),
 };

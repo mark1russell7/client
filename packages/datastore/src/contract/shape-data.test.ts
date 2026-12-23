@@ -8,7 +8,7 @@ import { memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { permitsType } from "./bucket.js";
-import { DatastoreClosedError, openDatastore, PAGE_LIMIT, type StoreAdapter } from "./index.js";
+import { DatastoreClosedError, isDatastoreRefusal, openDatastore, PAGE_LIMIT, type StoreAdapter } from "./index.js";
 
 const png = { type: "image/png" };
 const bytes = new Uint8Array(1);
@@ -43,7 +43,7 @@ describe("the containers of an open datastore", () => {
   it("refuse each call after a drop and after the close, also through an old object", async () => {
     const store = open();
     const [keys, files] = [store.keySpace("cache"), store.bucket("papers")];
-    const calls = [() => keys.get("a"), () => keys.set("a", 1), () => keys.add("a", 1), () => keys.delete("a"), () => keys.keys(), () => files.get("a"), () => files.put("a", bytes, png), () => files.delete("a"), () => files.list(), () => files.versions("a")];
+    const calls = [() => keys.get("a"), () => keys.set("a", 1), () => keys.add("a", 1), () => keys.delete("a"), () => keys.keys(), () => keys.entries(), () => keys.observe(() => undefined), () => files.get("a"), () => files.stream("a"), () => files.put("a", bytes, png), () => files.delete("a"), () => files.restore("a"), () => files.list(), () => files.versions("a"), () => files.observe(() => undefined), () => files.sweep()];
     await store.change([withContainers((all) => all.map((record) => (["cache", "papers"].includes(record.name) ? { ...record, dropped: true } : record)))]);
     for (const call of calls) expect(await rejects(call, "a call after the drop")).toMatchObject({ code: "NO_TABLE" });
     await store.close();
@@ -82,6 +82,9 @@ describe("the checks of the core", () => {
     ["a sum with no number", () => cache.add("a", Number.NaN), "the value is not a number"],
     ["a time of 0", () => cache.set("a", 1, { seconds: 0 }), "the time in seconds is not a number that is more than 0"],
     ["a time with no end", () => papers.put("a", bytes, { ...png, seconds: Number.POSITIVE_INFINITY }), "the time in seconds is not a number that is more than 0"],
+    ["a key with a half of a character", () => cache.set("a\ud83d", 1), "the name has a half of a character"],
+    ["a file with a half of a character", () => papers.delete("\udf31"), "the name has a half of a character"],
+    ["a grace time of 0", () => papers.delete("a", { graceSeconds: 0 }), "the time in seconds is not a number that is more than 0"],
     ["a file with no name", () => papers.put("", bytes, png), "the name of the file is empty"],
     ["a file of a wrong type", () => photos.put("a", bytes, { type: "text/plain" }), "the container does not permit the type of the file"],
     ["a file that is too large", () => photos.put("a", new Uint8Array(9), png), "the file has more than 8 bytes"],
@@ -94,6 +97,63 @@ describe("the checks of the core", () => {
   it("refuse a page and a range with wrong numbers", async () => {
     for (const limit of [0, -1, 1.5, PAGE_LIMIT + 1]) for (const call of [() => cache.keys({ limit }), () => papers.list({ limit })]) expect(await rejects(call, `the limit ${limit}`)).toBeInstanceOf(RangeError);
     for (const range of [{ start: -1, end: 1 }, { start: 2, end: 1 }, { start: 0.5, end: 1 }, { start: 0, end: 1.5 }]) expect(await rejects(() => papers.get("a", { range }), `the range ${JSON.stringify(range)}`)).toBeInstanceOf(RangeError);
+  });
+});
+
+describe("a stream of a file", () => {
+  it("is one chunk in a store with no parts of files, and it needs a good size of a chunk", async () => {
+    const adapter = memoryAdapter();
+    const line = { level: "none", how: "The store gives a full file.", evidence: "contract" } as const;
+    const files = open(SHAPES_CATALOG, { ...adapter, capabilities: { ...adapter.capabilities, "file-range": line } }).bucket("papers");
+    await files.put("a", Uint8Array.of(1, 2, 3), png);
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of (await files.stream("a", { chunkBytes: 1 }))!.chunks) chunks.push(chunk);
+    expect(chunks).toEqual([Uint8Array.of(1, 2, 3)]);
+    for (const chunkBytes of [0, 1.5]) expect(await rejects(() => files.stream("a", { chunkBytes }), "the stream")).toBeInstanceOf(RangeError);
+  });
+
+  it("fails when the file goes before its end", async () => {
+    const files = open().bucket("papers");
+    await files.put("a", Uint8Array.of(1, 2, 3), png);
+    const { chunks } = (await files.stream("a", { chunkBytes: 1 }))!;
+    await files.delete("a");
+    const read = async () => {
+      for await (const _chunk of chunks);
+    };
+    expect(await rejects(read, "the stream")).toMatchObject({ code: "VERSION_CONFLICT", conflicts: [{ id: "a", found: false }] });
+  });
+});
+
+describe("a store that is open for reads only", () => {
+  it("refuses each write with the reason before a call to the store, and does each read", async () => {
+    const adapter = memoryAdapter();
+    const first = open(SHAPES_CATALOG, adapter);
+    await first.keySpace("cache").set("a", 1);
+    await first.collection("people").set("p1", { id: "p1", values: { s_name: "Ada" } });
+    const calls = noCalls();
+    const store = open(SHAPES_CATALOG, { ...adapter, readOnly: "A different team owns the store.", write: () => expect.unreachable("a write") });
+    const closed = open(SHAPES_CATALOG, { ...calls, readOnly: "A different team owns the store." });
+    expect(store.readOnly).toBe("A different team owns the store.");
+    expect((await store.keySpace("cache").get("a"))?.value).toBe(1);
+    expect(await store.collection("people").size()).toBe(1);
+    const writes = [
+      () => closed.keySpace("cache").set("a", 2),
+      () => closed.keySpace("cache").delete("a"),
+      () => closed.keySpace("cache").add("a", 2),
+      () => closed.bucket("papers").put("a", bytes, png),
+      () => closed.bucket("papers").delete("a"),
+      () => closed.bucket("papers").restore("a"),
+      () => closed.bucket("papers").sweep(),
+      () => store.collection("people").delete("p1"),
+      () => store.transact("one-record", [{ container: "people", type: "delete", id: "p1" }]),
+      () => store.transact("one-record", [{ container: "cache", type: "delete", id: "a" }]),
+      () => store.change([SHAPES_CATALOG]),
+    ];
+    for (const write of writes) {
+      const error = await rejects(write, "a write");
+      expect(error).toMatchObject({ code: "READ_ONLY", message: "The store is open for reads only. A different team owns the store." });
+      expect(isDatastoreRefusal(error)).toBe(true);
+    }
   });
 });
 

@@ -7,7 +7,7 @@ the column of the adapter. The build stops for a level that no test shows.
 - `core`: the core of the datastore does the work.
 - `none`: no program does it, and the datastore refuses the call.
 
-| Group | Capability | What it does | Memory | SQLite | Graph | MongoDB, replica set | MongoDB, single server |
+| Group | Capability | What it does | Memory | SQLite | Nodes and edges | MongoDB, replica set | MongoDB, single server |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | read | `filter` | Filter, order and limit | core | store | core | core | core |
 | read | `totals` | Group and totals | core | store | core | core | core |
@@ -47,8 +47,12 @@ the column of the adapter. The build stops for a level that no test shows.
 | key | `key-expiry` | Remove a key after a time | store | none | none | none | none |
 | key | `key-swap` | Refuse a value over a newer value | store | none | none | none | none |
 | key | `key-count` | Add to a number in one step | store | none | none | none | none |
+| key | `key-feed` | Tell each change of a key | store | none | none | none | none |
 | file | `file-value` | Keep a file with its type | store | none | none | none | none |
 | file | `file-range` | Read a part of a file | store | none | none | none | none |
 | file | `file-list` | List the files of a prefix | store | none | none | none | none |
 | file | `file-versions` | Keep the versions of a file | store | none | none | none | none |
 | file | `file-expiry` | Remove a file after a time | store | none | none | none | none |
+| file | `file-swap` | Refuse a file over a newer file | store | none | none | none | none |
+| file | `file-grace` | Give a deleted file back | store | none | none | none | none |
+| file | `file-feed` | Tell each change of a file | store | none | none | none | none |

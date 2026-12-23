@@ -29,7 +29,7 @@ afterAll(async () => {
   if (live) await clearNeo4j(url, prefix);
 });
 
-describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Graph") }, { describe: describe.runIf(live), it });
+describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Nodes and edges") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the graph adapter on a real server", () => {
   it("gives for a path of five steps the same rows as the SQLite adapter", async () => {

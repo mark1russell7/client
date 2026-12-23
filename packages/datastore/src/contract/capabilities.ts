@@ -68,11 +68,15 @@ export const CAPABILITIES = {
   "key-expiry": { group: "key", title: "Remove a key after a time" },
   "key-swap": { group: "key", title: "Refuse a value over a newer value" },
   "key-count": { group: "key", title: "Add to a number in one step" },
+  "key-feed": { group: "key", title: "Tell each change of a key" },
   "file-value": { group: "file", title: "Keep a file with its type" },
   "file-range": { group: "file", title: "Read a part of a file" },
   "file-list": { group: "file", title: "List the files of a prefix" },
   "file-versions": { group: "file", title: "Keep the versions of a file" },
   "file-expiry": { group: "file", title: "Remove a file after a time" },
+  "file-swap": { group: "file", title: "Refuse a file over a newer file" },
+  "file-grace": { group: "file", title: "Give a deleted file back" },
+  "file-feed": { group: "file", title: "Tell each change of a file" },
 } as const;
 
 /** The id of a capability. */
@@ -121,10 +125,14 @@ export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly Ca
   "key-expiry": ["key-value"],
   "key-swap": ["key-value"],
   "key-count": ["key-value"],
+  "key-feed": ["key-value"],
   "file-range": ["file-value"],
   "file-list": ["file-value"],
   "file-versions": ["file-value"],
   "file-expiry": ["file-value"],
+  "file-swap": ["file-value"],
+  "file-grace": ["file-value"],
+  "file-feed": ["file-value"],
 };
 
 /** This function gives a capability and each one that it is built on. */

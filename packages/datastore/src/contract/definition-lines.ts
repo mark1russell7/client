@@ -32,15 +32,19 @@ const NO_KEYS = line("none", "The adapter keeps tables only, and no container of
 const NO_FILES = line("none", "The adapter keeps tables only, and no container of files.");
 
 /** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry"> = {
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "key-feed" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | "file-swap" | "file-grace" | "file-feed"> = {
   "key-value": NO_KEYS,
   "key-scan": NO_KEYS,
   "key-expiry": NO_KEYS,
   "key-swap": NO_KEYS,
   "key-count": NO_KEYS,
+  "key-feed": NO_KEYS,
   "file-value": NO_FILES,
   "file-range": NO_FILES,
   "file-list": NO_FILES,
   "file-versions": NO_FILES,
   "file-expiry": NO_FILES,
+  "file-swap": NO_FILES,
+  "file-grace": NO_FILES,
+  "file-feed": NO_FILES,
 };

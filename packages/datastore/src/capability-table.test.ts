@@ -17,7 +17,7 @@ import { capabilityTable, readCapabilityTable } from "./testing/index.js";
 const LISTS: Readonly<Record<string, CapabilityList>> = {
   "Memory": MEMORY_CAPABILITIES,
   "SQLite": SQLITE_CAPABILITIES,
-  "Graph": GRAPH_CAPABILITIES,
+  "Nodes and edges": GRAPH_CAPABILITIES,
   "MongoDB, replica set": MONGO_REPLICA_CAPABILITIES,
   "MongoDB, single server": MONGO_SINGLE_CAPABILITIES,
 };

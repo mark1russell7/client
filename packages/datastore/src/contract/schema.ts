@@ -4,8 +4,9 @@ import { isErr } from "@mark1russell7/optional";
 import { schemaChecker } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
-import { recordsIn, type RuleRecord } from "../catalog/shapes.js";
+import { recordsIn, type ContainerRecord, type RuleRecord } from "../catalog/shapes.js";
 import { isFileCellValue } from "../file-cell/cell.js";
+import { keyColumns } from "./key-parts.js";
 
 /** A `ref` column with its link and the id of the table that it points to. */
 export interface RefColumn {
@@ -37,6 +38,8 @@ export interface TableView {
   readonly unique: readonly (readonly ColumnRecord[])[];
   /** The rules of the values that the catalog defines. The type of a column is not one of them. */
   readonly rules: readonly TableRule[];
+  /** The container of keys that a query reads as this table. No write and no collection uses such a table. */
+  readonly container?: ContainerRecord;
 }
 
 /** The tables of a catalog. */
@@ -44,6 +47,8 @@ export interface Schema {
   readonly byId: ReadonlyMap<string, TableView>;
   readonly byName: ReadonlyMap<string, TableView>;
   readonly byStored: ReadonlyMap<string, TableView>;
+  /** The containers of keys that a query can read, by name. A name of a table or of two containers is not here. */
+  readonly keysByName: ReadonlyMap<string, TableView>;
   /** The `ref` columns that point to each table, with their tables. The key is the id of the table that they point to. */
   readonly incoming: ReadonlyMap<string, readonly { readonly from: TableView; readonly ref: RefColumn }[]>;
 }
@@ -70,6 +75,18 @@ function ruleOf({ id, field, schema }: RuleRecord, columns: readonly ColumnRecor
   // The columns are in the text of a rule of the full row, because a new column can break the rule.
   if (field === undefined) return { id, permits, text: canonicalJson([schema, ...columns.map((column) => column.id)]) };
   return { column: columns.find((column) => column.id === field)!, id, permits, text: canonicalJson([field, schema]) };
+}
+
+/** This function gives the containers of keys as tables for a query. A name that two of them have finds none. */
+function keyTables(catalog: Catalog, tables: ReadonlyMap<string, TableView>): ReadonlyMap<string, TableView> {
+  const live = recordsIn(catalog, "containers").filter((record) => isLive(record) && record.shape === "key");
+  const own = live.filter(({ name }) => !tables.has(name) && live.filter((other) => other.name === name).length === 1);
+  return new Map(
+    own.map((container): [string, TableView] => {
+      const { id, name, title, stored } = container;
+      return [name, { record: { id, name, title, stored, kind: "table" }, columns: keyColumns(container), stored: new Map(), refs: [], unique: [], rules: [], container }];
+    }),
+  );
 }
 
 /** This function reads the live tables of a good catalog. */
@@ -108,7 +125,7 @@ export function schemaOf(catalog: Catalog): Schema {
     byStored.set(record.stored, view);
     for (const ref of refs) incoming.set(ref.target, [...(incoming.get(ref.target) ?? []), { from: view, ref }]);
   }
-  return { byId, byName, byStored, incoming };
+  return { byId, byName, byStored, incoming, keysByName: keyTables(catalog, byName) };
 }
 
 /** This function tells if a cell has no value. */
