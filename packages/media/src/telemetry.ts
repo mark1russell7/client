@@ -1,15 +1,16 @@
 /**
- * The telemetry of the reads through a holding document, with the API of OpenTelemetry. The host registers the
+ * The telemetry of the reads through a holding document and of the reads of a text, with the API of OpenTelemetry. The host registers the
  * providers, for example with `@mark1russell7/otel-ts`. With no provider, the API does nothing.
  *
- * - Each call of `media.ref.read` is one span of kind INTERNAL with the name of the procedure. Its parent is the active
+ * - Each call of `media.ref.read`, `media.text` and `media.ref.text` is one span of kind INTERNAL with the name of the procedure. Its parent is the active
  *   span, for example the server span of the host.
  * - Each call is one point of the histogram `procedures.media.duration`, in seconds, with the method, the kind of the
  *   holding document and the outcome. The count gives the rate, and the points with `error.type` give the errors.
  * - An answer with no bytes (`NOT_FOUND`, `NOT_COMPLETE`, `BAD_RANGE`) has the outcome `refused` and its code. It is an
  *   answer of the rules, so its span has no error status.
  * - A failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
- * - No span, point or record holds the id of a document, the id of a file, a path or a byte. They can tell what a
+ * - A read of a text also has the state of the text: `ready`, `none` or `failed`. Thus a rate of files with no text is visible.
+ * - No span, point or record holds the id of a document, the id of a file, a name, a path, a word or a byte. They can tell what a
  *   person has. The count of the bytes is on the span only.
  */
 
@@ -18,7 +19,7 @@ import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace
 /** The name of the tracer, the meter and the logger of the procedures `media.*`. */
 export const MEDIA_SCOPE = "@procedures/media";
 
-/** The name of the histogram of the durations of the procedures `media.ref.*`. */
+/** The name of the histogram of the durations of the procedures `media.ref.*` and `media.text`. */
 export const MEDIA_DURATION = "procedures.media.duration";
 
 /** The event name of the log record of a failed call. */
@@ -36,6 +37,8 @@ export const MEDIA_ATTRIBUTES = {
   holder: "procedures.media.holder",
   /** The code of an answer with no bytes, for example `NOT_FOUND`. */
   code: "procedures.media.code",
+  /** The state of the text of a file: `ready`, `none` or `failed`. */
+  textState: "procedures.media.text_state",
   /** The count of the bytes of a read. Only the span has it. */
   bytes: "procedures.media.bytes",
 } as const;
@@ -55,7 +58,7 @@ function durationHistogram(): Histogram {
     histograms.get(provider) ??
     provider.getMeter(MEDIA_SCOPE).createHistogram(MEDIA_DURATION, {
       unit: "s",
-      description: "The duration of each call of a procedure media.ref.*. The count gives the rate, and the points with error.type give the errors.",
+      description: "The duration of each call of a procedure media.ref.* or media.text. The count gives the rate, and the points with error.type give the errors.",
       advice: { explicitBucketBoundaries: [...MEDIA_DURATION_BUCKETS] },
     });
   histograms.set(provider, found);

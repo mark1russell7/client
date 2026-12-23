@@ -144,6 +144,7 @@ import { gitRestore } from "./procedures/git/restore.js";
 import { gitMerge } from "./procedures/git/merge.js";
 import { gitMergeAbort } from "./procedures/git/merge/abort.js";
 import { gitMergeProbe } from "./procedures/git/merge/probe.js";
+import { gitJoinCheck } from "./procedures/git/join/check.js";
 import { gitRebase } from "./procedures/git/rebase.js";
 import { gitRebaseContinue } from "./procedures/git/rebase/continue.js";
 import { gitRebaseAbort } from "./procedures/git/rebase/abort.js";
@@ -264,6 +265,10 @@ import {
   GitSharedTreeCheckOutputSchema,
   type GitSharedTreeCheckInput,
   type GitSharedTreeCheckOutput,
+  GitJoinCheckInputSchema,
+  GitJoinCheckOutputSchema,
+  type GitJoinCheckInput,
+  type GitJoinCheckOutput,
 } from "./types.js";
 
 // =============================================================================
@@ -992,6 +997,20 @@ const gitMergeProbeProcedure = createProcedure()
   .handler(async (input: GitMergeProbeInput, ctx): Promise<GitMergeProbeOutput> => gitMergeProbe(input, ctx))
   .build();
 
+const gitJoinCheckProcedure = createProcedure()
+  .path(["git", "join", "check"])
+  .input(GitJoinCheckInputSchema)
+  .output(GitJoinCheckOutputSchema)
+  .meta({
+    description: "Prove that a join of branches lost no line: compare the added lines of each member with the target, and name the commits that took lines out",
+    args: ["target"],
+    shorts: { join: "j", cwd: "C" },
+    output: "json",
+    effects: READS_REPOSITORY,
+  })
+  .handler(async (input: GitJoinCheckInput, ctx): Promise<GitJoinCheckOutput> => gitJoinCheck(input, ctx))
+  .build();
+
 const gitRebaseProcedure = createProcedure()
   .path(["git", "rebase"])
   .input(GitRebaseInputSchema)
@@ -1255,6 +1274,7 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitMergeProcedure,
     gitMergeAbortProcedure,
     gitMergeProbeProcedure,
+    gitJoinCheckProcedure,
     gitRebaseProcedure,
     gitRebaseContinueProcedure,
     gitRebaseAbortProcedure,

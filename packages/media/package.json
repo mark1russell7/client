@@ -25,6 +25,11 @@
       "types": "./dist/upload.d.ts",
       "import": "./dist/upload.js",
       "default": "./dist/upload.js"
+    },
+    "./text": {
+      "types": "./dist/text.d.ts",
+      "import": "./dist/text.js",
+      "default": "./dist/text.js"
     }
   },
   "files": [
@@ -51,7 +56,8 @@
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
-    "@opentelemetry/sdk-trace": "^3.1.1"
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "unpdf": "^1.9.1"
   },
   "engines": {
     "node": ">=22"
@@ -74,7 +80,17 @@
     "@procedures/fs": "workspace:*",
     "@mark1russell7/service": "^0.13.7",
     "@mark1russell7/algebra": "^0.9.6",
-    "@opentelemetry/api": "^1.10.0"
+    "@opentelemetry/api": "^1.10.0",
+    "@mark1russell7/files": "^0.0.13",
+    "@mark1russell7/text": "^0.0.39"
+  },
+  "peerDependencies": {
+    "unpdf": "^1.9.1"
+  },
+  "peerDependenciesMeta": {
+    "unpdf": {
+      "optional": true
+    }
   },
   "description": "Media documents: a JSON record with a table of its files, and the plan of each transfer in chunks that resume after a cut",
   "keywords": [
