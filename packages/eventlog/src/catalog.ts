@@ -10,10 +10,24 @@
  */
 
 import { err, mapResult, ok } from "@mark1russell7/optional";
-import { decodeArray, decodeBoolean, decodeFields, decodeOneOf, decodeRecord, decoderOf, isRecord, readTime, type Decoder, type Fields } from "@mark1russell7/optional/read";
+import {
+  decodeAbsentOr,
+  decodeArray,
+  decodeBoolean,
+  decodeError,
+  decodeFields,
+  decodeOneOf,
+  decodeRecord,
+  decodeUniqueList,
+  decoderOf,
+  isRecord,
+  readTime,
+  type Decoder,
+  type Fields,
+} from "@mark1russell7/optional/read";
 import { decodeSource, decodeTypeName } from "./envelope.js";
 import { decodeEventOptions, type EventOptions } from "./options.js";
-import { decodeAbsentOr, decodeCount, decodeExactText, decodeList, present, problem } from "./read.js";
+import { decodeCount, decodeExactText, present } from "./read.js";
 
 /** The name of draft 2020-12 of JSON Schema. A schema of a version has no `$schema`, or this value. */
 export const JSON_SCHEMA_DRAFT: string = "https://json-schema.org/draft/2020-12/schema";
@@ -114,7 +128,7 @@ const decodeSchema: Decoder<Fields> = (value) => {
   const schema = decodeRecord(value);
   if (schema.tag === "err") return schema;
   const draft = schema.value["$schema"];
-  return draft === undefined || draft === JSON_SCHEMA_DRAFT ? schema : err(problem(["$schema"], `the text ${JSON_SCHEMA_DRAFT}`, draft));
+  return draft === undefined || draft === JSON_SCHEMA_DRAFT ? schema : err(decodeError(["$schema"], `the text ${JSON_SCHEMA_DRAFT}`, draft));
 };
 
 const decodeVersionFields = decodeFields({ version: decodeCount, schema: decodeSchema, started: decodeDay, retired: decodeAbsentOr(decodeBoolean) }, { unknown: "refuse" });
@@ -129,11 +143,11 @@ const decodeMaxAge = decodeFields({ maxAgeDays: decodeCount }, { unknown: "refus
 
 const decodeRetention: Decoder<Retention> = (value) => {
   if (value === "keep") return ok(value);
-  return isRecord(value) ? decodeMaxAge(value) : err(problem([], "the text keep, or a record with maxAgeDays", value));
+  return isRecord(value) ? decodeMaxAge(value) : err(decodeError([], "the text keep, or a record with maxAgeDays", value));
 };
 
 const decodeProducer: Decoder<Producer> = decodeFields(
-  { id: decodeExactText, sources: decodeList(decodeSource, "one source or more", (source) => source) },
+  { id: decodeExactText, sources: decodeUniqueList(decodeSource, "one source or more", (source) => source) },
   { unknown: "refuse" },
 );
 
@@ -143,14 +157,14 @@ const decodeEntryFields = decodeFields(
     title: decodeExactText,
     description: decodeExactText,
     owner: decodeExactText,
-    key: decodeList(decodeKeyField, "one key field or more", (field) => field),
-    versions: decodeList(decodeVersion, "one version or more", (version) => version.version),
+    key: decodeUniqueList(decodeKeyField, "one key field or more", (field) => field),
+    versions: decodeUniqueList(decodeVersion, "one version or more", (version) => version.version),
     scope: decodeScope,
     retention: decodeAbsentOr(decodeRetention),
     options: decodeAbsentOr(decodeEventOptions),
     values: decodeAbsentOr(decodeArray(decodeExactText)),
     starts: decodeAbsentOr(decodeBoolean),
-    producers: decodeList(decodeProducer, "one producer or more", (producer) => producer.id),
+    producers: decodeUniqueList(decodeProducer, "one producer or more", (producer) => producer.id),
   },
   { unknown: "refuse" },
 );
@@ -167,6 +181,6 @@ export const decodeCatalogEntry: Decoder<EventTypeEntry> = (value) => {
   const decoded = decodeEntryFields(value);
   if (decoded.tag === "err") return decoded;
   const { retention, values = [], starts = false, options, ...fields } = decoded.value;
-  if (retention !== undefined && options?.retention !== undefined) return err(problem(["options", "retention"], "no value: the field retention of the entry has the rule", options.retention));
+  if (retention !== undefined && options?.retention !== undefined) return err(decodeError(["options", "retention"], "no value: the field retention of the entry has the rule", options.retention));
   return ok({ ...fields, retention: retention ?? "keep", values, starts, ...(options === undefined ? {} : { options }) });
 };
