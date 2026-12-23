@@ -3,6 +3,8 @@
  *
  * - `startCall()` joins a room through the relay and connects to each other member. Each connection does perfect negotiation
  *   (`negotiation.ts`), so either side can make an offer, and a collision ends well.
+ * - The impolite side makes the first offer of a connection. So a join has no collision, and no side rolls back its offer. On
+ *   a loaded computer, Chromium sometimes gave no ICE candidate after a rollback: the connection stayed `new`, with no error.
  * - Each step of a connection runs after the step before it, in the sequence of the signals.
  * - A signal whose relay call fails goes to the relay again after a short wait (`SIGNAL_WAITS`), before the signals after it.
  * - The local tracks go to each connection. The remote tracks of each member go to the state, so the page can play them.
@@ -106,6 +108,9 @@ export interface Call {
 /** The waits before a join again, in milliseconds. The last wait repeats. */
 export const REJOIN_WAITS: readonly number[] = [500, 1_000, 2_000, 5_000, 10_000];
 
+/** The longest wait of the polite side for the first offer of the other side, in milliseconds. Then the polite side makes the offer. */
+export const OFFER_WAIT = 2_000;
+
 /** The waits before a failed signal goes to the relay again, in milliseconds. The last wait repeats while the member is in the call. */
 export const SIGNAL_WAITS: readonly number[] = [250, 500, 1_000, 2_000, 5_000];
 
@@ -128,6 +133,8 @@ interface Link {
    * A candidate before its offer fails, so each send to a member starts after the send before it.
    */
   sends: Promise<void>;
+  /** The end of the wait of the polite side for the first offer of the member. */
+  offerWait: Cancel | undefined;
   /** The last description from the member. A sender whose reply was lost sends the same description again. */
   heard: SessionDescription | undefined;
 }
@@ -220,9 +227,9 @@ export function startCall(options: CallOptions): Call {
     const me = view?.me;
     if (me === undefined || links.has(member.peer)) return;
     const pc = connect({ iceServers });
-    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), heard: undefined };
+    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, heard: undefined };
     links.set(member.peer, link);
-    pc.onnegotiationneeded = () =>
+    const offer = (): void =>
       step(link, async () => {
         link.negotiation = offerStarted(link.negotiation);
         try {
@@ -232,6 +239,14 @@ export function startCall(options: CallOptions): Call {
           link.negotiation = offerEnded(link.negotiation);
         }
       });
+    // The answer to the first offer has the local tracks too. The browser gives the event again when it needs one more offer.
+    pc.onnegotiationneeded = () => {
+      if (!link.polite || link.heard !== undefined) return offer();
+      link.offerWait ??= clock.after(OFFER_WAIT, () => {
+        link.offerWait = undefined;
+        offer();
+      });
+    };
     pc.onicecandidate = (event) => {
       if (event.candidate === null) return send(member.peer, { kind: "candidate", candidate: null });
       const candidate = decodeCandidate(event.candidate.toJSON());
@@ -251,6 +266,7 @@ export function startCall(options: CallOptions): Call {
     const link = links.get(peer);
     if (link === undefined) return;
     links.delete(peer);
+    link.offerWait?.();
     link.pc.close();
     tell();
   };
@@ -267,6 +283,7 @@ export function startCall(options: CallOptions): Call {
         // A second answer fails in the state `stable`, and a second offer gives a second answer. So a copy does nothing.
         if (link.heard?.type === body.description.type && link.heard.sdp === body.description.sdp) return;
         link.heard = body.description;
+        link.offerWait?.();
         return step(link, async () => {
           const decided = onDescription(link.negotiation, link.polite, link.pc.signalingState as SignalingState, body.description);
           link.negotiation = decided.state;

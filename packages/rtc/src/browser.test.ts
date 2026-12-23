@@ -1,12 +1,12 @@
 import { fakeClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
-import { REJOIN_WAITS, SIGNAL_WAITS, startCall, type CallState, type ConnectionLike, type RelayCalls, type StreamLike, type TrackLike } from "./browser.js";
+import { OFFER_WAIT, REJOIN_WAITS, SIGNAL_WAITS, startCall, type CallState, type ConnectionLike, type RelayCalls, type StreamLike, type TrackLike } from "./browser.js";
 import { RelayRefusal, RtcRelay } from "./relay-mailbox.js";
 import type { IceCandidate, SessionDescription, SignalBody } from "./signal.js";
 
 /**
  * A fake connection: it keeps the signaling state machine of WebRTC for offers and answers, with no media.
- * A remote offer with a local offer open is a collision: the fake does the implicit rollback of the polite side.
+ * A remote offer with a local offer open is a collision: the fake does the implicit rollback of the polite side, and counts it.
  */
 class FakeConnection implements ConnectionLike {
   static all: FakeConnection[] = [];
@@ -17,6 +17,7 @@ class FakeConnection implements ConnectionLike {
   candidates: (IceCandidate | null)[] = [];
   tracks: TrackLike[] = [];
   closed = false;
+  rollbacks = 0;
   onnegotiationneeded: (() => void) | null = null;
   onicecandidate: ((event: { readonly candidate: { toJSON(): unknown } | null }) => void) | null = null;
   ontrack: ((event: { readonly streams: readonly StreamLike[] }) => void) | null = null;
@@ -35,19 +36,25 @@ class FakeConnection implements ConnectionLike {
     if (this.signalingState === "have-remote-offer") {
       this.localDescription = { type: "answer", sdp: `answer-from-${this.owner}` };
       this.signalingState = "stable";
+      this.#gather();
       this.#connected();
     } else {
       this.localDescription = { type: "offer", sdp: `offer-${++this.#offers}-from-${this.owner}` };
       this.signalingState = "have-local-offer";
-      // A browser gathers the candidates after setLocalDescription ends, in a later task.
-      task(() => this.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: `cand-${this.owner}`, sdpMid: "0", sdpMLineIndex: 0 }) } }));
+      this.#gather();
     }
+  }
+
+  /** A browser gathers the candidates after setLocalDescription ends, in a later task. */
+  #gather(): void {
+    task(() => this.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: `cand-${this.owner}`, sdpMid: "0", sdpMLineIndex: 0 }) } }));
   }
 
   async setRemoteDescription(description: SessionDescription): Promise<void> {
     await Promise.resolve();
     if (description.type === "offer") {
       // The implicit rollback of a local offer.
+      if (this.signalingState === "have-local-offer") this.rollbacks += 1;
       this.signalingState = "have-remote-offer";
     } else {
       if (this.signalingState !== "have-local-offer") throw new Error(`answer in state ${this.signalingState}`);
@@ -81,9 +88,9 @@ class FakeConnection implements ConnectionLike {
   }
 }
 
-function localStream(): StreamLike & { track: TrackLike } {
+function localStream(hasTrack = true): StreamLike & { track: TrackLike } {
   const track: TrackLike = { kind: "audio", enabled: true, stop: () => undefined };
-  return { track, getTracks: () => [track] };
+  return { track, getTracks: () => (hasTrack ? [track] : []) };
 }
 
 /** The fault of one send of a signal: it throws before the relay has the signal, or it answers `"after"` and the reply is lost. */
@@ -131,9 +138,9 @@ async function settle(rounds = 40): Promise<void> {
   for (let round = 0; round < rounds; round += 1) await new Promise<void>((resolve) => task(resolve));
 }
 
-function call(relay: () => RtcRelay, person: string, clock = fakeClock(0), fault?: SendFault) {
+function call(relay: () => RtcRelay, person: string, clock = fakeClock(0), fault?: SendFault, hasTrack = true) {
   const states: CallState[] = [];
-  const local = localStream();
+  const local = localStream(hasTrack);
   const handle = startCall({
     room: "global",
     consent: true,
@@ -147,7 +154,7 @@ function call(relay: () => RtcRelay, person: string, clock = fakeClock(0), fault
 }
 
 describe("startCall", () => {
-  it("connects two peers, with either side free to offer", async () => {
+  it("connects two peers", async () => {
     FakeConnection.all = [];
     const clock = fakeClock(0);
     let n = 0;
@@ -164,9 +171,9 @@ describe("startCall", () => {
     }
     expect(ana.handle.state().error).toBeUndefined();
     expect(ben.handle.state().error).toBeUndefined();
-    // Each side sent an offer at the start: a collision. The two connections still end stable with the candidates of the other side.
+    // The two connections end stable, each with the candidates of the other side.
     expect(FakeConnection.all.every((pc) => pc.signalingState === "stable")).toBe(true);
-    expect(FakeConnection.all.some((pc) => pc.candidates.length > 0)).toBe(true);
+    expect(FakeConnection.all.every((pc) => pc.candidates.length > 0)).toBe(true);
 
     ana.handle.setMuted(true);
     expect(ana.local.track.enabled).toBe(false);
@@ -176,6 +183,97 @@ describe("startCall", () => {
     await settle();
     expect(ana.handle.state().members).toEqual([]);
     expect(ben.handle.state().status).toBe("closed");
+    relay.close();
+  });
+
+  // On a loaded computer, Chromium sometimes gave no candidate after an early rollback, and the connection stayed `new`.
+  it.each([[["a", "b"], "ben"], [["b", "a"], "ana"]] as const)("starts with one offer, from the impolite side, so no side rolls back (ids %s)", async (ids, impolite) => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    const left = [...ids];
+    const relay = new RtcRelay({ clock, newId: () => left.shift()! });
+    const sent: string[] = [];
+    const watch: SendFault = (who, body) => {
+      if (body.kind === "description") sent.push(`${body.description.type} of ${who}`);
+      return undefined;
+    };
+    const ana = call(() => relay, "ana", clock, watch);
+    await settle();
+    const ben = call(() => relay, "ben", clock, watch);
+    await settle();
+    await clock.advance(OFFER_WAIT * 2);
+    await settle();
+    expect(sent).toEqual([`offer of ${impolite}`, `answer of ${impolite === "ana" ? "ben" : "ana"}`]);
+    expect(FakeConnection.all.map((pc) => pc.rollbacks)).toEqual([0, 0]);
+    for (const side of [ana, ben]) expect(side.handle.state().members.map((member) => member.connection)).toEqual(["connected"]);
+    await ana.handle.leave();
+    await ben.handle.leave();
+    relay.close();
+  });
+
+  it("offers from the polite side after a wait, when the impolite side has no track", async () => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    let n = 0;
+    const relay = new RtcRelay({ clock, newId: () => `p${++n}` });
+    const ana = call(() => relay, "ana", clock);
+    await settle();
+    const ben = call(() => relay, "ben", clock, undefined, false);
+    await settle();
+    await clock.advance(OFFER_WAIT - 1);
+    await settle();
+    expect(FakeConnection.all.map((pc) => pc.signalingState)).toEqual(["stable", "stable"]);
+    expect(ana.handle.state().members[0]!.connection).toBe("new");
+    await clock.advance(1);
+    await settle();
+    for (const side of [ana, ben]) expect(side.handle.state().members.map((member) => member.connection)).toEqual(["connected"]);
+    await ana.handle.leave();
+    await ben.handle.leave();
+    relay.close();
+  });
+
+  it("makes no offer after the wait, when the member left before its end", async () => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    let n = 0;
+    const relay = new RtcRelay({ clock, newId: () => `p${++n}` });
+    const ana = call(() => relay, "ana", clock);
+    await settle();
+    const ben = call(() => relay, "ben", clock, undefined, false);
+    await settle();
+    await ben.handle.leave();
+    await settle();
+    await clock.advance(OFFER_WAIT);
+    await settle();
+    expect(FakeConnection.all.map((pc) => pc.localDescription)).toEqual([null, null]);
+    expect(ana.handle.state().error).toBeUndefined();
+    await ana.handle.leave();
+    relay.close();
+  });
+
+  it("connects after a collision, when the offer of the impolite side comes after the wait", async () => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    let n = 0;
+    const relay = new RtcRelay({ clock, newId: () => `p${++n}` });
+    const ana = call(() => relay, "ana", clock);
+    await settle();
+    const ben = call(() => relay, "ben", clock, (_, body) => {
+      if (body.kind === "description" && clock.now() <= OFFER_WAIT) throw reset();
+      return undefined;
+    });
+    await settle();
+    for (const wait of SIGNAL_WAITS) {
+      await clock.advance(wait);
+      await settle();
+    }
+    expect(Object.fromEntries(FakeConnection.all.map((pc) => [pc.owner, pc.rollbacks]))).toEqual({ ana: 1, ben: 0 });
+    for (const side of [ana, ben]) {
+      expect(side.handle.state().members.map((member) => member.connection)).toEqual(["connected"]);
+      expect(side.handle.state().error).toBeUndefined();
+    }
+    await ana.handle.leave();
+    await ben.handle.leave();
     relay.close();
   });
 
@@ -209,8 +307,9 @@ describe("startCall", () => {
       expect(side.handle.state().error).toBeUndefined();
     }
     expect(FakeConnection.all.map((pc) => pc.signalingState)).toEqual(["stable", "stable"]);
-    // Only one side answers in a collision, so one of the two answers has no first send to cut.
-    if (word !== "answer") expect(cuts).toBe(1);
+    // The second id is the impolite side. It sends the one offer, and the other side sends the one answer.
+    const impolite = person === (ids[0] === "a" ? "ben" : "ana");
+    expect(cuts).toBe((word === "offer" && !impolite) || (word === "answer" && impolite) ? 0 : 1);
     expect(signals).toBeLessThan(16);
     await ana.handle.leave();
     await ben.handle.leave();

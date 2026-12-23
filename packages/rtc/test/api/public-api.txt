@@ -69,6 +69,7 @@ CallOptions: dist/browser.d.ts#CallOptions
 CallState: dist/browser.d.ts#CallState
 CallStatus: dist/browser.d.ts#CallStatus
 ConnectionLike: dist/browser.d.ts#ConnectionLike
+OFFER_WAIT: dist/browser.d.ts#OFFER_WAIT
 REJOIN_WAITS: dist/browser.d.ts#REJOIN_WAITS
 RelayCalls: dist/browser.d.ts#RelayCalls
 SIGNAL_WAITS: dist/browser.d.ts#SIGNAL_WAITS
@@ -143,6 +144,9 @@ export interface ConnectionLike {
     }) => void) | null;
     onconnectionstatechange: (() => void) | null;
 }
+
+### dist/browser.d.ts#OFFER_WAIT
+export declare const OFFER_WAIT = 2000;
 
 ### dist/browser.d.ts#REJOIN_WAITS
 export declare const REJOIN_WAITS: readonly number[];
