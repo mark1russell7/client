@@ -208,6 +208,8 @@ class SqliteTables {
       }
     }
     this.db.exec(`DELETE FROM ${quoted(FEED_TABLE)}`);
+    // On Node.js 22, a statement of `SELECT *` from before a new column gives its rows without that column
+    this.statements.clear();
     this.tables = next;
   }
 
