@@ -14,7 +14,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { swap } from "./tenant-copies.js";
+import { counterUpdate, swap, TREE_UPDATE } from "./tenant-copies.js";
 
 /** The copies of the store. */
 export const FORM_COPIES = ["today", "forma", "formaguard", "formb", "formbbound", "formbbound8", "formbbound32", "formbboundid", "outside"] as const;
@@ -100,9 +100,9 @@ const boundWithIdRule = (text: string): string =>
     `  async set(id: string, value: T, options?: StorageItemWriteOptions): Promise<void> {\n    return formOfId(\`\${this.collectionName}\\u001f\${this.partition ?? ""}\\u001f\${id}\`, () => this.formSet(id, value, options));\n  }\n\n  private async formSet(id: string, value: T, options?: StorageItemWriteOptions): Promise<void> {\n`,
   );
 
-const NUMBERS = '{ $inc: { seq: count }, $setOnInsert: { epoch: randomUUID() } },\n            { upsert: true, returnDocument: "after"';
+const NUMBERS = counterUpdate("this.counterId", TREE_UPDATE);
 
-const outside = (text: string): string => swap(text, `${NUMBERS}, session }`, `${NUMBERS} }`);
+const outside = (text: string): string => swap(text, NUMBERS, NUMBERS.replace(", session }", " }"));
 
 const CHANGES: Record<FormCopy, (text: string) => string> = { today: (text) => text, forma, formaguard, formb, formbbound: boundOf(16), formbbound8: boundOf(8), formbbound32: boundOf(32), formbboundid: boundWithIdRule, outside };
 

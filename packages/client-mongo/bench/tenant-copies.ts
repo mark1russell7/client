@@ -21,12 +21,14 @@ export const noQueue = (text: string): string => swap(text, WRITE_QUEUE, `${WRIT
 /** The id of the counter in the source: the collection name on main, and the counter id with a counter for each partition (CLI-96). */
 const COUNTER_IDS = ["this.collectionName", "this.counterId"] as const;
 
-/** The update of the numbers in the source: of a store before the move of a collection (CLI-104), and of this tree. */
+/** The update of the numbers in the source of a store before the move of a collection (CLI-104). */
 const INCREMENT = "{ $inc: { seq: count }, $setOnInsert: { epoch: randomUUID() } }";
-const UPDATES = [INCREMENT, `start === 0 ? ${INCREMENT} : [nextNumbers(count, start)]`] as const;
+/** The update of the numbers in the source of this tree. */
+export const TREE_UPDATE = `start === 0 ? ${INCREMENT} : [nextNumbers(count, start)]`;
+const UPDATES = [INCREMENT, TREE_UPDATE] as const;
 
 /** This function gives the update of the counter in the source, with one id of `COUNTER_IDS` and one update of `UPDATES`. */
-const counterUpdate = (id: string, update: string): string =>
+export const counterUpdate = (id: string, update: string): string =>
   `{ _id: ${id} },\n            ${update},\n            { upsert: true, returnDocument: "after", session }`;
 
 /**
