@@ -2,38 +2,19 @@ name: Event block steps
 
 # What fills the longest block of the event loop in one sliced publish: the GC events by kind, the
 # handler calls and the rest (packages/client/bench/block-steps.ts, roadmap CLI-137). It is a report
-# with no gate. The budget of the block is in event-fan-out.yml.
+# with no gate, so only a dispatch starts it. The budget of the block is in event-fan-out.yml.
 on:
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: event-block-steps-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/client/bench/block-steps*.ts
-            .github/workflows/event-block-steps.yml
-
   steps:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: The steps of the block
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -3,11 +3,12 @@ name: Schema change speed
 # The speed gate of applyChanges and diffCatalogs (packages/datastore/bench/change-speed.ts), and the speed gate and the
 # capacity laws of an open datastore on the memory adapter and the SQLite adapter (packages/datastore/bench/store-speed.ts).
 # Each sample is a fresh process, and each job has an A/A pair. The gate needs 5 jobs.
-# In a pull request, the laws run only after a change of their bench.
+# The laws run each night and in a dispatch. A pull request starts only the gates.
 # A dispatch with slow: 20 is the flip test: it makes the calls at the largest size slower, and each gate must fail.
 
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   schedule:
     - cron: "4 4 * * *"
   workflow_dispatch:
@@ -21,38 +22,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: schema-change-speed-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-      laws: ${{ steps.laws.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/datastore/**
-            packages/client/src/procedures/**
-            .github/workflows/schema-change-speed.yml
-      - id: laws
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/datastore/bench/store-*
-            packages/datastore/bench/runs.ts
-            .github/workflows/schema-change-speed.yml
-
   bench:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: schema change speed (job ${{ matrix.job }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -85,7 +59,7 @@ jobs:
           SLOW: ${{ inputs.slow || '1' }}
         run: node --import tsx bench/store-run.ts --kind gate --job "$JOB" --rounds 3 --slow "$SLOW" --out "bench-out/gate/job-$JOB.json"
       - name: The cases of the laws
-        if: needs.changes.outputs.laws == 'true' && (inputs.slow || '1') == '1'
+        if: github.event_name != 'pull_request' && (inputs.slow || '1') == '1'
         working-directory: packages/datastore
         env:
           JOB: ${{ matrix.job }}
@@ -97,7 +71,7 @@ jobs:
           if-no-files-found: error
 
   gate:
-    needs: [changes, bench]
+    needs: bench
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -124,7 +98,7 @@ jobs:
         working-directory: packages/datastore
         run: node --import tsx bench/store-gate.ts --kind gate --jobs bench-out/gate
       - name: The capacity laws
-        if: ${{ !cancelled() && needs.changes.outputs.laws == 'true' && (inputs.slow || '1') == '1' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && (inputs.slow || '1') == '1' }}
         working-directory: packages/datastore
         run: node --import tsx bench/store-gate.ts --kind laws --jobs bench-out/laws --laws laws-out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -133,16 +107,3 @@ jobs:
           name: datastore-capacity-laws
           path: packages/datastore/laws-out/
           if-no-files-found: ignore
-
-  schema-change-speed-ok:
-    name: Schema change speed OK
-    if: ${{ !cancelled() }}
-    needs: [changes, bench, gate]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          gate: speed

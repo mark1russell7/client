@@ -1,11 +1,12 @@
 name: Live query delay
 
 # The delay gate and the capacity laws of live queries (packages/datastore/bench/live-speed.ts).
-# The gate needs 5 jobs. In a pull request, the laws run only after a change of the bench, because they take 30 minutes.
+# The gate needs 5 jobs. The laws take 30 minutes, so they run each week and in a dispatch, and not in a pull request.
 # A dispatch with slow: 1200 is the flip test: each message is 1.2 s late, and the gate must fail.
 
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   schedule:
     - cron: "32 4 * * 3"
   workflow_dispatch:
@@ -19,40 +20,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: live-query-delay-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-      laws: ${{ steps.laws.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/datastore/src/contract/live/**
-            packages/datastore/bench/live-*
-            packages/datastore/bench/runs.ts
-            packages/client/src/adapters/**
-            .github/workflows/live-query-delay.yml
-      - id: laws
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/datastore/bench/live-*
-            packages/datastore/bench/runs.ts
-            .github/workflows/live-query-delay.yml
-
   bench:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: live query delay (job ${{ matrix.job }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -79,7 +51,7 @@ jobs:
           SLOW: ${{ inputs.slow || '0' }}
         run: node --import tsx bench/live-run.ts --kind gate --job "$JOB" --slow "$SLOW" --out "bench-out/gate/job-$JOB.json"
       - name: The cases of the laws
-        if: needs.changes.outputs.laws == 'true' && (inputs.slow || '0') == '0'
+        if: github.event_name != 'pull_request' && (inputs.slow || '0') == '0'
         working-directory: packages/datastore
         env:
           JOB: ${{ matrix.job }}
@@ -91,7 +63,7 @@ jobs:
           if-no-files-found: error
 
   gate:
-    needs: [changes, bench]
+    needs: bench
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -114,7 +86,7 @@ jobs:
         working-directory: packages/datastore
         run: node --import tsx bench/live-gate.ts --kind gate --jobs bench-out/gate
       - name: The capacity laws
-        if: ${{ !cancelled() && needs.changes.outputs.laws == 'true' && (inputs.slow || '0') == '0' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && (inputs.slow || '0') == '0' }}
         working-directory: packages/datastore
         run: node --import tsx bench/live-gate.ts --kind laws --jobs bench-out/laws --laws laws-out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -123,16 +95,3 @@ jobs:
           name: live-query-capacity-laws
           path: packages/datastore/laws-out/
           if-no-files-found: ignore
-
-  live-query-delay-ok:
-    name: Live query delay OK
-    if: ${{ !cancelled() }}
-    needs: [changes, bench, gate]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          gate: speed

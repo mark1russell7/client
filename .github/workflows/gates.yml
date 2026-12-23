@@ -1,0 +1,255 @@
+# The timed gates of a pull request. Each gate has its own workflow file, which main also starts by a schedule or by
+# hand. This workflow decides which gates a pull request needs, and calls them.
+#
+# A draft starts no timed gate, so it uses no runner here. The gates start when the pull request is ready for review,
+# and again on each push to a ready pull request.
+#
+# The job "changes" starts a gate when the pull request changes an input of the gate. The inputs are the files that the
+# gate loads: scripts/gate-plan.ts reads them from the imports, so this file has no list of paths. A gate that does not
+# start is skipped with its summary, and a skipped job uses no runner.
+#
+# The ruleset of main requires "Harness OK". That job waits for each gate, so a pull request does not merge before its
+# gates end. It fails only for the harness and for the job "changes". The other gates show their own result.
+name: Gates
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      gates: ${{ steps.plan.outputs.gates }}
+    steps:
+      # HEAD is the merge of the pull request, and its first parent is the base of that merge
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      # Only the root package: the script reads the source of the packages, and it needs esbuild
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          args: --frozen-lockfile --filter mark1russell7-monorepo
+      - name: Find the gates whose inputs change
+        id: plan
+        run: node scripts/gate-plan.ts
+
+  harness:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'harness')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/harness.yml
+
+  store-gate-spread:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'store-gate-spread')
+    permissions:
+      contents: read
+      # A dispatch of the gate reads the artifacts of earlier runs, so its workflow asks for this
+      actions: read
+    uses: ./.github/workflows/store-gate-spread.yml
+
+  event-fan-out:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'event-fan-out')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/event-fan-out.yml
+
+  workflow-speed:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'workflow-speed')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-speed.yml
+
+  page-speed:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'page-speed')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/page-speed.yml
+
+  schema-change-speed:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'schema-change-speed')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/schema-change-speed.yml
+
+  mongo-contract-repeat:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'mongo-contract-repeat')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mongo-contract-repeat.yml
+
+  eventlog-gates:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'eventlog-gates')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/eventlog-gates.yml
+
+  live-query-delay:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'live-query-delay')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/live-query-delay.yml
+
+  event-brokers:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'event-brokers')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/event-brokers.yml
+
+  store-gate-spread-ok:
+    name: Spread of the store gate OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'store-gate-spread') }}
+    needs: [changes, store-gate-spread]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"store-gate-spread": ${{ toJSON(needs.store-gate-spread) }}}'
+
+  event-fan-out-ok:
+    name: Fan-out OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'event-fan-out') }}
+    needs: [changes, event-fan-out]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"event-fan-out": ${{ toJSON(needs.event-fan-out) }}}'
+          gate: speed
+
+  workflow-speed-ok:
+    name: Workflow speed OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'workflow-speed') }}
+    needs: [changes, workflow-speed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"workflow-speed": ${{ toJSON(needs.workflow-speed) }}}'
+          gate: speed
+
+  page-speed-ok:
+    name: Page speed OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'page-speed') }}
+    needs: [changes, page-speed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"page-speed": ${{ toJSON(needs.page-speed) }}}'
+          gate: speed
+
+  schema-change-speed-ok:
+    name: Schema change speed OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'schema-change-speed') }}
+    needs: [changes, schema-change-speed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"schema-change-speed": ${{ toJSON(needs.schema-change-speed) }}}'
+          gate: speed
+
+  mongo-contract-repeat-ok:
+    name: MongoDB contract repeat OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'mongo-contract-repeat') }}
+    needs: [changes, mongo-contract-repeat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"mongo-contract-repeat": ${{ toJSON(needs.mongo-contract-repeat) }}}'
+
+  eventlog-gates-ok:
+    name: Event log gates OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'eventlog-gates') }}
+    needs: [changes, eventlog-gates]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"eventlog-gates": ${{ toJSON(needs.eventlog-gates) }}}'
+          gate: speed
+
+  live-query-delay-ok:
+    name: Live query delay OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'live-query-delay') }}
+    needs: [changes, live-query-delay]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"live-query-delay": ${{ toJSON(needs.live-query-delay) }}}'
+          gate: speed
+
+  event-brokers-ok:
+    name: Event brokers OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'event-brokers') }}
+    needs: [changes, event-brokers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"event-brokers": ${{ toJSON(needs.event-brokers) }}}'
+          gate: property
+
+  # The required check. On a draft it has a different name, so a draft has no "Harness OK" that a merge can take for a
+  # pass of the gates. A job name with an expression has its value only when the job runs, so the job also runs when no
+  # gate starts.
+  harness-ok:
+    name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Harness OK' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, schema-change-speed, mongo-contract-repeat, eventlog-gates, live-query-delay, event-brokers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: >-
+            {"changes": {"result": "${{ needs.changes.result }}", "outputs":
+            {"match": "${{ contains(needs.changes.outputs.gates, 'harness') }}"}},
+            "harness": ${{ toJSON(needs.harness) }}}

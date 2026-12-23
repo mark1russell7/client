@@ -5,10 +5,11 @@ name: MongoDB contract repeat
 # load of the other files that start with them on one mongod, no step of a case (packages/client-mongo/test/contract-it.ts).
 # This gate holds the fix: the cases run 20 times on a replica set while the other files of that job run in a loop beside
 # them. The gate prints the count of the failures of each case, and it passes with 0 failures. The second step sets a limit
-# of 1 ms and passes only when the gate fails. Only a pull request that changes these files runs the gate. A dispatch runs
+# of 1 ms and passes only when the gate fails. Only a pull request that changes an input of the gate runs it (gates.yml). A dispatch runs
 # it too, and it can repeat the whole contract.
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   workflow_dispatch:
     inputs:
       cases:
@@ -25,37 +26,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: mongo-contract-repeat-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/client-mongo/src/storage/document-storage.ts
-            packages/client-mongo/src/storage/document-storage.test.ts
-            packages/client-mongo/src/storage/partition-sequence.test.ts
-            packages/client-mongo/test/contract-it.ts
-            packages/client-mongo/test/repeat-gate.sh
-            packages/client-mongo/test/repeat-gate.ts
-            packages/client-mongo/test/slowest-cases.ts
-            packages/client-mongo/test/storage-tests.ts
-            packages/client-collections/src/testing/storage-contract.ts
-            .github/workflows/mongo-contract-repeat.yml
-
   repeat:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: Contract cases, repeats under load (replica-set)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -92,15 +67,3 @@ jobs:
             exit 1
           fi
         working-directory: packages/client-mongo
-
-  mongo-contract-repeat-ok:
-    name: MongoDB contract repeat OK
-    if: ${{ !cancelled() }}
-    needs: [changes, repeat]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
