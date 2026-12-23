@@ -9,7 +9,7 @@ import { err, ok } from "@mark1russell7/optional";
 import { context, SeverityNumber, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Catalog } from "../catalog/index.js";
+import { COLLECTION_NAMES, type Catalog } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import {
   DATASTORE_ATTRIBUTES as A,
@@ -22,7 +22,7 @@ import {
   DATASTORE_SCOPE,
   DATASTORE_STORE_DURATION,
 } from "../telemetry.js";
-import { openDatastore, type StoreAdapter } from "./index.js";
+import { builtOn, CAPABILITY_IDS, openDatastore, type StoreAdapter } from "./index.js";
 
 /** A value that must not go into the telemetry. */
 const SECRET = "secret7f3a";
@@ -113,7 +113,7 @@ describe("the telemetry of an open datastore", () => {
     const joined = openDatastore({ catalog: { ...catalog, columns: [...CATALOG.columns, other] }, adapter: { ...adapter, capabilities, run: async () => [] } });
     expect(await names(() => joined.query({ ...QUERY, joins: [{ table: second.name, as: "pots", on: [pair] }] }))).toEqual(["query"]);
     expect(await names(() => store.write([{ type: "clear", table: SECRET }, { type: "clear", table: second.name }]))).toEqual(["write"]);
-    expect(await names(() => store.change([]))).toEqual(["getAll catalog-tables", "getAll catalog-columns", "getAll catalog-links", "write"]);
+    expect(await names(() => store.change([]))).toEqual([...COLLECTION_NAMES.map((collection) => `getAll catalog-${collection}`), "write"]);
   });
 
   it("gives a call after the close the code of the error", async () => {
@@ -154,8 +154,8 @@ describe("the telemetry of an open datastore", () => {
     ["an old version", {}, undefined, () => [{ type: "set", table: SECRET, id: SECRET, row: ROW, expectedVersion: SECRET }], "VERSION_CONFLICT"],
     [
       "a capability that is not there",
-      { capabilities: { ...memoryAdapter().capabilities, commit: { level: "none", how: "A test.", evidence: "product" } } },
-      "commit",
+      { capabilities: { ...memoryAdapter().capabilities, ...Object.fromEntries(CAPABILITY_IDS.filter((id) => builtOn(id).includes("one-container")).map((id) => [id, { level: "none", how: "A test.", evidence: "product" }])) } },
+      "one-container",
       () => [{ type: "clear", table: SECRET }, { type: "clear", table: SECRET }],
       "NO_CAPABILITY",
     ],
@@ -169,6 +169,45 @@ describe("the telemetry of an open datastore", () => {
     expect(records.map(({ eventName, severityNumber }) => [eventName, severityNumber])).toEqual([[DATASTORE_REFUSAL_EVENT, SeverityNumber.WARN]]);
     expect(records[0]?.spanContext?.spanId).toBe(span.spanContext().spanId);
     expect((await readPoints())(DATASTORE_OPERATION_DURATION).map((point) => point.attributes)).toEqual([attributes]);
+  });
+
+  it("gives a span to each call of the keys and the files, with the id of the container and no name", async () => {
+    const containers = [
+      { title: SECRET, name: `keys-${SECRET}`, id: "ctr-keys000000", shape: "key" as const, stored: `k-${SECRET}` },
+      { title: SECRET, name: `files-${SECRET}`, id: "ctr-files00000", shape: "file" as const, stored: `f-${SECRET}`, types: ["text/plain"] },
+    ];
+    const store = openDatastore({ catalog: { ...CATALOG, containers }, adapter: memoryAdapter() });
+    const [keys, files] = [store.keySpace(`keys-${SECRET}`), store.bucket(`files-${SECRET}`)];
+    await keys.set(SECRET, SECRET);
+    await keys.get(SECRET);
+    await keys.delete("no such key");
+    await expect(files.put(SECRET, new Uint8Array(1), { type: "image/png" })).rejects.toMatchObject({ code: "BAD_ROWS" });
+    const spans = await ownSpans();
+    const [write, removal, refusal] = spans.filter(({ name }) => name === "datastore.write");
+    // A write has the operation and the call to the store, and a read has only the call.
+    expect(spans.filter(({ kind }) => kind === SpanKind.CLIENT).map(({ name, attributes, parentSpanContext }) => [name, attributes[A.table], parentSpanContext?.spanId])).toEqual([
+      ["key.set ctr-keys000000", "ctr-keys000000", write!.spanContext().spanId],
+      ["key.get ctr-keys000000", "ctr-keys000000", undefined],
+      ["key.delete ctr-keys000000", "ctr-keys000000", removal!.spanContext().spanId],
+    ]);
+    expect([write, removal, refusal].map((span) => [span!.attributes[A.outcome], span!.attributes[A.rows]])).toEqual([["ok", 1], ["ok", 0], ["refused", undefined]]);
+    const records = await capture.logRecords();
+    expect(records.map(({ eventName }) => eventName)).toEqual([DATASTORE_REFUSAL_EVENT]);
+    const words = JSON.stringify([spans.map(({ name, attributes, events, status }) => [name, attributes, events, status]), records.map(({ body, attributes }) => [body, attributes]), DATASTORE_STORE_DURATION, (await readPoints())(DATASTORE_STORE_DURATION)]);
+    expect(words).not.toContain(SECRET);
+  });
+
+  it("gives a read of the definitions a span with the count of the containers, and a refusal with no reader", async () => {
+    const container = { shape: "table" as const, stored: SECRET, declared: true, fields: [], keys: [], indexes: [], links: [] };
+    expect((await open({ definitions: async () => ({ system: "memory", declared: true, containers: [container] }) }).definitions()).containers).toEqual([container]);
+    await expect(open().definitions()).rejects.toMatchObject({ code: "NO_DEFINITIONS", retryable: false });
+    const spans = await ownSpans();
+    const [read, refusal] = spans.filter(({ name }) => name === "datastore.definitions");
+    expect(read!.attributes).toEqual({ [A.system]: "memory", [A.operation]: "definitions", [A.outcome]: "ok", [A.containers]: 1 });
+    expect(spans.find(({ kind }) => kind === SpanKind.CLIENT)).toMatchObject({ name: "definitions", parentSpanContext: { spanId: read!.spanContext().spanId } });
+    expect(refusal!.attributes).toMatchObject({ [A.outcome]: "refused", [A.errorType]: "NO_DEFINITIONS" });
+    expect((await capture.logRecords()).map(({ eventName }) => eventName)).toEqual([DATASTORE_REFUSAL_EVENT]);
+    expect(JSON.stringify(spans.map(({ name, attributes }) => [name, attributes]))).not.toContain(SECRET);
   });
 
   it("gives a failure of the store one log record, from the operation or from the read", async () => {

@@ -1263,8 +1263,6 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private readonly joinedHints: RemoteChangeHint[] = [];
   /** True while a pull that a gap asked for waits to start */
   private gapPull = false;
-  /** True when the pull that waits must read the remote in full: a hint with `reset` asked for it. */
-  private resetPull = false;
   /** The stop of the capture of the local copy */
   private readonly stopCapture: (() => void) | undefined;
   /** True with `capture: "observe"`. */
@@ -1730,9 +1728,13 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   /**
    * This method asks for a pull after the syncs that run. A request while a pull waits joins it.
    * With `aroundRemoteApply`, the pull keeps the last hints of the requests for the hook.
+   *
+   * `full` drops the cursor. Each pull then reads the remote in full until one succeeds, also after a failed pull and
+   * after a restart. So an item that the remote does not have any more cannot stay in the local copy.
+   * A caller with `full` runs in the chain of the syncs, so no pull that runs can put the old cursor back.
    */
   private requestPull(hint: RemoteChangeHint | undefined, full = false): void {
-    if (full) this.resetPull = true;
+    if (full) this.cursor = undefined;
     if (hint !== undefined && this.aroundRemoteApply) {
       this.joinedHints.push(hint);
       if (this.joinedHints.length > MAX_JOINED_HINTS) this.joinedHints.shift();
@@ -1743,13 +1745,11 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       .then(() =>
         this.serialize(() => {
           this.gapPull = false;
-          const full = this.resetPull;
-          this.resetPull = false;
           const hints = this.joinedHints.length > 0 ? this.joinedHints.splice(0) : NO_HINTS;
           if (this.closed) return Promise.resolve();
           return this.track("pull", async () => {
             if (this.loadError) throw this.loadError;
-            if (pullsRemote(this.mode)) await this.pullThrough(hints.length > 0 ? "hint" : "gap", hints, full);
+            if (pullsRemote(this.mode)) await this.pullThrough(hints.length > 0 ? "hint" : "gap", hints);
           });
         }),
       )
@@ -1760,9 +1760,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    * This method pulls the changes since the cursor, through the hook `aroundRemoteApply` when the
    * options give it. Without the hook, it is `pullRemote(false)`, with no other step.
    */
-  private pullThrough(cause: RemoteApplyCause, hints: readonly RemoteChangeHint[], full = false): Promise<void> {
+  private pullThrough(cause: RemoteApplyCause, hints: readonly RemoteChangeHint[]): Promise<void> {
     const hook = this.aroundRemoteApply;
-    return hook ? this.hookedApply(hook, cause, hints, () => this.pullRemote(full)) : this.pullRemote(full);
+    return hook ? this.hookedApply(hook, cause, hints, () => this.pullRemote(false)) : this.pullRemote(false);
   }
 
   /**
@@ -3076,12 +3076,15 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     }
     this.stats.conflicts++;
     switch (this.options.conflictResolution) {
-      case "remote":
-        if (!this.dropQueued(id)) break;
+      case "remote": {
+        const older = this.droppable();
+        if (!older) break;
         await this.localDelete(id, this.syncOrigin);
+        this.dropQueued(id, older);
         this.bases.set(id, null);
         await this.reportDropped({ id, value: localItem, reason: "remote-delete", during: "pull" });
         return true;
+      }
       case "error":
         conflicts.push(id);
         return false;
@@ -3107,21 +3110,31 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   ): Promise<boolean> {
     this.stats.conflicts++;
     switch (this.options.conflictResolution) {
-      case "remote":
+      case "remote": {
         // The remote value replaces the queued write. A queued clear cannot lose one id.
-        if (!this.dropQueued(id)) break;
+        const older = this.droppable();
+        if (!older) break;
         await this.localSet(id, remoteItem, this.syncOrigin);
+        this.dropQueued(id, older);
         this.bases.set(id, remoteVersion);
         this.noteBaseValue(id, remoteVersion, remoteItem);
         await this.reportDropped({ id, value: localItem, reason: "conflict", during, remote: remoteItem });
         return true;
+      }
       case "merge": {
         if (localItem === undefined) break;
         const base = this.queuedBaseValue(id);
         const overlaps: string[][] = [];
         const merged = this.resolveConflict(localItem, remoteItem, base, overlaps);
-        if (!this.dropQueued(id)) break;
+        const older = this.droppable();
+        if (!older) break;
+        const mark = this.writeSeq;
         await this.localSet(id, merged, this.syncOrigin);
+        this.dropQueued(id, older);
+        // The application wrote the id during the local write, and the queue has that newer write. The merged value is
+        // older, so it must not go behind it. The base stays, so the send of the newer write meets this remote version
+        // again, and the policy merges the two.
+        if (this.changedSince(mark, id)) return true;
         this.bases.set(id, remoteVersion);
         this.noteBaseValue(id, remoteVersion, remoteItem);
         // The merged write changes the remote item of this conflict: that item is its base
@@ -3178,18 +3191,23 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   }
 
   /**
-   * This method removes an id from the queued operations. It gives false when a queued clear touches it: nothing
-   * changes then.
+   * The queued operations from which a conflict can remove an id, or undefined when a queued clear touches each id.
+   *
+   * A conflict first writes the local copy, and only then it removes the id with `dropQueued()`. During the write, the
+   * queue and its store keep the older write: a leader that dies there gives it to the next leader.
    */
-  private dropQueued(id: string): boolean {
-    if (this.offlineOps.some((op) => op.type === "clear")) return false;
+  private droppable(): ReadonlySet<QueuedOperation> | undefined {
+    return this.offlineOps.some((op) => op.type === "clear") ? undefined : new Set(this.offlineOps);
+  }
+
+  /** This method removes an id from the operations of `droppable()`. A newer operation of the application stays. */
+  private dropQueued(id: string, older: ReadonlySet<QueuedOperation>): void {
     const next: QueuedOperation[] = [];
     for (const op of this.offlineOps) {
-      const kept = withoutId(op, id);
+      const kept = older.has(op) ? withoutId(op, id) : op;
       if (kept) next.push(kept);
     }
     this.offlineOps = next;
-    return true;
   }
 
   /**
@@ -3237,6 +3255,11 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     const resolved = new Set<QueuedOperation>();
     // The operations that go alone: a merged send of them failed (roadmap CLI-121)
     const alone = new Set<QueuedOperation>();
+    // The ids of the deletes that left the queue as sent
+    const deleted = new Set<string>();
+    const noteDeleted = (op: QueuedOperation): void => {
+      if (op.type === "delete") for (const id of idsOf(op)) deleted.add(id);
+    };
     try {
       while (this.offlineOps.length > 0) {
         const op = this.offlineOps[0]!;
@@ -3285,6 +3308,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
           for (const queued of run) {
             if (this.offlineOps[0] !== queued) break;
             this.offlineOps.shift();
+            noteDeleted(queued);
             sent++;
             this.storeDirty = true;
           }
@@ -3303,6 +3327,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
               // Each id is the echo of an earlier send: the operation leaves the queue as sent (roadmap O69)
               if (this.offlineOps[0] === op) {
                 this.offlineOps.shift();
+                noteDeleted(op);
                 sent++;
                 this.storeDirty = true;
               }
@@ -3343,6 +3368,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         // Remove the operation only after it reached the remote
         if (this.offlineOps[0] === op) {
           this.offlineOps.shift();
+          noteDeleted(op);
           sent++;
           this.storeDirty = true;
         }
@@ -3350,11 +3376,25 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       this.isOnline = true;
     } finally {
       this.pushing = false;
+      await this.dropDeleted(deleted);
       if (sent > 0 || split) {
         // The store keeps sent operations, and the status gets the failure. A later direct write
         // repairs the store first.
         await this.persistAll().catch(() => undefined);
       }
+    }
+  }
+
+  /**
+   * This method removes the items of sent deletes from the local copy again. With `capture`, the copy can hold such an
+   * item: a storage that loads its queue writes an older queued item after the application deleted it, and before the
+   * capture gets the delete. A remote that never had the item then tells no delete, so no pull removes it.
+   */
+  private async dropDeleted(ids: ReadonlySet<string>): Promise<void> {
+    if (!this.capturing) return;
+    for (const id of ids) {
+      // A newer write of the application stays
+      if (!this.hasPendingOp(id)) await this.localDelete(id, this.syncOrigin).catch(() => undefined);
     }
   }
 
@@ -4054,8 +4094,10 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       case "remote": {
         const queued = this.queuedValue(id);
         const value = queued ? queued.value : await this.readLocal(id);
-        if (!this.dropQueued(id)) break;
+        const older = this.droppable();
+        if (!older) break;
         await this.localDelete(id, this.syncOrigin);
+        this.dropQueued(id, older);
         this.bases.set(id, null);
         await this.reportDropped({ id, value, reason: "remote-delete", during: "push" });
         return true;

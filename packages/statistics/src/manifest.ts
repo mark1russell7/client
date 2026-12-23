@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-statistics 0.1.29, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-statistics 0.2.44, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-statistics",
-  "version": "0.1.29",
+  "version": "0.2.44",
   "entry": ".",
   "namespace": [
     "statistics"
@@ -14,6 +14,128 @@ export const manifest: ExportsManifest = {
       "enum": [
         "greater",
         "less"
+      ]
+    },
+    "BlockBootstrapOptions": {
+      "type": "object",
+      "properties": {
+        "block": {
+          "type": "number",
+          "description": "The length of each block, a whole number from 1 to the length of the series. The default is from `blockLength`."
+        },
+        "circular": {
+          "type": "boolean",
+          "description": "With `true`, a block can wrap from the end of the series to its start. The default is `false`."
+        },
+        "runs": {
+          "type": "number",
+          "description": "The number of samples. The default is 10 000."
+        },
+        "level": {
+          "type": "number",
+          "description": "The level of the interval. The default is 0.95."
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The seed of the draws. The default is 1."
+        },
+        "method": {
+          "enum": [
+            "higher",
+            "linear",
+            "nearest-rank"
+          ],
+          "description": "The quantile method of the two ends of the interval. The default is linear."
+        },
+        "ends": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "The quantiles of the two ends, in place of `level`, for example [0.025, 0.975] or an interval with one side. The default is from the level: (1 - level) / 2 and 1 - (1 - level) / 2. In floating point, (1 - 0.95) / 2 is not 0.025, so a copy that writes 0.025 needs this option to give the same numbers."
+        },
+        "against": {
+          "type": "number",
+          "description": "The value of a claim to test, for example 0 for \"no difference\". With this option, the interval also gives `pAbove` and `pBelow` from the same draws, so the ends do not change. The default is no value and no p."
+        },
+        "biasCorrected": {
+          "type": "boolean",
+          "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+        }
+      }
+    },
+    "BlockInterval": {
+      "type": "object",
+      "properties": {
+        "block": {
+          "type": "number",
+          "description": "The length of each block."
+        },
+        "circular": {
+          "type": "boolean",
+          "description": "The value `true` tells that the blocks can wrap from the end of the series to its start."
+        },
+        "estimate": {
+          "type": "number",
+          "description": "The statistic of all the data."
+        },
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "runs": {
+          "type": "number"
+        },
+        "finite": {
+          "type": "number",
+          "description": "The number of runs whose statistic is a finite number. Only these runs make the interval."
+        },
+        "seed": {
+          "type": "number",
+          "description": "The seed as a 32-bit number."
+        },
+        "against": {
+          "type": "number",
+          "description": "The value of the option `against`."
+        },
+        "pAbove": {
+          "type": "number",
+          "description": "The p of the claim \"the statistic is above `against`\": (1 + the finite runs at or below `against`) / (finite + 1)."
+        },
+        "pBelow": {
+          "type": "number",
+          "description": "The p of the claim \"the statistic is below `against`\": (1 + the finite runs at or above `against`) / (finite + 1)."
+        }
+      },
+      "required": [
+        "block",
+        "circular",
+        "estimate",
+        "low",
+        "high",
+        "level",
+        "runs",
+        "finite",
+        "seed"
       ]
     },
     "BootstrapOptions": {
@@ -63,6 +185,10 @@ export const manifest: ExportsManifest = {
         "against": {
           "type": "number",
           "description": "The value of a claim to test, for example 0 for \"no difference\". With this option, the interval also gives `pAbove` and `pBelow` from the same draws, so the ends do not change. The default is no value and no p."
+        },
+        "biasCorrected": {
+          "type": "boolean",
+          "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
         }
       }
     },
@@ -138,6 +264,10 @@ export const manifest: ExportsManifest = {
         "tolerance": {
           "type": "number",
           "description": "The fit stops when the full Newton step moves no parameter more than this value. The default is 1e-10."
+        },
+        "start": {
+          "$ref": "#/$defs/BradleyTerryStart",
+          "description": "The point where the fit starts. The default is the prior mean for each log-strength, and 1 for the tie parameter. A start near the optimum saves steps. An example is the fit of the log before its last comparisons. The optimum does not change."
         }
       }
     },
@@ -153,7 +283,7 @@ export const manifest: ExportsManifest = {
         },
         "iterations": {
           "type": "number",
-          "description": "The number of MM steps."
+          "description": "The number of Newton steps."
         },
         "converged": {
           "type": "boolean",
@@ -199,7 +329,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "maxIterations": {
           "type": "number",
-          "description": "The largest number of MM steps. The default is 10000."
+          "description": "The largest number of Newton steps. The default is 100."
         },
         "tolerance": {
           "type": "number",
@@ -223,8 +353,31 @@ export const manifest: ExportsManifest = {
         "tiePriorSd": {
           "type": "number",
           "description": "The standard deviation of the normal prior of the log of the tie parameter, with mean 0. The default is 10. The prior is weak. It keeps the parameter finite when each comparison is a tie."
+        },
+        "start": {
+          "$ref": "#/$defs/BradleyTerryStart",
+          "description": "The point where the fit starts. The default is the prior mean for each log-strength, and 1 for the tie parameter. A start near the optimum saves steps. An example is the fit of the log before its last comparisons. The optimum does not change."
         }
       }
+    },
+    "BradleyTerryStart": {
+      "type": "object",
+      "properties": {
+        "strengths": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The log-strength of each item, in the order of the indexes. Each value is a finite number."
+        },
+        "tie": {
+          "type": "number",
+          "description": "The Davidson tie parameter, a finite number above 0. The default is 1. A fit with no Davidson tie does not use it."
+        }
+      },
+      "required": [
+        "strengths"
+      ]
     },
     "CalibrationLevel": {
       "type": "object",
@@ -290,6 +443,68 @@ export const manifest: ExportsManifest = {
         "id",
         "label",
         "unit"
+      ]
+    },
+    "ClassForecast": {
+      "type": "object",
+      "properties": {
+        "probabilities": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The probability of each class, in the order of the indexes. Each is from 0 to 1, and their sum is 1."
+        },
+        "label": {
+          "type": "number",
+          "description": "The index of the true class, from 0 to the number of classes minus 1."
+        }
+      },
+      "required": [
+        "probabilities",
+        "label"
+      ]
+    },
+    "ClassScore_T": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "The class."
+        },
+        "support": {
+          "type": "number",
+          "description": "The number of items with this true class."
+        },
+        "predicted": {
+          "type": "number",
+          "description": "The number of items with this predicted class."
+        },
+        "hits": {
+          "type": "number",
+          "description": "The number of items with this true class and this predicted class."
+        },
+        "recall": {
+          "type": "number",
+          "description": "The recall `hits / support`. It is `undefined` when `support` is 0."
+        },
+        "recallInterval": {
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of the recall. It is 0 to 1 when `support` is 0."
+        },
+        "precision": {
+          "type": "number",
+          "description": "The precision `hits / predicted`. It is `undefined` when `predicted` is 0."
+        },
+        "f1": {
+          "type": "number",
+          "description": "The harmonic mean of the precision and the recall. It is `undefined` when one of them is `undefined`."
+        }
+      },
+      "required": [
+        "support",
+        "predicted",
+        "hits",
+        "recallInterval"
       ]
     },
     "CompareOptions": {
@@ -375,6 +590,53 @@ export const manifest: ExportsManifest = {
         "dropInterval"
       ]
     },
+    "ConcentrationOptions": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The lowest concentration of the search. The default is 0.001."
+        },
+        "high": {
+          "type": "number",
+          "description": "The highest finite concentration of the search. The default is 1000."
+        }
+      }
+    },
+    "Confusion_T": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {},
+          "description": "The classes: the option `labels` first, then each other class in the order of its first item."
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "`counts[i][j]` is the number of items with the true class `labels[i]` and the predicted class `labels[j]`."
+        },
+        "n": {
+          "type": "number",
+          "description": "The number of items."
+        },
+        "correct": {
+          "type": "number",
+          "description": "The number of items where the predicted class is the true class."
+        }
+      },
+      "required": [
+        "labels",
+        "counts",
+        "n",
+        "correct"
+      ]
+    },
     "ContinuousDimension": {
       "type": "object",
       "properties": {
@@ -444,6 +706,114 @@ export const manifest: ExportsManifest = {
         "p",
         "adjusted",
         "reject"
+      ]
+    },
+    "CorrelationPermutationOptions": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "anyOf": [
+            {
+              "const": "pearson"
+            },
+            {
+              "const": "spearman"
+            },
+            {
+              "type": "object",
+              "description": "One call of a pure procedure, as data, for the function (a: readonly number[], b: readonly number[]) => number. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
+              "required": [
+                "$proc"
+              ],
+              "properties": {
+                "$proc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "input": {},
+                "$when": {
+                  "const": "$never"
+                }
+              },
+              "x-procedures-program": {
+                "params": [
+                  "a",
+                  "b"
+                ],
+                "inputs": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                ],
+                "output": {
+                  "type": "number"
+                }
+              }
+            }
+          ],
+          "description": "The statistic of the pairs. The default is `\"pearson\"`."
+        },
+        "side": {
+          "enum": [
+            "both",
+            "greater",
+            "less"
+          ],
+          "description": "The side of the test. The default is `\"both\"`."
+        },
+        "runs": {
+          "type": "number",
+          "description": "The largest count of orders that the test reads, and the count of random orders above it. The default is 10 000."
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The default is 1."
+        }
+      }
+    },
+    "CorrelationPermutationResult": {
+      "type": "object",
+      "properties": {
+        "exact": {
+          "type": "boolean",
+          "description": "This field is true when the test read each order of the second list, so the p has no noise from the draws."
+        },
+        "observed": {
+          "type": "number",
+          "description": "The statistic of the observed differences `candidate[i] - baseline[i]`."
+        },
+        "p": {
+          "type": "number",
+          "description": "The two-sided p: (1 + the flips with a statistic as far from 0 or farther) / (1 + runs)."
+        },
+        "runs": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "exact",
+        "observed",
+        "p",
+        "runs"
       ]
     },
     "CountInterval": {
@@ -605,6 +975,91 @@ export const manifest: ExportsManifest = {
         "reason"
       ]
     },
+    "DispersionOptions": {
+      "type": "object",
+      "properties": {
+        "exposures": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The exposure of each cell, each a finite number of more than 0, for example the days of each year. The default is 1 for each cell."
+        },
+        "draws": {
+          "type": "number",
+          "description": "The number of draws of the multinomial law, a whole number from 1. The default is 10000."
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The seed of the draws. The default is 1."
+        },
+        "maxWork": {
+          "type": "number",
+          "description": "The most uniform draws: `draws` times the total, a whole number of 1 or more. The default is `DISPERSION_MAX_WORK`."
+        },
+        "method": {
+          "enum": [
+            "auto",
+            "draws",
+            "exact"
+          ],
+          "description": "The method of the p value. The default is `draws`. Since 0.2.26. - `draws`: the seeded draws of the multinomial law. - `exact`: the sum of the chances over the partitions of the total. It needs equal exposures and `maxPartitions` partitions or fewer. Otherwise it throws a `RangeError`. - `auto`: `exact` when it can, and `draws` otherwise."
+        },
+        "maxPartitions": {
+          "type": "number",
+          "description": "The most partitions of the total for the method `exact` or `auto`, a whole number of 1 or more. The default is `DISPERSION_MAX_PARTITIONS`. Since 0.2.26."
+        }
+      }
+    },
+    "DispersionTest": {
+      "type": "object",
+      "properties": {
+        "statistic": {
+          "type": "number",
+          "description": "The Pearson statistic of the counts."
+        },
+        "p": {
+          "type": "number",
+          "description": "The p value of one rate, from more than 0 to 1."
+        },
+        "hits": {
+          "type": "number",
+          "description": "The count of the draws with a statistic at or above the statistic of the counts."
+        },
+        "draws": {
+          "type": "number",
+          "description": "The number of draws. It is 0 when the test needs no draw: a total of 0, one cell, or an exact p."
+        },
+        "seed": {
+          "type": "number",
+          "description": "The seed of the draws, as a 32-bit number."
+        },
+        "total": {
+          "type": "number",
+          "description": "The sum of the counts."
+        },
+        "exact": {
+          "type": "boolean",
+          "description": "This field is true when the p value is exact: no draws were used. Since 0.2.26."
+        }
+      },
+      "required": [
+        "statistic",
+        "p",
+        "hits",
+        "draws",
+        "seed",
+        "total",
+        "exact"
+      ]
+    },
     "Effect": {
       "type": "object",
       "properties": {
@@ -698,6 +1153,119 @@ export const manifest: ExportsManifest = {
         "expected"
       ]
     },
+    "FitError": {
+      "type": "object",
+      "properties": {
+        "mae": {
+          "type": "number",
+          "description": "The mean of the absolute residuals. With no finite residual, it is NaN."
+        },
+        "rmse": {
+          "type": "number",
+          "description": "The square root of the mean of the squared residuals. With no finite residual, it is NaN."
+        },
+        "n": {
+          "type": "number",
+          "description": "The number of finite residuals."
+        },
+        "missing": {
+          "type": "number",
+          "description": "The number of residuals that are not finite."
+        }
+      },
+      "required": [
+        "mae",
+        "rmse",
+        "n",
+        "missing"
+      ]
+    },
+    "FixedActions": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "number",
+          "description": "The row of the loss table that the asker takes with no answer."
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The row that the asker takes after the answer `x`, one for each answer."
+        }
+      },
+      "required": [
+        "before",
+        "after"
+      ]
+    },
+    "FoldRuleOptions": {
+      "type": "object",
+      "properties": {
+        "minFolds": {
+          "type": "number",
+          "description": "The least count of folds. The default is `FOLD_RULE_MIN_FOLDS`. With fewer folds, the rule has no read."
+        },
+        "bar": {
+          "type": "number",
+          "description": "The least mean skill. The default is `FOLD_RULE_BAR`."
+        }
+      }
+    },
+    "FoldVerdict": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "$ref": "#/$defs/FoldVerdictKind"
+        },
+        "folds": {
+          "type": "number",
+          "description": "The count of folds."
+        },
+        "beaten": {
+          "type": "number",
+          "description": "The count of folds where the model beats the mean: a skill above 0."
+        },
+        "mean": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The mean skill of the folds. It is `null` with no fold."
+        },
+        "chance": {
+          "type": "number",
+          "description": "The chance that a model with no skill beats the mean on each fold: 1/2 to the power of the folds. The sum of this value over many models gives the expected count of false passes. The value is an approximation, because the folds share training points."
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The reason of each rule that does not hold. A pass has no reasons."
+        }
+      },
+      "required": [
+        "verdict",
+        "folds",
+        "beaten",
+        "mean",
+        "chance",
+        "reasons"
+      ]
+    },
+    "FoldVerdictKind": {
+      "enum": [
+        "fail",
+        "no read",
+        "pass"
+      ]
+    },
     "Forecast": {
       "type": "object",
       "properties": {
@@ -712,6 +1280,34 @@ export const manifest: ExportsManifest = {
         "p",
         "hit"
       ]
+    },
+    "GammaRates": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "type": "number"
+        },
+        "mean": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "shape",
+        "mean"
+      ]
+    },
+    "GammaRatesOptions": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The lowest shape of the search. The default is 0.001."
+        },
+        "high": {
+          "type": "number",
+          "description": "The highest finite shape of the search. The default is 10000."
+        }
+      }
     },
     "Glicko2Game": {
       "type": "object",
@@ -783,6 +1379,151 @@ export const manifest: ExportsManifest = {
           "description": "The tolerance of the iteration for the new volatility (epsilon). The default is 0.000001, as in the paper."
         }
       }
+    },
+    "GreenwoodRead": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "description": "The time of the read, a finite number of 0 or more."
+        },
+        "chance": {
+          "type": "number",
+          "description": "The chance `S(time)` of the curve, in the range 0 to 1."
+        },
+        "sum": {
+          "type": "number",
+          "description": "The Greenwood sum `V(time) = sum(events / (atRisk * (atRisk - events)))` over the steps to `time`. A step with no survivor adds no term."
+        }
+      },
+      "required": [
+        "time",
+        "chance",
+        "sum"
+      ]
+    },
+    "GroupLaw": {
+      "type": "object",
+      "properties": {
+        "units": {
+          "type": "number",
+          "description": "The count of the units of the group."
+        },
+        "count": {
+          "type": "number",
+          "description": "The sum of the counts of the units of the group."
+        },
+        "from": {
+          "enum": [
+            "group",
+            "groups"
+          ],
+          "description": "`group` for a law of the fit of the group. `groups` for a group with no event: its mean is its pooled rate toward the law of the groups."
+        },
+        "shape": {
+          "type": "number"
+        },
+        "mean": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "units",
+        "count",
+        "from",
+        "shape",
+        "mean"
+      ]
+    },
+    "GroupedRateUnit": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "description": "The code of the group of the unit, for example the code of a state for a county."
+        },
+        "count": {
+          "type": "number",
+          "description": "The count of events, a whole number of 0 or more."
+        },
+        "exposure": {
+          "type": "number",
+          "description": "The exposure of the count, a finite number of more than 0."
+        }
+      },
+      "required": [
+        "group",
+        "count",
+        "exposure"
+      ]
+    },
+    "Histogram": {
+      "type": "object",
+      "properties": {
+        "relativeError": {
+          "type": "number",
+          "description": "The largest relative error of a quantile, from 0 to 1, with 0 and 1 not included."
+        },
+        "n": {
+          "type": "number",
+          "description": "The count of the values."
+        },
+        "sum": {
+          "type": "number",
+          "description": "The sum of the values, added in their order."
+        },
+        "min": {
+          "type": "number",
+          "description": "The smallest value, or `Infinity` for no value."
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest value, or `-Infinity` for no value."
+        },
+        "zeros": {
+          "type": "number",
+          "description": "The count of the values that are 0."
+        },
+        "positive": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HistogramBucket"
+          },
+          "description": "The buckets of the values above 0, by index in increasing order. Each count is 1 or more."
+        },
+        "negative": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HistogramBucket"
+          },
+          "description": "The buckets of the values below 0, by the index of the magnitude in increasing order. Each count is 1 or more."
+        }
+      },
+      "required": [
+        "relativeError",
+        "n",
+        "sum",
+        "min",
+        "max",
+        "zeros",
+        "positive",
+        "negative"
+      ]
+    },
+    "HistogramBucket": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "number"
+        },
+        "count": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "count"
+      ]
     },
     "Interval": {
       "type": "object",
@@ -860,6 +1601,15 @@ export const manifest: ExportsManifest = {
         "chance"
       ]
     },
+    "KsCriticalOptions": {
+      "type": "object",
+      "properties": {
+        "fitted": {
+          "type": "boolean",
+          "description": "True when the mean and the SD of the law come from the same values as the distance. For a log-normal law, they are the mean and the SD of the logs. The default is false: the law is known before the values."
+        }
+      }
+    },
     "LeastSquaresFit": {
       "type": "object",
       "properties": {
@@ -904,6 +1654,116 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "LeastSquaresReplicates": {
+      "type": "object",
+      "properties": {
+        "estimate": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The coefficients of the fit of all the rows."
+        },
+        "replicates": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "The coefficients of each run with a design of full rank, in the order of the runs."
+        },
+        "runs": {
+          "type": "number",
+          "description": "The number of runs, with the runs that do not count."
+        },
+        "seed": {
+          "type": "number",
+          "description": "The seed of the draws, as a number."
+        }
+      },
+      "required": [
+        "estimate",
+        "replicates",
+        "runs",
+        "seed"
+      ]
+    },
+    "LogNormalLaw": {
+      "type": "object",
+      "properties": {
+        "meanLog": {
+          "type": "number"
+        },
+        "sdLog": {
+          "type": "number"
+        },
+        "n": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "meanLog",
+        "sdLog",
+        "n"
+      ]
+    },
+    "Loss": {
+      "anyOf": [
+        {
+          "const": "log"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "MeanInterval": {
+      "type": "object",
+      "properties": {
+        "mean": {
+          "type": "number"
+        },
+        "half": {
+          "type": "number",
+          "description": "The half width: `t * sd / sqrt(n)`."
+        },
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number",
+          "description": "The two-sided level of the interval."
+        },
+        "df": {
+          "type": "number",
+          "description": "The degrees of freedom of the t law: the count of values minus 1."
+        },
+        "t": {
+          "type": "number",
+          "description": "The t quantile of the interval: `tQuantile((1 + level) / 2, df)`."
+        }
+      },
+      "required": [
+        "mean",
+        "half",
+        "low",
+        "high",
+        "level",
+        "df",
+        "t"
+      ]
+    },
     "MedianInterval": {
       "type": "object",
       "properties": {
@@ -929,6 +1789,28 @@ export const manifest: ExportsManifest = {
         "coverage"
       ]
     },
+    "MinimumTerm": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The low end of the interval of the term, at the quantile (1 - level) / 2."
+        },
+        "high": {
+          "type": "number",
+          "description": "The high end of the interval of the term, at the quantile 1 - (1 - level) / 2."
+        },
+        "wideHigh": {
+          "type": "number",
+          "description": "The high end at the quantile 1 - (1 - level) / (2 k) for k terms, for example 1 - 0.05 / 4 for two terms at the level 0.95. Give the same seed and the option `ends`, so the draws are the draws of `low` and `high`. A constant term gives its value three times."
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "wideHigh"
+      ]
+    },
     "ModeOptions": {
       "type": "object",
       "properties": {
@@ -939,6 +1821,55 @@ export const manifest: ExportsManifest = {
         "valleyRatio": {
           "type": "number",
           "description": "The valley between two peaks of the kernel is under this share of the lower peak. The default is `0.5`."
+        }
+      }
+    },
+    "ModifiedZ": {
+      "type": "object",
+      "properties": {
+        "median": {
+          "type": "number"
+        },
+        "mad": {
+          "type": "number",
+          "description": "The median absolute deviation from the median."
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The score of each value, in the order of the values."
+        },
+        "outliers": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The indices of the outliers, in increasing order."
+        }
+      },
+      "required": [
+        "median",
+        "mad",
+        "scores",
+        "outliers"
+      ]
+    },
+    "ModifiedZOptions": {
+      "type": "object",
+      "properties": {
+        "cut": {
+          "type": "number",
+          "description": "The cut of the absolute score. The default is `MODIFIED_Z_CUT`, 3.5."
+        },
+        "side": {
+          "enum": [
+            "both",
+            "high",
+            "low"
+          ],
+          "description": "The side of an outlier. The default is `both`."
         }
       }
     },
@@ -1351,6 +2282,53 @@ export const manifest: ExportsManifest = {
         "runs"
       ]
     },
+    "PolyaUnit": {
+      "type": "object",
+      "properties": {
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "base": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "observations",
+        "base"
+      ]
+    },
+    "PredictionInterval": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "rank": {
+          "type": "number",
+          "description": "The rank of `low`, from 1. The rank of `high` is n + 1 - rank."
+        },
+        "coverage": {
+          "type": "number",
+          "description": "The chance that the interval holds one new value: (n + 1 - 2 rank) / (n + 1)."
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "rank",
+        "coverage"
+      ]
+    },
     "Proportion": {
       "type": "object",
       "properties": {
@@ -1396,6 +2374,204 @@ export const manifest: ExportsManifest = {
         "lowRank",
         "highRank",
         "coverage"
+      ]
+    },
+    "Question": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the question."
+        },
+        "likelihood": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "The probability `likelihood[h][x]` of the answer `x` when the variable has the value `h`."
+        },
+        "cost": {
+          "type": "number",
+          "description": "The cost of the question, for example its time in seconds. When two values are equal, the lower cost comes first. The default is 0."
+        },
+        "fixed": {
+          "$ref": "#/$defs/FixedActions",
+          "description": "With fixed actions, the value of the question is `fixedAnswerValue`. With no fixed actions, the value is `answerValue`."
+        }
+      },
+      "required": [
+        "id",
+        "likelihood"
+      ]
+    },
+    "QuestionValue": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/Question"
+        },
+        "value": {
+          "type": "number",
+          "description": "The expected value of the answer, in the unit of the loss."
+        }
+      },
+      "required": [
+        "question",
+        "value"
+      ]
+    },
+    "Ratchet": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "number",
+          "description": "The count of readings"
+        },
+        "state": {
+          "$ref": "#/$defs/RatchetState"
+        },
+        "value": {
+          "type": "number",
+          "description": "The median of the `recent` newest readings, or of each reading when the record has fewer"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The level, or null when the state is \"too-few\""
+        },
+        "noise": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The robust standard deviation of one reading, from each reading of the record, or null when the state is \"too-few\""
+        },
+        "band": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The larger of `k * noise` and the margin, or null when the state is \"too-few\""
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "The level minus the band when higher is better, or plus the band when lower is better. A value past it is a loss."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RatchetStep"
+          },
+          "description": "The first level and each move of the level, from the oldest"
+        }
+      },
+      "required": [
+        "n",
+        "state",
+        "value",
+        "level",
+        "noise",
+        "band",
+        "limit",
+        "steps"
+      ]
+    },
+    "RatchetOptions": {
+      "type": "object",
+      "properties": {
+        "better": {
+          "enum": [
+            "higher",
+            "lower"
+          ],
+          "description": "\"higher\" (the default): a larger value is a gain. \"lower\": a smaller value is a gain, as for a time or a share of errors."
+        },
+        "window": {
+          "type": "number",
+          "description": "The count of readings in a row whose median can set the level. It is a whole number of 3 or more. The default is 5."
+        },
+        "recent": {
+          "type": "number",
+          "description": "The count of the newest readings whose median is the value of the verdict, from 1 to `window`. The default is 1."
+        },
+        "k": {
+          "type": "number",
+          "description": "The count of noise standard deviations in the band. It is a finite number above 0. The default is 3."
+        },
+        "margin": {
+          "type": "number",
+          "description": "The margin of practical effect, in the units of the readings. The band is not narrower than the margin. Give the reason of the margin from the problem of the user. The default is 0: no margin."
+        }
+      }
+    },
+    "RatchetState": {
+      "enum": [
+        "gain",
+        "hold",
+        "loss",
+        "too-few"
+      ]
+    },
+    "RatchetStep": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "description": "The index of the newest reading of the window that set the level"
+        },
+        "level": {
+          "type": "number"
+        },
+        "band": {
+          "type": "number",
+          "description": "The band at that reading"
+        }
+      },
+      "required": [
+        "at",
+        "level",
+        "band"
+      ]
+    },
+    "RateUnit": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number",
+          "description": "The count of events, a whole number of 0 or more."
+        },
+        "exposure": {
+          "type": "number",
+          "description": "The exposure of the count, a finite number of more than 0."
+        }
+      },
+      "required": [
+        "count",
+        "exposure"
       ]
     },
     "RatedItem": {
@@ -1576,6 +2752,73 @@ export const manifest: ExportsManifest = {
         "base": {
           "type": "number",
           "description": "The base of the odds. The default is 10."
+        }
+      }
+    },
+    "ReliabilityBin": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The lower end of the bin. A p equal to `low` is in the bin."
+        },
+        "high": {
+          "type": "number",
+          "description": "The upper end of the bin. Only the last bin holds a p equal to `high`."
+        },
+        "n": {
+          "type": "number",
+          "description": "The count of predictions in the bin."
+        },
+        "stated": {
+          "type": "number",
+          "description": "The mean stated p of the predictions in the bin."
+        },
+        "hits": {
+          "type": "number"
+        },
+        "rate": {
+          "type": "number",
+          "description": "hits / n. A calibrated bin has a rate near `stated`."
+        },
+        "interval": {
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of the rate. A bin is overconfident when `stated` is above it."
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "n",
+        "stated",
+        "hits",
+        "rate",
+        "interval"
+      ]
+    },
+    "ReliabilityOptions": {
+      "type": "object",
+      "properties": {
+        "bins": {
+          "type": "number",
+          "description": "The number of bins of equal width from 0 to 1. It is a whole number of 1 or more. The default is 10."
+        }
+      }
+    },
+    "ReliabilityTestOptions": {
+      "type": "object",
+      "properties": {
+        "minCount": {
+          "type": "number",
+          "description": "The least count of predictions of a bin with a test. A bin with fewer predictions gets no test. The default is 30."
+        },
+        "level": {
+          "type": "number",
+          "description": "The level of the family of the tests, more than 0 and less than 1. The default is 0.05."
+        },
+        "bins": {
+          "type": "number",
+          "description": "The number of bins of equal width from 0 to 1. It is a whole number of 1 or more. The default is 10."
         }
       }
     },
@@ -2696,6 +3939,60 @@ export const manifest: ExportsManifest = {
         "weight"
       ]
     },
+    "RooflineFit": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number",
+          "description": "The factor of the first limit. It is `Infinity` when no row is bound by `x`."
+        },
+        "b": {
+          "type": "number",
+          "description": "The factor of the second limit. It is `Infinity` when no row is bound by `u`."
+        },
+        "boundByX": {
+          "type": "number",
+          "description": "The count of the rows that the first limit binds: `a × x < b × u`."
+        },
+        "logRms": {
+          "type": "number",
+          "description": "The root mean square of the log residuals, `log(y / min(a × x, b × u))`."
+        },
+        "n": {
+          "type": "number",
+          "description": "The count of the rows."
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "boundByX",
+        "logRms",
+        "n"
+      ]
+    },
+    "RooflineRow": {
+      "type": "object",
+      "properties": {
+        "y": {
+          "type": "number",
+          "description": "The value that the law gives."
+        },
+        "x": {
+          "type": "number",
+          "description": "The variable of the first limit, `a × x`."
+        },
+        "u": {
+          "type": "number",
+          "description": "The variable of the second limit, `b × u`."
+        }
+      },
+      "required": [
+        "y",
+        "x",
+        "u"
+      ]
+    },
     "RunningSummary": {
       "type": "object",
       "properties": {
@@ -2783,6 +4080,10 @@ export const manifest: ExportsManifest = {
         "against": {
           "type": "number",
           "description": "The value of a claim to test, for example 0 for \"no difference\". With this option, the interval also gives `pAbove` and `pBelow` from the same draws, so the ends do not change. The default is no value and no p."
+        },
+        "biasCorrected": {
+          "type": "boolean",
+          "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
         }
       },
       "required": [
@@ -2979,6 +4280,27 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "SplitHoldout": {
+      "type": "object",
+      "properties": {
+        "seenUnits": {
+          "type": "number",
+          "description": "The count of the units with one event or more in the fit part."
+        },
+        "methods": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/ThinningScore"
+          },
+          "description": "The scores of each method, by its name. Each score is a sum over the units."
+        }
+      },
+      "required": [
+        "seenUnits",
+        "methods"
+      ]
+    },
     "Summary": {
       "type": "object",
       "properties": {
@@ -3024,6 +4346,167 @@ export const manifest: ExportsManifest = {
         "q3",
         "max",
         "iqr"
+      ]
+    },
+    "SurvivalBand": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "chance": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "chance",
+        "high"
+      ]
+    },
+    "SurvivalCombination": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "description": "The sum of `weight * chance` over the terms."
+        },
+        "se": {
+          "type": "number",
+          "description": "The Greenwood standard error of `value`. It includes the covariance of each pair of reads."
+        },
+        "low": {
+          "type": "number",
+          "description": "`value - z * se`. The function does not clamp it."
+        },
+        "high": {
+          "type": "number",
+          "description": "`value + z * se`. The function does not clamp it."
+        }
+      },
+      "required": [
+        "value",
+        "se",
+        "low",
+        "high"
+      ]
+    },
+    "SurvivalCurve": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SurvivalStep"
+          },
+          "description": "One step for each time with an event, from the earliest time to the latest time."
+        },
+        "count": {
+          "type": "number",
+          "description": "The count of the observations."
+        },
+        "events": {
+          "type": "number",
+          "description": "The count of the events."
+        },
+        "censored": {
+          "type": "number",
+          "description": "The count of the censored observations."
+        },
+        "last": {
+          "type": "number",
+          "description": "The largest observed time, of an event or of a censored observation."
+        }
+      },
+      "required": [
+        "steps",
+        "count",
+        "events",
+        "censored",
+        "last"
+      ]
+    },
+    "SurvivalDifference": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "difference": {
+          "type": "number",
+          "description": "The chance at `from` minus the chance at `to`. If `from` is not after `to`, it is the chance of an event after `from` and not after `to`."
+        },
+        "se": {
+          "type": "number",
+          "description": "The Greenwood standard error of `difference`. It includes the covariance of the two chances."
+        },
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "difference",
+        "se",
+        "low",
+        "high"
+      ]
+    },
+    "SurvivalStep": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number"
+        },
+        "atRisk": {
+          "type": "number",
+          "description": "The count of the observations at risk at `time`, before its events leave. A censored time at `time` is at risk."
+        },
+        "events": {
+          "type": "number",
+          "description": "The count of the events at `time`."
+        },
+        "chance": {
+          "type": "number",
+          "description": "The estimate of the chance that the time to the event is more than `time`."
+        },
+        "se": {
+          "type": "number",
+          "description": "The Greenwood standard error of `chance`. It is 0 when `chance` is 0."
+        }
+      },
+      "required": [
+        "time",
+        "atRisk",
+        "events",
+        "chance",
+        "se"
+      ]
+    },
+    "SurvivalTerm": {
+      "type": "object",
+      "properties": {
+        "read": {
+          "$ref": "#/$defs/GreenwoodRead"
+        },
+        "weight": {
+          "type": "number",
+          "description": "The weight of the chance of `read`. It can be negative."
+        }
+      },
+      "required": [
+        "read",
+        "weight"
       ]
     },
     "TableResponseModel": {
@@ -3078,6 +4561,253 @@ export const manifest: ExportsManifest = {
         "fallback",
         "measure",
         "scale"
+      ]
+    },
+    "TestedBin": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "type": "number",
+          "description": "The two-sided p of `totalCalibration` on the predictions of the bin. A bin under `minCount` has no p."
+        },
+        "adjusted": {
+          "type": "number",
+          "description": "The p after the Holm correction over the bins with a test. A bin under `minCount` has no adjusted p."
+        },
+        "reject": {
+          "type": "boolean",
+          "description": "True when the adjusted p is less than the level. Then the stated chances of the bin are not calibrated."
+        },
+        "low": {
+          "type": "number",
+          "description": "The lower end of the bin. A p equal to `low` is in the bin."
+        },
+        "high": {
+          "type": "number",
+          "description": "The upper end of the bin. Only the last bin holds a p equal to `high`."
+        },
+        "n": {
+          "type": "number",
+          "description": "The count of predictions in the bin."
+        },
+        "stated": {
+          "type": "number",
+          "description": "The mean stated p of the predictions in the bin."
+        },
+        "hits": {
+          "type": "number"
+        },
+        "rate": {
+          "type": "number",
+          "description": "hits / n. A calibrated bin has a rate near `stated`."
+        },
+        "interval": {
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of the rate. A bin is overconfident when `stated` is above it."
+        }
+      },
+      "required": [
+        "reject",
+        "low",
+        "high",
+        "n",
+        "stated",
+        "hits",
+        "rate",
+        "interval"
+      ]
+    },
+    "ThinningHoldout": {
+      "type": "object",
+      "properties": {
+        "rounds": {
+          "type": "number",
+          "description": "The number of splits."
+        },
+        "seenUnits": {
+          "type": "number",
+          "description": "The mean count of the units with one event or more in the fit half."
+        },
+        "methods": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/ThinningScore"
+          },
+          "description": "The scores of each method, by its name."
+        }
+      },
+      "required": [
+        "rounds",
+        "seenUnits",
+        "methods"
+      ]
+    },
+    "ThinningHoldoutOptions": {
+      "type": "object",
+      "properties": {
+        "draw": {
+          "type": "object",
+          "description": "This function gives `true` for an event of the fit half. A seeded stream makes the holdout repeatable.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [],
+            "inputs": [],
+            "output": {
+              "type": "boolean"
+            }
+          }
+        },
+        "rounds": {
+          "type": "number",
+          "description": "The number of splits. Each score is the mean over the splits. The default is 5."
+        }
+      },
+      "required": [
+        "draw"
+      ]
+    },
+    "ThinningScore": {
+      "type": "object",
+      "properties": {
+        "logLikelihood": {
+          "type": "number",
+          "description": "The Poisson log-likelihood of the counts of the score half, with the rate of each unit times its exposure."
+        },
+        "squared": {
+          "type": "number",
+          "description": "The sum of the squared errors of the counts of the score half: `(count - rate * exposure)^2`."
+        },
+        "seen": {
+          "type": "number",
+          "description": "The Poisson log-likelihood of the units with one event or more in the fit half. A raw rate of these units is above 0, so this score is finite for it."
+        },
+        "lost": {
+          "type": "number",
+          "description": "The count of the units with the rate 0 and one event or more in the score half. Each such unit gives a log-likelihood of `-Infinity`."
+        }
+      },
+      "required": [
+        "logLikelihood",
+        "squared",
+        "seen",
+        "lost"
+      ]
+    },
+    "TimeToEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "description": "The time from the start to the event, or to the end of the observation."
+        },
+        "censored": {
+          "type": "boolean",
+          "description": "When `censored` is true, the observation stopped at `time` before the event. The default is false."
+        },
+        "count": {
+          "type": "number",
+          "description": "The count of equal observations. The default is 1. A count lets a caller give grouped times."
+        }
+      },
+      "required": [
+        "time"
+      ]
+    },
+    "TotalCalibration": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "number",
+          "description": "The count of predictions."
+        },
+        "expected": {
+          "type": "number",
+          "description": "The sum of the stated chances: the expected count of hits."
+        },
+        "hits": {
+          "type": "number",
+          "description": "The count of hits."
+        },
+        "sd": {
+          "type": "number",
+          "description": "The sd of the count of hits of calibrated, independent predictions: `sqrt(sum of p (1 - p))`."
+        },
+        "z": {
+          "type": "number",
+          "description": "The value `(hits - expected) / sd`, from the normal approximation. It is NaN when `sd` is 0. A positive value means more hits than expected, so the stated chances are too low."
+        },
+        "within2": {
+          "type": "boolean",
+          "description": "True when `|hits - expected| <= 2 sd`. When `sd` is 0, it is true only when `hits` is equal to `expected`."
+        },
+        "pLess": {
+          "type": "number",
+          "description": "The exact `P(X <= hits)` of the Poisson binomial law of the stated chances. A small value means too few hits."
+        },
+        "pGreater": {
+          "type": "number",
+          "description": "The exact `P(X >= hits)` of the same law. A small value means too many hits."
+        },
+        "pTwoSided": {
+          "type": "number",
+          "description": "Two times the smaller of `pLess` and `pGreater`, and not more than 1: the p of the two-sided test."
+        }
+      },
+      "required": [
+        "n",
+        "expected",
+        "hits",
+        "sd",
+        "z",
+        "within2",
+        "pLess",
+        "pGreater",
+        "pTwoSided"
+      ]
+    },
+    "TwoLevelRates": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "$ref": "#/$defs/GammaRates",
+          "description": "The law of the groups as units: the count of each group in the sum of the exposures of its units."
+        },
+        "laws": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/GroupLaw"
+          },
+          "description": "The law of each group, by the code of the group in its order."
+        },
+        "rates": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The pooled rate of each unit, in the order of the units."
+        }
+      },
+      "required": [
+        "groups",
+        "laws",
+        "rates"
       ]
     },
     "TwoSamplePermutationOptions": {
@@ -3290,9 +5020,219 @@ export const manifest: ExportsManifest = {
         "population",
         "method"
       ]
+    },
+    "VectorScaling": {
+      "type": "object",
+      "properties": {
+        "slopes": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The slope of the log of the probability of each class. With the form `\"scalar\"`, each slope is the same."
+        },
+        "biases": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The bias of each class, as a natural logarithm."
+        }
+      },
+      "required": [
+        "slopes",
+        "biases"
+      ]
+    },
+    "VectorScalingFit": {
+      "type": "object",
+      "properties": {
+        "slopeSe": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The standard error of each slope. With the form `\"scalar\"`, each value is the standard error of the one slope."
+        },
+        "biasSe": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The standard error of each bias."
+        },
+        "logLikelihood": {
+          "type": "number",
+          "description": "The log-likelihood of the forecasts that the fit uses, at the fit, with no prior term."
+        },
+        "iterations": {
+          "type": "number",
+          "description": "The number of Newton steps."
+        },
+        "converged": {
+          "type": "boolean",
+          "description": "True when the last full Newton step moved no parameter more than the tolerance."
+        },
+        "skipped": {
+          "type": "number",
+          "description": "The number of forecasts that give the probability 0 to the true class. No map changes that probability, so the fit does not use these forecasts. Their log-likelihood has no finite value."
+        },
+        "slopes": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The slope of the log of the probability of each class. With the form `\"scalar\"`, each slope is the same."
+        },
+        "biases": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The bias of each class, as a natural logarithm."
+        }
+      },
+      "required": [
+        "slopeSe",
+        "biasSe",
+        "logLikelihood",
+        "iterations",
+        "converged",
+        "skipped",
+        "slopes",
+        "biases"
+      ]
+    },
+    "VectorScalingOptions": {
+      "type": "object",
+      "properties": {
+        "form": {
+          "enum": [
+            "diagonal",
+            "scalar"
+          ],
+          "description": "The form of the map. The default is `\"diagonal\"`."
+        },
+        "priorSd": {
+          "type": "number",
+          "description": "The standard deviation of the normal prior of each parameter. The prior of a slope has the mean 1, and the prior of a bias has the mean 0. The default is 10. The prior is weak. It keeps a parameter finite when a class has no data."
+        },
+        "maxIterations": {
+          "type": "number",
+          "description": "The largest number of Newton steps. The default is 100."
+        },
+        "tolerance": {
+          "type": "number",
+          "description": "The fit stops when the full Newton step moves no parameter more than this value. The default is 1e-10."
+        }
+      }
+    },
+    "WeightedTail": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The lower bound, from 0 to 1."
+        },
+        "high": {
+          "type": "number",
+          "description": "The upper bound, from `low` to 1. A test that rejects only when `high` is small keeps its level."
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ]
+    },
+    "WeightedTailOptions": {
+      "type": "object",
+      "properties": {
+        "cells": {
+          "type": "number",
+          "description": "The count of grid steps up to the largest weight, a whole number from 1 to 1 000 000. The default is 1024."
+        },
+        "maxWork": {
+          "type": "number",
+          "description": "The most steps of the recursion, a whole number of 1 or more. A larger input throws a `RangeError`. The default is `WEIGHTED_TAIL_MAX_WORK`."
+        }
+      }
     }
   },
   "procedures": [
+    {
+      "name": "addAllToHistogram",
+      "path": [
+        "statistics",
+        "addAllToHistogram"
+      ],
+      "description": "This function gives the histogram with the values of a list or another iterable added, in their order. It copies the buckets once. It throws a RangeError for a value that is not a finite number, and then adds no value.",
+      "params": [
+        "h",
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "h": {
+            "$ref": "#/$defs/Histogram"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "iterable"
+          }
+        },
+        "required": [
+          "h",
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Histogram"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "addToHistogram",
+      "path": [
+        "statistics",
+        "addToHistogram"
+      ],
+      "description": "This function gives the histogram with one more value. It throws a RangeError for a value that is not a finite number.",
+      "params": [
+        "h",
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "h": {
+            "$ref": "#/$defs/Histogram"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "h",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Histogram"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "addToRunning",
       "path": [
@@ -3322,6 +5262,93 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/RunningSummary"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "answerValue",
+      "path": [
+        "statistics",
+        "answerValue"
+      ],
+      "description": "The expected value of an answer: the decrease of the Bayes risk that an observation gives, in the unit of the loss.",
+      "params": [
+        "prior",
+        "likelihood",
+        "loss"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "prior": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "likelihood": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "loss": {
+            "$ref": "#/$defs/Loss"
+          }
+        },
+        "required": [
+          "prior",
+          "likelihood",
+          "loss"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bayesRisk",
+      "path": [
+        "statistics",
+        "bayesRisk"
+      ],
+      "description": "The Bayes risk of a discrete distribution: the expected loss of the best action (DeGroot, 1970).",
+      "params": [
+        "probabilities",
+        "loss"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "probabilities": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "loss": {
+            "$ref": "#/$defs/Loss"
+          }
+        },
+        "required": [
+          "probabilities",
+          "loss"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -3438,6 +5465,39 @@ export const manifest: ExportsManifest = {
           "n",
           "p",
           "side"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "blockLength",
+      "path": [
+        "statistics",
+        "blockLength"
+      ],
+      "description": "This function gives a block length for a moving-block or a circular bootstrap of the mean of a series. The rule is the rule of Politis and White (2004), with the correction of Patton, Politis and White (2009). - The lag window `M` is 2 times the first lag after which `K` autocorrelations are below `2 * sqrt(log10(n) / n)`. `K` is `max(5, ceil(sqrt(log10(n))))`, and `M` is at most `ceil(sqrt(n)) + K`. - The flat-top window of `M` gives `G`, the sum of `|k| R(k)`, and `g`, the sum of `R(k)`. The length is `(3 G^2 / (2 g^2))^(1/3) n^(1/3)`, rounded up. - The length is from 1 to `ceil(min(3 sqrt(n), n / 3))`. A series with no spread, `G = 0` or `g = 0` gives 1.",
+      "params": [
+        "series"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "series"
         ],
         "additionalProperties": false
       },
@@ -3708,6 +5768,10 @@ export const manifest: ExportsManifest = {
                 "type": "number",
                 "description": "The value of a claim to test, for example 0 for \"no difference\". With this option, the interval also gives `pAbove` and `pBelow` from the same draws, so the ends do not change. The default is no value and no p."
               },
+              "biasCorrected": {
+                "type": "boolean",
+                "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+              },
               "intercept": {
                 "type": "boolean",
                 "description": "When true, the fit adds an intercept as coefficient 0. The default is true."
@@ -3733,12 +5797,80 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "bootstrapLeastSquaresReplicates",
+      "path": [
+        "statistics",
+        "bootstrapLeastSquaresReplicates"
+      ],
+      "description": "The coefficients of each run of `bootstrapLeastSquares`, with the same draws for the same seed. Thus the percentiles of column `j` of the replicates are the ends of interval `j`. A row of the replicates keeps the correlation of the coefficients. Thus a caller can give the doubt of each value that the coefficients calculate together. A run with a singular design gives NaN coefficients, so it is not a replicate.",
+      "params": [
+        "x",
+        "y",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "y": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "number",
+                "description": "The number of samples. The default is 10 000."
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "The seed of the draws. The default is 1."
+              },
+              "intercept": {
+                "type": "boolean",
+                "description": "When true, the fit adds an intercept as coefficient 0. The default is true."
+              }
+            }
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LeastSquaresReplicates"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "bootstrapMedian",
       "path": [
         "statistics",
         "bootstrapMedian"
       ],
-      "description": "A bootstrap interval of the median.",
       "params": [
         "values",
         "options"
@@ -3808,6 +5940,194 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Interval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bootstrapMovingBlock",
+      "path": [
+        "statistics",
+        "bootstrapMovingBlock"
+      ],
+      "description": "A moving-block bootstrap interval of `statistic` over a series in time order. Each run draws blocks of `block` items that follow each other, with replacement, and the statistic reads the joined sample. The estimate is the statistic of the series. - Without `block`, each item is a number, and the length comes from `blockLength`. Else the default is a `RangeError`. - With `block` 1, the interval is equal to the interval of `bootstrap` with the same seed. - A run whose statistic is not finite does not count, as in `bootstrap`.",
+      "params": [
+        "series",
+        "statistic",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "array",
+            "items": {}
+          },
+          "statistic": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (sample: readonly T[]) => number. It reads each parameter as {\"$ref\": \"<name>\"}: sample.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "sample"
+              ],
+              "inputs": [
+                {
+                  "type": "array",
+                  "items": {}
+                }
+              ],
+              "output": {
+                "type": "number"
+              }
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/BlockBootstrapOptions"
+          }
+        },
+        "required": [
+          "series",
+          "statistic"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BlockInterval"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bootstrapMovingBlockLeastSquares",
+      "path": [
+        "statistics",
+        "bootstrapMovingBlockLeastSquares"
+      ],
+      "description": "A moving-block bootstrap interval of each coefficient of the least-squares fit of `y` on the rows of `x`. The rows are in time order, for example a column of the time and other columns. Each run draws blocks of whole rows, as `bootstrapMovingBlock` does, and fits the drawn rows. All the intervals come from the same draws. - Without `block`, the length is `blockLength` of the residuals of the fit of all the rows. For a singular fit, it is `blockLength` of `y`. - A run with a singular design gives NaN coefficients, so it does not count. The shape errors are the errors of `leastSquares`.",
+      "params": [
+        "x",
+        "y",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "y": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "block": {
+                "type": "number",
+                "description": "The length of each block, a whole number from 1 to the length of the series. The default is from `blockLength`."
+              },
+              "circular": {
+                "type": "boolean",
+                "description": "With `true`, a block can wrap from the end of the series to its start. The default is `false`."
+              },
+              "runs": {
+                "type": "number",
+                "description": "The number of samples. The default is 10 000."
+              },
+              "level": {
+                "type": "number",
+                "description": "The level of the interval. The default is 0.95."
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "The seed of the draws. The default is 1."
+              },
+              "method": {
+                "enum": [
+                  "higher",
+                  "linear",
+                  "nearest-rank"
+                ],
+                "description": "The quantile method of the two ends of the interval. The default is linear."
+              },
+              "ends": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "The quantiles of the two ends, in place of `level`, for example [0.025, 0.975] or an interval with one side. The default is from the level: (1 - level) / 2 and 1 - (1 - level) / 2. In floating point, (1 - 0.95) / 2 is not 0.025, so a copy that writes 0.025 needs this option to give the same numbers."
+              },
+              "against": {
+                "type": "number",
+                "description": "The value of a claim to test, for example 0 for \"no difference\". With this option, the interval also gives `pAbove` and `pBelow` from the same draws, so the ends do not change. The default is no value and no p."
+              },
+              "biasCorrected": {
+                "type": "boolean",
+                "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+              },
+              "intercept": {
+                "type": "boolean",
+                "description": "When true, the fit adds an intercept as coefficient 0. The default is true."
+              }
+            }
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BlockInterval"
+        }
       },
       "effects": {
         "reads": [],
@@ -4103,7 +6423,7 @@ export const manifest: ExportsManifest = {
         "statistics",
         "calibration"
       ],
-      "description": "The hit rate of each stated level, from the lowest level.",
+      "description": "The hit rate of each stated level, from the lowest level. Each distinct p is a level. For continuous probabilities, use `reliability`, because then each prediction is a level.",
       "params": [
         "forecasts"
       ],
@@ -4127,6 +6447,43 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/CalibrationLevel"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "calibrationError",
+      "path": [
+        "statistics",
+        "calibrationError"
+      ],
+      "description": "The expected calibration error of predictions: the sum over the bins of `reliability` of `(n / N) * |stated - rate|`. 0 is perfect, and lower is better. With few predictions in each bin, the value is above 0 also for calibrated predictions. The function throws a `RangeError` for the same inputs as `reliability`.",
+      "params": [
+        "forecasts",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "forecasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Forecast"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ReliabilityOptions"
+          }
+        },
+        "required": [
+          "forecasts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -4176,6 +6533,88 @@ export const manifest: ExportsManifest = {
       "generics": [
         "T"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "classScores",
+      "path": [
+        "statistics",
+        "classScores"
+      ],
+      "description": "The scores of each class of a confusion table, in the order of its labels. The recall of a class is its hit rate, and `recallInterval` is its Wilson interval at `z`. A gate on the lower end of each class holds the worst class.",
+      "params": [
+        "table",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "$ref": "#/$defs/Confusion_T"
+          },
+          "z": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ClassScore_T"
+        }
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "clopperPearson",
+      "path": [
+        "statistics",
+        "clopperPearson"
+      ],
+      "description": "This function gives the Clopper-Pearson interval of `k` successes in `n` trials (Clopper and Pearson, 1934). It is the exact two-sided interval of a proportion. Let X ~ Binomial(n, p). `high` is the p with P(X <= k) = (1 - level) / 2. `low` is the p with P(X >= k) = (1 - level) / 2.",
+      "params": [
+        "k",
+        "n",
+        "level"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "number",
+            "description": "The count of successes, a whole number from 0 to `n`."
+          },
+          "n": {
+            "type": "number",
+            "description": "The count of trials, a whole number of 0 or more."
+          },
+          "level": {
+            "type": "number",
+            "description": "The level of the interval, more than 0 and less than 1."
+          }
+        },
+        "required": [
+          "k",
+          "n"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Proportion"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -4259,6 +6698,96 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "confusion",
+      "path": [
+        "statistics",
+        "confusion"
+      ],
+      "description": "The confusion table of a classifier. Item `i` has the true class `truth[i]` and the predicted class `predicted[i]`. Two classes are the same when they are `===`. The option `labels` sets the first classes and their order, also when no item has them. Thus each class of a catalog gets a row.",
+      "params": [
+        "truth",
+        "predicted",
+        "labels"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "truth": {
+            "type": "array",
+            "items": {}
+          },
+          "predicted": {
+            "type": "array",
+            "items": {}
+          },
+          "labels": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "truth",
+          "predicted"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Confusion_T"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "correlationPermutation",
+      "path": [
+        "statistics",
+        "correlationPermutation"
+      ],
+      "description": "The permutation test of a correlation. Under the null, the two lists are independent, so each order of the second list has the same chance. The statistic is `pearson`, `spearman` or a function of the two lists, for example `kendallTau`.",
+      "params": [
+        "a",
+        "b",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "b": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/CorrelationPermutationOptions"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/CorrelationPermutationResult"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "coverageMinSample",
       "path": [
         "statistics",
@@ -4292,6 +6821,45 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/CoverageMinSample"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dispersionTest",
+      "path": [
+        "statistics",
+        "dispersionTest"
+      ],
+      "description": "This function tests if the counts of the cells agree with one rate, given their total.",
+      "params": [
+        "counts",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The count of each cell, each a whole number of 0 or more. There is one cell or more."
+          },
+          "options": {
+            "$ref": "#/$defs/DispersionOptions",
+            "description": "The exposures of the cells, the number of draws and the seed"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/DispersionTest"
       },
       "effects": {
         "reads": [],
@@ -4427,6 +6995,206 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "emptyHistogram",
+      "path": [
+        "statistics",
+        "emptyHistogram"
+      ],
+      "description": "This function gives the empty histogram with a relative error. It throws a RangeError for a relative error that is not above 0 and below 1.",
+      "params": [
+        "relativeError"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "relativeError": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Histogram"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "entropy",
+      "path": [
+        "statistics",
+        "entropy"
+      ],
+      "description": "The entropy of a discrete distribution, in bits (Shannon, 1948). The values are the probabilities of the outcomes, and their sum is 1. An outcome with the probability 0 adds nothing. One sure outcome gives 0, and `n` equal outcomes give `log2(n)`.",
+      "params": [
+        "probabilities"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "probabilities": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "probabilities"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fitConcentration",
+      "path": [
+        "statistics",
+        "fitConcentration"
+      ],
+      "description": "This function gives the concentration with the largest sum of the log-likelihoods of the units.",
+      "params": [
+        "units",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PolyaUnit"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ConcentrationOptions"
+          }
+        },
+        "required": [
+          "units"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fitError",
+      "path": [
+        "statistics",
+        "fitError"
+      ],
+      "description": "This function gives the mean absolute residual and the root mean square residual. A residual that is not finite, for example NaN, counts as missing. It does not count in the means. This function throws a RangeError for an empty list.",
+      "params": [
+        "residuals"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "residuals": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "residuals"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FitError"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fitGammaRates",
+      "path": [
+        "statistics",
+        "fitGammaRates"
+      ],
+      "description": "This function gives the gamma law of the rates with the largest likelihood of the counts of the units.",
+      "params": [
+        "units",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/GammaRatesOptions"
+          }
+        },
+        "required": [
+          "units"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/GammaRates"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fitLogNormal",
+      "path": [
+        "statistics",
+        "fitLogNormal"
+      ],
+      "description": "This function fits a log-normal law to the values: the mean and the sample SD of their logs (the divisor is n - 1). The function throws a RangeError for fewer than 2 values or for a value that is not positive and finite. It also throws for equal values, because they give no spread.",
+      "params": [
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LogNormalLaw"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "fitRatings",
       "path": [
         "statistics",
@@ -4501,6 +7269,341 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/ResponseRecord"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fitRoofline",
+      "path": [
+        "statistics",
+        "fitRoofline"
+      ],
+      "description": "This function fits `y = min(a × x, b × u)` to the rows by least squares on the log scale. The result is exact: the function examines each split of the rows in the order of `log(u / x)`, and each row on the kink.",
+      "params": [
+        "rows"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RooflineRow"
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RooflineFit"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fitTwoLevelGammaRates",
+      "path": [
+        "statistics",
+        "fitTwoLevelGammaRates"
+      ],
+      "description": "This function gives the two-level gamma-Poisson fit of the rates of units in groups.",
+      "params": [
+        "units",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/GroupedRateUnit"
+            },
+            "description": "The units, each with a count, an exposure and the code of its group"
+          },
+          "options": {
+            "$ref": "#/$defs/GammaRatesOptions",
+            "description": "The range of the search of each shape, as in `fitGammaRates`"
+          }
+        },
+        "required": [
+          "units"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/TwoLevelRates"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fixedAnswerValue",
+      "path": [
+        "statistics",
+        "fixedAnswerValue"
+      ],
+      "description": "The expected value of an answer for an asker with fixed actions, in the unit of the loss.",
+      "params": [
+        "prior",
+        "likelihood",
+        "loss",
+        "fixed"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "prior": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "likelihood": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "loss": {
+            "$ref": "#/$defs/Loss"
+          },
+          "fixed": {
+            "$ref": "#/$defs/FixedActions"
+          }
+        },
+        "required": [
+          "prior",
+          "likelihood",
+          "loss",
+          "fixed"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "foldRule",
+      "path": [
+        "statistics",
+        "foldRule"
+      ],
+      "description": "This function applies the fold rule to the held-out skill of each fold. The verdict is:",
+      "params": [
+        "skills",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/FoldRuleOptions"
+          }
+        },
+        "required": [
+          "skills"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FoldVerdict"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "foldSkills",
+      "path": [
+        "statistics",
+        "foldSkills"
+      ],
+      "description": "This function gives the held-out skill of each fold of a measure: `1 - mae / baselineMae`. A skill above 0 tells that the model beats the mean of the training points on the fold. A fold with a baseline error of 0 gives 0, because no model beats it. A fold with no error of the measure gives no skill.",
+      "params": [
+        "record",
+        "measure"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "object",
+            "properties": {
+              "folds": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ResponseFold"
+                }
+              }
+            },
+            "required": [
+              "folds"
+            ]
+          },
+          "measure": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "measure"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gammaCdf",
+      "path": [
+        "statistics",
+        "gammaCdf"
+      ],
+      "description": "This function gives the chance that a value of the gamma law with the shape `shape` and the rate `rate` is `x` or less. A value `x` of 0 or less gives 0. The value `Infinity` gives 1.",
+      "params": [
+        "x",
+        "shape",
+        "rate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "shape": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "shape",
+          "rate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gammaPoissonLogLikelihood",
+      "path": [
+        "statistics",
+        "gammaPoissonLogLikelihood"
+      ],
+      "description": "This function gives the sum of the log-likelihoods of the counts of the units, with the constant `log(count!)` of each count. The shape `Infinity` gives the Poisson law with the rate `mean`. The order of the units does not change the result.",
+      "params": [
+        "units",
+        "shape",
+        "mean"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            }
+          },
+          "shape": {
+            "type": "number"
+          },
+          "mean": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "units",
+          "shape",
+          "mean"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gammaQuantile",
+      "path": [
+        "statistics",
+        "gammaQuantile"
+      ],
+      "description": "This function gives the quantile of the gamma law with the shape `shape` and the rate `rate`: the value `x` with `gammaCdf(x) = p`.",
+      "params": [
+        "p",
+        "shape",
+        "rate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "p": {
+            "type": "number"
+          },
+          "shape": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "p",
+          "shape",
+          "rate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -4625,6 +7728,50 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "greenwoodRead",
+      "path": [
+        "statistics",
+        "greenwoodRead"
+      ],
+      "description": "This function gives the chance of a curve at `time` and the Greenwood sum to `time`. A caller can keep these reads in place of the full curve. Then `survivalDifferenceOf` and `survivalCombination` give the errors. The function gives `undefined` when `survivalAt` gives `undefined`: no read.",
+      "params": [
+        "curve",
+        "time"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curve": {
+            "$ref": "#/$defs/SurvivalCurve",
+            "description": "The curve, for example of `kaplanMeier`"
+          },
+          "time": {
+            "type": "number",
+            "description": "The time, a finite number of 0 or more"
+          }
+        },
+        "required": [
+          "curve",
+          "time"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/GreenwoodRead"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "heldOutError",
       "path": [
         "statistics",
@@ -4714,6 +7861,79 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "histogramOf",
+      "path": [
+        "statistics",
+        "histogramOf"
+      ],
+      "description": "This function gives the histogram of the values of a list or another iterable.",
+      "params": [
+        "values",
+        "relativeError"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "iterable"
+          },
+          "relativeError": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Histogram"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "histogramQuantile",
+      "path": [
+        "statistics",
+        "histogramQuantile"
+      ],
+      "description": "This function gives the quantile `p` of the values, by the nearest-rank rule of `quantile`, within the relative error. It throws a RangeError for the empty histogram, and for a `p` that is not from 0 to 1.",
+      "params": [
+        "h",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "h": {
+            "$ref": "#/$defs/Histogram"
+          },
+          "p": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "h",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "holm",
       "path": [
         "statistics",
@@ -4747,6 +7967,84 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/Corrected"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "informationGain",
+      "path": [
+        "statistics",
+        "informationGain"
+      ],
+      "description": "The expected information gain of an observation about a discrete variable, in bits. It is the mutual information `I(H; X)` of the variable `H` and the observation `X` (Lindley, 1956).",
+      "params": [
+        "prior",
+        "likelihood"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "prior": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "likelihood": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "prior",
+          "likelihood"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "kaplanMeier",
+      "path": [
+        "statistics",
+        "kaplanMeier"
+      ],
+      "description": "This function gives the Kaplan-Meier estimate of the survival curve of the observations.",
+      "params": [
+        "observations"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TimeToEvent"
+            },
+            "description": "The observed times. The order is free"
+          }
+        },
+        "required": [
+          "observations"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SurvivalCurve"
       },
       "effects": {
         "reads": [],
@@ -4794,6 +8092,118 @@ export const manifest: ExportsManifest = {
         "required": [
           "a",
           "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "ksCritical",
+      "path": [
+        "statistics",
+        "ksCritical"
+      ],
+      "description": "This function gives the critical value of the Kolmogorov-Smirnov distance D of `n` values at the significance level `level`. It uses the scaled forms of Stephens (1974). A distance above this value refuses the law at that level. The form for a fitted law holds only for a normal or a log-normal fit, not for other laws. The function throws a RangeError for an `n` that is not a whole number of 1 or more. It also throws for a level that is not in the table.",
+      "params": [
+        "n",
+        "level",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "number"
+          },
+          "level": {
+            "enum": [
+              0.01,
+              0.025,
+              0.05,
+              0.1,
+              0.15
+            ]
+          },
+          "options": {
+            "$ref": "#/$defs/KsCriticalOptions"
+          }
+        },
+        "required": [
+          "n"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "ksDistance",
+      "path": [
+        "statistics",
+        "ksDistance"
+      ],
+      "description": "This function gives the Kolmogorov-Smirnov distance D of the values from a law. D is the largest gap between two shares at one point. One share is of the values at or below the point. The other is `cdf` of the law. D is from 0 to 1. The function throws a RangeError for an empty list or for a value that is not a number. It also throws for a `cdf` result outside the range from 0 to 1.",
+      "params": [
+        "values",
+        "cdf"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "cdf": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (x: number) => number. It reads each parameter as {\"$ref\": \"<name>\"}: x.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "x"
+              ],
+              "inputs": [
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "values",
+          "cdf"
         ],
         "additionalProperties": false
       },
@@ -4854,6 +8264,57 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "leaveOneOutResiduals",
+      "path": [
+        "statistics",
+        "leaveOneOutResiduals"
+      ],
+      "description": "The held-out residual of each row of a least-squares fit: `y[i]` minus the value at row `i` of the fit of the other rows. The sum of their squares is the PRESS statistic. The function fits all the rows one time. Then the residual of row `i` is `e / (1 - h)`. Here `e` is the residual of row `i` in the fit of all the rows. `h` is the hat value of row `i`: entry `i` of the diagonal of the hat matrix. This value is equal to the residual from a new fit of the other rows, to the rounding.",
+      "params": [
+        "x",
+        "y",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "y": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/LeastSquaresOptions"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "logLoss",
       "path": [
         "statistics",
@@ -4875,6 +8336,76 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "forecasts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "logNormalCdf",
+      "path": [
+        "statistics",
+        "logNormalCdf"
+      ],
+      "description": "This function gives the share of the law at or below `x`. A value of 0 or less gives 0.",
+      "params": [
+        "law",
+        "x"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "$ref": "#/$defs/LogNormalLaw"
+          },
+          "x": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "law",
+          "x"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "logNormalQuantile",
+      "path": [
+        "statistics",
+        "logNormalQuantile"
+      ],
+      "description": "This function gives the `p` quantile of the law. It throws a RangeError for a `p` outside the open range (0, 1).",
+      "params": [
+        "law",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "$ref": "#/$defs/LogNormalLaw"
+          },
+          "p": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "law",
+          "p"
         ],
         "additionalProperties": false
       },
@@ -4912,6 +8443,45 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "meanInterval",
+      "path": [
+        "statistics",
+        "meanInterval"
+      ],
+      "description": "This function gives the two-sided interval of the mean of `values` at `level`: the mean plus or minus `t * sd / sqrt(n)`. - The t quantile is `tQuantile((1 + level) / 2, n - 1)`. Thus the level 0.9 uses the one-sided 0.95 quantile. - Equal values give a half width of 0. - The function needs 2 finite values or more, and a level above 0 and below 1.",
+      "params": [
+        "values",
+        "level"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The values, 2 or more."
+          },
+          "level": {
+            "type": "number",
+            "description": "The two-sided level. The default is 0.95."
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/MeanInterval"
       },
       "effects": {
         "reads": [],
@@ -4989,6 +8559,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "mergeHistograms",
+      "path": [
+        "statistics",
+        "mergeHistograms"
+      ],
+      "description": "This function gives the histogram of the values of two histograms. Thus parallel jobs can each count a part. It throws a RangeError when the relative errors differ, because their buckets do not align.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Histogram"
+          },
+          "b": {
+            "$ref": "#/$defs/Histogram"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Histogram"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "mergeRunning",
       "path": [
         "statistics",
@@ -5017,6 +8622,52 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/RunningSummary"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "minimumInterval",
+      "path": [
+        "statistics",
+        "minimumInterval"
+      ],
+      "description": "The interval of the minimum of some statistics, from the intervals of the statistics. Since 0.2.42.",
+      "params": [
+        "terms"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/MinimumTerm"
+            },
+            "description": "The interval of each term, with its wide high end"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ]
       },
       "effects": {
         "reads": [],
@@ -5054,6 +8705,43 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "modifiedZ",
+      "path": [
+        "statistics",
+        "modifiedZ"
+      ],
+      "description": "This function gives the robust z-score of each value: `0.6745 * (value - median) / MAD`. - A value with a score above the cut on its side is an outlier. - When the MAD is 0, the score uses the mean absolute deviation: `(value - median) / (1.253314 * meanAD)`. - When each value is equal, each score is 0, and no value is an outlier. - The function refuses an empty list, a value that is not finite and a cut that is not a finite number above 0.",
+      "params": [
+        "values",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ModifiedZOptions"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ModifiedZ"
       },
       "effects": {
         "reads": [],
@@ -5476,6 +9164,337 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "pearson",
+      "path": [
+        "statistics",
+        "pearson"
+      ],
+      "description": "The Pearson correlation of two lists: the covariance over the product of the standard deviations. The value is from -1 to 1. When one list has no spread, the value is 0. Each value is a finite number.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "b": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "poissonBinomial",
+      "path": [
+        "statistics",
+        "poissonBinomial"
+      ],
+      "description": "This function gives the chance of each count of successes of independent trials. The trial `i` has the chance `ps[i]` of a success. This law is the Poisson binomial law. When each chance is `p`, it is the law Binomial(n, p).",
+      "params": [
+        "ps"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "ps": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The chance of a success of each trial, from 0 to 1."
+          }
+        },
+        "required": [
+          "ps"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "poissonBinomialTest",
+      "path": [
+        "statistics",
+        "poissonBinomialTest"
+      ],
+      "description": "This function gives the p of the exact one-sided test of `k` successes of independent trials. The trial `i` has the chance `ps[i]` of a success. The side `\"less\"` gives `P(X <= k)`, and the side `\"greater\"` gives `P(X >= k)`. When each chance is `p`, the result is equal to `binomialTest(k, ps.length, p, side)`. The law comes from `poissonBinomial`.",
+      "params": [
+        "k",
+        "ps",
+        "side"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "number",
+            "description": "The count of successes, a whole number from 0 to the length of `ps`."
+          },
+          "ps": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The chance of a success of each trial, from 0 to 1."
+          },
+          "side": {
+            "$ref": "#/$defs/BinomialSide",
+            "description": "The side of the tail."
+          }
+        },
+        "required": [
+          "k",
+          "ps",
+          "side"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "poissonInterval",
+      "path": [
+        "statistics",
+        "poissonInterval"
+      ],
+      "description": "This function gives the exact interval of a Poisson rate (Garwood, 1936): `k` events in an exposure of `exposure` units. Let X ~ Poisson(m). The high end of m is the m with P(X <= k) = (1 - level) / 2. The low end is the m with P(X >= k) = (1 - level) / 2. The function divides each end by `exposure`.",
+      "params": [
+        "k",
+        "exposure",
+        "level"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "number",
+            "description": "The count of events, a whole number of 0 or more."
+          },
+          "exposure": {
+            "type": "number",
+            "description": "The exposure of the count, for example a count of years, a finite number more than 0."
+          },
+          "level": {
+            "type": "number",
+            "description": "The level of the interval, more than 0 and less than 1."
+          }
+        },
+        "required": [
+          "k"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Proportion"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "polyaLogLikelihood",
+      "path": [
+        "statistics",
+        "polyaLogLikelihood"
+      ],
+      "description": "This function gives the natural logarithm of the probability of the observations of one unit, in their order. The order does not change the result, because the law is exchangeable. No observation gives 0.",
+      "params": [
+        "observations",
+        "base",
+        "concentration"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "observations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "base": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "concentration": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "observations",
+          "base",
+          "concentration"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "polyaPredictive",
+      "path": [
+        "statistics",
+        "polyaPredictive"
+      ],
+      "description": "This function gives the probability that the next observation of a unit has a value: `(a * base + same) / (a + earlier)`.",
+      "params": [
+        "base",
+        "concentration",
+        "same",
+        "earlier"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "number"
+          },
+          "concentration": {
+            "type": "number"
+          },
+          "same": {
+            "type": "number"
+          },
+          "earlier": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "base",
+          "concentration",
+          "same",
+          "earlier"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pooledRate",
+      "path": [
+        "statistics",
+        "pooledRate"
+      ],
+      "description": "This function gives the pooled rate of a unit: the mean of its rate after its count, `(count + shape) / (exposure + shape / mean)`. The value is between `count / exposure` and the mean of the law. The shape `Infinity` gives the mean, and the mean 0 gives 0.",
+      "params": [
+        "unit",
+        "law"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "$ref": "#/$defs/RateUnit"
+          },
+          "law": {
+            "$ref": "#/$defs/GammaRates"
+          }
+        },
+        "required": [
+          "unit",
+          "law"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pooledRateUpper",
+      "path": [
+        "statistics",
+        "pooledRateUpper"
+      ],
+      "description": "This function gives an upper bound of the rate of a unit: the quantile `level` of the gamma law of its rate after its count.",
+      "params": [
+        "unit",
+        "law",
+        "level"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "$ref": "#/$defs/RateUnit"
+          },
+          "law": {
+            "$ref": "#/$defs/GammaRates"
+          },
+          "level": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unit",
+          "law"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "predictResponse",
       "path": [
         "statistics",
@@ -5503,6 +9522,88 @@ export const manifest: ExportsManifest = {
         "required": [
           "model",
           "inputs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "predictionInterval",
+      "path": [
+        "statistics",
+        "predictionInterval"
+      ],
+      "description": "The distribution-free interval of one new value of the population of a sample. The values and the new value must be exchangeable. The interval is x_(k) to x_(n + 1 - k), for the largest k whose coverage (n + 1 - 2k) / (n + 1) is the level or more. For 39 values at the level 0.95, it is x_(1) to x_(39), with the coverage 0.95.",
+      "params": [
+        "values",
+        "level"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "level": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/PredictionInterval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "proportionMean",
+      "path": [
+        "statistics",
+        "proportionMean"
+      ],
+      "description": "The posterior mean of a proportion after `k` successes in `n` trials, under a Beta prior. Jeffreys gives (k + 1/2) / (n + 1), and Laplace (the rule of succession) gives (k + 1) / (n + 2). Unlike k / n, it is not 0 or 1 at k = 0 or k = n. Unlike the low end of an interval, it does not fall when a record is short. Use it for a point value, and an interval for a bound. For n = 0 it is 1/2.",
+      "params": [
+        "k",
+        "n",
+        "prior"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "number",
+            "description": "The count of successes, a whole number from 0 to `n`."
+          },
+          "n": {
+            "type": "number",
+            "description": "The count of trials, a whole number of 0 or more."
+          },
+          "prior": {
+            "enum": [
+              "jeffreys",
+              "laplace"
+            ],
+            "description": "The prior, `jeffreys` (the default) or `laplace`."
+          }
+        },
+        "required": [
+          "k",
+          "n"
         ],
         "additionalProperties": false
       },
@@ -5683,6 +9784,55 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "rankQuestions",
+      "path": [
+        "statistics",
+        "rankQuestions"
+      ],
+      "description": "This function gives the questions from the largest expected value of their answers. The first question is the next question to ask.",
+      "params": [
+        "candidates",
+        "outcomes",
+        "loss"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Question"
+            }
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "loss": {
+            "$ref": "#/$defs/Loss"
+          }
+        },
+        "required": [
+          "candidates",
+          "outcomes",
+          "loss"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QuestionValue"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "ranks",
       "path": [
         "statistics",
@@ -5712,6 +9862,43 @@ export const manifest: ExportsManifest = {
         "items": {
           "type": "number"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "ratchet",
+      "path": [
+        "statistics",
+        "ratchet"
+      ],
+      "description": "This function gives the ratchet of a record of readings of one measure, from the oldest reading. The comment of the module tells the level, the noise, the band and the value. The time grows as `n` times `n log n` in the worst case, because each candidate step reads the noise of its readings. It is approximately 0.15 s for 1,000 readings.",
+      "params": [
+        "values",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/RatchetOptions"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Ratchet"
       },
       "effects": {
         "reads": [],
@@ -5789,6 +9976,86 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "reliability",
+      "path": [
+        "statistics",
+        "reliability"
+      ],
+      "description": "This function puts the predictions in `bins` bins of equal width from 0 to 1, and gives the hit rate of each bin. The bin of a p is `min(bins - 1, floor(p * bins))`, so a p of 1 is in the last bin. The result has only the bins with predictions, from the lowest bin. It throws a `RangeError` for an empty list, a p outside 0 to 1 or a bad `bins`.",
+      "params": [
+        "forecasts",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "forecasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Forecast"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ReliabilityOptions"
+          }
+        },
+        "required": [
+          "forecasts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ReliabilityBin"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "reliabilityTest",
+      "path": [
+        "statistics",
+        "reliabilityTest"
+      ],
+      "description": "This function gives the bins of `reliability`, each with a test of its calibration. The test of a bin is the exact two-sided test of `totalCalibration` on its predictions. Only a bin with `minCount` or more predictions gets a test. The Holm correction over these bins keeps the chance of one false rejection or more at most `level`. The tests have no condition on how the bins depend on each other.",
+      "params": [
+        "forecasts",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "forecasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Forecast"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ReliabilityTestOptions"
+          }
+        },
+        "required": [
+          "forecasts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TestedBin"
+        }
       },
       "effects": {
         "reads": [],
@@ -5909,6 +10176,93 @@ export const manifest: ExportsManifest = {
         "items": {
           "type": "number"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "robustScale",
+      "path": [
+        "statistics",
+        "robustScale"
+      ],
+      "description": "The robust standard deviation of a sample: the MAD divided by 0.6745. When the MAD is 0, it is 1.253314 times the mean absolute deviation from the median. For a normal law, the two estimate the standard deviation. One value far out does not move the MAD much. Equal values give 0. The function refuses an empty list and a value that is not finite.",
+      "params": [
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rooflineAt",
+      "path": [
+        "statistics",
+        "rooflineAt"
+      ],
+      "description": "This function gives the value of a roofline fit: the smaller of `a × x` and `b × u`.",
+      "params": [
+        "fit",
+        "x",
+        "u"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fit": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "number",
+                "description": "The factor of the first limit. It is `Infinity` when no row is bound by `x`."
+              },
+              "b": {
+                "type": "number",
+                "description": "The factor of the second limit. It is `Infinity` when no row is bound by `u`."
+              }
+            },
+            "required": [
+              "a",
+              "b"
+            ]
+          },
+          "x": {
+            "type": "number"
+          },
+          "u": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fit",
+          "x",
+          "u"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -6041,6 +10395,47 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Interval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "scaledProbabilities",
+      "path": [
+        "statistics",
+        "scaledProbabilities"
+      ],
+      "description": "This function gives the probabilities of a forecast after the map `scaling`. A probability of 0 stays 0. The function throws a RangeError when the lists do not have the same length, and when no probability is over 0. It also throws for a bad probability and for a parameter that is not finite.",
+      "params": [
+        "probabilities",
+        "scaling"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "probabilities": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "scaling": {
+            "$ref": "#/$defs/VectorScaling"
+          }
+        },
+        "required": [
+          "probabilities",
+          "scaling"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
       },
       "effects": {
         "reads": [],
@@ -6424,7 +10819,7 @@ export const manifest: ExportsManifest = {
         "statistics",
         "spearman"
       ],
-      "description": "The Spearman rank correlation: the Pearson correlation of the ranks, with mean ranks for ties. The value is from -1 to 1. When one list has no spread, the value is 0. It is equal to the copy in the backtest of highways.",
+      "description": "The Spearman rank correlation: the Pearson correlation of the ranks, with mean ranks for ties. The value is from -1 to 1. When one list has no spread, the value is 0. It is equal to `pearson` of the ranks, and to the copy in the backtest of highways.",
       "params": [
         "a",
         "b"
@@ -6454,6 +10849,98 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "splitHoldout",
+      "path": [
+        "statistics",
+        "splitHoldout"
+      ],
+      "description": "This function gives a holdout of some methods of rates on a split that the caller gives.",
+      "params": [
+        "fit",
+        "score",
+        "methods"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fit": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            },
+            "description": "The fit part of each unit"
+          },
+          "score": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            },
+            "description": "The score part of each unit, in the order of `fit`"
+          },
+          "methods": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "object",
+              "description": "One call of a pure procedure, as data, for the function (fit: readonly U[]) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: fit.",
+              "required": [
+                "$proc"
+              ],
+              "properties": {
+                "$proc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "input": {},
+                "$when": {
+                  "const": "$never"
+                }
+              },
+              "x-procedures-program": {
+                "params": [
+                  "fit"
+                ],
+                "inputs": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/RateUnit"
+                    }
+                  }
+                ],
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "description": "The methods by their names. Each method gives a rate of 0 or more for each unit of the fit part, in the order of the units."
+          }
+        },
+        "required": [
+          "fit",
+          "score",
+          "methods"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SplitHoldout"
+      },
+      "generics": [
+        "U"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -6566,12 +11053,453 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "survivalAt",
+      "path": [
+        "statistics",
+        "survivalAt"
+      ],
+      "description": "This function gives the chance that the time to the event is more than `time`. After the last observed time, the chance is 0 if the curve got to 0. Else the function gives `undefined`: no read.",
+      "params": [
+        "curve",
+        "time"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curve": {
+            "$ref": "#/$defs/SurvivalCurve"
+          },
+          "time": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "curve",
+          "time"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalBand",
+      "path": [
+        "statistics",
+        "survivalBand"
+      ],
+      "description": "This function gives the pointwise interval of the chance of a curve at `time`, from the Greenwood standard error.",
+      "params": [
+        "curve",
+        "time",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curve": {
+            "$ref": "#/$defs/SurvivalCurve",
+            "description": "The curve, for example of `kaplanMeier`"
+          },
+          "time": {
+            "type": "number",
+            "description": "The time, a finite number of 0 or more"
+          },
+          "z": {
+            "type": "number",
+            "description": "The normal quantile of the level. The default `Z95` gives a 95% interval"
+          }
+        },
+        "required": [
+          "curve",
+          "time"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SurvivalBand"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalBootstrap",
+      "path": [
+        "statistics",
+        "survivalBootstrap"
+      ],
+      "description": "This function gives the percentile bootstrap interval of a statistic of some Kaplan-Meier curves, from their Greenwood reads.",
+      "params": [
+        "curves",
+        "statistic",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curves": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GreenwoodRead"
+              }
+            },
+            "description": "The reads of each curve, each list in the order of time"
+          },
+          "statistic": {
+            "type": "object",
+            "description": "The statistic of the chances of each curve, in the order of the curves and of their reads",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "chances"
+              ],
+              "inputs": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              ],
+              "output": {
+                "type": "number"
+              }
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/BootstrapOptions",
+            "description": "The runs, the level, the seed and the quantile method, as for `bootstrap`"
+          }
+        },
+        "required": [
+          "curves",
+          "statistic"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Interval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalBootstrapMany",
+      "path": [
+        "statistics",
+        "survivalBootstrapMany"
+      ],
+      "description": "This function gives the percentile bootstrap intervals of some statistics of some Kaplan-Meier curves, from the same runs.",
+      "params": [
+        "curves",
+        "statistics",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curves": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GreenwoodRead"
+              }
+            },
+            "description": "The reads of each curve, each list in the order of time"
+          },
+          "statistics": {
+            "type": "object",
+            "description": "The statistics of the chances of each curve, in the order of the curves and of their reads",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "chances"
+              ],
+              "inputs": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              ],
+              "output": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/BootstrapOptions",
+            "description": "The runs, the level, the seed and the quantile method, as for `bootstrap`"
+          }
+        },
+        "required": [
+          "curves",
+          "statistics"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalCombination",
+      "path": [
+        "statistics",
+        "survivalCombination"
+      ],
+      "description": "This function gives a weighted sum of the chances of one curve at some times, with its Greenwood standard error. The caller needs only the reads of `greenwoodRead`, not the full curve.",
+      "params": [
+        "terms",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SurvivalTerm"
+            },
+            "description": "The reads and their weights"
+          },
+          "z": {
+            "type": "number",
+            "description": "The normal quantile of the level. The default `Z95` gives a 95% interval"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SurvivalCombination"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalDifference",
+      "path": [
+        "statistics",
+        "survivalDifference"
+      ],
+      "description": "This function gives the change of the chance of a curve from `from` to `to`, with its Greenwood standard error and interval.",
+      "params": [
+        "curve",
+        "from",
+        "to",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curve": {
+            "$ref": "#/$defs/SurvivalCurve",
+            "description": "The curve, for example of `kaplanMeier`"
+          },
+          "from": {
+            "type": "number",
+            "description": "The first time, a finite number of 0 or more"
+          },
+          "to": {
+            "type": "number",
+            "description": "The second time, a finite number of 0 or more. It can be before `from`"
+          },
+          "z": {
+            "type": "number",
+            "description": "The normal quantile of the level. The default `Z95` gives a 95% interval"
+          }
+        },
+        "required": [
+          "curve",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SurvivalDifference"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalDifferenceOf",
+      "path": [
+        "statistics",
+        "survivalDifferenceOf"
+      ],
+      "description": "This function gives the result of `survivalDifference` from two reads of `greenwoodRead`, with no curve. The two reads must come from one curve. The rules of the difference, its error and its interval are the rules of `survivalDifference`.",
+      "params": [
+        "from",
+        "to",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/GreenwoodRead",
+            "description": "The read at the first time"
+          },
+          "to": {
+            "$ref": "#/$defs/GreenwoodRead",
+            "description": "The read at the second time. Its time can be before the time of `from`"
+          },
+          "z": {
+            "type": "number",
+            "description": "The normal quantile of the level. The default `Z95` gives a 95% interval"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SurvivalDifference"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalQuantile",
+      "path": [
+        "statistics",
+        "survivalQuantile"
+      ],
+      "description": "This function gives the `p` quantile of a curve: the earliest time at which the chance is `p` or less. The comparison has a tolerance of `1e-12`, so that a float error of a product does not move the quantile. The median is the quantile 0.5. When the curve does not get to `p`, the function gives `undefined`: no read.",
+      "params": [
+        "curve",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curve": {
+            "$ref": "#/$defs/SurvivalCurve"
+          },
+          "p": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "curve",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "tQuantile",
       "path": [
         "statistics",
         "tQuantile"
       ],
-      "description": "This function gives the quantile of the Student t law, from a bisection of its distribution function.",
+      "description": "This function gives the quantile of the Student t law. - Below `T_SERIES_DF` degrees of freedom, it is a bisection of the shares of the law (`betaShares`). - From `T_SERIES_DF`, it is the Cornish-Fisher series of the quantile.",
       "params": [
         "p",
         "df"
@@ -6596,6 +11524,210 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "thinUnits",
+      "path": [
+        "statistics",
+        "thinUnits"
+      ],
+      "description": "This function splits the count of each unit into two halves: each event goes to the fit half when `draw` gives `true`. Each half keeps the other fields of its unit, also the exposure. The draws go in the order of the units, and then in the order of the events.",
+      "params": [
+        "units",
+        "draw"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            },
+            "description": "The units"
+          },
+          "draw": {
+            "type": "object",
+            "description": "This function gives `true` for an event of the fit half, for example `() => random(seed).chance(0.5)` with one stream",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [],
+              "inputs": [],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "units",
+          "draw"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            }
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "generics": [
+        "U"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "thinningHoldout",
+      "path": [
+        "statistics",
+        "thinningHoldout"
+      ],
+      "description": "This function gives a holdout of some methods of rates by the thinning of the counts (`thinUnits`).",
+      "params": [
+        "units",
+        "methods",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RateUnit"
+            },
+            "description": "The units"
+          },
+          "methods": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "object",
+              "description": "One call of a pure procedure, as data, for the function (fit: readonly U[]) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: fit.",
+              "required": [
+                "$proc"
+              ],
+              "properties": {
+                "$proc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "input": {},
+                "$when": {
+                  "const": "$never"
+                }
+              },
+              "x-procedures-program": {
+                "params": [
+                  "fit"
+                ],
+                "inputs": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/RateUnit"
+                    }
+                  }
+                ],
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "description": "The methods by their names. Each method gives a rate of 0 or more for each unit of the fit half, in the order of the units."
+          },
+          "options": {
+            "$ref": "#/$defs/ThinningHoldoutOptions",
+            "description": "The draw of each event and the number of splits"
+          }
+        },
+        "required": [
+          "units",
+          "methods",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ThinningHoldout"
+      },
+      "generics": [
+        "U"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "totalCalibration",
+      "path": [
+        "statistics",
+        "totalCalibration"
+      ],
+      "description": "This function compares the count of hits of independent predictions with the sum of their stated chances. The value `z` comes from the normal approximation. The three p values come from the exact Poisson binomial law (`poissonBinomial`), so they are also correct for few predictions. The time grows as the square of the count of predictions. The function throws a `RangeError` for an empty list and for a chance outside 0 to 1.",
+      "params": [
+        "forecasts"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "forecasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Forecast"
+            }
+          }
+        },
+        "required": [
+          "forecasts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/TotalCalibration"
       },
       "effects": {
         "reads": [],
@@ -6681,6 +11813,102 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/UStatisticInterval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "vectorScaling",
+      "path": [
+        "statistics",
+        "vectorScaling"
+      ],
+      "description": "This function fits the map of vector scaling to `forecasts` of `classes` classes, by the maximum of the posterior.",
+      "params": [
+        "classes",
+        "forecasts",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "type": "number"
+          },
+          "forecasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ClassForecast"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/VectorScalingOptions"
+          }
+        },
+        "required": [
+          "classes",
+          "forecasts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/VectorScalingFit"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "weightedBernoulliTest",
+      "path": [
+        "statistics",
+        "weightedBernoulliTest"
+      ],
+      "description": "This function gives the bounds of `P(S >= threshold)`, with S the sum of the weights of the successes of independent trials. The trial `i` has the chance `ps[i]` of a success and the weight `weights[i]`.",
+      "params": [
+        "threshold",
+        "ps",
+        "weights",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "description": "The value of the sum, a finite number. A threshold of 0 or less gives 1."
+          },
+          "ps": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The chance of a success of each trial, from 0 to 1."
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The weight of each trial, a finite number of 0 or more. The list has the length of `ps`."
+          },
+          "options": {
+            "$ref": "#/$defs/WeightedTailOptions",
+            "description": "The count of grid steps."
+          }
+        },
+        "required": [
+          "threshold",
+          "ps",
+          "weights"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/WeightedTail"
       },
       "effects": {
         "reads": [],
@@ -6814,10 +12042,36 @@ export const manifest: ExportsManifest = {
       }
     }
   ],
-  "exempt": [],
+  "exempt": [
+    {
+      "name": "bootstrapSeparable",
+      "reason": "input-not-json",
+      "detail": "model: an object with the method design"
+    },
+    {
+      "name": "fitSeparable",
+      "reason": "input-not-json",
+      "detail": "model: an object with the method design"
+    },
+    {
+      "name": "heldOutSeparable",
+      "reason": "input-not-json",
+      "detail": "model: an object with the method design"
+    },
+    {
+      "name": "rankSeparable",
+      "reason": "input-not-json",
+      "detail": "models: an object with the method design"
+    },
+    {
+      "name": "survivalDraw",
+      "reason": "input-not-json",
+      "detail": "r: an object with the method next"
+    }
+  ],
   "others": {
     "classes": [],
-    "values": 13,
-    "types": 114
+    "values": 30,
+    "types": 196
   }
 };

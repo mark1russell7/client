@@ -17,7 +17,8 @@
 //
 // Usage: node scripts/gen-data.ts (from packages/site). Build the workspace first (`pnpm build`).
 // Output: src/data/generated/*.js with .d.ts files. Git ignores that folder. site.js has the facts
-// of the build for each page, catalog.js has the procedures without their schemas, and
+// of the build for each page, catalog.js has the procedures without their schemas,
+// catalog-texts.js has the descriptions that no page of the catalog data shows, and
 // schemas/<package>.js has the schemas of each package.
 
 import { execFileSync } from "node:child_process";
@@ -35,6 +36,7 @@ import { countTests, npmVersion } from "./site-metrics.ts";
 import type { JsonSchema, LoadFailure, PackageInfo, ProcedureInfo, StatusData } from "../src/data/index.ts";
 import { hostOf, manifestProblems, repositoryManifest } from "../src/lib/procedures-manifest.ts";
 import { countCatalog } from "../src/lib/catalog.ts";
+import { splitTexts } from "../src/lib/catalog-texts.ts";
 
 /** The fields of a `package.json` that this script reads. */
 interface Manifest {
@@ -367,7 +369,11 @@ const metrics = { tests: tests.tests, testFiles: tests.files, npm, release: newe
 const SUMMARY_LIMIT = 120;
 const summaries = procedures.map(({ input: _input, output: _output, ...summary }) => ({ ...summary, description: clip(summary.description, SUMMARY_LIMIT) }));
 const tools = [...mcpTools].sort();
-write("catalog", { procedures: summaries, mcpTools: tools });
+// The Composer and the page of the MCP tools load the catalog. It has the descriptions that they show, and
+// catalog-texts.js has the others for the command palette and the build (src/lib/catalog-texts.ts).
+const catalog = splitTexts(summaries);
+write("catalog", { procedures: catalog.procedures, mcpTools: tools });
+write("catalog-texts", catalog.texts);
 /** This function writes one module for each package into a folder of the data. It deletes the old modules first. */
 const writeByPackage = (folder: string, byPackage: ReadonlyMap<string, readonly unknown[]>): void => {
   rmSync(join(OUT, folder), { recursive: true, force: true });

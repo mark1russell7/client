@@ -9,6 +9,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
 import { ProcedureServer } from "@procedures/client/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { HEALTH, HOST_PROCEDURES } from "../test/code-samples.js";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { APP_FAMILIES } from "./families.js";
 import { checkNeeds, type NeedsCheck } from "./needs.js";
@@ -71,6 +72,18 @@ describe("apps.check and apps.describe", () => {
     expect((await call<AppCheck>("check", { manifest })).problems.map((problem) => problem.code)).toEqual(["unknown-app"]);
     const tags = { identity: { name: "tags" }, needs: { apps: [{ name: SECRET }] } };
     expect((await call<AppCheck>("check", { manifest, apps: [tags] })).problems.map((problem) => problem.code)).toEqual(["cycle"]);
+  });
+
+  it("checks the code parts with the source and the procedures of the host", async () => {
+    const problems = async (input: object): Promise<string[]> => (await call<AppCheck>("check", { manifest: HEALTH, ...input })).problems.map((problem) => `${problem.code} ${problem.pointer}`);
+    expect(await problems({})).toEqual([]);
+    expect(await problems({ source: "folder", open: [...HOST_PROCEDURES] })).toEqual([]);
+    expect(await problems({ source: "saved" })).toEqual(["code-place /components"]);
+    expect(await problems({ open: ["datastore.rows"] })).toEqual(["unknown-right /needs/rights/0"]);
+    expect(await problems({ open: ["workflows.read"] })).toEqual(["code-needs /procedures/0/calls/0"]);
+    await expect(call("check", { manifest: HEALTH, source: "other" })).rejects.toThrow();
+    await expect(call("check", { manifest: HEALTH, open: ["host.exec"] })).rejects.toThrow(/No right of an app gives "host.exec"/);
+    expect(await call<AppDescription>("describe", { manifest: HEALTH })).toMatchObject({ components: ["health-card"], procedures: ["health.read"] });
   });
 
   it("describes a manifest, and refuses a manifest with a problem", async () => {
@@ -161,14 +174,33 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.capabilities",
         "datastore.catalog.check",
         "datastore.catalog.change",
+        "datastore.catalog.fromGraphql",
         "datastore.catalog.fromSchemas",
+        "datastore.catalog.fromText",
+        "datastore.catalog.needs",
         "datastore.catalog.toSchemas",
+        "datastore.catalog.toText",
         "datastore.file.list",
         "datastore.file.read",
         "datastore.query.bind",
         "datastore.query.name",
         "datastore.query.expand",
         "datastore.explain",
+        "datastore.data.get",
+        "datastore.data.list",
+        "datastore.document.indexes",
+        "datastore.document.map",
+        "datastore.document.query",
+        "datastore.document.search",
+        "datastore.document.span",
+        "datastore.document.unmap",
+        "datastore.graph.get",
+        "datastore.graph.list",
+        "datastore.graph.find",
+        "datastore.graph.indexes",
+        "datastore.search",
+        "datastore.graphql.schema",
+        "datastore.graphql.query",
       ],
     });
     expect(await call<AppsRightsOfCallOutput>("rightsOfCall", { ...input, needs: APP.needs })).toEqual({ rights: [], procedures: [] });
@@ -239,6 +271,18 @@ describe("telemetry", () => {
     expect(own[0]!.attributes).toMatchObject({ "apps.ok": false, "apps.problem.count": 1 });
     const problems = (await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC);
     expect(problems).toEqual([{ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "wrong-shape" } }]);
+  });
+
+  it("counts each problem of the code parts by its code, with no value of the code parts in a signal", async () => {
+    const { data: _data, ...component } = HEALTH.components![0]!;
+    const manifest = { ...HEALTH, needs: { powers: {}, apps: [] }, components: [{ ...component, props: {}, title: SECRET, module: `parts/${SECRET}.ts` }] };
+    await client.call(pathToMethod(["apps", "check"]), { manifest });
+
+    const spans = await capture.spans();
+    expect(spans.find((span) => span.instrumentationScope.name === APPS_SCOPE)!.attributes).toMatchObject({ "apps.ok": false, "apps.problem.count": 2 });
+    const points = await capture.metricPoints();
+    expect(points.filter((point) => point.name === APPS_PROBLEMS_METRIC).map((point) => point.attributes["apps.problem.code"]).sort()).toEqual(["code-needs", "code-props"]);
+    expect(JSON.stringify([spans.map((span) => [span.name, span.attributes, span.events]), points, (await capture.logRecords()).map((log) => [log.body, log.attributes])])).not.toContain(SECRET);
   });
 
   it("gives a failure of apps.describe the status ERROR, error.type on the span and the point, and one log record in the trace", async () => {
@@ -339,7 +383,7 @@ describe("telemetry", () => {
     const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
     expect(own.map((span) => span.name)).toEqual(["apps.families", "apps.rightsOfCall"]);
     expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 8 });
-    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 14 });
+    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 33 });
     for (const span of own) {
       const parent = spans.find((other) => other.name === span.name && other.kind === SpanKind.CLIENT);
       expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);

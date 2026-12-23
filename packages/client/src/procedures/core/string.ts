@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { booleanOutput, numberOutput, stringOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -20,10 +21,10 @@ interface ConcatInput {
   separator?: string | undefined;
 }
 
-const ConcatInputSchema = z.object({
+const ConcatInputSchema = lazySchema(() => z.object({
   values: z.array(z.string()).describe("The values"),
   separator: z.string().optional().describe("The separator"),
-});
+}));
 
 type ConcatProcedure = Procedure<ConcatInput, string, { description: string; tags: string[] }>;
 
@@ -50,18 +51,18 @@ interface SplitInput {
   limit?: number | undefined;
 }
 
-const SplitInputSchema = z.object({
+const SplitInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   separator: z.string().describe("The separator"),
   limit: z.number().optional().describe("The most parts to give"),
-});
+}));
 
 type SplitProcedure = Procedure<SplitInput, string[], { description: string; tags: string[] }>;
 
 const splitProcedure: SplitProcedure = defineProcedure({
   path: ["split"],
   input: SplitInputSchema,
-  output: z.array(z.string()).describe("The parts of the string"),
+  output: lazySchema(() => z.array(z.string()).describe("The parts of the string")),
   metadata: {
     description: "Split string by separator",
     tags: ["core", "string"],
@@ -80,10 +81,10 @@ interface JoinInput {
   separator: string;
 }
 
-const JoinInputSchema = z.object({
+const JoinInputSchema = lazySchema(() => z.object({
   values: z.array(z.string()).describe("The values"),
   separator: z.string().describe("The separator"),
-});
+}));
 
 type JoinProcedure = Procedure<JoinInput, string, { description: string; tags: string[] }>;
 
@@ -111,12 +112,12 @@ interface ReplaceInput {
   all?: boolean | undefined;
 }
 
-const ReplaceInputSchema = z.object({
+const ReplaceInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   search: z.string().describe("The text to find"),
   replace: z.string().describe("The replacement text"),
   all: z.boolean().optional().describe("Replace every match, not only the first one"),
-});
+}));
 
 type ReplaceProcedure = Procedure<ReplaceInput, string, { description: string; tags: string[] }>;
 
@@ -148,11 +149,11 @@ interface SubstringInput {
   end?: number | undefined;
 }
 
-const SubstringInputSchema = z.object({
+const SubstringInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   start: z.number().describe("The start position (inclusive)"),
   end: z.number().optional().describe("The end position (exclusive)"),
-});
+}));
 
 type SubstringProcedure = Procedure<SubstringInput, string, { description: string; tags: string[] }>;
 
@@ -178,10 +179,10 @@ interface TrimInput {
   side?: "start" | "end" | "both" | undefined;
 }
 
-const TrimInputSchema = z.object({
+const TrimInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   side: z.enum(["start", "end", "both"]).optional().describe("Which side to trim: start, end or both (default: both)"),
-});
+}));
 
 type TrimProcedure = Procedure<TrimInput, string, { description: string; tags: string[] }>;
 
@@ -214,9 +215,9 @@ interface ToLowerInput {
   value: string;
 }
 
-const ToLowerInputSchema = z.object({
+const ToLowerInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
-});
+}));
 
 type ToLowerProcedure = Procedure<ToLowerInput, string, { description: string; tags: string[] }>;
 
@@ -241,9 +242,9 @@ interface ToUpperInput {
   value: string;
 }
 
-const ToUpperInputSchema = z.object({
+const ToUpperInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
-});
+}));
 
 type ToUpperProcedure = Procedure<ToUpperInput, string, { description: string; tags: string[] }>;
 
@@ -269,10 +270,10 @@ interface StartsWithInput {
   search: string;
 }
 
-const StartsWithInputSchema = z.object({
+const StartsWithInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   search: z.string().describe("The text to find"),
-});
+}));
 
 type StartsWithProcedure = Procedure<StartsWithInput, boolean, { description: string; tags: string[] }>;
 
@@ -298,10 +299,10 @@ interface EndsWithInput {
   search: string;
 }
 
-const EndsWithInputSchema = z.object({
+const EndsWithInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   search: z.string().describe("The text to find"),
-});
+}));
 
 type EndsWithProcedure = Procedure<EndsWithInput, boolean, { description: string; tags: string[] }>;
 
@@ -327,10 +328,10 @@ interface IncludesInput {
   search: string;
 }
 
-const IncludesInputSchema = z.object({
+const IncludesInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
   search: z.string().describe("The text to find"),
-});
+}));
 
 type IncludesProcedure = Procedure<IncludesInput, boolean, { description: string; tags: string[] }>;
 
@@ -355,9 +356,9 @@ interface StrLengthInput {
   value: string;
 }
 
-const StrLengthInputSchema = z.object({
+const StrLengthInputSchema = lazySchema(() => z.object({
   value: z.string().describe("The value"),
-});
+}));
 
 type StrLengthProcedure = Procedure<StrLengthInput, number, { description: string; tags: string[] }>;
 
@@ -383,10 +384,10 @@ interface TemplateInput {
   values: Record<string, unknown>;
 }
 
-const TemplateInputSchema = z.object({
+const TemplateInputSchema = lazySchema(() => z.object({
   template: z.string().describe("The template text, with {{name}} placeholders"),
   values: z.record(z.string(), z.unknown()).describe("The values"),
-});
+}));
 
 type TemplateProcedure = Procedure<TemplateInput, string, { description: string; tags: string[] }>;
 

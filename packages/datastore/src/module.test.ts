@@ -137,7 +137,7 @@ describe("datastore.catalog.fromSchemas and datastore.catalog.toSchemas", () => 
 
   it("gives a refusal as an answer, and refuses only an input that is not a list of documents", async () => {
     expect(await call("fromSchemas", { workspace: WORKSPACE, documents: [broken] })).toEqual(catalogOfSchemas(WORKSPACE, [broken]));
-    expect(await call("toSchemas", { catalog: { ...CATALOG_OF_CATALOG } })).toMatchObject({ ok: false, counts: { documents: 0, tables: 3 } });
+    expect(await call("toSchemas", { catalog: { ...CATALOG_OF_CATALOG } })).toMatchObject({ ok: false, counts: { documents: 0, tables: CATALOG_OF_CATALOG.tables.length } });
     await expect(call("fromSchemas", { workspace: WORKSPACE, documents: ["x"] })).rejects.toBeDefined();
     await expect(call("fromSchemas", { documents: [] })).rejects.toBeDefined();
   });
@@ -181,8 +181,40 @@ describe("datastore.capabilities", () => {
 
   it("has the procedures of the module in a description, and writes nothing", () => {
     const own = describeRegistry(host).procedures.filter(({ path }) => path[0] === "datastore");
-    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromSchemas", "datastore.catalog.toSchemas", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.query.bind", "datastore.query.expand", "datastore.query.name"]);
+    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromGraphql", "datastore.catalog.fromSchemas", "datastore.catalog.fromText", "datastore.catalog.needs", "datastore.catalog.toSchemas", "datastore.catalog.toText", "datastore.data.delete", "datastore.data.get", "datastore.data.list", "datastore.data.patch", "datastore.data.transact", "datastore.data.write", "datastore.document.indexes", "datastore.document.map", "datastore.document.query", "datastore.document.search", "datastore.document.span", "datastore.document.unmap", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.graph.delete", "datastore.graph.find", "datastore.graph.get", "datastore.graph.indexes", "datastore.graph.list", "datastore.graph.set", "datastore.graphql.mutate", "datastore.graphql.query", "datastore.graphql.schema", "datastore.migration.plan", "datastore.migration.run", "datastore.query.bind", "datastore.query.expand", "datastore.query.name", "datastore.search", "datastore.store.change", "datastore.store.drift", "datastore.store.import"]);
     expect(own.find(({ path }) => path[1] === "capabilities")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
+  });
+});
+
+describe("datastore.catalog.needs", () => {
+  const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter() });
+  const host = createRegistry(root.createDatastoreModule({ storeOf: (id) => (id === "garden" ? store : id === "plain" ? { system: store.system, capabilities: store.capabilities } : undefined) }));
+  const needs = async (input: object, from = host): Promise<unknown> => outputValue(await invokePath(["datastore", "catalog", "needs"], input, { registry: from }));
+  const rename: SchemaChange = { op: "rename-table", table: "tbl-people0000", name: "persons" };
+  const api: SchemaChange = { op: "add-record", collection: "containers", record: { id: "ctr-api0000000", shape: "graphql", name: "api", title: "API" } };
+
+  it("gives the capabilities of the changes, and the lines of a store", async () => {
+    const plain = { ok: true, needs: [{ capability: "commit" }, { capability: "define-rename" }], noData: [] };
+    expect(await needs({ catalog: CONTRACT_CATALOG, changes: [rename] }, registry)).toEqual(plain);
+    const answer = await needs({ store: "garden", changes: [rename] });
+    expect(answer).toEqual({ ...plain, needs: plain.needs.map(({ capability }) => ({ capability, line: MEMORY_CAPABILITIES[capability as keyof typeof MEMORY_CAPABILITIES] })) });
+    expect(JSON.parse(JSON.stringify(answer))).toEqual(answer);
+  });
+
+  it("tells the line of a new shape, and no shape is with no data", async () => {
+    expect(await needs({ store: "garden", changes: [api] })).toMatchObject({ ok: true, needs: [{ capability: "commit" }, { capability: "define-container" }, { capability: "type-rows" }], noData: [] });
+  });
+
+  it("gives the problems of a change that does not fit, and NOT_FOUND for a store or a catalog that is not there", async () => {
+    expect(await needs({ store: "garden", changes: [{ ...rename, table: "tbl-nothing000" }] })).toMatchObject({ ok: false, problems: [{ change: 0 }] });
+    for (const input of [{ store: "other" }, { store: "other", catalog: CONTRACT_CATALOG }, { store: "plain" }]) expect(await needs({ ...input, changes: [rename] })).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await needs({ store: "garden", changes: [rename] }, registry)).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await needs({ store: "plain", catalog: CONTRACT_CATALOG, changes: [rename] })).toMatchObject({ ok: true });
+  });
+
+  it("refuses an input with no catalog and no store, and it writes nothing", async () => {
+    await expect(needs({ changes: [rename] })).rejects.toBeDefined();
+    expect(describeRegistry(host).procedures.find(({ path }) => path.join(".") === "datastore.catalog.needs")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
   });
 });
 

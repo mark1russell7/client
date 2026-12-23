@@ -83,6 +83,8 @@ MongoStorage: dist/storage/mongo-storage.d.ts#MongoStorage
 type MongoStorageOptions: dist/storage/mongo-storage.d.ts#MongoStorageOptions
 MongoViewStorage: dist/storage/view-storage.d.ts#MongoViewStorage
 type MongoViewStorageOptions: dist/storage/view-storage.d.ts#MongoViewStorageOptions
+type MoveSequenceInput: dist/procedures/collections.move-sequence.d.ts#MoveSequenceInput
+type MoveSequenceOutput: dist/procedures/collections.move-sequence.d.ts#MoveSequenceOutput
 type ObjectId: mongodb#ObjectId (external)
 type PaginationInput: dist/types.d.ts#PaginationInput
 type PaginationOutput: dist/types.d.ts#PaginationOutput
@@ -94,6 +96,7 @@ type ProcedureInput: dist/procedures.types.d.ts#ProcedureInput
 type ProcedureOutput: dist/procedures.types.d.ts#ProcedureOutput
 type ScopeInput: dist/scope.d.ts#ScopeInput
 type SelectorPrefilterOptions: dist/storage/document-storage.d.ts#SelectorPrefilterOptions
+type SequenceMove: dist/storage/document-storage.d.ts#SequenceMove
 type SortOrder: dist/types.d.ts#SortOrder
 type SortSpec: dist/types.d.ts#SortSpec
 type StatsInput: dist/procedures/collections.stats.d.ts#StatsInput
@@ -153,6 +156,7 @@ insertProcedure: dist/procedures/documents.insert.d.ts#insertProcedure
 isTimeLimitError: dist/storage/pipeline-scope.d.ts#isTimeLimitError
 listIndexesProcedure: dist/procedures/indexes.list.d.ts#listIndexesProcedure
 listProcedure: dist/procedures/collections.list.d.ts#listProcedure
+moveSequenceProcedure: dist/procedures/collections.move-sequence.d.ts#moveSequenceProcedure
 partitionTargetId: dist/storage/materializer.d.ts#partitionTargetId
 pingProcedure: dist/procedures/database.ping.d.ts#pingProcedure
 procedures: dist/module.d.ts#procedures
@@ -196,6 +200,7 @@ infoProcedure: dist/procedures/database.info.d.ts#infoProcedure
 insertProcedure: dist/procedures/documents.insert.d.ts#insertProcedure
 listIndexesProcedure: dist/procedures/indexes.list.d.ts#listIndexesProcedure
 listProcedure: dist/procedures/collections.list.d.ts#listProcedure
+moveSequenceProcedure: dist/procedures/collections.move-sequence.d.ts#moveSequenceProcedure
 pingProcedure: dist/procedures/database.ping.d.ts#pingProcedure
 schema: @procedures/client#outputSchema (external)
 statsProcedure: dist/procedures/collections.stats.d.ts#statsProcedure
@@ -357,10 +362,10 @@ export interface MongoProcedures {
 }
 
 ### dist/procedures.types.d.ts#ProcedureInput
-export type ProcedureInput<P extends readonly string[]> = P extends ["mongo", "database", "ping"] ? PingInput : P extends ["mongo", "database", "info"] ? InfoInput : P extends ["mongo", "collections", "list"] ? ListCollectionsInput : P extends ["mongo", "collections", "create"] ? CreateCollectionInput : P extends ["mongo", "collections", "drop"] ? DropCollectionInput : P extends ["mongo", "collections", "stats"] ? StatsInput : P extends ["mongo", "documents", "find"] ? FindInput : P extends ["mongo", "documents", "get"] ? GetInput : P extends ["mongo", "documents", "insert"] ? InsertInput : P extends ["mongo", "documents", "update"] ? UpdateInput : P extends ["mongo", "documents", "delete"] ? DeleteInput : P extends ["mongo", "documents", "count"] ? CountInput : P extends ["mongo", "documents", "aggregate"] ? AggregateInput : P extends ["mongo", "documents", "distinct"] ? DistinctInput : P extends ["mongo", "documents", "bulk"] ? BulkInput : P extends ["mongo", "documents", "explain"] ? ExplainInput : P extends ["mongo", "indexes", "list"] ? ListIndexesInput : P extends ["mongo", "indexes", "create"] ? CreateIndexInput : P extends ["mongo", "indexes", "drop"] ? DropIndexInput : P extends ["mongo", "watch"] ? WatchInput : never;
+export type ProcedureInput<P extends readonly string[]> = P extends ["mongo", "database", "ping"] ? PingInput : P extends ["mongo", "database", "info"] ? InfoInput : P extends ["mongo", "collections", "list"] ? ListCollectionsInput : P extends ["mongo", "collections", "create"] ? CreateCollectionInput : P extends ["mongo", "collections", "drop"] ? DropCollectionInput : P extends ["mongo", "collections", "moveSequence"] ? MoveSequenceInput : P extends ["mongo", "collections", "stats"] ? StatsInput : P extends ["mongo", "documents", "find"] ? FindInput : P extends ["mongo", "documents", "get"] ? GetInput : P extends ["mongo", "documents", "insert"] ? InsertInput : P extends ["mongo", "documents", "update"] ? UpdateInput : P extends ["mongo", "documents", "delete"] ? DeleteInput : P extends ["mongo", "documents", "count"] ? CountInput : P extends ["mongo", "documents", "aggregate"] ? AggregateInput : P extends ["mongo", "documents", "distinct"] ? DistinctInput : P extends ["mongo", "documents", "bulk"] ? BulkInput : P extends ["mongo", "documents", "explain"] ? ExplainInput : P extends ["mongo", "indexes", "list"] ? ListIndexesInput : P extends ["mongo", "indexes", "create"] ? CreateIndexInput : P extends ["mongo", "indexes", "drop"] ? DropIndexInput : P extends ["mongo", "watch"] ? WatchInput : never;
 
 ### dist/procedures.types.d.ts#ProcedureOutput
-export type ProcedureOutput<P extends readonly string[]> = P extends ["mongo", "database", "ping"] ? PingOutput : P extends ["mongo", "database", "info"] ? DatabaseInfo : P extends ["mongo", "collections", "list"] ? ListCollectionsOutput : P extends ["mongo", "collections", "create"] ? CreateCollectionOutput : P extends ["mongo", "collections", "drop"] ? DropCollectionOutput : P extends ["mongo", "collections", "stats"] ? CollectionStats : P extends ["mongo", "documents", "find"] ? FindOutput : P extends ["mongo", "documents", "get"] ? GetOutput : P extends ["mongo", "documents", "insert"] ? InsertOutput : P extends ["mongo", "documents", "update"] ? UpdateOutput : P extends ["mongo", "documents", "delete"] ? DeleteOutput : P extends ["mongo", "documents", "count"] ? CountOutput : P extends ["mongo", "documents", "aggregate"] ? AggregateOutput : P extends ["mongo", "documents", "distinct"] ? DistinctOutput : P extends ["mongo", "documents", "bulk"] ? BulkOutput : P extends ["mongo", "documents", "explain"] ? ExplainOutput : P extends ["mongo", "indexes", "list"] ? ListIndexesOutput : P extends ["mongo", "indexes", "create"] ? CreateIndexOutput : P extends ["mongo", "indexes", "drop"] ? DropIndexOutput : P extends ["mongo", "watch"] ? WatchChange : never;
+export type ProcedureOutput<P extends readonly string[]> = P extends ["mongo", "database", "ping"] ? PingOutput : P extends ["mongo", "database", "info"] ? DatabaseInfo : P extends ["mongo", "collections", "list"] ? ListCollectionsOutput : P extends ["mongo", "collections", "create"] ? CreateCollectionOutput : P extends ["mongo", "collections", "drop"] ? DropCollectionOutput : P extends ["mongo", "collections", "moveSequence"] ? MoveSequenceOutput : P extends ["mongo", "collections", "stats"] ? CollectionStats : P extends ["mongo", "documents", "find"] ? FindOutput : P extends ["mongo", "documents", "get"] ? GetOutput : P extends ["mongo", "documents", "insert"] ? InsertOutput : P extends ["mongo", "documents", "update"] ? UpdateOutput : P extends ["mongo", "documents", "delete"] ? DeleteOutput : P extends ["mongo", "documents", "count"] ? CountOutput : P extends ["mongo", "documents", "aggregate"] ? AggregateOutput : P extends ["mongo", "documents", "distinct"] ? DistinctOutput : P extends ["mongo", "documents", "bulk"] ? BulkOutput : P extends ["mongo", "documents", "explain"] ? ExplainOutput : P extends ["mongo", "indexes", "list"] ? ListIndexesOutput : P extends ["mongo", "indexes", "create"] ? CreateIndexOutput : P extends ["mongo", "indexes", "drop"] ? DropIndexOutput : P extends ["mongo", "watch"] ? WatchChange : never;
 
 ### dist/procedures/collections.create.d.ts#CreateInput
 interface CreateInput extends ScopeInput {
@@ -407,6 +412,25 @@ interface ListOutput {
 
 ### dist/procedures/collections.list.d.ts#listProcedure
 export declare const listProcedure: Procedure<ListInput, ListOutput, {
+    description: string;
+    effects?: Effects;
+}>;
+
+### dist/procedures/collections.move-sequence.d.ts#MoveSequenceInput
+interface MoveSequenceInput extends ScopeInput {
+    confirm: boolean;
+    counters?: string | undefined;
+    writeLeaseMs?: number | undefined;
+}
+
+### dist/procedures/collections.move-sequence.d.ts#MoveSequenceOutput
+interface MoveSequenceOutput {
+    moved: boolean;
+    start: number;
+}
+
+### dist/procedures/collections.move-sequence.d.ts#moveSequenceProcedure
+export declare const moveSequenceProcedure: Procedure<MoveSequenceInput, MoveSequenceOutput, {
     description: string;
     effects?: Effects;
 }>;
@@ -766,6 +790,7 @@ export declare class MongoDocumentStorage<T> implements CollectionStorage<T> {
     readonly form: StoredForm;
     constructor(options: MongoDocumentStorageOptions<T>, partitions?: Map<string, MongoDocumentStorage<T>>);
     forPartition(partition: string): MongoDocumentStorage<T>;
+    moveToPartitionSequence(): Promise<SequenceMove>;
     get(id: string): Promise<T | undefined>;
     getAll(): Promise<T[]>;
     getEntries(): Promise<Array<[string, T]>>;
@@ -816,6 +841,12 @@ export interface MongoDocumentStorageOptions<T = unknown> {
 export interface SelectorPrefilterOptions {
     storedId?: ((id: string) => unknown) | undefined;
     storageFields?: Iterable<string> | undefined;
+}
+
+### dist/storage/document-storage.d.ts#SequenceMove
+export interface SequenceMove {
+    readonly moved: boolean;
+    readonly start: number;
 }
 
 ### dist/storage/document-storage.d.ts#StorageTransactionWrite

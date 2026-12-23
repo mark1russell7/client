@@ -16,12 +16,14 @@ DEFAULT_BASE_URL: dist/anthropic.d.ts#DEFAULT_BASE_URL
 DEFAULT_EMBEDDINGS_BASE_URL: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_BASE_URL
 DEFAULT_EMBEDDINGS_KEY_ENV: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_KEY_ENV
 DEFAULT_EMBEDDINGS_MODEL: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_MODEL
+DEFAULT_EMBED_PREFIXES: dist/embed-prefixes.d.ts#DEFAULT_EMBED_PREFIXES
 DEFAULT_LLM_SETTINGS: dist/anthropic.d.ts#DEFAULT_LLM_SETTINGS
 DEFAULT_MAX_ROUNDS: dist/tools.d.ts#DEFAULT_MAX_ROUNDS
 DEFAULT_MAX_TOKENS: dist/anthropic.d.ts#DEFAULT_MAX_TOKENS
 DEFAULT_MODEL: dist/anthropic.d.ts#DEFAULT_MODEL
 DEFAULT_REQUEST_RETRIES: dist/retry.d.ts#DEFAULT_REQUEST_RETRIES
 DEFAULT_TIMEOUT_MS: dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
+EMBED_POLICY: dist/embed-pace.d.ts#EMBED_POLICY
 type EmbeddingOptions: dist/embeddings.d.ts#EmbeddingOptions
 type EnvSource: dist/anthropic.d.ts#EnvSource
 FALLBACK_BETA: dist/anthropic.d.ts#FALLBACK_BETA
@@ -39,6 +41,8 @@ type LlmCredential: dist/anthropic.d.ts#LlmCredential
 LlmEffort: dist/types.d.ts#LlmEffort
 type LlmEmbedInput: dist/embeddings.d.ts#LlmEmbedInput
 type LlmEmbedOutput: dist/embeddings.d.ts#LlmEmbedOutput
+type LlmEmbedPrefixRule: dist/embed-prefixes.d.ts#LlmEmbedPrefixRule
+type LlmEmbedRole: dist/embed-prefixes.d.ts#LlmEmbedRole
 LlmError: dist/errors.d.ts#LlmError
 type LlmErrorCode: dist/errors.d.ts#LlmErrorCode
 type LlmErrorOptions: dist/errors.d.ts#LlmErrorOptions
@@ -74,7 +78,9 @@ SEARCH_MODEL: dist/local/models.d.ts#SEARCH_MODEL
 type ToolContext: dist/tools.d.ts#ToolContext
 UNSUPPORTED_KEYWORDS: dist/schema.d.ts#UNSUPPORTED_KEYWORDS
 constrainedSchema: dist/schema.d.ts#constrainedSchema
+createEmbedPace: dist/embed-pace.d.ts#createEmbedPace
 createLlmModule: dist/module.d.ts#createLlmModule
+embedPrefix: dist/embed-prefixes.d.ts#embedPrefix
 fetchStep: dist/local/fetch-step.d.ts#fetchStep
 llmComplete: dist/procedures/llm/complete.d.ts#llmComplete
 llmModule: dist/module.d.ts#llmModule
@@ -239,6 +245,28 @@ export interface LlmSettings {
     readonly backoff: Backoff;
 }
 
+### dist/embed-pace.d.ts#EMBED_POLICY
+export declare const EMBED_POLICY: PolicyOptions;
+
+### dist/embed-pace.d.ts#createEmbedPace
+export declare function createEmbedPace(clock?: Clock, policy?: PolicyOptions): Pace;
+
+### dist/embed-prefixes.d.ts#DEFAULT_EMBED_PREFIXES
+export declare const DEFAULT_EMBED_PREFIXES: readonly LlmEmbedPrefixRule[];
+
+### dist/embed-prefixes.d.ts#LlmEmbedPrefixRule
+export interface LlmEmbedPrefixRule {
+    readonly model: string;
+    readonly query: string;
+    readonly document: string;
+}
+
+### dist/embed-prefixes.d.ts#LlmEmbedRole
+export type LlmEmbedRole = "query" | "document";
+
+### dist/embed-prefixes.d.ts#embedPrefix
+export declare function embedPrefix(model: string, role: LlmEmbedRole, rules: readonly LlmEmbedPrefixRule[]): string | undefined;
+
 ### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_BASE_URL
 export declare const DEFAULT_EMBEDDINGS_BASE_URL = "https://api.openai.com";
 
@@ -253,15 +281,19 @@ export interface EmbeddingOptions {
     readonly baseUrl?: string | undefined;
     readonly apiKeyEnv?: string | undefined;
     readonly model?: string | undefined;
+    readonly prefixes?: readonly LlmEmbedPrefixRule[] | undefined;
+    readonly minIntervalMs?: number | undefined;
+    readonly pace?: Pace | undefined;
 }
 
 ### dist/embeddings.d.ts#LlmEmbedInput
 export interface LlmEmbedInput {
     readonly texts: readonly string[];
-    readonly role: "query" | "document";
+    readonly role: LlmEmbedRole;
     readonly prefix?: string | undefined;
     readonly model?: string | undefined;
     readonly dimensions?: number | undefined;
+    readonly encoding?: "float" | "base64" | undefined;
     readonly batchSize?: number | undefined;
     readonly timeoutMs?: number | undefined;
     readonly retries?: number | undefined;
@@ -270,11 +302,12 @@ export interface LlmEmbedInput {
 ### dist/embeddings.d.ts#LlmEmbedOutput
 export interface LlmEmbedOutput {
     readonly model: string;
-    readonly role: "query" | "document";
+    readonly role: LlmEmbedRole;
     readonly dimensions: number;
     readonly vectors: number[][];
     readonly inputTokens: number;
     readonly requests: number;
+    readonly prefix?: string | undefined;
 }
 
 ### dist/errors.d.ts#LlmError

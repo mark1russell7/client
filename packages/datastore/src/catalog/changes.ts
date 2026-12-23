@@ -2,8 +2,9 @@
  * The typed changes of a catalog, as plain functions. A change is data with a kind in the field `op`.
  *
  * - A change that makes a record carries its id. Thus a replay of the same changes gives the same catalog.
- * - Each change gives a catalog that follows the rules C1 to C9, or it gives its problems and changes nothing.
+ * - Each change gives a catalog that follows the rules in `CATALOG_RULES`, or it gives its problems and changes nothing.
  * - A rename writes one record. No change reads or writes a row.
+ * - The tables, the columns and the links have their own changes. The records of each other shape share five changes.
  * - A drop sets the mark `dropped`. The record and its cells stay, and `restore` gives them back.
  * - No change removes a record or changes a stored name.
  */
@@ -12,71 +13,18 @@ import { err, ok, type Result } from "@mark1russell7/optional";
 import { pointerText } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import type { Formula, NewManySide, SchemaChange } from "./change.js";
-import { checkCatalog, type CatalogProblem } from "./check.js";
-import { readersOf, type Reader } from "./readers.js";
-import { CATALOG_PREFIX, FORMULA_TYPE, REF_TYPE, SIDES, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type Stamp, type TableRecord } from "./records.js";
+import { checkCatalog } from "./check.js";
+import { readersOf } from "./readers.js";
+import { FORMULA_TYPE, REF_TYPE, SIDES, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type Stamp, type TableRecord } from "./records.js";
 import { SchemaChangeSchema } from "./schema.js";
+import { addRecord, editRecord, moveRecord, renameRecord, shapeRecord, undoShape } from "./shape-changes.js";
+import { usersOf } from "./shape-refs.js";
+import { COLLECTION_NAMES, recordsIn, type CatalogRecords, type CollectionName } from "./shapes.js";
+import { collectionOf, compact, edited, isReserved, liveOf, made, noRecord, partsOf, refuse, reserved, storedInNamespace, storedName, withOne, withRecords, type ChangeProblem, type Refused, type Step } from "./step.js";
 
-/** The codes of the problems of a change. */
-export const CHANGE_PROBLEM_CODES = ["BAD_CHANGE", "BAD_CATALOG", "NO_RECORD", "PART_OF_LINK", "HAS_LINKS", "HAS_READERS", "RESERVED_NAME", "KEPT_FIELD", "BROKEN_RULE"] as const;
-
-/**
- * The code of a refused change.
- *
- * - `BAD_CHANGE`: the change has a wrong form, or its fields do not agree.
- * - `BAD_CATALOG`: a stored catalog has a wrong form, or it is of a different workspace.
- * - `NO_RECORD`: no record with the id can have this change.
- * - `PART_OF_LINK`: the record is a part of a link. The link has the change.
- * - `HAS_LINKS`: the table has live links. Drop them first.
- * - `HAS_READERS`: a view or a formula reads the record. The field `readers` names each one.
- * - `RESERVED_NAME`: the name of a table starts with `CATALOG_PREFIX`.
- * - `KEPT_FIELD`: the change gives a record a new value for a field that does not change.
- * - `BROKEN_RULE`: the catalog after the change breaks one of the rules C1 to C9.
- */
-export type ChangeProblemCode = (typeof CHANGE_PROBLEM_CODES)[number];
-
-/** One problem of a change. */
-export interface ChangeProblem {
-  readonly code: ChangeProblemCode;
-  /** The problem in words, with the fix. It can hold a name of a person's data. */
-  readonly message: string;
-  /** The place of the change in the list of changes. */
-  readonly change?: number;
-  /** The id of the record with the problem. */
-  readonly record?: string;
-  /** The views and the formulas that read the record, for `HAS_READERS`. */
-  readonly readers?: readonly Reader[];
-  /** The problem of the catalog after the change, for `BROKEN_RULE`. */
-  readonly problem?: CatalogProblem;
-}
-
-/** A catalog after one change, before the rules C1 to C9 check it. */
-type Step = Result<Catalog, ChangeProblem>;
 type ChangeOf<O extends SchemaChange["op"]> = Extract<SchemaChange, { readonly op: O }>;
 
-const refuse = (code: ChangeProblemCode, message: string, more: Pick<ChangeProblem, "record" | "readers"> = {}): { readonly tag: "err"; readonly error: ChangeProblem } => err({ code, message, ...more });
-const noRecord = (what: string, record: string): ReturnType<typeof refuse> => refuse("NO_RECORD", `No live ${what} has the id "${record}".`, { record });
-
-/** This function gives a record with no field of the value `undefined`. */
-const compact = <T extends object>(record: T): T => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as T;
-
-const made = <T extends CatalogRecord>(record: T, stamp: Stamp | undefined): T => compact({ ...record, by: stamp?.by, at: stamp?.at });
-const edited = <T extends CatalogRecord>(record: T, stamp: Stamp | undefined): T => compact(stamp === undefined ? record : { ...record, changed: stamp });
-
-/** This function gives the live record with an id. */
-const liveOf = <T extends CatalogRecord>(records: readonly T[], id: string): T | undefined => records.find((record) => record.id === id && isLive(record));
-
-/** This function gives the records with one changed record. */
-const withOne = <T extends CatalogRecord>(records: readonly T[], next: T): T[] => records.map((record) => (record.id === next.id ? next : record));
-
-/** This function tells if a name is reserved for the tables of the catalog. */
-const isReserved = (name: string): boolean => name.toLowerCase().startsWith(CATALOG_PREFIX);
-const reserved = (record: string): ReturnType<typeof refuse> => refuse("RESERVED_NAME", `A name that starts with "${CATALOG_PREFIX}" is reserved for the catalog. Use a different name.`, { record });
-
-/** This function gives the stored name of a new record: its first name, or its id when a record had that stored name before. */
-const storedName = (records: readonly { readonly stored: string }[], name: string, id: string): string => (records.some(({ stored }) => stored.toLowerCase() === name.toLowerCase()) ? id : name);
-
-const newTable = (catalog: Catalog, fields: Omit<TableRecord, "stored">, stamp: Stamp | undefined): TableRecord => made({ ...fields, stored: storedName(catalog.tables, fields.name, fields.id) }, stamp);
+const newTable = (catalog: Catalog, fields: Omit<TableRecord, "stored">, stamp: Stamp | undefined): TableRecord => made({ ...fields, stored: storedName(storedInNamespace(catalog, undefined), fields.name, fields.id) }, stamp);
 
 /** This function makes a column. With no `order`, the column is the last one of its table. */
 function newColumn(catalog: Catalog, fields: Omit<ColumnRecord, "stored" | "order"> & { readonly order?: number | undefined }, stamp: Stamp | undefined): ColumnRecord {
@@ -103,7 +51,7 @@ function setView(catalog: Catalog, { view: id, query, kept, stamp }: ChangeOf<"s
 }
 
 /** This function gives the problem of the type and the program of a change, or nothing. */
-function typeProblem(type: string, { result, program }: Formula, record: string): ReturnType<typeof refuse> | undefined {
+function typeProblem(type: string, { result, program }: Formula, record: string): Refused | undefined {
   if (type !== FORMULA_TYPE && (program !== undefined || result !== undefined)) return refuse("BAD_CHANGE", "Only a formula has a program and a result.", { record });
   if (result !== undefined && program === undefined) return refuse("BAD_CHANGE", "The type of a result comes with its program.", { record });
   return undefined;
@@ -172,24 +120,22 @@ function setLink(link: LinkRecord, { cardinality, onDelete }: ChangeOf<"set-link
   return ok({ ...link, cardinality: cardinality ?? link.cardinality, onDelete: onDelete ?? link.onDelete });
 }
 
-/** This function gives the live parts of a record. A drop takes them too. A link has a join table and columns, and a table has columns. */
-function livePartsOf(catalog: Catalog, root: string): Set<string> {
-  const tables = catalog.tables.filter((table) => isLive(table) && table.link === root).map(({ id }) => id);
-  const owners = new Set([root, ...tables]);
-  return new Set([...tables, ...catalog.columns.filter((column) => isLive(column) && (column.link === root || owners.has(column.table))).map(({ id }) => id)]);
-}
-
 /** This function changes the records with the ids in each collection. */
 function editAll(catalog: Catalog, ids: ReadonlySet<string>, edit: <T extends CatalogRecord>(record: T) => T): Catalog {
-  const each = <T extends CatalogRecord>(records: readonly T[]): T[] => records.map((record) => (ids.has(record.id) ? edit(record) : record));
-  return { ...catalog, tables: each(catalog.tables), columns: each(catalog.columns), links: each(catalog.links) };
+  const each = <K extends CollectionName>(doc: Catalog, collection: K): Catalog => {
+    const records = recordsIn(doc, collection);
+    return records.some(({ id }) => ids.has(id)) ? withRecords(doc, collection, records.map((record) => (ids.has(record.id) ? edit(record) : record))) : doc;
+  };
+  return COLLECTION_NAMES.reduce<Catalog>(each, catalog);
 }
 
-/** This function drops a live record with its live parts. It refuses a drop of a record that a view or a formula reads, and names each reader. */
+/** This function drops a live record with its live parts. It refuses the drop when a view, a formula or a record of a shape reads one of them, and names each reader. */
 function drop(catalog: Catalog, root: string, stamp: Stamp | undefined): Step {
-  const gone = new Set([root, ...livePartsOf(catalog, root)]);
+  const gone = new Set([root, ...partsOf(catalog, root, isLive)]);
   const readers = readersOf(catalog, gone);
   if (readers.length > 0) return refuse("HAS_READERS", `Change or drop ${readers.map(({ words }) => words).join(" and ")} first, because the drop takes a record that it reads.`, { record: root, readers });
+  const users = usersOf(catalog, gone);
+  if (users.length > 0) return refuse("IN_USE", `Change or drop ${users.map(({ words }) => words).join(" and ")} first, because the drop takes a record that it names.`, { record: root, users });
   return ok(editAll(catalog, gone, (record) => edited({ ...record, dropped: true as const }, stamp)));
 }
 
@@ -211,11 +157,9 @@ function dropColumn(catalog: Catalog, { column: id, stamp }: ChangeOf<"drop-colu
 
 /** This function gives a dropped record back, with the named parts that the drop took. */
 function restore(catalog: Catalog, { record: root, parts, stamp }: ChangeOf<"restore">): Step {
-  const dropped = <T extends CatalogRecord>(records: readonly T[]): T[] => records.filter((record) => !isLive(record));
-  if (!dropped<CatalogRecord>([...catalog.tables, ...catalog.columns, ...catalog.links]).some(({ id }) => id === root)) return refuse("NO_RECORD", `No dropped record has the id "${root}".`, { record: root });
-  const tables = dropped(catalog.tables).filter(({ link }) => link === root);
-  const owners = new Set([root, ...tables.map(({ id }) => id)]);
-  const own = new Set([...tables, ...dropped(catalog.columns).filter(({ link, table }) => link === root || owners.has(table))].map(({ id }) => id));
+  const isDropped = (record: CatalogRecord): boolean => !isLive(record);
+  if (!COLLECTION_NAMES.some((collection) => recordsIn(catalog, collection).some((record) => record.id === root && isDropped(record)))) return refuse("NO_RECORD", `No dropped record has the id "${root}".`, { record: root });
+  const own = new Set(partsOf(catalog, root, isDropped));
   const strange = parts.find((id) => !own.has(id));
   if (strange !== undefined) return refuse("NO_RECORD", `The record "${strange}" is not a dropped part of the record "${root}".`, { record: strange });
   return ok(
@@ -227,38 +171,49 @@ function restore(catalog: Catalog, { record: root, parts, stamp }: ChangeOf<"res
 }
 
 /** The fields of a record that no change can change, in the words of a person. */
-const KEPT: { readonly [K in "tables" | "columns" | "links"]: (record: Catalog[K][number]) => Readonly<Record<string, string>> } = {
+const KEPT: { readonly [K in CollectionName]: (record: CatalogRecords[K]) => Readonly<Record<string, string>> } = {
   tables: ({ stored, kind }) => ({ "stored name": stored, "kind": kind === "kept-view" ? "view" : kind }),
   columns: ({ stored, table }) => ({ "stored name": stored, "table": table }),
   links: ({ left, right }) => ({ "left table": left.table, "right table": right.table }),
+  namespaces: ({ stored }) => ({ "stored name": stored }),
+  containers: ({ stored, shape }) => ({ "stored name": stored, "shape": shape }),
+  fields: ({ stored, container, kind }) => ({ "stored name": stored, "container": container, "kind": kind }),
+  keys: ({ container }) => ({ container }),
+  indexes: ({ container }) => ({ container }),
+  rules: ({ container }) => ({ container }),
+  relations: ({ left, right }) => ({ "left container": left.container, "right container": right.container }),
 };
 
 /** This function writes whole records of one collection. It keeps the place of each record that is there. */
-function setIn<K extends "tables" | "columns" | "links">(records: readonly Catalog[K][number][], next: readonly Catalog[K][number][], kind: K): Result<Catalog[K][number][], ChangeProblem> {
+function setIn<K extends CollectionName>(catalog: Catalog, collection: K, next: readonly CatalogRecords[K][]): Step {
+  const records = recordsIn(catalog, collection);
   const byId = new Map(next.map((record) => [record.id, record]));
   for (const record of records) {
     const after = byId.get(record.id);
     if (after === undefined) continue;
-    const kept = KEPT[kind](after);
-    const field = Object.entries(KEPT[kind](record)).find(([name, value]) => kept[name] !== value)?.[0];
+    const kept = KEPT[collection](after);
+    const field = Object.entries(KEPT[collection](record)).find(([name, value]) => kept[name] !== value)?.[0];
     if (field !== undefined) return refuse("KEPT_FIELD", `The ${field} of a record does not change.`, { record: record.id });
   }
   const known = new Set(records.map(({ id }) => id));
-  return ok([...records.map((record) => byId.get(record.id) ?? record), ...next.filter(({ id }) => !known.has(id))]);
+  return ok(withRecords(catalog, collection, [...records.map((record) => byId.get(record.id) ?? record), ...next.filter(({ id }) => !known.has(id))]));
 }
 
 function setRecords(catalog: Catalog, change: ChangeOf<"set-records">): Step {
-  const bad = change.tables?.find(({ name }) => isReserved(name));
+  const bad = [...(change.tables ?? []), ...(change.containers ?? [])].find(({ name }) => isReserved(name));
   if (bad !== undefined) return reserved(bad.id);
-  const tables = setIn<"tables">(catalog.tables, change.tables ?? [], "tables");
-  if (tables.tag === "err") return tables;
-  const columns = setIn<"columns">(catalog.columns, change.columns ?? [], "columns");
-  if (columns.tag === "err") return columns;
-  const links = setIn<"links">(catalog.links, change.links ?? [], "links");
-  return links.tag === "err" ? links : ok({ ...catalog, tables: tables.value, columns: columns.value, links: links.value });
+  let doc = catalog;
+  for (const collection of COLLECTION_NAMES) {
+    const records = change[collection];
+    if (records === undefined) continue;
+    const next = setIn(doc, collection, records as readonly CatalogRecords[typeof collection][]);
+    if (next.tag === "err") return next;
+    doc = next.value;
+  }
+  return ok(doc);
 }
 
-/** This function does one change, and does not check the rules C1 to C9. */
+/** This function does one change, and does not check the rules. */
 function stepOf(catalog: Catalog, change: SchemaChange): Step {
   switch (change.op) {
     case "add-table":
@@ -293,6 +248,16 @@ function stepOf(catalog: Catalog, change: SchemaChange): Step {
       return editLink(catalog, change.link, change.stamp, (link) => setLink(link, change));
     case "drop-link":
       return liveOf(catalog.links, change.link) === undefined ? noRecord("link", change.link) : drop(catalog, change.link, change.stamp);
+    case "add-record":
+      return addRecord(catalog, change);
+    case "rename-record":
+      return renameRecord(catalog, change);
+    case "edit-record":
+      return editRecord(catalog, change);
+    case "move-record":
+      return moveRecord(catalog, change);
+    case "drop-record":
+      return shapeRecord(catalog, change.record) === undefined ? noRecord("record of a shape", change.record) : drop(catalog, change.record, change.stamp);
     case "restore":
       return restore(catalog, change);
     case "set-records":
@@ -330,7 +295,7 @@ export function applyEach(catalog: Catalog, changes: readonly SchemaChange[], ea
 }
 
 /**
- * This function applies typed changes in order. Each change gives a catalog that follows the rules C1 to C9.
+ * This function applies typed changes in order. Each change gives a catalog that follows the rules in `CATALOG_RULES`.
  *
  * @returns The catalog after the changes, or the problems of the first change that does not fit. Then no change applies.
  */
@@ -346,11 +311,11 @@ function sameRecord(a: CatalogRecord, b: CatalogRecord): boolean {
 
 /** This function gives the undo of `set-records`: the records before it, and a drop of each record that it made. */
 function undoRecords(before: Catalog, change: ChangeOf<"set-records">, stamp: Stamp | undefined): SchemaChange {
-  const old = <T extends CatalogRecord>(records: readonly T[], written: readonly T[] | undefined): readonly T[] | undefined => {
-    const byId = new Map(records.map((record) => [record.id, record]));
-    return written?.map((record) => edited(byId.get(record.id) ?? { ...record, dropped: true as const }, stamp));
+  const old = <K extends CollectionName>(collection: K): readonly CatalogRecords[K][] | undefined => {
+    const byId = new Map(recordsIn(before, collection).map((record) => [record.id, record]));
+    return (change[collection] as readonly CatalogRecords[K][] | undefined)?.map((record) => edited(byId.get(record.id) ?? { ...record, dropped: true as const }, stamp));
   };
-  return compact({ op: "set-records" as const, tables: old(before.tables, change.tables), columns: old(before.columns, change.columns), links: old(before.links, change.links) });
+  return compact({ op: "set-records" as const, ...Object.fromEntries(COLLECTION_NAMES.map((collection) => [collection, old(collection)])) });
 }
 
 /** This function gives the undo of one change that fits. `after` is the catalog after the change. */
@@ -360,8 +325,9 @@ export function undoOne(before: Catalog, change: SchemaChange, after: Catalog, s
   const column = (id: string): ColumnRecord => before.columns.find((record) => record.id === id)!;
   const link = (id: string): LinkRecord => before.links.find((record) => record.id === id)!;
   const back = (record: string): SchemaChange => {
-    const live = new Set([...before.tables, ...before.columns].filter(isLive).map(({ id }) => id));
-    return { op: "restore", record, parts: [...after.tables, ...after.columns].filter((one) => !isLive(one) && one.id !== record && live.has(one.id)).map(({ id }) => id), ...by };
+    const records = (catalog: Catalog): CatalogRecord[] => COLLECTION_NAMES.flatMap((collection): readonly CatalogRecord[] => recordsIn(catalog, collection));
+    const live = new Set(records(before).filter(isLive).map(({ id }) => id));
+    return { op: "restore", record, parts: records(after).filter((one) => !isLive(one) && one.id !== record && live.has(one.id)).map(({ id }) => id), ...by };
   };
   switch (change.op) {
     case "add-table":
@@ -411,12 +377,21 @@ export function undoOne(before: Catalog, change: SchemaChange, after: Catalog, s
       return back(change.column);
     case "drop-link":
       return back(change.link);
+    case "drop-record":
+      return back(change.record);
     case "restore": {
       const { record } = change;
-      if (before.tables.some(({ id }) => id === record)) return { op: "drop-table", table: record, ...by };
-      if (before.columns.some(({ id }) => id === record)) return { op: "drop-column", column: record, ...by };
-      return { op: "drop-link", link: record, ...by };
+      const collection = collectionOf(before, record);
+      if (collection === "tables") return { op: "drop-table", table: record, ...by };
+      if (collection === "columns") return { op: "drop-column", column: record, ...by };
+      if (collection === "links") return { op: "drop-link", link: record, ...by };
+      return { op: "drop-record", record, ...by };
     }
+    case "add-record":
+    case "rename-record":
+    case "edit-record":
+    case "move-record":
+      return undoShape(before, change, stamp);
     case "set-records":
       return undoRecords(before, change, stamp);
   }

@@ -1,6 +1,10 @@
 {
   "homes": {
     "@mark1russell7/sqlite": {
+      "./otel": {
+        "kind": "object-output",
+        "reason": "Its function gives the trace of a connection, an object with methods. The procedures of this package give that trace to each database that they open."
+      },
       "./portable": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."

@@ -69,6 +69,8 @@ export interface GateLimit {
   readonly runs: readonly string[];
   /** The flip runs read so far: for each case, the slowdown of the flip and its outcome. */
   readonly flips?: readonly FlipRecord[];
+  /** The flip runs of an earlier measure of a case. They are the history of the case, and no claim counts them. */
+  readonly earlierFlips?: readonly FlipRecord[];
 }
 
 /** One case of one flip run: a head slower by `factor` against the limits of the gate. */

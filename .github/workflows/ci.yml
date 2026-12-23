@@ -227,7 +227,7 @@ jobs:
       # its scripts and of the copy of paired-time/1 run here. They time no code.
       - name: Test the paired bench scripts
         if: ${{ !cancelled() }}
-        run: node --test scripts/paired-time.test.ts scripts/bench-paired.test.ts scripts/setup-profile.test.ts scripts/server-request.test.ts scripts/compile-cache.test.ts scripts/mark-call.test.ts
+        run: node --test scripts/paired-time.test.ts scripts/bench-paired.test.ts scripts/setup-profile.test.ts scripts/server-request.test.ts scripts/compile-cache.test.ts scripts/mark-call.test.ts scripts/mcp-cold-start.test.ts
       # The flips of the measure checks (CLI-100) run only by dispatch and each week, so the tests
       # of their script run here.
       - name: Test the flip script
@@ -450,7 +450,7 @@ jobs:
           MONGO_TEST_TOPOLOGY: ${{ matrix.topology }}
         run: |
           pnpm --filter "@procedures/datastore^..." build
-          pnpm --filter @procedures/datastore exec vitest run src/mongo
+          pnpm --filter @procedures/datastore exec vitest run src/mongo src/import src/contract/faults
 
   graph:
     # The graph adapter of @procedures/datastore against a real graph server: the contract tests, and a path of five steps
@@ -482,6 +482,100 @@ jobs:
         env:
           GRAPH_TEST_URL: http://localhost:7474
         run: pnpm --filter @procedures/datastore exec vitest run src/graph
+
+  sql:
+    # The Postgres and MySQL adapters of @procedures/datastore against real servers: an old and a new version of each
+    # product. Each server is a service of one job, because the install and the build take longer than the tests.
+    name: SQL servers (the contract tests of the datastore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres-old:
+        image: postgres:14
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5414:5432
+        options: --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      postgres-new:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5418:5432
+        options: --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mysql-old:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3380:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mysql-new:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3384:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mariadb-old:
+        image: mariadb:10.5
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+        ports:
+          - 3305:3306
+        options: --health-cmd "mariadb-admin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mariadb-new:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+        ports:
+          - 3311:3306
+        options: --health-cmd "mariadb-admin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm --filter "@procedures/datastore^..." build
+      - name: The contract tests on Postgres 14
+        env:
+          POSTGRES_TEST_URL: postgres://postgres@127.0.0.1:5414/postgres
+        run: pnpm --filter @procedures/datastore exec vitest run src/postgres
+      - name: The contract tests on Postgres 18
+        if: ${{ !cancelled() }}
+        env:
+          POSTGRES_TEST_URL: postgres://postgres@127.0.0.1:5418/postgres
+        run: pnpm --filter @procedures/datastore exec vitest run src/postgres
+      - name: The contract tests on MySQL 8.0
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3380
+          MYSQL_TEST_PRODUCT: MySQL
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+      - name: The contract tests on MySQL 8.4
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3384
+          MYSQL_TEST_PRODUCT: MySQL
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+      - name: The contract tests on MariaDB 10.5
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3305
+          MYSQL_TEST_PRODUCT: MariaDB
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+      - name: The contract tests on MariaDB 11.4
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3311
+          MYSQL_TEST_PRODUCT: MariaDB
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
 
   # The two questions that a pull request answers before the work: the speed gate of the store, and the
   # mutation lane. They are one job, because each more job waits for a runner of its own.
@@ -731,7 +825,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: ${{ !cancelled() }}
-    needs: [ci, checks, coverage, coverage-floors, mongo, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
+    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

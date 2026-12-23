@@ -26,6 +26,7 @@
 
 import type { McpToolListing } from "./transport/search-listing.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { format } from "node:util";
 import type { Transport as SdkTransport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   PROCEDURE_REGISTRY,
@@ -263,7 +264,7 @@ export function redirectConsoleToStderr(): void {
   const marked = console.log as { mcpRedirected?: boolean };
   if (marked.mcpRedirected) return;
   const log = (...args: unknown[]): void => {
-    console.error(...args);
+    process.stderr.write(`${format(...args)}\n`);
   };
   (log as { mcpRedirected?: boolean }).mcpRedirected = true;
   console.log = log;

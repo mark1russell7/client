@@ -63,6 +63,9 @@ TWILIO_SERVERLESS_LIMITS: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_LIMITS
 TWILIO_SERVERLESS_ORDER_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
 TWILIO_SERVERLESS_UPLOAD_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
 TWILIO_SERVERLESS_VERSION_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_VERSION_KEY
+TWILIO_SYNC_API: dist/twilio-sync.d.ts#TWILIO_SYNC_API
+TWILIO_SYNC_PAGE_SIZE: dist/twilio-sync.d.ts#TWILIO_SYNC_PAGE_SIZE
+TWILIO_SYNC_SERVICE_SID: dist/twilio-sync.d.ts#TWILIO_SYNC_SERVICE_SID
 TWILIO_VALIDITY_MAX_MS: dist/twilio.d.ts#TWILIO_VALIDITY_MAX_MS
 TwilioBalanceRead: dist/twilio.d.ts#TwilioBalanceRead
 TwilioCall: dist/twilio.d.ts#TwilioCall
@@ -101,6 +104,10 @@ TwilioServerlessVariable: dist/twilio-serverless.d.ts#TwilioServerlessVariable
 TwilioServerlessVariableInput: dist/twilio-serverless.d.ts#TwilioServerlessVariableInput
 TwilioServerlessVersion: dist/twilio-serverless.d.ts#TwilioServerlessVersion
 TwilioServerlessVisibility: dist/twilio-serverless.d.ts#TwilioServerlessVisibility
+TwilioSyncMapItem: dist/twilio-sync.d.ts#TwilioSyncMapItem
+TwilioSyncMapRead: dist/twilio-sync.d.ts#TwilioSyncMapRead
+TwilioSyncPage: dist/twilio-sync.d.ts#TwilioSyncPage
+TwilioSyncService: dist/twilio-sync.d.ts#TwilioSyncService
 TwilioText: dist/twilio.d.ts#TwilioText
 TwilioTextRead: dist/twilio.d.ts#TwilioTextRead
 TwilioTextState: dist/twilio.d.ts#TwilioTextState
@@ -156,6 +163,11 @@ extractTwilioServerlessService: dist/twilio-serverless.d.ts#extractTwilioServerl
 extractTwilioServerlessVariable: dist/twilio-serverless.d.ts#extractTwilioServerlessVariable
 extractTwilioServerlessVariables: dist/twilio-serverless.d.ts#extractTwilioServerlessVariables
 extractTwilioServerlessVersion: dist/twilio-serverless.d.ts#extractTwilioServerlessVersion
+extractTwilioSyncMap: dist/twilio-sync.d.ts#extractTwilioSyncMap
+extractTwilioSyncMapItems: dist/twilio-sync.d.ts#extractTwilioSyncMapItems
+extractTwilioSyncMapMade: dist/twilio-sync.d.ts#extractTwilioSyncMapMade
+extractTwilioSyncService: dist/twilio-sync.d.ts#extractTwilioSyncService
+extractTwilioSyncServices: dist/twilio-sync.d.ts#extractTwilioSyncServices
 extractTwilioText: dist/twilio.d.ts#extractTwilioText
 extractTwilioUsageRecords: dist/twilio.d.ts#extractTwilioUsageRecords
 extractWebhookSent: dist/webhook.d.ts#extractWebhookSent
@@ -213,6 +225,12 @@ twilioServerlessServiceRequest: dist/twilio-serverless.d.ts#twilioServerlessServ
 twilioServerlessVariableListRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableListRequest
 twilioServerlessVariableRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableRequest
 twilioServerlessVariableUpdateRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableUpdateRequest
+twilioSyncMapFetchRequest: dist/twilio-sync.d.ts#twilioSyncMapFetchRequest
+twilioSyncMapItemListRequest: dist/twilio-sync.d.ts#twilioSyncMapItemListRequest
+twilioSyncMapRequest: dist/twilio-sync.d.ts#twilioSyncMapRequest
+twilioSyncNextPageRequest: dist/twilio-sync.d.ts#twilioSyncNextPageRequest
+twilioSyncServiceListRequest: dist/twilio-sync.d.ts#twilioSyncServiceListRequest
+twilioSyncServiceRequest: dist/twilio-sync.d.ts#twilioSyncServiceRequest
 twilioTextRequest: dist/twilio.d.ts#twilioTextRequest
 twilioTextState: dist/twilio.d.ts#twilioTextState
 twilioTextStatusRequest: dist/twilio.d.ts#twilioTextStatusRequest
@@ -373,6 +391,27 @@ twilioServerlessServiceRequest: dist/twilio-serverless.d.ts#twilioServerlessServ
 twilioServerlessVariableListRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableListRequest
 twilioServerlessVariableRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableRequest
 twilioServerlessVariableUpdateRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableUpdateRequest
+
+## ./twilio-sync (dist/twilio-sync.d.ts): names
+
+TWILIO_SYNC_API: dist/twilio-sync.d.ts#TWILIO_SYNC_API
+TWILIO_SYNC_PAGE_SIZE: dist/twilio-sync.d.ts#TWILIO_SYNC_PAGE_SIZE
+TWILIO_SYNC_SERVICE_SID: dist/twilio-sync.d.ts#TWILIO_SYNC_SERVICE_SID
+TwilioSyncMapItem: dist/twilio-sync.d.ts#TwilioSyncMapItem
+TwilioSyncMapRead: dist/twilio-sync.d.ts#TwilioSyncMapRead
+TwilioSyncPage: dist/twilio-sync.d.ts#TwilioSyncPage
+TwilioSyncService: dist/twilio-sync.d.ts#TwilioSyncService
+extractTwilioSyncMap: dist/twilio-sync.d.ts#extractTwilioSyncMap
+extractTwilioSyncMapItems: dist/twilio-sync.d.ts#extractTwilioSyncMapItems
+extractTwilioSyncMapMade: dist/twilio-sync.d.ts#extractTwilioSyncMapMade
+extractTwilioSyncService: dist/twilio-sync.d.ts#extractTwilioSyncService
+extractTwilioSyncServices: dist/twilio-sync.d.ts#extractTwilioSyncServices
+twilioSyncMapFetchRequest: dist/twilio-sync.d.ts#twilioSyncMapFetchRequest
+twilioSyncMapItemListRequest: dist/twilio-sync.d.ts#twilioSyncMapItemListRequest
+twilioSyncMapRequest: dist/twilio-sync.d.ts#twilioSyncMapRequest
+twilioSyncNextPageRequest: dist/twilio-sync.d.ts#twilioSyncNextPageRequest
+twilioSyncServiceListRequest: dist/twilio-sync.d.ts#twilioSyncServiceListRequest
+twilioSyncServiceRequest: dist/twilio-sync.d.ts#twilioSyncServiceRequest
 
 ## ./webhook (dist/webhook.d.ts): names
 
@@ -1355,6 +1394,77 @@ export declare function twilioServerlessVariableRequest(credentials: TwilioCrede
 ### dist/twilio-serverless.d.ts#twilioServerlessVariableUpdateRequest
 export declare function twilioServerlessVariableUpdateRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, variableSid: string, value: string): TwilioRequest;
 
+### dist/twilio-sync.d.ts#TWILIO_SYNC_API
+export declare const TWILIO_SYNC_API = "https://sync.twilio.com/v1";
+
+### dist/twilio-sync.d.ts#TWILIO_SYNC_PAGE_SIZE
+export declare const TWILIO_SYNC_PAGE_SIZE = 100;
+
+### dist/twilio-sync.d.ts#TWILIO_SYNC_SERVICE_SID
+export declare const TWILIO_SYNC_SERVICE_SID: RegExp;
+
+### dist/twilio-sync.d.ts#TwilioSyncMapItem
+export interface TwilioSyncMapItem {
+    readonly key: string;
+    readonly data: unknown;
+    readonly expiresAt?: number;
+}
+
+### dist/twilio-sync.d.ts#TwilioSyncMapRead
+export type TwilioSyncMapRead = {
+    readonly ok: true;
+    readonly exists: boolean;
+};
+
+### dist/twilio-sync.d.ts#TwilioSyncPage
+export interface TwilioSyncPage<Item> {
+    readonly ok: true;
+    readonly items: readonly Item[];
+    readonly nextPageUrl?: string;
+}
+
+### dist/twilio-sync.d.ts#TwilioSyncService
+export interface TwilioSyncService {
+    readonly sid: string;
+    readonly friendlyName?: string;
+    readonly uniqueName?: string;
+}
+
+### dist/twilio-sync.d.ts#extractTwilioSyncMap
+export declare function extractTwilioSyncMap(response: TwilioResponse): TwilioSyncMapRead | TwilioFailure;
+
+### dist/twilio-sync.d.ts#extractTwilioSyncMapItems
+export declare function extractTwilioSyncMapItems(response: TwilioResponse): TwilioSyncPage<TwilioSyncMapItem> | TwilioFailure;
+
+### dist/twilio-sync.d.ts#extractTwilioSyncMapMade
+export declare function extractTwilioSyncMapMade(response: TwilioResponse): TwilioSyncMapRead | TwilioFailure;
+
+### dist/twilio-sync.d.ts#extractTwilioSyncService
+export declare function extractTwilioSyncService(response: TwilioResponse): ({
+    readonly ok: true;
+} & TwilioSyncService) | TwilioFailure;
+
+### dist/twilio-sync.d.ts#extractTwilioSyncServices
+export declare function extractTwilioSyncServices(response: TwilioResponse): TwilioSyncPage<TwilioSyncService> | TwilioFailure;
+
+### dist/twilio-sync.d.ts#twilioSyncMapFetchRequest
+export declare function twilioSyncMapFetchRequest(credentials: TwilioCredentials, service: string, map: string): TwilioRequest;
+
+### dist/twilio-sync.d.ts#twilioSyncMapItemListRequest
+export declare function twilioSyncMapItemListRequest(credentials: TwilioCredentials, service: string, map: string): TwilioRequest;
+
+### dist/twilio-sync.d.ts#twilioSyncMapRequest
+export declare function twilioSyncMapRequest(credentials: TwilioCredentials, service: string, uniqueName: string): TwilioRequest;
+
+### dist/twilio-sync.d.ts#twilioSyncNextPageRequest
+export declare function twilioSyncNextPageRequest(credentials: TwilioCredentials, nextPageUrl: string): TwilioRequest;
+
+### dist/twilio-sync.d.ts#twilioSyncServiceListRequest
+export declare function twilioSyncServiceListRequest(credentials: TwilioCredentials): TwilioRequest;
+
+### dist/twilio-sync.d.ts#twilioSyncServiceRequest
+export declare function twilioSyncServiceRequest(credentials: TwilioCredentials, friendlyName: string): TwilioRequest;
+
 ### dist/twilio.d.ts#TWILIO_API
 export declare const TWILIO_API = "https://api.twilio.com/2010-04-01";
 
@@ -1426,6 +1536,7 @@ export interface TwilioGather extends TwilioVoice {
     readonly digits?: number | undefined;
     readonly timeoutMs?: number | undefined;
     readonly repeats?: number | undefined;
+    readonly finishOnKey?: string | undefined;
     readonly after?: string | undefined;
     readonly actionOnEmptyResult?: boolean | undefined;
 }

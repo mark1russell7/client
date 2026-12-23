@@ -36,20 +36,22 @@ import {
 } from "@procedures/client";
 import {
   createMcpHost,
+  isModuleFile,
+  loadModuleFile,
   mergeContent,
   mergeInstructions,
   mergeSurfaces,
+  namespacesOf,
   redirectConsoleToStderr,
+  type BundleModuleExports,
   type BundleSurfaceModule,
   type McpHost,
   type McpHostFaces,
   type McpToolContentHook,
 } from "@procedures/mcp-server";
 import { programCheckInterceptor } from "@procedures/compiler";
-import { errorMessage } from "@mark1russell7/text";
+import { createPrinter } from "@mark1russell7/text/print";
 import { createServer } from "node:http";
-import { isAbsolute, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { ephemeral, localDev, service, type Lifecycle, type Profile, type RunOptions, type ServiceBuilder } from "@mark1russell7/service";
 import { httpTransport, type HttpKnobs, type HttpTransport } from "@mark1russell7/service/http";
 import { loadConfig, type McpServerConfig } from "./config.js";
@@ -57,15 +59,7 @@ import { noPnpmGlobalInterceptor } from "./no-global.js";
 import { loadPeers, type PeerState } from "./peers.js";
 import { ms, seconds } from "@procedures/client";
 
-/** The exports of a bundle's `module` entry: its module and the lists of its tools. */
-interface BundleModuleExports extends BundleSurfaceModule {
-  default?: ProcedureModule;
-  /**
-   * The modules that the host gives to `createRegistry()` before the bundles, for example a module
-   * with the host policy of `@procedures/http`. They replace the modules of the bundles with their names.
-   */
-  mcpHostModules?: readonly ProcedureModule[];
-}
+export { isModuleFile, loadModuleFile, moduleFileUrl } from "@procedures/mcp-server";
 
 /** The modules and the tool lists of some bundles. */
 export interface LoadedBundles {
@@ -76,45 +70,6 @@ export interface LoadedBundles {
    * bundle and serves the global registry, as the server did before explicit registries.
    */
   global: boolean;
-}
-
-/**
- * This function tells if an entry of `MCP_BUNDLES` names a module file. A module file is a `file:`
- * URL, an absolute path, or a path that starts with `./` or `../`. Each other entry names a bundle package.
- */
-export function isModuleFile(bundle: string): boolean {
-  return bundle.startsWith("file:") || isAbsolute(bundle) || /^\.\.?[\\/]/.test(bundle);
-}
-
-/** This function gives the URL of a module file. A relative path starts from `cwd`. */
-export function moduleFileUrl(bundle: string, cwd: string = process.cwd()): string {
-  return bundle.startsWith("file:") ? bundle : pathToFileURL(resolve(cwd, bundle)).href;
-}
-
-/** The first segment of each path of the own procedures of a module, not of its `requires`. */
-function namespacesOf(module: ProcedureModule): string[] {
-  return [...new Set(module.procedures.map((procedure) => procedure.path[0]).filter((name): name is string => name !== undefined))].sort();
-}
-
-/**
- * This function loads a module file of `MCP_BUNDLES`: a file outside this package, for example
- * the module of the tools of another repository. Its default export is the module. Its
- * `mcpNamespaces` give its tools. Without them, its tools are the namespaces of its own
- * procedures, so the modules in its `requires` add no tool. A file that does not load stops the
- * host: the global registry cannot serve a file.
- */
-export async function loadModuleFile(bundle: string, cwd: string = process.cwd()): Promise<BundleModuleExports & { default: ProcedureModule }> {
-  let exports: BundleModuleExports;
-  try {
-    exports = (await import(moduleFileUrl(bundle, cwd))) as BundleModuleExports;
-  } catch (error) {
-    throw new Error(`MCP_BUNDLES: the module file ${bundle} did not load: ${errorMessage(error)}`, { cause: error });
-  }
-  const module = exports.default;
-  if (typeof module !== "object" || module === null || !Array.isArray(module.procedures)) {
-    throw new Error(`MCP_BUNDLES: the module file ${bundle} has no default export with a list of procedures`);
-  }
-  return { ...exports, default: module, mcpNamespaces: exports.mcpNamespaces ?? namespacesOf(module) };
 }
 
 /** This function loads the module entry of each bundle and each module file (it registers nothing). */
@@ -308,7 +263,12 @@ export interface RunningDevToolsServer {
 export async function runDevToolsServer(config: McpServerConfig = loadConfig(), run?: RunOptions): Promise<RunningDevToolsServer> {
   // Defense-in-depth for the stdio transport: a stray console.log would corrupt the protocol
   redirectConsoleToStderr();
-  if (config.debug) console.error("[mcp-server] Starting with config:", JSON.stringify(config, null, 2));
+  // Over stdio, stdout carries the protocol: each line for the person goes to stderr
+  const printer = createPrinter({ out: process.stderr });
+  if (config.debug) {
+    const shown = config.http?.token === undefined ? config : { ...config, http: { ...config.http, token: "(set)" } };
+    printer.line(`[mcp-server] Starting with config: ${JSON.stringify(shown, null, 2)}`);
+  }
 
   const host = await createDevToolsHost(config);
   const profile: Profile = config.http ? localDev : ephemeral;
@@ -330,20 +290,20 @@ export async function runDevToolsServer(config: McpServerConfig = loadConfig(), 
 
   const life = await svc.run(run);
   const face = host.mcp.state().faces[0];
-  if (config.debug) console.error(`[mcp-server] Started with ${face?.toolCount ?? 0} tools`);
+  if (config.debug) printer.line(`[mcp-server] Started with ${face?.toolCount ?? 0} tools`);
   // A peer that did not answer gives no tools: the line tells why, so the gap is not silent
   for (const peer of host.peers) {
-    if ("error" in peer) console.error(`[mcp-server] The peer ${peer.name} (${peer.source}) gives no tools until the next start: ${peer.error}`);
-    else if (config.debug) console.error(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures${peer.hidden ? `, and its tools list hides ${peer.hidden}` : ""}`);
+    if ("error" in peer) printer.line(`[mcp-server] The peer ${peer.name} (${peer.source}) gives no tools until the next start: ${peer.error}`);
+    else if (config.debug) printer.line(`[mcp-server] The peer ${peer.name} gives ${peer.procedures} procedures${peer.hidden ? `, and its tools list hides ${peer.hidden}` : ""}`);
   }
-  if (host.pnpmLease !== undefined) console.error(`[mcp-server] The lease ${host.pnpmLease[0]} runs pnpm.install, pnpm.add, pnpm.remove and pnpm.update`);
-  if (host.fsRoot !== undefined) console.error(`[mcp-server] Each tool refuses a path outside ${host.fsRoot}. Refused under the root: ${String(host.refusedUnderRoot)}`);
+  if (host.pnpmLease !== undefined) printer.line(`[mcp-server] The lease ${host.pnpmLease[0]} runs pnpm.install, pnpm.add, pnpm.remove and pnpm.update`);
+  if (host.fsRoot !== undefined) printer.line(`[mcp-server] Each tool refuses a path outside ${host.fsRoot}. Refused under the root: ${String(host.refusedUnderRoot)}`);
   let url: string | undefined;
   const bound = listener?.server.address();
   if (config.http && bound && typeof bound === "object") {
     const shown = bound.address === "0.0.0.0" || bound.address === "::" ? "localhost" : bound.address.includes(":") ? `[${bound.address}]` : bound.address;
     url = `http://${shown}:${bound.port}/mcp`;
-    console.error(`[mcp-server] Streamable HTTP at ${url}${config.http.token ? " (send Authorization: Bearer <token>)" : ""}`);
+    printer.line(`[mcp-server] Streamable HTTP at ${url}${config.http.token ? " (send Authorization: Bearer <token>)" : ""}`);
   }
   return { host, service: svc, life, ...(url ? { url } : {}) };
 }

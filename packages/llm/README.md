@@ -245,7 +245,8 @@ const result = await client.exec(["llm", "embed"], { texts: ["A first text", "A 
 // result.vectors[0], result.dimensions, result.model, result.inputTokens
 ```
 
-- `role` is `query` or `document`. Many models want a different `prefix` for each role, so give the prefix of your model.
+- `role` is `query` or `document`. Many models want a different `prefix` for each role. Give the prefix of your model, or give prefix rules to the module.
+- `encoding: "base64"` asks the server for float32 values in base64. The answer is then smaller. The output has numbers in each case.
 - The texts go in batches of `batchSize` texts (default 64). Each request has its own time limit and its own new tries.
 - A long text is not split. Split it before the call.
 - The default server is the OpenAI API, with the model `text-embedding-3-small` and the key of `OPENAI_API_KEY`.
@@ -254,6 +255,23 @@ const result = await client.exec(["llm", "embed"], { texts: ["A first text", "A 
 ```ts
 createRegistry(createLlmModule({ embeddings: { baseUrl: "http://127.0.0.1:8080", model: "my-local-model" } }));
 ```
+
+`embeddings.model` must be a model ID, as the field `model` of an input. `createLlmModule()` throws a `TypeError` for a different text.
+
+More options of `embeddings` change the texts and the pace of the requests. Each is off by default:
+
+- `prefixes` gives the prefix rules of an input without `prefix`. The first rule that matches the model counts, and the output then has the `prefix`. `DEFAULT_EMBED_PREFIXES` has the rules of the nomic, E5, BGE and mxbai models. A new prefix changes the vectors, so make an index again after this change.
+- `minIntervalMs` sends one request at a time to the host, through `polite-crawler/api`, with this shortest time between two requests. The host also rests after 429 and 503.
+- `pace` gives the pace of your process, for example `createEmbedPace()`. Then more than one client can share it.
+
+### The telemetry of llm.embed
+
+- The span `embeddings {model}` and one point of `gen_ai.client.operation.duration` are for the whole call.
+- Each request has a client span `POST /v1/embeddings`, one point of `http.client.request.duration`, and its tokens in `gen_ai.client.token.usage`. A new try is a new span.
+- The request carries the `traceparent` header of its span. It does not carry the baggage of the caller.
+- A failed request gives a log record `procedure.llm.embed.failure` with the trace link. `procedure.llm.error.code` has the code of the error, and `procedure.llm.error.retryable` tells if a new try can help.
+- The duration histograms have buckets from 0.01 s to 81.92 s, as the semantic conventions of generative AI advise.
+- No span, point or record of the package holds a text, a vector or the key.
 
 ## The module
 

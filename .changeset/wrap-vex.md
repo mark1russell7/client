@@ -1,0 +1,15 @@
+---
+"@procedures/vex": patch
+---
+
+A new wrap made from the types of its home: `@procedures/vex` has the functions of `@mark1russell7/vex` and of its entry `./query`. A formula is data, so a caller builds it, reads it from its text, checks it and stores it as a document.
+
+Three procedures are written by hand, because a domain and a space of the home hold functions:
+
+- `vex.evaluate` gives the result of a formula at each key of a space. The space is data: an array, records, a grid, a tree or a graph.
+- `vex.query.matchView` gives the records that a view matches, and the counts of its facets.
+- `vex.query.sortIds` gives the ids of the records in the order of a sort.
+
+Each one names its domains: `Num`, `Bool`, `Text` and `Json`.
+
+PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new package adds procedures and changes no procedure of another package.

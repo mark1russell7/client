@@ -22,7 +22,7 @@ describe("the copies of the store of the suite tenant-separate", () => {
   });
 
   it("spreads the counter with either id: the collection name of main, or the counter id of a counter for each partition (CLI-96)", () => {
-    const update = (id: string): string => `{ _id: ${id} },\n            { $inc: { seq: count }`;
+    const update = (id: string): string => `{ _id: ${id} },\n            start === 0 ? { $inc: { seq: count }`;
     // The source of this tree has one of the two ids. The test makes the other one from it.
     const ids = ["this.collectionName", "this.counterId"];
     const own = ids.find((id) => source.includes(update(id)));

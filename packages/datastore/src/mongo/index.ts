@@ -8,23 +8,30 @@
  *   one has a unique index on its `ref` column. A partial filter keeps the tombstones and the empty cells out of the index.
  * - At its start, the adapter asks the server if it is a replica set. The capability list follows the answer. On a
  *   replica set, one transaction writes a batch over many collections. On a single server, a batch has one write.
- * - The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
+ * - Each document container is one collection too. The document family gives the validator, the indexes and the steps of
+ *   a change, and `definitions.ts` and `documents.ts` hold the calls to the server.
+ * - The core does each step of a query over tables. A query over documents is one pipeline, from `query.ts`.
  */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
-import { context, logs, SeverityNumber, type Attributes } from "@opentelemetry/api";
-import type { Logger, LogLevel } from "@procedures/client";
+import type { Logger } from "@procedures/client";
 import { StorageListeners } from "@procedures/collections";
 import { databaseHasTransactions, MongoDocumentStorage, watchStorageChanges, type StorageChangeHint, type StorageChangesWatch, type StorageTransactionWrite } from "@procedures/mongo";
-import type { Db, Document, MongoClient } from "mongodb";
+import type { Db, MongoClient } from "mongodb";
 import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf } from "../contract/schema.js";
 import { copyOf } from "../copy.js";
-import { DATASTORE_ATTRIBUTES, DATASTORE_SCOPE, DATASTORE_WATCH_EVENT, errorTypeOf } from "../telemetry.js";
+import { watchLogged } from "../telemetry.js";
+import { followDefinitions, mongoCollections } from "./definitions.js";
+import { mongoDocuments } from "./documents.js";
+import { refusalOf } from "./errors.js";
+
+export { mongoIndexes, type MongoCellType, type MongoUniqueIndex } from "./definitions.js";
 
 /** The kind of the store, as `db.system.name` of the semantic conventions. */
 export const MONGO_SYSTEM = "mongodb";
@@ -41,9 +48,45 @@ const NO_STEP = "The query document has no such step.";
 /** The words of a read that the core does. */
 const IN_CORE = "The core reads the rows and evaluates the query. The pipeline form is not compiled yet.";
 
+/** The lines of the changes of the definitions on a replica set. */
+const DEFINITIONS = {
+  "define-container": line("core", "The core writes the record. MongoDB makes a collection at its first write.", REPLICA_SET),
+  "define-field": line("core", "The core writes the record. A document keeps a cell of each column.", REPLICA_SET),
+  "define-type": line("core", "The core reads the rows, and refuses a type that does not accept a cell.", REPLICA_SET),
+  "define-key": line("store", "The adapter makes a unique index. MongoDB refuses it when two rows have one value.", REPLICA_SET),
+  "define-link": line("core", "The core reads the two tables before the change and before each write.", REPLICA_SET),
+} as const;
+
+/** The lines of the documents. The document family and the collections of MongoDB do them on each topology. */
+const DOCUMENTS = {
+  "document-value": line("store", "One collection keeps the documents of a container. A write of a document is one step."),
+  "document-list": line("store", "The unique index of the ids gives the order and the page."),
+  "document-swap": line("store", "Each write gives a new version. The filter of the write has the expected version."),
+  "document-key": line("store", "A unique index holds each key. Its filter leaves out a document with an empty value."),
+  "document-guard": line("store", "The validator of the collection is a JSON Schema from the fields and the rules of the catalog."),
+  "document-index": line("store", "The adapter makes each index of the catalog, also on the fields of a list, and drops the others."),
+  "document-search": line("store", "One text index holds the words of its fields. It has no language, so each word counts."),
+  "document-expiry": line("store", "Each document has its end time, and an index of the end times removes it. A read leaves out an ended document."),
+  "document-size": line("store", "A capped collection keeps the newest documents."),
+  "document-time": line("store", "A time series collection keeps the documents in the order of their times."),
+  "nested": { ...line("store", "The adapter makes one pipeline from the query. A step over a list is a step of the pipeline."), differs: ["text-order", "sum-rounding"] },
+} as const;
+
+/** The reason of each change of the definitions on a single server. */
+const NO_DEFINITION = line("none", "A change of the catalog writes many records, and a single server has no transaction for them. A replica set gives the change.");
+
+/** The lines of the changes that the core does. */
+const IN_THE_CORE = { ...CORE_DEFINITIONS, ...CORE_INDEX };
+
+/** This function gives the lines of the definitions of a topology. */
+const definitions = (replicaSet: boolean): Pick<CapabilityList, keyof typeof DEFINITIONS | keyof typeof IN_THE_CORE> => {
+  const lines = { ...DEFINITIONS, ...Object.fromEntries(Object.entries(IN_THE_CORE).map(([id, one]) => [id, { ...one, needs: REPLICA_SET }])) as unknown as typeof IN_THE_CORE };
+  return replicaSet ? lines : (Object.fromEntries(Object.keys(lines).map((id) => [id, NO_DEFINITION])) as unknown as typeof lines);
+};
+
 /**
- * This function gives the capability list of the adapter. Three lines change with the topology: `commit`, `keys` and
- * `feed`. Each one needs a replica set.
+ * This function gives the capability list of the adapter. The lines `commit`, `one-container`, `keys`, `feed` and the
+ * changes of the definitions change with the topology. Each one needs a replica set.
  */
 export function mongoCapabilities(replicaSet: boolean): CapabilityList {
   return {
@@ -53,14 +96,13 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
     "full-join": line("none", NO_STEP),
     "sets": line("none", NO_STEP),
     "path": line("none", NO_STEP),
-    "nested": line("none", NO_STEP),
-    "search": line("none", NO_STEP),
+    ...CORE_SEARCH,
     "commit": replicaSet
       ? line("store", "One transaction writes the batch over many collections.", REPLICA_SET)
       : line("none", "A single server has no transaction over many collections. A batch has one write. A replica set gives the commit."),
     "version": line("store", "The version is a hash of the row. The test of the version and the write are one step of the storage."),
     "values": line("core", "The core reads the types of the catalog before the write."),
-    "unique": line("store", "A unique index holds a link from one to one and each pair of a join collection."),
+    "unique": line("store", "A unique index holds each key, each link from one to one and each pair of a join collection."),
     "keys": replicaSet
       ? line("core", "The core reads the other table before the write. One transaction does the writes of the delete rules.", REPLICA_SET)
       : line("none", "A delete rule writes many rows, and a single server has no transaction for them. A replica set gives the check."),
@@ -68,8 +110,17 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
       ? line("store", "The adapter tells each commit of its process. A change stream of each table tells the writes of other programs.", REPLICA_SET)
       : line("none", "A single server has no change stream, so the writes of other programs stay unknown. A replica set gives the feed."),
     "kept": line("none", "No program keeps the result of a view."),
-    "index": line("none", "The datastore has no call that indexes a column. The adapter indexes each unique link and pair."),
+    "index": line("none", "The datastore has no call that indexes a column. The adapter indexes each key, unique link and pair."),
     "explain": line("none", "The adapter does not explain its own work. The datastore gives the plan of a query."),
+    "one-record": line("store", "MongoDB writes one document in one step."),
+    "one-container": replicaSet
+      ? line("store", "One transaction writes the batch.", REPLICA_SET)
+      : line("none", "A single server has no transaction over many documents. A batch has one write. A replica set gives the batch."),
+    ...definitions(replicaSet),
+    ...NO_CALL,
+    ...ONE_NAMESPACE,
+    ...TABLES_ONLY,
+    ...DOCUMENTS,
   };
 }
 
@@ -78,42 +129,6 @@ export const MONGO_REPLICA_CAPABILITIES: CapabilityList = /* @__PURE__ */ mongoC
 
 /** The capability list on a single server. */
 export const MONGO_SINGLE_CAPABILITIES: CapabilityList = /* @__PURE__ */ mongoCapabilities(false);
-
-/** One unique index of a collection. */
-export interface MongoUniqueIndex {
-  /** The MongoDB collection: the prefix and the stored name of the table. */
-  readonly collection: string;
-  /** The name of the index. The adapter owns each index whose name starts with `ux:`. */
-  readonly name: string;
-  readonly key: Readonly<Record<string, 1>>;
-  /** The filter of the documents in the index: each column of the index holds an id. */
-  readonly partialFilterExpression: Readonly<Record<string, { readonly $type: "string" }>>;
-}
-
-/** The start of the name of each index of the adapter. */
-const INDEX_PREFIX = "ux:";
-
-/**
- * This function gives the unique indexes of a catalog: one for each join table and one for each link from one to one.
- *
- * @throws DatastoreRefusal with the code `BAD_CATALOG` for a stored name of a column that a path of MongoDB cannot hold
- */
-export function mongoIndexes(catalog: Catalog, prefix = ""): MongoUniqueIndex[] {
-  return [...schemaOf(catalog).byId.values()].flatMap((view) =>
-    view.unique.map((set): MongoUniqueIndex => {
-      for (const { stored } of set) {
-        if (stored.includes(".") || stored.startsWith("$")) throw new DatastoreRefusal("BAD_CATALOG", "The stored name of a unique column has a dot or starts with $, so a path of MongoDB cannot hold it");
-      }
-      const paths = set.map(({ stored }) => `values.${stored}`);
-      return {
-        collection: `${prefix}${view.record.stored}`,
-        name: `${INDEX_PREFIX}${set.map(({ stored }) => stored).join(":")}`,
-        key: Object.fromEntries(paths.map((path) => [path, 1 as const])),
-        partialFilterExpression: Object.fromEntries(paths.map((path) => [path, { $type: "string" as const }])),
-      };
-    }),
-  );
-}
 
 /** The options of `mongoAdapter`. */
 export interface MongoAdapterOptions {
@@ -132,48 +147,13 @@ export interface MongoAdapterOptions {
    * set, for example for a test.
    */
   readonly topology?: "auto" | "single-server";
+  /** The clock of the end times in milliseconds. The default is the clock of this computer. */
+  readonly now?: () => number;
 }
 
-/** The code of MongoDB for a duplicate key, and for a namespace that does not exist. */
-const DUPLICATE_KEY = 11000;
-const NO_NAMESPACE = 26;
-
-/** This function tells if an error is a duplicate key of a unique index. */
-function isDuplicateKey(error: unknown): boolean {
-  const { code, writeErrors } = (error ?? {}) as { code?: unknown; writeErrors?: unknown };
-  return code === DUPLICATE_KEY || [writeErrors].flat().some((entry) => (entry as { code?: unknown } | null)?.code === DUPLICATE_KEY);
-}
-
-/** This function gives a broken unique index as a refusal, or the error itself. */
-function refusalOf(error: unknown): unknown {
-  if (isDuplicateKey(error)) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a value of a unique link or pair is in the table two times");
-  return error;
-}
-
-/** The severity of each level of the logger of a change watcher. */
-const SEVERITY: Readonly<Record<LogLevel, SeverityNumber>> = { debug: SeverityNumber.DEBUG, info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR };
-
-/**
- * This function gives the logger of a change watcher: a log record of OpenTelemetry for each line, in the context of the
- * caller. The record has the level, the count of tries and the class of an error. It has no text of the watcher, because that text names the collection.
- */
+/** This function gives the logger of a change watcher: a log record of OpenTelemetry for each line, with no text of the watcher. */
 export function watchLogger(): Logger {
-  return {
-    log: (level, _message, fields) => {
-      const attributes: Attributes = { [DATASTORE_ATTRIBUTES.system]: MONGO_SYSTEM, "procedures.datastore.watch.level": level };
-      if (typeof fields["attempt"] === "number") attributes["procedures.datastore.watch.attempt"] = fields["attempt"];
-      if (typeof fields["operationType"] === "string") attributes["procedures.datastore.watch.operation"] = fields["operationType"];
-      if (fields["error"] !== undefined) attributes[DATASTORE_ATTRIBUTES.errorType] = errorTypeOf(fields["error"]);
-      logs.getLogger(DATASTORE_SCOPE).emit({
-        eventName: DATASTORE_WATCH_EVENT,
-        severityNumber: SEVERITY[level],
-        severityText: level.toUpperCase(),
-        body: "The change watcher of a table logged a line.",
-        attributes,
-        context: context.active(),
-      });
-    },
-  };
+  return { log: (level, _message, fields) => watchLogged(MONGO_SYSTEM, level, fields) };
 }
 
 /** The writes of one collection in a batch, with the place of each write in the batch. */
@@ -199,11 +179,11 @@ function groupsOf(batch: readonly StoreWrite[]): Map<string, Group> {
 
 /**
  * This function opens an adapter of a MongoDB database with the tables of a catalog. It asks the server for its topology,
- * and it makes the unique indexes of the catalog.
+ * and it makes the unique indexes and the document collections of the catalog.
  *
  * @throws DatastoreRefusal with the code `BAD_ROWS` when the rows of the database break a unique index of the catalog
  */
-export async function mongoAdapter({ client, database, catalog: first, prefix = "", counters, topology = "auto" }: MongoAdapterOptions): Promise<StoreAdapter> {
+export async function mongoAdapter({ client, database, catalog: first, prefix = "", counters, topology = "auto", now = Date.now }: MongoAdapterOptions): Promise<StoreAdapter> {
   const db: Db = client.db(database);
   const replicaSet = topology === "auto" && (await databaseHasTransactions(db));
   const versionOf = (row: DatastoreRow): string => canonicalHash(row);
@@ -225,27 +205,9 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
   let catalog = first;
   let isClosed = false;
 
-  /** This function makes the indexes of a catalog, and drops each other index of the adapter on its collections. */
+  /** This function gives the collections of a catalog to the server. */
   const follow = async (next: Catalog): Promise<void> => {
-    const wanted = mongoIndexes(next, prefix);
-    const collections = new Set([...schemaOf(next).byId.values()].map(({ record }) => `${prefix}${record.stored}`));
-    for (const name of collections) {
-      const own = wanted.filter(({ collection }) => collection === name);
-      const have = await db
-        .collection(name)
-        .listIndexes()
-        .toArray()
-        .catch((error: unknown) => {
-          if ((error as { code?: unknown } | null)?.code === NO_NAMESPACE) return [] as Document[];
-          throw error;
-        });
-      const names = new Set(have.map(({ name: index }) => String(index)).filter((index) => index.startsWith(INDEX_PREFIX)));
-      for (const index of names) if (!own.some(({ name: kept }) => kept === index)) await db.collection(name).dropIndex(index);
-      const missing = own.filter(({ name: index }) => !names.has(index));
-      if (missing.length > 0) {
-        await db.collection(name).createIndexes(missing.map(({ name: index, key, partialFilterExpression }) => ({ name: index, key: { ...key }, unique: true, partialFilterExpression: { ...partialFilterExpression } })));
-      }
-    }
+    await followDefinitions(db, mongoCollections(next, prefix));
     catalog = next;
   };
   try {
@@ -326,6 +288,7 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
     capabilities: replicaSet ? MONGO_REPLICA_CAPABILITIES : MONGO_SINGLE_CAPABILITIES,
     versionOf,
     collection: storageOf,
+    documents: (_container, form) => mongoDocuments(db, form, prefix, now),
     write: async (input, { origin } = {}) => {
       // A row that has no copy throws here, before the first write.
       const batch = copyOf(input);

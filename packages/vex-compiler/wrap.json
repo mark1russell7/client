@@ -1,0 +1,23 @@
+{
+  "home": "@mark1russell7/vex-compiler",
+  "entry": "./module",
+  "namespace": [
+    "vex",
+    "compiler"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "emitModule": {
+        "exempt": "The hand-written procedure vex.compiler.emitModule covers it: it names its domains."
+      },
+      "emitSheetModule": {
+        "exempt": "The hand-written procedure vex.compiler.emitSheetModule covers it: it names its domains, and its columns are a record."
+      }
+    }
+  }
+}

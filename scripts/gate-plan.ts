@@ -63,6 +63,17 @@ export const GATES: readonly Gate[] = [
   // The gate holds one fix in the storage and its contract. The other cases of the contract run in CI
   { id: "mongo-contract-repeat", folder: "packages/client-mongo", within: ["packages/client-mongo/", "packages/client-collections/", ".github/"] },
   { id: "eventlog-gates", folder: "packages/eventlog" },
+  { id: "live-query-delay", folder: "packages/datastore" },
+  // The tests of the log on real servers of NATS and Redis, and the bench of each backend
+  { id: "event-brokers", folder: "packages/eventlog", within: ["packages/eventlog/", ".github/"] },
+  // The gate times the install and the start of a bin, and its script knows the bin only by its name. The manifest decides
+  // what npx installs. The bin also loads the client, but a change of that source changes the installed files very little
+  {
+    id: "mcp-cold-start",
+    folder: "packages/client-mcp",
+    entries: ["packages/client-mcp/src/bin.ts", "packages/client-mcp/scripts/build.ts", "packages/client-mcp/package.json"],
+    within: ["packages/client-mcp/", "scripts/", ".github/"],
+  },
 ];
 
 /** The inputs of a gate: files from the root of the repository, and names of npm packages. */

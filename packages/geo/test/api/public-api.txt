@@ -14,6 +14,8 @@ AddressPoint: dist/address.d.ts#AddressPoint
 ArcgisFeature: dist/features.d.ts#ArcgisFeature
 ArcgisPage: dist/features.d.ts#ArcgisPage
 ArcgisQuery: dist/features.d.ts#ArcgisQuery
+type ArchivedAlert: dist/hazards.d.ts#ArchivedAlert
+type ArchivedAlertInfo: dist/hazards.d.ts#ArchivedAlertInfo
 CENSUS_BENCHMARK: dist/census.d.ts#CENSUS_BENCHMARK
 CENSUS_BENCHMARK_2020: dist/census.d.ts#CENSUS_BENCHMARK_2020
 CENSUS_GEOCODER_ATTRIBUTION: dist/census.d.ts#CENSUS_GEOCODER_ATTRIBUTION
@@ -43,6 +45,10 @@ GeoArcgisFeaturesInput: dist/types.d.ts#GeoArcgisFeaturesInput
 GeoArcgisFeaturesInputSchema: dist/types.d.ts#GeoArcgisFeaturesInputSchema
 GeoArcgisFeaturesOutput: dist/types.d.ts#GeoArcgisFeaturesOutput
 GeoArcgisFeaturesOutputSchema: dist/types.d.ts#GeoArcgisFeaturesOutputSchema
+GeoArchivedAlertsInput: dist/types.d.ts#GeoArchivedAlertsInput
+GeoArchivedAlertsInputSchema: dist/types.d.ts#GeoArchivedAlertsInputSchema
+GeoArchivedAlertsOutput: dist/types.d.ts#GeoArchivedAlertsOutput
+GeoArchivedAlertsOutputSchema: dist/types.d.ts#GeoArchivedAlertsOutputSchema
 GeoBox: dist/types.d.ts#GeoBox
 GeoDistanceInput: dist/types.d.ts#GeoDistanceInput
 GeoDistanceInputSchema: dist/types.d.ts#GeoDistanceInputSchema
@@ -111,6 +117,8 @@ GeoWeatherAlertsOutputSchema: dist/types.d.ts#GeoWeatherAlertsOutputSchema
 GeocodeResult: dist/geo.d.ts#GeocodeResult
 GeohashCell: dist/geohash.d.ts#GeohashCell
 HazardFeedError: dist/hazards.d.ts#HazardFeedError
+IPAWS_ARCHIVE_OPERATION: dist/hazards.d.ts#IPAWS_ARCHIVE_OPERATION
+IPAWS_ATTRIBUTION: dist/hazards.d.ts#IPAWS_ATTRIBUTION
 ISLAND_AREAS: dist/population.d.ts#ISLAND_AREAS
 ISLAND_COUNT_YEAR: dist/population.d.ts#ISLAND_COUNT_YEAR
 ImageInterpolation: dist/image.d.ts#ImageInterpolation
@@ -222,6 +230,7 @@ fetchLikeOf: dist/polite.d.ts#fetchLikeOf
 fitZoom: dist/mercator.d.ts#fitZoom
 geoAddressPointProcedure: dist/procedures.d.ts#geoAddressPointProcedure
 geoArcgisFeaturesProcedure: dist/procedures.d.ts#geoArcgisFeaturesProcedure
+geoArchivedAlertsProcedure: dist/procedures.d.ts#geoArchivedAlertsProcedure
 geoDistanceProcedure: dist/procedures.d.ts#geoDistanceProcedure
 geoEarthquakesProcedure: dist/procedures.d.ts#geoEarthquakesProcedure
 geoGeocodeProcedure: dist/procedures.d.ts#geoGeocodeProcedure
@@ -739,6 +748,34 @@ export declare const decodeGeohash: (hash: string) => GeohashCell;
 ### dist/geohash.d.ts#geohash
 export declare const geohash: (point: Point, precision?: number) => string;
 
+### dist/hazards.d.ts#ArchivedAlert
+export interface ArchivedAlert {
+    id: string;
+    identifier: string;
+    sender: string;
+    sent: string;
+    status: string;
+    messageType: string;
+    infos: ArchivedAlertInfo[];
+}
+
+### dist/hazards.d.ts#ArchivedAlertInfo
+export interface ArchivedAlertInfo {
+    event: string;
+    severity: string;
+    urgency: string;
+    certainty: string;
+    areas: string[];
+    language?: string | undefined;
+    headline?: string | undefined;
+    description?: string | undefined;
+    instruction?: string | undefined;
+    effective?: string | undefined;
+    onset?: string | undefined;
+    expires?: string | undefined;
+    senderName?: string | undefined;
+}
+
 ### dist/hazards.d.ts#Earthquake
 export interface Earthquake {
     id: string;
@@ -762,6 +799,12 @@ export declare class HazardFeedError extends Error {
     readonly status: number;
     constructor(source: string, kind: ApiFailureKind, status: number, reason: string);
 }
+
+### dist/hazards.d.ts#IPAWS_ARCHIVE_OPERATION
+export declare const IPAWS_ARCHIVE_OPERATION: ApiOperation;
+
+### dist/hazards.d.ts#IPAWS_ATTRIBUTION
+export declare const IPAWS_ATTRIBUTION = "FEMA, OpenFEMA dataset IPAWS Archived Alerts (fema.gov)";
 
 ### dist/hazards.d.ts#NWS_ALERTS_OPERATION
 export declare const NWS_ALERTS_OPERATION: ApiOperation;
@@ -1251,6 +1294,9 @@ export declare const geoAddressPointProcedure: AnyProcedure;
 ### dist/procedures.d.ts#geoArcgisFeaturesProcedure
 export declare const geoArcgisFeaturesProcedure: AnyProcedure;
 
+### dist/procedures.d.ts#geoArchivedAlertsProcedure
+export declare const geoArchivedAlertsProcedure: AnyProcedure;
+
 ### dist/procedures.d.ts#geoDistanceProcedure
 export declare const geoDistanceProcedure: AnyProcedure;
 
@@ -1512,6 +1558,31 @@ export interface GeoArcgisFeaturesOutput {
 
 ### dist/types.d.ts#GeoArcgisFeaturesOutputSchema
 export declare const GeoArcgisFeaturesOutputSchema: z.ZodType<GeoArcgisFeaturesOutput>;
+
+### dist/types.d.ts#GeoArchivedAlertsInput
+export interface GeoArchivedAlertsInput {
+    lat: number;
+    lon: number;
+    since?: string | undefined;
+    until?: string | undefined;
+    status?: "Actual" | "Exercise" | "System" | undefined;
+    limit?: number | undefined;
+    userAgent: string;
+    timeoutMs?: number | undefined;
+}
+
+### dist/types.d.ts#GeoArchivedAlertsInputSchema
+export declare const GeoArchivedAlertsInputSchema: z.ZodType<GeoArchivedAlertsInput>;
+
+### dist/types.d.ts#GeoArchivedAlertsOutput
+export interface GeoArchivedAlertsOutput {
+    alerts: ArchivedAlert[];
+    limitReached: boolean;
+    attribution: string;
+}
+
+### dist/types.d.ts#GeoArchivedAlertsOutputSchema
+export declare const GeoArchivedAlertsOutputSchema: z.ZodType<GeoArchivedAlertsOutput>;
 
 ### dist/types.d.ts#GeoBox
 export interface GeoBox {

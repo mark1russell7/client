@@ -247,9 +247,8 @@ withMongo("the first write of one new id from two processes", () => {
   );
 
   it(
-    "a patch that lost its document ends when another write puts it back",
-    async (context) => {
-      if (!failPoints) return context.skip();
+    "a patch that lost its document merges into the item that another write puts back",
+    async () => {
       const collection = `first_${++next}`;
       const held: { hold?: (() => Promise<void>) | undefined } = {};
       // This Db runs the hold before each replace of the items, on the store that the row patches
@@ -270,8 +269,8 @@ withMongo("the first write of one new id from two processes", () => {
                 return async (...args: unknown[]) => {
                   const hold = held.hold;
                   held.hold = undefined;
-                  if (!hold) return (value as (...given: unknown[]) => Promise<unknown>).apply(items, args);
-                  return hold().then(() => (value as (...given: unknown[]) => Promise<unknown>).apply(items, args));
+                  await hold?.();
+                  return (value as (...given: unknown[]) => Promise<unknown>).apply(items, args);
                 };
               },
             });
@@ -281,38 +280,42 @@ withMongo("the first write of one new id from two processes", () => {
       const a = new MongoDocumentStorage<Item>({ collection, db: () => heldDb, transactions: "never" });
       const b = new MongoDocumentStorage<Item>({ collection, db: () => secondDb, transactions: "never" });
       await warmed([a, b]);
-      reset();
-      const admin = first.db("admin");
-      const message = (error: unknown): string => String((error as Error).message).slice(0, 80);
-      const patchErrors: string[] = [];
-      const otherErrors: string[] = [];
+      const ends: unknown[] = [];
       for (let round = 0; round < PATCH_ROUNDS; round++) {
         const id = `patched${round}`;
         await a.set(id, { v: "old" });
-        let other: Promise<void> = Promise.resolve();
-        let opened: Promise<unknown> = Promise.resolve();
         held.hold = async () => {
           // Between the read of the patch and its write, the document goes, and another process writes it
           await firstDb.collection(collection).deleteOne({ _id: id as never });
-          const on = await admin.command({ configureFailPoint: FAIL_POINT, mode: "alwaysOn" });
-          other = b.set(id, { v: "other" }).catch((error: unknown) => {
-            otherErrors.push(message(error));
-          });
-          opened = admin
-            .command({ waitForFailPoint: FAIL_POINT, timesEntered: (on["count"] as number) + 2, maxTimeMS: REACH_MS })
-            .catch(() => undefined)
-            .then(() => admin.command({ configureFailPoint: FAIL_POINT, mode: "off" }));
+          await b.set(id, { v: "other", mail: "m" });
         };
-        await a.patch(id, { v: "patch" }).catch((error: unknown) => {
-          patchErrors.push(message(error));
-        });
-        await opened;
-        await other;
+        ends.push(await a.patch(id, { v: "patch" }), await b.get(id));
       }
-      printRow("held-patch", { rounds: PATCH_ROUNDS, patchErrors: patchErrors.length, otherErrors: otherErrors.length, duplicates, error: patchErrors[0] });
-      expect(patchErrors).toEqual([]);
-      expect(otherErrors).toEqual([]);
-      expect(duplicates).toBeGreaterThan(0);
+      // A delete of another process between the read and the write: the patch does not bring the item back
+      await a.set("gone", { v: "old" });
+      held.hold = async () => void (await b.delete("gone"));
+      const gone = await a.patch("gone", { v: "patch" });
+      printRow("held-patch", { rounds: PATCH_ROUNDS, merged: ends.length, gone: gone === undefined });
+      expect(ends).toEqual(Array.from({ length: 2 * PATCH_ROUNDS }, () => ({ v: "patch", mail: "m" })));
+      expect(gone).toBeUndefined();
+      expect(await b.get("gone")).toBeUndefined();
+    },
+    ROW_TIMEOUT_MS
+  );
+
+  it.each(["never", "auto"] as const)(
+    "two open patches of one item keep each field, with the transactions %s",
+    async (transactions) => {
+      const [a, b] = pair({ transactions });
+      const lost: number[] = [];
+      await a.set("one", { v: "start", mail: "start" });
+      for (let round = 0; round < OPEN_ROUNDS; round++) {
+        await Promise.all([a.patch("one", { v: `v${round}` }), b.patch("one", { mail: `m${round}` })]);
+        const item = await a.get("one");
+        if (item?.v !== `v${round}` || item.mail !== `m${round}`) lost.push(round);
+      }
+      printRow("open-patches", { transactions, rounds: OPEN_ROUNDS, lost: lost.length });
+      expect(lost).toEqual([]);
     },
     ROW_TIMEOUT_MS
   );

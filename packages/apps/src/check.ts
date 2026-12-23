@@ -7,15 +7,18 @@
  *    Each right is a right of a procedure family.
  * 4. Each stored shape has an upgrade step to each of its versions.
  * 5. The dependencies of apps make no cycle.
+ * 6. The code parts: `readCode` of `code.ts`. A problem of their form does not stop the checks 2 to 5.
  */
 
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
 import { isErr } from "@mark1russell7/optional";
-import { pointerText, schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
-import { APP_RIGHTS, WAITING_FAMILIES } from "./families.js";
+import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
+import { formHint, isCodePath, placeProblem, readCode, rightsOfHost, type AppHostFacts } from "./code.js";
+import { WAITING_FAMILIES } from "./families.js";
 import { POWER_NAMES, WAITING_POWERS, powerOf, powersOfShape } from "./powers.js";
+import { problemAt as problem } from "./problem.js";
 import { APP_SCHEMA } from "./schema.js";
-import type { AppCheck, AppDescription, AppManifest, AppPath, AppProblem, AppProblemCode } from "./types.js";
+import type { AppCheck, AppDescription, AppManifest, AppPath, AppProblem } from "./types.js";
 
 /** The part of a manifest that the check of cycles reads: the name of the app and the names of its dependencies. */
 export interface AppNode {
@@ -26,7 +29,7 @@ export interface AppNode {
 }
 
 /** The options of `checkApp`. */
-export interface CheckAppOptions {
+export interface CheckAppOptions extends AppHostFacts {
   /**
    * The other apps that the platform knows. Each dependency must name one of them, and the check of cycles reads their
    * dependencies too. The check ignores an app with the name of the checked app.
@@ -45,11 +48,6 @@ function schemaCheckerOfApps(): SchemaChecker<AppManifest> {
   return checker;
 }
 
-/** This function makes a problem from its code, its path and its message. */
-function problem(code: AppProblemCode, path: AppPath, message: string): AppProblem {
-  return { code, path, pointer: pointerText(path), message };
-}
-
 /** This function adds a `duplicate` problem for each item of a list whose name comes before in the list. */
 function uniqueNames(problems: AppProblem[], names: readonly string[], pathOf: (index: number) => AppPath, what: string): void {
   const seen = new Set<string>();
@@ -61,20 +59,26 @@ function uniqueNames(problems: AppProblem[], names: readonly string[], pathOf: (
 
 /**
  * This function checks a manifest of `app/1`. It gives the problems in the order of the checks: the schema, the names,
- * the fields, the operations, the access, the needs, the upgrades and the cycles.
+ * the fields, the operations, the access, the needs, the upgrades, the cycles and the code parts.
+ *
+ * The check runs each pattern of the schema of a component on its props, and a bad pattern can use much time. So give the
+ * source `saved` for a manifest that no person reviewed.
+ *
+ * It throws a `RangeError` for a name in `open` that no procedure family has.
  *
  * @param value - The manifest, as a value of JSON.
- * @param options - The other apps that the platform knows.
+ * @param options - The other apps that the platform knows, the source of the manifest and the procedures that the host opens.
  */
 export function checkApp(value: unknown, options: CheckAppOptions = {}): AppCheck {
   const checked = schemaCheckerOfApps()(value);
-  if (isErr(checked)) {
-    const problems = checked.error.map(({ path, keyword, expected, found }) =>
-      problem("schema", path, `The schema refuses the field (${keyword}): it expects ${expected} and finds ${found}.`),
-    );
-    return { ok: false, problems };
-  }
-  const manifest = checked.value;
+  const form = isErr(checked)
+    ? checked.error.map(({ path, keyword, expected, found }) =>
+        problem(isCodePath(path) ? "code-form" : "schema", path, `The schema refuses the field (${keyword}): it expects ${expected} and finds ${found}.${isCodePath(path) ? formHint(path) : ""}`),
+      )
+    : [];
+  if (form.some((one) => one.code === "schema")) return { ok: false, problems: form };
+  // Each problem of the form is in a code part. The other parts have the form of a manifest, so their checks can run.
+  const manifest = value as AppManifest;
   const problems: AppProblem[] = [];
   const shapes = new Map(manifest.shapes.map((shape) => [shape.name, shape]));
   const operations = new Set(manifest.operations.map((operation) => operation.name));
@@ -154,11 +158,12 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
   }
 
   // 3. The rights.
+  const rights = rightsOfHost(options);
   (manifest.needs.rights ?? []).forEach((name, index) => {
-    if (APP_RIGHTS.includes(name)) return;
+    if (rights.includes(name)) return;
     const family = WAITING_FAMILIES.find((one) => name.startsWith(`${one}.`));
     const waits = family !== undefined ? ` The family "${family}" has no procedure yet.` : "";
-    problems.push(problem("unknown-right", ["needs", "rights", index], `The platform has no right "${name}". The known rights are: ${APP_RIGHTS.join(", ")}.${waits}`));
+    problems.push(problem("unknown-right", ["needs", "rights", index], `The platform has no right "${name}". The known rights are: ${rights.join(", ")}.${waits}`));
   });
 
   // 2. The operation of the install.
@@ -192,6 +197,10 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
 
   // 2 and 5. The dependencies and their cycles.
   problems.push(...dependencyProblems(manifest, options.apps ?? []));
+
+  // 6. The code parts. With a problem of their form, they have no more checks.
+  if (form.length === 0) problems.push(...readCode(manifest, options).problems);
+  else problems.push(...form, ...(options.source === "saved" ? [placeProblem(manifest)] : []));
 
   return { ok: problems.length === 0, problems };
 }
@@ -270,6 +279,8 @@ export function describeApp(manifest: AppManifest): AppDescription {
     scheduled: [...(powers.schedules ?? [])],
     apps: manifest.needs.apps.map((app) => app.name),
     rights: [...(manifest.needs.rights ?? [])],
+    components: (manifest.components ?? []).map((component) => component.name),
+    procedures: (manifest.procedures ?? []).map((procedure) => procedure.name),
     ungranted: granted.has("*") ? [] : manifest.operations.map((operation) => operation.name).filter((name) => !granted.has(name)),
     keepDays: manifest.history.keepDays,
     upgrades: manifest.lifecycle.upgrades.length,
