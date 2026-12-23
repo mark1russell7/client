@@ -3940,6 +3940,9 @@ importers:
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.16(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.3(@cfworker/json-schema@4.1.9)(supports-color@7.2.0)(zod@4.6.7)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -3955,9 +3958,18 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@procedures/mcp-server':
+        specifier: workspace:*
+        version: link:../client-mcp
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
+      express:
+        specifier: ^5.2.1
+        version: 5.3.0(supports-color@7.2.0)
       fast-check:
         specifier: ^4.11.0
         version: 4.11.1
