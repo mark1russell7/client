@@ -75,6 +75,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
+    "@mark1russell7/algebra": "^0.9.19",
     "@procedures/client": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/store": "workspace:*",

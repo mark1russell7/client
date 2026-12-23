@@ -75,16 +75,8 @@ scheduleModule: dist/module.d.ts#scheduleModule
 export declare const CRON_NAMES: Readonly<Record<string, string>>;
 
 ### dist/cron.d.ts#CronExpression
-export interface CronExpression {
+export interface CronExpression extends Cron {
     readonly source: string;
-    readonly minutes: ReadonlySet<number>;
-    readonly hours: ReadonlySet<number>;
-    readonly days: ReadonlySet<number>;
-    readonly months: ReadonlySet<number>;
-    readonly weekdays: ReadonlySet<number>;
-    readonly dayLimited: boolean;
-    readonly weekdayLimited: boolean;
-    readonly fixedTime: boolean;
 }
 
 ### dist/cron.d.ts#checkTimeZone
