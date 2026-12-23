@@ -208,7 +208,11 @@ export const DOCUMENT_PROOFS: Proofs = {
       await free.set("k", { n: 2 }, { expectedVersion: version });
       await rejectsWith("VERSION_CONFLICT", "a write with an old version", () => free.set("k", { n: 0 }, { expectedVersion: version }));
       await rejectsWith("VERSION_CONFLICT", "a write that expects a document", () => free.set("missing", { n: 0 }, { expectedVersion: version }));
+      for (const [what, id, expectedVersion] of [["a delete with an old version", "k", version], ["a delete that expects no document", "k", null], ["a delete that expects a document", "missing", version]] as const) await rejectsWith("VERSION_CONFLICT", what, () => free.delete(id, { expectedVersion }));
       assert.deepEqual([(await free.get("k"))?.value, await free.get("missing")], [{ n: 2 }, undefined], "the documents after the refused writes");
+      await free.set("gone", {});
+      const gone = (await free.get("gone"))!.version;
+      assert.deepEqual([await free.delete("gone", { expectedVersion: gone }), await free.delete("gone", { expectedVersion: null }), await free.get("gone")], [true, false, undefined], "a delete with the current version, and a delete that expects no document");
       const now = (await free.get("k"))!.version;
       const both = await Promise.allSettled([3, 4].map((n) => free.set("k", { n }, { expectedVersion: now })));
       assert.deepEqual(both.map(({ status }) => status).sort(), ["fulfilled", "rejected"], "two writes at the same time with one version");

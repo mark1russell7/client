@@ -4,15 +4,16 @@
  * adapter reads the same server with no fault, and it tells what the store has.
  */
 
-import { faultPlan, faultPlanOf, type Fault, type FaultPlan } from "@mark1russell7/rigor-chaos";
-import { canonicalJson, seedOf } from "@mark1russell7/rigor-generators";
+import { faultPlanOf, type Fault } from "@mark1russell7/rigor-chaos";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { fakeEtcd } from "../../test/fake-etcd.js";
 import { fakeRedis } from "../../test/fake-redis.js";
 import { fakeBucket } from "../../test/fake-s3.js";
+import { callPlan, checkRead, checkWrite, type Counts } from "../../test/fault-checks.js";
 import { behindFaults, STORE_SECRET, type BehindFaults } from "../../test/faulty-adapter.js";
-import { openDatastore, StoreFault, type Datastore, type StoreAdapter } from "../contract/index.js";
+import { openDatastore, type Datastore, type StoreAdapter } from "../contract/index.js";
 import { etcdAdapter, type EtcdResponse } from "../etcd/index.js";
 import { redisAdapter } from "../redis/index.js";
 import { s3Adapter, type S3ProviderName } from "../s3/index.js";
@@ -91,54 +92,7 @@ const FILE_STORES: readonly (readonly [string, Server])[] = [
   ["S3 behind a proxy that gives its own answer", s3("aws", 503)],
 ];
 
-/** This function gives a plan that stops about one request of five. */
-function planOf(seed: number): FaultPlan {
-  const plan = faultPlan({ connections: 400, perConnection: 1, kinds: { cut: 1, reset: 1, delay: 8 }, within: { frame: 1 }, ranges: { delayMs: [1, 1], delayForMs: [1, 1] } }, seed);
-  // A delay changes nothing here: the calls of a test come one after the other.
-  return faultPlanOf(plan.faults.filter(({ kind }) => kind !== "delay"));
-}
-
 const cutAt = (connection: number, direction: Fault["direction"]): Fault => ({ connection, direction, at: { frame: 0 }, kind: "cut" });
-
-/** What occurred in some writes: the success answers, the faults that changed nothing, and the faults that lost only the answer. */
-interface Counts {
-  done: number;
-  none: number;
-  kept: number;
-}
-
-/**
- * This function does one write, and compares the store with the state before it and with the state that the write must give. The
- * error of a fault tells the truth, and it has no text of the store.
- */
-async function checkWrite<S>(count: Counts, state: () => Promise<S>, wanted: (before: S) => S, call: () => Promise<unknown>): Promise<void> {
-  const before = await state();
-  const answer = await call().then(() => "ok" as const, (error: unknown) => error);
-  const after = await state();
-  if (answer === "ok") {
-    count.done++;
-    expect(after).toEqual(wanted(before));
-    return;
-  }
-  expect(answer).toBeInstanceOf(StoreFault);
-  const { changed, retryable, message } = answer as StoreFault;
-  expect(message).not.toContain(STORE_SECRET);
-  expect(retryable).toBe(changed === "nothing");
-  if (changed === "nothing" || canonicalJson(after) === canonicalJson(before)) {
-    count.none++;
-    expect(after).toEqual(before);
-  } else {
-    count.kept++;
-    expect(after).toEqual(wanted(before));
-  }
-}
-
-/** This function reads through the faults, and gives the answer or the fault of a read. */
-async function checkRead<T>(read: (store: Datastore) => Promise<T>, faulty: Datastore, clean: Datastore): Promise<void> {
-  const answer = await read(faulty).catch((error: unknown) => error);
-  if (answer instanceof Error) expect(answer).toMatchObject({ name: "StoreFault", work: "read", changed: "nothing", retryable: true });
-  else expect(answer).toEqual(await read(clean));
-}
 
 const NAMES = ["a", "b"];
 
@@ -155,7 +109,7 @@ describe.each(KEY_STORES)("the keys of %s behind faults", (_name, makeServer) =>
       fc.asyncProperty(keySteps, fc.nat(1_000_000), async (steps, seed) => {
         const connect = makeServer();
         const clean = storeOn(connect(direct));
-        const faulty = storeOn(connect(behindFaults(planOf(seed))));
+        const faulty = storeOn(connect(behindFaults(callPlan(seed))));
         const [stored, keys] = [clean.keySpace("cache"), faulty.keySpace("cache")];
         const state = async (): Promise<Record<string, unknown>> => Object.fromEntries((await stored.entries()).map(({ key, value }) => [key, value]));
         for (const { kind, key, n, seconds } of steps) {
@@ -199,7 +153,7 @@ describe.each(FILE_STORES)("the files of %s behind faults", (_name, makeServer) 
       fc.asyncProperty(fileSteps, fc.nat(1_000_000), async (steps, seed) => {
         const connect = makeServer();
         const clean = storeOn(connect(direct));
-        const faulty = storeOn(connect(behindFaults(planOf(seed))));
+        const faulty = storeOn(connect(behindFaults(callPlan(seed))));
         for (const { kind, name, n, size } of steps) {
           const bytes = Array.from({ length: size }, () => n);
           const wanted = ({ [name]: _old, ...others }: Record<string, readonly number[]>): Record<string, readonly number[]> => (kind === "delete" ? others : { ...others, [name]: bytes });

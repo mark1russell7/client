@@ -8,7 +8,7 @@ import { documentProblems, timeAt } from "../document/check.js";
 import { inBlocks, type DocumentForm } from "../document/form.js";
 import type { DocumentPlan } from "../document/query.js";
 import { DatastoreRefusal } from "./refusal.js";
-import { pageOf, refuseEntry, secondsOf, type ContainerHost, type PageOptions } from "./key-space.js";
+import { pageOf, refuseEntry, secondsOf, type ContainerHost, type ExpectedOptions, type PageOptions } from "./key-space.js";
 
 /** The value of a document: its fields by their stored names. */
 export type DocumentValue = Readonly<Record<string, unknown>>;
@@ -65,8 +65,12 @@ export interface StoreDocuments {
    *   different document has the values of a key. Then nothing changes.
    */
   set(id: string, value: DocumentValue, options: StoreDocumentWrite): Promise<void>;
-  /** This method removes a document, and tells if it was there. */
-  delete(id: string): Promise<boolean>;
+  /**
+   * This method removes a document, and tells if it was there.
+   *
+   * @throws VersionConflictError when the current document does not have the expected version. Then nothing changes.
+   */
+  delete(id: string, options?: ExpectedOptions): Promise<boolean>;
   /** This method gives a page of documents, in the order of the code points of their ids. A store with the capability `document-list` has it. */
   list?(page: PageOptions & { readonly limit: number }): Promise<readonly DocumentEntry[]>;
   /** This method gives the documents with one of the words in the fields of the index of the words. A store with the capability `document-search` has it. */
@@ -93,8 +97,12 @@ export interface Documents {
    *   has a newer version
    */
   set(id: string, value: DocumentValue, options?: DocumentWriteOptions): Promise<void>;
-  /** This method removes a document, and tells if it was there. */
-  delete(id: string): Promise<boolean>;
+  /**
+   * This method removes a document, and tells if it was there.
+   *
+   * @throws VersionConflictError when the document does not have the expected version
+   */
+  delete(id: string, options?: ExpectedOptions): Promise<boolean>;
   /** This method gives a page of documents in the order of their ids. */
   list(page?: PageOptions): Promise<readonly DocumentEntry[]>;
   /** This method gives the documents with one of the words of a text. The container needs an index of the words. */
@@ -169,10 +177,12 @@ export function documentsOf({ record, form, source, need, read, write, query }: 
         const options = { ...endOf(id, value, seconds), ...(at === undefined ? {} : { at }), ...(expectedVersion === undefined ? {} : { expectedVersion }) };
         return () => source.set(id, value, options);
       }),
-    delete: (id) =>
+    delete: (id, { expectedVersion } = {}) =>
       write("delete", () => {
         if (inBlocks(form())) refuseEntry(record().id, id, "a container with a size limit or a field of the time keeps each document until its end");
-        return () => source.delete(id);
+        if (expectedVersion === undefined) return () => source.delete(id);
+        need("document-swap");
+        return () => source.delete(id, { expectedVersion });
       }),
     list: async (page = {}) => {
       record();

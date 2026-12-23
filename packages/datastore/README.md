@@ -267,7 +267,7 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `explain` gives the plan of a query: the program that does each step. It reads no row.
 - `search` gives the best rows of an index, by words or by the nearest vectors.
 - `keySpace`, `bucket` and `documents` give the keys, the files and the documents of a container.
-- `data` gives one set of operations for a table, a container of keys or a container of files. `transact` writes many records as one transaction.
+- `data` gives one set of operations for a table, and for a container of keys, documents or files. `transact` writes many records as one transaction.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
@@ -438,6 +438,7 @@ A client sends a large file with `uploadMedia` of `@procedures/media`, which con
 | --- | --- | --- |
 | `table` | The cells of the row, by the stored name of each column. | The same. |
 | `key` | The value of the key. | The same. |
+| `document` | The fields of the document, by their stored names. | The same. |
 | `file` | The type and the bytes: `{ type, bytes }`. | The metadata of the file, with no bytes. |
 
 ```ts
@@ -451,7 +452,7 @@ await store.transact("commit", [
 ```
 
 - A `patch` reads a record and writes it with the version of the read. A write between the two steps gives a `VersionConflictError`.
-- `writeMany` is not one transaction. A refused record stops it, and the records before that one stay.
+- `writeMany` is not one transaction. A refused record stops it, and the records before that one stay. The option `onWritten` gives their count.
 - The levels of `transact` are `one-record`, `one-container`, `commit`, `snapshot` and `serial`. A store that does not have the level refuses the call before the first write, and names the reason.
 
 ### Errors
@@ -965,7 +966,7 @@ await log.query({ format: "query/1", from: { table: "log" }, where: { "log.type"
 import { seriesAdapter, seriesDraft, seriesOfPoints, sinkSeries } from "@procedures/datastore/series";
 
 const adapter = seriesAdapter({ source: sinkSeries((input) => call("sink.points", input)) });
-const draft = seriesDraft({ name: "metrics", title: "Metrics", keptSeconds: 604_800, series: seriesOfPoints(points) });
+const draft = seriesDraft({ name: "metrics", title: "Metrics", keptSeconds: 604_800, summarySteps: [{ seconds: 3600 }], series: seriesOfPoints(points) });
 
 // The mean of each hour
 const hours = {
@@ -978,6 +979,7 @@ const hours = {
 
 - A filter on the time or the day goes to the source as a time range.
 - The setting `timeLimit` of the container shows the time that the source keeps a value.
+- The setting `summarySteps` shows the summaries that the source keeps, from the shortest step to the longest.
 
 ## A live query
 
@@ -1311,7 +1313,7 @@ const { findings } = await runDifferential([tableContender("SQLite", (catalog) =
 
 ### The size of an adapter
 
-An adapter has only the differences of its store. The common part is in `src/key/family.ts` and `src/blob/family.ts`. The test `src/adapter-size.test.ts` prints one row for each adapter of keys or files. It fails for an adapter that is larger than its budget, and for one that repeats code of its family.
+An adapter has only the differences of its store. The common part of each group is a family: keys, files, documents, graphs, the systems of others, and the SQL products. The test `src/adapter-size.test.ts` names the files of each family, and it prints one row for each adapter. It fails for an adapter that is larger than its budget, and for one that repeats code of its family.
 
 ## The procedures
 
@@ -1341,7 +1343,9 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 | `datastore.data.get` | `{ store, container, id }` | It gives `{ ok, record }`. An answer with no `record` tells that the id is not there. |
 | `datastore.data.list` | `{ store, container, prefix, after, limit }` | It gives `{ ok, records }`: a page in the order of the ids. |
+| `datastore.data.stream` | `{ store, container, prefix, after, limit }` | It is a stream. Each item is `{ ok, records }`: one page of `limit` records at most. A refusal is the last item. |
 | `datastore.data.write` | `{ store, container, id, value, expectedVersion }` | It writes one record, and gives `{ ok, changed }`. |
+| `datastore.data.writeMany` | `{ store, container, records }` | It writes 10,000 records at most, and gives `{ ok, count }`. It is not one transaction: after a refusal, `count` records stay. |
 | `datastore.data.patch` | `{ store, container, id, fields }` | It changes some fields, and gives `{ ok, record }` with the new record. |
 | `datastore.data.delete` | `{ store, container, id, expectedVersion }` | It removes one record, and gives `{ ok, changed }`. |
 | `datastore.data.transact` | `{ store, level, writes }` | It does all writes or none, and gives `{ ok, changed }` with one answer for each write. |
@@ -1373,7 +1377,7 @@ createDatastoreModule({ dataOf: ({ store, container, access }, context) => (perm
 ```
 
 - `undefined` gives the code `NOT_FOUND`, also for a container that the caller has no right to see.
-- `datastore.data.transact` asks for each container before the first write.
+- `datastore.data.transact` asks for each container before the first write. `datastore.data.stream` asks before each page.
 - A file has the value `{ type, base64 }`. A file of more than 4 MiB gives the code `TOO_LARGE`.
 - An old version gives the code `VERSION_CONFLICT`, and a refusal of the datastore gives its own code.
 

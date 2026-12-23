@@ -73,6 +73,11 @@ function* permitted(index: ShapeIndex): Generator<Found> {
     }
   }
   yield* blocks(live);
+  for (const { record, path } of live.containers) {
+    const steps = record.summarySteps ?? [];
+    const at = steps.findIndex(({ seconds }, n) => n > 0 && seconds <= steps[n - 1]!.seconds);
+    if (at > 0) yield { record: record.id, path: [...path, "summarySteps", at, "seconds"], message: "Each step of the summaries covers more time than the step before it." };
+  }
   for (const { record, path } of live.fields) {
     if (record.operation !== undefined && record.kind !== "operation") yield { record: record.id, path: [...path, "operation"], message: "Only an operation is a query, a mutation or a subscription." };
     if (record.operation === undefined && record.kind === "operation") yield { record: record.id, path, message: "An operation is a query, a mutation or a subscription." };

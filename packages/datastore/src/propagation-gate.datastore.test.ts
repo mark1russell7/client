@@ -1,13 +1,13 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.explain`,
+ * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.data.stream`, `datastore.explain`,
  * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
  * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set` and `datastore.graphql.*`.
  * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
- * The calls of `datastore.capabilities`, `datastore.data.get` and `datastore.explain` reach the gate in the host function that gives the store. The call of `datastore.search` reaches it in the function that gives the search. The calls of
+ * The calls of `datastore.capabilities`, `datastore.data.get`, `datastore.data.stream` and `datastore.explain` reach the gate in the host function that gives the store. The call of `datastore.search` reaches it in the function that gives the search. The calls of
  * `datastore.file.*` reach it in the host function that gives the row. The calls that use an open store reach it in `openStoreOf`. The calls of the
  * owner of a store reach it in `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move and of the mapping are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
@@ -82,6 +82,7 @@ const CALLS = {
   "datastore.catalog.fromText": { input: { language: "sql", text: "DROP TABLE people;", catalog: CONTRACT_CATALOG }, answer: { ok: false, problems: [{ line: 1 }] } },
   "datastore.catalog.toText": { input: { language: "graphql", catalog: CONTRACT_CATALOG }, answer: { ok: true } },
   "datastore.data.get": { input: { store: STORE, container: "people", id: "p1" }, answer: { ok: true, record: { id: "p1", value: { s_name: "Ada" } } } },
+  "datastore.data.stream": { input: { store: STORE, container: "people" }, answer: { ok: true, records: [{ id: "p1", value: { s_name: "Ada" } }] } },
   "datastore.explain": { input: { store: STORE, query: { format: "query/1", from: { table: "people" } } }, answer: { ok: true, system: "memory" } },
   "datastore.file.list": { input: { ...cellOf("r1") }, answer: { ok: true, files: [{ document: DOCUMENT, name: "a.txt", size: 4 }], missing: [] } },
   "datastore.file.read": { input: { ...cellOf("r1"), document: DOCUMENT! }, answer: { ok: true, size: 4, base64: "bGVhZg==" } },
@@ -296,7 +297,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(116);
+    expect(report.lines).toHaveLength(121);
     expect(report.ok).toBe(true);
   });
 });

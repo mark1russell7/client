@@ -11,7 +11,8 @@ import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { SOURCES_CATALOG } from "../testing/source-proofs.js";
 import { openDatastore, type CapabilityId, type CapabilityList, type ContainerData, type DataRecord, type DataWrite, type StoreAdapter } from "./index.js";
 
-const open = (adapter: StoreAdapter = memoryAdapter(), catalog: Catalog = SHAPES_CATALOG) => openDatastore({ catalog, adapter });
+const CATALOG: Catalog = { ...SHAPES_CATALOG, containers: [...SHAPES_CATALOG.containers!, { id: "ctr-letters000", shape: "document", name: "letters", title: "Letters", stored: "letters" }] };
+const open = (adapter: StoreAdapter = memoryAdapter(), catalog: Catalog = CATALOG) => openDatastore({ catalog, adapter });
 
 /** This function gives an adapter with the level `none` for some lines. */
 const without = (...ids: readonly CapabilityId[]): StoreAdapter => {
@@ -34,6 +35,7 @@ interface Values {
 const CASES: readonly (readonly [container: string, shape: ContainerData["shape"], values: Values])[] = [
   ["people", "table", { first: { s_name: "Ada", s_age: 36 }, fields: { s_age: 37 }, next: { s_name: "Ada", s_age: 37 }, listed: { s_name: "Ada", s_age: 37 } }],
   ["cache", "key", { first: { name: "Ada", age: 36 }, fields: { age: 37 }, next: { name: "Ada", age: 37 }, listed: { name: "Ada", age: 37 } }],
+  ["letters", "document", { first: { title: "Ada", more: { pages: 1 } }, fields: { more: { pages: 2 } }, next: { title: "Ada", more: { pages: 2 } }, listed: { title: "Ada", more: { pages: 2 } } }],
   ["papers", "file", { first: { type: "text/plain", bytes: bytes(1) }, fields: { bytes: bytes(1, 2) }, next: { type: "text/plain", bytes: bytes(1, 2) }, listed: { name: "a:1", type: "text/plain", size: 2, version: expect.any(String), time: expect.any(String) } }],
 ];
 
@@ -95,7 +97,7 @@ describe("one program on a container of each shape", () => {
   });
 
   it.each(CASES)("patches a record of %s in a store with no versions", async (container, _shape, { first, fields, next }) => {
-    const { versionOf: _versionOf, ...adapter } = without("version", "key-swap", "file-swap");
+    const { versionOf: _versionOf, ...adapter } = without("version", "key-swap", "document-swap", "file-swap");
     const data = open(adapter).data(container);
     await data.write("a", first);
     expect((await data.patch("a", fields))?.value).toEqual(next);
@@ -104,7 +106,7 @@ describe("one program on a container of each shape", () => {
   it("refuses a value of a wrong form, with no value in the message", async () => {
     const store = open();
     await store.keySpace("cache").set("text", "secret");
-    for (const call of [() => store.data("people").write("p1", "secret"), () => store.data("papers").write("a", { bytes: "secret" }), () => store.data("papers").write("a", "secret"), () => store.data("papers").write("a", { type: "text/plain", bytes: "secret" }), () => store.data("cache").patch("text", { a: 1 })]) {
+    for (const call of [() => store.data("people").write("p1", "secret"), () => store.data("papers").write("a", { bytes: "secret" }), () => store.data("papers").write("a", "secret"), () => store.data("papers").write("a", { type: "text/plain", bytes: "secret" }), () => store.data("cache").patch("text", { a: 1 }), () => store.data("letters").write("a", "secret")]) {
       const error = await rejects(call, "a wrong value");
       expect(error).toMatchObject({ code: "BAD_ROWS" });
       expect(String(error)).not.toContain("secret");
@@ -186,6 +188,15 @@ describe("a transaction", () => {
     const both = await rejects(() => store.transact("commit", [set("teams", "g1"), set("cache", "a", 1)]), "a row and a key");
     expect(both).toMatchObject({ code: "NO_CAPABILITY", capability: "commit", message: "The store cannot do this: commit. Each write of a key is its own commit." });
     expect([await store.data("teams").list(), await store.data("cache").list()]).toEqual([[], []]);
+  });
+
+  it("of a document has one operation, and a larger level names the reason", async () => {
+    const store = open();
+    expect(await store.transact("one-record", [set("letters", "a", { title: "Old" })])).toEqual([true]);
+    expect(await store.transact("one-record", [{ type: "patch", container: "letters", id: "a", fields: { title: "New" } }])).toEqual([true]);
+    const refused = await rejects(() => store.transact("one-container", [set("letters", "a", {}), set("letters", "b", {})]), "two documents");
+    expect(refused).toMatchObject({ code: "NO_CAPABILITY", capability: "one-container", message: "The store cannot do this: one-container. Each write of a document is its own commit." });
+    expect((await store.data("letters").list()).map(({ id, value }) => [id, value])).toEqual([["a", { title: "New" }]]);
   });
 
   it("refuses a batch that is not of its level, and a level that is not in the list", async () => {

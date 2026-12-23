@@ -1,6 +1,6 @@
 /**
- * The telemetry of one operation of each group of the operations: rows, keys and files. Each operation gives a span, a
- * point and, for a refusal or a failure, a log record. The connection of each store has a planted secret, and the server
+ * The telemetry of one operation of each group of the operations: rows, keys, documents, graphs and files, and the reads
+ * of the systems of others. Each operation gives a span, a point and, for a refusal or a failure, a log record. The connection of each store has a planted secret, and the server
  * repeats it in its errors. No signal and no error has it, and no signal has the name or the value of an entry.
  */
 
@@ -9,15 +9,23 @@ import { rejects } from "@mark1russell7/rigor-testkit";
 import { context, SpanKind } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { MongoNetworkError } from "mongodb";
 import { fakeEtcd } from "../test/fake-etcd.js";
+import { fakeLog } from "../test/fake-log.js";
+import { FakeServer, fakeClient } from "../test/fake-mongo.js";
 import { fakeRedis } from "../test/fake-redis.js";
 import { fakeBucket } from "../test/fake-s3.js";
+import { EMPTY, imported } from "../test/imports.js";
 import type { Catalog } from "./catalog/index.js";
 import { openDatastore, type Datastore, type StoreAdapter } from "./contract/index.js";
 import { etcdAdapter } from "./etcd/index.js";
+import { eventAdapter, eventLogDraft } from "./events/index.js";
+import { graphAdapter, sqliteGraph, type GraphStore } from "./graph/index.js";
 import { memoryAdapter } from "./memory/index.js";
+import { mongoAdapter } from "./mongo/index.js";
 import { redisAdapter } from "./redis/index.js";
 import { s3Adapter } from "./s3/index.js";
+import { seriesAdapter, seriesDraft, sinkSeries } from "./series/index.js";
 import { DATASTORE_ATTRIBUTES as A, DATASTORE_FAILURE_EVENT, DATASTORE_OPERATION_DURATION, DATASTORE_REFUSAL_EVENT, DATASTORE_SCOPE, DATASTORE_STORE_DURATION } from "./telemetry.js";
 
 /** A value that must not go into a signal or an error. */
@@ -31,7 +39,10 @@ const CATALOG: Catalog = {
   containers: [
     { id: "ctr-keys000000", shape: "key", name: `k-${SECRET}`, title: SECRET, stored: `k-${SECRET}`, keyPattern: "^(?<owner>[^:]+):(?<item>[^:]+)$" },
     { id: "ctr-files00000", shape: "file", name: `f-${SECRET}`, title: SECRET, stored: `f-${SECRET}` },
+    { id: "ctr-docs000000", shape: "document", name: `d-${SECRET}`, title: SECRET, stored: `d-${SECRET}` },
+    { id: "ctr-graph00000", shape: "graph", name: `g-${SECRET}`, title: SECRET, stored: `g-${SECRET}` },
   ],
+  fields: [{ id: "fld-node000000", container: "ctr-graph00000", kind: "node", name: `n-${SECRET}`, stored: `n-${SECRET}`, order: 0 }],
 };
 
 /** The operations of one group on one container, with the name and the value of an entry as the secret. */
@@ -43,6 +54,8 @@ interface Group {
   read(store: Datastore): Promise<unknown>;
   /** This method does a write that the rules refuse. */
   conflict(store: Datastore): Promise<unknown>;
+  /** The code of the refusal of `conflict`. The default is `VERSION_CONFLICT`. */
+  readonly refusal?: string;
 }
 const KEY = `${SECRET}:a`;
 const row = { id: SECRET, values: { age: 7 } };
@@ -61,6 +74,21 @@ const GROUPS = {
     read: (store) => store.keySpace(`k-${SECRET}`).get(KEY),
     conflict: (store) => store.keySpace(`k-${SECRET}`).set(KEY, SECRET, { expectedVersion: null }),
   },
+  document: {
+    container: "ctr-docs000000",
+    calls: ["document.set", "document.get"],
+    write: (store) => store.documents(`d-${SECRET}`).set(SECRET, { [SECRET]: SECRET }),
+    read: (store) => store.documents(`d-${SECRET}`).get(SECRET),
+    conflict: (store) => store.documents(`d-${SECRET}`).set(SECRET, {}, { expectedVersion: null }),
+  },
+  graph: {
+    container: "ctr-graph00000",
+    calls: ["graph.set", "graph.get"],
+    write: (store) => store.graph(`g-${SECRET}`).nodes(`n-${SECRET}`).set(SECRET, { [SECRET]: SECRET }),
+    read: (store) => store.graph(`g-${SECRET}`).nodes(`n-${SECRET}`).get(SECRET),
+    conflict: (store) => store.graph(`g-${SECRET}`).nodes(`n-${SECRET}`).set("", { [SECRET]: SECRET }),
+    refusal: "BAD_ROWS",
+  },
   file: {
     container: "ctr-files00000",
     calls: ["file.put", "file.get"],
@@ -74,8 +102,12 @@ const GROUPS = {
 interface Case {
   readonly adapter: StoreAdapter;
   readonly fail: () => void;
+  /** This field is `true` when only the writes fail. */
+  readonly readsOn?: true;
+  /** This field is `true` when the error of the driver, with its text, is the cause of the error of the caller. */
+  readonly hasCause?: true;
 }
-const STORES: readonly (readonly [system: string, group: keyof typeof GROUPS, make: () => Case])[] = [
+const STORES: readonly (readonly [system: string, group: keyof typeof GROUPS, make: () => Case | Promise<Case>])[] = [
   ["memory", "row", () => {
     const adapter = memoryAdapter();
     let isBroken = false;
@@ -83,7 +115,27 @@ const STORES: readonly (readonly [system: string, group: keyof typeof GROUPS, ma
       if (isBroken) throw new RangeError("The store is closed");
       return adapter.write(...call);
     };
-    return { adapter: { ...adapter, write }, fail: () => void (isBroken = true) };
+    return { adapter: { ...adapter, write }, fail: () => void (isBroken = true), readsOn: true };
+  }],
+  ["mongodb", "document", async () => {
+    const server = new FakeServer();
+    const adapter = await mongoAdapter({ client: fakeClient(server), database: `db-${SECRET}`, catalog: CATALOG });
+    return { adapter, fail: () => void (server.writeError = new MongoNetworkError(`connection to mongodb://root:${SECRET}@mongo.test closed`)), readsOn: true, hasCause: true };
+  }],
+  ["sqlite", "graph", async () => {
+    const graph = sqliteGraph();
+    let isBroken = false;
+    const broken = async <T>(run: () => Promise<T>): Promise<T> => {
+      if (isBroken) throw Object.assign(new Error(`bolt://root:${SECRET}@graph.test does not answer`), { code: "ECONNRESET" });
+      return run();
+    };
+    const store: GraphStore = {
+      ...graph,
+      read: (read) => broken(() => graph.read(read)),
+      page: (shape, page) => broken(() => graph.page(shape, page)),
+      commit: (reads, plan) => broken(() => graph.commit(reads, plan)),
+    };
+    return { adapter: await graphAdapter({ catalog: CATALOG, store }), fail: () => void (isBroken = true), hasCause: true };
   }],
   ["etcd", "key", () => {
     const server = fakeEtcd(Date.now);
@@ -138,15 +190,17 @@ async function signals() {
 }
 
 describe.each(STORES)("the telemetry of the store %s with the group %s", (system, group, make) => {
-  const { container, calls, write, read, conflict }: Group = GROUPS[group];
+  const { container, calls, write, read, conflict, refusal = "VERSION_CONFLICT" }: Group = GROUPS[group];
   const [writeCall, readCall] = calls;
-  const open = (): Case & { readonly store: Datastore } => {
-    const own = make();
+  const open = async (): Promise<Case & { readonly store: Datastore }> => {
+    const own = await make();
+    // The open of a store can do calls of its own.
+    await signals();
     return { ...own, store: openDatastore({ catalog: CATALOG, adapter: own.adapter }) };
   };
 
   it("has a span with the store and the container, and a point of the rate and the time, for a write and a read", async () => {
-    const { store } = open();
+    const { store } = await open();
     await write(store);
     await read(store);
     const { spans, records, points, text } = await signals();
@@ -162,13 +216,13 @@ describe.each(STORES)("the telemetry of the store %s with the group %s", (system
   });
 
   it("has a log record in the trace of a refusal", async () => {
-    const { store } = open();
+    const { store } = await open();
     await write(store);
     await signals();
     await rejects(() => conflict(store), "a conflict");
     const { spans, records, points, text } = await signals();
     const operation = spans.find(({ name }) => name === "datastore.write")!;
-    const attributes = { [A.system]: system, [A.operation]: "write", [A.outcome]: "refused", [A.errorType]: "VERSION_CONFLICT" };
+    const attributes = { [A.system]: system, [A.operation]: "write", [A.outcome]: "refused", [A.errorType]: refusal };
     expect(operation.attributes).toEqual(attributes);
     expect(records.map(({ eventName, spanContext }) => [eventName, spanContext?.spanId])).toEqual([[DATASTORE_REFUSAL_EVENT, operation.spanContext().spanId]]);
     expect(points).toContainEqual({ name: DATASTORE_OPERATION_DURATION, attributes });
@@ -176,7 +230,7 @@ describe.each(STORES)("the telemetry of the store %s with the group %s", (system
   });
 
   it("has the error of a store with no secret of the connection, in the signals and in the error of the caller", async () => {
-    const { store, fail } = open();
+    const { store, fail, readsOn, hasCause } = await open();
     fail();
     const error = (await rejects(() => write(store), "a write")) as Error;
     const { spans, records, points, text } = await signals();
@@ -185,10 +239,59 @@ describe.each(STORES)("the telemetry of the store %s with the group %s", (system
     expect(records.map(({ eventName, spanContext }) => [eventName, spanContext?.spanId])).toEqual([[DATASTORE_FAILURE_EVENT, operation.spanContext().spanId]]);
     expect(points).toContainEqual({ name: DATASTORE_STORE_DURATION, attributes: { [A.system]: system, [A.storeOperation]: writeCall, [A.errorType]: expect.any(String) } });
     expect(text).not.toContain(SECRET);
-    // Only the writes of the memory store fail in this test.
-    const errors = [error, ...(group === "row" ? [] : [(await rejects(() => read(store), readCall)) as Error])];
-    for (const one of errors) expect(`${String(one)} ${one.stack} ${JSON.stringify(one)} ${String(one.cause)}`).not.toContain(SECRET);
+    const errors = [error, ...(readsOn === true ? [] : [(await rejects(() => read(store), readCall)) as Error])];
+    for (const one of errors) {
+      expect(`${String(one)} ${one.stack} ${JSON.stringify(one)}`).not.toContain(SECRET);
+      if (hasCause !== true) expect(String(one.cause)).not.toContain(SECRET);
+    }
     expect((await signals()).text).not.toContain(SECRET);
+  });
+});
+
+/** The systems of others, each with a query and the failure of its next read. The text of the failure has the secret. */
+const SOURCES: readonly (readonly [system: string, make: () => { readonly catalog: Catalog; readonly table: string; readonly adapter: StoreAdapter; readonly fail: () => void }])[] = [
+  ["eventlog", () => {
+    const log = fakeLog();
+    log.events.push({ id: SECRET, type: "order", time: "2026-01-01T00:00:00.000Z", source: `/${SECRET}`, workspace: "example", data: { note: SECRET } });
+    let isBroken = false;
+    const read: typeof log.read = async (input) => {
+      if (isBroken) throw new TypeError(`fetch failed for https://root:${SECRET}@log.test`);
+      return log.read(input);
+    };
+    return { catalog: imported(EMPTY, eventLogDraft({ name: "log", title: SECRET, types: [{ type: "order", versions: [{ schema: { type: "object", properties: { note: { type: "string" } } } }] }] })), table: "order", adapter: eventAdapter({ log: { ...log, read }, readable: "all" }), fail: () => void (isBroken = true) };
+  }],
+  ["sink", () => {
+    let isBroken = false;
+    const source = sinkSeries(async () => {
+      if (isBroken) throw new TypeError(`fetch failed for https://root:${SECRET}@sink.test`);
+      return { points: [{ timeMs: 0, service: SECRET, metric: "load", attributes: {}, value: 1 }] };
+    });
+    return { catalog: imported(EMPTY, seriesDraft({ name: "sink", title: SECRET, series: [{ name: "load", labels: ["service"] }] })), table: "load", adapter: seriesAdapter({ source, system: "sink" }), fail: () => void (isBroken = true) };
+  }],
+];
+
+describe.each(SOURCES)("the telemetry of the system %s, whose data does not change", (system, make) => {
+  it("has a span with the plan and a point for a query, and a log record for a refused write and for a failure, with no secret", async () => {
+    const { catalog, table, adapter, fail } = make();
+    const store = openDatastore({ catalog, adapter });
+    const query = () => store.query({ format: "query/1", from: { table } });
+    const operationOf = async (name: string) => {
+      const { spans, records, points, text } = await signals();
+      expect(text).not.toContain(SECRET);
+      const span = spans.find((one) => one.name === `datastore.${name}`)!;
+      const outcome = span.attributes[A.outcome];
+      expect(points.filter((one) => one.name === DATASTORE_OPERATION_DURATION).map(({ attributes }) => [attributes[A.system], attributes[A.outcome]])).toEqual([[system, outcome]]);
+      return { attributes: span.attributes, events: records.map(({ eventName, spanContext }) => [eventName, spanContext?.spanId === span.spanContext().spanId]) };
+    };
+    expect(await query()).toMatchObject({ ok: true, rows: [expect.anything()] });
+    const read = await operationOf("query");
+    expect(read).toMatchObject({ attributes: { [A.system]: system, [A.outcome]: "ok", [A.rows]: 1 }, events: [] });
+    expect([...(read.attributes[A.planStore] as string[]), ...(read.attributes[A.planCore] as string[])]).toContain("from");
+    await rejects(() => store.collection(table).set(SECRET, { id: SECRET, values: {} }), "a write");
+    expect(await operationOf("write")).toMatchObject({ attributes: { [A.outcome]: "refused", [A.errorType]: "READ_ONLY" }, events: [[DATASTORE_REFUSAL_EVENT, true]] });
+    fail();
+    await rejects(query, "a query");
+    expect(await operationOf("query")).toMatchObject({ attributes: { [A.outcome]: "error", [A.errorType]: "TypeError" }, events: [[DATASTORE_FAILURE_EVENT, true]] });
   });
 });
 
