@@ -223,6 +223,34 @@ pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: t
 
 The entry `@procedures/access/register` registers the procedures `access.pipeline.check`, `access.pipeline.plan` and `access.pipeline.move`. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
 
+## The rights of an app
+
+The entry `@procedures/access/app-rights` has the procedures that an app can call, the right of each one, and the check of a call. It has no I/O, so a browser can use it. `@procedures/apps` exports the same names.
+
+A host has no map of its own. It gives only the names of the procedures that it opens to an app:
+
+```ts
+import { readRights, refusalOfCall, rightsOfProcedures } from "@procedures/access/app-rights";
+
+const open = new Set(["datastore.rows", "datastore.rowSave", "workflows.list"]);
+rightsOfProcedures(open); // => ["tables.read", "tables.write", "workflows.read"]
+
+const needs = ["tables.read", "tables.write"]; // needs.rights of the manifest
+refusalOfCall(needs, "datastore.rowSave", open); // => undefined: the call is permitted
+refusalOfCall(needs, "workflows.list", open); // => '"workflows.list" needs the right "workflows.read", and ...'
+refusalOfCall(needs, "datastore.tables", open); // => 'No right of an app gives "datastore.tables".'
+refusalOfCall(readRights(needs), "datastore.rowSave", open); // => a reason: the call writes
+```
+
+- `APP_FAMILIES` is the list, and `APP_RIGHTS` has the name of each right. No right gives another right.
+- `rightsOfProcedures(names)` gives the rights that a manifest can name on the host. It throws a `RangeError` for a name that no family has.
+- `refusalOfCall(rights, procedure, open)` gives the reason of a refusal, or undefined. The check of a manifest and a running call use this one rule.
+- The set `open` only closes procedures. A name in it that no family has stays closed.
+- `readRights(rights)` keeps the rights that only read, for a call that writes nothing.
+- `rightsOfCall(needs, callerRights)` gives the rights that the app needs and the caller also has. `exposeOfRights` makes them the expose rule of a server.
+
+The procedures `apps.families` and `apps.rightsOfCall` of `@procedures/apps` give the list and the rights of a call.
+
 ## Changes of members, roles and grants
 
 A change of a member, a role or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.

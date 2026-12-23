@@ -14,15 +14,14 @@
 import { appendFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { median, quantile } from "@mark1russell7/rigor-statistics";
-import { STORES, WRITE_BYTES, burstsOf, keepError, parseWriteCase, type KeptError, type WriteCount } from "./write-cases.js";
+import { STORES, WRITE_BYTES, burstsOf, keepError, parseWriteCase, type KeptError, type WriteCount, writeUrlOf } from "./write-cases.js";
 
 const { values } = parseArgs({ options: { arm: { type: "string" }, case: { type: "string" }, job: { type: "string" }, counts: { type: "string" }, bursts: { type: "string" } } });
 const { arm, case: caseName, job, counts } = values;
 if ((arm !== "before" && arm !== "after") || caseName === undefined || job === undefined || counts === undefined) throw new RangeError("this child needs --arm, --case, --job and --counts");
 const { shape, writes } = parseWriteCase(caseName);
 
-const url = process.env["MONGO_TEST_URL"];
-if (url === undefined) throw new RangeError("this child needs MONGO_TEST_URL");
+const url = writeUrlOf(process.env);
 
 const root = arm === "before" ? "../base/src" : "../src";
 const { MongoDocumentStorage } = (await import(`${root}/storage/document-storage.ts`)) as typeof import("../src/storage/document-storage.js");

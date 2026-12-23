@@ -23,12 +23,16 @@ import { buildEvent, decodeCatalogEntry, openSubscription, optionsId, optionsSet
 import { replicatedAdapter, sqliteAdapter } from "../test/backends.js";
 import { cellName, cellOptions, matrixCells } from "../test/matrix.js";
 
-const JOBS = 6;
 /** The most growth of a cost for each 10 times more events. A constant cost grows 1 time, and a linear cost 10 times. */
 const MAX_GROWTH = 3;
 const { flip = false, shard: part = "1/1", out } = parseArgs({ options: { flip: { type: "boolean" }, shard: { type: "string" }, out: { type: "string" } } }).values;
 /** The broken arm grows fast, so it needs no large size. */
 const SIZES = flip ? [200, 2_000] : [400, 8_000];
+/**
+ * The interval of 6 jobs goes from the lowest job to the highest, so one slow job hides the fault of the broken arm.
+ * With 14 jobs, the interval leaves out the jobs at its two ends.
+ */
+const JOBS = flip ? 14 : 6;
 const [shard = 1, shards = 1] = part.split("/").map(Number);
 
 function entryOf(cell: Parameters<typeof cellOptions>[0]): EventTypeEntry {

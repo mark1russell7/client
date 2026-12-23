@@ -33,6 +33,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../procedures/lazy-schema.js";
 import { createProcedure } from "../procedures/define.js";
 import { InvocationError, type Invocation } from "../procedures/invoke.js";
 import { capabilityRefusal } from "../procedures/capability.js";
@@ -169,11 +170,11 @@ function clearedError(topic: string): Error {
 
 const topicSchema = z.string().min(1).max(MAX_TOPIC_LENGTH);
 
-const subscribeInput = z.object({
+const subscribeInput = lazySchema(() => z.object({
   topics: z.array(topicSchema).min(1).max(MAX_SUBSCRIPTION_TOPICS).describe("The topics of the subscription"),
-});
+}));
 
-const eventItemSchema = z.discriminatedUnion("type", [
+const eventItemSchema = lazySchema(() => z.discriminatedUnion("type", [
   z.object({
     type: z.literal("subscribed"),
     topics: z.array(z.string()).describe("The topics that the publisher listens to for this subscription"),
@@ -185,7 +186,7 @@ const eventItemSchema = z.discriminatedUnion("type", [
     seq: z.number().int().describe("The number of the event in the subscription, from 1"),
     dropped: z.number().int().optional().describe("The events that the publisher dropped immediately before this one"),
   }),
-]);
+]));
 
 /** A topic of a subscriber, and the topic of the bus that it listens to. */
 interface Route {

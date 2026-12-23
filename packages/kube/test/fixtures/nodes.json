@@ -1,0 +1,105 @@
+{
+ "apiVersion": "v1",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "lab-control-plane",
+    "creationTimestamp": "2026-12-01T08:00:00Z",
+    "labels": {
+     "kubernetes.io/hostname": "lab-control-plane",
+     "node-role.kubernetes.io/control-plane": ""
+    }
+   },
+   "spec": {
+    "podCIDR": "10.244.0.0/24"
+   },
+   "status": {
+    "addresses": [
+     {
+      "type": "InternalIP",
+      "address": "172.18.0.3"
+     },
+     {
+      "type": "Hostname",
+      "address": "lab-control-plane"
+     }
+    ],
+    "conditions": [
+     {
+      "type": "MemoryPressure",
+      "status": "False",
+      "lastTransitionTime": "2026-12-01T08:01:00Z",
+      "reason": "KubeletMemoryPressure"
+     },
+     {
+      "type": "DiskPressure",
+      "status": "False",
+      "lastTransitionTime": "2026-12-01T08:01:00Z",
+      "reason": "KubeletDiskPressure"
+     },
+     {
+      "type": "Ready",
+      "status": "True",
+      "lastTransitionTime": "2026-12-01T08:01:00Z",
+      "reason": "KubeletReady"
+     }
+    ],
+    "nodeInfo": {
+     "kubeletVersion": "v1.34.0",
+     "osImage": "Debian GNU/Linux 12 (bookworm)"
+    }
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "name": "lab-worker",
+    "creationTimestamp": "2026-12-01T08:00:30Z",
+    "labels": {
+     "kubernetes.io/hostname": "lab-worker"
+    }
+   },
+   "spec": {
+    "unschedulable": true,
+    "taints": [
+     {
+      "effect": "NoSchedule",
+      "key": "node.kubernetes.io/unschedulable"
+     }
+    ]
+   },
+   "status": {
+    "addresses": [
+     {
+      "type": "InternalIP",
+      "address": "172.18.0.2"
+     }
+    ],
+    "conditions": [
+     {
+      "type": "DiskPressure",
+      "status": "True",
+      "lastTransitionTime": "2026-12-01T08:01:00Z",
+      "reason": "KubeletDiskPressure"
+     },
+     {
+      "type": "Ready",
+      "status": "Unknown",
+      "lastTransitionTime": "2026-12-01T08:01:00Z",
+      "reason": "KubeletReady"
+     }
+    ],
+    "nodeInfo": {
+     "kubeletVersion": "v1.34.0"
+    }
+   }
+  }
+ ],
+ "kind": "List",
+ "metadata": {
+  "resourceVersion": ""
+ }
+}

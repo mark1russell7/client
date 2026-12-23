@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { numberOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -20,10 +21,10 @@ interface AddInput {
   b: number;
 }
 
-const AddInputSchema = z.object({
+const AddInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type AddProcedure = Procedure<AddInput, number, { description: string; tags: string[] }>;
 
@@ -49,10 +50,10 @@ interface SubtractInput {
   b: number;
 }
 
-const SubtractInputSchema = z.object({
+const SubtractInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type SubtractProcedure = Procedure<SubtractInput, number, { description: string; tags: string[] }>;
 
@@ -78,10 +79,10 @@ interface MultiplyInput {
   b: number;
 }
 
-const MultiplyInputSchema = z.object({
+const MultiplyInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type MultiplyProcedure = Procedure<MultiplyInput, number, { description: string; tags: string[] }>;
 
@@ -107,10 +108,10 @@ interface DivideInput {
   b: number;
 }
 
-const DivideInputSchema = z.object({
+const DivideInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type DivideProcedure = Procedure<DivideInput, number, { description: string; tags: string[] }>;
 
@@ -139,10 +140,10 @@ interface ModInput {
   b: number;
 }
 
-const ModInputSchema = z.object({
+const ModInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type ModProcedure = Procedure<ModInput, number, { description: string; tags: string[] }>;
 
@@ -171,9 +172,9 @@ interface AbsInput {
   value: number;
 }
 
-const AbsInputSchema = z.object({
+const AbsInputSchema = lazySchema(() => z.object({
   value: z.number().describe("The value"),
-});
+}));
 
 type AbsProcedure = Procedure<AbsInput, number, { description: string; tags: string[] }>;
 
@@ -198,9 +199,9 @@ interface MinInput {
   values: number[];
 }
 
-const MinInputSchema = z.object({
+const MinInputSchema = lazySchema(() => z.object({
   values: z.array(z.number()).describe("The values"),
-});
+}));
 
 type MinProcedure = Procedure<MinInput, number, { description: string; tags: string[] }>;
 
@@ -231,9 +232,9 @@ interface MaxInput {
   values: number[];
 }
 
-const MaxInputSchema = z.object({
+const MaxInputSchema = lazySchema(() => z.object({
   values: z.array(z.number()).describe("The values"),
-});
+}));
 
 type MaxProcedure = Procedure<MaxInput, number, { description: string; tags: string[] }>;
 
@@ -263,9 +264,9 @@ interface SumInput {
   values: number[];
 }
 
-const SumInputSchema = z.object({
+const SumInputSchema = lazySchema(() => z.object({
   values: z.array(z.number()).describe("The values"),
-});
+}));
 
 type SumProcedure = Procedure<SumInput, number, { description: string; tags: string[] }>;
 
@@ -291,10 +292,10 @@ interface PowInput {
   exp: number;
 }
 
-const PowInputSchema = z.object({
+const PowInputSchema = lazySchema(() => z.object({
   base: z.number().describe("The base"),
   exp: z.number().describe("The exponent"),
-});
+}));
 
 type PowProcedure = Procedure<PowInput, number, { description: string; tags: string[] }>;
 
@@ -319,9 +320,9 @@ interface SqrtInput {
   value: number;
 }
 
-const SqrtInputSchema = z.object({
+const SqrtInputSchema = lazySchema(() => z.object({
   value: z.number().describe("The value"),
-});
+}));
 
 type SqrtProcedure = Procedure<SqrtInput, number, { description: string; tags: string[] }>;
 
@@ -346,9 +347,9 @@ interface FloorInput {
   value: number;
 }
 
-const FloorInputSchema = z.object({
+const FloorInputSchema = lazySchema(() => z.object({
   value: z.number().describe("The value"),
-});
+}));
 
 type FloorProcedure = Procedure<FloorInput, number, { description: string; tags: string[] }>;
 
@@ -373,9 +374,9 @@ interface CeilInput {
   value: number;
 }
 
-const CeilInputSchema = z.object({
+const CeilInputSchema = lazySchema(() => z.object({
   value: z.number().describe("The value"),
-});
+}));
 
 type CeilProcedure = Procedure<CeilInput, number, { description: string; tags: string[] }>;
 
@@ -401,10 +402,10 @@ interface RoundInput {
   decimals?: number | undefined;
 }
 
-const RoundInputSchema = z.object({
+const RoundInputSchema = lazySchema(() => z.object({
   value: z.number().describe("The value"),
   decimals: z.number().optional().describe("The number of decimal places (default: 0)"),
-});
+}));
 
 type RoundProcedure = Procedure<RoundInput, number, { description: string; tags: string[] }>;
 

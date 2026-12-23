@@ -1,0 +1,47 @@
+{
+  "programs": [
+    {
+      "name": "line-breaks-of-a-thai-text",
+      "description": "The places where a line of a Thai text can end. Thai writes no space between two words, so the hook complex gives the places inside the run. The hook is one call of the function complexBreaks.",
+      "program": {
+        "$proc": [
+          "typeset",
+          "segmentation",
+          "lineBreaks"
+        ],
+        "input": {
+          "text": "ภาษาไทย ok",
+          "options": {
+            "complex": {
+              "$proc": [
+                "typeset",
+                "segmentation",
+                "complexBreaks"
+              ],
+              "input": {
+                "run": {
+                  "$ref": "run"
+                }
+              },
+              "$when": "$never"
+            }
+          }
+        }
+      },
+      "result": [
+        {
+          "offset": 4,
+          "required": false
+        },
+        {
+          "offset": 8,
+          "required": false
+        },
+        {
+          "offset": 10,
+          "required": true
+        }
+      ]
+    }
+  ]
+}

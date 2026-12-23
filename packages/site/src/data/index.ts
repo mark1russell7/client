@@ -11,6 +11,7 @@
  */
 
 import catalogJson from "./generated/catalog.js";
+import type { PageProcedure } from "../lib/catalog-texts";
 
 /** An input field of a core procedure, read from its TypeScript input type. */
 export interface Field {
@@ -19,7 +20,7 @@ export interface Field {
   optional: boolean;
 }
 
-/** One procedure of the registry, without its schemas. Each page has this data. */
+/** One procedure of the registry, without its schemas. */
 export interface ProcedureSummary {
   key: string;
   path: string[];
@@ -84,14 +85,17 @@ export interface JsonSchema {
 export type { BuildInfo, LoadFailure, SiteMetrics } from "./site";
 
 interface Catalog {
-  procedures: ProcedureSummary[];
+  procedures: PageProcedure[];
   mcpTools: string[];
 }
 
 const catalog = catalogJson as unknown as Catalog;
 
-/** The procedures without their schemas, sorted by key. */
-export const procedures: ProcedureSummary[] = catalog.procedures;
+/**
+ * The procedures without their schemas, sorted by key. A procedure has its description only when the
+ * Composer or the page of the MCP tools shows it. `all-procedures.ts` has the descriptions of all.
+ */
+export const procedures: PageProcedure[] = catalog.procedures;
 // The page of the catalog imports the packages from their own module, not with the whole catalog
 export { packages } from "./packages";
 export const mcpTools: string[] = catalog.mcpTools;
@@ -99,7 +103,7 @@ export const mcpTools: string[] = catalog.mcpTools;
 const byKey = new Map(procedures.map((procedure) => [procedure.key, procedure]));
 
 /** This function gives the procedure at a key ("client.add") without its schemas, or undefined. */
-export function procedureByKey(key: string): ProcedureSummary | undefined {
+export function procedureByKey(key: string): PageProcedure | undefined {
   return byKey.get(key);
 }
 

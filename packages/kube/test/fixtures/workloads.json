@@ -1,0 +1,70 @@
+{
+ "apiVersion": "v1",
+ "items": [
+  {
+   "apiVersion": "apps/v1",
+   "kind": "Deployment",
+   "metadata": {
+    "name": "web",
+    "namespace": "shop",
+    "creationTimestamp": "2026-12-01T09:00:00Z"
+   },
+   "spec": {
+    "replicas": 3,
+    "template": {
+     "spec": {
+      "containers": [
+       {
+        "name": "web",
+        "image": "registry.example.com/web:1.2"
+       },
+       {
+        "name": "proxy",
+        "image": "proxy:3"
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "replicas": 3,
+    "readyReplicas": 2,
+    "updatedReplicas": 3,
+    "availableReplicas": 2,
+    "unavailableReplicas": 1
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "DaemonSet",
+   "metadata": {
+    "name": "kube-proxy",
+    "namespace": "kube-system",
+    "creationTimestamp": "2026-12-01T08:00:00Z"
+   },
+   "spec": {
+    "template": {
+     "spec": {
+      "containers": [
+       {
+        "name": "kube-proxy",
+        "image": "registry.k8s.io/kube-proxy:v1.34.0"
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "desiredNumberScheduled": 2,
+    "currentNumberScheduled": 2,
+    "numberReady": 1,
+    "updatedNumberScheduled": 2,
+    "numberAvailable": 1
+   }
+  }
+ ],
+ "kind": "List",
+ "metadata": {
+  "resourceVersion": ""
+ }
+}

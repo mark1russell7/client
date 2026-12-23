@@ -13,7 +13,7 @@
 import { existsSync } from "node:fs";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { MEMORY_PATH } from "../../engines.js";
-import { loadSqlite, type Sqlite } from "../../load.js";
+import { databaseTrace, loadSqlite, type Sqlite } from "../../load.js";
 import { DEFAULT_DB_PATH } from "../../types.js";
 
 /** The time that a call waits for the lock of another connection, in milliseconds. */
@@ -93,6 +93,7 @@ export async function withDatabase<T>(path: string, mode: OpenMode, work: (db: D
     wal: false,
     busyTimeoutMs: BUSY_TIMEOUT_MS,
     makeFolder: !memory && mode.missing === "make",
+    trace: await databaseTrace(path),
   });
   try {
     if (mode.queryOnly) db.exec("PRAGMA query_only = 1");

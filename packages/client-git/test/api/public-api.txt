@@ -7,6 +7,8 @@
 ## . (dist/index.d.ts): names
 
 type GitContext: dist/procedures/git/run.d.ts#GitContext
+type GitCredential: dist/procedures/git/credential.d.ts#GitCredential
+GitCredentialError: dist/procedures/git/credential.d.ts#GitCredentialError
 type GitDirs: dist/procedures/git/files.d.ts#GitDirs
 GitError: dist/procedures/git/run.d.ts#GitError
 type GitHeadInfo: dist/procedures/git/files.d.ts#GitHeadInfo
@@ -14,6 +16,7 @@ type GitPorcelainEntry: dist/procedures/git/porcelain.d.ts#GitPorcelainEntry
 type GitRunOptions: dist/procedures/git/run.d.ts#GitRunOptions
 type GitTryResult: dist/procedures/git/run.d.ts#GitTryResult
 classifyStatus: dist/procedures/git/porcelain.d.ts#classifyStatus
+formatCredential: dist/procedures/git/credential.d.ts#formatCredential
 git: dist/procedures/git/run.d.ts#git
 gitAdd: dist/procedures/git/add.d.ts#gitAdd
 gitBlame: dist/procedures/git/blame.d.ts#gitBlame
@@ -68,6 +71,7 @@ gitWorktreeList: dist/procedures/git/worktree/list.d.ts#gitWorktreeList
 gitWorktreeRemove: dist/procedures/git/worktree/remove.d.ts#gitWorktreeRemove
 nameStatusArgs: dist/procedures/git/nameStatus.d.ts#nameStatusArgs
 onRemote: dist/procedures/git/files.d.ts#onRemote
+parseCredentialRequest: dist/procedures/git/credential.d.ts#parseCredentialRequest
 parseNameStatus: dist/procedures/git/nameStatus.d.ts#parseNameStatus
 parseNumstat: dist/procedures/git/diff.d.ts#parseNumstat
 parsePorcelainV1: dist/procedures/git/porcelain.d.ts#parsePorcelainV1
@@ -403,6 +407,36 @@ export declare function gitClone(input: GitCloneInput, ctx?: GitContext): Promis
 
 ### dist/procedures/git/commit.d.ts#gitCommit
 export declare function gitCommit(input: GitCommitInput, ctx?: GitContext): Promise<GitCommitOutput>;
+
+### dist/procedures/git/credential.d.ts#GitCredential
+export interface GitCredential {
+    readonly protocol?: string;
+    readonly host?: string;
+    readonly path?: string;
+    readonly username?: string;
+    readonly password?: string;
+    readonly passwordExpiryUtc?: number;
+    readonly oauthRefreshToken?: string;
+    readonly authtype?: string;
+    readonly credential?: string;
+    readonly ephemeral?: boolean;
+    readonly continue?: boolean;
+    readonly quit?: boolean;
+    readonly capability?: readonly string[];
+    readonly wwwauth?: readonly string[];
+    readonly state?: readonly string[];
+}
+
+### dist/procedures/git/credential.d.ts#GitCredentialError
+export declare class GitCredentialError extends Error {
+    constructor(message: string);
+}
+
+### dist/procedures/git/credential.d.ts#formatCredential
+export declare function formatCredential(credential: GitCredential): string;
+
+### dist/procedures/git/credential.d.ts#parseCredentialRequest
+export declare function parseCredentialRequest(text: string): GitCredential;
 
 ### dist/procedures/git/diff.d.ts#gitDiff
 export declare function gitDiff(input: GitDiffInput, ctx?: GitContext): Promise<GitDiffOutput>;

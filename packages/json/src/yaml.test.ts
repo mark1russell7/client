@@ -46,6 +46,10 @@ describe("parseYaml", () => {
     expect(() => parseYaml(text)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringMatching(message) }));
   });
 
+  it("names the place of a problem, and repeats no text of the caller", () => {
+    expect(() => parseYaml("zq-private: [1")).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringMatching(/^yaml\.parse: (?!.*zq-private).* at line 1, column \d+$/s) }));
+  });
+
   it("refuses an alias attack", () => {
     const bomb = ["a: &a [x,x,x,x,x,x,x,x,x]", ...["b", "c", "d", "e"].map((name, index) => `${name}: &${name} [${Array(9).fill(`*${"abcd"[index]}`).join(",")}]`)].join("\n");
     expect(() => parseYaml(bomb)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringContaining("alias") }));

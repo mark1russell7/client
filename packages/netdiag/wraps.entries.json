@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/netdiag": {
+      "./core": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is the part of the library that imports no module of Node.js."
+      },
+      "./address": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the addresses and the ranges."
+      },
+      "./diagnosis": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the catalog and the diagnosis."
+      }
+    }
+  }
+}

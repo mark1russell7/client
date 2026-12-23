@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod";
+import { builtSchema, lazySchema } from "../lazy-schema.js";
 import { anyOutput, arrayOutput, booleanOutput, numberOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -30,9 +31,9 @@ interface FirstInput {
   items: unknown[];
 }
 
-const FirstInputSchema = z.object({
+const FirstInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
-});
+}));
 
 type FirstProcedure = Procedure<FirstInput, unknown, { description: string; tags: string[] }>;
 
@@ -57,9 +58,9 @@ interface LastInput {
   items: unknown[];
 }
 
-const LastInputSchema = z.object({
+const LastInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
-});
+}));
 
 type LastProcedure = Procedure<LastInput, unknown, { description: string; tags: string[] }>;
 
@@ -85,10 +86,10 @@ interface NthInput {
   index: number;
 }
 
-const NthInputSchema = z.object({
+const NthInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   index: z.number().describe("The position"),
-});
+}));
 
 type NthProcedure = Procedure<NthInput, unknown, { description: string; tags: string[] }>;
 
@@ -114,9 +115,9 @@ interface ArrLengthInput {
   items: unknown[];
 }
 
-const ArrLengthInputSchema = z.object({
+const ArrLengthInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
-});
+}));
 
 type ArrLengthProcedure = Procedure<ArrLengthInput, number, { description: string; tags: string[] }>;
 
@@ -142,10 +143,10 @@ interface FlattenInput {
   depth?: number | undefined;
 }
 
-const FlattenInputSchema = z.object({
+const FlattenInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   depth: z.number().optional().describe("How many levels to flatten (default: 1)"),
-});
+}));
 
 type FlattenProcedure = Procedure<FlattenInput, unknown[], { description: string; tags: string[] }>;
 
@@ -170,9 +171,9 @@ interface ReverseInput {
   items: unknown[];
 }
 
-const ReverseInputSchema = z.object({
+const ReverseInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
-});
+}));
 
 type ReverseProcedure = Procedure<ReverseInput, unknown[], { description: string; tags: string[] }>;
 
@@ -199,11 +200,11 @@ interface SortInput {
   desc?: boolean | undefined;
 }
 
-const SortInputSchema = z.object({
+const SortInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   key: z.string().optional().describe("The key (a field name of the items)"),
   desc: z.boolean().optional().describe("Sort in descending order"),
-});
+}));
 
 type SortProcedure = Procedure<SortInput, unknown[], { description: string; tags: string[] }>;
 
@@ -244,11 +245,11 @@ interface SliceInput {
   end?: number | undefined;
 }
 
-const SliceInputSchema = z.object({
+const SliceInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   start: z.number().describe("The start position (inclusive)"),
   end: z.number().optional().describe("The end position (exclusive)"),
-});
+}));
 
 type SliceProcedure = Procedure<SliceInput, unknown[], { description: string; tags: string[] }>;
 
@@ -273,9 +274,9 @@ interface ArrConcatInput {
   arrays: unknown[][];
 }
 
-const ArrConcatInputSchema = z.object({
+const ArrConcatInputSchema = lazySchema(() => z.object({
   arrays: z.array(z.array(z.unknown())).describe("The arrays"),
-});
+}));
 
 type ArrConcatProcedure = Procedure<ArrConcatInput, unknown[], { description: string; tags: string[] }>;
 
@@ -301,10 +302,10 @@ interface UniqueInput {
   key?: string | undefined;
 }
 
-const UniqueInputSchema = z.object({
+const UniqueInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array. Equal JSON values are duplicates: objects and arrays compare by value."),
   key: z.string().optional().describe("The key (a field name of the items). The values of the field compare by value."),
-});
+}));
 
 /**
  * This function gives a function that makes a text key for a value: two equal JSON values get
@@ -375,17 +376,17 @@ interface GroupByInput {
   key: string;
 }
 
-const GroupByInputSchema = z.object({
+const GroupByInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   key: z.string().describe("The key (a field name of the items)"),
-});
+}));
 
 type GroupByProcedure = Procedure<GroupByInput, Record<string, unknown[]>, { description: string; tags: string[] }>;
 
 const groupByProcedure: GroupByProcedure = defineProcedure({
   path: ["groupBy"],
   input: GroupByInputSchema,
-  output: z.record(z.string(), z.array(z.unknown())).describe("The items, grouped by the value of the key"),
+  output: lazySchema(() => z.record(z.string(), z.array(z.unknown())).describe("The items, grouped by the value of the key")),
   metadata: {
     description: "Group array items by key value",
     tags: ["core", "array"],
@@ -413,16 +414,16 @@ interface ZipInput {
   arrays: unknown[][];
 }
 
-const ZipInputSchema = z.object({
+const ZipInputSchema = lazySchema(() => z.object({
   arrays: z.array(z.array(z.unknown())).describe("The arrays"),
-});
+}));
 
 type ZipProcedure = Procedure<ZipInput, unknown[][], { description: string; tags: string[] }>;
 
 const zipProcedure: ZipProcedure = defineProcedure({
   path: ["zip"],
   input: ZipInputSchema,
-  output: z.array(z.array(z.unknown())).describe("One tuple for each index"),
+  output: lazySchema(() => z.array(z.array(z.unknown())).describe("One tuple for each index")),
   metadata: {
     description: "Zip multiple arrays into array of tuples",
     tags: ["core", "array"],
@@ -446,16 +447,16 @@ interface UnzipInput {
   tuples: unknown[][];
 }
 
-const UnzipInputSchema = z.object({
+const UnzipInputSchema = lazySchema(() => z.object({
   tuples: z.array(z.array(z.unknown())).describe("The tuples"),
-});
+}));
 
 type UnzipProcedure = Procedure<UnzipInput, unknown[][], { description: string; tags: string[] }>;
 
 const unzipProcedure: UnzipProcedure = defineProcedure({
   path: ["unzip"],
   input: UnzipInputSchema,
-  output: z.array(z.array(z.unknown())).describe("One array for each position of the tuples"),
+  output: lazySchema(() => z.array(z.array(z.unknown())).describe("One array for each position of the tuples")),
   metadata: {
     description: "Unzip array of tuples into multiple arrays",
     tags: ["core", "array"],
@@ -483,11 +484,11 @@ interface IndexOfInput {
   fromIndex?: number | undefined;
 }
 
-const IndexOfInputSchema = z.object({
+const IndexOfInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   value: z.unknown().optional().describe("The value"),
   fromIndex: z.number().optional().describe("The position to start the search from"),
-});
+}));
 
 type IndexOfProcedure = Procedure<IndexOfInput, number, { description: string; tags: string[] }>;
 
@@ -513,10 +514,10 @@ interface ContainsInput {
   value?: unknown;
 }
 
-const ContainsInputSchema = z.object({
+const ContainsInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type ContainsProcedure = Procedure<ContainsInput, boolean, { description: string; tags: string[] }>;
 
@@ -542,10 +543,10 @@ interface PushInput {
   value?: unknown;
 }
 
-const PushInputSchema = z.object({
+const PushInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type PushProcedure = Procedure<PushInput, unknown[], { description: string; tags: string[] }>;
 
@@ -571,10 +572,10 @@ interface UnshiftInput {
   value?: unknown;
 }
 
-const UnshiftInputSchema = z.object({
+const UnshiftInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("The array"),
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type UnshiftProcedure = Procedure<UnshiftInput, unknown[], { description: string; tags: string[] }>;
 
@@ -601,11 +602,11 @@ interface RangeInput {
   step?: number | undefined;
 }
 
-const RangeInputSchema = z.object({
+const RangeInputSchema = lazySchema(() => z.object({
   start: z.number().describe("The start position (inclusive)"),
   end: z.number().describe("The end position (exclusive)"),
   step: z.number().optional().describe("The step (default: 1)"),
-});
+}));
 
 type RangeProcedure = Procedure<RangeInput, number[], { description: string; tags: string[] }>;
 
@@ -615,7 +616,7 @@ export const MAX_RANGE_LENGTH = 1_000_000;
 const rangeProcedure: RangeProcedure = defineProcedure({
   path: ["range"],
   input: RangeInputSchema,
-  output: z.array(numberOutput("A number of the range")).describe("The numbers from start to end"),
+  output: lazySchema(() => z.array(builtSchema(numberOutput("A number of the range"))).describe("The numbers from start to end")),
   metadata: {
     description: "Generate array of numbers from start to end (exclusive)",
     tags: ["core", "array"],
@@ -666,14 +667,14 @@ interface FilterInput {
   invert?: boolean | undefined;
 }
 
-const FilterInputSchema = z.object({
+const FilterInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array to filter"),
   key: z.string().optional().describe("Property to match against"),
   value: z.unknown().optional().describe("Value to match (equality check)"),
   values: z.array(z.unknown()).optional().describe("Values to match (any of these)"),
   match: z.enum(["equals", "not", "in", "notIn", "contains", "startsWith", "endsWith", "gt", "gte", "lt", "lte"]).optional().describe("Match mode (default 'equals'): 'equals' and 'not' compare with value, 'in' and 'notIn' with values. 'contains', 'startsWith' and 'endsWith' compare strings. 'gt', 'gte', 'lt' and 'lte' compare numbers."),
   invert: z.boolean().optional().describe("Invert the filter"),
-});
+}));
 
 type FilterProcedure = Procedure<FilterInput, unknown[], { description: string; tags: string[] }>;
 
@@ -748,10 +749,10 @@ interface WhereInput {
   where: Record<string, unknown>;
 }
 
-const WhereInputSchema = z.object({
+const WhereInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array to filter"),
   where: z.record(z.string(), z.unknown()).describe("Object with key-value pairs to match"),
-});
+}));
 
 type WhereProcedure = Procedure<WhereInput, unknown[], { description: string; tags: string[] }>;
 
@@ -780,10 +781,10 @@ interface PluckInput {
   key: string;
 }
 
-const PluckInputSchema = z.object({
+const PluckInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array of objects"),
   key: z.string().describe("Property to extract"),
-});
+}));
 
 type PluckProcedure = Procedure<PluckInput, unknown[], { description: string; tags: string[] }>;
 
@@ -811,17 +812,17 @@ interface ArrPickInput {
   keys: string[];
 }
 
-const ArrPickInputSchema = z.object({
+const ArrPickInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array of objects"),
   keys: z.array(z.string()).describe("Properties to keep"),
-});
+}));
 
 type ArrPickProcedure = Procedure<ArrPickInput, unknown[], { description: string; tags: string[] }>;
 
 const arrPickProcedure: ArrPickProcedure = defineProcedure({
   path: ["arrPick"],
   input: ArrPickInputSchema,
-  output: z.array(z.record(z.string(), z.unknown())).describe("Each item with only the given fields"),
+  output: lazySchema(() => z.array(z.record(z.string(), z.unknown())).describe("Each item with only the given fields")),
   metadata: {
     description: "Keep only specified properties from all items",
     tags: ["core", "array", "transform"],
@@ -853,17 +854,17 @@ interface ArrOmitInput {
   keys: string[];
 }
 
-const ArrOmitInputSchema = z.object({
+const ArrOmitInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array of objects"),
   keys: z.array(z.string()).describe("Properties to remove"),
-});
+}));
 
 type ArrOmitProcedure = Procedure<ArrOmitInput, unknown[], { description: string; tags: string[] }>;
 
 const arrOmitProcedure: ArrOmitProcedure = defineProcedure({
   path: ["arrOmit"],
   input: ArrOmitInputSchema,
-  output: z.array(z.record(z.string(), z.unknown())).describe("Each item without the given fields"),
+  output: lazySchema(() => z.array(z.record(z.string(), z.unknown())).describe("Each item without the given fields")),
   metadata: {
     description: "Remove specified properties from all array items",
     tags: ["core", "array", "transform"],
@@ -896,11 +897,11 @@ interface PartitionInput {
   value?: unknown | undefined;
 }
 
-const PartitionInputSchema = z.object({
+const PartitionInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array to partition"),
   key: z.string().describe("Property to check for truthiness"),
   value: z.unknown().optional().describe("Value to match for truthy partition"),
-});
+}));
 
 interface PartitionOutput {
   /** Items that matched */
@@ -909,10 +910,10 @@ interface PartitionOutput {
   falsy: unknown[];
 }
 
-const PartitionOutputSchema = z.looseObject({
+const PartitionOutputSchema = lazySchema(() => z.looseObject({
   truthy: z.array(z.unknown()).describe("The items that pass the condition"),
   falsy: z.array(z.unknown()).describe("The items that do not pass the condition"),
-}) as z.ZodType<PartitionOutput>;
+}) as z.ZodType<PartitionOutput>);
 
 type PartitionProcedure = Procedure<PartitionInput, PartitionOutput, { description: string; tags: string[] }>;
 
@@ -955,11 +956,11 @@ interface CountInput {
   value?: unknown | undefined;
 }
 
-const CountInputSchema = z.object({
+const CountInputSchema = lazySchema(() => z.object({
   items: z.array(z.unknown()).describe("Array to count"),
   key: z.string().optional().describe("Optional property to check for truthiness"),
   value: z.unknown().optional().describe("Optional value to match"),
-});
+}));
 
 type CountProcedure = Procedure<CountInput, number, { description: string; tags: string[] }>;
 

@@ -6,7 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
-type BudgetClock: dist/draw.d.ts#BudgetClock
+type BudgetClock: @procedures/client/observed#BudgetClock (external)
 type CallerReader: dist/page-sources.d.ts#CallerReader
 CatalogError: dist/module.d.ts#CatalogError
 ChartsCheckInput: dist/types.d.ts#ChartsCheckInput
@@ -173,11 +173,6 @@ export declare const pageRowId: (kind: PageDocumentKind, id: string) => string;
 
 ### dist/datastore/index.d.ts#withPageTable
 export declare function withPageTable(catalog: Catalog): Catalog;
-
-### dist/draw.d.ts#BudgetClock
-export interface BudgetClock {
-    after(ms: number, run: () => void): () => void;
-}
 
 ### dist/draw.d.ts#DrawBlock
 export interface DrawBlock {

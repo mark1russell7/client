@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(statisticsModule)`, or with
 
 ## Procedures
 
-The package has 81 procedures in the namespace `statistics`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has a procedure in the namespace `statistics` for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.

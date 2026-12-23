@@ -7,7 +7,8 @@
  * - A line with the level `none` has a case too: the datastore must refuse a call that needs the capability.
  * - A capability that the datastore has no call for has no proof. Its case fails for each level that is not `none`.
  *
- * A wrong line fails its own case only. The case of a different line reads the list with the bad lines as `none`.
+ * A wrong line fails its own case, and it can fail the cases of the lines that use it. The case of a different line reads
+ * the list with the bad lines as `none`.
  *
  * The suite imports no test framework. The caller gives `describe` and `it`, as for the suite of
  * `@procedures/collections/testing`:
@@ -20,23 +21,42 @@
  * ```
  */
 
-import { ok } from "@mark1russell7/optional";
-import { rejects } from "@mark1russell7/rigor-testkit";
 import type { CollectionStorage } from "@procedures/collections";
 import { collectionStorageContract, type ContractCase, type ContractItem, type ContractStorage, type ContractTestApi, type ContractTestContext } from "@procedures/collections/testing";
 import assert from "node:assert/strict";
+import { setImmediate, setTimeout } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import type { Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter } from "../contract/adapter.js";
 import { CAPABILITIES, CAPABILITY_IDS, type CapabilityId, type CapabilityList } from "../contract/capabilities.js";
-import { openDatastore, type CatalogChanges, type Datastore, type DatastoreWrite } from "../contract/datastore.js";
-import { DatastoreRefusal } from "../contract/refusal.js";
-import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS } from "./fixtures.js";
+import { openDatastore, type Datastore } from "../contract/datastore.js";
+import { querySchemaOf } from "../contract/schema.js";
+import { DOCUMENT_PROOFS } from "./document-proofs.js";
+import { GRAPH_PROOFS } from "./graph-proofs.js";
+import { DEFINE_PROOFS } from "./define-proofs.js";
+import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS, TO_CATALOG } from "./fixtures.js";
+import { fill, keepsRows, refused, rowsOf, set, type Proof, type Proofs } from "./proof.js";
+import { FILE_PROOFS, KEY_PROOFS } from "./shape-proofs.js";
+import { SOURCE_PROOFS } from "./source-proofs.js";
+import { provenLevels, readCapabilityTable, type LineResult } from "./table.js";
 
 /** The options of the suite. */
 export interface AdapterContractOptions {
   /** This function makes an adapter of a new, empty store for the catalog of the suite. The case closes it at its end. */
   create(catalog: Catalog): StoreAdapter | Promise<StoreAdapter>;
+  /** This function lets a time in milliseconds pass for the store. The default is a real wait. An adapter with its own clock moves it. */
+  readonly pass?: (ms: number) => Promise<void>;
+  /**
+   * This function gives rows to the store in a different way than a write, for the proofs of the reads. A store that takes no
+   * write has it, for example an event log. `stored` is the stored name of a table.
+   */
+  readonly fill?: (adapter: StoreAdapter, stored: string, rows: readonly DatastoreRow[]) => Promise<void>;
+  /**
+   * The column of the adapter in a table of `capabilityTable`. The last case of the suite compares the results of the
+   * cases with the column.
+   */
+  readonly table?: { readonly text: string; readonly column: string };
 }
 
 /** One case of the suite. The case of a line has the id of its capability. */
@@ -46,16 +66,23 @@ export interface AdapterContractCase extends ContractCase {
 
 /** This function gives an adapter with a different capability list. Each method stays a method of the first adapter. */
 function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): StoreAdapter {
-  const { versionOf, run, reshape, observe } = adapter;
+  const { readOnly, versionOf, run, select, takes, reshape, observe, keySpace, bucket, documents, graph } = adapter;
   return {
     system: adapter.system,
     capabilities,
     collection: (stored) => adapter.collection(stored),
     write: (batch, options) => adapter.write(batch, options),
+    ...(readOnly !== undefined && { readOnly }),
     ...(versionOf && { versionOf: versionOf.bind(adapter) }),
     ...(run && { run: run.bind(adapter) }),
+    ...(select && { select: select.bind(adapter) }),
+    ...(takes && { takes: takes.bind(adapter) }),
     ...(reshape && { reshape: reshape.bind(adapter) }),
     ...(observe && { observe: observe.bind(adapter) }),
+    ...(keySpace && { keySpace: keySpace.bind(adapter) }),
+    ...(bucket && { bucket: bucket.bind(adapter) }),
+    ...(documents && { documents: documents.bind(adapter) }),
+    ...(graph && { graph: graph.bind(adapter) }),
     close: () => adapter.close(),
   };
 }
@@ -69,47 +96,11 @@ function withNone(list: CapabilityList, ids: readonly string[]): CapabilityList 
 /** The query of the people with some more parts. */
 const people = (parts: object): object => ({ format: "query/1", from: { table: "people" }, select: [{ column: "people._id", as: "id" }], ...parts });
 
-/** This function gives the rows of a good query. */
-async function rowsOf(store: Datastore, query: object): Promise<readonly unknown[]> {
-  const result = await store.query(query);
-  assert.ok(result.ok, `the query gave problems: ${JSON.stringify(result)}`);
-  return result.rows;
-}
-
-/** This function checks that a call is refused, because it needs the capability. */
-async function refused(call: () => Promise<unknown>, capability: CapabilityId): Promise<void> {
-  const error = await rejects(call, `a call that needs ${capability}`);
-  assert.ok(error instanceof DatastoreRefusal, `a call that needs ${capability} must reject with a DatastoreRefusal, not ${String(error)}`);
-  assert.deepEqual([error.code, error.capability], ["NO_CAPABILITY", capability], "the code and the capability of the refusal");
-}
-
-/** This function checks that a write rejects and changes no row of the two tables. */
-async function keepsRows(store: Datastore, what: string, batch: readonly DatastoreWrite[]): Promise<unknown> {
-  const tables = ["people", "tasks", "notes", "badges", "teams", "members"].map((name) => store.collection(name));
-  const before = await Promise.all(tables.map((table) => table.getAll()));
-  const error = await rejects(() => store.write(batch), what);
-  assert.deepEqual(await Promise.all(tables.map((table) => table.getAll())), before, `the rows after the refused write: ${what}`);
-  return error;
-}
-
-const set = (table: string, value: DatastoreRow, expectedVersion?: string | null): DatastoreWrite => ({ type: "set", table, id: value.id, row: value, ...(expectedVersion === undefined ? {} : { expectedVersion }) });
-
-/** This function writes rows one by one, so a store with no commit can do it. */
-async function fill(store: Datastore, table: string, rows: readonly DatastoreRow[]): Promise<void> {
-  for (const one of rows) await store.collection(table).set(one.id, one);
-}
-
-/** The proof of one line: the use of the capability, and the refusal of a call with the level `none`. */
-interface Proof {
-  readonly has: (store: Datastore, adapter: StoreAdapter) => Promise<void>;
-  readonly lacks?: (store: Datastore) => Promise<void>;
-}
-
 /** The query of one read capability, and the rows that it must give. */
 const readProof = (capability: CapabilityId, cases: readonly (readonly [query: object, rows: readonly unknown[]])[]): Proof => ({
-  has: async (store) => {
-    await fill(store, "people", PEOPLE);
-    await fill(store, "tasks", TASKS);
+  has: async (store, context) => {
+    await context.fill("people", PEOPLE);
+    await context.fill("tasks", TASKS);
     for (const [query, rows] of cases) assert.deepEqual(await rowsOf(store, query), rows, `the rows of the query ${JSON.stringify(query)}`);
   },
   lacks: (store) => refused(() => store.query(cases[0]![0]), capability),
@@ -119,8 +110,8 @@ const ids = (...list: readonly string[]): unknown[] => list.map((id) => ({ id })
 const OWNER = { table: "tasks", on: [{ left: "people._id", right: "tasks.owner" }] };
 const PAIR = [{ column: "people.name", as: "name" }, { column: "tasks.title", as: "title" }];
 
-/** The proof of each capability. A capability with no proof is not here. */
-const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
+/** The proofs of the reads, the writes, the transactions and the feed. A capability with no proof is not here. */
+const PROOFS: Proofs = {
   "filter": readProof("filter", [
     [people({ where: { "people.active": true, "people.age": { $gte: 24 } }, order: [{ column: "people.name", direction: "desc" }] }), ids("p4", "p1")],
     [people({ order: [{ column: "people.age" }, { column: "people._id", direction: "desc" }], limit: 3 }), ids("p3", "p4", "p2")],
@@ -136,9 +127,9 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
   ]),
   "link": {
     ...readProof("link", [[{ format: "query/1", from: { table: "people" }, joins: [OWNER], select: PAIR }, []]]),
-    has: async (store) => {
-      await fill(store, "people", PEOPLE);
-      await fill(store, "tasks", TASKS);
+    has: async (store, context) => {
+      await context.fill("people", PEOPLE);
+      await context.fill("tasks", TASKS);
       // A join has no order, so the test compares sorted rows.
       const sorted = async (joins: object[]) => (await rowsOf(store, { format: "query/1", from: { table: "people" }, joins, select: PAIR })).map((one) => JSON.stringify(one)).sort();
       const inner = [["Ada", "Dig"], ["Ada", "Water"], ["Dan", "Plant"]];
@@ -149,7 +140,7 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
       const titles = async (from: string, on: object, joined: string) =>
         (await rowsOf(store, { format: "query/1", from: { table: from }, joins: [{ table: joined, on: [on] }], select: PAIR.slice(joined === "people" ? 0 : 1) })).map((one) => JSON.stringify(one)).sort();
       assert.deepEqual(await titles("tasks", { left: "tasks.owner", right: "people._id" }, "people"), text(inner), "the rows of a join through a ref column");
-      await fill(store, "notes", [row("n1", { person: "p1" }), row("n2", { person: "p2" })]);
+      await context.fill("notes", [row("n1", { person: "p1" }), row("n2", { person: "p2" })]);
       assert.deepEqual(await titles("notes", { left: "notes.person", right: "tasks.owner" }, "tasks"), ["Dig", "Water"].map((title) => JSON.stringify({ title })), "the rows of a join of two ref columns of one table");
       const wrong = await store.query({ format: "query/1", from: { table: "tasks" }, joins: [{ table: "teams", on: [{ left: "tasks.owner", right: "teams._id" }] }] });
       assert.equal(wrong.ok, false, "a join of a ref column with the id of a different table must give a problem");
@@ -170,10 +161,46 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
       assert.deepEqual(await store.collection("people").getAll(), [PEOPLE[0]], "the people after a refused batch");
       assert.deepEqual(await store.collection("teams").getAll(), [row("g1", { title: "Garden" })], "the teams after a refused batch");
     },
-    lacks: (store) => refused(() => store.write([set("people", PEOPLE[0]!), set("people", PEOPLE[1]!)]), "commit"),
+    lacks: (store) => refused(() => store.write([set("people", PEOPLE[0]!), set("teams", row("g1", {}))]), "commit"),
+  },
+  "one-record": {
+    has: async (store) => {
+      const table = store.collection("people");
+      const [old, next] = [row("p1", { name: "Old", age: 1, page: "old" }), row("p1", { name: "New", age: 2, page: "new" })];
+      await fill(store, "people", [old]);
+      for (let turn = 0; turn < 20; turn++) {
+        let isDone = false;
+        const written = table.set("p1", turn % 2 === 0 ? next : old).finally(() => (isDone = true));
+        try {
+          while (!isDone) {
+            const one = await table.get("p1");
+            assert.ok(isDeepStrictEqual(one, old) || isDeepStrictEqual(one, next), `a read during a write must give one full row, not ${JSON.stringify(one)}`);
+            // A store with no input or output finishes a read before each other task, so the loop gives them a turn.
+            await setImmediate();
+          }
+        } finally {
+          // The case closes the store at its end, so the write ends first.
+          await written;
+        }
+        assert.deepEqual(await table.get("p1"), turn % 2 === 0 ? next : old, "the row after the write");
+      }
+    },
+    lacks: (store) => refused(() => store.write([set("people", PEOPLE[0]!)]), "one-record"),
+  },
+  "one-container": {
+    has: async (store) => {
+      const table = store.collection("people");
+      assert.deepEqual(await store.write([...PEOPLE.map((one) => set("people", one)), { type: "delete", table: "people", id: "p2" }]), [true, true, true, true, true], "the result of each write of a batch");
+      assert.equal(await table.size(), 3, "the count of the rows after the batch");
+      if (store.capabilities.version.level === "none") return;
+      const taken = await store.write([set("people", row("p5", { name: "Eve" })), set("people", PEOPLE[0]!, null)]).then(() => true, () => false);
+      // A store that takes the old version fails the case of the line `version`, and not this case.
+      if (!taken) assert.equal(await table.has("p5"), false, "a row of a refused batch");
+    },
+    lacks: (store) => refused(() => store.write([set("people", PEOPLE[0]!), set("people", PEOPLE[1]!)]), "one-container"),
   },
   "version": {
-    has: async (store, adapter) => {
+    has: async (store, { adapter }) => {
       const table = store.collection("people");
       const versionOf = (value: DatastoreRow): string => {
         const version = adapter.versionOf!(value);
@@ -265,38 +292,65 @@ const PROOFS: Readonly<Partial<Record<CapabilityId, Proof>>> = {
   },
 };
 
-/** The language of the changes of the suite: the one change is the next catalog. */
-const TO_CATALOG: CatalogChanges<Catalog, never> = { apply: (_catalog, [next]) => ok(next!), problemText: String };
+/** All proofs of the suite. */
+const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS, ...DOCUMENT_PROOFS, ...GRAPH_PROOFS, ...SOURCE_PROOFS };
+
+/** This function waits. A store of a server has its own clock, so only a real wait lets its time pass. */
+const wait = async (ms: number): Promise<void> => {
+  await setTimeout(ms);
+};
+
+/** This function gives the function that fills the tables of a store. The default is a write of each row. */
+const filler =
+  ({ fill: own }: AdapterContractOptions, store: Datastore<Catalog>, adapter: StoreAdapter) =>
+  (table: string, rows: readonly DatastoreRow[]): Promise<void> =>
+    own === undefined ? fill(store, table, rows) : own(adapter, querySchemaOf(store.catalog).byName.get(table)!.record.stored, rows);
 
 /** This function makes a datastore for a case, and closes it at the end. */
-async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore<Catalog>, adapter: StoreAdapter) => Promise<void>): Promise<void> {
-  const adapter = await options.create(CONTRACT_CATALOG);
+async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore<Catalog>, adapter: StoreAdapter) => Promise<void>, catalog: Catalog = CONTRACT_CATALOG): Promise<void> {
+  const adapter = await options.create(catalog);
   try {
-    await body(openDatastore({ catalog: CONTRACT_CATALOG, adapter: withCapabilities(adapter, listOf(adapter)), changes: TO_CATALOG }), adapter);
+    await body(openDatastore({ catalog, adapter: withCapabilities(adapter, listOf(adapter)), changes: TO_CATALOG }), adapter);
   } finally {
     await adapter.close();
   }
 }
 
-/** The lines that `adapterProblems` finds, but not the line of the case. */
-const otherProblems = (adapter: StoreAdapter, own?: CapabilityId): string[] => adapterProblems(adapter).flatMap(({ capability }) => (capability === own ? [] : [capability]));
+/** This function gives the list with each bad line as `none`, and with each line that is built on it. The line of the case stays. */
+function goodLines(adapter: StoreAdapter, own?: CapabilityId, more: readonly CapabilityId[] = []): CapabilityList {
+  let list = withNone(adapter.capabilities, more);
+  for (;;) {
+    const bad = adapterProblems(withCapabilities(adapter, list)).flatMap(({ capability }) => (capability === own ? [] : [capability]));
+    if (bad.length === 0) return list;
+    list = withNone(list, bad);
+  }
+}
 
 /** This function makes the case of one line. */
-function lineCase(options: AdapterContractOptions, capability: CapabilityId): AdapterContractCase {
+function lineCase(options: AdapterContractOptions, capability: CapabilityId, report: (result: LineResult) => void): AdapterContractCase {
+  const proof = ALL_PROOFS[capability];
   return {
     name: `${capability}: ${CAPABILITIES[capability].title}`,
     capability,
     run: () =>
       withStore(
         options,
-        (adapter) => withNone(adapter.capabilities, otherProblems(adapter, capability)),
+        (adapter) => goodLines(adapter, capability),
         async (store, adapter) => {
           const { level } = store.capabilities[capability];
-          const proof = PROOFS[capability];
-          if (level === "none") return proof?.lacks?.(store);
-          assert.ok(proof !== undefined, `the list says ${capability}: ${level}, and the datastore has no call that uses it. Name the level none`);
-          await proof.has(store, adapter);
+          let passed = false;
+          try {
+            if (level === "none") await proof?.lacks?.(store);
+            else {
+              assert.ok(proof?.has !== undefined, `the list says ${capability}: ${level}, and the datastore has no call that uses it. Name the level none`);
+              await proof.has(store, { adapter, pass: options.pass ?? wait, fill: filler(options, store, adapter) });
+            }
+            passed = true;
+          } finally {
+            report({ capability, level, passed });
+          }
         },
+        proof?.catalog,
       ),
   };
 }
@@ -308,9 +362,10 @@ function changeCase(options: AdapterContractOptions): AdapterContractCase {
     run: (context) =>
       withStore(
         options,
-        (adapter) => withNone(adapter.capabilities, otherProblems(adapter)),
+        (adapter) => goodLines(adapter),
         async (store, adapter) => {
-          if (store.capabilities.commit.level === "none") return context?.skip?.("The store has no commit of many rows");
+          const missing = (["define-container", "define-field"] as const).filter((id) => store.capabilities[id].level === "none");
+          if (missing.length > 0) return context?.skip?.(`The list has the level none for ${missing.join(" and ")}`);
           const people = store.collection("people");
           await people.set("p1", PEOPLE[0]!);
           const result = await store.change([NEXT_CATALOG]);
@@ -373,23 +428,42 @@ function collectionCases(options: AdapterContractOptions): AdapterContractCase[]
   const create = async (): Promise<ContractStorage> => {
     const adapter = await options.create(CONTRACT_CATALOG);
     // The suite tests a storage without versions here. The case of the line `version` tests the versions.
-    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: withCapabilities(adapter, withNone(adapter.capabilities, [...otherProblems(adapter), "version"])) });
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: withCapabilities(adapter, goodLines(adapter, undefined, ["version"])) });
     return itemStorage(store.collection("documents"), () => store.close());
   };
   return collectionStorageContract({ create }).map(({ name, run }) => ({
     name: `collection: ${name}`,
     run: async (context?: ContractTestContext) => {
       const adapter = await options.create(CONTRACT_CATALOG);
-      const single = adapter.capabilities.commit?.level === "none";
+      const single = goodLines(adapter)["one-container"].level === "none";
       await adapter.close();
-      if (single) return context?.skip?.("The store has no commit of many rows");
+      if (single) return context?.skip?.("The store has no batch of many rows");
       await run(context);
     },
   }));
 }
 
-/** This function gives the cases of the contract for an adapter. These are the form of its list, one case for each line, a change of the catalog, and the cases of a collection. */
+/** This function makes the case of the table: the column of the adapter has the level that each case of a line showed. */
+function tableCase({ text, column }: NonNullable<AdapterContractOptions["table"]>, results: readonly LineResult[]): AdapterContractCase {
+  return {
+    name: `the table of the capabilities has the results of this suite in the column ${column}`,
+    run: async () => {
+      const known = readCapabilityTable(text)[column];
+      assert.ok(known !== undefined, `the table has no column ${column}`);
+      const proven = provenLevels(results);
+      // A run of some cases only compares the lines of these cases.
+      const ran = results.map(({ capability }) => capability);
+      assert.deepEqual(Object.fromEntries(ran.map((id) => [id, known[id]])), Object.fromEntries(ran.map((id) => [id, proven[id]])), `the levels of the column ${column}`);
+    },
+  };
+}
+
+/**
+ * This function gives the cases of the contract for an adapter. These are the form of its list, one case for each line, a
+ * change of the catalog, and the cases of a collection. With the option `table`, the last case checks the table.
+ */
 export function adapterContract(options: AdapterContractOptions): AdapterContractCase[] {
+  const results: LineResult[] = [];
   return [
     {
       name: "the capability list has one good line for each capability",
@@ -403,9 +477,10 @@ export function adapterContract(options: AdapterContractOptions): AdapterContrac
         }
       },
     },
-    ...CAPABILITY_IDS.map((capability) => lineCase(options, capability)),
+    ...CAPABILITY_IDS.map((capability) => lineCase(options, capability, (result) => results.push(result))),
     changeCase(options),
     ...collectionCases(options),
+    ...(options.table === undefined ? [] : [tableCase(options.table, results)]),
   ];
 }
 

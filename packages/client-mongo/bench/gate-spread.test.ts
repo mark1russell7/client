@@ -1,10 +1,11 @@
 /** The tests of the measures of a paired write child and of the spread of its cases. The times are data, so the tests do not depend on the computer. */
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { childRecords, pairedChildOrder, type ChildSource } from "@mark1russell7/rigor-bench";
-import { caseLevel, heldSlowdown } from "./gate-verdict.js";
+import { caseLevel, heldSlowdown, WRITE_CASES } from "./gate-verdict.js";
 import { differenceOf, jobsOf, readChildren, spreadOf, type ChildLine, type ChildRead } from "./gate-spread.js";
-import { PAIRED_BURSTS, pairedBurstsOf } from "./write-cases.js";
+import { GATE_BURSTS, PAIRED_BURSTS, pairedBurstsOf, writeUrlOf } from "./write-cases.js";
 import { blockLogRatios, blockRecords, timesInOrder } from "./write-blocks.js";
 
 const STEPS = 4;
@@ -60,9 +61,26 @@ describe("the block ratio of a paired child", () => {
 
 describe("the counts of the bursts of the paired children", () => {
   it("reads the count of each named case, and gives the count of the gate for the others", () => {
-    const bursts = pairedBurstsOf("one-10=48,many-1=16");
-    expect(["one-10", "many-1", "part-1"].map(bursts)).toEqual([48, 16, PAIRED_BURSTS]);
-    expect(pairedBurstsOf()("one-10")).toBe(PAIRED_BURSTS);
+    const bursts = pairedBurstsOf("one-10=8,one-100=4");
+    expect(["one-10", "one-100", "part-1", "one-1"].map(bursts)).toEqual([8, 4, 16, PAIRED_BURSTS]);
+  });
+
+  it("gives each write case of the gate the count of the runs behind its limit", () => {
+    expect(WRITE_CASES.map(pairedBurstsOf())).toEqual([48, 16, 16]);
+    expect(Object.keys(GATE_BURSTS)).toEqual(WRITE_CASES);
+  });
+
+  it("sends the write children to the MongoDB of the writes, or to the one MongoDB of the run", () => {
+    expect(writeUrlOf({ MONGO_WRITE_URL: "mongodb://writes", MONGO_TEST_URL: "mongodb://reads" })).toBe("mongodb://writes");
+    expect(writeUrlOf({ MONGO_WRITE_URL: "", MONGO_TEST_URL: "mongodb://reads" })).toBe("mongodb://reads");
+    expect(() => writeUrlOf({})).toThrow(RangeError);
+  });
+
+  it("starts the MongoDB of the writes with its files in memory in the job of the gate", () => {
+    const action = readFileSync(new URL("../../../.github/actions/store-gate-job/action.yml", import.meta.url), "utf8");
+    expect(action).toMatch(/memory-files:\n {4}description: .+\n {4}default: writes\n/);
+    expect(action).toMatch(/if: inputs\.memory-files == 'writes'\n +uses: \.\/\.github\/actions\/start-mongo\n +with:\n +name: mongo-writes\n +port: "27018"\n +memory-files: "1"/);
+    expect(action).toContain("MONGO_WRITE_URL: ${{ inputs.memory-files == 'writes' && 'mongodb://localhost:27018/");
   });
 
   it("refuses an odd count, a text that is no count and an unknown case", () => {

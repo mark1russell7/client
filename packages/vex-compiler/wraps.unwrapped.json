@@ -1,0 +1,20 @@
+{
+  "homes": {
+    "@mark1russell7/vex-compiler/module": {
+      "emitModule": {
+        "kind": "hand-written",
+        "procedure": "vex.compiler.emitModule",
+        "reason": "Its domains have names, because a domain holds functions. An op of a formula has no meaning without its domain."
+      },
+      "emitSheetModule": {
+        "kind": "hand-written",
+        "procedure": "vex.compiler.emitSheetModule",
+        "reason": "Its domains have names, because a domain holds functions. Its columns and its cells are records, not maps."
+      },
+      "functionText": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `f: (...a: never[]) => unknown`."
+      }
+    }
+  }
+}

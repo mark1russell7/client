@@ -47,6 +47,7 @@
 
 import { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects } from "../effects.js";
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { anyOutput, booleanOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type {
@@ -77,56 +78,56 @@ export { anySchema } from "./schemas.js";
 // value is undefined (over HTTP, { value: undefined } arrives as {})
 const operand = (description: string) => z.unknown().optional().describe(description);
 
-const ChainInputSchema = z.looseObject({
+const ChainInputSchema = lazySchema(() => z.looseObject({
   steps: z.array(z.unknown()).describe("The steps, in order: calls or values. A step can read an earlier result as { $ref: name } or { $ref: \"$last\" }."),
   passThrough: z.boolean().optional().describe("Give each step that has no input the result of the step before"),
   initialInput: operand("The input of the first step when passThrough is true"),
-});
-const ParallelInputSchema = z.looseObject({
+}));
+const ParallelInputSchema = lazySchema(() => z.looseObject({
   tasks: z.array(z.unknown()).describe("The tasks to run at the same time: calls or values"),
   concurrency: z.number().int().min(1).optional().describe("The most tasks that run at the same time (default: all)"),
   failFast: z.boolean().optional().describe("Stop at the first error (default: false)"),
-});
-const ConditionalInputSchema = z.looseObject({
+}));
+const ConditionalInputSchema = lazySchema(() => z.looseObject({
   condition: operand("The condition: a value or a call. A truthy result runs then, a falsy one runs else."),
   then: operand("The program for a truthy condition"),
   else: operand("The program for a falsy condition (default: undefined)"),
-});
-const LogicInputSchema = z.looseObject({
+}));
+const LogicInputSchema = lazySchema(() => z.looseObject({
   values: z.array(z.unknown()).describe("The operands, in order: values or calls. The evaluation stops at the deciding value."),
-});
+}));
 // not, all, any and none take values (roadmap R29, the owner's choice). They do not run a call in
 // their operands: a call is an object, thus truthy. In a program, the calls of their input run
 // first, as for each procedure that is not control flow. client.and and client.or run calls.
-const NotInputSchema = z.looseObject({
+const NotInputSchema = lazySchema(() => z.looseObject({
   value: operand("The value to negate. This procedure does not run a call: a call is an object, thus truthy."),
-});
-const VariadicBoolInputSchema = z.looseObject({
+}));
+const VariadicBoolInputSchema = lazySchema(() => z.looseObject({
   values: z
     .array(z.unknown())
     .describe("The values to evaluate. This procedure does not run calls: a call is an object, thus truthy. client.and and client.or run calls."),
-});
-const MapInputSchema = z.looseObject({
+}));
+const MapInputSchema = lazySchema(() => z.looseObject({
   items: operand("The array, or a call that gives it"),
   fn: operand("The call to run for each item. It reads the item as { $ref: \"item\" } (or the name in as) and the position as { $ref: \"index\" }."),
   as: z.string().optional().describe("The $ref name of the item in fn (default: item)"),
   results: operand("Results that were computed before (old form)"),
-});
-const ReduceInputSchema = z.looseObject({
+}));
+const ReduceInputSchema = lazySchema(() => z.looseObject({
   items: operand("The array, or a call that gives it"),
   initial: operand("The first accumulator value"),
   fn: operand("The call to run for each item. It reads { $ref: \"acc\" }, { $ref: \"item\" } and { $ref: \"index\" }; its result is the next accumulator."),
   accumulated: operand("A result that was computed before (old form)"),
-});
-const ValueInputSchema = z.looseObject({ value: operand("The value") });
-const ThrowInputSchema = z.looseObject({
+}));
+const ValueInputSchema = lazySchema(() => z.looseObject({ value: operand("The value") }));
+const ThrowInputSchema = lazySchema(() => z.looseObject({
   message: z.string().describe("The error message"),
   code: z.string().optional().describe("The error code"),
-});
-const TryCatchInputSchema = z.looseObject({
+}));
+const TryCatchInputSchema = lazySchema(() => z.looseObject({
   try: operand("The program to try"),
   catch: operand("The program or value for an error. It reads the message as { $ref: \"error\" }."),
-});
+}));
 
 
 // =============================================================================
@@ -172,10 +173,10 @@ interface ChainOutput {
   final: unknown;
 }
 
-const ChainOutputSchema = z.looseObject({
+const ChainOutputSchema = lazySchema(() => z.looseObject({
   results: z.array(z.unknown()).describe("The result of each step, in order"),
   final: z.unknown().optional().describe("The result of the last step"),
-}) as z.ZodType<ChainOutput>;
+}) as z.ZodType<ChainOutput>);
 
 type ChainProcedure = Procedure<ChainInput, ChainOutput, { description: string; tags: string[] }>;
 
@@ -259,15 +260,15 @@ interface TraceOutput {
   steps: TraceRow[];
 }
 
-const TraceInputSchema = z.looseObject({
+const TraceInputSchema = lazySchema(() => z.looseObject({
   steps: z.array(z.unknown()).describe("The steps of a client.chain program, in order: calls or values"),
   passThrough: z.boolean().optional().describe("Give each step that has no input the result of the step before"),
   initialInput: operand("The input of the first step when passThrough is true"),
   upTo: z.number().int().min(0).optional().describe("The index of the last step to run (default: all steps)"),
   sampleLimit: z.number().int().min(0).optional().describe("The most items of each array in the output of a row. The next step gets the full value."),
-});
+}));
 
-const TraceOutputSchema = z.looseObject({
+const TraceOutputSchema = lazySchema(() => z.looseObject({
   steps: z
     .array(
       z.looseObject({
@@ -282,7 +283,7 @@ const TraceOutputSchema = z.looseObject({
       })
     )
     .describe("One row for each step, in order"),
-}) as z.ZodType<TraceOutput>;
+}) as z.ZodType<TraceOutput>);
 
 /** The narrowing of each call of `client.trace`: the call changes nothing. */
 const TRACE_NARROWING: CapabilityRequest = Object.freeze({ effects: Object.freeze({ writes: Object.freeze([]) }) });
@@ -441,7 +442,7 @@ interface ParallelOutput {
   errors: Array<{ index: number; error: string }>;
 }
 
-const ParallelOutputSchema = z.looseObject({
+const ParallelOutputSchema = lazySchema(() => z.looseObject({
   results: z.array(z.unknown()).describe("The result of each task, in the order of the tasks"),
   allSucceeded: z.boolean().describe("True when no task failed"),
   errors: z
@@ -452,7 +453,7 @@ const ParallelOutputSchema = z.looseObject({
       })
     )
     .describe("The failed tasks"),
-}) as z.ZodType<ParallelOutput>;
+}) as z.ZodType<ParallelOutput>);
 
 type ParallelProcedure = Procedure<ParallelInput, ParallelOutput, { description: string; tags: string[] }>;
 
@@ -659,9 +660,9 @@ interface MapOutput {
   results: unknown[];
 }
 
-const MapOutputSchema = z.looseObject({
+const MapOutputSchema = lazySchema(() => z.looseObject({
   results: z.array(z.unknown()).describe("The result of fn for each item, in order"),
-}) as z.ZodType<MapOutput>;
+}) as z.ZodType<MapOutput>);
 
 type MapProcedure = Procedure<MapInput, MapOutput, { description: string; tags: string[] }>;
 
@@ -794,7 +795,7 @@ type ThrowProcedure = Procedure<ThrowInput, never, { description: string; tags: 
 const throwProcedure: ThrowProcedure = defineProcedure({
   path: ["throw"],
   input: ThrowInputSchema as any,
-  output: z.never().describe("client.throw never gives a value: it throws"),
+  output: lazySchema(() => z.never().describe("client.throw never gives a value: it throws")),
   metadata: {
     description: "Throw an error",
     tags: ["core", "control-flow"],
@@ -833,11 +834,11 @@ interface TryCatchOutput {
   error?: string;
 }
 
-const TryCatchOutputSchema = z.looseObject({
+const TryCatchOutputSchema = lazySchema(() => z.looseObject({
   success: z.boolean().describe("True when the try operand did not throw"),
   value: z.unknown().optional().describe("The value of the try operand, or of the catch operand after an error"),
   error: z.string().optional().describe("The error message of the try operand"),
-}) as z.ZodType<TryCatchOutput>;
+}) as z.ZodType<TryCatchOutput>);
 
 type TryCatchProcedure = Procedure<TryCatchInput, TryCatchOutput, { description: string; tags: string[] }>;
 

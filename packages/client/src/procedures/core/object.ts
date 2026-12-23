@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { anyOutput, arrayOutput, booleanOutput, recordOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -94,11 +95,11 @@ interface GetInput {
   default?: unknown | undefined;
 }
 
-const GetInputSchema = z.object({
+const GetInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
   path: z.string().describe("The path of the field, with dots (for example user.name)"),
   default: z.unknown().optional().describe("The value to give when the path has no value"),
-});
+}));
 
 type GetProcedure = Procedure<GetInput, unknown, { description: string; tags: string[] }>;
 
@@ -126,11 +127,11 @@ interface SetInput {
   value?: unknown;
 }
 
-const SetInputSchema = z.object({
+const SetInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
   path: z.string().describe("The path of the field, with dots (for example user.name)"),
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type SetProcedure = Procedure<SetInput, Record<string, unknown>, { description: string; tags: string[] }>;
 
@@ -156,10 +157,10 @@ interface MergeInput {
   deep?: boolean | undefined;
 }
 
-const MergeInputSchema = z.object({
+const MergeInputSchema = lazySchema(() => z.object({
   objects: z.array(z.record(z.string(), z.unknown())).describe("The objects"),
   deep: z.boolean().optional().describe("Merge nested objects too"),
-});
+}));
 
 type MergeProcedure = Procedure<MergeInput, Record<string, unknown>, { description: string; tags: string[] }>;
 
@@ -211,16 +212,16 @@ interface KeysInput {
   object: Record<string, unknown>;
 }
 
-const KeysInputSchema = z.object({
+const KeysInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
-});
+}));
 
 type KeysProcedure = Procedure<KeysInput, string[], { description: string; tags: string[] }>;
 
 const keysProcedure: KeysProcedure = defineProcedure({
   path: ["keys"],
   input: KeysInputSchema,
-  output: z.array(z.string()).describe("The own keys of the object"),
+  output: lazySchema(() => z.array(z.string()).describe("The own keys of the object")),
   metadata: {
     description: "Get array of object keys",
     tags: ["core", "object"],
@@ -238,9 +239,9 @@ interface ValuesInput {
   object: Record<string, unknown>;
 }
 
-const ValuesInputSchema = z.object({
+const ValuesInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
-});
+}));
 
 type ValuesProcedure = Procedure<ValuesInput, unknown[], { description: string; tags: string[] }>;
 
@@ -265,9 +266,9 @@ interface EntriesInput {
   object: Record<string, unknown>;
 }
 
-const EntriesInputSchema = z.object({
+const EntriesInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
-});
+}));
 
 type EntriesOutput = Array<[string, unknown]>;
 
@@ -276,7 +277,7 @@ type EntriesProcedure = Procedure<EntriesInput, EntriesOutput, { description: st
 const entriesProcedure: EntriesProcedure = defineProcedure({
   path: ["entries"],
   input: EntriesInputSchema,
-  output: z.array(z.tuple([z.string(), z.unknown()])).describe("The [key, value] pairs of the object"),
+  output: lazySchema(() => z.array(z.tuple([z.string(), z.unknown()])).describe("The [key, value] pairs of the object")),
   metadata: {
     description: "Get array of [key, value] pairs",
     tags: ["core", "object"],
@@ -294,9 +295,9 @@ interface FromEntriesInput {
   entries: Array<[string, unknown]>;
 }
 
-const FromEntriesInputSchema = z.object({
+const FromEntriesInputSchema = lazySchema(() => z.object({
   entries: z.array(z.tuple([z.string(), z.unknown()])).describe("The [key, value] pairs"),
-});
+}));
 
 type FromEntriesProcedure = Procedure<FromEntriesInput, Record<string, unknown>, { description: string; tags: string[] }>;
 
@@ -322,10 +323,10 @@ interface PickInput {
   keys: string[];
 }
 
-const PickInputSchema = z.object({
+const PickInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
   keys: z.array(z.string()).describe("The keys"),
-});
+}));
 
 type PickProcedure = Procedure<PickInput, Record<string, unknown>, { description: string; tags: string[] }>;
 
@@ -358,10 +359,10 @@ interface OmitInput {
   keys: string[];
 }
 
-const OmitInputSchema = z.object({
+const OmitInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
   keys: z.array(z.string()).describe("The keys"),
-});
+}));
 
 type OmitProcedure = Procedure<OmitInput, Record<string, unknown>, { description: string; tags: string[] }>;
 
@@ -394,10 +395,10 @@ interface HasInput {
   path: string;
 }
 
-const HasInputSchema = z.object({
+const HasInputSchema = lazySchema(() => z.object({
   object: z.record(z.string(), z.unknown()).describe("The object"),
   path: z.string().describe("The path of the field, with dots (for example user.name)"),
-});
+}));
 
 type HasProcedure = Procedure<HasInput, boolean, { description: string; tags: string[] }>;
 

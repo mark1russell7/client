@@ -4,65 +4,15 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MongoClient, type Db, type Document } from "mongodb";
+import { MongoClient, type Db } from "mongodb";
 import { versionConflictsOf } from "@procedures/collections";
 import { MongoDocumentStorage, versionOfStored, type MongoDocumentStorageOptions } from "./document-storage.js";
+import { memoryDb } from "../../test/memory-db.js";
 
 interface Note {
   title?: string;
   n?: number;
   _version?: string;
-}
-
-/** A database in memory with one collection. It knows the filters that a write of one id uses: `_id`, `$in` of `_id` and `_seq`. */
-function memoryDb(): { db: Db; docs: Map<unknown, Document>; between: { run?: (() => void) | undefined } } {
-  const docs = new Map<unknown, Document>();
-  const between: { run?: (() => void) | undefined } = {};
-  let seq = 0;
-  const passes = (doc: Document, filter: Document): boolean => {
-    const id = filter["_id"] as { $in?: unknown[] } | string | undefined;
-    if (id !== undefined && !(typeof id === "object" ? id.$in!.includes(doc["_id"]) : id === doc["_id"])) return false;
-    if ((filter["_tomb"] as { $ne?: unknown } | undefined)?.$ne === true && doc["_tomb"] === true) return false;
-    if (filter["_tomb"] === true && doc["_tomb"] !== true) return false;
-    const guard = filter["_seq"] as { $exists?: boolean } | number | undefined;
-    if (guard === undefined) return true;
-    return typeof guard === "number" ? doc["_seq"] === guard : guard.$exists === (doc["_seq"] !== undefined);
-  };
-  const found = (filter: Document): Document[] => [...docs.values()].filter((doc) => passes(doc, filter)).map((doc) => structuredClone(doc));
-  const cursor = (filter: Document): unknown => {
-    const self = { sort: () => self, limit: () => self, toArray: async () => found(filter) };
-    return self;
-  };
-  const replace = (filter: Document, doc: Document, upsert: boolean): number => {
-    if (found(filter).length === 0) {
-      if (!upsert) return 0;
-      if (docs.has(doc["_id"])) throw Object.assign(new Error("E11000 duplicate key error"), { code: 11000 });
-    }
-    docs.set(doc["_id"], structuredClone(doc));
-    return 1;
-  };
-  const items = {
-    createIndexes: async () => [],
-    find: cursor,
-    findOne: async (filter: Document) => found(filter)[0] ?? null,
-    countDocuments: async (filter: Document) => found(filter).length,
-    replaceOne: async (filter: Document, doc: Document, options?: { upsert?: boolean }) => ({ matchedCount: replace(filter, doc, options?.upsert === true) }),
-    bulkWrite: async (operations: Array<{ replaceOne: { filter: Document; replacement: Document; upsert?: boolean } }>) => {
-      between.run?.();
-      between.run = undefined;
-      let matchedCount = 0;
-      for (const { replaceOne } of operations) matchedCount += replace(replaceOne.filter, replaceOne.replacement, replaceOne.upsert === true);
-      return { matchedCount };
-    },
-  };
-  const counters = {
-    updateOne: async () => ({ upsertedCount: 1 }),
-    findOne: async () => null,
-    findOneAndUpdate: async (_filter: unknown, _update: unknown, options: { projection?: unknown }) =>
-      options.projection ? { lastRelease: { from: seq, inLease: true } } : { seq: ++seq, epoch: "e" },
-  };
-  const db = { collection: (name: string) => (name === "__storage_counters" ? counters : items) } as unknown as Db;
-  return { db, docs, between };
 }
 
 describe("versionField without a server", () => {

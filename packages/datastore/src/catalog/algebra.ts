@@ -8,10 +8,13 @@ import { err, ok, type Result } from "@mark1russell7/optional";
 import { pointerText } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import type { SchemaChange } from "./change.js";
-import { applyChanges, type ChangeProblem } from "./changes.js";
+import { applyChanges } from "./changes.js";
 import { checkCatalog } from "./check.js";
 import { FORMULA_TYPE, REF_TYPE, SIDES, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type Stamp, type TableRecord } from "./records.js";
 import { CatalogSchema, SchemaChangeSchema } from "./schema.js";
+import { recordText, shapeAdd, shapeChangeText, shapeEdits } from "./shape-diff.js";
+import { COLLECTION_NAMES, recordsIn, SHAPE_COLLECTION_NAMES, type CatalogRecords, type CollectionName } from "./shapes.js";
+import { partsOf, type ChangeProblem } from "./step.js";
 
 /** The change algebra of the catalogs of one workspace. */
 export type SchemaAlgebra = ChangeAlgebra<Catalog, SchemaChange, ChangeProblem>;
@@ -19,17 +22,13 @@ export type SchemaAlgebra = ChangeAlgebra<Catalog, SchemaChange, ChangeProblem>;
 /** A catalog with more different records than this gets one `set-records` in the place of typed changes. */
 const TYPED_RECORDS = 200;
 
-const COLLECTIONS = ["tables", "columns", "links"] as const;
+/** The collections in the order of the typed changes: a link makes tables and columns, and a container comes before its parts. */
+const CHANGE_ORDER: readonly CollectionName[] = ["links", "tables", "columns", ...SHAPE_COLLECTION_NAMES];
 
 /** The records of a catalog by id. */
-interface ById {
-  readonly tables: ReadonlyMap<string, TableRecord>;
-  readonly columns: ReadonlyMap<string, ColumnRecord>;
-  readonly links: ReadonlyMap<string, LinkRecord>;
-}
+type ById = { readonly [K in CollectionName]: ReadonlyMap<string, CatalogRecords[K]> };
 
-const mapOf = <T extends CatalogRecord>(records: readonly T[]): Map<string, T> => new Map(records.map((record) => [record.id, record]));
-const byId = ({ tables, columns, links }: Catalog): ById => ({ tables: mapOf(tables), columns: mapOf(columns), links: mapOf(links) });
+const byId = (catalog: Catalog): ById => Object.fromEntries(COLLECTION_NAMES.map((collection) => [collection, new Map(recordsIn(catalog, collection).map((record) => [record.id, record]))])) as unknown as ById;
 const same = (a: unknown, b: unknown): boolean => a === b || canonicalJson({ value: a }) === canonicalJson({ value: b });
 
 /** This function gives the records of `after` that `before` does not have in the same form. */
@@ -37,12 +36,17 @@ function differing<T extends CatalogRecord>(before: ReadonlyMap<string, T>, afte
   return after.filter((record) => !same(before.get(record.id), record));
 }
 
+/** This function gives the different records of each collection that has one. */
+function allDiffering(now: ById, after: Catalog): (readonly [CollectionName, readonly CatalogRecord[]])[] {
+  return CHANGE_ORDER.map((collection) => [collection, differing<CatalogRecord>(now[collection], recordsIn(after, collection))] as const).filter(([, records]) => records.length > 0);
+}
+
 /** This function counts the fields that are different between the records of `after` and `doc`. A change of a diff must make it smaller. */
 function distance(doc: Catalog, after: Catalog): number {
   const now = byId(doc);
   let count = 0;
-  for (const kind of COLLECTIONS) {
-    for (const record of after[kind]) {
+  for (const kind of COLLECTION_NAMES) {
+    for (const record of recordsIn(after, kind)) {
       const old = now[kind].get(record.id) as object | undefined;
       const fields = new Set([...Object.keys(record), ...Object.keys(old ?? {})]);
       // A record that is not there is further away than a record with no equal field.
@@ -116,44 +120,48 @@ function* linkEdits(old: LinkRecord, record: LinkRecord): Generator<SchemaChange
 }
 
 /** This function gives the ids of the parts of a dropped record that are live in `after`. */
-function partsBack(now: ById, after: Catalog, root: string): string[] {
-  const back = ({ id }: CatalogRecord, kind: "tables" | "columns"): boolean => now[kind].get(id)?.dropped === true;
-  const tables = after.tables.filter((table) => isLive(table) && table.link === root && back(table, "tables")).map(({ id }) => id);
-  const owners = new Set([root, ...tables]);
-  return [...tables, ...after.columns.filter((column) => isLive(column) && (column.link === root || owners.has(column.table)) && back(column, "columns")).map(({ id }) => id)];
+const partsBack = (now: ById, after: Catalog, root: string): string[] => partsOf(after, root, (record, collection) => isLive(record) && now[collection].get(record.id)?.dropped === true);
+
+/** This function gives the change that drops a record. */
+function dropOf(collection: CollectionName, { id, changed }: CatalogRecord): SchemaChange {
+  const stamp = stampOf(changed);
+  if (collection === "links") return { op: "drop-link", link: id, ...stamp };
+  if (collection === "tables") return { op: "drop-table", table: id, ...stamp };
+  return collection === "columns" ? { op: "drop-column", column: id, ...stamp } : { op: "drop-record", record: id, ...stamp };
 }
 
-/** This function gives the typed changes that can bring the records of `doc` nearer to `after`. The order is links, tables, columns. */
+/** This function gives the changes of one live record that is in the two catalogs. */
+function editsOf<K extends CollectionName>(collection: K, old: CatalogRecords[K], record: CatalogRecords[K]): Iterable<SchemaChange> {
+  if (collection === "links") return linkEdits(old as LinkRecord, record as LinkRecord);
+  if (collection === "tables") return tableEdits(old as TableRecord, record as TableRecord);
+  if (collection === "columns") return columnEdits(old as ColumnRecord, record as ColumnRecord);
+  return shapeEdits(collection, old as never, record as never, same);
+}
+
+/** This function gives the change that adds a live record, or nothing when the record comes as a part. */
+function newOf<K extends CollectionName>(after: Catalog, collection: K, record: CatalogRecords[K]): SchemaChange | undefined {
+  return collection === "links" || collection === "tables" || collection === "columns" ? addOf(after, record as LinkRecord | TableRecord | ColumnRecord) : shapeAdd(collection, record as never);
+}
+
+/** This function gives the typed changes that can bring the records of `doc` nearer to `after`. */
 function* candidates(doc: Catalog, after: Catalog): Generator<SchemaChange> {
   const now = byId(doc);
-  const turn = (record: CatalogRecord, old: CatalogRecord | undefined, drop: SchemaChange): SchemaChange | undefined => {
-    if (old === undefined || isLive(old) === isLive(record)) return undefined;
-    return isLive(record) ? { op: "restore", record: record.id, parts: partsBack(now, after, record.id), ...stampOf(record.changed) } : drop;
-  };
-  for (const record of [...differing(now.links, after.links), ...differing(now.tables, after.tables), ...differing(now.columns, after.columns)]) {
-    const old = (now.links.get(record.id) ?? now.tables.get(record.id) ?? now.columns.get(record.id)) as typeof record | undefined;
-    const stamp = stampOf(record.changed);
-    const turned = turn(record, old, "cardinality" in record ? { op: "drop-link", link: record.id, ...stamp } : "table" in record ? { op: "drop-column", column: record.id, ...stamp } : { op: "drop-table", table: record.id, ...stamp });
-    if (turned !== undefined) yield turned;
-    else if (old === undefined) {
-      const add = isLive(record) ? addOf(after, record) : undefined;
-      if (add !== undefined) yield add;
-    } else if (isLive(record)) {
-      if ("cardinality" in record) yield* linkEdits(old as LinkRecord, record);
-      else if ("table" in record) yield* columnEdits(old as ColumnRecord, record);
-      else yield* tableEdits(old as TableRecord, record);
+  for (const [collection, records] of allDiffering(now, after)) {
+    for (const record of records as readonly CatalogRecords[typeof collection][]) {
+      const old = now[collection].get(record.id);
+      if (old === undefined) {
+        const add = isLive(record) ? newOf(after, collection, record) : undefined;
+        if (add !== undefined) yield add;
+      } else if (isLive(old) !== isLive(record)) yield isLive(record) ? { op: "restore", record: record.id, parts: partsBack(now, after, record.id), ...stampOf(record.changed) } : dropOf(collection, record);
+      else if (isLive(record)) yield* editsOf(collection, old, record);
     }
   }
 }
 
 /** This function gives the one change that writes each record that is still different. */
 function wholeRecords(doc: Catalog, after: Catalog): SchemaChange[] {
-  const now = byId(doc);
-  const tables = differing(now.tables, after.tables);
-  const columns = differing(now.columns, after.columns);
-  const links = differing(now.links, after.links);
-  if (tables.length + columns.length + links.length === 0) return [];
-  return [{ op: "set-records", ...(tables.length > 0 ? { tables } : {}), ...(columns.length > 0 ? { columns } : {}), ...(links.length > 0 ? { links } : {}) }];
+  const lists = allDiffering(byId(doc), after);
+  return lists.length === 0 ? [] : [{ op: "set-records", ...Object.fromEntries(lists) }];
 }
 
 /**
@@ -169,11 +177,10 @@ function wholeRecords(doc: Catalog, after: Catalog): SchemaChange[] {
 export function diffCatalogs(before: Catalog, after: Catalog): readonly SchemaChange[] {
   if (before.workspace !== after.workspace) throw new RangeError("The two catalogs are of different workspaces");
   const next = byId(after);
-  if (COLLECTIONS.some((kind) => before[kind].some(({ id }) => !next[kind].has(id)))) throw new RangeError("A record of the first catalog is not in the second one. A drop keeps the record");
-  const old = byId(before);
+  if (COLLECTION_NAMES.some((kind) => recordsIn(before, kind).some(({ id }) => !next[kind].has(id)))) throw new RangeError("A record of the first catalog is not in the second one. A drop keeps the record");
   const changes: SchemaChange[] = [];
   let doc = before;
-  if (differing(old.links, after.links).length + differing(old.tables, after.tables).length + differing(old.columns, after.columns).length <= TYPED_RECORDS) {
+  if (allDiffering(byId(before), after).reduce((count, [, records]) => count + records.length, 0) <= TYPED_RECORDS) {
     // A change can need a later one, for example a formula that reads a new column. So the function tries until no change fits.
     let left = distance(doc, after);
     for (let moved = true; moved && left > 0; ) {
@@ -241,16 +248,23 @@ export function changeText(change: SchemaChange, before: Catalog): string {
     case "restore": {
       const { record } = change;
       if (before.tables.some(({ id }) => id === record)) return `Restore the table ${tableName(record)}`;
-      return before.columns.some(({ id }) => id === record) ? `Restore the column ${columnName(record)}` : `Restore the link ${linkName(record)}`;
+      if (before.columns.some(({ id }) => id === record)) return `Restore the column ${columnName(record)}`;
+      return before.links.some(({ id }) => id === record) ? `Restore the link ${linkName(record)}` : `Restore ${recordText(before, record)}`;
     }
+    case "add-record":
+    case "rename-record":
+    case "edit-record":
+    case "move-record":
+    case "drop-record":
+      return shapeChangeText(change, before);
     case "set-records": {
-      const count = (change.tables?.length ?? 0) + (change.columns?.length ?? 0) + (change.links?.length ?? 0);
+      const count = COLLECTION_NAMES.reduce((sum, collection) => sum + (change[collection]?.length ?? 0), 0);
       return `Write ${count} whole ${count === 1 ? "record" : "records"}`;
     }
   }
 }
 
-/** This function reads a catalog of a workspace from data. A good catalog has the form of the records and follows the rules C1 to C9. */
+/** This function reads a catalog of a workspace from data. A good catalog has the form of the records and follows the rules in `CATALOG_RULES`. */
 export function readCatalog(workspace: string, data: unknown): Result<Catalog, readonly ChangeProblem[]> {
   const read = CatalogSchema.safeParse(data);
   if (!read.success) return err(read.error.issues.map(({ path, message }): ChangeProblem => ({ code: "BAD_CATALOG", message: `The catalog has a wrong form at "${pointerText(path as (string | number)[])}": ${message}` })));

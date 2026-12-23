@@ -1,11 +1,14 @@
 /**
- * The records of the catalog of a datastore. The catalog tells which tables, columns and links a store has.
+ * The records of the catalog of a datastore. The catalog tells which tables, columns and links a store has. The records of
+ * each other shape are in the file `shapes.ts`.
  *
  * - The `id` of a record is its identity. Each reference in a record, a query or a formula is an id, and an id does not change.
  * - The `name` is for a person, and it can change. A rename writes one record.
  * - The `stored` name is the key in the store, and it does not change. Thus a rename writes no row.
  * - A drop sets `dropped`, and the record stays. Thus the catalog does not give its id or its stored name again.
  */
+
+import type { CollectionName, ShapeRecords } from "./shapes.js";
 
 /** The kinds of a table record: a table, a view, a view whose rows the store keeps, and the join table of a link. */
 export const TABLE_KINDS = ["table", "view", "kept-view", "join"] as const;
@@ -49,14 +52,24 @@ export const FORMULA_TYPE = "formula";
 /** The type of a column whose cells hold files. A cell is a list of the names of media documents, and each document has one file. */
 export const FILE_TYPE = "file";
 
+/** The type of a column whose cells hold a vector: a list of numbers that a model made. */
+export const VECTOR_TYPE = "vector";
+
 /** The start of the names of the tables of the catalog. These names are reserved. */
 export const CATALOG_PREFIX = "catalog-";
 
 /** The form of the id of each collection: a prefix, and ten lowercase letters or digits. */
-export const ID_PATTERNS: Readonly<Record<"tables" | "columns" | "links", RegExp>> = {
+export const ID_PATTERNS: Readonly<Record<CollectionName, RegExp>> = {
   tables: /^tbl-[a-z0-9]{10}$/,
   columns: /^col-[a-z0-9]{10}$/,
   links: /^lnk-[a-z0-9]{10}$/,
+  namespaces: /^nsp-[a-z0-9]{10}$/,
+  containers: /^ctr-[a-z0-9]{10}$/,
+  fields: /^fld-[a-z0-9]{10}$/,
+  keys: /^key-[a-z0-9]{10}$/,
+  indexes: /^idx-[a-z0-9]{10}$/,
+  rules: /^rul-[a-z0-9]{10}$/,
+  relations: /^rel-[a-z0-9]{10}$/,
 };
 
 /** A person and a time, as an ISO 8601 text. */
@@ -137,8 +150,14 @@ export interface LinkRecord extends CatalogRecord {
   readonly onDelete: DeleteRule;
 }
 
-/** The catalog of one store: three collections of records. */
-export interface Catalog {
+/** The collections of the shapes. Each one is optional. */
+export type ShapeLists = { readonly [K in keyof ShapeRecords]?: readonly ShapeRecords[K][] };
+
+/**
+ * The catalog of one store: the collections of its records. A catalog of tables has the first three collections. A catalog
+ * without one of the others has no record of it.
+ */
+export interface Catalog extends ShapeLists {
   /** The id of the workspace of the store. */
   readonly workspace: string;
   readonly tables: readonly TableRecord[];

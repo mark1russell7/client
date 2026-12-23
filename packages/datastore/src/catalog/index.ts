@@ -4,10 +4,12 @@
  */
 
 export * from "./records.js";
+export * from "./shapes.js";
 export * from "./check.js";
 export * from "./self.js";
 export * from "./readers.js";
+export { usersOf, type ShapeUser } from "./shape-refs.js";
 export * from "./change.js";
-export type { ChangeProblem, ChangeProblemCode } from "./changes.js";
-export { applyChanges, CHANGE_PROBLEM_CODES, undoChanges } from "./changes.js";
+export { CHANGE_PROBLEM_CODES, type ChangeProblem, type ChangeProblemCode } from "./step.js";
+export { applyChanges, undoChanges } from "./changes.js";
 export * from "./algebra.js";

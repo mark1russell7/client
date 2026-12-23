@@ -993,9 +993,11 @@ export class Client<TContext = {}> {
       let refused: unknown;
       const start = performance.now();
       try {
-        const sent = self.transport.send<TReq, TRes>(context.message);
         // The span of the try is active while the transport sends: a handler in the process and
-        // the instrumentation of the network get it as their parent
+        // the instrumentation of the network get it as their parent. A transport can start its
+        // request in `send` itself, so the call of `send` is in the span too.
+        const send = (): AsyncIterable<ResponseItem<TRes>> => self.transport.send<TReq, TRes>(context.message);
+        const sent = span === undefined ? send() : otelContext.with(tried, send);
         for await (const item of span === undefined ? sent : bindIterable(tried, sent)) {
           if (item.status.type === "error" && refused === undefined) {
             refused = item.status;

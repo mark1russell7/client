@@ -1,0 +1,56 @@
+{
+  "home": "@mark1russell7/vex",
+  "entry": ".",
+  "namespace": [
+    "vex"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "key": {
+        "signature": 0
+      },
+      "index": {
+        "signature": 0
+      },
+      "evaluate": {
+        "exempt": "The hand-written procedure vex.evaluate covers it: its space is data, and it names its domains."
+      },
+      "matchesKind": {
+        "exempt": "It takes a domain, and a domain holds its functions."
+      },
+      "safeIs": {
+        "exempt": "It takes a domain, and a domain holds its functions."
+      }
+    }
+  },
+  "entries": [
+    {
+      "entry": "./query",
+      "namespace": [
+        "vex",
+        "query"
+      ],
+      "manifest": "src/manifests/query.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "matchView": {
+            "exempt": "The hand-written procedure vex.query.matchView covers it: it names its domains."
+          },
+          "sortIds": {
+            "exempt": "The hand-written procedure vex.query.sortIds covers it: it names its domains."
+          }
+        }
+      }
+    }
+  ],
+  "pure": true
+}

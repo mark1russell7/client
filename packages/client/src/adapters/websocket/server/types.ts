@@ -9,6 +9,7 @@ import type { Server as HttpServer } from "http";
 import type { WebSocket } from "ws";
 import type { BrowserGuardOptions } from "../../../server/browser-guard.js";
 import type { Duration } from "../../../duration.js";
+import type { Clock } from "../../../clock.js";
 import type { Logger } from "../../../logger.js";
 import type { HandleScopeOptions } from "../../../procedures/handles.js";
 
@@ -101,6 +102,9 @@ export interface WebSocketServerTransportOptions extends Omit<BrowserGuardOption
    * @default { interval: seconds(15), misses: 2 } (`TIMER_DEFAULTS.webSocketServer`)
    */
   heartbeat?: { interval?: Duration; misses?: number } | false;
+
+  /** The clock of the heartbeat. The default is the clock of the platform. A test gives a fake clock. */
+  clock?: Clock | undefined;
 
   /**
    * The time until the first frame of a call that the server sends to a client (roadmap R24).

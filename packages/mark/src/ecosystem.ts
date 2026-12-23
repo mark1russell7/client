@@ -15,6 +15,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createPrinter } from "@mark1russell7/text/print";
 import {
   PROCEDURE_REGISTRY,
   allCoreProcedures,
@@ -28,6 +29,9 @@ import {
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
+
+/** The lines about the load for the person. They go to stderr: stdout has the result of the command, or a protocol. */
+const notes = createPrinter({ out: process.stderr });
 
 // =============================================================================
 // Types
@@ -165,7 +169,7 @@ export async function loadEcosystemProcedures(verbose = false, warn = true): Pro
     // Check if file exists
     if (!fs.existsSync(proceduresFullPath)) {
       if (verbose) {
-        console.warn(`Procedures file not found (build the package): ${proceduresFullPath}`);
+        notes.line(`Procedures file not found (build the package): ${proceduresFullPath}`);
       }
       continue;
     }
@@ -178,15 +182,15 @@ export async function loadEcosystemProcedures(verbose = false, warn = true): Pro
       loaded.push(pkg.name);
 
       if (verbose) {
-        console.log(`Loaded procedures from: ${pkg.name}`);
+        notes.line(`Loaded procedures from: ${pkg.name}`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
       if (warn) {
-        console.warn(`mark: the procedures of ${pkg.name} did not load: ${message}`);
+        notes.line(`mark: the procedures of ${pkg.name} did not load: ${message}`);
       }
       if (verbose && error instanceof Error && error.stack) {
-        console.warn(error.stack);
+        notes.line(error.stack);
       }
     }
   }
@@ -350,16 +354,16 @@ export function createLazyEcosystemRegistry(
       if (!pkg) return undefined;
       try {
         const module = await moduleOfPackage(pkg);
-        if (!module && verbose) console.warn(`Procedures file not found (build the package): ${path.join(pkg.path, pkg.proceduresPath)}`);
-        if (module && verbose) console.log(`Loaded procedures from: ${pkg.name}`);
+        if (!module && verbose) notes.line(`Procedures file not found (build the package): ${path.join(pkg.path, pkg.proceduresPath)}`);
+        if (module && verbose) notes.line(`Loaded procedures from: ${pkg.name}`);
         return module;
       } catch (error) {
-        if (verbose && error instanceof Error && error.stack) console.warn(error.stack);
+        if (verbose && error instanceof Error && error.stack) notes.line(error.stack);
         throw error;
       }
     },
     warn: (message) => {
-      if (warn) console.warn(`mark: ${message}`);
+      if (warn) notes.line(`mark: ${message}`);
     },
   });
 }
@@ -381,7 +385,7 @@ export async function loadEcosystemRegistry(verbose = false, warn = true, option
     try {
       const module = await moduleOfPackage(pkg);
       if (!module) {
-        if (verbose) console.warn(`Procedures file not found (build the package): ${path.join(pkg.path, pkg.proceduresPath)}`);
+        if (verbose) notes.line(`Procedures file not found (build the package): ${path.join(pkg.path, pkg.proceduresPath)}`);
         continue;
       }
       const before = keysOf(registry);
@@ -392,11 +396,11 @@ export async function loadEcosystemRegistry(verbose = false, warn = true, option
         indexPackage(index, fallback, pkg.name, module, before, keysOf(registry));
       }
       loaded.push(pkg.name);
-      if (verbose) console.log(`Loaded procedures from: ${pkg.name}`);
+      if (verbose) notes.line(`Loaded procedures from: ${pkg.name}`);
     } catch (error) {
       const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
-      if (warn) console.warn(`mark: the procedures of ${pkg.name} did not load: ${message}`);
-      if (verbose && error instanceof Error && error.stack) console.warn(error.stack);
+      if (warn) notes.line(`mark: the procedures of ${pkg.name} did not load: ${message}`);
+      if (verbose && error instanceof Error && error.stack) notes.line(error.stack);
     }
   }
   // A path that only a required module gives names the first package that registered it

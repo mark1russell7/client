@@ -31,12 +31,11 @@ import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { applyAppChanges, diffApps, readAppDoc, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
-import { servedFamilies, type ServedFamily } from "./families.js";
-import { proceduresOfRights, rightsOfCall } from "./rights.js";
-import { APP_CHANGE_LIMIT, sizeProblem } from "./size.js";
+import { proceduresOfRights, rightsOfCall, servedFamilies, type ServedFamily } from "./families.js";
+import { APP_CHANGE_LIMIT, APP_LIST_LIMIT, sizeProblem } from "./size.js";
 import { checkNeeds, extraCount, type NeedsCheck } from "./needs.js";
 import { countExtraNeeds, countGaps, countProblems, observed } from "./telemetry.js";
-import type { AppCheck, AppDescription, AppManifest, AppNeeds } from "./types.js";
+import type { AppCheck, AppDescription, AppManifest, AppNeeds, AppSource } from "./types.js";
 
 // =============================================================================
 // Schemas
@@ -60,6 +59,8 @@ const problem = z.object({
 const AppsCheckInputSchema = z.object({
   manifest,
   apps: z.array(appNode).optional().describe("The manifests of the other apps that the platform knows. Each dependency must name one of them"),
+  source: z.enum(["folder", "saved"]).optional().describe("The source of the manifest. A saved app can have no components and no procedures. The default is folder"),
+  open: z.array(z.string()).max(APP_LIST_LIMIT).optional().describe("The names of the procedures that the host opens to an app. The default is each procedure of apps.families"),
 });
 
 const AppsCheckOutputSchema = z.object({
@@ -91,6 +92,8 @@ const AppsDescribeOutputSchema = z.object({
   scheduled: z.array(z.string()).describe("The operations that the platform starts at a time"),
   apps: z.array(z.string()),
   rights: z.array(z.string()).describe("The rights that the app needs"),
+  components: z.array(z.string()).describe("The names of the components of the app"),
+  procedures: z.array(z.string()).describe("The names of the procedures of the app"),
   ungranted: z.array(z.string()).describe("The operations that no grant lets a role call"),
   keepDays: z.number().int().nullable(),
   upgrades: z.number().int(),
@@ -236,6 +239,10 @@ export interface AppsCheckInput {
   readonly manifest: unknown;
   /** The other apps that the platform knows. Each dependency must name one of them. */
   readonly apps?: readonly AppNode[] | undefined;
+  /** The source of the manifest. The default is `folder`. A `saved` app can have no code parts. */
+  readonly source?: AppSource | undefined;
+  /** The names of the procedures that the host opens to an app. The default is each procedure of the families. */
+  readonly open?: readonly string[] | undefined;
 }
 
 /** The input of `apps.describe`. */
@@ -289,7 +296,7 @@ export interface AppsCheckNeedsInput {
 /** The handler of `apps.check`. */
 export function appsCheck(input: AppsCheckInput): Promise<AppCheck> {
   return observed("apps.check", (note) => {
-    const result = checkApp(input.manifest, { apps: input.apps ?? [] });
+    const result = checkApp(input.manifest, { apps: input.apps ?? [], source: input.source, open: input.open === undefined ? undefined : new Set(input.open) });
     note({ "apps.ok": result.ok, "apps.problem.count": result.problems.length });
     countProblems("apps.check", result.problems.map((found) => found.code));
     return result;
@@ -407,7 +414,7 @@ const appsCheckProcedure = createProcedure()
   .input(AppsCheckInputSchema)
   .output(AppsCheckOutputSchema)
   .meta({
-    description: "Check a manifest of app/1: the schema, the names, the powers, the upgrades and the cycles of dependencies",
+    description: "Check a manifest of app/1: the schema, the names, the powers, the upgrades, the cycles of dependencies and the code parts",
     tags: ["apps", "manifest", "check"],
     args: ["manifest"],
     shorts: {},

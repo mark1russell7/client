@@ -101,6 +101,9 @@
  * false } }`, so it does not see that writer. On a replica set, the test and the write are one
  * transaction, and this case does not occur.
  *
+ * A patch uses the same two ways, so two processes that patch one item keep each field. The one
+ * difference: a patch that loses the race reads the item again and tries again, with no error.
+ *
  * The option `versionField` gives the version (`_seq` as text) as a field of each item that a read
  * gives, so the item and its version come from one read. The preconditions then test `_seq`.
  */
@@ -243,7 +246,8 @@ export interface MongoDocumentStorageOptions<T = unknown> {
    * `partition`: one counter and one write queue for each partition, so the writes of two partitions share no document.
    *
    * - Give the same value to each store of a collection. A store refuses a collection that has the other sequence, with a clear error.
-   * - A store with `partition` refuses a collection with numbers on its counter of the collection. Use it for a new collection.
+   * - A store with `partition` refuses a collection with numbers on its counter of the collection. `moveToPartitionSequence()`
+   *   moves such a collection, with all processes stopped.
    * - One partition keeps the limit of one collection with the default: approximately 400 writes a second, and a stated limit of 200.
    */
   sequence?: "collection" | "partition" | undefined;
@@ -344,22 +348,37 @@ interface CounterDoc {
   pending?: PendingRange[];
   /** `partition` on the counter of a collection whose stores have the option `sequence: "partition"` (roadmap CLI-96). */
   sequence?: string;
+  /** On the counter of a moved collection: the number at which the counter of each partition starts (roadmap CLI-104). */
+  start?: number;
+}
+
+/** The result of `moveToPartitionSequence()` (roadmap CLI-104). */
+export interface SequenceMove {
+  /** True when this call moved the collection. False when the collection had a counter for each partition before the call. */
+  readonly moved: boolean;
+  /** The last number of the counter of the collection at the move. The numbers of each partition go on above it. */
+  readonly start: number;
 }
 
 /**
  * The checks of the sequence of each collection (roadmap CLI-96): by the client, then by the names of the database, the
- * counters and the collection. A check that fails leaves no entry, so the next call tries again.
+ * counters and the collection. A check gives the start of the counters of the partitions. A check that fails leaves no entry, so the next call tries again.
  */
-const SEQUENCE_CHECKS = new WeakMap<object, Map<string, Promise<void>>>();
+const SEQUENCE_CHECKS = new WeakMap<object, Map<string, Promise<number>>>();
 
 /** The error of a store whose sequence is not the sequence of its collection (roadmap CLI-96). */
 function sequenceMismatch(collection: string, sequence: "collection" | "partition"): Error {
   return sequence === "partition"
     ? new Error(
         `The collection ${collection} has numbers on its counter of the collection, so the option sequence "partition" refuses it. ` +
-          "The option is for a collection with no writes. The move of a live collection is a step with all processes stopped."
+          "To move a live collection, stop each process that writes to it, and call moveToPartitionSequence() one time."
       )
     : new Error(`The collection ${collection} has a counter for each partition. Give the option sequence "partition" to each store of it.`);
+}
+
+/** The stage that takes the next `count` numbers of a counter. A new counter starts at `start` with a new epoch. */
+function nextNumbers(count: number, start: number): Document {
+  return { $set: { seq: { $add: [{ $ifNull: ["$seq", start] }, count] }, epoch: { $ifNull: ["$epoch", randomUUID()] } } };
 }
 
 /** True when a client is on a replica set or a sharded cluster: it has transactions. */
@@ -685,6 +704,11 @@ function storedIdKey(id: unknown): string {
 function idOrder(a: unknown, b: unknown, keyA: string, keyB: string): number {
   const [x, y] = typeof a === "string" && typeof b === "string" ? [a, b] : [keyA, keyB];
   return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** The filter of a write that needs the document as a read found it. A document without `_seq` (not written through the storage yet) keeps that state until the write. */
+function seqGuard(doc: Document | undefined): Document {
+  return { [SEQ]: typeof doc?.[SEQ] === "number" ? doc[SEQ] : { $exists: false } };
 }
 
 /** True when two values have the same BSON. */
@@ -1183,11 +1207,11 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
    * The next `count` numbers of the sequence of the collection. They stay pending in the counter
    * document until `release()`, so the watermark of the readers stays below them.
    */
-  private async allocate(db: Db, count: number): Promise<{ first: number; epoch: string }> {
+  private async allocate(db: Db, count: number, start: number): Promise<{ first: number; epoch: string }> {
     const counter = (await db.collection<CounterDoc>(this.countersName).findOneAndUpdate(
       { _id: this.counterId },
       [
-        { $set: { seq: { $add: [{ $ifNull: ["$seq", 0] }, count] }, epoch: { $ifNull: ["$epoch", randomUUID()] } } },
+        nextNumbers(count, start),
         {
           $set: {
             pending: {
@@ -1275,7 +1299,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     own = true
   ): Promise<R> {
     const noteOwn = own ? noteOwnNumbers : (): void => undefined;
-    await this.checkSequence(db);
+    const start = await this.checkSequence(db);
     const client = await this.transactionClient(db);
     if (client) {
       const session = client.startSession();
@@ -1283,7 +1307,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
         return await session.withTransaction(async () => {
           const counter = (await db.collection<CounterDoc>(this.countersName).findOneAndUpdate(
             { _id: this.counterId },
-            { $inc: { seq: count }, $setOnInsert: { epoch: randomUUID() } },
+            start === 0 ? { $inc: { seq: count }, $setOnInsert: { epoch: randomUUID() } } : [nextNumbers(count, start)],
             { upsert: true, returnDocument: "after", session }
           )) as unknown as Counter | null;
           if (!counter) throw new Error(`The sequence of ${this.collectionName} is not available`);
@@ -1313,8 +1337,8 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     write: (first: number) => Promise<R>,
     noteOwn: (db: Db, collection: string, first: number, count: number, scope?: string) => void
   ): Promise<R> {
-    await this.checkSequence(db);
-    let { first } = await this.allocate(db, count);
+    const start = await this.checkSequence(db);
+    let { first } = await this.allocate(db, count, start);
     noteOwn(db, this.collectionName, first, count, this.ownScope);
     let result: R;
     try {
@@ -1326,7 +1350,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     for (let moves = 0; !(await this.release(db, first)); moves++) {
       if (moves >= MAX_MOVES) throw new Error(`A write of ${this.collectionName} stayed late after ${MAX_MOVES} moves to new numbers`);
       // Late: a reader can have passed these numbers. The write takes new ones.
-      const next = (await this.allocate(db, count)).first;
+      const next = (await this.allocate(db, count, start)).first;
       noteOwn(db, this.collectionName, next, count, this.ownScope);
       await this.move(collection, first, count, next);
       first = next;
@@ -1341,7 +1365,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
    * store writes: it makes the counter. With the option `sequence: "partition"`, the first read of each process also marks the counter of the collection.
    */
   private async watermark(db: Db): Promise<Watermark> {
-    await this.checkSequence(db);
+    const start = await this.checkSequence(db);
     const counters = db.collection<CounterDoc>(this.countersName);
     const floorId = this.floorId();
     type Read = { _id: string; seq: number; epoch: string; floor?: number; low: number | null; late?: Array<{ from: number; to: number }>; sequence?: string };
@@ -1367,7 +1391,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     let docs = await read();
     if (!docs.some((doc) => doc._id === this.counterId)) {
       // A duplicate key: another read made the counter at the same time
-      await counters.updateOne({ _id: this.counterId }, { $setOnInsert: { seq: 0, epoch: randomUUID() } }, { upsert: true }).catch((error: unknown) => {
+      await counters.updateOne({ _id: this.counterId }, { $setOnInsert: { seq: start, epoch: randomUUID() } }, { upsert: true }).catch((error: unknown) => {
         if (!isDuplicateKey(error)) throw error;
       });
       docs = await read();
@@ -1384,16 +1408,19 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
    * This method checks once for each collection that a store with the option `sequence: "partition"` can use it (roadmap
    * CLI-96). One atomic step marks the counter of the collection, unless that counter has numbers. A store with the default
    * reads the mark in its own steps on that counter, so it needs no check of its own.
+   *
+   * The result is the number at which the counter of each partition starts: `0`, or the last number of the collection
+   * before its move (roadmap CLI-104).
    */
-  private checkSequence(db: Db): Promise<void> {
-    if (this.sequence === "collection") return Promise.resolve();
+  private checkSequence(db: Db): Promise<number> {
+    if (this.sequence === "collection") return Promise.resolve(0);
     const owner = ownerOf(db);
     let checks = SEQUENCE_CHECKS.get(owner);
     if (!checks) SEQUENCE_CHECKS.set(owner, (checks = new Map()));
     const key = `${db.databaseName}\u0000${this.countersName}\u0000${this.collectionName}`;
     let check = checks.get(key);
     if (!check) {
-      const mark = async (): Promise<void> => {
+      const mark = async (): Promise<number> => {
         const counter = await db.collection<CounterDoc>(this.countersName).findOneAndUpdate(
           { _id: this.collectionName },
           // A counter with numbers keeps its mark as it is: absent for a collection of the default sequence
@@ -1401,6 +1428,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
           { upsert: true, returnDocument: "after" }
         );
         if (counter?.sequence !== "partition") throw sequenceMismatch(this.collectionName, "partition");
+        return counter.start ?? 0;
       };
       // Two processes can insert the counter at the same time: the second finds it at its next try
       check = mark().catch((error: unknown) => (isDuplicateKey(error) ? mark() : Promise.reject(error)));
@@ -1411,6 +1439,58 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
       });
     }
     return check;
+  }
+
+  /**
+   * This method moves a live collection to a counter for each partition (roadmap CLI-104). Stop each process that writes
+   * to the collection or reads its change log, call this method one time, then start the processes with
+   * `sequence: "partition"`. The method needs a store with that option.
+   *
+   * - The move is one atomic step on the counter of the collection. It changes no item, so its time does not grow with the collection.
+   * - The counter of each partition starts at the last number of the collection. Thus a version of an item never comes a second time.
+   * - Each partition gets a new epoch at its first read or write. A reader with a version from before the move gets a full
+   *   result, so it loses no write.
+   * - The method refuses a collection with a write in its lease, and it changes nothing. That write comes from a process
+   *   that still writes, or from a process that stopped less than one lease ago.
+   * - A process that stayed on the counter of the collection gets a clear error at its next read or write.
+   * - The storage cannot see a write that is longer than its lease. That write gets an error, but its documents can be in
+   *   the collection, below the versions of the readers. So make sure that each process is stopped.
+   */
+  async moveToPartitionSequence(): Promise<SequenceMove> {
+    if (this.sequence !== "partition") throw new TypeError('moveToPartitionSequence needs a store with the option sequence "partition"');
+    const id = this.collectionName;
+    const db = await this.database();
+    const counters = db.collection<CounterDoc>(this.countersName);
+    const live = { $gt: ["$$this.at", { $subtract: ["$$NOW", this.writeLeaseMs] }] };
+    const inLease = { $size: { $filter: { input: { $ifNull: ["$pending", []] }, cond: live } } };
+    const isMoved = { $eq: ["$sequence", "partition"] };
+    const step = async (): Promise<SequenceMove> => {
+      const before = await counters.findOneAndUpdate(
+        { _id: id },
+        [
+          { $set: { inLease } },
+          {
+            $set: {
+              start: { $cond: [{ $or: [isMoved, { $gt: ["$inLease", 0] }] }, "$start", { $ifNull: ["$seq", 0] }] },
+              sequence: { $cond: [{ $or: [isMoved, { $eq: ["$inLease", 0] }] }, "partition", "$sequence"] },
+            },
+          },
+          { $unset: "inLease" },
+        ],
+        { upsert: true, returnDocument: "before" }
+      );
+      if (before?.sequence === "partition") return { moved: false, start: before.start ?? 0 };
+      const after = await counters.findOne({ _id: id });
+      if (after?.sequence !== "partition") {
+        throw new Error(
+          `The collection ${id} has a write in its lease, so it did not move. ` +
+            `Stop each process that writes to it, wait ${this.writeLeaseMs} ms, and call moveToPartitionSequence() again.`
+        );
+      }
+      return { moved: true, start: after.start ?? 0 };
+    };
+    // Another process can insert the counter at the same time: the second try finds it
+    return step().catch((error: unknown) => (isDuplicateKey(error) ? step() : Promise.reject(error)));
   }
 
   /** The id of the document of the oldest kept change of the partition. */
@@ -1808,27 +1888,45 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     });
   }
 
+  /**
+   * This method merges fields into an item in one step: two patches at the same time keep each field,
+   * also from two processes.
+   *
+   * - On a replica set, it reads the item in the transaction of the write, after the counter. A second
+   *   writer of the counter waits for the commit, so no write comes between the read and the write.
+   * - On a single server, the write has the `_seq` of the read in its filter. When another write came
+   *   first, the method reads the item again and merges the fields into the newer item.
+   * - When another process deletes the item before the write, the answer is `undefined`: the patch does
+   *   not bring the item back.
+   */
   async patch(id: string, fields: StoragePatch, _options?: StorageWriteOptions): Promise<T | undefined> {
     return this.write(async (db, collection) => {
-      const doc = await collection.findOne(this.liveFilter({ _id: this.storedId(id) }));
-      if (!doc) return undefined;
-      const next = applyPatch(this.decode(doc, id)![1], fields) as T;
-      let version = 0;
+      const read = (session?: ClientSession): Promise<Document | null> =>
+        collection.findOne(this.liveFilter({ _id: this.storedId(id) }), session ? { session } : {});
+      const merged = (doc: Document): T => applyPatch(this.decode(doc, id)![1], fields) as T;
+      const before = await read();
+      if (!before) return undefined;
       // The encoding is checked before a number of the sequence goes
-      this.flatOf(id, next);
-      await this.withNumbers(db, collection, 1, async (first, session) => {
-        version = first;
-        const write = (): Promise<unknown> =>
-          collection.replaceOne(this.writeFilter(id), this.encode(id, next, first, this.placeOf(doc)), { upsert: true, ...(session ? { session } : {}) });
-        try {
-          await write();
-        } catch (error) {
-          // The document went after the read, and another process made it again: one new try is a rewrite
-          if (session || !isDuplicateKey(error)) throw error;
-          await write();
-        }
-      });
-      return this.withVersion(next, String(version)) as T;
+      this.flatOf(id, merged(before));
+      // This error ends the write of an item that went. It gives the number back, and it stays in this method
+      const gone = new Error(`The item ${id} of ${this.collectionName} went before its patch`);
+      try {
+        return await this.withNumbers(db, collection, 1, async (first, session) => {
+          for (let doc = session ? await read(session) : before; doc; doc = await read(session)) {
+            const next = merged(doc);
+            const { matchedCount } = await collection.replaceOne(
+              { ...this.writeFilter(id), ...seqGuard(doc) } as Filter<Stored>,
+              this.encode(id, next, first, this.placeOf(doc)),
+              session ? { session } : {}
+            );
+            if (matchedCount > 0) return this.withVersion(next, String(first)) as T;
+          }
+          throw gone;
+        });
+      } catch (error) {
+        if (error === gone) return undefined;
+        throw error;
+      }
     });
   }
 
@@ -1914,7 +2012,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     // The floor document of the partition, outside the transaction (roadmap O66)
     await this.noteFloor(db);
     if (!(await hasTransactions(db))) throw new TypeError(`writeInTransaction needs a replica set or a sharded cluster, and the database of ${this.collectionName} has no transactions`);
-    await this.checkSequence(db);
+    const start = await this.checkSequence(db);
     const guards = await this.checkVersions(items, expected, session);
     if (guards.size > 0) throw new Error("The test of the versions in a transaction gave guards");
     const clears = writes.some((write) => write.type === "clear");
@@ -1947,7 +2045,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     if (steps.length === 0) return done;
     const counter = (await db.collection<CounterDoc>(this.countersName).findOneAndUpdate(
       { _id: this.counterId },
-      { $inc: { seq: steps.length }, $setOnInsert: { epoch: randomUUID() } },
+      start === 0 ? { $inc: { seq: steps.length }, $setOnInsert: { epoch: randomUUID() } } : [nextNumbers(steps.length, start)],
       { upsert: true, returnDocument: "after", session }
     )) as unknown as Counter | null;
     if (!counter) throw new Error(`The sequence of ${this.collectionName} is not available`);
@@ -2237,11 +2335,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
     }
     if (conflicts.length > 0) throw new VersionConflictError(conflicts);
     if (session) return guards;
-    for (const [id] of expected) {
-      const doc = docs.get(id);
-      // A document without `_seq` (not written through the storage yet) keeps that state until the write
-      guards.set(id, doc && typeof doc[SEQ] === "number" ? { [SEQ]: doc[SEQ] } : { [SEQ]: { $exists: false } });
-    }
+    for (const [id] of expected) guards.set(id, seqGuard(docs.get(id)));
     return guards;
   }
 

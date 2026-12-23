@@ -24,6 +24,18 @@ export const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 export const VERSION_PATTERN =
   "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
 
+/**
+ * The pattern of a module of a code part: a `.ts` file below the folder of the app. No segment has a dot, so no path goes up.
+ * The folder `db` holds data that a page can write, so it has no module.
+ */
+export const MODULE_PATTERN = "^(?!db/)[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.ts$";
+
+/** The pattern of an export of a module: an identifier. */
+export const EXPORT_PATTERN = "^[A-Za-z_$][A-Za-z0-9_$]*$";
+
+/** The most components of an app, the most procedures of an app, and the most calls of a procedure. */
+export const APP_CODE_LIMIT = 50;
+
 /** The highest version of a shape. A stored shape needs an upgrade step to each of its versions. */
 export const SHAPE_VERSION_LIMIT = 1000;
 
@@ -52,6 +64,8 @@ const operationName = { type: "string", pattern: OPERATION_PATTERN } as const;
 const text = { type: "string", minLength: 1, maxLength: 2000 } as const;
 const version = { type: "integer", minimum: 1, maximum: SHAPE_VERSION_LIMIT } as const;
 const names = { type: "array", items: name } as const;
+const moduleFile = { type: "string", maxLength: 200, pattern: MODULE_PATTERN } as const;
+const moduleExport = { type: "string", maxLength: 128, pattern: EXPORT_PATTERN } as const;
 
 /** The line of each known power: a list with one name at least. An absent line is correct for each power. */
 const powerLines = Object.fromEntries(
@@ -63,7 +77,7 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: APP_SCHEMA_ID,
   title: "app/1",
-  description: "An app as data: identity, shapes, operations, access, needs, history and lifecycle.",
+  description: "An app as data: identity, shapes, operations, access, needs, history and lifecycle, with the components and the procedures of its own.",
   type: "object",
   required: ["format", "identity", "shapes", "operations", "access", "needs", "history", "lifecycle"],
   additionalProperties: false,
@@ -147,6 +161,8 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
         remove: { enum: ["archive"] },
       },
     },
+    components: { type: "array", minItems: 1, maxItems: APP_CODE_LIMIT, items: { $ref: "#/$defs/component" } },
+    procedures: { type: "array", minItems: 1, maxItems: APP_CODE_LIMIT, items: { $ref: "#/$defs/procedure" } },
   },
   $defs: {
     shape: {
@@ -185,6 +201,32 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
         reads: names,
         writes: names,
         errors: { type: "array", items: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9_.-]{0,99}$" } },
+      },
+    },
+    component: {
+      type: "object",
+      required: ["name", "module", "export", "schema"],
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", pattern: APP_NAME_PATTERN },
+        title: { type: "string", minLength: 1, maxLength: 120 },
+        module: moduleFile,
+        export: moduleExport,
+        schema: { type: "object" },
+        props: { type: "object" },
+        data: operationName,
+        on: { type: "object", propertyNames: { minLength: 1, maxLength: 64 }, additionalProperties: operationName },
+      },
+    },
+    procedure: {
+      type: "object",
+      required: ["name", "module", "export", "calls"],
+      additionalProperties: false,
+      properties: {
+        name: operationName,
+        module: moduleFile,
+        export: moduleExport,
+        calls: { type: "array", maxItems: APP_CODE_LIMIT, items: { type: "string", minLength: 1, maxLength: 128 } },
       },
     },
   },

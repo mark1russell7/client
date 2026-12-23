@@ -191,7 +191,8 @@ export interface FsRootRules {
 /**
  * The side effects of a procedure. The resource names are strings that the application chooses.
  * The standard names are `fs` (the files of the host), `network` (systems outside the host),
- * `process` (it starts any program) and `registry` (the procedure registry).
+ * `process` (it starts any program) and `registry` (the procedure registry). `network:<origin>`,
+ * for example `network:api.example.com`, is one origin of the network.
  */
 export interface Effects {
   /** The resources that the procedure reads. Absent: not known. */

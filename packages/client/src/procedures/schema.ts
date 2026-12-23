@@ -17,6 +17,7 @@
 
 import { toJSONSchema } from "zod";
 import type { ZodLike } from "../client/validation/types.js";
+import { builtSchema } from "./lazy-schema.js";
 
 // =============================================================================
 // Standard Schema v1 (the interface of the specification, copied as it advises)
@@ -173,7 +174,8 @@ function fromStandard<T>(result: StandardSchemaV1.Result<T>): SchemaResult<T> {
  * This function validates a value against a schema. It returns a result, not a Promise, when
  * the schema validates synchronously, so a caller can start the handler before an `await`.
  */
-export function validateSchema<T>(schema: ProcedureSchema<T>, value: unknown): SchemaResult<T> | Promise<SchemaResult<T>> {
+export function validateSchema<T>(given: ProcedureSchema<T>, value: unknown): SchemaResult<T> | Promise<SchemaResult<T>> {
+  const schema = builtSchema(given);
   if (isStandardSchema(schema)) {
     const result = (schema as StandardSchemaV1<unknown, T>)["~standard"].validate(value);
     return result instanceof Promise ? result.then(fromStandard) : fromStandard(result);
@@ -214,10 +216,12 @@ export interface JsonSchemaSource {
  * show (a date, a transform) becomes `{}`, so a description never fails.
  */
 export function jsonSchemaOf(
-  schema: ProcedureSchema | undefined,
+  given: ProcedureSchema | undefined,
   options: { io?: "input" | "output"; target?: JsonSchemaTarget } = {}
 ): JsonSchema | undefined {
-  if (!schema) return undefined;
+  if (!given) return undefined;
+  // The metadata of zod belong to the built schema, not to its lazy form
+  const schema = builtSchema(given);
   const io = options.io ?? "input";
   const target = options.target ?? "draft-07";
   const own = (schema as JsonSchemaSource)["~jsonSchema"];

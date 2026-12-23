@@ -58,6 +58,8 @@ export {
   explainInvocation,
   checkEffects,
 } from "./capability.js";
+// The names of the resources and their order: `network` covers `network:<origin>`
+export { coversResource, permitsResource, meetResource, joinResource, overlapsResource, networkResource } from "./resources.js";
 export { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects, INFERRED_EFFECTS_METADATA_KEY, inferredEffectsOf, effectsValue } from "./effects.js";
 // The resource model of a procedure and the leases of its commands
 export { JOB_ATTRIBUTES, JOB_KINDS, JOB_LEASE_METADATA_KEY, checkJobLease, headroomLease, jobCallOf, jobLeaseInterceptor, jobLeaseOf, jobModelOf, leasedCommand } from "./job.js";
@@ -395,6 +397,7 @@ export {
   workspaceInput,
   WORKSPACE_KEYWORD,
 } from "./schema.js";
+export { builtSchema, lazySchema } from "./lazy-schema.js";
 export type {
   StandardSchemaV1,
   StandardJSONSchemaConverter,

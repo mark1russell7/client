@@ -1,0 +1,366 @@
+{
+  "homes": {
+    "polite-crawler": {
+      "archiveExtractor": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "bodyEncoding": {
+        "kind": "other-entry",
+        "procedure": "crawler.text.bodyEncoding",
+        "reason": "The two entries export one function."
+      },
+      "browserMissing": {
+        "kind": "callback",
+        "reason": "It takes the function that loads the browser package. The procedure crawler.fetch gives the same text in its note."
+      },
+      "cacheKeyOf": {
+        "kind": "other-entry",
+        "procedure": "crawler.urls.cacheKeyOf",
+        "reason": "The two entries export one function."
+      },
+      "canonicalUrl": {
+        "kind": "other-entry",
+        "procedure": "crawler.urls.canonicalUrl",
+        "reason": "The two entries export one function."
+      },
+      "captureBody": {
+        "kind": "hand-written",
+        "procedure": "crawler.fetch",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "catchUpIndex": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler and an embedder, objects with methods. The procedures have no embedder."
+      },
+      "changeCommand": {
+        "kind": "object-output",
+        "reason": "It gives a function that starts a command of the host with a shell."
+      },
+      "compareHours": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.compareHours",
+        "reason": "The two entries export one function."
+      },
+      "crawlSite": {
+        "kind": "hand-written",
+        "procedure": "crawler.crawl",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "createHybridSearch": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler and an embedder, objects with methods. The procedures have no embedder."
+      },
+      "createRuntime": {
+        "kind": "hand-written",
+        "procedure": "crawler.open",
+        "reason": "It gives the runtime of a crawler, an object with methods. The procedure opens the crawler over it."
+      },
+      "createWebBotAuthSigner": {
+        "kind": "object-input",
+        "reason": "The input holds an instance of the class KeyObject. JSON cannot carry it."
+      },
+      "decide": {
+        "kind": "other-entry",
+        "procedure": "crawler.robots.decide",
+        "reason": "The two entries export one function."
+      },
+      "decodeBody": {
+        "kind": "other-entry",
+        "procedure": "crawler.text.decodeBody",
+        "reason": "The two entries export one function."
+      },
+      "defineRecipe": {
+        "kind": "callback",
+        "reason": "It takes a recipe, and a recipe holds its function extract."
+      },
+      "describeWeek": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.describeWeek",
+        "reason": "The two entries export one function."
+      },
+      "diffDocument": {
+        "kind": "hand-written",
+        "procedure": "crawler.diff",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "disagreements": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.disagreements",
+        "reason": "The two entries export one function."
+      },
+      "discoverSite": {
+        "kind": "hand-written",
+        "procedure": "crawler.discover",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "egressLookup": {
+        "kind": "object-output",
+        "reason": "The result holds `the function that it gives: callback: (err: ErrnoException | null, address: string | LookupAddress[], family?: number | undefined) => void`. JSON cannot carry it."
+      },
+      "exportWacz": {
+        "kind": "object-input",
+        "reason": "It takes the store of the crawler, an object with methods, and it writes a file. The command line of the home does it."
+      },
+      "exportWarc": {
+        "kind": "object-input",
+        "reason": "It takes the store of the crawler, an object with methods, and it writes a file. The command line of the home does it."
+      },
+      "extractDocument": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler, an object with methods, and a language model or a decision of a person."
+      },
+      "extractPage": {
+        "kind": "other-entry",
+        "procedure": "crawler.html.extractPage",
+        "reason": "The two entries export one function."
+      },
+      "fetchAndIndex": {
+        "kind": "hand-written",
+        "procedure": "crawler.fetch",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "fetchPage": {
+        "kind": "hand-written",
+        "procedure": "crawler.fetch",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "findDocuments": {
+        "kind": "hand-written",
+        "procedure": "crawler.find",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "fromCompact": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.fromCompact",
+        "reason": "The two entries export one function."
+      },
+      "fromSchemaOrg": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.fromSchemaOrg",
+        "reason": "The two entries export one function."
+      },
+      "fromText": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.fromText",
+        "reason": "The two entries export one function."
+      },
+      "keyDirectory": {
+        "kind": "object-input",
+        "reason": "The input holds an instance of the class KeyObject. JSON cannot carry it."
+      },
+      "nextValidatorMemo": {
+        "kind": "other-entry",
+        "procedure": "crawler.politeness.nextValidatorMemo",
+        "reason": "The two entries export one function."
+      },
+      "ollamaEmbedder": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method embed. JSON cannot carry it."
+      },
+      "openCrawler": {
+        "kind": "hand-written",
+        "procedure": "crawler.open",
+        "reason": "It gives a crawler, an object with methods. The procedure gives its handle."
+      },
+      "parseRobots": {
+        "kind": "other-entry",
+        "procedure": "crawler.robots.parseRobots",
+        "reason": "The two entries export one function."
+      },
+      "playwrightRenderer": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method render. JSON cannot carry it."
+      },
+      "readDaemonState": {
+        "kind": "object-input",
+        "reason": "It reads the state file of the daemon, and the daemon runs the watches of a host with its own commands."
+      },
+      "readDocument": {
+        "kind": "hand-written",
+        "procedure": "crawler.read",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "readProduct": {
+        "kind": "object-input",
+        "reason": "It takes a crawler with its recipes, and each recipe holds a function."
+      },
+      "readVenue": {
+        "kind": "object-input",
+        "reason": "It takes a crawler with its recipes, and each recipe holds a function."
+      },
+      "recordOverride": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler, an object with methods, and a language model or a decision of a person."
+      },
+      "registerRecipe": {
+        "kind": "object-input",
+        "reason": "It takes the extractors of a runtime and a recipe, objects with methods."
+      },
+      "reindex": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler and an embedder, objects with methods. The procedures have no embedder."
+      },
+      "runRecipe": {
+        "kind": "object-input",
+        "reason": "It takes a crawler with its recipes, and each recipe holds a function."
+      },
+      "runWatch": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler, an object with methods. The daemon of the home runs the watches."
+      },
+      "scheduleWatches": {
+        "kind": "object-input",
+        "reason": "It takes the runtime of a crawler, an object with methods. The daemon of the home runs the watches."
+      },
+      "siteOf": {
+        "kind": "other-entry",
+        "procedure": "crawler.urls.siteOf",
+        "reason": "The two entries export one function."
+      },
+      "startDaemon": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method discover, in the field `crawler`. JSON cannot carry it."
+      },
+      "toHoursWeek": {
+        "kind": "other-entry",
+        "procedure": "crawler.hours.toHoursWeek",
+        "reason": "The two entries export one function."
+      },
+      "transformersEmbedder": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method embed. JSON cannot carry it."
+      },
+      "typesOf": {
+        "kind": "other-entry",
+        "procedure": "crawler.html.typesOf",
+        "reason": "The two entries export one function."
+      },
+      "verifyQuote": {
+        "kind": "hand-written",
+        "procedure": "crawler.verify",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      },
+      "versionAtTime": {
+        "kind": "hand-written",
+        "procedure": "crawler.versions",
+        "reason": "It takes the runtime of a crawler, an object with methods. The procedure takes the handle of the crawler, and it calls the same function through its session."
+      }
+    },
+    "polite-crawler/api": {
+      "fetchTransport": {
+        "kind": "object-output",
+        "reason": "The result holds `the function that it gives: signal: AbortSignal`. JSON cannot carry it."
+      },
+      "keepAnswer": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method get, in the field `store`. JSON cannot carry it."
+      },
+      "keptFetch": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `fetch: FetchLike`."
+      },
+      "keptReplies": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method keep. JSON cannot carry it."
+      },
+      "keptStore": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method used. JSON cannot carry it."
+      },
+      "memoryQuotaStore": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method changeQuota. JSON cannot carry it."
+      },
+      "openKept": {
+        "kind": "object-input",
+        "reason": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+      },
+      "poll": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
+      },
+      "quotaGate": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method take. JSON cannot carry it."
+      },
+      "readGrant": {
+        "kind": "object-input",
+        "reason": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+      },
+      "sealKept": {
+        "kind": "object-input",
+        "reason": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+      },
+      "send": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
+      },
+      "sendWithToken": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
+      },
+      "signSigV4": {
+        "kind": "object-input",
+        "reason": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+      },
+      "signedFetch": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `fetch: FetchLike`."
+      },
+      "tokenStore": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `grant: (signal: S | undefined) => Promise<Grant>`."
+      },
+      "withQuota": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method take, in the field `gate`. JSON cannot carry it."
+      }
+    },
+    "polite-crawler/html": {
+      "bodyEncoding": {
+        "kind": "other-entry",
+        "procedure": "crawler.text.bodyEncoding",
+        "reason": "The two entries export one function."
+      },
+      "canonicalUrl": {
+        "kind": "other-entry",
+        "procedure": "crawler.urls.canonicalUrl",
+        "reason": "The two entries export one function."
+      },
+      "decodeBody": {
+        "kind": "other-entry",
+        "procedure": "crawler.text.decodeBody",
+        "reason": "The two entries export one function."
+      },
+      "visibleText": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `root.remove: () => void`."
+      }
+    },
+    "polite-crawler/pinned": {
+      "downloadPinned": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method run, in the field `client.pace.scheduler`. JSON cannot carry it."
+      },
+      "isNoRead": {
+        "kind": "object-input",
+        "reason": "It tests for an instance of a class, and a JSON value is not such an instance."
+      },
+      "pinnedClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
+      },
+      "pinnedFile": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method run, in the field `client.pace.scheduler`. JSON cannot carry it."
+      }
+    },
+    "polite-crawler/urls": {
+      "scopeTest": {
+        "kind": "object-input",
+        "reason": "The input holds `starts: URL`. JSON cannot carry it."
+      }
+    }
+  }
+}
