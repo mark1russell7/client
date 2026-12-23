@@ -447,6 +447,13 @@ A connection to a store can stop at each time. Then the call gives a `StoreFault
 
 The core has no time limit of its own. Give a time limit to the driver of the store.
 
+Each kind of store has its own rules:
+
+- **Postgres, MySQL and MariaDB:** the adapter closes a lost connection, and the pool opens a new one for the next call. The store undoes an open transaction, so a batch is there as a whole or not at all.
+- **A change of the definitions in an SQL server:** it waits for a lock. When a different program keeps the lock, the call gives `STORE_BUSY`.
+- **etcd and S3:** a server or a proxy can give the status 502, 503 or 504. The status 502 gives `STORE_CUT`, and the other two give `STORE_TIMEOUT`. The effect of a write is then not known.
+- **Files:** a file in the list always has its bytes. When the record of a write can be in the store, its new bytes stay. `sweep` removes the bytes that no file has after one day.
+
 ## Import a store that exists
 
 A reader gets the definitions of a store. `importCatalog` makes catalog records from them, and it changes nothing in the store.
