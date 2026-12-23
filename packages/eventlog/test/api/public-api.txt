@@ -88,7 +88,7 @@ HASH_SKIPPED_FIELDS: dist/identity.d.ts#HASH_SKIPPED_FIELDS
 type History: dist/conformance.d.ts#History
 ID_PREFIX: dist/identity.d.ts#ID_PREFIX
 JSON_SCHEMA_DRAFT: dist/catalog.d.ts#JSON_SCHEMA_DRAFT
-type JsonValue: dist/envelope.d.ts#JsonValue
+type JsonValue: @mark1russell7/optional/read#JsonValue (external)
 KEY_ROOTS: dist/catalog.d.ts#KEY_ROOTS
 LOG_FIELDS: dist/admission.d.ts#LOG_FIELDS
 type LetterKey: dist/replica.d.ts#LetterKey
@@ -775,11 +775,6 @@ export interface EventEnvelope {
     readonly sequence?: string;
     readonly recordedtime?: string;
 }
-
-### dist/envelope.d.ts#JsonValue
-export type JsonValue = null | boolean | number | string | readonly JsonValue[] | {
-    readonly [key: string]: JsonValue;
-};
 
 ### dist/envelope.d.ts#MAX_DATA_BYTES
 export declare const MAX_DATA_BYTES: number;
