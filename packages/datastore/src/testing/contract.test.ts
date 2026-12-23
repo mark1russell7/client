@@ -15,6 +15,7 @@ import { finishDocuments, type DocumentPlan } from "../document/query.js";
 import type { GraphForm } from "../graph/form.js";
 import { graphAdapter, sqliteGraph } from "../graph/index.js";
 import { memoryAdapter } from "../memory/index.js";
+import { sqliteAdapter } from "../sqlite/index.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
 import { adapterContract, capabilityTable, describeAdapterContract, type AdapterContractOptions } from "./index.js";
 
@@ -347,5 +348,21 @@ describe("a store with fewer capabilities", () => {
       return { ...adapter, capabilities: { ...adapter.capabilities, ...Object.fromEntries(lines) } };
     });
     expect(failed).toEqual({});
+  });
+
+  it("passes when it stops a bad change with its own error, and not with a list of the bad rows", async () => {
+    let stops = 0;
+    const create = (catalog: Catalog): StoreAdapter => {
+      const adapter = sqliteAdapter({ catalog, now: () => clock.time });
+      const reshape = async (change: StoreReshape): Promise<void> => {
+        await adapter.reshape!(change)!.catch(() => {
+          stops += 1;
+          throw new Error("the store keeps its rows");
+        });
+      };
+      return { ...adapter, reshape };
+    };
+    expect(await failures(create)).toEqual({});
+    expect(stops).toBeGreaterThan(0);
   });
 });
