@@ -48,18 +48,18 @@ describe("the calls of the heap gate", () => {
   });
 });
 
-// The two processes take approximately 30 seconds each, so the test runs in CI only
+// The test takes approximately one minute, so it runs in CI only
 describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
   const packageFolder = fileURLToPath(new URL("..", import.meta.url));
-  const child = async (...args: string[]) => {
-    const command = ["--expose-gc", "--import", "tsx", "bench/http-heap-arm.ts", "--calls", String(HEAP_WINDOW_CALLS), "--windows", String(HEAP_WINDOWS), ...args];
+  const child = async (windows: number, ...args: string[]) => {
+    const command = ["--expose-gc", "--import", "tsx", "bench/http-heap-arm.ts", "--calls", String(HEAP_WINDOW_CALLS), "--windows", String(windows), ...args];
     const { stdout } = await promisify(execFile)(process.execPath, command, { cwd: packageFolder });
     return JSON.parse(stdout.split("http-heap ").at(-1)!) as { objectsPerCall: number; top: unknown };
   };
 
   it("keeps no object of a call, and the same gate finds a handler that keeps one", async () => {
-    // Each process measures its own heap at rest, so the two can run at the same time
-    const [run, leak] = await Promise.all([child(), child("--leak")]);
+    // Each process measures its own heap at rest, so the two can run at the same time. One window is enough to find a leak
+    const [run, leak] = await Promise.all([child(HEAP_WINDOWS), child(1, "--leak")]);
     expect(run.objectsPerCall, JSON.stringify(run)).toBeLessThan(OBJECT_BYTES_PER_CALL);
     expect(leak.objectsPerCall, JSON.stringify(leak)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
   }, 120_000);

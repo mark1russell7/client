@@ -8,8 +8,8 @@ export const OBJECT_BYTES_PER_CALL = 4;
 export const HEAP_WINDOW_CALLS = 8000;
 
 /**
- * The windows of the test before its verdict. A table that doubles one time is not a leak, but in one window it can go
- * above the limit. One run on Node.js 22 gave 41,376 bytes in 8,000 calls, and 32,768 of them were one table. A leak
- * grows in each window, so more windows make the part of such a table small and keep the part of a leak.
+ * The windows of the run with no leak before its verdict. A table that doubles one time is not a leak, but in one window
+ * it can go above the limit. One run on Node.js 22 gave 41,376 bytes in 8,000 calls, and 32,768 of them were one table.
+ * More windows make the part of such a table small. A leak grows in each window, so its bytes for each call stay the same.
  */
-export const HEAP_WINDOWS = 4;
+export const HEAP_WINDOWS = 3;
