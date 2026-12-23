@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { heapGrowth, heapSizes, type HeapSnapshot } from "./heap-growth.js";
-import { OBJECT_BYTES_PER_CALL } from "./http-heap-limit.js";
+import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, OBJECT_BYTES_PER_CALL } from "./http-heap-limit.js";
 
 /** This function gives a snapshot with these nodes: the type, the name and the size of each one. */
 function snapshotOf(nodes: ReadonlyArray<readonly [type: string, name: string, size: number]>): HeapSnapshot {
@@ -37,19 +37,30 @@ describe("heapGrowth", () => {
   });
 });
 
-// The two processes take approximately 12 seconds each, so the test runs in CI only
+describe("the calls of the heap gate", () => {
+  const calls = HEAP_WINDOW_CALLS * HEAP_WINDOWS;
+  const perCall = (bytes: number): number => heapGrowth(heapSizes(snapshotOf([])), heapSizes(snapshotOf([["object", "", bytes]]))).objects / calls;
+
+  it("are enough for a table that doubles one time, and one pointer for each call stays above the limit", () => {
+    // The growth of the objects in a run on Node.js 22 with no leak: 32,768 bytes of it are one table
+    expect(perCall(41_376)).toBeLessThan(OBJECT_BYTES_PER_CALL / 2);
+    expect(perCall(8 * calls)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+  });
+});
+
+// The test takes approximately one minute, so it runs in CI only
 describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
   const packageFolder = fileURLToPath(new URL("..", import.meta.url));
-  const child = async (...args: string[]) => {
-    const command = ["--expose-gc", "--import", "tsx", "bench/http-heap-arm.ts", "--calls", "8000", ...args];
+  const child = async (windows: number, ...args: string[]) => {
+    const command = ["--expose-gc", "--import", "tsx", "bench/http-heap-arm.ts", "--calls", String(HEAP_WINDOW_CALLS), "--windows", String(windows), ...args];
     const { stdout } = await promisify(execFile)(process.execPath, command, { cwd: packageFolder });
     return JSON.parse(stdout.split("http-heap ").at(-1)!) as { objectsPerCall: number; top: unknown };
   };
 
   it("keeps no object of a call, and the same gate finds a handler that keeps one", async () => {
-    const run = await child();
+    // Each process measures its own heap at rest, so the two can run at the same time. One window is enough to find a leak
+    const [run, leak] = await Promise.all([child(HEAP_WINDOWS), child(1, "--leak")]);
     expect(run.objectsPerCall, JSON.stringify(run)).toBeLessThan(OBJECT_BYTES_PER_CALL);
-    const leak = await child("--leak");
     expect(leak.objectsPerCall, JSON.stringify(leak)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
   }, 120_000);
 });
