@@ -4,7 +4,7 @@
 
 /** The reason of a `ScheduleError`. */
 export type ScheduleErrorCode =
-  /** The cron expression is not correct, or it has no time in the next 9 years. */
+  /** The cron expression is not correct, or it has no time. */
   | "BAD_CRON"
   /** The time zone is not `utc`, `local` or an IANA name that `Intl` knows. */
   | "BAD_TIME_ZONE"

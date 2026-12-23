@@ -121,6 +121,6 @@ export interface ScheduleNextInput {
 }
 
 export interface ScheduleNextOutput {
-  /** The next times, as ISO texts in the time zone of the expression. Fewer than `count` when the expression has fewer times in the next 9 years. */
+  /** The next times, as ISO texts in the time zone of the expression. Fewer than `count` when the expression has fewer times. */
   times: string[];
 }

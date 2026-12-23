@@ -10,70 +10,69 @@ import { ScheduleError } from "./errors.js";
 
 const utc = (text: string): number => Date.parse(text);
 const iso = (time: number | undefined): string | undefined => (time === undefined ? undefined : new Date(time).toISOString());
-const sorted = (set: ReadonlySet<number>): number[] => [...set].sort((a, b) => a - b);
 
 describe("parseCron", () => {
   it("reads numbers, ranges, steps and lists", () => {
     const cron = parseCron("*/15 0-6/2 1,15,31 * *");
-    expect(sorted(cron.minutes)).toEqual([0, 15, 30, 45]);
-    expect(sorted(cron.hours)).toEqual([0, 2, 4, 6]);
-    expect(sorted(cron.days)).toEqual([1, 15, 31]);
-    expect(cron.months.size).toBe(12);
-    expect(sorted(cron.weekdays)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(cron.dayLimited).toBe(true);
-    expect(cron.weekdayLimited).toBe(false);
-    expect(sorted(parseCron("5/20 * * * *").minutes)).toEqual([5, 25, 45]);
-    expect(sorted(parseCron("1-10/3,50 * * * *").minutes)).toEqual([1, 4, 7, 10, 50]);
+    expect(cron.minutes).toEqual([0, 15, 30, 45]);
+    expect(cron.hours).toEqual([0, 2, 4, 6]);
+    expect(cron.days).toEqual([1, 15, 31]);
+    expect(cron.months).toHaveLength(12);
+    expect(cron.weekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(cron.stars).toEqual(["minute", "month", "weekday"]);
+    expect(parseCron("5/20 * * * *").minutes).toEqual([5, 25, 45]);
+    expect(parseCron("1-10/3,50 * * * *").minutes).toEqual([1, 4, 7, 10, 50]);
   });
 
   it("reads the names of the months and of the days in each case, and 7 as Sunday", () => {
     const cron = parseCron("0 9 * JAN,jul-Sep MON-fri");
-    expect(sorted(cron.months)).toEqual([1, 7, 8, 9]);
-    expect(sorted(cron.weekdays)).toEqual([1, 2, 3, 4, 5]);
-    expect(sorted(parseCron("0 0 * * 7").weekdays)).toEqual([0]);
-    expect(sorted(parseCron("0 0 * * 5-7").weekdays)).toEqual([0, 5, 6]);
-    expect(sorted(parseCron("0 0 * * sun,SAT").weekdays)).toEqual([0, 6]);
+    expect(cron.months).toEqual([1, 7, 8, 9]);
+    expect(cron.weekdays).toEqual([1, 2, 3, 4, 5]);
+    expect(parseCron("0 0 * * 7").weekdays).toEqual([0]);
+    expect(parseCron("0 0 * * 5-7").weekdays).toEqual([0, 5, 6]);
+    expect(parseCron("0 0 * * sun,SAT").weekdays).toEqual([0, 6]);
   });
 
   it("reads the names of the expressions", () => {
     for (const [name, fields] of Object.entries(CRON_NAMES)) {
       const a = parseCron(name);
       const b = parseCron(fields);
-      expect([sorted(a.minutes), sorted(a.hours), sorted(a.days), sorted(a.months), sorted(a.weekdays)], name).toEqual([
-        sorted(b.minutes),
-        sorted(b.hours),
-        sorted(b.days),
-        sorted(b.months),
-        sorted(b.weekdays),
+      expect([a.minutes, a.hours, a.days, a.months, a.weekdays], name).toEqual([
+        b.minutes,
+        b.hours,
+        b.days,
+        b.months,
+        b.weekdays,
       ]);
     }
     expect(parseCron("@DAILY").source).toBe("@DAILY");
   });
 
-  it("counts a field that starts with * as a field without a limit (Vixie cron)", () => {
-    const cron = parseCron("0 0 */2 * */2");
-    expect(cron.dayLimited).toBe(false);
-    expect(cron.weekdayLimited).toBe(false);
+  it("counts a field that starts with * as a star, also with a step (Vixie cron)", () => {
+    expect(parseCron("0 0 */2 * */2").stars).toEqual(["day", "month", "weekday"]);
   });
 
   it.each([
-    ["* * * *", /4 fields/],
+    ["* * * *", /4 of the 5 fields/],
     ["* * * * * *", /6 fields/],
-    ["60 * * * *", /out of the minute range 0-59/],
-    ["* 24 * * *", /hour range/],
-    ["* * 0 * *", /day of the month range 1-31/],
-    ["* * * 13 *", /month range/],
-    ["* * * * 8", /day of the week range 0-7/],
+    ["60 * * * *", /"60" is not a minute from 0 to 59/],
+    ["* 24 * * *", /not an hour from 0 to 23/],
+    ["* * 0 * *", /not a day of the month from 1 to 31/],
+    ["* * * 13 *", /not a month from 1 to 12/],
+    ["* * * * 8", /not a day of the week from 0 to 7/],
+    ["60/5 * * * *", /not a minute from 0 to 59/],
+    ["0 0 L * *", /Quartz/],
     ["*/0 * * * *", /step/],
     ["*/x * * * *", /step/],
-    ["1/2/3 * * * *", /more than one step/],
-    ["5-1 * * * *", /goes down/],
-    ["1-2-3 * * * *", /not a range/],
-    ["1,,2 * * * *", /empty part/],
+    ["1/2/3 * * * *", /more than one "\/"/],
+    ["5-1 * * * *", /the range ends before it starts/],
+    ["1-2-3 * * * *", /"1-2-3" is not a minute/],
+    ["1,,2 * * * *", /empty item/],
     ["* * * foo *", /not a month/],
     ["* * * * fun", /not a day of the week/],
-    ["@reboot", /not a known name/],
-    ["", /0 fields/],
+    ["@reboot", /the start of a computer/],
+    ["@often", /not a macro/],
+    ["", /empty/],
   ])("refuses %j", (text, message) => {
     let error: unknown;
     try {
@@ -82,7 +81,9 @@ describe("parseCron", () => {
       error = caught;
     }
     expect(error).toBeInstanceOf(ScheduleError);
-    expect(error).toMatchObject({ code: "BAD_CRON", message });
+    expect(error).toMatchObject({ code: "BAD_CRON" });
+    expect((error as ScheduleError).message).toMatch(message);
+    expect((error as ScheduleError).message).toContain(JSON.stringify(text));
   });
 });
 
@@ -119,16 +120,22 @@ describe("nextTime in UTC", () => {
       "2026-11-20T00:00:00.000Z",
       "2026-11-27T00:00:00.000Z",
     ]);
-    // A day field that starts with *: only the other field decides
+    // A day field that starts with *: the two fields must match, thus a Monday on the 1st, 11th, 21st or 31st
     expect(nextTimes(parseCron("0 0 */10 * 1"), utc("2026-11-01T00:00:00Z"), 3, "utc").map(iso)).toEqual([
-      "2026-11-02T00:00:00.000Z",
-      "2026-11-09T00:00:00.000Z",
-      "2026-11-16T00:00:00.000Z",
+      "2026-12-21T00:00:00.000Z",
+      "2027-01-11T00:00:00.000Z",
+      "2027-02-01T00:00:00.000Z",
+    ]);
+    // A step in the day field alone limits the days
+    expect(nextTimes(parseCron("0 0 */10 * *"), utc("2026-11-01T00:00:00Z"), 3, "utc").map(iso)).toEqual([
+      "2026-11-11T00:00:00.000Z",
+      "2026-11-21T00:00:00.000Z",
+      "2026-12-01T00:00:00.000Z",
     ]);
     expect(nextTimes(parseCron("0 0 1,15 * *"), utc("2026-11-01T00:00:00Z"), 2, "utc").map(iso)).toEqual(["2026-11-15T00:00:00.000Z", "2026-12-01T00:00:00.000Z"]);
   });
 
-  it("searches 9 years after each time, and gives none for a day that never comes", () => {
+  it("gives each February 29, and gives none for a day that never comes", () => {
     expect(nextTimes(parseCron("0 0 29 2 *"), utc("2026-01-01T00:00:00Z"), 3, "utc").map(iso)).toEqual([
       "2028-02-29T00:00:00.000Z",
       "2032-02-29T00:00:00.000Z",
@@ -220,15 +227,6 @@ describe("IANA time zones", () => {
 describe("the changes of daylight saving time, as Vixie cron (Europe/Berlin)", () => {
   // 2026-03-29: 02:00 CET becomes 03:00 CEST (01:00Z). 2026-10-25: 03:00 CEST becomes 02:00 CET (01:00Z).
   const zone = "Europe/Berlin";
-
-  it("parses a fixed time: no * at the start of the minute and the hour fields", () => {
-    expect(parseCron("30 2 * * *").fixedTime).toBe(true);
-    expect(parseCron("0,30 1-3 * * *").fixedTime).toBe(true);
-    expect(parseCron("@daily").fixedTime).toBe(true);
-    expect(parseCron("*/15 2 * * *").fixedTime).toBe(false);
-    expect(parseCron("30 * * * *").fixedTime).toBe(false);
-    expect(parseCron("@hourly").fixedTime).toBe(false);
-  });
 
   it("runs a fixed time in the hour that does not exist once, at the first minute after the change", () => {
     expect(inZone("30 2 * * *", "2026-03-28T12:00:00Z", 3, zone)).toEqual(["2026-03-29T03:00:00+02:00", "2026-03-30T02:30:00+02:00", "2026-03-31T02:30:00+02:00"]);
