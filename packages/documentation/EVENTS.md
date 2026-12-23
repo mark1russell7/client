@@ -202,21 +202,21 @@ The bench `Event fan-out` measures the longest block of the event loop in one pu
 - Each night, the bench fails when the median of a size goes past its budget. `packages/client/bench/fan-out-budget.ts` holds the values, the runs and the check.
 - The jobs of the 6 runs had 5 CPU models: AMD EPYC 7763, 9V45 and 9V74, Intel Xeon Platinum 8573C and Intel Xeon 6975P-C. A block with a job on another model is no read.
 
-The garbage collector (GC) makes the block grow, not the slices (roadmap CLI-137). The probe `packages/client/bench/block-steps.ts` divides the longest block of each publish into its parts. These are the medians of [one CI run](https://github.com/mark1russell7/client/actions/runs/51217449827) with 5 children of 5 publishes, on one CPU model:
+The probe `packages/client/bench/block-steps.ts` divides the longest block of each publish into its parts (roadmap CLI-137). These are the medians of two CI runs on Node.js 24, [run 1](https://github.com/mark1russell7/client/actions/runs/51217449827) on Intel Xeon 6975P-C and [run 2](https://github.com/mark1russell7/client/actions/runs/51231284398) on AMD EPYC 9V45. Each run has 5 children of 5 publishes:
 
 | Handlers | Heap | Longest block of a publish | Its GC pause | The rest, near one slice |
 | --- | --- | --- | --- | --- |
-| 1,000 | 44 MB | 0.9 ms | 0 ms | 0.8 ms |
-| 10,000 | 228 MB | 6.2 ms | 5.3 ms | 1.1 ms |
-| 100,000 | 1,458 MB | 16.4 ms | 13.0 ms | 1.0 ms |
+| 1,000 | 44 and 48 MB | 0.9 and 1.0 ms | 0 ms | 0.8 ms |
+| 10,000 | 228 and 229 MB | 6.2 and 5.7 ms | 5.3 and 4.5 ms | 1.1 and 1.2 ms |
+| 100,000 | 1,458 and 1,422 MB | 16.4 and 21.0 ms | 13.0 and 13.9 ms | 1.0 ms |
 
-- A slice stays at approximately 1 ms at each size. The pause of a minor GC grows, because it copies the live young objects.
-- At 100,000 handlers, one publish of the 5 in each child has a much longer block: 70 to 79 ms. The bench above reads the worst publish of a child, so its 92 ms is this block.
-- In that block, the handlers take approximately 5 ms, and the process uses four processors, as a parallel GC does. `perf_hooks` gave no GC event for it. The cause is thus a conclusion from these reads: the pause of a major GC, which marks the live heap.
-- The probe also starts V8 with `--trace-gc` and writes the pause of the V8 trace for each block. The log of the workflow `Event block steps` has these lines.
-- The bus cannot divide a GC pause. Smaller slices do not change it.
-- A smaller young generation (`--max-semi-space-size=2`) decreases the minor pause from 13 ms to 1 ms. But the median task gets two times longer, and a block of 64 ms stays. With 128 MB, the minor pause increases to 30 ms.
-- The live heap sets the pause, and a subscription of the probe holds approximately 15 KB. To make the block shorter, divide the subscribers between processes, or make a subscription smaller.
+- A slice does not grow: it stays at approximately 1 ms at each size.
+- In most publishes, the pause of a minor GC makes the block. It grows with the subscribers. The bus cannot divide a GC pause, so smaller slices do not change it.
+- At 100,000 handlers, one publish of the 5 in each child has a much longer block: 70 to 122 ms. The bench above reads the worst publish of a child, so its 92 ms is this block.
+- The step of this long block is not known. In 9 of 10 children, no GC pause is in it. In the other child, a major GC pause is 39 ms of 112 ms.
+- During the long block, the process uses approximately four processors. The calls of the handlers take 5 ms of it in run 1, and 5 to 58 ms in run 2.
+- A smaller young generation (`--max-semi-space-size=2`) gives a longer median task, and blocks of 64 ms (run 1) and 36 ms (run 2) stay. With 128 MB, the pause of the minor GC gets two times longer.
+- The probe also reads the phases of V8 and the CPU time of the main thread in each block. The workflow `Event block steps` prints them.
 
 ## The resubscribe after a reconnect
 

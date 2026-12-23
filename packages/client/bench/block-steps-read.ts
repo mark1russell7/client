@@ -8,6 +8,8 @@ export interface GapRead {
   readonly handlersMs: number;
   /** The CPU time of the process, with the helper threads of the GC. */
   readonly cpuMs: number;
+  /** The CPU time of the main thread. When it is much less than the gap, the main thread waited. */
+  readonly mainCpuMs: number;
   readonly faults: number;
 }
 
@@ -16,38 +18,6 @@ export interface GcRead {
   readonly start: number;
   readonly ms: number;
   readonly kind: string;
-}
-
-/** One GC pause of the text of `--trace-gc`. */
-export interface TracedPause {
-  /** The end of the pause, in milliseconds from the start of the isolate. */
-  readonly end: number;
-  readonly ms: number;
-  /** `Scavenge` is a minor GC and `Mark-Compact` is a major GC. */
-  readonly kind: "Scavenge" | "Mark-Compact";
-}
-
-/** The clock of the isolate starts some milliseconds after `performance.timeOrigin`, or before it. */
-const CLOCK_SLACK_MS = 10;
-
-const TRACE_LINE = /^\[\d+:0x[0-9a-f]+\]\s+(\d+) ms: [^\n]*?(Scavenge|Mark-Compact) [^\n]*? MB, (\d+(?:\.\d+)?) \/ \d/;
-
-/** This function reads the GC pauses from the output of a process with `--trace-gc`. Each other line has no effect. */
-export function tracedPauses(text: string): readonly TracedPause[] {
-  return text.split("\n").flatMap((line) => {
-    const [, end, kind, ms] = TRACE_LINE.exec(line) ?? [];
-    return end === undefined ? [] : [{ end: Number(end), ms: Number(ms), kind: kind as TracedPause["kind"] }];
-  });
-}
-
-/**
- * This function gives the longest traced pause that fits in the gap, or undefined. `perf_hooks` of Node.js 24 gave no GC
- * event for some long gaps on CI, so the trace of V8 is the second witness.
- */
-export function pauseIn(gap: { readonly start: number; readonly ms: number }, pauses: readonly TracedPause[]): TracedPause | undefined {
-  return pauses
-    .filter(({ end, ms }) => ms <= gap.ms && end >= gap.start - CLOCK_SLACK_MS && end <= gap.start + gap.ms + CLOCK_SLACK_MS)
-    .reduce<TracedPause | undefined>((longest, pause) => (longest !== undefined && longest.ms >= pause.ms ? longest : pause), undefined);
 }
 
 /** The parts of one gap. */
@@ -62,7 +32,61 @@ export interface GapSteps {
   readonly gc: Readonly<Record<string, { readonly ms: number; readonly count: number }>>;
   readonly handlersMs: number;
   readonly cpuMs: number;
+  readonly mainCpuMs: number;
   readonly faults: number;
+}
+
+/** One complete event (`ph: "X"`) of the trace events of V8. The times are microseconds of the monotonic clock. */
+export interface TraceEvent {
+  readonly name: string;
+  readonly ph: string;
+  readonly pid: number;
+  readonly tid: number;
+  readonly ts: number;
+  readonly dur?: number;
+}
+
+/** The phases of V8 in one gap. A phase can contain another phase, so their times do not add up to the gap. */
+export interface GapPhases {
+  /** The part of the gap in which the main thread is in a phase of V8. The rest is JavaScript, Node.js or a wait. */
+  readonly mainMs: number;
+  /** The longest phases of the main thread, by name. */
+  readonly main: Readonly<Record<string, number>>;
+  /** The longest phases of the helper threads, by name: the part of the gap in which one helper or more is in the phase. */
+  readonly helpers: Readonly<Record<string, number>>;
+}
+
+/** This function gives the time that the spans cover together. */
+function covered(spans: ReadonlyArray<readonly [start: number, end: number]>): number {
+  let sum = 0;
+  let last = Number.NEGATIVE_INFINITY;
+  for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0])) {
+    sum += Math.max(0, end - Math.max(start, last));
+    last = Math.max(last, end);
+  }
+  return sum;
+}
+
+/** This function gives the phases of V8 in a gap. `origin` is the monotonic time of `performance.now() === 0` in milliseconds. */
+export function phasesIn(gap: { readonly start: number; readonly ms: number }, events: readonly TraceEvent[], origin: number, most = 4): GapPhases {
+  const from = gap.start + origin;
+  const to = from + gap.ms;
+  const all: Array<readonly [number, number]> = [];
+  const main = new Map<string, Array<readonly [number, number]>>();
+  const helpers = new Map<string, Array<readonly [number, number]>>();
+  for (const { name, ph, pid, tid, ts, dur = 0 } of events) {
+    const span = [Math.max(ts / 1000, from), Math.min((ts + dur) / 1000, to)] as const;
+    if (ph !== "X" || span[1] <= span[0]) continue;
+    // On Linux, the id of the main thread is the id of the process
+    if (tid === pid) all.push(span);
+    const names = tid === pid ? main : helpers;
+    const spans = names.get(name);
+    if (spans === undefined) names.set(name, [span]);
+    else spans.push(span);
+  }
+  const longest = (names: ReadonlyMap<string, ReadonlyArray<readonly [number, number]>>): Record<string, number> =>
+    Object.fromEntries([...names].map(([name, spans]) => [name, covered(spans)] as const).sort((a, b) => b[1] - a[1]).slice(0, most));
+  return { mainMs: covered(all), main: longest(main), helpers: longest(helpers) };
 }
 
 /**
@@ -84,5 +108,5 @@ export function gapSteps(gap: GapRead, events: readonly GcRead[]): GapSteps {
     covered = Math.max(covered, end);
   }
   const ms = gap.end - gap.start;
-  return { start: gap.start, ms, gcMs, restMs: ms - gcMs, gc, handlersMs: gap.handlersMs, cpuMs: gap.cpuMs, faults: gap.faults };
+  return { start: gap.start, ms, gcMs, restMs: ms - gcMs, gc, handlersMs: gap.handlersMs, cpuMs: gap.cpuMs, mainCpuMs: gap.mainCpuMs, faults: gap.faults };
 }
