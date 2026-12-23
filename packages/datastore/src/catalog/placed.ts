@@ -1,4 +1,4 @@
-/** The parts that the checks of a catalog share: a record with its path, the groups of a list, and the test of a repeated name. */
+/** The parts that the checks of a catalog share. These are a record with its path, the groups of a list, and the test of a repeated name. */
 
 import type { Path } from "@mark1russell7/optional/read";
 import { isLive, type CatalogRecord } from "./records.js";

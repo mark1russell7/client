@@ -1,0 +1,102 @@
+/**
+ * The capabilities that a change of a catalog needs. The function compares the records of two catalogs, so it knows no
+ * kind of a typed change. A proposal, an undo and a full record all give the same answer.
+ */
+
+import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { isLive, type Catalog, type CatalogRecord } from "../catalog/records.js";
+import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type Shape } from "../catalog/shapes.js";
+import type { CapabilityId } from "./capabilities.js";
+
+/** The capability for a new record of each collection. */
+const NEW: Readonly<Record<CollectionName, CapabilityId>> = {
+  tables: "define-container",
+  columns: "define-field",
+  links: "define-link",
+  namespaces: "define-namespace",
+  containers: "define-container",
+  fields: "define-field",
+  keys: "define-key",
+  indexes: "define-index",
+  rules: "define-rule",
+  relations: "define-relation",
+};
+
+/** The fields whose change has its own capability. */
+const FIELDS: Readonly<Record<string, CapabilityId>> = {
+  name: "define-rename",
+  type: "define-type",
+  value: "define-type",
+  of: "define-type",
+  required: "define-type",
+  namespace: "define-move",
+  parent: "define-move",
+  // The table of a side does not change, so a changed side of a link has a new name.
+  left: "define-rename",
+  right: "define-rename",
+};
+
+/** The fields that change no definition: the store and the core do not read them. */
+const WORDS: ReadonlySet<string> = new Set(["title", "description", "order", "by", "at", "changed", "dropped", "query", "program", "result"]);
+
+/** The capabilities of the settings of a container of the shapes `key` and `file`. */
+const SETTINGS: Readonly<Partial<Record<Shape, readonly (readonly [field: keyof ContainerRecord, capability: CapabilityId])[]>>> = {
+  key: [["timeLimit", "key-expiry"]],
+  file: [["timeLimit", "file-expiry"], ["versions", "file-versions"]],
+};
+
+/** The capability that a container of each shape needs for its data. A table has no such line, because each store has tables. */
+const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value" };
+
+/** The fields of a record as data. */
+type Fields = CatalogRecord & Readonly<Record<string, unknown>>;
+
+/** This function gives the capability of a new record. The columns of a new table are a part of the table. */
+function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<string>): CapabilityId {
+  if (collection !== "tables" && collection !== "columns" && collection !== "fields") return NEW[collection];
+  // A table and a column of a link come and go with the link.
+  if (record["link"] !== undefined) return "define-link";
+  const holder = record["table"] ?? record["container"];
+  return typeof holder === "string" && !known.has(holder) ? "define-container" : NEW[collection];
+}
+
+/** This function gives the capabilities for one record that is not the same as before. */
+function needsOf(own: CapabilityId, before: Fields | undefined, after: Fields): CapabilityId[] {
+  // A view is only a record: the store has no data for it.
+  if (before === undefined) return isLive(after) && after["kind"] !== "view" ? [own] : [];
+  if (isLive(before) !== isLive(after)) return ["define-drop"];
+  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((field) => !WORDS.has(field) && canonicalJson(before[field] ?? null) !== canonicalJson(after[field] ?? null));
+  return changed.map((field) => FIELDS[field] ?? own);
+}
+
+/** This function gives the capabilities that a change from one catalog to the next one needs, each one time. */
+export function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[] {
+  // A dropped container is in the list, because it is not new.
+  const holders = new Set([...recordsIn(before, "tables"), ...recordsIn(before, "containers")].map(({ id }) => id));
+  const needs = COLLECTION_NAMES.flatMap((collection) => {
+    const known = new Map(recordsIn(before, collection).map((record) => [record.id, record]));
+    return recordsIn(after, collection).flatMap((record) => {
+      const old = known.get(record.id);
+      const next = record as unknown as Fields;
+      return old === record ? [] : needsOf(newOf(collection, next, holders), old as Fields | undefined, next);
+    });
+  });
+  const known = new Map(recordsIn(before, "containers").map((record) => [record.id, record]));
+  for (const record of recordsIn(after, "containers").filter(isLive)) {
+    const old = known.get(record.id);
+    const data = DATA[record.shape];
+    if (data !== undefined && old === undefined) needs.push(data);
+    // A container with an old setting keeps it, so a move of the container does not need the capability again.
+    for (const [field, capability] of SETTINGS[record.shape] ?? []) if (record[field] !== undefined && canonicalJson(record[field]) !== canonicalJson(old?.[field] ?? null)) needs.push(capability);
+  }
+  return [...new Set(needs)];
+}
+
+/** The shapes of the containers whose data an open datastore gives. */
+export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file"];
+
+/** This function gives the new live containers whose shape has no data in an open datastore, for example a graph. */
+export const shapesWithNoData = (before: Catalog, after: Catalog): readonly Shape[] => {
+  const known = new Set(containersOf(before).map(({ id }) => id));
+  return [...new Set(containersOf(after).flatMap(({ id, shape }) => (known.has(id) || DATA_SHAPES.includes(shape) ? [] : [shape])))];
+};

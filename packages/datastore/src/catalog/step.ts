@@ -93,7 +93,7 @@ export const storedInNamespace = (catalog: Catalog, namespace: string | undefine
 
 /**
  * This function gives the ids of the parts of a record that `take` accepts, at each depth. A link has a join table and
- * columns, a table has columns, a container has fields, a field has nested fields, and each container has keys, indexes and rules.
+ * columns, and a table has columns. A container has fields, and a field has nested fields. Each container has keys, indexes and rules.
  */
 export function partsOf(catalog: Catalog, root: string, take: (record: CatalogRecord, collection: CollectionName) => boolean): string[] {
   const owners = new Set([root]);

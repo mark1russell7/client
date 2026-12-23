@@ -16,12 +16,19 @@ export const LEVELS = ["store", "core", "none"] as const;
 export type CapabilityLevel = (typeof LEVELS)[number];
 
 /** The groups of the capabilities. */
-export const CAPABILITY_GROUPS = ["read", "write", "live", "speed"] as const;
+export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file"] as const;
 
 /** A group of capabilities. */
 export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
 
-/** The capabilities, in the order of a list, each with its group and its title. */
+/**
+ * The capabilities, in the order of a list, each with its group and its title.
+ *
+ * - The group `transaction` has the levels of a transaction. The line `commit` of the group `write` is the level between
+ *   `one-container` and `snapshot`.
+ * - The group `define` has one line for each kind of a change of the definitions. The method `change` of a datastore needs them.
+ * - The groups `key` and `file` are for the containers of the shapes `key` and `file`.
+ */
 export const CAPABILITIES = {
   "filter": { group: "read", title: "Filter, order and limit" },
   "totals": { group: "read", title: "Group and totals" },
@@ -36,10 +43,36 @@ export const CAPABILITIES = {
   "values": { group: "write", title: "Refuse a bad or missing value" },
   "unique": { group: "write", title: "Hold a value one time" },
   "keys": { group: "write", title: "Refuse a link to a missing row" },
+  "one-record": { group: "transaction", title: "Write one record, all or none" },
+  "one-container": { group: "transaction", title: "Write many records of one container, all or none" },
+  "snapshot": { group: "transaction", title: "Read many times at one moment" },
+  "serial": { group: "transaction", title: "Read and write as if alone" },
   "feed": { group: "live", title: "Tell each change" },
   "kept": { group: "live", title: "Keep the result of a view" },
   "index": { group: "speed", title: "Index a column" },
   "explain": { group: "speed", title: "Explain a query" },
+  "define-namespace": { group: "define", title: "Make a namespace" },
+  "define-container": { group: "define", title: "Make a container" },
+  "define-field": { group: "define", title: "Add a field" },
+  "define-type": { group: "define", title: "Change the type of a field" },
+  "define-rename": { group: "define", title: "Rename a definition" },
+  "define-move": { group: "define", title: "Move a container or a field" },
+  "define-drop": { group: "define", title: "Drop and restore a definition" },
+  "define-key": { group: "define", title: "Define a key" },
+  "define-index": { group: "define", title: "Define an index" },
+  "define-rule": { group: "define", title: "Define a rule of the values" },
+  "define-link": { group: "define", title: "Define a link of two tables" },
+  "define-relation": { group: "define", title: "Define a relation of two containers" },
+  "key-value": { group: "key", title: "Keep a value under a key" },
+  "key-scan": { group: "key", title: "List the keys of a prefix" },
+  "key-expiry": { group: "key", title: "Remove a key after a time" },
+  "key-swap": { group: "key", title: "Refuse a value over a newer value" },
+  "key-count": { group: "key", title: "Add to a number in one step" },
+  "file-value": { group: "file", title: "Keep a file with its type" },
+  "file-range": { group: "file", title: "Read a part of a file" },
+  "file-list": { group: "file", title: "List the files of a prefix" },
+  "file-versions": { group: "file", title: "Keep the versions of a file" },
+  "file-expiry": { group: "file", title: "Remove a file after a time" },
 } as const;
 
 /** The id of a capability. */
@@ -65,7 +98,39 @@ export interface CapabilityLine {
 export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
 
 /** The capabilities that the core can do for a store that cannot. A different line cannot have the level `core`. */
-export const CORE_CAPABILITIES: readonly CapabilityId[] = ["filter", "totals", "link", "values", "unique", "keys"];
+export const CORE_CAPABILITIES: readonly CapabilityId[] = [
+  ...(["filter", "totals", "link", "values", "unique", "keys"] as const),
+  ...(["define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-rule", "define-link"] as const),
+];
+
+/** The kinds of a change of the definitions that write only records of the catalog. */
+const COMMITTED = ["container", "field", "type", "rename", "move", "drop", "index", "rule", "relation"] as const;
+
+/**
+ * The capabilities that a capability is built on. A list cannot give a capability a level when one of these has the
+ * level `none`. For example, a change of the definitions is one commit of its records.
+ */
+export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly CapabilityId[]>>> = {
+  "one-container": ["one-record"],
+  "commit": ["one-container"],
+  ...(Object.fromEntries(COMMITTED.map((kind) => [`define-${kind}`, ["commit"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
+  "define-namespace": ["commit", "define-container"],
+  "define-key": ["commit", "unique"],
+  "define-link": ["commit", "keys"],
+  "key-scan": ["key-value"],
+  "key-expiry": ["key-value"],
+  "key-swap": ["key-value"],
+  "key-count": ["key-value"],
+  "file-range": ["file-value"],
+  "file-list": ["file-value"],
+  "file-versions": ["file-value"],
+  "file-expiry": ["file-value"],
+};
+
+/** This function gives a capability and each one that it is built on. */
+export function builtOn(capability: CapabilityId): readonly CapabilityId[] {
+  return [...new Set([capability, ...(CAPABILITY_NEEDS[capability] ?? []).flatMap(builtOn)])];
+}
 
 /** The most rows that the core reads for one operation. */
 export const CORE_ROWS = 10_000;

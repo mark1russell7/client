@@ -1,6 +1,10 @@
 /** The live tables of a catalog, found by id, by name and by stored name. */
 
-import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+import { isErr } from "@mark1russell7/optional";
+import { schemaChecker } from "@mark1russell7/optional/schema";
+import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+import { recordsIn, type RuleRecord } from "../catalog/shapes.js";
 import { isFileCellValue } from "../file-cell/cell.js";
 
 /** A `ref` column with its link and the id of the table that it points to. */
@@ -8,6 +12,17 @@ export interface RefColumn {
   readonly column: ColumnRecord;
   readonly link: LinkRecord;
   readonly target: string;
+}
+
+/** One rule of the values of a table. */
+export interface TableRule {
+  /** The column that the rule checks. Without it, the rule checks the full row, with the ids of the columns as keys. */
+  readonly column?: ColumnRecord;
+  /** The id of the rule record. */
+  readonly id: string;
+  /** The text of the rule: two rules with one text refuse the same values. */
+  readonly text: string;
+  readonly permits: (value: unknown) => boolean;
 }
 
 /** One live table with rows: a table, or the join table of a link. */
@@ -18,8 +33,10 @@ export interface TableView {
   /** The live and dropped columns by stored name. A row can have a cell of a dropped column. */
   readonly stored: ReadonlyMap<string, ColumnRecord>;
   readonly refs: readonly RefColumn[];
-  /** The sets of columns whose cells are in the table one time. */
+  /** The sets of columns whose cells are in the table one time. A link from one to one, a join table and each key have one. */
   readonly unique: readonly (readonly ColumnRecord[])[];
+  /** The rules of the values that the catalog defines. The type of a column is not one of them. */
+  readonly rules: readonly TableRule[];
 }
 
 /** The tables of a catalog. */
@@ -31,8 +48,34 @@ export interface Schema {
   readonly incoming: ReadonlyMap<string, readonly { readonly from: TableView; readonly ref: RefColumn }[]>;
 }
 
+/** This function gives the live records of a part of the containers, by the id of the container. */
+function byContainer<T extends CatalogRecord & { readonly container: string }>(records: readonly T[]): ReadonlyMap<string, readonly T[]> {
+  const result = new Map<string, T[]>();
+  for (const record of records) if (isLive(record)) result.set(record.container, [...(result.get(record.container) ?? []), record]);
+  return result;
+}
+
+/** This function gives the lists of columns, each one time. Two keys can have the same columns. */
+const distinct = (lists: readonly (readonly ColumnRecord[])[]): (readonly ColumnRecord[])[] => [...new Map(lists.map((list) => [list.map(({ id }) => id).join(" "), list])).values()];
+
+/** This function gives the test of a JSON Schema. The rules of a catalog refuse a schema with a problem, and such a schema permits no value. */
+export function testOf(schema: unknown): (value: unknown) => boolean {
+  const checker = schemaChecker(schema);
+  return (value) => !isErr(checker) && !isErr(checker.value(value));
+}
+
+/** This function reads one rule of a table. */
+function ruleOf({ id, field, schema }: RuleRecord, columns: readonly ColumnRecord[]): TableRule {
+  const permits = testOf(schema);
+  // The columns are in the text of a rule of the full row, because a new column can break the rule.
+  if (field === undefined) return { id, permits, text: canonicalJson([schema, ...columns.map((column) => column.id)]) };
+  return { column: columns.find((column) => column.id === field)!, id, permits, text: canonicalJson([field, schema]) };
+}
+
 /** This function reads the live tables of a good catalog. */
 export function schemaOf(catalog: Catalog): Schema {
+  const keys = byContainer(recordsIn(catalog, "keys"));
+  const rules = byContainer(recordsIn(catalog, "rules"));
   const links = new Map(catalog.links.filter(isLive).map((link) => [link.id, link]));
   const byId = new Map<string, TableView>();
   const byName = new Map<string, TableView>();
@@ -49,8 +92,17 @@ export function schemaOf(catalog: Catalog): Schema {
         const link = links.get(column.link!)!;
         return { column, link, target: link[column.side!].table };
       });
-    const unique = record.kind === "join" ? [refs.map(({ column }) => column)] : refs.filter(({ link }) => link.cardinality === "one-to-one").map(({ column }) => [column]);
-    const view: TableView = { record, columns, stored: new Map(own.map((column) => [column.stored, column])), refs, unique };
+    const linked = record.kind === "join" ? [refs.map(({ column }) => column)] : refs.filter(({ link }) => link.cardinality === "one-to-one").map(({ column }) => [column]);
+    // The rules S4 and S6 give each live key and rule live columns of its table.
+    const keyed = (keys.get(record.id) ?? []).map(({ fields }) => fields.map((id) => columns.find((column) => column.id === id)!));
+    const view: TableView = {
+      record,
+      columns,
+      stored: new Map(own.map((column) => [column.stored, column])),
+      refs,
+      unique: distinct([...linked, ...keyed]),
+      rules: (rules.get(record.id) ?? []).map((rule) => ruleOf(rule, columns)),
+    };
     byId.set(record.id, view);
     byName.set(record.name, view);
     byStored.set(record.stored, view);
@@ -111,4 +163,15 @@ export function cellProblems(table: TableView, values: Readonly<Record<string, u
   }
   for (const column of table.columns) if (column.required && isEmpty(values[column.stored])) problems.push({ column: column.id, problem: "the value is missing, and the column is required" });
   return problems;
+}
+
+/** This function gives the problems of a row with the rules of its table. An empty cell follows each rule of a column: `required` refuses it. */
+export function ruleProblems(table: TableView, values: Readonly<Record<string, unknown>>, rules: readonly TableRule[] = table.rules): { readonly column?: string; readonly rule: string; readonly problem: string }[] {
+  if (rules.length === 0) return [];
+  const byId = Object.fromEntries(table.columns.flatMap(({ id, stored }) => (isEmpty(values[stored]) ? [] : [[id, values[stored]]])));
+  return rules.flatMap(({ id: rule, column, permits }) => {
+    if (column === undefined) return permits(byId) ? [] : [{ rule, problem: "the row breaks a rule" }];
+    const value = values[column.stored];
+    return isEmpty(value) || permits(value) ? [] : [{ column: column.id, rule, problem: "the value breaks a rule" }];
+  });
 }

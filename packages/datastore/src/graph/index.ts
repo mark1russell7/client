@@ -16,6 +16,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
+import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
@@ -54,6 +55,17 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   "kept": line("none", "No program keeps the result of a view."),
   "index": line("none", "The datastore has no call that indexes a column. The store indexes the ends of each edge."),
   "explain": line("none", "The adapter does not explain its own work. The datastore gives the plan of a query."),
+  "one-record": line("store", "One statement writes a node or an edge."),
+  "one-container": line("store", "One transaction of the graph store writes the nodes or the edges of a batch."),
+  "define-container": line("store", "The adapter gives the graph store the new shape: a kind of nodes for a table, and a kind of edges for a join table."),
+  "define-field": line("core", "The core writes the record. A node keeps a cell of each column."),
+  "define-type": line("core", "The core reads the rows, and refuses a type that does not accept a cell."),
+  "define-key": line("core", "The core reads the rows of the table before the change and before each write."),
+  "define-link": line("store", "The adapter gives the graph store the new kind of edges."),
+  ...CORE_DEFINITIONS,
+  ...NO_CALL,
+  ...ONE_NAMESPACE,
+  ...TABLES_ONLY,
 };
 
 /** The options of `graphAdapter`. */

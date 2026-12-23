@@ -8,9 +8,13 @@ import { VersionConflictError, versionConflicts, type VersionConflict } from "@p
 import { InMemoryStorage, StorageListeners } from "@procedures/collections";
 import { changesOfBatch } from "../batch-changes.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
+import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
+import { CORE_DEFINITIONS, NO_CALL } from "../contract/definition-lines.js";
+import type { StoreKeySpace } from "../contract/key-space.js";
 import { copyOf } from "../copy.js";
 import { serial } from "../serial.js";
+import { memoryBucket, memoryKeySpace, type Clock } from "./shapes.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
@@ -37,17 +41,48 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "kept": line("none", "No program keeps the result of a view."),
   "index": line("none", "A read looks at each row."),
   "explain": line("none", "The adapter does not explain its own work. The datastore gives the plan of a query."),
+  "one-record": line("store", "The adapter keeps a copy of the full row."),
+  "one-container": line("store", "One step changes the map of the table."),
+  "define-namespace": line("store", "The id of a container is its place, so two namespaces can have containers with one name."),
+  "define-container": line("core", "The core writes the record. The adapter makes the map of a container at its first write."),
+  "define-field": line("core", "The core writes the record. A row keeps a cell of each column."),
+  "define-type": line("core", "The core reads the rows, and refuses a type that does not accept a cell."),
+  "define-move": line("store", "The id of a container is its place, so a move keeps the data."),
+  "define-key": line("core", "The core reads the rows of the table before the change and before each write."),
+  "define-link": line("core", "The core reads the two tables before the change and before each write."),
+  "key-value": line("store", "The adapter keeps a copy of each value in a map."),
+  "key-scan": line("store", "The adapter reads each key and sorts them."),
+  "key-expiry": line("store", "Each call compares the end time of a key with the clock."),
+  "key-swap": line("store", "Each write gives a new version, and one step tests it and writes."),
+  "key-count": line("store", "One step reads the number and writes the sum."),
+  "file-value": line("store", "The adapter keeps a copy of the bytes in a map."),
+  "file-range": line("store", "The adapter gives a part of the bytes."),
+  "file-list": line("store", "The adapter reads each name and sorts them."),
+  "file-versions": line("store", "The adapter keeps the last versions of each file."),
+  "file-expiry": line("store", "Each call compares the end time of a file with the clock."),
+  ...CORE_DEFINITIONS,
+  ...NO_CALL,
 };
 
 /** The options of `memoryAdapter`. */
 export interface MemoryAdapterOptions {
   /** The version of a row. The default is a hash of its canonical JSON form. */
   readonly versionOf?: (row: DatastoreRow) => string | undefined;
+  /** The clock of the time limits, in milliseconds. The default is `Date.now`. A test gives its own clock. */
+  readonly now?: Clock;
 }
 
 /** This function makes an adapter with empty tables. */
-export function memoryAdapter({ versionOf = canonicalHash }: MemoryAdapterOptions = {}): StoreAdapter {
+export function memoryAdapter({ versionOf = canonicalHash, now = Date.now }: MemoryAdapterOptions = {}): StoreAdapter {
   const collections = new Map<string, InMemoryStorage<DatastoreRow>>();
+  const keySpaces = new Map<string, StoreKeySpace>();
+  const buckets = new Map<string, StoreBucket>();
+  /** This function gives the part of a container, by its id. It makes the part one time. */
+  const partOf = <T>(parts: Map<string, T>, id: string, make: (clock: Clock) => T): T => {
+    const part = parts.get(id) ?? make(now);
+    parts.set(id, part);
+    return part;
+  };
   const listeners = new StorageListeners<readonly StoreChange[]>();
   const inOrder = serial();
   const storageOf = (stored: string): InMemoryStorage<DatastoreRow> => {
@@ -94,6 +129,8 @@ export function memoryAdapter({ versionOf = canonicalHash }: MemoryAdapterOption
         return done;
       }),
     observe: (listener) => listeners.add(listener),
+    keySpace: ({ id }) => partOf(keySpaces, id, memoryKeySpace),
+    bucket: ({ id }) => partOf(buckets, id, memoryBucket),
     close: async () => {
       listeners.clear();
       await Promise.all([...collections.values()].map((storage) => storage.close()));

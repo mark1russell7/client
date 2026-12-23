@@ -18,6 +18,7 @@ import { StorageListeners } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection, StorePlan, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
+import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { refusalOf } from "./refusals.js";
 import { decodeRow, encodeRow, ID_COLUMN, literal, META_TABLE, quoted, REST_COLUMN, sqlTables, type SqlTable } from "./tables.js";
@@ -46,12 +47,23 @@ export const SQLITE_CAPABILITIES: CapabilityList = {
   "commit": line("store", "One transaction of SQLite does the writes of a batch."),
   "version": line("store", "The version is a hash of the row, and the transaction tests it before the writes."),
   "values": line("core", "The core reads the types of the catalog before the write. The STRICT tables refuse a value of a wrong kind."),
-  "unique": line("store", "A unique index holds a link from one to one and each pair of a join table."),
+  "unique": line("store", "A unique index holds each key, each link from one to one and each pair of a join table."),
   "keys": line("store", "A foreign key with the delete rule of the link. SQLite checks it at the commit."),
   "feed": line("store", "Temporary triggers note each changed row, and the adapter tells each commit to its listeners."),
   "kept": line("none", "No program keeps the result of a view."),
   "index": line("none", "The datastore has no call that indexes a column. The adapter indexes each ref column."),
   "explain": line("none", "The datastore does not give its plan."),
+  "one-record": line("store", "One statement of SQLite writes a row."),
+  "one-container": line("store", "One transaction of SQLite does the writes of a batch."),
+  "define-container": line("store", "The adapter makes a STRICT table in one transaction."),
+  "define-field": line("store", "The adapter adds a column to the table."),
+  "define-type": line("core", "The core reads the rows, and refuses a type that does not accept a cell. The adapter makes the table again with the new type."),
+  "define-key": line("store", "The adapter makes a unique index. SQLite refuses it when two rows have one value."),
+  "define-link": line("store", "The adapter makes a foreign key with the delete rule of the link."),
+  ...CORE_DEFINITIONS,
+  ...NO_CALL,
+  ...ONE_NAMESPACE,
+  ...TABLES_ONLY,
 };
 
 /** The options of `sqliteAdapter`. */
