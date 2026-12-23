@@ -19,6 +19,7 @@ import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
 import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, TYPED_ARRAYS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
 import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
+import { SourceFileStore } from "./source-files.js";
 import {
   CODEC_KEYWORD,
   CONSTRUCT_KEYWORD,
@@ -175,31 +176,34 @@ const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly 
   ["AsyncGenerator", { isAsync: true, gives: true }],
 ]);
 
+/** The options of the TypeScript program of each manifest. */
+const COMPILER_OPTIONS: TS.CompilerOptions = {
+  strict: true,
+  noEmit: true,
+  skipLibCheck: true,
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.NodeNext,
+  moduleResolution: ts.ModuleResolutionKind.NodeNext,
+  // The types of Node.js resolve the node: modules, for example DatabaseSync of node:sqlite
+  types: ["node"],
+};
+
+/** The parsed files of all manifests of this process. */
+export const SOURCE_FILES: SourceFileStore = new SourceFileStore(COMPILER_OPTIONS);
+
 /**
  * This function reads the entry declaration file of a package and gives its exports manifest.
  * The order of the procedures and of the exemptions is the order of the names, so the output is
  * the same on each run.
  */
 export function generateExportsManifest(options: GenerateExportsOptions): ExportsManifest {
-  const compilerOptions: TS.CompilerOptions = {
-    strict: true,
-    noEmit: true,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    // The types of Node.js resolve the node: modules, for example DatabaseSync of node:sqlite
-    types: ["node"],
-  };
   // Node.js resolves the imports of a package from its real path, not from a link to it: a link of
   // pnpm in node_modules has no sibling packages. So the program reads the real path.
   const absolute = ts.sys.resolvePath(options.declarations);
   const resolved = (ts.sys.realpath?.(absolute) ?? absolute).split("\\").join("/");
   // The folder of the declarations is the current folder, so the type roots are the folders above it
-  const host = ts.createCompilerHost(compilerOptions, true);
-  const folder = resolved.slice(0, resolved.lastIndexOf("/"));
-  host.getCurrentDirectory = () => folder;
-  const program = ts.createProgram({ rootNames: [resolved], options: compilerOptions, host });
+  const host = SOURCE_FILES.hostIn(resolved.slice(0, resolved.lastIndexOf("/")));
+  const program = ts.createProgram({ rootNames: [resolved], options: COMPILER_OPTIONS, host });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(resolved);
   if (!source) throw new Error(`The declaration file ${options.declarations} is not readable`);

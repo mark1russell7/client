@@ -10,6 +10,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
+| `./live` | The apply rule of a live query, with no package. It is for a page that has its own transport. |
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
@@ -381,7 +382,20 @@ await reader.ready;
 reader.close();
 ```
 
-The reader opens a new session from its position at these events:
+A page with its own transport uses the entry `./live`. It has the apply rule only and it imports no package:
+
+```ts
+import { applyLiveMessage, emptyLiveState, liveRows, liveSince } from "@procedures/datastore/live";
+
+const state = emptyLiveState();
+const onMessage = (message) => {
+  const { changed, behind } = applyLiveMessage(state, message);
+  if (changed) render(liveRows(state));
+  if (behind) openAgain(liveSince(state));
+};
+```
+
+The reader of `readLiveQuery` opens a new session from its position at these events:
 
 - an error, or the end of a stream
 - a time with no message (`idleMs`)

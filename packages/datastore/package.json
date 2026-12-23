@@ -53,6 +53,11 @@
       "import": "./dist/graph/index.js",
       "default": "./dist/graph/index.js"
     },
+    "./live": {
+      "types": "./dist/live/index.d.ts",
+      "import": "./dist/live/index.js",
+      "default": "./dist/live/index.js"
+    },
     "./memory": {
       "types": "./dist/memory/index.d.ts",
       "import": "./dist/memory/index.js",
@@ -180,6 +185,7 @@
       "./catalog",
       "./contract",
       "./file-cell",
+      "./live",
       "./memory",
       "./module",
       "./move",
