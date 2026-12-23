@@ -7,8 +7,9 @@
  * - `junction`: the caller keeps a short stub span, and the work continues in a new trace. The two
  *   sides link to each other.
  *
- * The helpers that write a link and a junction are in `@mark1russell7/otel-ts/spans`. This module
- * only picks the shape. It starts no span, and the client and the server do not read it yet.
+ * This module only picks the shape. The client reads it at each try of a call through its transport, and
+ * `call-edge.ts` starts the spans. For an edge that is not a call of a client, for example a job of a
+ * queue, use the helpers of `@mark1russell7/otel-ts/spans`.
  */
 
 /** The shape of a call edge in the traces. */

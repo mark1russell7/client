@@ -45,6 +45,8 @@ export interface ExecutionContext {
   metadata: Record<string, unknown>;
   /** Procedure context (for handlers) */
   procedureContext?: ProcedureContext;
+  /** The number of calls of the batch. Without it: one call. */
+  fanOut?: number;
 }
 
 /** The result of one call of a batch. */

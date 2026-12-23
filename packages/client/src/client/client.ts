@@ -70,7 +70,7 @@ import {
 import { narrowCapability } from "../procedures/capability.js";
 import { DEADLINE_METADATA_KEY, TIMEOUT_METADATA_KEY, absorbTimeout, writeRemainingTime } from "./deadline.js";
 import { ms } from "../duration.js";
-import { context as otelContext, SpanKind, trace } from "@opentelemetry/api";
+import { context as otelContext, trace } from "@opentelemetry/api";
 import {
   asInternalCall,
   bindIterable,
@@ -81,9 +81,10 @@ import {
   injectContext,
   rpcAttributes,
   SPAN_ATTRIBUTES,
-  startApiSpan,
   type CallerTrace,
 } from "../tracing/otel.js";
+import { placeOf, startCallerSpan } from "../tracing/call-edge.js";
+import { callShape, type CallEdge, type CallShapeRule } from "../tracing/call-shape.js";
 import { recordClientCall, recordClientRetry } from "../tracing/call-metrics.js";
 import type { Capability, ClearanceOrder, NestedCallOptions } from "../procedures/types.js";
 import { PROCEDURE_REGISTRY } from "../procedures/registry.js";
@@ -284,6 +285,10 @@ export class Client<TContext = {}> {
   /** The highest depth of a nested call of a local invocation. Undefined: the default 64. */
   private maxDepth: number | undefined;
 
+  /** The facts and the rules of the trace shape of each call through the transport. */
+  private readonly callEdge: CallEdge | undefined;
+  private readonly callShapePolicy: readonly CallShapeRule[] | undefined;
+
   /**
    * Context values set via withContext().
    * Merged with parent context when creating child clients.
@@ -315,6 +320,8 @@ export class Client<TContext = {}> {
       this.capability = opts.capability;
       this.clearanceOrder = opts.clearanceOrder;
       this.maxDepth = opts.maxDepth;
+      this.callEdge = opts.callEdge;
+      this.callShapePolicy = opts.callShapePolicy;
     }
 
     // Initialize empty context (child clients override this)
@@ -341,6 +348,8 @@ export class Client<TContext = {}> {
     (child as any).capability = parent.capability;
     (child as any).clearanceOrder = parent.clearanceOrder;
     (child as any).maxDepth = parent.maxDepth;
+    (child as any).callEdge = parent.callEdge;
+    (child as any).callShapePolicy = parent.callShapePolicy;
 
     // Object.create() bypasses class-field initializers, so procedureRegistry (which normally
     // defaults to PROCEDURE_REGISTRY via a field initializer) would be undefined on the child
@@ -859,7 +868,7 @@ export class Client<TContext = {}> {
 
     // Compose middleware chain. The trace context that the caller gave in the metadata is read
     // before a middleware or a try writes its own (roadmap C19 of otel-ts).
-    const runner = this.composeMiddleware<TReq, TRes>(callerTraceOf(message.metadata as Record<string, unknown>));
+    const runner = this.composeMiddleware<TReq, TRes>(callerTraceOf(message.metadata as Record<string, unknown>), opts.callEdge);
 
     // Execute through middleware chain
     const context: ClientContext<TReq> = { message };
@@ -942,10 +951,11 @@ export class Client<TContext = {}> {
    *
    * @param caller - The trace context that the caller gave in the metadata of the call. It is the
    *   parent of the span of each try when no span is active (roadmap C19 of otel-ts).
+   * @param edge - The facts of this call for its trace shape.
    * @returns Composed runner function
    * @private
    */
-  private composeMiddleware<TReq, TRes>(caller: CallerTrace): ClientRunner<TReq, TRes> {
+  private composeMiddleware<TReq, TRes>(caller: CallerTrace, edge?: CallEdge): ClientRunner<TReq, TRes> {
     // Innermost function: call transport
     const self = this;
     /** The number of tries of this call so far: a retry middleware runs the transport again */
@@ -966,7 +976,9 @@ export class Client<TContext = {}> {
         attributes[SPAN_ATTRIBUTES.resendCount] = resends;
         recordClientRetry(name, self.transport.serverAddress, active);
       }
-      const span = startApiSpan(name, SpanKind.CLIENT, active, attributes);
+      // The policy picks the trace shape of the edge. For a link or a junction, the metadata tells the host
+      const { shape } = callShape({ place: placeOf(self.transport.name, self.transport.serverAddress), ...self.callEdge, ...edge }, self.callShapePolicy);
+      const span = startCallerSpan(name, shape, active, attributes, metadata as Record<string, unknown>);
       // The context of the try: with a span, the span is active in it
       let tried = active;
       if (span !== undefined) {
@@ -1203,7 +1215,7 @@ export class Client<TContext = {}> {
     }
 
     // Create execution context
-    const context = this.createExecutionContext(request);
+    const context = this.createExecutionContext(request, resolution.resolved.length);
 
     // Execute routes
     const batchConfig = request.batch ?? { strategy: "all" };
@@ -1276,7 +1288,7 @@ export class Client<TContext = {}> {
       };
     }
 
-    const context = this.createExecutionContext(request);
+    const context = this.createExecutionContext(request, resolution.resolved.length);
     const streamConfig = request.batch ?? { strategy: "stream" };
 
     return executor.getStreamingResponse<TRoute>(
@@ -1337,7 +1349,8 @@ export class Client<TContext = {}> {
    * Create execution context from call request.
    */
   private createExecutionContext<TRoute extends Route>(
-    request: CallRequest<TRoute>
+    request: CallRequest<TRoute>,
+    fanOut: number
   ): ExecutionContext {
     // Merge context: parent chain -> client context -> middleware overrides. The override keys
     // become the keys that the middleware reads (deep dive CORE-14). No internal key goes into
@@ -1348,6 +1361,7 @@ export class Client<TContext = {}> {
     );
 
     const context: ExecutionContext = {
+      fanOut,
       metadata: {
         ...this.defaultMetadata,
         ...effectiveContext,
@@ -1422,7 +1436,10 @@ export class Client<TContext = {}> {
       }
       // The deadline of the capability goes with the call, as for exec() (roadmap R14: before, a
       // remote leaf of route() sent the signal, not the deadline)
-      yield* self.stream(self.pathToMethod(path), input, self.remoteCallOptions({ metadata: context.metadata, signal: context.signal }));
+      yield* self.stream(self.pathToMethod(path), input, {
+        ...self.remoteCallOptions({ metadata: context.metadata, signal: context.signal }),
+        ...(context.fanOut === undefined ? {} : { callEdge: { fanOut: context.fanOut } }),
+      });
     })();
   }
 

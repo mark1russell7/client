@@ -21,6 +21,7 @@
  */
 
 import type { Metadata } from "./types.js";
+import type { CallEdge } from "../tracing/call-shape.js";
 import type {
   RetryContext,
   CacheContext,
@@ -116,6 +117,12 @@ export interface CallOptions<TContext = {}> {
    * Requires Zod middleware to be installed.
    */
   schema?: SchemaOverride;
+
+  /**
+   * The facts of the edge of this call for the trace shape, for example `{ callerWaits: false }` for a
+   * call that starts detached work. They replace the facts of `callEdge` of the client.
+   */
+  callEdge?: CallEdge;
 }
 
 // =============================================================================
@@ -190,7 +197,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * Known keys that distinguish CallOptions from legacy Metadata.
  * If any of these keys are present, the object is CallOptions.
  */
-const CALL_OPTIONS_KEYS = ["context", "metadata", "signal", "schema"] as const;
+const CALL_OPTIONS_KEYS = ["context", "metadata", "signal", "schema", "callEdge"] as const;
 
 /**
  * Check if options object is CallOptions or legacy Metadata.
