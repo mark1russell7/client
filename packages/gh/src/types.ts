@@ -200,6 +200,22 @@ export interface GhRunLogLine {
   step: number;
 }
 
+export interface GhRunWaitingInput extends GhCommonInput {
+  /** The repository as owner/name */
+  repo: string;
+  /** The name or the file of the workflow (default release.yml) */
+  workflow?: string | undefined;
+}
+export interface GhRunWaitingOutput {
+  workflow: string;
+  /** False when the default branch does not have the workflow */
+  exists: boolean;
+  /** The runs that wait and that a new run can cancel */
+  waiting: Array<{ run: number; status: string }>;
+  /** The reason to hold a merge. Absent when no run waits */
+  hold?: string;
+}
+
 export interface GhRunLogInput extends GhCommonInput {
   /** The id of the job */
   job: number;

@@ -89,6 +89,8 @@ GhRunRerunInput: dist/types.d.ts#GhRunRerunInput
 GhRunRerunOutput: dist/types.d.ts#GhRunRerunOutput
 GhRunViewInput: dist/types.d.ts#GhRunViewInput
 GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
+GhRunWaitingInput: dist/types.d.ts#GhRunWaitingInput
+GhRunWaitingOutput: dist/types.d.ts#GhRunWaitingOutput
 GhWorkflowRunInput: dist/types.d.ts#GhWorkflowRunInput
 GhWorkflowRunOutput: dist/types.d.ts#GhWorkflowRunOutput
 INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
@@ -251,6 +253,42 @@ PullTextRef: dist/pull-ref.d.ts#PullTextRef
 findPullRefs: dist/pull-ref.d.ts#findPullRefs
 formatPullRef: dist/pull-ref.d.ts#formatPullRef
 parsePullRef: dist/pull-ref.d.ts#parsePullRef
+
+## ./read-fault (dist/read-fault.d.ts): names
+
+READ_FAULT_KINDS: dist/read-fault.d.ts#READ_FAULT_KINDS
+ReadFault: dist/read-fault.d.ts#ReadFault
+ReadFaultError: dist/read-fault.d.ts#ReadFaultError
+ReadFaultKind: dist/read-fault.d.ts#ReadFaultKind
+ReadResult: dist/read-fault.d.ts#ReadResult
+answerFault: dist/read-fault.d.ts#answerFault
+commandFault: dist/read-fault.d.ts#commandFault
+
+## ./calls (dist/calls.d.ts): names
+
+CallDescription: dist/calls.d.ts#CallDescription
+CallResult: dist/calls.d.ts#CallResult
+GITHUB_API_HOST: dist/calls.d.ts#GITHUB_API_HOST
+OutsideCallNames: dist/calls.d.ts#OutsideCallNames
+OutsideCalls: dist/calls.d.ts#OutsideCalls
+describeGh: dist/calls.d.ts#describeGh
+errorTypeOf: dist/calls.d.ts#errorTypeOf
+outsideCalls: dist/calls.d.ts#outsideCalls
+urlTemplate: dist/calls.d.ts#urlTemplate
+
+## ./release-runs (dist/release-runs.d.ts): names
+
+NO_WORKFLOW: dist/release-runs.d.ts#NO_WORKFLOW
+RELEASE_JQ: dist/release-runs.d.ts#RELEASE_JQ
+RELEASE_WAITING: dist/release-runs.d.ts#RELEASE_WAITING
+RELEASE_WF: dist/release-runs.d.ts#RELEASE_WF
+RUN_LINE: dist/release-runs.d.ts#RUN_LINE
+ReleaseRead: dist/release-runs.d.ts#ReleaseRead
+firstWaitingRun: dist/release-runs.d.ts#firstWaitingRun
+releaseHold: dist/release-runs.d.ts#releaseHold
+releaseReadOf: dist/release-runs.d.ts#releaseReadOf
+releaseRunArgs: dist/release-runs.d.ts#releaseRunArgs
+waitingReleases: dist/release-runs.d.ts#waitingReleases
 
 ## ./conditional-get (dist/conditional-get.d.ts): names
 
@@ -562,6 +600,55 @@ export declare function usageAmountsBy(items: readonly BillingUsageItem[], key: 
 
 ### dist/billing.d.ts#usageDay
 export declare function usageDay(item: Pick<BillingUsageItem, "date">): string | undefined;
+
+### dist/calls.d.ts#CallDescription
+export interface CallDescription {
+    readonly name: string;
+    readonly attributes: Attributes;
+    readonly okCodes: readonly number[];
+}
+
+### dist/calls.d.ts#CallResult
+export interface CallResult {
+    readonly code: number | null;
+    readonly stderr: string;
+}
+
+### dist/calls.d.ts#GITHUB_API_HOST
+export declare const GITHUB_API_HOST = "api.github.com";
+
+### dist/calls.d.ts#OutsideCallNames
+export interface OutsideCallNames {
+    readonly service: string;
+    readonly label: string;
+    readonly metric: string;
+    readonly description: string;
+    readonly call: string;
+    readonly outcome: string;
+    readonly exitCode: string;
+    readonly warn?: (text: string, attributes: Attributes) => void;
+}
+
+### dist/calls.d.ts#OutsideCalls
+export interface OutsideCalls {
+    tracedCall<T extends CallResult>(call: CallDescription, run: () => Promise<T>): Promise<T>;
+    tracedCallSync<T extends CallResult>(call: CallDescription, run: () => T): T;
+}
+
+### dist/calls.d.ts#describeGh
+export declare function describeGh(args: readonly string[]): CallDescription;
+
+### dist/calls.d.ts#errorTypeOf
+export declare function errorTypeOf(result: CallResult): {
+    readonly type: string;
+    readonly status?: number;
+};
+
+### dist/calls.d.ts#outsideCalls
+export declare function outsideCalls(names: OutsideCallNames): OutsideCalls;
+
+### dist/calls.d.ts#urlTemplate
+export declare function urlTemplate(path: string): string;
 
 ### dist/conditional-get-node.d.ts#FileCountSinkOptions
 export interface FileCountSinkOptions {
@@ -1006,6 +1093,82 @@ export declare function formatPullRef(ref: PullTextRef, form: PullRefForm): stri
 
 ### dist/pull-ref.d.ts#parsePullRef
 export declare function parsePullRef(text: string): PullTextRef | undefined;
+
+### dist/read-fault.d.ts#READ_FAULT_KINDS
+export declare const READ_FAULT_KINDS: readonly ["timeout", "rate-limit", "server-error", "client-error", "cut-answer", "failed"];
+
+### dist/read-fault.d.ts#ReadFault
+export interface ReadFault {
+    readonly kind: ReadFaultKind;
+    readonly text: string;
+}
+
+### dist/read-fault.d.ts#ReadFaultError
+export declare class ReadFaultError extends Error {
+    readonly fault: ReadFault;
+    readonly name = "ReadFaultError";
+    constructor(fault: ReadFault, message?: string);
+}
+
+### dist/read-fault.d.ts#ReadFaultKind
+export type ReadFaultKind = (typeof READ_FAULT_KINDS)[number];
+
+### dist/read-fault.d.ts#ReadResult
+export interface ReadResult {
+    readonly code: number | null;
+    readonly stdout: string;
+    readonly stderr: string;
+}
+
+### dist/read-fault.d.ts#answerFault
+export declare function answerFault(error: unknown): ReadFault;
+
+### dist/read-fault.d.ts#commandFault
+export declare function commandFault(r: ReadResult): ReadFault | null;
+
+### dist/release-runs.d.ts#NO_WORKFLOW
+export declare const NO_WORKFLOW: RegExp;
+
+### dist/release-runs.d.ts#RELEASE_JQ
+export declare const RELEASE_JQ = ".[] | \"\\(.databaseId) \\(.status)\"";
+
+### dist/release-runs.d.ts#RELEASE_WAITING
+export declare const RELEASE_WAITING: ReadonlySet<string>;
+
+### dist/release-runs.d.ts#RELEASE_WF
+export declare const RELEASE_WF = "release.yml";
+
+### dist/release-runs.d.ts#RUN_LINE
+export declare const RUN_LINE: RegExp;
+
+### dist/release-runs.d.ts#ReleaseRead
+export type ReleaseRead =
+{
+    readonly kind: "none";
+}
+ | {
+    readonly kind: "runs";
+    readonly waiting: readonly string[];
+}
+ | {
+    readonly kind: "no-read";
+    readonly line: string;
+};
+
+### dist/release-runs.d.ts#firstWaitingRun
+export declare function firstWaitingRun(read: ReleaseRead): string | undefined;
+
+### dist/release-runs.d.ts#releaseHold
+export declare function releaseHold(waiting: readonly string[] | null): string;
+
+### dist/release-runs.d.ts#releaseReadOf
+export declare function releaseReadOf(r: ReadResult): ReleaseRead;
+
+### dist/release-runs.d.ts#releaseRunArgs
+export declare function releaseRunArgs(repo: string, workflow?: string): string[];
+
+### dist/release-runs.d.ts#waitingReleases
+export declare function waitingReleases(out: string): string[] | null;
 
 ### dist/rest.d.ts#GITHUB_API_URL
 export declare const GITHUB_API_URL: string;
@@ -1477,6 +1640,23 @@ export interface GhRunViewInput extends GhCommonInput {
 
 ### dist/types.d.ts#GhRunViewOutput
 export type GhRunViewOutput = GhItemOutput;
+
+### dist/types.d.ts#GhRunWaitingInput
+export interface GhRunWaitingInput extends GhCommonInput {
+    repo: string;
+    workflow?: string | undefined;
+}
+
+### dist/types.d.ts#GhRunWaitingOutput
+export interface GhRunWaitingOutput {
+    workflow: string;
+    exists: boolean;
+    waiting: Array<{
+        run: number;
+        status: string;
+    }>;
+    hold?: string;
+}
 
 ### dist/types.d.ts#GhWorkflowRunInput
 export interface GhWorkflowRunInput extends GhCommonInput {

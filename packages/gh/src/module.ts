@@ -33,6 +33,7 @@ import { ghIssueComment } from "./procedures/gh/issue/comment.js";
 import { ghWorkflowRun } from "./procedures/gh/workflow/run.js";
 import { ghRunDownload } from "./procedures/gh/run/download.js";
 import { ghRunLog } from "./procedures/gh/run/log.js";
+import { ghRunWaiting } from "./procedures/gh/run/waiting.js";
 import { ghApi } from "./procedures/gh/api.js";
 
 /** A pure function of the input: it runs no command and sends no request. */
@@ -337,6 +338,26 @@ const procedures: AnyProcedure[] = [
     READS,
     ghRunLog,
     ["job"],
+  ),
+  gh(
+    ["gh", "run", "waiting"],
+    "The runs of a workflow that wait. The run of a new merge can cancel such a run, so a program holds the merge until the list is empty",
+    z.object({
+      ...common,
+      repo: common.repo.unwrap().describe("The repository as owner/name"),
+      workflow: z.string().min(1).optional().describe("The name or the file of the workflow (default release.yml)"),
+    }),
+    z.object({
+      workflow: z.string().describe("The workflow"),
+      exists: z.boolean().describe("False when the default branch does not have the workflow"),
+      waiting: z
+        .array(z.object({ run: z.number().describe("The id of the run"), status: z.string().describe("queued, pending, waiting or requested") }))
+        .describe("The waiting runs among the newest 5 runs"),
+      hold: z.string().optional().describe("The reason to hold a merge (absent when no run waits)"),
+    }),
+    READS,
+    ghRunWaiting,
+    ["repo"],
   ),
   gh(
     ["gh", "api"],
