@@ -2095,6 +2095,9 @@ importers:
       '@mark1russell7/backup':
         specifier: ^0.1.0
         version: 0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(playwright-core@1.66.1)(ws@8.23.4)(zod@4.6.7)
+      '@mark1russell7/capacity':
+        specifier: ^0.2.9
+        version: 0.2.9(esbuild@0.28.2)(zod@4.6.7)
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5
@@ -2152,6 +2155,9 @@ importers:
       '@procedures/sink':
         specifier: workspace:*
         version: link:../sink
+      '@procedures/store':
+        specifier: workspace:*
+        version: link:../client-store
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
@@ -2164,6 +2170,9 @@ importers:
       express:
         specifier: ^5.2.1
         version: 5.3.0(supports-color@7.2.0)
+      fake-indexeddb:
+        specifier: ^6.2.5
+        version: 6.2.9
       fast-check:
         specifier: ^4.10.2
         version: 4.11.1

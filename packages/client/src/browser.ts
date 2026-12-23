@@ -580,7 +580,10 @@ export type {
   TracingInterceptorOptions,
   InvocationSpan,
   ProcedureMetrics,
+  RequestMetrics,
+  ChainMetrics,
   MetricsInterceptor,
+  MetricsInterceptorOptions,
 } from "./procedures/interceptors.js";
 
 // The policy of a host (roadmap 2.3): one builder for the MCP server, the server CLI and mark

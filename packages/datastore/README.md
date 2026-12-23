@@ -1046,14 +1046,64 @@ The reader opens a new session from its position at these events:
 - a time with no message (`idleMs`)
 - a gap that a `caught-up` or a `beat` shows
 
+### A copy that stays
+
+`liveQueryRemote` gives a live query as the remote and the feed of a `HybridStorage` of `@procedures/store`. The storage keeps the rows and the position in the browser. So a page opens offline with its last rows. Back online, the server sends only the changes after the position.
+
+```ts
+import { liveQueryRemote, streamStrategy } from "@procedures/datastore/contract";
+import { HybridStorage, IndexedDbStorage, IndexedDbSyncStateStore } from "@procedures/store/browser";
+
+const remote = liveQueryRemote(streamStrategy(client, ["asks", "live"], "websocket"));
+const asks = new HybridStorage(remote, {
+  mode: "read-only",
+  syncOnInit: false,
+  feed: remote,
+  local: new IndexedDbStorage("asks-rows"),
+  syncState: new IndexedDbSyncStateStore("asks-position"),
+});
+render(await asks.getAll());
+asks.observe(async () => render(await asks.getAll()));
+```
+
+- `syncOnInit: false` makes the first read wait for no server. The feed starts the first session.
+- Give each query, and each person, its own names of databases. The copy holds the rows that the person has the rights to read.
+- An item of the copy is a row: `{ id, version, values }`. Do not give `versionOf`: a server that lost its changes can use a version again.
+- A session that fails starts again after `retryMs`. Each later failure doubles the wait, up to `maxRetryMs`.
+- The server answers with each row when it does not keep the changes after the position. Then the rows that are gone leave the copy.
+- Read with `getAll`, `find` or `query`. A `get` of an id that is not in the copy reads a snapshot from the server.
+
 The telemetry:
 
 - A stream session is a span `datastore.live.session`. Each message with rows is a child span `datastore.live.send`. A read is a span with the name of its procedure.
 - Each message is a point of `procedures.datastore.live.messages`, with its kind and its side.
+- A saved copy counts the starts of its sessions in `procedures.datastore.live.openings`: `changes`, or `snapshot` for a copy that read each row again.
 - A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
 - Each strategy of a fallback with no message is a point of `procedures.datastore.live.fallbacks` and a log record. They name the strategy, the next one and the class of the error.
 - No signal holds the id or a value of a row.
 
+### The delay and the cost
+
+The workflow `live-query-delay.yml` measures the delay from a write to the last of 100 open queries that shows it, for each strategy.
+
+- **The gate:** at 1.2 changes a second (100,000 a day), the p99 of the delay is 1 s or less. The poll case reads each 500 ms.
+- **The laws:** `@mark1russell7/capacity` holds the delay and the CPU time over the changes a second. It holds the CPU time and the memory over the open queries. Each law has an interval at each rung, from 10,000 to 1,000,000 changes a day.
+
+A `pollStrategy` with its default wait of 2 s shows a write up to 2 s late. Give it a shorter wait when the page needs one second.
+
+The runs are in CI only. To try one case, start this command in `packages/datastore`, after a build:
+
+```bash
+node --expose-gc --import tsx bench/live-arm.ts --case websocket-1000000-100
+```
+
+### The speed of a store
+
+The workflow `schema-change-speed.yml` measures `write`, `query` and `collection` on the memory adapter and on the SQLite adapter.
+
+- **The growth:** for 10 times more rows, a query and a read of a collection take less than 20 times longer. A write of a batch takes less than 3 times longer.
+- **The budget:** at 10,000 rows, the median time of a call is 200 ms or less. This count is the most that the core reads.
+- **The laws:** `@mark1russell7/capacity` holds the CPU time and the memory of one call over the rows and over the size of a batch. It also holds the CPU time and the wait over the calls at the same time.
 ## GraphQL for each store
 
 Each open store can answer GraphQL. The schema comes from the catalog, and no person writes it. A list of a request is a `query/1` document, so GraphQL and SQL have one planner.

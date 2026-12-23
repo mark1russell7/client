@@ -66,6 +66,21 @@ describe("the SQLite adapter", () => {
     await adapter.close();
   });
 
+  it("reads the cell of a column that a change adds after the first read of the table", async () => {
+    // On Node.js 22, a kept statement of the read before the change gave the row without the new cell
+    const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+    const people = adapter.collection("s-people");
+    const write = (values: Record<string, unknown>) => adapter.write([{ type: "set", collection: "s-people", id: "p1", row: { id: "p1", values } }]);
+    await write({ s_name: "Ada" });
+    expect([await people.get("p1"), await people.getAll()]).toEqual([{ id: "p1", values: { s_name: "Ada" } }, [{ id: "p1", values: { s_name: "Ada" } }]]);
+    const after: Catalog = { ...CONTRACT_CATALOG, columns: [...CONTRACT_CATALOG.columns, { id: "col-nickname00", table: "tbl-people0000", name: "nickname", stored: "s_nickname", type: "text", order: 90 }] };
+    await adapter.reshape!({ before: CONTRACT_CATALOG, after });
+    const values = { s_name: "Ada", s_nickname: "A" };
+    await write(values);
+    expect([await people.get("p1"), await people.getAll()]).toEqual([{ id: "p1", values }, [{ id: "p1", values }]]);
+    await adapter.close();
+  });
+
   it("refuses to run a plan whose tables have no stored names", async () => {
     const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
     await expect(adapter.run!({ query: { format: "query/1", from: { table: "people" } }, tables: {} })).rejects.toThrow(/no SQL text/);

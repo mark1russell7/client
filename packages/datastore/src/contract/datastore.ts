@@ -785,6 +785,18 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     }
   };
 
+  /** This function changes the store for a new catalog. It gives the refusal of a store whose rows break the new rules. The store then stays as it was. */
+  const reshape = async (next: Catalog): Promise<DatastoreRefusal | undefined> => {
+    if (adapter.reshape === undefined) return undefined;
+    try {
+      await inStore("definitions", "reshape", () => adapter.reshape!({ before: catalog, after: next }));
+    } catch (error) {
+      if (error instanceof DatastoreRefusal && error.code === "BAD_ROWS") return error;
+      throw error;
+    }
+    return undefined;
+  };
+
   const change = (changes: readonly C[], { base, dryRun = false }: ChangeOptions = {}): Promise<CatalogChange> =>
     telemetry.operation(
       dryRun ? "check" : "change",
@@ -808,7 +820,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
           if (dryRun) return { ok: true, catalog: next, records: writes.length, ...(unchecked && { unchecked }) };
-          if (adapter.reshape !== undefined) await inStore("definitions", "reshape", () => adapter.reshape!({ before: catalog, after: next }));
+          const bad = await reshape(next);
+          if (bad !== undefined) return { ok: false, problems: [bad.message], ...(bad.problems.length === 0 ? {} : { rows: bad.problems }) };
           if (writes.length > 0) await sendRecords(writes, next);
           catalog = next;
           schema = nextSchema;

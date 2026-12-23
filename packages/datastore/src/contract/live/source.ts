@@ -36,8 +36,7 @@ export function liveOpening(source: LiveSource, since: number | undefined): Live
     const found = source.changesSince(since);
     if (found.ok) {
       const { changes } = found;
-      const some = changes.rows.length > 0 || changes.out.length > 0;
-      return [...(some ? [changes] : []), { type: "caught-up", position: changes.position }];
+      return [...(changes.position > since ? [changes] : []), { type: "caught-up", position: changes.position }];
     }
     const snapshot = source.snapshot();
     return [{ type: "reset", reason: found.reason }, snapshot, { type: "caught-up", position: snapshot.position }];

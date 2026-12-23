@@ -42,6 +42,7 @@ type Capability: dist/procedures/types.d.ts#Capability
 type CapabilityRefusal: dist/procedures/capability.d.ts#CapabilityRefusal
 type CapabilityRefusalReason: dist/procedures/capability.d.ts#CapabilityRefusalReason
 type CapabilityRequest: dist/procedures/types.d.ts#CapabilityRequest
+type ChainMetrics: dist/procedures/interceptors.d.ts#ChainMetrics
 type ChannelMap: dist/events/types.d.ts#ChannelMap
 type ClearanceOf: dist/procedures/types.d.ts#ClearanceOf
 type ClearanceOrder: dist/procedures/types.d.ts#ClearanceOrder
@@ -246,6 +247,7 @@ type Message: dist/client/types.d.ts#Message
 type Metadata: dist/client/types.d.ts#Metadata
 type Method: dist/client/types.d.ts#Method
 type MetricsInterceptor: dist/procedures/interceptors.d.ts#MetricsInterceptor
+type MetricsInterceptorOptions: dist/procedures/interceptors.d.ts#MetricsInterceptorOptions
 type MiddlewareOverrides: dist/client/call-types.d.ts#MiddlewareOverrides
 type MockResponse: dist/adapters/mock/client/types.d.ts#MockResponse
 MockTransport: dist/adapters/mock/client/transport.d.ts#MockTransport
@@ -338,6 +340,7 @@ type RequestConnection: dist/server/types.d.ts#RequestConnection
 type RequestCredentialsOptions: dist/server/request-auth.d.ts#RequestCredentialsOptions
 type RequestHandler: dist/server/types.d.ts#RequestHandler
 type RequestIdentity: dist/server/types.d.ts#RequestIdentity
+type RequestMetrics: dist/procedures/interceptors.d.ts#RequestMetrics
 type ResolvedRoute: dist/client/route-resolver.d.ts#ResolvedRoute
 type ResolvingRegistry: dist/procedures/registry.d.ts#ResolvingRegistry
 type ResourcesOf: dist/procedures/types.d.ts#ResourcesOf
@@ -795,6 +798,7 @@ type Capability: dist/procedures/types.d.ts#Capability
 type CapabilityRefusal: dist/procedures/capability.d.ts#CapabilityRefusal
 type CapabilityRefusalReason: dist/procedures/capability.d.ts#CapabilityRefusalReason
 type CapabilityRequest: dist/procedures/types.d.ts#CapabilityRequest
+type ChainMetrics: dist/procedures/interceptors.d.ts#ChainMetrics
 type ChannelMap: dist/events/types.d.ts#ChannelMap
 type ClearanceOf: dist/procedures/types.d.ts#ClearanceOf
 type ClearanceOrder: dist/procedures/types.d.ts#ClearanceOrder
@@ -996,6 +1000,7 @@ type Message: dist/client/types.d.ts#Message
 type Metadata: dist/client/types.d.ts#Metadata
 type Method: dist/client/types.d.ts#Method
 type MetricsInterceptor: dist/procedures/interceptors.d.ts#MetricsInterceptor
+type MetricsInterceptorOptions: dist/procedures/interceptors.d.ts#MetricsInterceptorOptions
 type MiddlewareOverrides: dist/client/call-types.d.ts#MiddlewareOverrides
 type MockResponse: dist/adapters/mock/client/types.d.ts#MockResponse
 MockTransport: dist/adapters/mock/client/transport.d.ts#MockTransport
@@ -1088,6 +1093,7 @@ type RequestConnection: dist/server/types.d.ts#RequestConnection
 type RequestCredentialsOptions: dist/server/request-auth.d.ts#RequestCredentialsOptions
 type RequestHandler: dist/server/types.d.ts#RequestHandler
 type RequestIdentity: dist/server/types.d.ts#RequestIdentity
+type RequestMetrics: dist/procedures/interceptors.d.ts#RequestMetrics
 type ResolvedRoute: dist/client/route-resolver.d.ts#ResolvedRoute
 type ResolvingRegistry: dist/procedures/registry.d.ts#ResolvingRegistry
 type ResourcesOf: dist/procedures/types.d.ts#ResourcesOf
@@ -5623,6 +5629,12 @@ export declare function isRepeatable(effects: Effects | undefined): boolean;
 ### dist/procedures/idempotency.d.ts#newIdempotencyKey
 export declare function newIdempotencyKey(): string;
 
+### dist/procedures/interceptors.d.ts#ChainMetrics
+export interface ChainMetrics {
+    total: number;
+    max: number;
+}
+
 ### dist/procedures/interceptors.d.ts#InvocationSpan
 export interface InvocationSpan {
     readonly id: string;
@@ -5649,12 +5661,28 @@ export interface MetricsInterceptor {
     reset(): void;
 }
 
+### dist/procedures/interceptors.d.ts#MetricsInterceptorOptions
+export interface MetricsInterceptorOptions {
+    now?: (() => number) | undefined;
+    idle?: (() => number | undefined) | undefined;
+}
+
 ### dist/procedures/interceptors.d.ts#ProcedureMetrics
 export interface ProcedureMetrics {
     calls: number;
     errors: number;
     totalMs: number;
     maxMs: number;
+    requests?: RequestMetrics | undefined;
+    steps?: ChainMetrics | undefined;
+}
+
+### dist/procedures/interceptors.d.ts#RequestMetrics
+export interface RequestMetrics {
+    calls: number;
+    totalMs: number;
+    maxMs: number;
+    waitMs?: number | undefined;
 }
 
 ### dist/procedures/interceptors.d.ts#TimeoutInterceptorOptions
@@ -5676,9 +5704,7 @@ export interface TracingInterceptorOptions {
 export declare function makesApiSpans(interceptor: Interceptor): boolean;
 
 ### dist/procedures/interceptors.d.ts#metricsInterceptor
-export declare function metricsInterceptor(options?: {
-    now?: () => number;
-}): MetricsInterceptor;
+export declare function metricsInterceptor(options?: MetricsInterceptorOptions): MetricsInterceptor;
 
 ### dist/procedures/interceptors.d.ts#timeoutInterceptor
 export declare function timeoutInterceptor(options: TimeoutInterceptorOptions): Interceptor;

@@ -12,11 +12,15 @@ import {
   REPLICATED_SUPPORT,
   SQLITE_SUPPORT,
   SWITCH_NAMES,
+  brokerSupport,
+  createMemoryBroker,
+  openBrokerLog,
   openLog,
   openMemoryLog,
   openReplica,
   openReplicatedLog,
   optionsProblems,
+  type Broker,
   type ConformanceAdapter,
   type EventBackend,
   type EventOptions,
@@ -24,6 +28,7 @@ import {
   type ReplicaPort,
   type ReplicatedLog,
 } from "../src/index.js";
+import { BROKER_TARGETS } from "./broker-targets.js";
 
 /** The params of a run: small limits and short times, so a small plan reaches each of them. */
 const SMALL: Readonly<Record<string, Readonly<Record<string, number>>>> = {
@@ -96,6 +101,43 @@ export const sqliteAdapter: ConformanceAdapter = {
   },
 };
 
+/**
+ * The log on a broker. `start` makes a new broker, and each call of its `connect` is the connection of one process. A
+ * restart of the log is a new connection, so the broker keeps the events.
+ */
+export function brokerAdapter(support: Pick<Broker, "name" | "durability">, start: () => Promise<{ connect(): Promise<Broker>; close(): Promise<void> }>): ConformanceAdapter {
+  return {
+    support: brokerSupport(support),
+    open: async (options) => {
+      const server = await start();
+      let broker!: Broker;
+      let log!: EventBackend;
+      const connect = async (): Promise<void> => {
+        broker = await server.connect();
+        log = await openBrokerLog({ ...options, broker });
+      };
+      await connect();
+      return {
+        backend: () => log,
+        restart: async () => {
+          await broker.close();
+          await connect();
+        },
+        close: async () => {
+          await broker.close();
+          await server.close();
+        },
+      };
+    },
+  };
+}
+
+/** The log on the broker in memory. */
+export const memoryBrokerAdapter: ConformanceAdapter = brokerAdapter({ name: "memory-broker", durability: ["memory"] }, () => {
+  const broker = createMemoryBroker();
+  return Promise.resolve({ connect: () => Promise.resolve(broker), close: () => Promise.resolve() });
+});
+
 /** The log on two hosts, in two files. A failover takes the primary away, and a new empty replica joins. */
 export function replicatedAdapter(wrap: (replica: Replica) => ReplicaPort = (replica) => replica): ConformanceAdapter {
   return {
@@ -141,3 +183,12 @@ export function replicatedAdapter(wrap: (replica: Replica) => ReplicaPort = (rep
     },
   };
 }
+
+/** The log on each broker of the tests. */
+export const brokerAdapters: readonly (readonly [string, ConformanceAdapter])[] = BROKER_TARGETS.map((target) => [
+  target.name,
+  brokerAdapter(target.support, async () => {
+    const { port, log, close } = await target.start();
+    return { connect: () => target.connect({ host: "127.0.0.1", port, log }), close };
+  }),
+]);

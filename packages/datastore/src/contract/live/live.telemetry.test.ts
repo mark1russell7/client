@@ -18,6 +18,7 @@ import {
   DATASTORE_LIVE_FALLBACK_EVENT,
   DATASTORE_LIVE_FALLBACKS,
   DATASTORE_LIVE_MESSAGES,
+  DATASTORE_LIVE_OPENINGS,
   DATASTORE_LIVE_REOPEN_EVENT,
   DATASTORE_LIVE_REOPENS,
   DATASTORE_LIVE_STALE,
@@ -27,6 +28,7 @@ import { fallbackStrategy } from "./fallback.js";
 import type { LiveMessage } from "./format.js";
 import { liveQueryProcedures } from "./procedures.js";
 import { readLiveQuery, type LiveStrategy } from "./reader.js";
+import { liveQueryRemote } from "./remote.js";
 import { memoryLiveSource, type LiveSource } from "./source.js";
 
 /** A value that must not go into the telemetry: the id and a cell of a row. */
@@ -199,6 +201,40 @@ describe("the telemetry of the live queries", () => {
     const points = await readPoints();
     expect(points(DATASTORE_LIVE_REOPENS).map(({ attributes, value }) => [attributes, value])).toEqual([[{ [L.strategy]: "test", [L.reason]: "error" }, 1]]);
     expect(points(DATASTORE_LIVE_STALE).map(({ attributes, value }) => [attributes, value])).toEqual([[{ [L.strategy]: "test" }, 1]]);
+    expect(JSON.stringify(records)).not.toContain(SECRET);
+  });
+
+  it("counts the starts of the sessions of a saved copy, and gives the log record of each new session", async () => {
+    const row = { id: SECRET, version: 1, values: { note: SECRET } };
+    let opened = 0;
+    const strategy: LiveStrategy = {
+      name: "test",
+      async *open(since) {
+        opened++;
+        if (opened === 2) throw new RangeError(SECRET);
+        if (since === undefined) yield { type: "snapshot", position: 1, rows: [row] };
+        yield { type: "caught-up", position: 1 };
+        if (since !== undefined) await new Promise(() => undefined);
+      },
+    };
+    const remote = liveQueryRemote(strategy, { retryMs: 1 });
+    // The first session ends after its start, the second one fails, and the third one starts at the saved position.
+    let cursor: string | undefined;
+    const pull = async (): Promise<void> => void (cursor = (await remote.getChangesSince(cursor)).version);
+    remote.subscribe({ onChanges: () => undefined, onGap: () => void pull().catch(() => undefined) });
+    await sleep(40);
+    await remote.close();
+    expect(opened).toBe(3);
+    const records = (await capture.logRecords()).filter(({ eventName }) => eventName === DATASTORE_LIVE_REOPEN_EVENT);
+    expect(records.map(({ severityNumber, attributes }) => [severityNumber, attributes])).toEqual([
+      [SeverityNumber.INFO, { [L.strategy]: "test", [L.reason]: "end" }],
+      [SeverityNumber.WARN, { [L.strategy]: "test", [L.reason]: "error", [A.errorType]: "RangeError" }],
+    ]);
+    const points = await readPoints();
+    expect(points(DATASTORE_LIVE_OPENINGS).map(({ attributes, value }) => [attributes, value])).toEqual([
+      [{ [L.strategy]: "test", [L.opening]: "snapshot" }, 1],
+      [{ [L.strategy]: "test", [L.opening]: "changes" }, 1],
+    ]);
     expect(JSON.stringify(records)).not.toContain(SECRET);
   });
 });

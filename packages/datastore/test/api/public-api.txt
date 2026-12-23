@@ -398,12 +398,18 @@ LiveOut: dist/contract/live/format.d.ts#LiveOut
 LiveOutSchema: dist/contract/live/format.d.ts#LiveOutSchema
 LivePollOptions: dist/contract/live/reader.d.ts#LivePollOptions
 LiveQueryProceduresOptions: dist/contract/live/procedures.d.ts#LiveQueryProceduresOptions
+LiveQueryRemote: dist/contract/live/remote.d.ts#LiveQueryRemote
+LiveQueryRemoteOptions: dist/contract/live/remote.d.ts#LiveQueryRemoteOptions
 LiveReadInput: dist/contract/live/format.d.ts#LiveReadInput
 LiveReadInputSchema: dist/contract/live/format.d.ts#LiveReadInputSchema
 LiveReadOutput: dist/contract/live/format.d.ts#LiveReadOutput
 LiveReadOutputSchema: dist/contract/live/format.d.ts#LiveReadOutputSchema
 LiveReader: dist/contract/live/reader.d.ts#LiveReader
 LiveReaderOptions: dist/contract/live/reader.d.ts#LiveReaderOptions
+LiveRemoteChanges: dist/contract/live/remote.d.ts#LiveRemoteChanges
+LiveRemoteError: dist/contract/live/remote.d.ts#LiveRemoteError
+LiveRemoteErrorCode: dist/contract/live/remote.d.ts#LiveRemoteErrorCode
+LiveRemoteListener: dist/contract/live/remote.d.ts#LiveRemoteListener
 LiveReset: dist/contract/live/format.d.ts#LiveReset
 LiveResetReason: dist/contract/live/format.d.ts#LiveResetReason
 LiveRow: dist/contract/live/format.d.ts#LiveRow
@@ -499,6 +505,7 @@ liveAbort: dist/contract/live/format.d.ts#liveAbort
 liveAnswer: dist/contract/live/source.d.ts#liveAnswer
 liveOpening: dist/contract/live/source.d.ts#liveOpening
 liveQueryProcedures: dist/contract/live/procedures.d.ts#liveQueryProcedures
+liveQueryRemote: dist/contract/live/remote.d.ts#liveQueryRemote
 liveRows: dist/contract/live/apply.d.ts#liveRows
 liveSession: dist/contract/live/source.d.ts#liveSession
 liveSince: dist/contract/live/apply.d.ts#liveSince
@@ -2743,6 +2750,52 @@ export declare function readLiveQuery(strategy: LiveStrategy, options?: LiveRead
 
 ### dist/contract/live/reader.d.ts#streamStrategy
 export declare function streamStrategy(caller: LiveCaller, path: readonly string[], name?: "local" | "websocket" | "http-stream"): LiveStrategy;
+
+### dist/contract/live/remote.d.ts#LiveQueryRemote
+export interface LiveQueryRemote extends CollectionStorage<LiveRow> {
+    getEntries(): Promise<Array<[string, LiveRow]>>;
+    getIds(): Promise<string[]>;
+    getChangesSince(since?: string): Promise<StorageChanges<LiveRow>>;
+    subscribe(listener: LiveRemoteListener): () => void;
+}
+
+### dist/contract/live/remote.d.ts#LiveQueryRemoteOptions
+export interface LiveQueryRemoteOptions {
+    readonly retryMs?: number | undefined;
+    readonly maxRetryMs?: number | undefined;
+    readonly idleMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/contract/live/remote.d.ts#LiveRemoteChanges
+export interface LiveRemoteChanges extends StorageChanges<LiveRow> {
+    readonly since: string;
+}
+
+### dist/contract/live/remote.d.ts#LiveRemoteError
+export declare class LiveRemoteError extends Error {
+    readonly name = "LiveRemoteError";
+    readonly code: LiveRemoteErrorCode;
+    readonly retryable: boolean;
+    constructor(code: LiveRemoteErrorCode, message: string, cause?: unknown);
+}
+
+### dist/contract/live/remote.d.ts#LiveRemoteErrorCode
+export type LiveRemoteErrorCode = "LIVE_UNAVAILABLE" | "LIVE_BEHIND" | "LIVE_READ_ONLY" | "LIVE_CLOSED";
+
+### dist/contract/live/remote.d.ts#LiveRemoteListener
+export interface LiveRemoteListener {
+    onChanges(changes: LiveRemoteChanges): void;
+    onHint?(hint: {
+        readonly changed: readonly string[];
+        readonly deleted: readonly string[];
+        readonly reset?: boolean;
+    }): void;
+    onGap(): void;
+}
+
+### dist/contract/live/remote.d.ts#liveQueryRemote
+export declare function liveQueryRemote(strategy: LiveStrategy, options?: LiveQueryRemoteOptions): LiveQueryRemote;
 
 ### dist/contract/live/source.d.ts#DEFAULT_LIVE_BEAT_MS
 export declare const DEFAULT_LIVE_BEAT_MS = 15000;

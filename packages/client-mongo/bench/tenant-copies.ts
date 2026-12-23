@@ -21,17 +21,21 @@ export const noQueue = (text: string): string => swap(text, WRITE_QUEUE, `${WRIT
 /** The id of the counter in the source: the collection name on main, and the counter id with a counter for each partition (CLI-96). */
 const COUNTER_IDS = ["this.collectionName", "this.counterId"] as const;
 
-/** This function gives the update of the counter in the source, with one id of `COUNTER_IDS`. */
-const counterUpdate = (id: string): string =>
-  `{ _id: ${id} },\n            { $inc: { seq: count }, $setOnInsert: { epoch: randomUUID() } },\n            { upsert: true, returnDocument: "after", session }`;
+/** The update of the numbers in the source: of a store before the move of a collection (CLI-104), and of this tree. */
+const INCREMENT = "{ $inc: { seq: count }, $setOnInsert: { epoch: randomUUID() } }";
+const UPDATES = [INCREMENT, `start === 0 ? ${INCREMENT} : [nextNumbers(count, start)]`] as const;
+
+/** This function gives the update of the counter in the source, with one id of `COUNTER_IDS` and one update of `UPDATES`. */
+const counterUpdate = (id: string, update: string): string =>
+  `{ _id: ${id} },\n            ${update},\n            { upsert: true, returnDocument: "after", session }`;
 
 /**
  * This function gives a copy of the store with 1,000 counter documents and a random pick for each write. A number is
  * unique only inside its counter here. A write does not read the numbers, and no index is unique on them.
  */
 export function manyCounters(text: string): string {
-  const id = COUNTER_IDS.find((name) => text.includes(counterUpdate(name))) ?? COUNTER_IDS[0];
-  const counter = counterUpdate(id);
+  const forms = COUNTER_IDS.flatMap((id) => UPDATES.map((update) => ({ id, counter: counterUpdate(id, update) })));
+  const { id, counter } = forms.find((form) => text.includes(form.counter)) ?? forms[0]!;
   const spread = "{ _id: `${" + id + "}:${Math.floor(Math.random() * 1000)}` }";
   return swap(text, counter, counter.replace(`{ _id: ${id} }`, () => spread));
 }

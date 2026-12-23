@@ -83,6 +83,8 @@ function runnerOf(db: Connection): (statement: SqlStatement) => SqlAnswer {
   return ({ kind, text, parameters }) => {
     if (kind === "define") {
       db.exec(text);
+      // On Node.js 22, a statement of `SELECT *` from before a new column gives its rows without that column
+      statements.clear();
       return { rows: [], changes: 0 };
     }
     const statement = statements.get(text) ?? db.prepare(text);

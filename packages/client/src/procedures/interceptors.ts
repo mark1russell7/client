@@ -381,6 +381,36 @@ export interface ProcedureMetrics {
   /** The sum of the durations, in milliseconds. */
   totalMs: number;
   maxMs: number;
+  /**
+   * The part of these calls that came from a caller of the host: the real requests. The nested calls
+   * are not in it. It is absent for a procedure with nested calls only.
+   */
+  requests?: RequestMetrics | undefined;
+  /** The steps of the programs of `client.chain`. It is absent for each other procedure. */
+  steps?: ChainMetrics | undefined;
+}
+
+/** The calls of one procedure that came from a caller of the host. */
+export interface RequestMetrics {
+  calls: number;
+  /** The sum of the durations, in milliseconds. The duration of a stream ends with its last item. */
+  totalMs: number;
+  maxMs: number;
+  /**
+   * The part of `totalMs` in which the event loop had no work: the wait for I/O or a timer, in
+   * milliseconds. The event loop is one for the process. When requests overlap, the work of one
+   * request is not in the wait of the others, so the number is a lower bound of the wait. It is
+   * absent in a runtime with no `performance.eventLoopUtilization`, for example a browser.
+   */
+  waitMs?: number | undefined;
+}
+
+/** The lengths of the programs of `client.chain`. */
+export interface ChainMetrics {
+  /** The sum of the steps of each call. The mean length is `total` divided by `calls`. */
+  total: number;
+  /** The steps of the longest program. */
+  max: number;
 }
 
 /** A metrics interceptor and its counts. */
@@ -391,24 +421,94 @@ export interface MetricsInterceptor {
   reset(): void;
 }
 
-/** This function makes an interceptor that counts the calls, the errors and the time of each procedure. */
-export function metricsInterceptor(options: { now?: () => number } = {}): MetricsInterceptor {
+/** The key of the procedure that runs a list of steps */
+const CHAIN_KEY = "client.chain";
+
+/** This function gives the total idle time of the event loop, in milliseconds, or `undefined` when the runtime has no such number. */
+function eventLoopIdle(): number | undefined {
+  const { performance: runtime } = globalThis as { performance?: { eventLoopUtilization?: () => { idle: number } } };
+  return runtime?.eventLoopUtilization?.().idle;
+}
+
+/** This function gives the number of steps in the input of `client.chain`. An input with no list of steps gives `undefined`. */
+function stepsOf(input: unknown): number | undefined {
+  const steps = (input as { steps?: unknown } | null | undefined)?.steps;
+  return Array.isArray(steps) ? steps.length : undefined;
+}
+
+/** The options of `metricsInterceptor`. */
+export interface MetricsInterceptorOptions {
+  /** The clock. The default is `performance.now()`. */
+  now?: (() => number) | undefined;
+  /** The total idle time of the event loop, in milliseconds. The default is the number of the runtime. */
+  idle?: (() => number | undefined) | undefined;
+}
+
+/**
+ * This function makes an interceptor that counts the calls, the errors and the time of each procedure.
+ * It also counts the requests of the callers of the host with their wait, and the steps of each
+ * `client.chain` call.
+ */
+export function metricsInterceptor(options: MetricsInterceptorOptions = {}): MetricsInterceptor {
+  const idle = options.idle ?? eventLoopIdle;
   const counts = new Map<string, ProcedureMetrics>();
-  const record = (key: string, duration: number, failed: boolean): void => {
-    const entry = counts.get(key) ?? { calls: 0, errors: 0, totalMs: 0, maxMs: 0 };
-    entry.calls++;
-    if (failed) entry.errors++;
-    entry.totalMs += duration;
-    entry.maxMs = Math.max(entry.maxMs, duration);
-    counts.set(key, entry);
+  /** The idle time of the event loop at the start of each open request */
+  const idleAtStart = new WeakMap<InvocationSpan, number>();
+  /** The number of steps of each open `client.chain` call */
+  const chainLengths = new WeakMap<InvocationSpan, number>();
+  /** The number of steps of the call that starts now. `onStart` runs in the same turn and reads it. */
+  let starting: number | undefined;
+  const entryOf = (key: string): ProcedureMetrics => {
+    let entry = counts.get(key);
+    if (entry === undefined) counts.set(key, (entry = { calls: 0, errors: 0, totalMs: 0, maxMs: 0 }));
+    return entry;
   };
+  const recordRequest = (entry: ProcedureMetrics, span: InvocationSpan, duration: number): void => {
+    const requests = (entry.requests ??= { calls: 0, totalMs: 0, maxMs: 0 });
+    requests.calls++;
+    requests.totalMs += duration;
+    requests.maxMs = Math.max(requests.maxMs, duration);
+    const before = idleAtStart.get(span);
+    const after = before === undefined ? undefined : idle();
+    if (before !== undefined && after !== undefined) requests.waitMs = (requests.waitMs ?? 0) + Math.min(duration, Math.max(0, after - before));
+  };
+  const spans = tracingInterceptor({
+    apiSpans: false,
+    onStart: (span) => {
+      if (starting !== undefined) chainLengths.set(span, starting);
+      if (span.depth !== 0) return;
+      const before = idle();
+      if (before !== undefined) idleAtStart.set(span, before);
+    },
+    onSpan: (span) => {
+      const duration = span.durationMs ?? 0;
+      const entry = entryOf(span.key);
+      entry.calls++;
+      if (span.status === "error") entry.errors++;
+      entry.totalMs += duration;
+      entry.maxMs = Math.max(entry.maxMs, duration);
+      if (span.depth === 0) recordRequest(entry, span, duration);
+      const length = chainLengths.get(span);
+      if (length !== undefined) {
+        const steps = (entry.steps ??= { total: 0, max: 0 });
+        steps.total += length;
+        steps.max = Math.max(steps.max, length);
+      }
+    },
+    ...(options.now ? { now: options.now } : {}),
+  });
   return {
-    interceptor: tracingInterceptor({
-      apiSpans: false,
-      onSpan: (span) => record(span.key, span.durationMs ?? 0, span.status === "error"),
-      ...(options.now ? { now: options.now } : {}),
-    }),
-    snapshot: () => Object.fromEntries([...counts].map(([key, value]) => [key, { ...value }])),
+    interceptor: (invocation, next) => {
+      starting = pathToKey(invocation.path) === CHAIN_KEY ? stepsOf(invocation.input) : undefined;
+      return spans(invocation, next);
+    },
+    snapshot: () =>
+      Object.fromEntries(
+        [...counts].map(([key, value]) => [
+          key,
+          { ...value, ...(value.requests ? { requests: { ...value.requests } } : {}), ...(value.steps ? { steps: { ...value.steps } } : {}) },
+        ]),
+      ),
     reset: () => counts.clear(),
   };
 }
