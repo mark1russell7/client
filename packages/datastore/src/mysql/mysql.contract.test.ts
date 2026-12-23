@@ -6,6 +6,7 @@
 
 import { afterAll, describe, expect, it } from "vitest";
 import { tableOf } from "../../test/capability-table.js";
+import { mysqlDatabases } from "../../test/mysql-databases.js";
 import { mysqlPool } from "../../test/mysql-wire.js";
 import { describeServerStore } from "../../test/server-store.js";
 import type { Catalog } from "../catalog/records.js";
@@ -19,25 +20,16 @@ const product = process.env["MYSQL_TEST_PRODUCT"] === "MariaDB" ? "MariaDB" : "M
 const live = url !== "";
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const server = mysqlPool({ url: url === "" ? "mysql://root@127.0.0.1:3306" : url });
+const databases = mysqlDatabases(server);
 const pools = new Map<string, ReturnType<typeof mysqlPool>>();
 let places = 0;
 
 /** This function gives the name of a new database. */
 const place = (): string => `test_${suffix}_${places++}`;
 
-/** This function does one statement on the server. */
-async function ask(sql: string): Promise<unknown> {
-  const connection = await server.getConnection();
-  const [result] = await connection.query(sql);
-  connection.release();
-  return result;
-}
-
 async function open(catalog: Catalog, database: string): Promise<StoreAdapter> {
-  if (!pools.has(database)) {
-    pools.set(database, mysqlPool({ url, database }));
-    await ask(`CREATE DATABASE \`${database}\``);
-  }
+  await databases.make(database);
+  if (!pools.has(database)) pools.set(database, mysqlPool({ url, database }));
   const pool = pools.get(database)!;
   const adapter = await mysqlAdapter({ catalog, pool });
   // Each place has its own pool. A pool that stays open holds a connection, and the server permits 151 of them.
@@ -49,10 +41,8 @@ async function open(catalog: Catalog, database: string): Promise<StoreAdapter> {
 }
 
 afterAll(async () => {
-  for (const [database, pool] of pools) {
-    pool.end();
-    await ask(`DROP DATABASE \`${database}\``);
-  }
+  for (const pool of pools.values()) pool.end();
+  await databases.drop();
   server.end();
 });
 
@@ -74,7 +64,7 @@ describe.runIf(live)(`the definitions of ${product}`, () => {
     // The new catalog adds a table, and it changes a link to one row for each person. Two notes have the same person, so the unique index fails.
     const after: Catalog = { ...NEXT_CATALOG, links: NEXT_CATALOG.links.map((link) => (link.id.startsWith("lnk-notes") ? { ...link, cardinality: "one-to-one" as const } : link)) };
     await expect(adapter.reshape!({ before: CONTRACT_CATALOG, after })).rejects.toMatchObject({ code: "BAD_ROWS" });
-    const tables = (await ask(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = '${database}'`)) as { name: string }[];
+    const tables = (await databases.ask(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = '${database}'`)) as { name: string }[];
     expect(tables.map(({ name }) => name)).not.toContain("s-plants");
     expect(await adapter.collection("s-people").getAll()).toEqual(PEOPLE.slice(0, 2));
     await adapter.write([{ type: "set", collection: "s-notes", id: "n2", row: row("n2", { person: "p1" }) }]);

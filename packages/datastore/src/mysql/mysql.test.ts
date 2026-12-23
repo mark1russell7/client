@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { SqlDialect } from "../sql/index.js";
+import { mysqlDatabases } from "../../test/mysql-databases.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../testing/fixtures.js";
 import { MARIADB_CAPABILITIES, MARIADB_DIALECT, MYSQL_CAPABILITIES, MYSQL_DIALECT, mysqlAdapter, type MysqlPool } from "./index.js";
 
@@ -107,6 +108,39 @@ describe("the adapter", () => {
     await expect(adapter.write([{ type: "set", collection: "s-people", id: "p1", row: PEOPLE[0]! }])).rejects.toThrow("the server closed the connection");
     expect(ends).toEqual(["destroy"]);
     await adapter.close();
+  });
+});
+
+describe("the databases of the tests with a real server", () => {
+  it("lets each of two programs wait until the server has their new database", async () => {
+    const steps: string[] = [];
+    let create = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      create = resolve;
+    });
+    const { pool, queries } = fakePool();
+    const slow: MysqlPool = {
+      getConnection: async () => {
+        const connection = await pool.getConnection();
+        return {
+          ...connection,
+          query: async (sql) => {
+            await held;
+            steps.push(sql);
+            return connection.query(sql);
+          },
+        };
+      },
+    };
+    const databases = mysqlDatabases(slow);
+    const opened = ["first", "second"].map((program) => databases.make("garden").then(() => steps.push(program)));
+    // The server is slow, so a program that does not wait gets its turn here.
+    await new Promise((resolve) => void setImmediate(resolve));
+    create();
+    await Promise.all(opened);
+    expect(steps).toEqual(["CREATE DATABASE `garden`", "first", "second"]);
+    await databases.drop();
+    expect(queries).toEqual(["CREATE DATABASE `garden`", "DROP DATABASE `garden`"]);
   });
 });
 
