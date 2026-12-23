@@ -118,7 +118,7 @@ export const isEmpty = (value: unknown): value is null | undefined => value === 
 // `@mark1russell7/coeval/query` does not export `isCellOf` in 0.39.6. After a release that exports it, use it here and remove the copy.
 
 /** This function tells if a text is a day of the calendar, for example `2026-02-28`. */
-function isDay(text: string): boolean {
+export function isDay(text: string): boolean {
   const time = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : Number.NaN;
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
 }

@@ -39,20 +39,25 @@ const FIELDS: Readonly<Record<string, CapabilityId>> = {
 /** The fields that change no definition: the store and the core do not read them. */
 const WORDS: ReadonlySet<string> = new Set(["title", "description", "order", "by", "at", "changed", "dropped", "query", "program", "result"]);
 
-/** The capabilities of the settings of a container of the shapes `key` and `file`. */
+/** The capabilities of the settings of a container of the shapes with their own data. */
 const SETTINGS: Readonly<Partial<Record<Shape, readonly (readonly [field: keyof ContainerRecord, capability: CapabilityId])[]>>> = {
   key: [["timeLimit", "key-expiry"]],
   file: [["timeLimit", "file-expiry"], ["versions", "file-versions"]],
+  document: [["timeLimit", "document-expiry"], ["sizeLimit", "document-size"], ["timeField", "document-time"]],
 };
 
 /** The capability that a container of each shape needs for its data. A table has no such line, because each store has tables. */
-const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value" };
+const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value", document: "document-value" };
 
 /** The fields of a record as data. */
 type Fields = CatalogRecord & Readonly<Record<string, unknown>>;
 
-/** This function gives the capability of a new record. The columns of a new table are a part of the table. */
-function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<string>): CapabilityId {
+/** This function gives the capability of a new record. The columns of a new table are a part of the table. A key and an index of a document container have their own capability. */
+function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<string>, documents: ReadonlySet<unknown>): CapabilityId {
+  if (documents.has(record["container"])) {
+    if (collection === "keys") return "document-key";
+    if (collection === "indexes") return record["kind"] === "text" ? "document-search" : "document-index";
+  }
   if (collection !== "tables" && collection !== "columns" && collection !== "fields") return NEW[collection];
   // A table and a column of a link come and go with the link.
   if (record["link"] !== undefined) return "define-link";
@@ -73,12 +78,13 @@ function needsOf(own: CapabilityId, before: Fields | undefined, after: Fields): 
 export function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[] {
   // A dropped container is in the list, because it is not new.
   const holders = new Set([...recordsIn(before, "tables"), ...recordsIn(before, "containers")].map(({ id }) => id));
+  const documents = new Set<unknown>(recordsIn(after, "containers").filter(({ shape }) => shape === "document").map(({ id }) => id));
   const needs = COLLECTION_NAMES.flatMap((collection) => {
     const known = new Map(recordsIn(before, collection).map((record) => [record.id, record]));
     return recordsIn(after, collection).flatMap((record) => {
       const old = known.get(record.id);
       const next = record as unknown as Fields;
-      return old === record ? [] : needsOf(newOf(collection, next, holders), old as Fields | undefined, next);
+      return old === record ? [] : needsOf(newOf(collection, next, holders, documents), old as Fields | undefined, next);
     });
   });
   const known = new Map(recordsIn(before, "containers").map((record) => [record.id, record]));
@@ -96,7 +102,7 @@ export function definitionNeeds(before: Catalog, after: Catalog): readonly Capab
 export const changeNeeds = (before: Catalog, after: Catalog): readonly CapabilityId[] => ["commit", ...definitionNeeds(before, after)];
 
 /** The shapes of the containers whose data an open datastore gives. */
-export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file"];
+export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file", "document"];
 
 /** This function gives the new live containers whose shape has no data in an open datastore, for example a graph. */
 export const shapesWithNoData = (before: Catalog, after: Catalog): readonly Shape[] => {

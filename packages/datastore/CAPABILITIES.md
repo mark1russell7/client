@@ -52,3 +52,13 @@ the column of the adapter. The build stops for a level that no test shows.
 | file | `file-list` | List the files of a prefix | store | none | none | none | none |
 | file | `file-versions` | Keep the versions of a file | store | none | none | none | none |
 | file | `file-expiry` | Remove a file after a time | store | none | none | none | none |
+| document | `document-value` | Keep a nested document | store | none | none | none | none |
+| document | `document-list` | List the documents | store | none | none | none | none |
+| document | `document-swap` | Refuse a document over a newer one | store | none | none | none | none |
+| document | `document-key` | Hold a nested value one time | store | none | none | none | none |
+| document | `document-guard` | Refuse a bad document of a different program | none | none | none | none | none |
+| document | `document-index` | Index a nested field | none | none | none | none | none |
+| document | `document-search` | Find documents by their words | store | none | none | none | none |
+| document | `document-expiry` | Remove a document after a time | store | none | none | none | none |
+| document | `document-size` | Keep the newest documents of a size | store | none | none | none | none |
+| document | `document-time` | Keep the documents in the order of the time | store | none | none | none | none |

@@ -8,12 +8,15 @@ import { VersionConflictError, versionConflicts, type VersionConflict } from "@p
 import { InMemoryStorage, StorageListeners } from "@procedures/collections";
 import { changesOfBatch } from "../batch-changes.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
+import type { StoreDocuments } from "../contract/documents.js";
 import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
 import { CORE_DEFINITIONS, NO_CALL } from "../contract/definition-lines.js";
 import type { StoreKeySpace } from "../contract/key-space.js";
 import { copyOf } from "../copy.js";
+import { documentFamily } from "../document/family.js";
 import { serial } from "../serial.js";
+import { memoryRecords } from "./documents.js";
 import { memoryBucket, memoryKeySpace, type Clock } from "./shapes.js";
 
 /** This function makes a line that a contract test shows. */
@@ -60,6 +63,16 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "file-list": line("store", "The adapter reads each name and sorts them."),
   "file-versions": line("store", "The adapter keeps the last versions of each file."),
   "file-expiry": line("store", "Each call compares the end time of a file with the clock."),
+  "document-value": line("store", "The adapter keeps a copy of each document in a map. The core checks its fields and its rules before the write."),
+  "document-list": line("store", "The adapter reads each id and sorts them."),
+  "document-swap": line("store", "Each write gives a new version, and one step tests it and writes."),
+  "document-key": line("store", "One step compares the values of the key with each document and writes."),
+  "document-guard": line("none", "No different program can write into the memory of the process."),
+  "document-index": line("none", "A read looks at each document."),
+  "document-search": line("store", "The adapter reads the words of each document."),
+  "document-expiry": line("store", "Each call compares the end time of a document with the clock."),
+  "document-size": line("store", "Each write removes the oldest documents that have no place."),
+  "document-time": line("store", "The adapter sorts the documents by their times."),
   ...CORE_DEFINITIONS,
   ...NO_CALL,
 };
@@ -77,6 +90,8 @@ export function memoryAdapter({ versionOf = canonicalHash, now = Date.now }: Mem
   const collections = new Map<string, InMemoryStorage<DatastoreRow>>();
   const keySpaces = new Map<string, StoreKeySpace>();
   const buckets = new Map<string, StoreBucket>();
+  const documents = new Map<string, StoreDocuments>();
+  let versions = 0;
   /** This function gives the part of a container, by its id. It makes the part one time. */
   const partOf = <T>(parts: Map<string, T>, id: string, make: (clock: Clock) => T): T => {
     const part = parts.get(id) ?? make(now);
@@ -131,6 +146,7 @@ export function memoryAdapter({ versionOf = canonicalHash, now = Date.now }: Mem
     observe: (listener) => listeners.add(listener),
     keySpace: ({ id }) => partOf(keySpaces, id, memoryKeySpace),
     bucket: ({ id }) => partOf(buckets, id, memoryBucket),
+    documents: ({ id }, form) => partOf(documents, id, (clock) => documentFamily(memoryRecords(form), form, { now: clock, version: () => String((versions += 1)) })),
     close: async () => {
       listeners.clear();
       await Promise.all([...collections.values()].map((storage) => storage.close()));

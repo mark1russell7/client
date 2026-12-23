@@ -17,6 +17,8 @@ import { checkCatalog } from "../catalog/check.js";
 import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
+import { documentProblems, keyText } from "../document/check.js";
+import { documentFormProblems, documentForms, documentHistoryProblems, permitsAll, type DocumentForm } from "../document/form.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
@@ -24,7 +26,8 @@ import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
-import { keySpaceOf, type ContainerHost, type KeySpace } from "./key-space.js";
+import { documentsOf, type Documents } from "./documents.js";
+import { keySpaceOf, PAGE_LIMIT, type ContainerHost, type KeySpace } from "./key-space.js";
 import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
@@ -78,6 +81,12 @@ export interface Datastore<C = never> {
    * @throws DatastoreRefusal when the store keeps no files, or when no live container or two of them have the name
    */
   bucket(container: string): Bucket;
+  /**
+   * This method gives the documents of a container of the shape `document`, by its id or its name.
+   *
+   * @throws DatastoreRefusal when the store keeps no documents, or when no live container or two of them have the name
+   */
+  documents(container: string): Documents;
   /**
    * This method writes rows of many tables in one commit. The delete rules of the links add their writes.
    *
@@ -139,12 +148,14 @@ function formProblem(row: DatastoreRow, id: string): string | undefined {
   return Object.keys(row).every((key) => key === "id" || key === "values") ? undefined : "the row has a field that is not id or values";
 }
 
-/** This function gives the words of the row problems of a change. Each column and kind of problem has one text, with the count of its rows. */
+/** This function gives the words of the row problems of a change. Each column or field and each kind of problem has one text, with the count of its rows. */
 function rowWords(rows: readonly RowProblem[], catalog: Catalog): string[] {
-  const names = new Map([...catalog.tables, ...catalog.columns, ...recordsIn(catalog, "rules")].map(({ id, name }) => [id, name]));
+  const documents = new Set(recordsIn(catalog, "containers").map(({ id }) => id));
+  const names = new Map([...catalog.tables, ...catalog.columns, ...recordsIn(catalog, "containers"), ...recordsIn(catalog, "fields"), ...recordsIn(catalog, "rules")].map(({ id, name }) => [id, name]));
   const counts = new Map<string, number>();
   for (const { table, column, rule, problem } of rows) {
-    const words = `${column === undefined ? "" : `The column "${names.get(column)}" of `}${column === undefined ? "The table" : "the table"} "${names.get(table)}": ${problem}${rule === undefined ? "" : ` "${names.get(rule)}"`}`;
+    const [part, whole] = documents.has(table) ? ["field", "container"] : ["column", "table"];
+    const words = `${column === undefined ? "" : `The ${part} "${names.get(column)}" of `}${column === undefined ? "The" : "the"} ${whole} "${names.get(table)}": ${problem}${rule === undefined ? "" : ` "${names.get(rule)}"`}`;
     counts.set(words, (counts.get(words) ?? 0) + 1);
   }
   return [...counts].map(([words, count]) => `${words} (${count} ${count === 1 ? "row" : "rows"})`);
@@ -160,6 +171,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const { capabilities, system } = adapter;
   const wrong = checkCatalog(options.catalog).problems;
   if (wrong.length > 0) throw new DatastoreRefusal("BAD_CATALOG", `The catalog breaks a rule: ${wrong.map(({ message }) => message).join(". ")}`);
+  const badForms = documentFormProblems(options.catalog);
+  if (badForms.length > 0) throw new DatastoreRefusal("BAD_CATALOG", `The catalog has a container that no store of documents can hold: ${badForms.join(" ")}`);
   const bad = adapterProblems(adapter);
   if (bad.length > 0) throw new DatastoreRefusal("BAD_ADAPTER", `The capability list of the adapter is not correct: ${bad.map(({ capability, problem }) => `${capability}: ${problem}`).join(". ")}`);
 
@@ -337,10 +350,10 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     };
   };
 
-  /** This function gives a container of a shape to the functions of its keys or its files. */
-  const containerHost = <S>(name: string, shape: "key" | "file", source: (container: StoreContainer) => S): ContainerHost<S> => {
+  /** This function gives a container of a shape to the functions of its keys, its files or its documents. */
+  const containerHost = <S>(name: string, shape: "key" | "file" | "document", source: (container: StoreContainer) => S): ContainerHost<S> => {
     checkOpen();
-    need(shape === "key" ? "key-value" : "file-value");
+    need(`${shape}-value`);
     const live = (): ContainerRecord[] => recordsIn(catalog, "containers").filter((record) => isLive(record) && record.shape === shape);
     const byId = live().find((record) => record.id === name);
     const found = byId === undefined ? live().filter((record) => record.name === name) : [byId];
@@ -366,6 +379,49 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: Number(value !== false) } }),
         ),
     };
+  };
+
+  /** This function gives the documents of a container. */
+  const documents = (name: string): Documents => {
+    let form = (): DocumentForm => {
+      throw new Error("the container has no form before its host");
+    };
+    const host = containerHost(name, "document", (container) => adapter.documents!(container, () => form()));
+    form = () => documentForms(catalog).get(host.record().id)!;
+    return documentsOf({ ...host, form });
+  };
+
+  /** This function gives the documents of the store that break a stricter container of a new catalog. A new container has no documents. */
+  const documentChangeProblems = async (next: Catalog): Promise<RowProblem[]> => {
+    const problems: RowProblem[] = [];
+    const [known, kept] = [documentForms(catalog), new Set(recordsIn(catalog, "containers").map(({ id }) => id))];
+    for (const [id, form] of documentForms(next)) {
+      const old = known.get(id);
+      // A restored container can have documents of its old form, so the core reads them.
+      if (!kept.has(id) || (old !== undefined && permitsAll(old, form))) continue;
+      need("document-list");
+      const source = adapter.documents!({ id, stored: form.stored }, () => form);
+      const keys = form.keys.map((key) => ({ key, seen: new Set<string>() }));
+      let after: string | undefined;
+      for (let count = 0; ; ) {
+        const page = await telemetry.store("document.list", () => source.list!({ limit: PAGE_LIMIT, ...(after === undefined ? {} : { after }) }), { table: id });
+        count += page.length;
+        if (count > CORE_ROWS) throw new DatastoreRefusal("TOO_MANY_ROWS", `The core checks the documents of a changed container on ${CORE_ROWS} documents at most, and the container has more`, { capability: "define-rule" });
+        telemetry.coreRows(page.length);
+        for (const { id: row, value } of page) {
+          problems.push(...documentProblems(form, value).map((problem): RowProblem => ({ capability: "values", table: id, row, ...problem })));
+          for (const { key, seen } of keys) {
+            const text = keyText(key.fields, value);
+            if (text === undefined) continue;
+            if (seen.has(text)) problems.push({ capability: "unique", table: id, row, problem: "two documents have the values of a key" });
+            seen.add(text);
+          }
+        }
+        after = page.at(-1)?.id;
+        if (page.length < PAGE_LIMIT) break;
+      }
+    }
+    return problems;
   };
 
   /** This function gives a query to the store, with the stored names of its tables. */
@@ -465,11 +521,14 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           const next = applied.value;
           const problems = [...historyProblems(catalog, next), ...checkCatalog(next).problems.map(({ message }) => message)];
           if (problems.length > 0) return { ok: false, problems };
+          const forms = [...documentFormProblems(next), ...documentHistoryProblems(catalog, next)];
+          if (forms.length > 0) return { ok: false, problems: forms };
           const [shape] = shapesWithNoData(catalog, next);
           if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
           changeNeeds(catalog, next).forEach(need);
           const nextSchema = schemaOf(next);
-          const rows = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
+          const rowProblems = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
+          const rows = [...rowProblems, ...(await documentChangeProblems(next))];
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
           if (adapter.reshape !== undefined) await telemetry.store("reshape", () => adapter.reshape!({ before: catalog, after: next }));
@@ -491,6 +550,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     collection,
     keySpace: (name) => keySpaceOf(containerHost(name, "key", (container) => adapter.keySpace!(container))),
     bucket: (name) => bucketOf(containerHost(name, "file", (container) => adapter.bucket!(container))),
+    documents,
     write,
     query,
     explain,

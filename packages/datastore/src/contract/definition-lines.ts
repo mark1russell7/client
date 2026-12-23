@@ -31,8 +31,27 @@ export const ONE_NAMESPACE: Lines<"define-namespace" | "define-move"> = {
 const NO_KEYS = line("none", "The adapter keeps tables only, and no container of keys.");
 const NO_FILES = line("none", "The adapter keeps tables only, and no container of files.");
 
+/** The lines of the containers of documents. */
+type DocumentLine = Extract<CapabilityId, `document-${string}`>;
+
+const NO_DOCUMENTS = line("none", "The adapter keeps no container of documents.");
+
+/** The lines of a store that keeps no container of documents. */
+export const NO_DOCUMENT_LINES: Lines<DocumentLine> = {
+  "document-value": NO_DOCUMENTS,
+  "document-list": NO_DOCUMENTS,
+  "document-swap": NO_DOCUMENTS,
+  "document-key": NO_DOCUMENTS,
+  "document-guard": NO_DOCUMENTS,
+  "document-index": NO_DOCUMENTS,
+  "document-search": NO_DOCUMENTS,
+  "document-expiry": NO_DOCUMENTS,
+  "document-size": NO_DOCUMENTS,
+  "document-time": NO_DOCUMENTS,
+};
+
 /** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry"> = {
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | DocumentLine> = {
   "key-value": NO_KEYS,
   "key-scan": NO_KEYS,
   "key-expiry": NO_KEYS,
@@ -43,4 +62,5 @@ export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-s
   "file-list": NO_FILES,
   "file-versions": NO_FILES,
   "file-expiry": NO_FILES,
+  ...NO_DOCUMENT_LINES,
 };

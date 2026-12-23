@@ -8,8 +8,9 @@ import { setImmediate } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateQuery } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
-import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
+import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreDocuments, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
 import { CATALOG_OF_CATALOG, type Catalog } from "../catalog/index.js";
+import type { DocumentForm } from "../document/form.js";
 import { memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
 import { adapterContract, capabilityTable, describeAdapterContract, type AdapterContractOptions } from "./index.js";
@@ -80,6 +81,15 @@ const filesWith = (edit: (files: StoreBucket) => Partial<StoreBucket>): (() => S
     bucket: (container) => {
       const files = bucket!(container);
       return { ...files, ...edit(files) };
+    },
+  }));
+
+/** This function changes the documents of each container. */
+const documentsWith = (edit: (documents: StoreDocuments) => Partial<StoreDocuments>, form: (form: DocumentForm) => DocumentForm = (own) => own): (() => StoreAdapter) => () =>
+  changed({}, ({ documents }) => ({
+    documents: (container, own) => {
+      const all = documents!(container, () => form(own()));
+      return { ...all, ...edit(all) };
     },
   }));
 
@@ -174,6 +184,17 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["file-list", "the store does not read the prefix", filesWith((files) => ({ list: ({ prefix: _prefix, ...page }) => files.list!(page) }))],
   ["file-versions", "the store keeps the last version only", filesWith((files) => ({ put: (name, content, options) => files.put(name, content, { ...options, keep: 1 }) }))],
   ["file-expiry", "the store does not read the time", filesWith((files) => ({ put: (name, content, { seconds: _seconds, ...rest }) => files.put(name, content, rest) }))],
+  ["document-value", "a delete does not tell if the document was there", documentsWith((documents) => ({ delete: async (id) => (await documents.delete(id), true) })), ["document-expiry"]],
+  ["document-value", "the store has no method for it", () => changed({}, () => ({ documents: undefined }) as unknown as Partial<StoreAdapter>), ["document-list", "document-swap", "document-key", "document-search", "document-expiry", "document-size", "document-time"]],
+  ["document-list", "the store gives the documents with no order", documentsWith((documents) => ({ list: async (page) => [...(await documents.list!(page))].reverse() }))],
+  ["document-swap", "the store does not read the expected version", documentsWith((documents) => ({ set: (id, value, { expectedVersion: _version, ...rest }) => documents.set(id, value, rest) }))],
+  ["document-key", "the store does not know the keys", documentsWith(() => ({}), (form) => ({ ...form, keys: [] })), ["document-value"]],
+  ["document-guard", "the store does not check a document", () => changed({ "document-guard": says("store") })],
+  ["document-index", "the store holds no index", () => changed({ "document-index": says("store") })],
+  ["document-search", "the store reads the first word only", documentsWith((documents) => ({ search: (words, limit) => documents.search!(words.slice(0, 1), limit) }))],
+  ["document-expiry", "the store does not read the time", documentsWith((documents) => ({ set: (id, value, { seconds: _seconds, ...rest }) => documents.set(id, value, rest) }))],
+  ["document-size", "the store does not know the size", documentsWith(() => ({}), ({ sizeLimit: _size, ...form }) => form)],
+  ["document-time", "the store gives the documents with no order", documentsWith((documents) => ({ span: async (span) => [...(await documents.span!(span))].reverse() }))],
   ["filter", "the store does not read the filter", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, ({ where: _where, ...query }) => query) }))],
   ["filter", "the store has no method for a query", () => changed({ filter: says("store") })],
   ["totals", "the store does not read the filter of the groups", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, (query) => (query.group === undefined ? query : { ...query, group: { ...query.group, having: undefined } })) }))],
@@ -184,7 +205,7 @@ const FALSE_LINES: readonly FalseLine[] = [
     inParts(({ collection }) => collection),
   ],
   ["version", "the store does not read the expected version", () => changed({}, (adapter) => ({ write: (batch, options) => adapter.write(batch.map((write) => ({ ...write, expectedVersion: undefined })), options) }))],
-  ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-drop", "define-link"]],
+  ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-drop", "define-link", "document-value"]],
   ["values", "the store does not check the values", () => changed({ values: says("store") })],
   ["unique", "the store does not check the unique values", () => changed({ unique: says("store") }), ["define-key"]],
   ["keys", "the store does not check the links", () => changed({ keys: says("store") }), ["define-link"]],
