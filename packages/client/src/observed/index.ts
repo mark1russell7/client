@@ -14,7 +14,7 @@
  *   an error can hold private data.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
 
 /** The value of `error.type` for an error with no code and no class name. */
 export const OTHER_ERROR_TYPE = "_OTHER";
@@ -72,6 +72,18 @@ export interface ProcedureTelemetryOptions {
   readonly failureAttributes?: (point: Attributes) => Attributes;
 }
 
+/** One part of a call that has its own span, for example one call of the store of a host. */
+export interface ObservedPart {
+  /** The name of the span, for example `apps.store`. */
+  readonly name: string;
+  /** The attributes of the span, the point and the log record. They hold no id and no private value. */
+  readonly attributes?: Attributes;
+  /** The start of the body of the log record of a failure. The type of the error comes after it. */
+  readonly words: string;
+  /** The histogram that gets one point for each part. With none, the part has no point. */
+  readonly histogram?: string;
+}
+
 /** The telemetry of one package of procedures. */
 export interface ProcedureTelemetry<Outcome extends string = string> {
   /**
@@ -84,6 +96,14 @@ export interface ProcedureTelemetry<Outcome extends string = string> {
    * @param report - This function gives the outcome and the span attributes of the result. The default outcome is `ok`.
    */
   readonly observed: <T>(method: string, run: (note: (attributes: Attributes) => void) => T | Promise<T>, report?: (value: T) => CallReport<Outcome>) => Promise<T>;
+  /**
+   * This function runs one part of a call in an active child span. A failure sets the status ERROR and `error.type`, and
+   * emits one log record with the type of the error and no message. Then the error goes to the caller.
+   *
+   * @param part - The span, its attributes and its histogram.
+   * @param run - The work. It gets the span, so it can add attributes to it.
+   */
+  readonly observedPart: <T>(part: ObservedPart, run: (span: Span) => T | Promise<T>) => Promise<T>;
   /** This function gives the `error.type` of an error, with the function of the options. */
   readonly errorTypeOf: (error: unknown) => string;
   /** This function gives a log record of severity ERROR in the active context, so the record has the trace link. */
@@ -156,5 +176,64 @@ export function createProcedureTelemetry<Outcome extends string = string>(option
     });
   };
 
-  return { observed, errorTypeOf: typeOf, failureRecord, recordDuration, startedAt: now };
+  const observedPart: ProcedureTelemetry<Outcome>["observedPart"] = async ({ name, attributes = {}, words, histogram }, run) => {
+    const started = now();
+    const outcomeOf = (outcome: string): Attributes => (outcomeAttribute === undefined ? {} : { [outcomeAttribute]: outcome });
+    return trace.getTracer(scope).startActiveSpan(name, { kind: SpanKind.INTERNAL, attributes }, async (span) => {
+      let result = outcomeOf("ok");
+      try {
+        return await run(span);
+      } catch (error) {
+        const type = typeOf(error);
+        result = { ...outcomeOf("error"), [OBSERVED_ATTRIBUTES.errorType]: type };
+        span.setStatus({ code: SpanStatusCode.ERROR, message: type });
+        failureRecord(`${words}: ${type}`, { ...attributes, [OBSERVED_ATTRIBUTES.errorType]: type });
+        throw error;
+      } finally {
+        span.setAttributes(result);
+        span.end();
+        if (histogram !== undefined) recordDuration(histogram, started, { ...attributes, ...result });
+      }
+    });
+  };
+
+  return { observed, observedPart, errorTypeOf: typeOf, failureRecord, recordDuration, startedAt: now };
+}
+
+/**
+ * The timer of a time budget. The clocks of `@mark1russell7/algebra/clock` have this form, so a test can give a fake
+ * clock. The function `after` starts `run` after `ms` milliseconds, and gives the function that stops it.
+ */
+export interface BudgetClock {
+  after(ms: number, run: () => void): () => void;
+}
+
+/** The timer of the platform: `setTimeout` and `clearTimeout`. */
+const PLATFORM_TIMER: BudgetClock = {
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
+/**
+ * This function gives the result of `run` when it ends within `budgetMs` milliseconds. After that time it gives the error
+ * of `late`, and a later result is lost. It does not stop the work of `run`.
+ */
+export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, late: () => Error, clock: BudgetClock = PLATFORM_TIMER): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const stop = clock.after(budgetMs, () => reject(late()));
+    Promise.resolve()
+      .then(run)
+      .then(
+        (value) => {
+          stop();
+          resolve(value);
+        },
+        (error: unknown) => {
+          stop();
+          reject(error);
+        },
+      );
+  });
 }
