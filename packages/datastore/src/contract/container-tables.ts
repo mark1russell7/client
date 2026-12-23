@@ -122,6 +122,9 @@ interface Draft {
 /** This function tells if a type of a GraphQL schema has rows: it is an object with an id. */
 const hasRows = (type: FieldView, fields: readonly FieldView[]): boolean => (type.value.type ?? "object") === "object" && type.value.format === undefined && fields.some(({ stored }) => stored === "id");
 
+/** This function tells if a value is not an object and not a list of objects. An enum and a scalar of a service are types with such a value. */
+const isScalar = ({ type, items }: ValueType): boolean => (type === "array" ? items === undefined || isScalar(items) : type !== "object");
+
 /** This function gives the tables of one container. */
 function draftsOf(catalog: Catalog, { id, name, title, shape }: ContainerRecord): Draft[] {
   const fields = fieldsOf(catalog, id);
@@ -158,6 +161,8 @@ export function containerTables(catalog: Catalog): ContainerTables {
     const readOnly = READ_ONLY[shape];
     const drafts = draftsOf(catalog, container);
     const known = new Set(drafts.map(({ id }) => id));
+    // A query has no arguments, so a field that needs one has no column.
+    const needsArgument = new Set(fieldsOf(catalog, container.id).filter(({ record }) => "kind" in record && record.kind === "argument" && record.required === true).map(({ parent }) => parent));
     for (const { id, stored, name, longer, title, fixed, fields } of drafts) {
       tables.push({ id, name: freeName(used, name, longer, "-"), title, kind: "table", stored });
       sources.set(id, { container: container.id, stored: container.stored, shape, ...(readOnly === undefined ? {} : { readOnly }) });
@@ -172,7 +177,8 @@ export function containerTables(catalog: Catalog): ContainerTables {
         if (shape === "graphql" && field.stored === "id") continue;
         const target = "of" in field.record ? field.record.of : undefined;
         const wanted = columnName(field.name);
-        if (target === undefined) add({ id: field.id, stored: field.stored, type: columnTypeOf(field.value) }, wanted);
+        if (needsArgument.has(field.id)) continue;
+        if (target === undefined || isScalar(field.value)) add({ id: field.id, stored: field.stored, type: columnTypeOf(field.value) }, wanted);
         else if (known.has(target) && field.value.type !== "array") {
           links.push({ id: field.id, cardinality: "one-to-many", left: { table: target, name: wanted }, right: { table: id }, onDelete: "refuse" });
           add({ id: field.id, stored: field.stored, type: REF_TYPE, link: field.id, side: "left" }, wanted);

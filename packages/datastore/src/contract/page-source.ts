@@ -16,23 +16,28 @@ export interface PageSource {
   takes?(collection: string, condition: StoreCondition): true | string;
   /** This method gives one row. Without it, the source reads the pages. */
   get?(collection: string, id: string): Promise<DatastoreRow | undefined>;
+  /** This method tells if `get` reads one row of a table, and not the pages. Without it, each `get` does. */
+  hasGet?(collection: string): boolean;
 }
 
 /** The most ids that a source reads one by one. For more ids, it reads the pages. */
 const ID_READS = 20;
+
+/** This function tells if a source reads one row of a table. */
+const readsOne = (source: PageSource, collection: string): boolean => source.get !== undefined && (source.hasGet?.(collection) ?? true);
 
 /** This function gives the id of a condition on the id of the row, or nothing. */
 const idOf = ({ column, operator, value }: StoreCondition): string | undefined => (column === "_id" && operator === "$eq" && typeof value === "string" ? value : undefined);
 
 /** This function tells if a source filters with a condition: `true`, or the reason why the core does it. */
 export function takesCondition(source: PageSource, collection: string, condition: StoreCondition): true | string {
-  if (source.get !== undefined && idOf(condition) !== undefined) return true;
+  if (idOf(condition) !== undefined && readsOne(source, collection)) return true;
   return source.takes?.(collection, condition) ?? "The store gives each row.";
 }
 
 /** This function gives the rows of a narrowed read, one more than `maxRows` at most. Then the caller knows that there are more. */
 export async function selectRows(source: PageSource, { collection, where, maxRows }: StoreRead): Promise<readonly DatastoreRow[]> {
-  const id = source.get === undefined ? undefined : where.map(idOf).find((one) => one !== undefined);
+  const id = readsOne(source, collection) ? where.map(idOf).find((one) => one !== undefined) : undefined;
   if (id !== undefined) {
     const row = await source.get!(collection, id);
     return row === undefined ? [] : [row];
@@ -66,7 +71,7 @@ export function pagedCollection(source: PageSource, collection: string): StoreCo
     getAll: () => all(),
     getBatch: async (ids) => {
       const wanted = new Set(ids);
-      if (source.get !== undefined && wanted.size <= ID_READS) {
+      if (wanted.size <= ID_READS && readsOne(source, collection)) {
         const rows = await Promise.all([...wanted].map(get));
         return new Map(rows.flatMap((row) => (row === undefined ? [] : [[row.id, row]])));
       }

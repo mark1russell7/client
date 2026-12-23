@@ -43,6 +43,9 @@ export const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
 /** The event name of the log record of a line of a change watcher of the MongoDB adapter. */
 export const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
 
+/** The event name of the log record of an error in the feed of a store. */
+export const DATASTORE_FEED_EVENT = "procedures.datastore.feed";
+
 /** The event name of the log record of a refusal. */
 export const DATASTORE_REFUSAL_EVENT = "procedures.datastore.refusal";
 
@@ -314,6 +317,22 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
         context: context.active(),
       }),
   };
+}
+
+/**
+ * This function gives the log record of an error in the feed of a store. No caller waits for the feed, so the record is the
+ * only sign. It has the class of the error, not its text.
+ */
+export function feedFailed(system: string, error: unknown): void {
+  const type = errorTypeOf(error);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_FEED_EVENT,
+    severityNumber: SeverityNumber.ERROR,
+    severityText: "ERROR",
+    body: `The feed of the store failed: ${type}`,
+    attributes: { [DATASTORE_ATTRIBUTES.system]: system, [DATASTORE_ATTRIBUTES.errorType]: type },
+    context: context.active(),
+  });
 }
 
 /** The name of the counter of the messages of the live queries, by kind and side. */
