@@ -7,6 +7,7 @@
 export * from "./capabilities.js";
 export * from "./closed.js";
 export * from "./adapter.js";
+export * from "./faults.js";
 export * from "./refusal.js";
 export type { Bucket, FileContent, FileGetOptions, FileInfo, FilePutOptions, FileRange, StoreBucket } from "./bucket.js";
 export { changeNeeds, definitionNeeds } from "./definitions.js";
