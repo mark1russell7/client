@@ -168,6 +168,7 @@ describe("the catalog of the catalog", () => {
         "col-cntypes000",
         "col-cnmaxbytes",
         "col-cnversions",
+        "col-cnsummarys",
         "col-cndropped0",
         "col-cnby000000",
         "col-cnat000000",

@@ -966,7 +966,7 @@ await log.query({ format: "query/1", from: { table: "log" }, where: { "log.type"
 import { seriesAdapter, seriesDraft, seriesOfPoints, sinkSeries } from "@procedures/datastore/series";
 
 const adapter = seriesAdapter({ source: sinkSeries((input) => call("sink.points", input)) });
-const draft = seriesDraft({ name: "metrics", title: "Metrics", keptSeconds: 604_800, series: seriesOfPoints(points) });
+const draft = seriesDraft({ name: "metrics", title: "Metrics", keptSeconds: 604_800, summarySteps: [{ seconds: 3600 }], series: seriesOfPoints(points) });
 
 // The mean of each hour
 const hours = {
@@ -979,6 +979,7 @@ const hours = {
 
 - A filter on the time or the day goes to the source as a time range.
 - The setting `timeLimit` of the container shows the time that the source keeps a value.
+- The setting `summarySteps` shows the summaries that the source keeps, from the shortest step to the longest.
 
 ## A live query
 

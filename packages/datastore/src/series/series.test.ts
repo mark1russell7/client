@@ -6,8 +6,9 @@ import fc from "fast-check";
 import { expect, it } from "vitest";
 import { fakeSink } from "../../test/fake-sink.js";
 import { EMPTY, fieldLines, imported, rowsOf } from "../../test/imports.js";
-import { recordsIn } from "../catalog/index.js";
+import { applyChanges, catalogRows, checkCatalog, recordsIn, undoChanges } from "../catalog/index.js";
 import { openDatastore, type StoreCondition } from "../contract/index.js";
+import { importChanges } from "../source/index.js";
 import { seriesAdapter, seriesDraft, seriesOfPoints, sinkSeries, type SeriesPoint, type SinkPoint, type SinkPointsCall } from "./index.js";
 
 const at = (time: string): number => Date.parse(`2026-03-04T${time}Z`);
@@ -15,6 +16,13 @@ const point = (time: string, value: number, attributes: SinkPoint["attributes"] 
 const POINTS = [point("08:10:00", 10), point("08:50:00", 20), point("09:00:00", 40), point("09:00:00", 60, { route: "/b", code: 200 }), point("10:59:59.999", 5)];
 const catalog = imported(EMPTY, seriesDraft({ name: "sink", title: "The metrics", keptSeconds: 7 * 86_400, series: seriesOfPoints(POINTS) }));
 const TABLE = "http-duration";
+
+/** This function gives the value of a result. It throws when the result is an error. */
+const valueOf = <T>(result: { readonly tag: "ok"; readonly value: T } | { readonly tag: "err"; readonly error: unknown }): T => {
+  if (result.tag === "err") throw new Error(JSON.stringify(result.error));
+  return result.value;
+};
+
 const condition = (column: string, operator: StoreCondition["operator"], value: unknown): StoreCondition => ({ column, type: "text", operator, value });
 
 it("takes the call of the package of the sink", () => {
@@ -27,6 +35,20 @@ it("shows each metric with its labels, and the time that the sink keeps a value"
   expect(recordsIn(catalog, "containers")).toMatchObject([{ shape: "time", name: "sink", timeLimit: { seconds: 604_800 } }]);
   expect(fieldLines(catalog)).toEqual(["type http.duration", "field http.duration > service string", "field http.duration > route string", "field http.duration > code string"]);
   expect(seriesDraft({ name: "a", title: "A", series: [] })).not.toHaveProperty("timeLimit");
+});
+
+it("holds the steps of the summaries in the definition, and an import and its undo change them", () => {
+  const input = { name: "sink", title: "The metrics", keptSeconds: 86_400, series: seriesOfPoints(POINTS) };
+  const summarySteps = [{ seconds: 300, keptSeconds: 30 * 86_400 }, { seconds: 3600 }];
+  const first = imported(EMPTY, seriesDraft({ ...input, summarySteps }));
+  expect(recordsIn(first, "containers")).toMatchObject([{ shape: "time", timeLimit: { seconds: 86_400 }, summarySteps }]);
+  expect(checkCatalog(first).problems).toEqual([]);
+  expect(catalogRows(first)["catalog-containers"][0]!.cells).toMatchObject({ summarySteps });
+  const changes = importChanges(first, seriesDraft({ ...input, summarySteps: summarySteps.slice(1) }));
+  const next = valueOf(applyChanges(first, changes));
+  expect(recordsIn(next, "containers")[0]).toHaveProperty("summarySteps", [{ seconds: 3600 }]);
+  expect(valueOf(applyChanges(next, valueOf(undoChanges(first, changes))))).toEqual(first);
+  expect(recordsIn(imported(first, seriesDraft(input)), "containers")[0]).not.toHaveProperty("summarySteps");
 });
 
 it("gives the average for each hour, and reads only the time range of the query", async () => {

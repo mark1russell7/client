@@ -271,6 +271,7 @@ Side: dist/catalog/records.d.ts#Side
 SizeLimit: dist/catalog/shapes.d.ts#SizeLimit
 Stamp: dist/catalog/records.d.ts#Stamp
 Stamped: dist/catalog/change.d.ts#Stamped
+SummaryStep: dist/catalog/shapes.d.ts#SummaryStep
 TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
 TableKind: dist/catalog/records.d.ts#TableKind
 TableRecord: dist/catalog/records.d.ts#TableRecord
@@ -862,6 +863,7 @@ s3Capabilities: dist/s3/index.d.ts#s3Capabilities
 ## ./series (dist/series/index.d.ts): names
 
 SERIES_CAPABILITIES: dist/series/index.d.ts#SERIES_CAPABILITIES
+SeriesDraftInput: dist/series/index.d.ts#SeriesDraftInput
 SeriesPoint: dist/series/index.d.ts#SeriesPoint
 SeriesRange: dist/series/index.d.ts#SeriesRange
 SeriesSource: dist/series/index.d.ts#SeriesSource
@@ -1435,6 +1437,7 @@ export interface ContainerSettings {
     readonly types?: readonly string[];
     readonly maxBytes?: number;
     readonly versions?: number;
+    readonly summarySteps?: readonly SummaryStep[];
 }
 
 ### dist/catalog/shapes.d.ts#ContainerShape
@@ -1589,6 +1592,12 @@ export interface ShapeRecords {
 export interface SizeLimit {
     readonly bytes: number;
     readonly records?: number;
+}
+
+### dist/catalog/shapes.d.ts#SummaryStep
+export interface SummaryStep {
+    readonly seconds: number;
+    readonly keptSeconds?: number;
 }
 
 ### dist/catalog/shapes.d.ts#TimeLimit
@@ -5150,6 +5159,15 @@ export declare const S3_PROVIDERS: Readonly<Record<S3ProviderName, S3Provider>>;
 ### dist/series/index.d.ts#SERIES_CAPABILITIES
 export declare const SERIES_CAPABILITIES: CapabilityList;
 
+### dist/series/index.d.ts#SeriesDraftInput
+export interface SeriesDraftInput {
+    readonly name: string;
+    readonly title: string;
+    readonly keptSeconds?: number | undefined;
+    readonly summarySteps?: readonly SummaryStep[] | undefined;
+    readonly series: readonly SeriesType[];
+}
+
 ### dist/series/index.d.ts#SeriesPoint
 export interface SeriesPoint {
     readonly time: number;
@@ -5201,12 +5219,7 @@ export declare function seriesAdapter({ source, system }: {
 }): StoreAdapter;
 
 ### dist/series/index.d.ts#seriesDraft
-export declare function seriesDraft({ name, title, keptSeconds, series }: {
-    readonly name: string;
-    readonly title: string;
-    readonly keptSeconds?: number | undefined;
-    readonly series: readonly SeriesType[];
-}): ContainerDraft;
+export declare function seriesDraft({ name, title, keptSeconds, summarySteps, series }: SeriesDraftInput): ContainerDraft;
 
 ### dist/series/index.d.ts#seriesOfPoints
 export declare function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[];
@@ -5233,6 +5246,7 @@ export interface ContainerDraft {
     readonly name: string;
     readonly title: string;
     readonly timeLimit?: TimeLimit | undefined;
+    readonly summarySteps?: readonly SummaryStep[] | undefined;
     readonly types: readonly TypeDraft[];
     readonly operations?: readonly OperationDraft[] | undefined;
 }

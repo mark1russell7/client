@@ -8,6 +8,7 @@
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import type { DatastoreRow, StoreAdapter, StoreCondition } from "../contract/adapter.js";
+import type { SummaryStep } from "../catalog/shapes.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { placeOf } from "../contract/container-tables.js";
 import { line, sourceAdapter, sourceCapabilities } from "../source/adapter.js";
@@ -158,13 +159,25 @@ export function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[] {
   return [...labels].map(([name, own]) => ({ name, labels: [...own] }));
 }
 
-/** This function gives the definitions of some series for `importChanges`. `keptSeconds` is the time that the source keeps a value. */
-export function seriesDraft({ name, title, keptSeconds, series }: { readonly name: string; readonly title: string; readonly keptSeconds?: number | undefined; readonly series: readonly SeriesType[] }): ContainerDraft {
+/** The parts of a draft of some series. */
+export interface SeriesDraftInput {
+  readonly name: string;
+  readonly title: string;
+  /** The time that the source keeps a measured value. */
+  readonly keptSeconds?: number | undefined;
+  /** The steps of the summaries that the source keeps, from the shortest to the longest. */
+  readonly summarySteps?: readonly SummaryStep[] | undefined;
+  readonly series: readonly SeriesType[];
+}
+
+/** This function gives the definitions of some series for `importChanges`. */
+export function seriesDraft({ name, title, keptSeconds, summarySteps, series }: SeriesDraftInput): ContainerDraft {
   return {
     shape: "time",
     name,
     title,
     ...(keptSeconds === undefined ? {} : { timeLimit: { seconds: keptSeconds } }),
+    ...(summarySteps === undefined ? {} : { summarySteps }),
     types: series.map((one) => ({ name: one.name, fields: one.labels.map((label) => ({ name: label, value: { type: "string" } })) })),
   };
 }

@@ -67,6 +67,15 @@ describe("the size of the adapters", () => {
     expect(sizeRow(memory!, FAMILIES, more).problems).toEqual([expect.stringContaining("Move the common part to the family.")]);
   });
 
+  it("has no adapter with a typed change of its own, because the core translates the changes for each store", () => {
+    const CHANGE = /\b(?:SchemaChange\w*|applyChanges|undoChanges|undoOne)\b|\bop: "(?:add|drop|restore|rename|move|edit|set)-/;
+    const holders = ADAPTERS.flatMap(({ files }) => files).filter((file) => CHANGE.test(readFileSync(new URL(file, import.meta.url), "utf8")));
+    expect(holders).toEqual([]);
+    // The core has such a change, so the pattern finds one.
+    expect(CHANGE.test(readFileSync(new URL("source/import.ts", import.meta.url), "utf8"))).toBe(true);
+    expect(CHANGE.test('const change = { op: "rename-record", record: id };')).toBe(true);
+  });
+
   it("has each source folder that uses a family", () => {
     const calls = new Map([["keyFamily", "key"], ["bucketFamily", "file"], ["documentFamily", "document"], ["sourceAdapter", "source"], ["openSqlAdapter", "sql"]]);
     const src = fileURLToPath(new URL(".", import.meta.url));
