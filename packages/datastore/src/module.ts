@@ -21,8 +21,10 @@
  *   through its indexes, and the list of the indexes. `datastore.document.query` gives the rows of a query over nested fields and lists.
  * - `datastore.document.map` gives the mapping of a container of documents to tables, with the rows of documents.
  *   `datastore.document.unmap` gives the documents of the rows again. They are pure.
+ * - `datastore.graphql.schema` gives the GraphQL schema of a store for the caller. `datastore.graphql.query` answers a GraphQL
+ *   query, and `datastore.graphql.mutate` a mutation. They open only the stores that the host gives with its option `graphqlOf`.
  * - `datastore.graph.get`, `list`, `find` and `indexes` read the nodes and the edges of a graph container. `datastore.graph.set`
- *   and `datastore.graph.delete` write one of them. Only these two and `datastore.store.change` write.
+ *   and `datastore.graph.delete` write one of them. These two write rows, as `datastore.data.*` and `datastore.graphql.mutate`.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
@@ -38,6 +40,7 @@ import { checkCatalog } from "./catalog/check.js";
 import { mappingProcedures } from "./document/mapping-procedures.js";
 import { documentProcedures, openProcedures, type OpenStoreHost } from "./document/procedures.js";
 import { graphProcedures } from "./graph/procedures.js";
+import { graphqlProcedures, type GraphqlHost } from "./graphql-face/procedures.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
 import { dataProcedures, type DataHost } from "./data/procedures.js";
 import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
@@ -245,6 +248,8 @@ export interface DatastoreHostOptions {
    * With no such part, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store.
    */
   readonly openStoreOf?: OpenStoreHost;
+  /** The store for the GraphQL requests of a caller, with the rights of the caller. With no such part, `datastore.graphql.*` opens no store. */
+  readonly graphqlOf?: GraphqlHost;
 }
 
 /** This function makes the procedure `datastore.capabilities` for the stores of a host. */
@@ -472,7 +477,7 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf))]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf)), ...graphqlProcedures(options.graphqlOf)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

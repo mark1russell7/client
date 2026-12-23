@@ -68,6 +68,9 @@ describe("APP_FAMILIES", () => {
     ["datastore.graph.indexes", "tables.read"],
     ["datastore.graph.set", "tables.write"],
     ["datastore.graph.delete", "tables.write"],
+    ["datastore.graphql.schema", "tables.read"],
+    ["datastore.graphql.query", "tables.read"],
+    ["datastore.graphql.mutate", "tables.write"],
     ["datastore.store.change", "tables.manage"],
   ])("gives %s the right %s", (procedure, right) => {
     expect(rightOfProcedure(procedure)).toBe(right);

@@ -71,6 +71,11 @@
       "import": "./dist/graph/index.js",
       "default": "./dist/graph/index.js"
     },
+    "./graphql-face": {
+      "types": "./dist/graphql-face/index.d.ts",
+      "import": "./dist/graphql-face/index.js",
+      "default": "./dist/graphql-face/index.js"
+    },
     "./memory": {
       "types": "./dist/memory/index.d.ts",
       "import": "./dist/memory/index.js",
@@ -169,6 +174,7 @@
     "@procedures/collections": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/media": "workspace:*",
+    "graphql": "^16.15.0",
     "zod": "^4.6.5"
   },
   "peerDependencies": {

@@ -84,8 +84,10 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.list",
       "datastore.graph.find",
       "datastore.graph.indexes",
+      "datastore.graphql.schema",
+      "datastore.graphql.query",
     ],
-    write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete"],
+    write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete", "datastore.graphql.mutate"],
     manage: ["datastore.tableMake", "datastore.change", "datastore.store.change"],
   }),
   family("workflows", "Workflow documents", {

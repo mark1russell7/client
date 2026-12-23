@@ -1,6 +1,6 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.change`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map` and `datastore.document.unmap`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
+ * `datastore.catalog.toSchemas`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.change`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graphql.schema`, `datastore.graphql.query` and `datastore.graphql.mutate`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
@@ -76,6 +76,9 @@ const CALLS = {
   "datastore.document.map": { input: { catalog: WORDS, container: DOCS, documents: [{ id: "a", value: LISTED }] }, answer: { ok: true, documents: [{ id: "a" }] } },
   "datastore.document.unmap": { input: { catalog: WORDS, container: DOCS, documents: [rowsOfDocument(MAPPING, "a", LISTED)] }, answer: { ok: true, documents: [{ id: "a", value: LISTED }] } },
   "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
+  "datastore.graphql.schema": { input: { store: STORE }, answer: { ok: true } },
+  "datastore.graphql.query": { input: { store: STORE, query: "{ people { name } }" }, answer: { data: { people: [{ name: "Ada" }] } } },
+  "datastore.graphql.mutate": { input: { store: STORE, query: 'mutation { people_delete(_id: "p1") }' }, answer: { data: { people_delete: true } } },
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
@@ -108,6 +111,12 @@ const datastore = createDatastoreModule({
   dataOf: async ({ store: id }) => {
     await reached();
     return id === STORE ? store : undefined;
+  },
+  graphqlOf: async () => {
+    await reached();
+    const people = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter() });
+    await people.collection("people").set("p1", { id: "p1", values: { s_name: "Ada" } });
+    return { ...people, catalog: people.catalog, may: () => true };
   },
   // Each call gets a new store, so the same change fits each time.
   openStoreOf: async (use) => {
@@ -246,7 +255,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(66);
+    expect(report.lines).toHaveLength(81);
     expect(report.ok).toBe(true);
   });
 });

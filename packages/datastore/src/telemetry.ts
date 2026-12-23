@@ -100,6 +100,10 @@ export const DATASTORE_ATTRIBUTES = {
   fileBytes: "procedures.datastore.file.bytes",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
+  /** The kind of a GraphQL operation: `query` or `mutation`. Only the span has it. */
+  graphqlOperation: "graphql.operation.type",
+  /** The number of fields inside each other in a GraphQL request. Only the span has it. */
+  graphqlDepth: "procedures.datastore.graphql.depth",
   /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */
   planStore: "procedures.datastore.plan.store",
   /** The steps of a query that the core does. Only the span has them. */

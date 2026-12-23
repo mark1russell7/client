@@ -5,6 +5,8 @@ export * from "./data/schemas.js";
 export type { DataHost } from "./data/procedures.js";
 export * from "./document/procedure-schemas.js";
 export * from "./graph/procedure-schemas.js";
+export * from "./graphql-face/procedure-schemas.js";
+export type { GraphqlHost } from "./graphql-face/procedures.js";
 export type { OpenHostStore, OpenStoreHost, OpenStoreUse } from "./document/procedures.js";
 export type { FileCellHost, HostRow } from "./file-cell/read.js";
 export {
