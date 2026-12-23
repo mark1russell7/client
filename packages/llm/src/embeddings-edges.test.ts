@@ -73,6 +73,20 @@ describe("the answer of an embeddings route", () => {
     await expect(call({ texts: ["a", "b"], role: "query", batchSize: 1 }, { fetch, env: { OPENAI_API_KEY: KEY } })).rejects.toThrow("different lengths");
     expect(sent).toBe(2);
   });
+
+  it("refuses vectors that do not have the dimensions of the input, after the first batch", async () => {
+    let sent = 0;
+    // A local server can ignore the field dimensions, and give the full vector of its model
+    const fetch = async (): Promise<Response> => {
+      sent += 1;
+      return Response.json({ data: [{ index: 0, embedding: [1, 2, 3] }] });
+    };
+    const options = { fetch, env: { OPENAI_API_KEY: KEY } };
+    const asked = call({ texts: ["a", "b"], role: "document", batchSize: 1, dimensions: 2 }, options);
+    await expect(asked).rejects.toMatchObject({ code: "BAD_RESPONSE", message: expect.stringContaining("vectors of 3 numbers, not of the 2 of the input") as string });
+    expect(sent).toBe(1);
+    await expect(call({ texts: ["a"], role: "document", dimensions: 3 }, options)).resolves.toMatchObject({ dimensions: 3 });
+  });
 });
 
 describe("an input of llm.embed that is not valid", () => {
