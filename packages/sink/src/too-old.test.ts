@@ -48,6 +48,8 @@ const RELEASED = {
   "/api/service-graph": "0.5.0",
   "/api/alerts": "0.5.0",
   "/api/traceql": "0.4.17",
+  "/api/logs/page": "0.4.20",
+  "/api/traces/page": "0.4.20",
   "/api/exemplars": "0.5.0",
   "/api/trace-shape/retired": "0.5.0",
   // These two routes come after 0.5.0: the next release of the sink
@@ -92,7 +94,7 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(24);
+    expect(newer).toHaveLength(26);
     expect(newer).toContain("chartEvents");
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
@@ -198,8 +200,10 @@ describe("the procedures on a sink that is too old", () => {
     slo: {},
     alerts: {},
     logs: {},
+    logsPage: {},
     links: {},
     traces: {},
+    tracesPage: {},
     names: { of: "events" },
     logql: { query: '{service="shop"}' },
     promql: { query: "up" },

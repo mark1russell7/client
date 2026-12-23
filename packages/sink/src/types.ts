@@ -26,6 +26,12 @@ export const NAME_PATTERN: RegExp = /^(?:[^*]+\*?|\*)$/;
 /** The pattern of the attribute key of `distinct`: no double quote */
 export const DISTINCT_KEY: RegExp = /^[^"]+$/;
 
+/** The pattern of the cursor of `sink.logsPage`: the time, the kind and the id of the last record of a page */
+export const LOG_PAGE_CURSOR: RegExp = /^\d{1,19}-[01]-\d{1,19}$/;
+
+/** The pattern of the cursor of `sink.tracesPage`: the time and the id of the last trace of a page */
+export const TRACE_PAGE_CURSOR: RegExp = /^\d{1,19}-\d{1,19}$/;
+
 /** The most characters of the text of a log search */
 export const MAX_TEXT = 200;
 
@@ -354,6 +360,20 @@ export interface SinkTracesOutput {
   readonly traces: readonly TraceView[];
 }
 
+/** The place of a page in all the matches of its window. A read with `next` as its `cursor` gives the next page. */
+export interface SinkPageOutput {
+  /** The count of all the matches of the window, on all the pages */
+  readonly total: number;
+  /** The cursor of the next page, or null when this page is the last */
+  readonly next: string | null;
+}
+
+/** The output of `sink.logsPage`: one page of the log records and the event records of the window, the newest first */
+export interface SinkLogsPageOutput extends SinkLogsOutput, SinkPageOutput {}
+
+/** The output of `sink.tracesPage`: one page of the traces with a span that matches each filter, the newest first */
+export interface SinkTracesPageOutput extends SinkTracesOutput, SinkPageOutput {}
+
 /** The output of `sink.logql`: the log records of a log query, or the series of a metric query */
 export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
 
@@ -650,6 +670,17 @@ export interface SinkTracesInput extends SinkWindowInput {
   readonly status?: number | undefined;
 }
 
+/** The cursor of a page: the field `next` of the page before. No cursor gives the newest page. */
+export interface SinkPageInput {
+  readonly cursor?: string | undefined;
+}
+
+/** The input of `sink.logsPage`: the input of `sink.logs` and the cursor. Each page of one read has the same window and the same filters. */
+export interface SinkLogsPageInput extends SinkLogsInput, SinkPageInput {}
+
+/** The input of `sink.tracesPage`: the input of `sink.traces` and the cursor. Each page of one read has the same window and the same filters. */
+export interface SinkTracesPageInput extends SinkTracesInput, SinkPageInput {}
+
 /** The input of `sink.logql`: a window, a LogQL query and the step of a metric query */
 export interface SinkLogqlInput extends SinkWindowInput {
   /** The LogQL query, from 1 to `MAX_LOGQL_QUERY` characters */
@@ -790,8 +821,7 @@ export const SinkPointsInputSchema: z.ZodType<SinkPointsInput, Given<SinkPointsI
   name: namePattern("metric name"),
 });
 
-export const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>> = z.object({
-  ...windowShape,
+const logFilterShape = {
   severity: z.number().int().min(1).max(24).optional().describe("Only the records from this severity number of OTLP, from 1 to 24 (default: each record)"),
   text: z
     .string()
@@ -799,13 +829,38 @@ export const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>>
     .max(MAX_TEXT)
     .optional()
     .describe(`Only the records whose body contains this text, from 1 to ${MAX_TEXT} characters; case is ignored for A to Z (default: each record)`),
+};
+
+export const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>> = z.object({
+  ...windowShape,
+  ...logFilterShape,
 });
 
-export const SinkTracesInputSchema: z.ZodType<SinkTracesInput, Given<SinkTracesInput>> = z.object({
-  ...windowShape,
+const traceFilterShape = {
   name: namePattern("span name").optional(),
   minMs: z.number().min(0).optional().describe("The least duration of the matching span, in milliseconds (default: each duration)"),
   status: z.number().int().min(0).max(2).optional().describe("The status code of OTLP of the matching span: 0 unset, 1 ok, 2 error (default: each status)"),
+};
+
+export const SinkTracesInputSchema: z.ZodType<SinkTracesInput, Given<SinkTracesInput>> = z.object({
+  ...windowShape,
+  ...traceFilterShape,
+});
+
+const cursorShape = (pattern: RegExp) => ({
+  cursor: z.string().regex(pattern).optional().describe("The cursor of the page: the field `next` of the page before (default: the newest page)"),
+});
+
+export const SinkLogsPageInputSchema: z.ZodType<SinkLogsPageInput, Given<SinkLogsPageInput>> = z.object({
+  ...windowShape,
+  ...logFilterShape,
+  ...cursorShape(LOG_PAGE_CURSOR),
+});
+
+export const SinkTracesPageInputSchema: z.ZodType<SinkTracesPageInput, Given<SinkTracesPageInput>> = z.object({
+  ...windowShape,
+  ...traceFilterShape,
+  ...cursorShape(TRACE_PAGE_CURSOR),
 });
 
 export const SinkLogqlInputSchema: z.ZodType<SinkLogqlInput, Given<SinkLogqlInput>> = z.object({
@@ -1053,6 +1108,19 @@ export const TraceViewSchema: z.ZodType<TraceView> = traceView;
 export const NameViewSchema: z.ZodType<NameView> = nameView;
 export const SinkTracesOutputSchema: z.ZodType<SinkTracesOutput> = z.object({
   traces: z.array(traceView).describe("The traces with a span that matches each filter, the newest first, each with its root span, its time, its counts and its services"),
+});
+
+const pageShape = {
+  total: z.number().int().min(0).describe("The count of all the matches of the window, on all the pages"),
+  next: z.string().nullable().describe("The cursor of the next page, or null when this page is the last"),
+};
+export const SinkLogsPageOutputSchema: z.ZodType<SinkLogsPageOutput> = z.object({
+  logs: logs.describe("The log records and the event records of the page, the newest first"),
+  ...pageShape,
+});
+export const SinkTracesPageOutputSchema: z.ZodType<SinkTracesPageOutput> = z.object({
+  traces: z.array(traceView).describe("The traces of the page, the newest first"),
+  ...pageShape,
 });
 export const SinkNamesOutputSchema: z.ZodType<SinkNamesOutput> = z.object({
   names: z.array(nameView).describe("The names of the signal in the window, in the order of the names, each with its count, its newest time and its services"),

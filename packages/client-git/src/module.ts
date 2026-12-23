@@ -152,6 +152,9 @@ import { gitWorktreeRemove } from "./procedures/git/worktree/remove.js";
 import { gitBranchList } from "./procedures/git/branch/list.js";
 import { gitBranchAdd } from "./procedures/git/branch/add.js";
 import { gitBranchDelete } from "./procedures/git/branch/delete.js";
+import { gitTreeWrite } from "./procedures/git/tree/write.js";
+import { gitTreeCommit } from "./procedures/git/tree/commit.js";
+import { gitRefUpdate } from "./procedures/git/ref/update.js";
 import {
   GitShowInputSchema,
   GitShowOutputSchema,
@@ -229,6 +232,18 @@ import {
   GitBranchDeleteOutputSchema,
   type GitBranchDeleteInput,
   type GitBranchDeleteOutput,
+  GitTreeWriteInputSchema,
+  GitTreeWriteOutputSchema,
+  type GitTreeWriteInput,
+  type GitTreeWriteOutput,
+  GitTreeCommitInputSchema,
+  GitTreeCommitOutputSchema,
+  type GitTreeCommitInput,
+  type GitTreeCommitOutput,
+  GitRefUpdateInputSchema,
+  GitRefUpdateOutputSchema,
+  type GitRefUpdateInput,
+  type GitRefUpdateOutput,
 } from "./types.js";
 
 // =============================================================================
@@ -1072,6 +1087,49 @@ const gitBranchDeleteProcedure = createProcedure()
   .handler(async (input: GitBranchDeleteInput, ctx): Promise<GitBranchDeleteOutput> => gitBranchDelete(input, ctx))
   .build();
 
+const gitTreeWriteProcedure = createProcedure()
+  .path(["git", "tree", "write"])
+  .input(GitTreeWriteInputSchema)
+  .output(GitTreeWriteOutputSchema)
+  .meta({
+    description: "Write a tree from a base tree and a list of changed files. The index and the working tree do not change",
+    shorts: { cwd: "C" },
+    output: "json",
+    effects: { reads: ["fs"], writes: ["fs"], destructive: false, idempotent: true },
+  })
+  .handler(async (input: GitTreeWriteInput, ctx): Promise<GitTreeWriteOutput> => gitTreeWrite(input, ctx))
+  .build();
+
+const gitTreeCommitProcedure = createProcedure()
+  .path(["git", "tree", "commit"])
+  .input(GitTreeCommitInputSchema)
+  .output(GitTreeCommitOutputSchema)
+  .meta({
+    description: "Make a commit of a tree. No ref moves: git.ref.update puts the commit on a branch",
+    args: ["tree"],
+    shorts: { message: "m", cwd: "C" },
+    output: "json",
+    // The hash holds the time of the commit, so a second call makes a second commit
+    effects: { reads: ["fs"], writes: ["fs"], destructive: false },
+  })
+  .handler(async (input: GitTreeCommitInput, ctx): Promise<GitTreeCommitOutput> => gitTreeCommit(input, ctx))
+  .build();
+
+const gitRefUpdateProcedure = createProcedure()
+  .path(["git", "ref", "update"])
+  .input(GitRefUpdateInputSchema)
+  .output(GitRefUpdateOutputSchema)
+  .meta({
+    description: "Move a ref to a commit, only when the ref still has the expected old value",
+    args: ["ref", "hash"],
+    shorts: { message: "m", cwd: "C" },
+    output: "json",
+    // The old commits can be lost, as with a forced branch. A second call finds another value and changes nothing
+    effects: { reads: ["fs"], writes: ["fs"], idempotent: true },
+  })
+  .handler(async (input: GitRefUpdateInput, ctx): Promise<GitRefUpdateOutput> => gitRefUpdate(input, ctx))
+  .build();
+
 // =============================================================================
 // Registration
 // =============================================================================
@@ -1127,6 +1185,10 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitBranchListProcedure,
     gitBranchAddProcedure,
     gitBranchDeleteProcedure,
+    // Commits with no index and no working tree
+    gitTreeWriteProcedure,
+    gitTreeCommitProcedure,
+    gitRefUpdateProcedure,
   ].map(underARoot));
 
 /**

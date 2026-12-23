@@ -1025,6 +1025,99 @@ export interface GitTagAddOutput {
   annotated: boolean;
 }
 
+/** The modes of a file in a tree: a file, a program and a symbolic link. */
+export type GitTreeMode = "100644" | "100755" | "120000";
+
+/** One changed file of a tree. It has exactly one of `content`, `hash` and `remove`. */
+export interface GitTreeEntry {
+  /** The path of the file from the top of the repository, with `/` */
+  path: string;
+  content?: string | undefined;
+  hash?: string | undefined;
+  remove?: boolean | undefined;
+  mode?: GitTreeMode | undefined;
+}
+
+export interface GitTreeWriteInput {
+  base?: string | undefined;
+  entries: GitTreeEntry[];
+  cwd?: string | undefined;
+}
+
+export interface GitTreeWriteOutput {
+  /** The hash of the new tree */
+  tree: string;
+  /** The hash of the base tree. A call with no base has none */
+  baseTree?: string | undefined;
+  /** False when the new tree is the base tree */
+  changed: boolean;
+}
+
+/** A full hash of an object: 40 hex digits (SHA-1) or 64 (SHA-256). */
+const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+export const GitTreeWriteInputSchema: z.ZodType<GitTreeWriteInput> = z.object({
+  base: z.string().optional().describe("The commit or the tree to start from. Without it, the new tree has only the entries"),
+  entries: z
+    .array(
+      z.object({
+        path: z.string().describe("The path of the file from the top of the repository"),
+        content: z.string().optional().describe("The new text of the file"),
+        hash: z.string().regex(FULL_HASH).optional().describe("The full hash of a file content (blob) that the repository has"),
+        remove: z.boolean().optional().describe("True removes the file from the tree"),
+        mode: z.enum(["100644", "100755", "120000"]).optional().describe("The mode: a file (default), a program or a symbolic link"),
+      }),
+    )
+    .describe("The changed files. Each one has exactly one of content, hash and remove"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export interface GitTreeCommitInput {
+  tree: string;
+  parents?: string[] | undefined;
+  message: string;
+  cwd?: string | undefined;
+}
+
+export interface GitTreeCommitOutput {
+  /** The hash of the new commit */
+  hash: string;
+  tree: string;
+  parents: string[];
+}
+
+export const GitTreeCommitInputSchema: z.ZodType<GitTreeCommitInput> = z.object({
+  tree: z.string().describe("The tree of the commit, for example the tree of git.tree.write"),
+  parents: z.array(z.string()).optional().describe("The parent commits, the first parent first. Without it, the commit is a first commit"),
+  message: z.string().min(1).describe("The commit message"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export interface GitRefUpdateInput {
+  ref: string;
+  hash: string;
+  /** The value that the ref must have. Null means that the ref must not exist */
+  old: string | null;
+  message?: string | undefined;
+  cwd?: string | undefined;
+}
+
+export interface GitRefUpdateOutput {
+  ref: string;
+  /** False when the ref did not have the expected old value: nothing changed */
+  updated: boolean;
+  /** The value of the ref after the call, or null when it does not exist */
+  hash: string | null;
+}
+
+export const GitRefUpdateInputSchema: z.ZodType<GitRefUpdateInput> = z.object({
+  ref: z.string().startsWith("refs/").describe("The full name of the ref, for example refs/heads/main"),
+  hash: z.string().describe("The commit that the ref gets"),
+  old: z.string().regex(FULL_HASH).nullable().describe("The full hash that the ref must have. Null means that the ref must not exist"),
+  message: z.string().optional().describe("The message of the reflog"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
 export const GitTagDeleteInputSchema: z.ZodObject<{
   name: z.ZodString;
   cwd: z.ZodOptional<z.ZodString>;
@@ -1500,6 +1593,24 @@ const branchInfo = z.looseObject({
 export const GitBranchListOutputSchema: z.ZodType<GitBranchListOutput> = z.looseObject({
   branches: z.array(branchInfo).describe("The branches"),
   current: z.string().describe('The current branch ("HEAD" when detached)'),
+});
+
+export const GitTreeWriteOutputSchema: z.ZodType<GitTreeWriteOutput> = z.looseObject({
+  tree: z.string().describe("The hash of the new tree"),
+  baseTree: z.string().optional().describe("The hash of the base tree. A call with no base has none"),
+  changed: z.boolean().describe("False when the new tree is the base tree, so a commit of it is empty"),
+});
+
+export const GitTreeCommitOutputSchema: z.ZodType<GitTreeCommitOutput> = z.looseObject({
+  hash: z.string().describe("The hash of the new commit"),
+  tree: z.string().describe("The hash of its tree"),
+  parents: z.array(z.string()).describe("The hashes of its parents"),
+});
+
+export const GitRefUpdateOutputSchema: z.ZodType<GitRefUpdateOutput> = z.looseObject({
+  ref: z.string().describe("The ref of the input"),
+  updated: z.boolean().describe("True when the ref moved. False when it did not have the expected old value"),
+  hash: z.string().nullable().describe("The value of the ref after the call, or null when it does not exist"),
 });
 
 export const GitBranchAddOutputSchema: z.ZodType<GitBranchAddOutput> = z.looseObject({

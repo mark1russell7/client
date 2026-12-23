@@ -295,6 +295,42 @@ A failure is a value with `ok: false`. `sendEmail` throws only the reason of the
 - `auth` (535) needs a new password. `refused` (an SMTP reply 5xx, or no accepted recipient) needs other addresses.
 - `invalid` is a message that the builder refuses. Nothing goes to the server.
 
+## The alerts of an OpenTelemetry sink
+
+`@procedures/notify/alert-delivery` delivers the alert notices of `@mark1russell7/otel-sink`, on Node only. Install the two packages next to each other. Then name the entry in a variable of the command `otel-sink`:
+
+```bash
+SINK_ALERT_DELIVERY=@procedures/notify/alert-delivery
+```
+
+Each contact point of the sink has a `kind` and its `settings`. Each setting is a text:
+
+| Kind | Settings it must have | Other settings |
+| --- | --- | --- |
+| `ntfy` | `topic` | `server`, `tokenEnv` |
+| `pushover` | none | `userEnv`, `tokenEnv`, `sound`, `devices` |
+| `email` | `host`, `user`, `from`, `to` | `passwordEnv` |
+
+```json
+{ "name": "pager", "kind": "pushover", "settings": { "userEnv": "PUSHOVER_USER_KEY", "tokenEnv": "PUSHOVER_APP_TOKEN" } }
+```
+
+- A setting holds the name of a variable, not a secret. The rules for the names are those of the procedures.
+- `to` and `devices` are lists with commas.
+- The severity gives the priority. `extreme` is `max` in ntfy, and an emergency message in Pushover.
+- An emergency message repeats each minute for one hour. The end of the alert instance stops the repeats.
+- The message holds the labels of the alert instance. Do not send private labels to a public ntfy server.
+- An unknown kind, an unknown setting or a failure of the service throws an error. The sink records a failed delivery.
+
+The code of a host gives the same function to the option `onNotification`. `alertCallsOf` gives the procedure calls of a notice and makes no call.
+
+```ts
+import { alertCallsOf, deliverAlert } from "@procedures/notify/alert-delivery";
+
+const calls = alertCallsOf(notice, contactPoint);
+await deliverAlert(notice, { contactPoint, signal });
+```
+
 ## Webhooks
 
 `@procedures/notify/webhook` has pure functions for webhooks in the form of [Standard Webhooks](https://www.standardwebhooks.com). A browser can also use them. The entry has no procedures.
