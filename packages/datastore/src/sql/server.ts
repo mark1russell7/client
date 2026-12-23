@@ -41,7 +41,7 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
   /** This function does a piece of work in a frame on one connection. With `isOnce`, no other work gets the connection after it. */
   const framed = async <T,>({ begin, end, fail }: SqlFrame, work: (connection: SqlConnection) => Promise<T>, isOnce = false): Promise<T> => {
     const connection = await connect();
-    let isBroken = isOnce;
+    let isLost = false;
     try {
       for (const statement of begin) {
         const { rows } = await connection.run(statement);
@@ -52,16 +52,16 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
       return result;
     } catch (error) {
       // The end of a lost connection ends its transaction and its lock in the store, so it gets no more statements.
-      isBroken = isLostBy(error);
+      isLost = isLostBy(error);
       try {
-        for (const statement of isBroken ? [] : fail) await connection.run(statement);
+        for (const statement of isLost ? [] : fail) await connection.run(statement);
       } catch {
         // The state of the connection is not known, so no other work gets it. The first error goes to the caller.
-        isBroken = true;
+        isLost = true;
       }
       throw error;
     } finally {
-      connection.release(isBroken);
+      connection.release(isLost || isOnce);
     }
   };
 
