@@ -83,10 +83,14 @@ jobs:
         uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
         with:
           args: --frozen-lockfile --filter mark1russell7-monorepo
-      - name: Install and build the tree
+      - name: Install the tree
+        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter "@procedures/server..."
+          working-directory: ${{ runner.temp }}/trees/head
+      - name: Build the tree
         run: |
           cd "$RUNNER_TEMP/trees/head"
-          pnpm install --frozen-lockfile --filter "@procedures/server..."
           pnpm --filter "@procedures/server..." run build
       - name: The requests
         if: ${{ inputs.profile == '' }}
