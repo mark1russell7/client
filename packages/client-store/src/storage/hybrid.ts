@@ -1263,8 +1263,6 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private readonly joinedHints: RemoteChangeHint[] = [];
   /** True while a pull that a gap asked for waits to start */
   private gapPull = false;
-  /** True when the pull that waits must read the remote in full: a hint with `reset` asked for it. */
-  private resetPull = false;
   /** The stop of the capture of the local copy */
   private readonly stopCapture: (() => void) | undefined;
   /** True with `capture: "observe"`. */
@@ -1730,9 +1728,13 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   /**
    * This method asks for a pull after the syncs that run. A request while a pull waits joins it.
    * With `aroundRemoteApply`, the pull keeps the last hints of the requests for the hook.
+   *
+   * `full` drops the cursor. Each pull then reads the remote in full until one succeeds, also after a failed pull and
+   * after a restart. So an item that the remote does not have any more cannot stay in the local copy.
+   * A caller with `full` runs in the chain of the syncs, so no pull that runs can put the old cursor back.
    */
   private requestPull(hint: RemoteChangeHint | undefined, full = false): void {
-    if (full) this.resetPull = true;
+    if (full) this.cursor = undefined;
     if (hint !== undefined && this.aroundRemoteApply) {
       this.joinedHints.push(hint);
       if (this.joinedHints.length > MAX_JOINED_HINTS) this.joinedHints.shift();
@@ -1743,13 +1745,11 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       .then(() =>
         this.serialize(() => {
           this.gapPull = false;
-          const full = this.resetPull;
-          this.resetPull = false;
           const hints = this.joinedHints.length > 0 ? this.joinedHints.splice(0) : NO_HINTS;
           if (this.closed) return Promise.resolve();
           return this.track("pull", async () => {
             if (this.loadError) throw this.loadError;
-            if (pullsRemote(this.mode)) await this.pullThrough(hints.length > 0 ? "hint" : "gap", hints, full);
+            if (pullsRemote(this.mode)) await this.pullThrough(hints.length > 0 ? "hint" : "gap", hints);
           });
         }),
       )
@@ -1760,9 +1760,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    * This method pulls the changes since the cursor, through the hook `aroundRemoteApply` when the
    * options give it. Without the hook, it is `pullRemote(false)`, with no other step.
    */
-  private pullThrough(cause: RemoteApplyCause, hints: readonly RemoteChangeHint[], full = false): Promise<void> {
+  private pullThrough(cause: RemoteApplyCause, hints: readonly RemoteChangeHint[]): Promise<void> {
     const hook = this.aroundRemoteApply;
-    return hook ? this.hookedApply(hook, cause, hints, () => this.pullRemote(full)) : this.pullRemote(full);
+    return hook ? this.hookedApply(hook, cause, hints, () => this.pullRemote(false)) : this.pullRemote(false);
   }
 
   /**
