@@ -17,6 +17,7 @@ import { pathToMethod, realClock, type Clock, type Method } from "@procedures/cl
 import { countLiveMessage, countLiveStale, liveReopened, type LiveReopenReason } from "../../telemetry.js";
 import { liveAbort, readLiveMessage, type LiveMessage, type LiveSignal, type LiveReadInput, type LiveReadOutput, type LiveRow, type LiveWatchInput } from "./format.js";
 import { applyLiveMessage, emptyLiveState, liveRows, liveSince, type LiveState } from "./apply.js";
+import { untilAbort } from "./session.js";
 
 /** The names of the five strategies. The three stream strategies differ only in the transport of the client. */
 export const LIVE_STRATEGIES = ["local", "websocket", "http-stream", "long-poll", "poll"] as const;
@@ -154,29 +155,6 @@ class BehindError extends Error {
 /** The error that ends a session with no message for the idle time. */
 class IdleError extends Error {
   override readonly name = "LiveIdleError";
-}
-
-/**
- * This function gives the messages of a session until its abort. A transport that does not stop at the abort does not keep
- * the reader: the reader stops its wait, and the iterator gets `return`.
- */
-async function* untilAbort(messages: AsyncIterable<LiveMessage>, signal: LiveSignal): AsyncGenerator<LiveMessage> {
-  const iterator = messages[Symbol.asyncIterator]();
-  let stop!: () => void;
-  const aborted = new Promise<undefined>((resolve) => (stop = () => resolve(undefined)));
-  signal.addEventListener("abort", stop, { once: true });
-  if (signal.aborted) stop();
-  try {
-    while (true) {
-      const next = await Promise.race([iterator.next(), aborted]);
-      if (next === undefined || next.done === true) return;
-      yield next.value;
-    }
-  } finally {
-    signal.removeEventListener("abort", stop);
-    // The end of a transport that does not stop can reject: the session is over, so the reader drops it.
-    void Promise.resolve(iterator.return?.()).catch(() => undefined);
-  }
 }
 
 /**

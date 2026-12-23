@@ -387,10 +387,38 @@ The reader opens a new session from its position at these events:
 - a time with no message (`idleMs`)
 - a gap that a `caught-up` or a `beat` shows
 
+### A copy that stays
+
+`liveQueryRemote` gives a live query as the remote and the feed of a `HybridStorage` of `@procedures/store`. The storage keeps the rows and the position in the browser. So a page opens offline with its last rows. Back online, the server sends only the changes after the position.
+
+```ts
+import { liveQueryRemote, streamStrategy } from "@procedures/datastore/contract";
+import { HybridStorage, IndexedDbStorage, IndexedDbSyncStateStore } from "@procedures/store/browser";
+
+const remote = liveQueryRemote(streamStrategy(client, ["asks", "live"], "websocket"));
+const asks = new HybridStorage(remote, {
+  mode: "read-only",
+  syncOnInit: false,
+  feed: remote,
+  local: new IndexedDbStorage("asks-rows"),
+  syncState: new IndexedDbSyncStateStore("asks-position"),
+});
+render(await asks.getAll());
+asks.observe(async () => render(await asks.getAll()));
+```
+
+- `syncOnInit: false` makes the first read wait for no server. The feed starts the first session.
+- Give each query, and each person, its own names of databases. The copy holds the rows that the person has the rights to read.
+- An item of the copy is a row: `{ id, version, values }`. Do not give `versionOf`: a server that lost its changes can use a version again.
+- A session that fails starts again after `retryMs`. Each later failure doubles the wait, up to `maxRetryMs`.
+- The server answers with each row when it does not keep the changes after the position. Then the rows that are gone leave the copy.
+- Read with `getAll`, `find` or `query`. A `get` of an id that is not in the copy reads a snapshot from the server.
+
 The telemetry:
 
 - A stream session is a span `datastore.live.session`. Each message with rows is a child span `datastore.live.send`. A read is a span with the name of its procedure.
 - Each message is a point of `procedures.datastore.live.messages`, with its kind and its side.
+- A saved copy counts the starts of its sessions in `procedures.datastore.live.openings`: `changes`, or `snapshot` for a copy that read each row again.
 - A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
 - No signal holds the id or a value of a row.
 

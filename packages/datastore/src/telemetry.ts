@@ -325,6 +325,9 @@ export const DATASTORE_LIVE_STALE = "procedures.datastore.live.stale";
 /** The name of the counter of the new sessions that a reader of a live query opens, by reason. */
 export const DATASTORE_LIVE_REOPENS = "procedures.datastore.live.reopens";
 
+/** The name of the counter of the starts of the sessions of a saved copy, by what the server gave: `changes` or `snapshot`. */
+export const DATASTORE_LIVE_OPENINGS = "procedures.datastore.live.openings";
+
 /** The event name of the log record of a new session of a reader. */
 export const DATASTORE_LIVE_REOPEN_EVENT = "procedures.datastore.live.reopen";
 
@@ -338,6 +341,8 @@ export const DATASTORE_LIVE_ATTRIBUTES = {
   strategy: "procedures.datastore.live.strategy",
   /** The reason of a new session: `error`, `end` or `behind`. */
   reason: "procedures.datastore.live.reason",
+  /** What a session gave to a saved copy at its start: `changes` or `snapshot`. */
+  opening: "procedures.datastore.live.opening",
   /** The position of a message. Only the span has it. */
   position: "procedures.datastore.live.position",
   /** The count of the messages of a session. Only the span has it. */
@@ -371,6 +376,14 @@ export function countLiveStale(count: number, strategy: string): void {
   if (count === 0) return;
   instrument(DATASTORE_LIVE_STALE, (meter) => meter.createCounter(DATASTORE_LIVE_STALE, { unit: "{row}", description: "The rows and outs of a live query that a reader did not apply, because it knew a later version." })).add(count, {
     [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy,
+  });
+}
+
+/** This function counts the start of a session of a saved copy. A snapshot tells that the copy read each row again. */
+export function countLiveOpening(strategy: string, opening: "changes" | "snapshot"): void {
+  instrument(DATASTORE_LIVE_OPENINGS, (meter) => meter.createCounter(DATASTORE_LIVE_OPENINGS, { unit: "{session}", description: "The starts of the sessions of the saved copies, by what the server gave." })).add(1, {
+    [DATASTORE_LIVE_ATTRIBUTES.strategy]: strategy,
+    [DATASTORE_LIVE_ATTRIBUTES.opening]: opening,
   });
 }
 
