@@ -40,6 +40,11 @@
       "import": "./dist/host.js",
       "default": "./dist/host.js"
     },
+    "./thread": {
+      "types": "./dist/thread.d.ts",
+      "import": "./dist/thread.js",
+      "default": "./dist/thread.js"
+    },
     "./follow-client": {
       "types": "./dist/follow-client.d.ts",
       "import": "./dist/follow-client.js",

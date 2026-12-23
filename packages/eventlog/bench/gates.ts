@@ -4,13 +4,16 @@
  * - **Speed.** The cost of an append and of one follow step does not grow with the count of events of the log. The claim
  *   on the growth of a cost of `@mark1russell7/rigor-bench` reads it: the ratio inside each job, from 1,000 to 16,000 events.
  * - **Lag.** No block of the event loop is longer than the limit while the log appends and a follow reads. The watch of
- *   `@mark1russell7/lag` reads it, some times, and `lag-verdict.ts` gives the verdict. Each read has a control: the same
- *   events in bare SQLite, with the same count of commits. The output has each pair, so it tells a block of the code from
- *   a wait for the disk of the runner. The control has no part in the verdict.
+ *   `@mark1russell7/lag` reads it in wall-clock time. Each read has three arms with the same events and the same commits:
+ *   - **Thread**, the log of `openLogThread`, which a server uses. Each block over the limit fails, in each read.
+ *   - **Direct**, the log of `openLog` on the event loop. Each block over the limit fails in the first read. The code of an
+ *     append is the same in each read, so a block with more CPU time than the limit fails in each read.
+ *   - **Control**, bare SQLite on the event loop. It has no rule.
+ *   The other reads of the direct arm and the control are evidence. They tell a block of the code from a wait for the disk.
  *
- * With `--flip`, each gate gets a broken arm: a read of the full log at each step and at each append, and two blocks of the
- * event loop. One block works, in one read only. The other block waits with no work, in each read. The script then ends
- * well only when each gate fails. Thus each run shows that the gates can fail.
+ * With `--flip`, each gate gets a broken arm: a read of the full log at each step and at each append, and blocks of the event
+ * loop, each in one read only. One block works and one block waits with no work. The script then ends well only when each
+ * rule fails. Thus each run shows that the gates can fail.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -23,7 +26,8 @@ import { growthVerdict } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { buildEvent, decodeCatalogEntry, followStep, openLog, type EventEnvelope, type Log } from "../dist/index.js";
-import { lagVerdict } from "./lag-verdict.ts";
+import { openLogThread } from "../dist/thread.js";
+import { lagVerdict, type LagVerdict } from "./lag-verdict.ts";
 
 const SIZES = [1_000, 16_000];
 const CALLS = 40;
@@ -87,11 +91,11 @@ function step(log: Log, cursor: string): void {
 }
 
 /** This function watches the event loop for 200 rounds of work, with a pause between the rounds. */
-async function watched(round: (index: number) => void): Promise<LoopSpan> {
+async function watched(round: (index: number) => unknown): Promise<LoopSpan> {
   const watch = watchEventLoop({ limitMs: BLOCK_LIMIT_MS });
   await turn();
   for (let index = 0; index < 200; index += 1) {
-    round(index);
+    await round(index);
     await new Promise((resolve) => setTimeout(resolve, 2));
   }
   const span = watch.span();
@@ -99,8 +103,35 @@ async function watched(round: (index: number) => void): Promise<LoopSpan> {
   return span;
 }
 
-/** One read of the lag: the log appends and a follow reads. A broken arm works or waits for two limits in one round. */
-async function lagOf(path: string, broken?: "work" | "wait"): Promise<LoopSpan> {
+type Broken = "work" | "wait" | undefined;
+
+/** This function blocks the event loop for two limits in one round of a broken arm: with work, or with a wait. */
+function breakLoop(broken: Broken, round: number): void {
+  if (round !== 100) return;
+  if (broken === "work") {
+    const until = performance.now() + 2 * BLOCK_LIMIT_MS;
+    while (performance.now() < until);
+  }
+  if (broken === "wait") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2 * BLOCK_LIMIT_MS);
+}
+
+/** One read of the thread arm: the log in a thread appends, and the loop reads the new events. */
+async function threadOf(path: string, broken: Broken): Promise<LoopSpan> {
+  const log = await openLogThread({ path, catalog: [entry], now: Date.now });
+  let cursor = await log.head();
+  const span = await watched(async (round) => {
+    await log.append(events(10), appender);
+    const page = await log.read({ topic: { types: ["*"] }, cursor, readable: "all" });
+    if (page.tag === "err" || page.value.events.length !== 10) throw new Error("The read after an append did not give its 10 events.");
+    cursor = page.value.next;
+    breakLoop(broken, round);
+  });
+  await log.close();
+  return span;
+}
+
+/** One read of the direct arm: the log appends on the event loop, and a follow reads. */
+async function directOf(path: string, broken: Broken): Promise<LoopSpan> {
   const db = openDatabase(path);
   const log = openLog({ db, catalog: [entry], now: Date.now });
   let cursor = log.head();
@@ -108,18 +139,13 @@ async function lagOf(path: string, broken?: "work" | "wait"): Promise<LoopSpan> 
     log.append(events(10), appender);
     const result = followStep(log, { topic: { types: ["*"] }, cursor, readable: "all" });
     if (result.kind === "events") cursor = result.cursor;
-    if (round !== 100) return;
-    if (broken === "work") {
-      const until = performance.now() + 2 * BLOCK_LIMIT_MS;
-      while (performance.now() < until);
-    }
-    if (broken === "wait") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2 * BLOCK_LIMIT_MS);
+    breakLoop(broken, round);
   });
   db.close();
   return span;
 }
 
-/** The control of a read: the same count of events and of commits, with no code of the log. Its blocks are waits for the disk. */
+/** One read of the control: the same count of events and of commits, with no code of the log. Its blocks are waits for the disk. */
 async function controlOf(path: string): Promise<LoopSpan> {
   const db = openDatabase(path);
   db.exec("CREATE TABLE plain (id INTEGER PRIMARY KEY, body TEXT NOT NULL)");
@@ -142,9 +168,10 @@ function textOf({ longestMs, blocks }: LoopSpan): string {
 const folder = mkdtempSync(join(tmpdir(), "eventlog-gates-"));
 const points: { job: string; size: number; value: number }[] = [];
 const appends: { job: string; size: number; value: number }[] = [];
-const reads: LoopSpan[] = [];
+const threads: LoopSpan[] = [];
+const directs: LoopSpan[] = [];
 const controls: LoopSpan[] = [];
-/** The reads of the second broken arm. */
+/** The reads of the second broken arm of the thread. */
 const waits: LoopSpan[] = [];
 try {
   for (let job = 1; job <= JOBS; job += 1) {
@@ -166,12 +193,16 @@ try {
   }
 
   for (let read = 1; read <= LAG_READS; read += 1) {
-    // The order of the pair turns, so a disk that gets slower is not always in the same arm
-    for (const arm of read % 2 === 1 ? (["log", "control"] as const) : (["control", "log"] as const)) {
-      if (arm === "log") reads.push(await lagOf(join(folder, `lag-${String(read)}.db`), flip && read === 1 ? "work" : undefined));
-      else controls.push(await controlOf(join(folder, `control-${String(read)}.db`)));
-    }
-    if (flip) waits.push(await lagOf(join(folder, `wait-${String(read)}.db`), "wait"));
+    const file = (arm: string): string => join(folder, `${arm}-${String(read)}.db`);
+    const arms = [
+      async () => threads.push(await threadOf(file("thread"), flip && read === 2 ? "work" : undefined)),
+      // The first read proves the rule of the wall-clock time, and the last one proves the rule of the CPU time
+      async () => directs.push(await directOf(file("direct"), !flip ? undefined : read === 1 ? "wait" : read === LAG_READS ? "work" : undefined)),
+      async () => controls.push(await controlOf(file("control"))),
+    ];
+    // The order of the arms turns, so a disk that gets slower is not always in the same arm
+    for (let arm = 0; arm < arms.length; arm += 1) await arms[(read + arm) % arms.length]!();
+    if (flip) waits.push(await threadOf(file("wait"), read === 3 ? "wait" : undefined));
   }
 } finally {
   rmSync(folder, { recursive: true, force: true });
@@ -179,16 +210,22 @@ try {
 
 const follow = growthVerdict(points, { maxGrowth: MAX_GROWTH });
 const append = growthVerdict(appends, { maxGrowth: MAX_GROWTH });
-const lag = lagVerdict(reads, BLOCK_LIMIT_MS);
+const thread = lagVerdict(threads, BLOCK_LIMIT_MS);
 const wait = flip ? lagVerdict(waits, BLOCK_LIMIT_MS) : undefined;
-const pairs = reads.map((read, index) => `  read ${String(index + 1)}: log ${textOf(read)}, control ${textOf(controls[index]!)}${flip ? `, wait ${textOf(waits[index]!)}` : ""}\n`);
+const direct = lagVerdict(directs, BLOCK_LIMIT_MS);
+const directWall = directs[0]!.longestMs <= BLOCK_LIMIT_MS;
+const directWork = direct.workMs <= BLOCK_LIMIT_MS;
+const rows = threads.map((read, index) => `  read ${String(index + 1)}: thread ${textOf(read)}, direct ${textOf(directs[index]!)}, control ${textOf(controls[index]!)}${flip ? `, wait ${textOf(waits[index]!)}` : ""}\n`);
+const word = (pass: boolean): string => (pass ? "within" : "beyond");
+const evidence = ({ longestMs, medianMs, workMs }: LagVerdict): string => `longest ${longestMs.toFixed(0)} ms, median ${medianMs.toFixed(0)} ms, most work in one block over the limit ${workMs.toFixed(0)} ms`;
 process.stdout.write(
   `follow step: ${follow.outcome} (${follow.steps.map((one) => `${one.median.toFixed(2)}x`).join(", ")})\n` +
     `append: ${append.outcome} (${append.steps.map((one) => `${one.median.toFixed(2)}x`).join(", ")})\n` +
-    `longest block of the event loop, limit ${String(BLOCK_LIMIT_MS)} ms:\n${pairs.join("")}` +
-    `  verdict: ${lag.pass ? "within" : "beyond"}, median ${lag.medianMs.toFixed(0)} ms, most work in one block ${lag.workMs.toFixed(0)} ms\n` +
-    (wait === undefined ? "" : `  verdict of the wait in each read: ${wait.pass ? "within" : "beyond"}, median ${wait.medianMs.toFixed(0)} ms, most work in one block ${wait.workMs.toFixed(0)} ms\n`),
+    `longest block of the event loop, limit ${String(BLOCK_LIMIT_MS)} ms:\n${rows.join("")}` +
+    `  thread, each read: ${word(thread.pass)}, ${evidence(thread)}\n` +
+    `  direct, first read: ${word(directWall)}; its work, each read: ${word(directWork)}; ${evidence(direct)}\n` +
+    (wait === undefined ? "" : `  thread with one wait: ${word(wait.pass)}, ${evidence(wait)}\n`),
 );
-const passes = follow.outcome === "within" && append.outcome === "within" && lag.pass;
-const caught = follow.outcome === "beyond" && append.outcome === "beyond" && !lag.pass && wait?.pass === false;
+const passes = follow.outcome === "within" && append.outcome === "within" && thread.pass && directWall && directWork;
+const caught = follow.outcome === "beyond" && append.outcome === "beyond" && !thread.pass && wait?.pass === false && !directWall && !directWork;
 process.exitCode = (flip ? caught : passes) ? 0 : 1;

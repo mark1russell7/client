@@ -8,8 +8,13 @@ const read = (longestMs: number, cpuMs?: number): LagRead => ({ longestMs, block
 
 describe("lagVerdict", () => {
   // The lengths are six runs of CI. Those runs had no CPU time, so the 9 ms are an assumption
-  it("passes for one wait for the disk in one read", () => {
-    expect(lagVerdict([read(13), read(26), read(84), read(146), read(174), read(319, 9)], LIMIT)).toEqual({ pass: true, workMs: 9, medianMs: 115 });
+  it("fails for one wait for the disk in one read, and tells that the block is a wait", () => {
+    expect(lagVerdict([read(13), read(26), read(84), read(146), read(174), read(319, 9)], LIMIT)).toEqual({ pass: false, longestMs: 319, workMs: 9, medianMs: 115 });
+  });
+
+  it("passes only when no read has a block over the limit, and the limit itself passes", () => {
+    expect(lagVerdict([read(13), read(26), read(84), read(146), read(LIMIT)], LIMIT)).toEqual({ pass: true, longestMs: LIMIT, workMs: 0, medianMs: 84 });
+    expect(lagVerdict([read(13), read(26), read(84), read(146), read(LIMIT + 1, 1)], LIMIT).pass).toBe(false);
   });
 
   it("fails for one block of work in one read, at each place", () => {
@@ -20,7 +25,7 @@ describe("lagVerdict", () => {
   });
 
   it("fails for a wait that comes back in most of the reads, because the code causes it", () => {
-    expect(lagVerdict([read(510, 3), read(13), read(510, 3), read(510, 3), read(13)], LIMIT)).toEqual({ pass: false, workMs: 3, medianMs: 510 });
+    expect(lagVerdict([read(510, 3), read(13), read(510, 3), read(510, 3), read(13)], LIMIT)).toEqual({ pass: false, longestMs: 510, workMs: 3, medianMs: 510 });
   });
 
   it("counts the full time of a block with no CPU time, so a missing value is not a pass", () => {
@@ -31,13 +36,11 @@ describe("lagVerdict", () => {
     expect(() => lagVerdict([read(13)], LIMIT)).toThrow(RangeError);
   });
 
-  it("fails each time that the old rule fails in all reads, and passes only when most reads pass the old rule (property)", () => {
+  it("passes when, and only when, each read alone passes the limit of its wall-clock time (property)", () => {
     const one = fc.tuple(fc.integer({ min: 1, max: 1000 }), fc.integer({ min: 0, max: 100 })).map(([ms, share]) => read(ms, (ms * share) / 100));
     fc.assert(
       fc.property(fc.array(one, { minLength: LEAST_READS, maxLength: 15 }), (reads) => {
-        const over = reads.filter(({ longestMs }) => longestMs > LIMIT).length;
-        const { pass } = lagVerdict(reads, LIMIT);
-        return over === reads.length ? !pass : !pass || over <= reads.length / 2;
+        return lagVerdict(reads, LIMIT).pass === reads.every(({ longestMs }) => longestMs <= LIMIT);
       }),
     );
   });
