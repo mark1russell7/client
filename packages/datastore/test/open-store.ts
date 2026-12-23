@@ -7,11 +7,11 @@ import type { Catalog, SchemaChange } from "../src/catalog/index.js";
 import type { Datastore } from "../src/contract/index.js";
 import type { StoreChangeOutput } from "../src/document/procedure-schemas.js";
 import type { OpenStoreHost } from "../src/document/procedures.js";
-import { createDatastoreModule } from "../src/module.js";
+import { createDatastoreModule, type DatastoreHostOptions } from "../src/module.js";
 import { DOCS, documentCatalog, NESTED } from "./documents.js";
 
-/** This function gives the procedures of a host with a function for its open stores. */
-export const openStoreHost = (openStoreOf?: OpenStoreHost): ProcedureRegistry => createRegistry(createDatastoreModule(openStoreOf === undefined ? {} : { openStoreOf }));
+/** This function gives the procedures of a host with a function for its open stores, and its other options. */
+export const openStoreHost = (openStoreOf?: OpenStoreHost, more: DatastoreHostOptions = {}): ProcedureRegistry => createRegistry(createDatastoreModule({ ...more, ...(openStoreOf !== undefined && { openStoreOf }) }));
 
 /** This function starts one procedure of a host and gives its answer. */
 export const callIn = async <T = unknown>(host: ProcedureRegistry, path: string, input: unknown): Promise<T> => (await outputValue(await invokePath(path.split("."), input, { registry: host }))) as T;

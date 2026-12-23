@@ -2,7 +2,8 @@
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
  * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.data.stream`, `datastore.explain`,
  * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
- * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set` and `datastore.graphql.*`.
+ * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
+ * `datastore.bucket.read`, `datastore.bucket.put` and `datastore.graphql.*`.
  * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
@@ -35,7 +36,7 @@ import { Client, createRegistry, invokePath, outputValue, pathToMethod, PortTran
 import { HttpTransport, WebSocketTransport } from "@procedures/client/client";
 import { HttpServerTransport, WebSocketServerTransport } from "@procedures/client/node";
 import { createMcpHost } from "@procedures/mcp-server";
-import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
+import { schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
 import { documentMapping, openDatastore, rowsOfDocument } from "./contract/index.js";
 import { graphAdapter, sqliteGraph } from "./graph/index.js";
 import { withDefinitions, type StoreDefinitions } from "./import/index.js";
@@ -92,6 +93,9 @@ const CALLS = {
   "datastore.document.map": { input: { catalog: WORDS, container: DOCS, documents: [{ id: "a", value: LISTED }] }, answer: { ok: true, documents: [{ id: "a" }] } },
   "datastore.document.unmap": { input: { catalog: WORDS, container: DOCS, documents: [rowsOfDocument(MAPPING, "a", LISTED)] }, answer: { ok: true, documents: [{ id: "a", value: LISTED }] } },
   "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
+  "datastore.key.set": { input: { store: STORE, container: "visits", key: "day:1", value: 1 }, answer: { ok: true } },
+  "datastore.bucket.read": { input: { store: STORE, container: "photos", name: "a.png" }, answer: { ok: true, file: { offset: 0, base64: "bGVhZg==" } } },
+  "datastore.bucket.put": { input: { store: STORE, container: "photos", name: "b.png", type: "image/png", base64: "bGVhZg==" }, answer: { ok: true, info: { name: "b.png", size: 4 } } },
   "datastore.graphql.schema": { input: { store: STORE }, answer: { ok: true } },
   "datastore.graphql.query": { input: { store: STORE, query: "{ people { name } }" }, answer: { data: { people: [{ name: "Ada" }] } } },
   "datastore.graphql.mutate": { input: { store: STORE, query: 'mutation { people_delete(_id: "p1") }' }, answer: { data: { people_delete: true } } },
@@ -103,6 +107,18 @@ const CALLS = {
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
+
+/** The definitions of a key space and of a bucket. */
+const KEPT: Catalog = {
+  workspace: "gate",
+  tables: [],
+  columns: [],
+  links: [],
+  containers: [
+    { id: "ctr-visits0000", shape: "key", name: "visits", title: "Visits", stored: "visits", valueType: { type: "number" } },
+    { id: "ctr-photos0000", shape: "file", name: "photos", title: "Photos", stored: "photos" },
+  ],
+};
 
 /** The capture of rigor-testkit. The SDK of otel-ts exports to it, as in a service. */
 const capture = captureTelemetry({ sdk: "external" });
@@ -157,6 +173,11 @@ const datastore = createDatastoreModule({
   // Each call gets a new store, so the same change fits each time.
   openStoreOf: async (use) => {
     await reached();
+    if (use.use !== "define" && KEPT.containers!.some(({ name }) => name === use.container)) {
+      const kept = openDatastore({ catalog: KEPT, adapter: memoryAdapter() });
+      await kept.bucket("photos").put("a.png", new TextEncoder().encode("leaf"), { type: "image/png" });
+      return kept;
+    }
     if (use.use === "write") return openDatastore({ catalog: GRAPH_CATALOG, adapter: await graphAdapter({ catalog: GRAPH_CATALOG, store: sqliteGraph() }), changes: schemaAlgebra("contract") });
     const docs = openDatastore({ catalog: WORDS, adapter: memoryAdapter(), changes: schemaAlgebra("docs") });
     await docs.documents("docs").set("a", { title: "Fern" });
@@ -297,7 +318,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(121);
+    expect(report.lines).toHaveLength(136);
     expect(report.ok).toBe(true);
   });
 });

@@ -10,8 +10,8 @@ import type { DocumentEntry, DocumentSpan, StoreIndex } from "../contract/docume
 import { PAGE_LIMIT } from "../contract/key-space.js";
 import type { RowProblem } from "../contract/refusal.js";
 
-/** The codes of a refused call. Each code after `VERSION_CONFLICT` is a code of `DatastoreRefusal`. */
-export const OPEN_STORE_CODES = ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS"] as const;
+/** The codes of a refused call. `NOT_COMPLETE` tells that an upload does not have all of its bytes. Each code after `VERSION_CONFLICT` is a code of `DatastoreRefusal`. */
+export const OPEN_STORE_CODES = ["NOT_FOUND", "NOT_COMPLETE", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY"] as const;
 
 /** The answer of a refused call. The call changed nothing. */
 export interface OpenStoreRefusal {
@@ -39,7 +39,7 @@ export type StoreChangeOutput =
   | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly string[]; readonly rows: readonly RowProblem[] }
   | OpenStoreRefusal;
 
-/** The place of a container of documents, or of a graph. */
+/** The place of a container of an open store: documents, a graph, keys or files. */
 export interface DocumentPlace {
   /** The id of a store of the host. */
   readonly store: string;

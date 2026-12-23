@@ -102,7 +102,7 @@ export const DATASTORE_ATTRIBUTES = {
   codes: "procedures.datastore.move.codes",
   /** The count of the files of a cell. Only the span has it. */
   files: "procedures.datastore.files",
-  /** The count of the bytes of a read of a file. Only the span has it. */
+  /** The count of the bytes of a read or a write of a file. Only the span has it. */
   fileBytes: "procedures.datastore.file.bytes",
   /** The count of the containers of the definitions of a store. Only the span has it. */
   containers: "procedures.datastore.containers",
