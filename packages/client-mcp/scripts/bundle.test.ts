@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { Metafile } from "esbuild";
+import { build, type Metafile } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bundledPackages, bundlePackage, noticesText, NOTICES_FILE, outsideImports, readPackage, type BuiltFiles } from "./bundle.ts";
+import { bundledModules, bundledPackages, bundlePackage, noticesText, NOTICES_FILE, outsideImports, readPackage, RECORD_FILE, type BuiltFiles } from "./bundle.ts";
 
 const root = resolve(import.meta.dirname, "..");
 let folder: string;
@@ -73,6 +73,52 @@ describe("the built files", () => {
       expect(text).toContain(`\n${name} ${version} (`);
       expect(text).toContain(license);
     }
+  });
+});
+
+// The check of the import boundaries reads the record, and permits only the dev dependencies that it has
+describe("the record of the bundle", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    client?: { bundle?: string };
+    dependencies?: object;
+    optionalDependencies?: object;
+    peerDependencies: Record<string, string>;
+    peerDependenciesMeta: Record<string, { optional?: boolean }>;
+    devDependencies: Record<string, string>;
+  };
+  const record = (): { modules: string[]; packages: string[] } => JSON.parse(readFileSync(join(folder, "dist", RECORD_FILE), "utf8")) as { modules: string[]; packages: string[] };
+
+  it("is the file that the manifest states", () => {
+    expect(manifest.client?.bundle).toBe(`./dist/${RECORD_FILE}`);
+    expect(record().modules).toEqual(built.modules);
+    expect(record().modules).toEqual(expect.arrayContaining(["src/bin.ts", "src/index.ts", "src/standalone.ts"]));
+  });
+
+  // esbuild puts the path of each file before its code, so the text of the built files shows whose code is in them
+  it("names each package that a module imports, and the built files have the code of that package", async () => {
+    const { metafile } = await build({ absWorkingDir: root, entryPoints: record().modules, outdir: join(folder, "imports"), bundle: true, packages: "external", platform: "node", format: "esm", metafile: true, write: false });
+    const packages = outsideImports(metafile).map((path) => path.split("/").slice(0, path.startsWith("@") ? 2 : 1).join("/"));
+    const imported = [...new Set(packages)].filter((name) => name in manifest.devDependencies);
+    expect(imported).toEqual(expect.arrayContaining(["@mark1russell7/otel-ts", "@mark1russell7/service", "@mark1russell7/text", "zod"]));
+    const text = Object.keys(built.bytes).filter((file) => file.endsWith(".js")).map((file) => readFileSync(join(folder, "dist", file), "utf8")).join("\n");
+    const folders = new Map([["@procedures/client", "../client/"], ["@procedures/mcp", "../mcp/"]]);
+    for (const name of imported) {
+      expect(record().packages).toContain(name);
+      const code = text.split("\n").some((line) => line.startsWith("// ") && line.includes(folders.get(name) ?? `/node_modules/${name}/`));
+      expect(code, `the code of ${name}`).toBe(true);
+    }
+  });
+
+  it("belongs to a package with which npm installs nothing", () => {
+    expect(manifest.dependencies).toBeUndefined();
+    expect(manifest.optionalDependencies).toBeUndefined();
+    expect(Object.keys(manifest.peerDependencies).filter((name) => manifest.peerDependenciesMeta[name]?.optional !== true)).toEqual([]);
+  });
+
+  it("has only the modules of the package, and not the files of other packages", () => {
+    const inputs = { "src/b.ts": {}, "src/a.ts": {}, "../client/src/c.ts": {}, "node_modules/zod/src/d.js": {} };
+    const metafile = { inputs, outputs: {} } as unknown as Metafile;
+    expect(bundledModules([metafile, metafile], root, root)).toEqual(["src/a.ts", "src/b.ts"]);
   });
 });
 

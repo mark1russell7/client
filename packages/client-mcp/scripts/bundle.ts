@@ -10,13 +10,16 @@
  *   `dist/lean.js` are the library. They share their code in `dist/chunks`. They import
  *   `@procedures/client`, so the host and the tools of an app use one copy of it.
  * - `dist/THIRD-PARTY-NOTICES.txt` has the license text of each package in these files.
+ * - `dist/bundle.json` is the record of the bundle: the modules of this package that the bundler read, and
+ *   the packages whose code is in the files. The field `client.bundle` of the manifest names it. The check
+ *   of the import boundaries permits an import of a dev dependency only when the record has it.
  *
  * The build stops when a file imports another package, or when a package has no license text.
  */
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { build, type BuildOptions, type Metafile } from "esbuild";
 
 /** The one package that the library imports. An app and its host must use the same copy of it. */
@@ -31,6 +34,9 @@ export const STANDALONE_ENTRY = "standalone";
 /** The name of the file with the license texts. */
 export const NOTICES_FILE = "THIRD-PARTY-NOTICES.txt";
 
+/** The name of the file with the record of the bundle. */
+export const RECORD_FILE = "bundle.json";
+
 /** One package whose code is in the files. */
 export interface BundledPackage {
   readonly name: string;
@@ -40,8 +46,10 @@ export interface BundledPackage {
   readonly text?: string;
 }
 
-/** The files of one build: their packages and their sizes. */
+/** The files of one build: their modules, their packages and their sizes. */
 export interface BuiltFiles {
+  /** The source modules of this package that the bundler read, relative to the package. */
+  readonly modules: readonly string[];
   readonly packages: readonly BundledPackage[];
   /** The bytes of each JavaScript file, by its path in the output folder. */
   readonly bytes: Readonly<Record<string, number>>;
@@ -95,6 +103,12 @@ export function bundledPackages(metafiles: readonly Metafile[], root: string, ow
   return [...folders].map(readPackage).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.version < b.version ? -1 : 1));
 }
 
+/** This function gives the source modules of the package at `own` that the bundler read, relative to `own`, in the order of their names. */
+export function bundledModules(metafiles: readonly Metafile[], root: string, own: string): string[] {
+  const files = metafiles.flatMap(({ inputs }) => Object.keys(inputs)).map((file) => relative(own, resolve(root, file)).split("\\").join("/"));
+  return [...new Set(files)].filter((file) => file.startsWith("src/")).sort();
+}
+
 /** This function writes the notices. A package with no license text is an error: its license asks for the text. */
 export function noticesText(packages: readonly BundledPackage[]): string {
   const without = packages.filter(({ text }) => text === undefined).map(({ name, version }) => `${name}@${version}`);
@@ -143,8 +157,12 @@ export async function bundlePackage(root: string, out: string): Promise<BuiltFil
   const standalone = await build({ ...common, entryPoints: [entry(STANDALONE_ENTRY)] });
   const outside = [...outsideImports(library.metafile, [SHARED_PACKAGE, `./${STANDALONE_ENTRY}.js`]), ...outsideImports(standalone.metafile)];
   if (outside.length > 0) throw new Error(`the files import packages that npm does not install: ${outside.join(", ")}`);
-  const packages = bundledPackages([library.metafile, standalone.metafile], root, root);
+  const metafiles = [library.metafile, standalone.metafile];
+  const packages = bundledPackages(metafiles, root, root);
+  const modules = bundledModules(metafiles, root, root);
   writeFileSync(join(out, NOTICES_FILE), noticesText(packages));
+  const names = [...new Set(packages.map(({ name }) => name))];
+  writeFileSync(join(out, RECORD_FILE), `${JSON.stringify({ modules, packages: names }, null, 2)}\n`);
   const outputs = Object.entries({ ...library.metafile.outputs, ...standalone.metafile.outputs });
-  return { packages, bytes: Object.fromEntries(outputs.map(([file, { bytes }]) => [resolve(root, file).slice(resolve(out).length + 1).split("\\").join("/"), bytes])) };
+  return { modules, packages, bytes: Object.fromEntries(outputs.map(([file, { bytes }]) => [resolve(root, file).slice(resolve(out).length + 1).split("\\").join("/"), bytes])) };
 }
