@@ -65,7 +65,7 @@ export interface ContainerSettings {
 /** The names of the settings of a container. */
 export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "keyPattern", "valueType", "types", "maxBytes", "versions"];
 
-/** One container of a shape that is not `table`: a collection, a key space, a bucket, a graph, a GraphQL schema, an event log or a group of series. */
+/** One container of a shape that is not `table`. Examples are a collection, a key space, a bucket and an event log. */
 export interface ContainerRecord extends CatalogRecord, ContainerSettings {
   /** The id of the namespace. A container with no namespace is in the first namespace, with the tables. */
   readonly namespace?: string;
@@ -78,10 +78,13 @@ export interface ContainerRecord extends CatalogRecord, ContainerSettings {
 }
 
 /**
- * The kinds of a field record. A document has the kind `field`. A graph has nodes and edges with fields. A GraphQL
- * schema has types with fields, operations, and the arguments of both. An event log has types of events with the fields of
- * their data. A group of series has the kind `type` for each series, with its labels as fields. A bucket has a field for
- * each key of the metadata of its files.
+ * The kinds of a field record.
+ *
+ * - A document has the kind `field`, and a graph has nodes and edges with fields.
+ * - A GraphQL schema has types with fields, operations, and the arguments of both.
+ * - An event log has types of events with the fields of their data.
+ * - A group of series has the kind `type` for each series, with its labels as fields.
+ * - A bucket has a field for each key of the metadata of its files.
  */
 export const FIELD_KINDS = ["field", "node", "edge", "type", "operation", "argument"] as const;
 

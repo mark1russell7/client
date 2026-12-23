@@ -1,6 +1,6 @@
 /**
- * The proofs of the search, and of the rows that a system gives from a container: the events of a log, the values of a
- * series and the objects of a service.
+ * The proofs of the search, and of the rows that a system gives from a container. The rows are the events of a log, the values
+ * of a series or the objects of a service.
  */
 
 import assert from "node:assert/strict";

@@ -13,9 +13,10 @@ import type { CapabilityId } from "./capabilities.js";
  * - `BAD_ROWS`: a row, a key or a file breaks a rule of the catalog.
  * - `READ_ONLY`: the source of the rows takes no such write.
  * - `WRONG_MODEL`: a vector is not from the model of its index.
+ * - `WRONG_INDEX`: a search has words for an index of vectors, or a vector for an index of words.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "READ_ONLY" | "WRONG_MODEL" | "NO_CHANGE_LANGUAGE";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "READ_ONLY" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_CHANGE_LANGUAGE";
 
 /** One problem of a row. The table and the column are ids of the catalog. For a key or a file, `table` is its container and `row` is its name. */
 export interface RowProblem {

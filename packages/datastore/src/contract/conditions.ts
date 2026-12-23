@@ -1,11 +1,11 @@
-/** The simple conditions of a query on one table. A store can use them to give fewer rows to the core. */
+/** The plain conditions of a query on one table: one column, one operator and one value. A store can use them to give fewer rows to the core. */
 
 import type { QueryFilter } from "@mark1russell7/coeval/query";
 import { isRecord } from "@mark1russell7/optional/read";
 import { CONDITION_OPERATORS, type StoreCondition } from "./adapter.js";
 import type { PreparedQuery } from "./planner.js";
 
-/** One simple condition of a query: its column by its name in the query, and its form for the store. */
+/** One plain condition of a query: its column by its name in the query, and its form for the store. */
 export interface QueryCondition {
   readonly column: string;
   readonly condition: StoreCondition;
@@ -15,7 +15,7 @@ export interface QueryCondition {
 const partsOf = (filter: QueryFilter): [string, unknown][] =>
   Object.entries(filter).flatMap(([key, value]) => (key === "$and" ? (value as readonly QueryFilter[]).flatMap(partsOf) : key.startsWith("$") ? [] : [[key, value] as [string, unknown]]));
 
-/** This function gives the operators of one condition. A plain value is `$eq`. An operator with no simple form is not here. */
+/** This function gives the operators of one condition. A plain value is `$eq`. An operator with no such form is not here. */
 function operatorsOf(value: unknown): [StoreCondition["operator"], unknown][] {
   const pairs = isRecord(value) ? Object.entries(value) : [["$eq", value] as const];
   return pairs.flatMap(([name, operand]) => {
@@ -27,7 +27,7 @@ function operatorsOf(value: unknown): [StoreCondition["operator"], unknown][] {
 }
 
 /**
- * This function gives the simple conditions of a query for each table, by its name. A table that a query reads two times
+ * This function gives the plain conditions of a query for each table, by its name. A table that a query reads two times
  * has none, because one read gives the rows of the two.
  */
 export function conditionsOf({ query, tables, fields }: PreparedQuery): ReadonlyMap<string, readonly QueryCondition[]> {

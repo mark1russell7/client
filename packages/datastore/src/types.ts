@@ -8,7 +8,11 @@ import { isMediaName, MAX_READ_BYTES, MEDIA_STATES, type MediaState } from "@pro
 import * as z from "zod";
 import { CATALOG_RULES, type CatalogCheck, type CatalogProblem, type CatalogRule } from "./catalog/check.js";
 import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./contract/capabilities.js";
+import { CONDITION_OPERATORS } from "./contract/adapter.js";
+import { PAGE_LIMIT } from "./contract/key-space.js";
+import type { PlanCondition } from "./contract/explain.js";
 import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
+import type { SearchRequest, SearchRow } from "./contract/search.js";
 import type { SchemaChange } from "./catalog/change.js";
 import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/step.js";
 import type { Catalog } from "./catalog/records.js";
@@ -271,7 +275,7 @@ export const ExplainInputSchema: z.ZodType<ExplainInput> = z.strictObject({
 
 /** The output of `datastore.explain`: the plan of the query, its problems, or the reason why there is no plan. */
 export type ExplainOutput =
-  | { readonly ok: true; readonly system: string; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[] }
+  | { readonly ok: true; readonly system: string; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[]; readonly conditions?: readonly PlanCondition[] | undefined }
   | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
   | { readonly ok: false; readonly code: "NOT_FOUND" }
   | { readonly ok: false; readonly code: "NO_CAPABILITY"; readonly capability: CapabilityId; readonly message: string };
@@ -285,6 +289,18 @@ export const ExplainOutputSchema: z.ZodType<ExplainOutput> = z.union([
     steps: z
       .array(z.object({ step: z.enum(PLAN_STEPS), by: z.enum(["store", "core"]), capability: CapabilityIdSchema.optional() }))
       .describe("Each step of the query, in the order of the work, with the program that does it"),
+    conditions: z
+      .array(
+        z.object({
+          table: z.string(),
+          column: z.string(),
+          operator: z.enum(CONDITION_OPERATORS),
+          by: z.enum(["store", "core"]).describe("The program that filters with the condition first"),
+          why: z.string().optional().describe("The reason why the store does not take the condition"),
+        }),
+      )
+      .optional()
+      .describe("Each simple condition of a query on rows that the store gives in pages"),
   }),
   z.object({
     ok: z.literal(false),
@@ -298,6 +314,102 @@ export const ExplainOutputSchema: z.ZodType<ExplainOutput> = z.union([
     message: z.string().describe("The reason, with the words of the capability list"),
   }),
 ]) as unknown as z.ZodType<ExplainOutput>;
+
+/** The input of `datastore.search`: a store of the host, and the search of one of its tables. */
+export interface SearchInput extends SearchRequest {
+  /** The id of a store of the host. */
+  readonly store: string;
+}
+
+/** The input schema of `datastore.search`. */
+export const SearchInputSchema: z.ZodType<SearchInput> = z
+  .strictObject({
+    store: name("The id of a store of the host"),
+    table: name("The id or the name of the table"),
+    index: name("The id or the name of the index"),
+    words: z.string().optional().describe("The words of a person, for an index of words. A row with one of the words is a result"),
+    vector: z
+      .strictObject({ model: name("The name of the model that made the vector"), values: z.array(z.number()).min(1).describe("The numbers of the vector") })
+      .optional()
+      .describe("The vector to compare, for an index of vectors"),
+    limit: z.number().int().min(1).max(PAGE_LIMIT).optional().describe("The most rows of the result. The default is 10"),
+  })
+  .refine(({ words, vector }) => (words === undefined) !== (vector === undefined), "Give one of words and vector");
+
+/** The codes of a refusal of `datastore.search`. */
+export const SEARCH_REFUSALS: readonly ["NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "WRONG_MODEL", "WRONG_INDEX", "BAD_ROWS"] = ["NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "WRONG_MODEL", "WRONG_INDEX", "BAD_ROWS"];
+
+/** The output of `datastore.search`: the best rows, the reason of a refusal, or `NOT_FOUND`. */
+export type SearchOutput =
+  | { readonly ok: true; readonly system: string; readonly rows: readonly SearchRow[] }
+  | { readonly ok: false; readonly code: "NOT_FOUND" }
+  | { readonly ok: false; readonly code: (typeof SEARCH_REFUSALS)[number]; readonly capability?: CapabilityId | undefined; readonly message: string };
+
+/** The output schema of `datastore.search`. */
+export const SearchOutputSchema: z.ZodType<SearchOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    system: z.string().describe("The kind of the store"),
+    rows: z
+      .array(
+        z.object({
+          id: z.string(),
+          score: z.number().describe("A higher score is a better row. Compare only the scores of one search"),
+          values: z.record(z.string(), z.unknown()).describe("The cells by the name of each column"),
+        }),
+      )
+      .describe("The rows, the best one first"),
+  }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no search of a store with this id to this caller") }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(SEARCH_REFUSALS).describe("The reason of the refusal, for example WRONG_MODEL for a vector of a different model"),
+    capability: CapabilityIdSchema.optional().describe("The capability that the search needs"),
+    message: z.string().describe("The reason in words"),
+  }),
+]) as unknown as z.ZodType<SearchOutput>;
+
+/** The input of `datastore.catalog.fromGraphql`. */
+export interface CatalogFromGraphqlInput {
+  /** The catalog that gets the definitions of the service. */
+  readonly catalog: Catalog;
+  /** The name of the container of the service. An import with the same name refreshes the container. */
+  readonly name: string;
+  /** The title of the container. The default is the name. */
+  readonly title?: string | undefined;
+  /** The id of the container to refresh, for a container that a person renamed. */
+  readonly container?: string | undefined;
+  /** The field `data` of the answer of the service to the introspection. */
+  readonly introspection: Readonly<Record<string, unknown>>;
+}
+
+/** The input schema of `datastore.catalog.fromGraphql`. */
+export const CatalogFromGraphqlInputSchema: z.ZodType<CatalogFromGraphqlInput> = z.strictObject({
+  catalog: CatalogSchema.describe("The catalog that gets the definitions of the service"),
+  name: name("The name of the container of the service. An import with the same name refreshes the container"),
+  title: name("The title of the container. The default is the name").optional(),
+  container: name("The id of the container to refresh, for a container that a person renamed").optional(),
+  introspection: document("The field data of the answer of the service to the introspection query. It has the field __schema"),
+});
+
+/** The output of `datastore.catalog.fromGraphql`: the typed changes with the count of the definitions, or the reason why there are none. */
+export type CatalogFromGraphqlOutput =
+  | { readonly ok: true; readonly changes: readonly SchemaChange[]; readonly counts: { readonly types: number; readonly operations: number } }
+  | { readonly ok: false; readonly code: "BAD_INTROSPECTION" | "NO_CONTAINER"; readonly message: string };
+
+/** The output schema of `datastore.catalog.fromGraphql`. */
+export const CatalogFromGraphqlOutputSchema: z.ZodType<CatalogFromGraphqlOutput> = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    changes: z.array(SchemaChangeSchema).describe("The changes that make the catalog follow the service. An equal service gives no change"),
+    counts: z.object({ types: z.number().int(), operations: z.number().int() }).describe("The count of the types and of the operations of the service"),
+  }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(["BAD_INTROSPECTION", "NO_CONTAINER"]).describe("The introspection has a wrong form, or the catalog has no such live container"),
+    message: z.string(),
+  }),
+]) as unknown as z.ZodType<CatalogFromGraphqlOutput>;
 
 /** The input of `datastore.file.list`: the place of a cell, with the ids of its store, its table, its row and its column. */
 export type FileListInput = FileCell;

@@ -41,6 +41,7 @@ describe("APP_FAMILIES", () => {
     ["charts.propose", "pages.read"],
     ["datastore.capabilities", "tables.read"],
     ["datastore.catalog.change", "tables.read"],
+    ["datastore.catalog.fromGraphql", "tables.read"],
     ["datastore.catalog.fromSchemas", "tables.read"],
     ["datastore.catalog.needs", "tables.read"],
     ["datastore.catalog.toSchemas", "tables.read"],
@@ -50,6 +51,7 @@ describe("APP_FAMILIES", () => {
     ["datastore.query.name", "tables.read"],
     ["datastore.query.expand", "tables.read"],
     ["datastore.explain", "tables.read"],
+    ["datastore.search", "tables.read"],
   ])("gives %s the right %s", (procedure, right) => {
     expect(rightOfProcedure(procedure)).toBe(right);
   });

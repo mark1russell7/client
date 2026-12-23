@@ -60,7 +60,7 @@ const wrongModel = (problem: string): never => {
 /**
  * This function finds the index of a search, and checks the request against it.
  *
- * @throws DatastoreRefusal when the table has no such index, or when the vector is not from its model
+ * @throws DatastoreRefusal when the table has no such index, when the index is of the other kind, or when the vector is not from its model
  */
 export function searchTarget(catalog: Catalog, table: TableView, { index, words, vector, limit = DEFAULT_LIMIT }: SearchRequest): SearchTarget {
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_LIMIT) throw new RangeError(`The limit of a search is a whole number from 1 to ${PAGE_LIMIT}`);
@@ -69,10 +69,10 @@ export function searchTarget(catalog: Catalog, table: TableView, { index, words,
   if (found === undefined) throw new DatastoreRefusal("NO_TABLE", `The table has no live index of words or vectors with the name ${index}`);
   const columns = found.fields.map((id) => table.columns.find((column) => column.id === id)!);
   if (found.model === undefined) {
-    if (words === undefined || vector !== undefined) throw new TypeError("A search of an index of words has the field words, and no vector");
+    if (words === undefined || vector !== undefined) throw new DatastoreRefusal("WRONG_INDEX", "A search of an index of words has the field words, and no vector");
     return { table, columns, capability: "search" };
   }
-  if (vector === undefined || words !== undefined) throw new TypeError("A search of an index of vectors has the field vector, and no words");
+  if (vector === undefined || words !== undefined) throw new DatastoreRefusal("WRONG_INDEX", "A search of an index of vectors has the field vector, and no words");
   const { name, dimensions } = found.model;
   if (vector.model !== name) wrongModel(`the index has the model ${name}, and the vector has the model ${vector.model}`);
   if (vector.values.length !== dimensions) wrongModel(`the model ${name} gives ${dimensions} numbers, and the vector has ${vector.values.length}`);

@@ -124,7 +124,7 @@ describe("the files of a container in a query", () => {
         const where = { $and: conditions.map(([column, operator, value]) => ({ [column]: { [operator]: value } })) };
         const select = [{ column: "photos._id", as: "id" }];
         const order = [{ column: "photos._id" }];
-        // A filter in `$or` is not a simple condition, so the core reads each file.
+        // A filter in `$or` is not a plain condition, so the core reads each file.
         const full = await rowsOf(store, { from: { table: "photos" }, where: { $or: [where] }, order, select });
         expect(await rowsOf(store, { from: { table: "photos" }, where, order, select })).toEqual(full);
       }),

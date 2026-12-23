@@ -4,7 +4,6 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
-import type { GraphqlField } from "./schema.js";
 
 /** One request of a service. */
 export interface GraphqlRequest {
@@ -58,8 +57,14 @@ const RESULT = "result";
 /** This function gives the result of the one operation of an answer. */
 export const resultOf = (answer: GraphqlAnswer): unknown => (dataOf(answer) as Readonly<Record<string, unknown>> | null | undefined)?.[RESULT] ?? null;
 
+/** The parts of an operation that its document needs. A field of a root type has them. */
+export interface GraphqlOperation {
+  readonly name: string;
+  readonly args: readonly { readonly name: string; readonly type: { readonly text: string } }[];
+}
+
 /** This function makes the request of one operation. Each argument is a variable, so no value is in the document. */
-export function requestOf(kind: "query" | "mutation" | "subscription", { name, args }: GraphqlField, values: Readonly<Record<string, unknown>>, selection: string): GraphqlRequest {
+export function requestOf(kind: "query" | "mutation" | "subscription", { name, args }: GraphqlOperation, values: Readonly<Record<string, unknown>>, selection: string): GraphqlRequest {
   const own = args.filter((arg) => arg.name in values);
   const variables = own.length === 0 ? "" : `(${own.map((arg) => `$${arg.name}: ${arg.type.text}`).join(", ")})`;
   const given = own.length === 0 ? "" : `(${own.map((arg) => `${arg.name}: $${arg.name}`).join(", ")})`;

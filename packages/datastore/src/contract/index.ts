@@ -15,5 +15,6 @@ export { changeNeeds, definitionNeeds } from "./definitions.js";
 export { PAGE_LIMIT, type KeyEntry, type KeySpace, type KeyWriteOptions, type PageOptions, type StoreKeySpace } from "./key-space.js";
 export * from "./datastore.js";
 export type { SearchRequest, SearchResult, SearchRow } from "./search.js";
-export { explainQuery, PLAN_STEPS, type PlanCondition, type PlanStep, type PlanStepName, type QueryExplanation } from "./planner.js";
+export { explainQuery, type ConditionTakers, type PlanCondition, type QueryExplanation } from "./explain.js";
+export { PLAN_STEPS, type PlanStep, type PlanStepName } from "./planner.js";
 export * from "./live/index.js";

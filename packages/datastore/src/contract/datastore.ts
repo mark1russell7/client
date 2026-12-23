@@ -27,7 +27,8 @@ import { conditionsOf } from "./conditions.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
 import { storeTables } from "./file-tables.js";
 import { keySpaceOf, type ContainerHost, type KeySpace } from "./key-space.js";
-import { finishInCore, noCapability, planQuery, prepareQuery, sourceNeeds, type CoreWork, type PlanCondition, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
+import { explainPrepared, type ConditionTakers, type QueryExplanation } from "./explain.js";
+import { finishInCore, noCapability, planQuery, prepareQuery, sourceNeeds, type CoreWork, type PlanStep, type PreparedQuery } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
 import { querySchemaOf, type TableView } from "./schema.js";
@@ -102,6 +103,11 @@ export interface Datastore<C = never> {
    * @throws DatastoreRefusal when no program does a part of the query
    */
   explain(query: unknown): Promise<QueryExplanation>;
+  /**
+   * This function tells if the store filters a table with a plain condition: `true`, or the reason why not. It takes the
+   * stored name of the table. A store that does not read its rows in pages gives nothing.
+   */
+  readonly takesOf: ConditionTakers;
   /**
    * This method gives the best rows of an index: by the words of its texts, or by the nearest vectors. An equal score keeps
    * the order of the ids.
@@ -454,26 +460,13 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     );
   };
 
-  /** This function gives the program that filters first with each simple condition. A store with no narrowed reads has no such list. */
-  const conditionPlan = (prepared: PreparedQuery): { readonly conditions?: readonly PlanCondition[] } => {
-    const found = conditionsOf(prepared);
-    const conditions = prepared.tables.flatMap(([table, { record }]) => {
-      const takes = store.takesOf(record.stored);
-      return (takes === undefined ? [] : (found.get(table) ?? [])).map(({ column, condition }): PlanCondition => {
-        const answer = takes!(condition);
-        return { table, column, operator: condition.operator, ...(answer === true ? { by: "store" } : { by: "core", why: answer }) };
-      });
-    });
-    return conditions.length === 0 ? {} : { conditions };
-  };
-
   const explain = (value: unknown): Promise<QueryExplanation> =>
     telemetry.operation(
       "explain",
       async (): Promise<QueryExplanation> => {
         checkOpen();
         const prepared = prepareQuery(value, schema);
-        return prepared.ok ? { ok: true, columns: prepared.columns, steps: planQuery(prepared, capabilities).steps, ...conditionPlan(prepared) } : prepared;
+        return prepared.ok ? explainPrepared(prepared, capabilities, store.takesOf) : prepared;
       },
       (answer) => (answer.ok ? { outcome: "ok", spanAttributes: planAttributes(answer.steps) } : { outcome: "problems" }),
     );
@@ -556,6 +549,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     write,
     query,
     explain,
+    takesOf: store.takesOf,
     search,
     change,
     close: async () => {

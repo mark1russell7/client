@@ -484,6 +484,8 @@ it("refuses the rows of a type with no usable list, with the reason", async () =
   const { adapter } = await small("type Pen { id: ID! } type Query { pens: [Pen] }");
   expect(await refusal("a type that is not there", () => adapter.collection("Cup").getAll())).toBe("NO_CAPABILITY: The service has no type Cup with an id");
   expect(adapter.takes!("Pen", { column: "ink", type: "text", operator: "$eq", value: "red" })).toBe("The type Pen has no field ink");
+  const noList = await small("type Pen { id: ID! ink: String } type Query { ink: String }");
+  expect(noList.adapter.takes!("Pen", { column: "ink", type: "text", operator: "$eq", value: "red" })).toBe("The service has no query with the name of a list of Pen");
 });
 
 it("reads the lists of the other forms, and stops when a page comes again", async () => {

@@ -166,7 +166,7 @@ function documentOf(query: string) {
   return { kind, name, variables, inner };
 }
 
-const textOf = (type: TypeRef): string => (type.kind === "NON_NULL" ? `${textOf(type.ofType!)}!` : type.kind === "LIST" ? `[${textOf(type.ofType!)}]` : type.name!);
+const refText = (type: TypeRef): string => (type.kind === "NON_NULL" ? `${refText(type.ofType!)}!` : type.kind === "LIST" ? `[${refText(type.ofType!)}]` : type.name!);
 const namedOf = (type: TypeRef): string => type.name ?? namedOf(type.ofType!);
 const bad = (message: string): never => {
   throw new FakeError(message, "GRAPHQL_VALIDATION_FAILED");
@@ -184,7 +184,7 @@ export function fakeGraphql(sdl: string, resolvers: Resolvers): FakeService {
 
   /** This function checks a value of a variable against its type, as a server does. */
   const check = (type: TypeRef, value: unknown, path: string): void => {
-    if (type.kind === "NON_NULL") return value === null || value === undefined ? bad(`${path} of the type ${textOf(type)} has no value`) : check(type.ofType!, value, path);
+    if (type.kind === "NON_NULL") return value === null || value === undefined ? bad(`${path} of the type ${refText(type)} has no value`) : check(type.ofType!, value, path);
     if (value === null || value === undefined) return;
     if (type.kind === "LIST") return void (Array.isArray(value) ? value : [value]).forEach((item) => check(type.ofType!, item, path));
     const { kind, enumValues, inputFields } = types.get(type.name!)!;
@@ -201,7 +201,7 @@ export function fakeGraphql(sdl: string, resolvers: Resolvers): FakeService {
       Float: typeof value === "number",
       Int: Number.isInteger(value) && Math.abs(value as number) <= 2 ** 31,
     }[type.name!];
-    if (!(isGood ?? (enumValues === null || enumValues.some(({ name }) => name === value)))) bad(`${path} cannot have the value ${JSON.stringify(value)} for the type ${textOf(type)}`);
+    if (!(isGood ?? (enumValues === null || enumValues.some(({ name }) => name === value)))) bad(`${path} cannot have the value ${JSON.stringify(value)} for the type ${refText(type)}`);
   };
 
   /** This function completes a value with the fields of a selection. */

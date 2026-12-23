@@ -24,7 +24,7 @@ const change = (catalog: Catalog, ...changes: readonly SchemaChange[]): Catalog 
   if (result.tag === "err") throw new Error(JSON.stringify(result.error));
   return result.value;
 };
-const fieldOf = (catalog: Catalog, stored: string) => recordsIn(catalog, "fields").find((field) => field.stored === stored)!;
+const fieldStoredAs = (catalog: Catalog, stored: string) => recordsIn(catalog, "fields").find((field) => field.stored === stored)!;
 
 describe("importChanges", () => {
   it("makes a container with its types, its fields, its operations and their arguments", () => {
@@ -52,8 +52,8 @@ describe("importChanges", () => {
 
   it("keeps the names of a person, and leaves a record that a person dropped", () => {
     const first = imported(EMPTY, DRAFT);
-    const book = fieldOf(first, "Book");
-    const edited = change(first, { op: "rename-record", record: book.id, name: "Volume" }, { op: "drop-record", record: fieldOf(first, "author").id }, { op: "drop-record", record: fieldOf(first, "books").id }, { op: "drop-record", record: fieldOf(first, "Author").id });
+    const book = fieldStoredAs(first, "Book");
+    const edited = change(first, { op: "rename-record", record: book.id, name: "Volume" }, { op: "drop-record", record: fieldStoredAs(first, "author").id }, { op: "drop-record", record: fieldStoredAs(first, "books").id }, { op: "drop-record", record: fieldStoredAs(first, "Author").id });
     const next = imported(edited, { ...DRAFT, types: [{ ...DRAFT.types[0]!, fields: [...DRAFT.types[0]!.fields, { name: "writer", value: { type: "object" }, of: "Author" }] }, DRAFT.types[1]!] });
     expect(fieldLines(next).filter((line) => !line.includes("book"))).toEqual(["type Volume", "field Volume > id string required", "field Volume > writer object"]);
     expect(checkCatalog(next).problems).toEqual([]);
@@ -61,7 +61,7 @@ describe("importChanges", () => {
 
   it("gives a new field a free name when a person has its name on a different one", () => {
     const first = imported(EMPTY, DRAFT);
-    const edited = change(first, { op: "rename-record", record: fieldOf(first, "author").id, name: "writer" });
+    const edited = change(first, { op: "rename-record", record: fieldStoredAs(first, "author").id, name: "writer" });
     const { operations: _none, ...draft } = DRAFT;
     const next = imported(edited, { ...draft, types: [{ ...DRAFT.types[0]!, fields: [...DRAFT.types[0]!.fields, { name: "writer", value: { type: "string" } }] }, DRAFT.types[1]!] });
     expect(fieldLines(next).filter((line) => line.startsWith("field Book"))).toEqual(["field Book > id string required", "field Book > writer object of Author", "field Book > writer 2 string"]);

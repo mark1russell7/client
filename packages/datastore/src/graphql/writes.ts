@@ -49,7 +49,7 @@ function cellInput(schema: GraphqlSchema, field: GraphqlField, { name, isLink }:
 /**
  * This function gives the mutation that saves a row.
  *
- * @param old - The row of now, or nothing for a new row.
+ * @param old - The row before the write, or nothing for a new row.
  * @throws DatastoreRefusal with the code `READ_ONLY` when the service cannot save each changed cell. Then no mutation goes out.
  */
 export function saveMutation(schema: GraphqlSchema, model: TypeModel, row: DatastoreRow, old: DatastoreRow | undefined): Mutation {

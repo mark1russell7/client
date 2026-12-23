@@ -26,12 +26,10 @@ import {
   type QueryRow,
 } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
-import type { Catalog } from "../catalog/records.js";
-import type { StoreCondition } from "./adapter.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
 import { DATA } from "./definitions.js";
 import { DatastoreRefusal } from "./refusal.js";
-import { querySchemaOf, type Schema, type TableView } from "./schema.js";
+import type { Schema, TableView } from "./schema.js";
 
 /** The steps of a query, in the order of the work. Each one has the name of a part of the `query/1` document. */
 export const PLAN_STEPS = ["from", "joins", "compute", "where", "group", "order", "limit", "select"] as const;
@@ -46,22 +44,6 @@ export interface PlanStep {
   /** The steps `from` and `select` need no capability. */
   readonly capability?: CapabilityId;
 }
-
-/** One simple condition of a query on rows that the store gives in pages: the program that filters with it first. */
-export interface PlanCondition {
-  /** The names of the table and of the column in the query. */
-  readonly table: string;
-  readonly column: string;
-  readonly operator: StoreCondition["operator"];
-  readonly by: "store" | "core";
-  /** The reason why the store does not take the condition. */
-  readonly why?: string;
-}
-
-/** The plan of a query as data, or the problems of a bad query. */
-export type QueryExplanation =
-  | { readonly ok: true; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[]; readonly conditions?: readonly PlanCondition[] }
-  | { readonly ok: false; readonly problems: readonly QueryProblem[] };
 
 /** The capability of each step that needs one. A computed column goes with the filter of its rows. */
 const STEP_CAPABILITIES = { joins: "link", compute: "filter", where: "filter", group: "totals", order: "filter", limit: "filter" } as const;
@@ -247,15 +229,4 @@ export function planQuery(prepared: PreparedQuery, capabilities: CapabilityList)
   ];
   if (!reads) return { steps };
   return parts === undefined ? { steps, store: query } : { steps, ...parts };
-}
-
-/**
- * This function gives the plan of a query for a store with a catalog and a capability list. It reads no row.
- *
- * @param value - A `query/1` document with the names of a person.
- * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does a step
- */
-export function explainQuery(value: unknown, catalog: Catalog, capabilities: CapabilityList): QueryExplanation {
-  const prepared = prepareQuery(value, querySchemaOf(catalog));
-  return prepared.ok ? { ok: true, columns: prepared.columns, steps: planQuery(prepared, capabilities).steps } : prepared;
 }

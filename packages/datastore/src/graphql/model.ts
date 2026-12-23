@@ -1,5 +1,5 @@
 /**
- * The operations of a GraphQL service for each of its types: the query that lists the objects, the query of one object, the
+ * The operations of a GraphQL service for each of its types. They are the query of many objects, the query of one object, the
  * mutations and the subscriptions. A service gives no such record, so this file finds each one by its name and its types. The
  * host can name an operation that has a different name.
  */
@@ -237,7 +237,10 @@ function conditionPlace(schema: GraphqlSchema, inputs: readonly GraphqlInput[], 
   return undefined;
 }
 
-/** This function gives the place and the value of a condition in the arguments of a list, or the reason why the service does not filter with it. */
+/**
+ * This function gives the place and the value of a condition in the arguments of a list. For a condition that the service does
+ * not take, it gives the reason.
+ */
 export function filterOf(schema: GraphqlSchema, model: TypeModel, { column: stored, type, operator, value }: StoreCondition): { readonly path: readonly string[]; readonly value: unknown } | string {
   const { list } = model;
   if (typeof list === "string") return list;

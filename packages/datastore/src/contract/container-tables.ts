@@ -1,7 +1,7 @@
 /**
- * The tables that a query reads from the containers of other shapes: the files of a bucket, the events of a log, the
- * values of a series and the objects of a GraphQL service. They are records of a catalog, made from the container and
- * its fields. Thus a query, a plan and a search need no part for a shape.
+ * The tables that a query reads from the containers of other shapes. The rows are the files of a bucket, the events of a log,
+ * the values of a series or the objects of a GraphQL service. The container and its fields give the records of these tables.
+ * Thus a query, a plan and a search need no part for a shape.
  *
  * - A derived table has the id of its container or of its type, and a stored name that `placeOf` reads.
  * - A fixed column, for example the time of an event, has a stored name that starts with `$`.
