@@ -104,6 +104,8 @@ export const DATASTORE_ATTRIBUTES = {
   graphqlOperation: "graphql.operation.type",
   /** The number of fields inside each other in a GraphQL request. Only the span has it. */
   graphqlDepth: "procedures.datastore.graphql.depth",
+  /** The language of a definition text: `graphql`, `sql` or `json-schema`. Only the span has it. */
+  textLanguage: "procedures.datastore.text.language",
   /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */
   planStore: "procedures.datastore.plan.store",
   /** The steps of a query that the core does. Only the span has them. */
