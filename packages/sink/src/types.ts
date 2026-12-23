@@ -1531,6 +1531,55 @@ export interface AlertSilenceView {
   readonly active: boolean;
 }
 
+/** The longest silence that a person adds: 366 days, as in the sink */
+export const MAX_SILENCE_MS: number = 366 * 24 * 60 * 60 * 1000;
+
+/** The most matchers of one silence that a person adds, as in the sink */
+export const MAX_SILENCE_MATCHERS = 32;
+
+/** The most characters of a label, of a value and of the comment of a silence, as in the sink */
+export const MAX_SILENCE_TEXT = 1000;
+
+/** The most characters of the id of a silence */
+export const MAX_SILENCE_ID = 200;
+
+/** The input of `sink.addSilence`: the matchers, the times and the comment of a new silence of a person */
+export interface SinkAddSilenceInput {
+  readonly baseUrl?: string | undefined;
+  /** The matchers of the labels. A silence stops the notices of an instance that fits each matcher. */
+  readonly matchers: readonly AlertLabelMatcherView[];
+  /** The start, in milliseconds since the epoch. Without it, the silence starts when the sink adds it. */
+  readonly startsMs?: number | undefined;
+  /** The end, in milliseconds since the epoch */
+  readonly endsMs: number;
+  readonly comment?: string | undefined;
+  readonly timeoutMs: number;
+}
+
+/** The output of `sink.addSilence`: the silence as the sink stores it */
+export interface SinkSilenceOutput {
+  readonly id: string;
+  readonly matchers: readonly AlertLabelMatcherView[];
+  readonly startsMs: number;
+  readonly endsMs: number;
+  readonly comment?: string | undefined;
+  /** The principal that the request hook of the sink gave for the writer */
+  readonly createdBy: string;
+  readonly createdMs: number;
+}
+
+/** The input of `sink.endSilence` */
+export interface SinkEndSilenceInput {
+  readonly baseUrl?: string | undefined;
+  readonly id: string;
+  readonly timeoutMs: number;
+}
+
+/** The output of `sink.endSilence`: the id of the silence */
+export interface SinkEndSilenceOutput {
+  readonly id: string;
+}
+
 /** A contact point: a named target of notices. Its settings hold no secret. */
 export interface AlertContactPointView {
   readonly name: string;
@@ -1581,6 +1630,47 @@ export const SinkServiceGraphOutputSchema: z.ZodType<SinkServiceGraphOutput> = z
 
 const labels = z.record(z.string(), z.string());
 const matcher: z.ZodType<AlertLabelMatcherView> = z.object({ label: z.string(), op: z.enum(["=", "!=", "=~", "!~"]), value: z.string() });
+
+/** The schema of a matcher that a person writes: a label that is not empty, and texts with a limit */
+const givenMatcher: z.ZodType<AlertLabelMatcherView, AlertLabelMatcherView> = z.object({
+  label: z.string().min(1).max(MAX_SILENCE_TEXT).describe("The name of the label, for example alertname"),
+  op: z.enum(["=", "!=", "=~", "!~"]).describe("= and != compare the text, =~ and !~ match a regular expression against the full value"),
+  value: z.string().max(MAX_SILENCE_TEXT).describe("The value or the regular expression"),
+});
+
+const silenceTime = z.number().int().min(0);
+
+export const SinkAddSilenceInputSchema: z.ZodType<SinkAddSilenceInput, Given<SinkAddSilenceInput>> = z.object({
+  baseUrl,
+  matchers: z
+    .array(givenMatcher)
+    .min(1)
+    .max(MAX_SILENCE_MATCHERS)
+    .describe(`The matchers of the labels, from 1 to ${MAX_SILENCE_MATCHERS}. The silence stops the notices of an instance that fits each matcher.`),
+  startsMs: silenceTime.optional().describe("The start of the silence, in milliseconds since the epoch (default: the time of the write)"),
+  endsMs: silenceTime.describe("The end of the silence, in milliseconds since the epoch, at most 366 days after its start"),
+  comment: z.string().max(MAX_SILENCE_TEXT).optional().describe("The reason of the silence"),
+  timeoutMs,
+});
+
+export const SinkSilenceOutputSchema: z.ZodType<SinkSilenceOutput> = z.object({
+  id: z.string().min(1),
+  matchers: z.array(matcher),
+  startsMs: z.number(),
+  endsMs: z.number(),
+  comment: z.string().optional(),
+  createdBy: z.string(),
+  createdMs: z.number(),
+});
+
+export const SinkEndSilenceInputSchema: z.ZodType<SinkEndSilenceInput, Given<SinkEndSilenceInput>> = z.object({
+  baseUrl,
+  id: z.string().min(1).max(MAX_SILENCE_ID).describe("The id of a silence that a person added: the field id of sink.addSilence and of the silences of sink.alerts"),
+  timeoutMs,
+});
+
+export const SinkEndSilenceOutputSchema: z.ZodType<SinkEndSilenceOutput> = z.object({ id: z.string().min(1) });
+
 const alertRule: z.ZodType<AlertRuleView> = z.object({
   id: z.string(),
   title: z.string(),

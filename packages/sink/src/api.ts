@@ -170,10 +170,16 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
 ];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/trace-shape" | typeof SINK_NOTES_PATH | typeof SINK_SILENCES_PATH;
 
 /** The path of the note writes of the sink: `POST /api/annotations`, and `PATCH` and `DELETE` of `/api/annotations/{id}` */
 export const SINK_NOTES_PATH = "/api/annotations";
+
+/** The path of the silence writes of the sink: `POST /api/alerts/silences`, and `DELETE` of `/api/alerts/silences/{id}` */
+export const SINK_SILENCES_PATH = "/api/alerts/silences";
+
+/** The first version of `@mark1russell7/otel-sink` with the silences that a person adds and ends */
+export const SILENCES_SINK_VERSION = "0.6.0";
 
 /**
  * The first version of `@mark1russell7/otel-sink` with the events of the charts: the route `GET /api/chart-events` and
@@ -185,7 +191,7 @@ export const CHART_EVENTS_SINK_VERSION = "0.5.0";
  * The first version of `@mark1russell7/otel-sink` with the floors of the coverage and the count of the series. This
  * version is the next PATCH of the sink after 0.5.0. Examine it at the release of the sink.
  */
-export const COVERAGE_FLOORS_SINK_VERSION = "0.5.1";
+export const COVERAGE_FLOORS_SINK_VERSION = "0.6.0";
 
 /** The first version of `@mark1russell7/otel-sink`. Each sink has each route of this version. */
 export const FIRST_SINK_VERSION = "0.1.0";
@@ -219,6 +225,7 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/trace-shape/ratchet": "0.4.16",
   "/api/chart-events": CHART_EVENTS_SINK_VERSION,
   "/api/annotations": CHART_EVENTS_SINK_VERSION,
+  "/api/alerts/silences": SILENCES_SINK_VERSION,
   "/api/service-graph": "0.5.0",
   "/api/alerts": "0.5.0",
   "/api/exemplars": "0.5.0",

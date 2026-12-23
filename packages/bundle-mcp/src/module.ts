@@ -141,7 +141,7 @@ export const mcpNamespaces: readonly string[] = [
  * - `sink.coverage`, `sink.coverageFloors`, `sink.cardinality`, `sink.exemplars` and `sink.retiredServices` also read the sink only.
  *   They stay out of the tools for the same reason. `sink.logsPage` and `sink.tracesPage` do too: a model reads `sink.logs` and `sink.traces`.
  * - `sink.addNote`, `sink.changeNote` and `sink.deleteNote` write the notes of the sink, and `sink.retireService` writes a
- *   retire record. The `sink` tools only read.
+ *   retire record. `sink.addSilence` and `sink.endSilence` write the silences of its alerts. The `sink` tools only read.
  * - The generated procedures of `@mark1russell7/cue` (`cueManifest`) with a field that has no
  *   description (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of
  *   each field to the model, and the home gives these descriptions in its doc comments. The home
@@ -190,6 +190,8 @@ export const mcpExclude: readonly string[] = [
   "sink.exemplars",
   "sink.retiredServices",
   "sink.retireService",
+  "sink.addSilence",
+  "sink.endSilence",
   "sink.logsPage",
   "sink.tracesPage",
   ...proceduresWithoutText(cueManifest),

@@ -4,12 +4,13 @@
  *
  * The fake sink keeps the rules of the annotations API of the sink: a write needs the type `application/json` (else
  * 415) and a request hook that knows the person (else 403). A change or a delete of an unknown id gets 404 with a JSON
- * message. An old sink answers each new route with 404 and the text `Not Found`, as the HTTP server of the service.
+ * message. The silence writes keep the same rules, and the error of a refusal is in the field `error` or `problems`. An
+ * old sink answers each new route with 404 and the text `Not Found`, as the HTTP server of the service.
  */
 
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { ChartEventView, SinkChartEventsOutput } from "../src/types.js";
+import type { ChartEventView, SinkChartEventsOutput, SinkSilenceOutput } from "../src/types.js";
 
 /** An event record of a deploy: a region from its time to its end, with a link and tags */
 export const DEPLOY: ChartEventView = {
@@ -82,8 +83,13 @@ export interface FakeSink {
   readonly seen: SeenRequest[];
   /** The notes of the sink, by id */
   readonly notes: Map<number, { timeMs: number; timeEndMs: number | null; text: string; tags: string[] }>;
+  /** The silences of the sink, by id. An ended silence stays with its new end. */
+  readonly silences: Map<string, SinkSilenceOutput>;
   close(): Promise<void>;
 }
+
+/** The time of the fake sink, in milliseconds since the epoch */
+export const SINK_NOW = 1_764_000_000_000;
 
 /** This function reads the body of a request as text. */
 async function bodyOf(req: IncomingMessage): Promise<string> {
@@ -96,6 +102,7 @@ async function bodyOf(req: IncomingMessage): Promise<string> {
 export async function startFakeSink(options: FakeSinkOptions = {}): Promise<FakeSink> {
   const seen: SeenRequest[] = [];
   const notes: FakeSink["notes"] = new Map();
+  const silences: FakeSink["silences"] = new Map();
   let next = 1;
   const server: Server = createServer((req, res) => {
     void (async () => {
@@ -106,12 +113,27 @@ export async function startFakeSink(options: FakeSinkOptions = {}): Promise<Fake
         res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
       };
       const path = new URL(req.url ?? "/", "http://sink").pathname;
-      const isNew = path === "/api/chart-events" || path === "/api/annotations" || path.startsWith("/api/annotations/");
+      const isNew = path === "/api/chart-events" || path === "/api/annotations" || path.startsWith("/api/annotations/") || path.startsWith("/api/alerts/silences");
       if (isNew && options.old === true) {
         res.writeHead(404, { "content-type": "text/plain" }).end("Not Found");
         return;
       }
       if (req.method === "GET" && path === "/api/chart-events") return reply(200, CHART_ANSWER);
+      if (path.startsWith("/api/alerts/silences")) {
+        if (options.token === undefined || req.headers.authorization !== `Bearer ${options.token}`) return reply(403, { error: "This sink takes no write of a silence from this request" });
+        const silence = silences.get(path.split("/")[4] ?? "");
+        if (req.method === "DELETE") {
+          if (silence === undefined) return reply(404, { error: "the sink has no silence of a person with this id" });
+          silences.set(silence.id, { ...silence, endsMs: Math.min(silence.endsMs, SINK_NOW) });
+          return reply(200, { id: silence.id });
+        }
+        if (req.headers["content-type"] !== "application/json") return reply(415, { error: "a silence must be a JSON body with the type application/json" });
+        const given = JSON.parse(body) as Pick<SinkSilenceOutput, "matchers" | "endsMs"> & { startsMs?: number; comment?: string };
+        if (given.endsMs <= SINK_NOW) return reply(400, { problems: ["endsMs must be after the time of the write"] });
+        const added: SinkSilenceOutput = { startsMs: SINK_NOW, ...given, id: `00000000-0000-4000-8000-${String(silences.size + 1).padStart(12, "0")}`, createdBy: "ops", createdMs: SINK_NOW };
+        silences.set(added.id, added);
+        return reply(200, added);
+      }
       if (!path.startsWith("/api/annotations")) {
         res.writeHead(404, { "content-type": "text/plain" }).end("Not Found");
         return;
@@ -149,6 +171,7 @@ export async function startFakeSink(options: FakeSinkOptions = {}): Promise<Fake
     port,
     seen,
     notes,
+    silences,
     close: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
