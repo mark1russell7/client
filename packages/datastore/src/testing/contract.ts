@@ -21,7 +21,6 @@
  * ```
  */
 
-import { ok } from "@mark1russell7/optional";
 import type { CollectionStorage } from "@procedures/collections";
 import { collectionStorageContract, type ContractCase, type ContractItem, type ContractStorage, type ContractTestApi, type ContractTestContext } from "@procedures/collections/testing";
 import assert from "node:assert/strict";
@@ -31,11 +30,15 @@ import type { Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter } from "../contract/adapter.js";
 import { CAPABILITIES, CAPABILITY_IDS, type CapabilityId, type CapabilityList } from "../contract/capabilities.js";
-import { openDatastore, type CatalogChanges, type Datastore } from "../contract/datastore.js";
+import { openDatastore, type Datastore } from "../contract/datastore.js";
+import { querySchemaOf } from "../contract/schema.js";
+import { DOCUMENT_PROOFS } from "./document-proofs.js";
+import { GRAPH_PROOFS } from "./graph-proofs.js";
 import { DEFINE_PROOFS } from "./define-proofs.js";
-import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS } from "./fixtures.js";
+import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS, TO_CATALOG } from "./fixtures.js";
 import { fill, keepsRows, refused, rowsOf, set, type Proof, type Proofs } from "./proof.js";
 import { FILE_PROOFS, KEY_PROOFS } from "./shape-proofs.js";
+import { SOURCE_PROOFS } from "./source-proofs.js";
 import { provenLevels, readCapabilityTable, type LineResult } from "./table.js";
 
 /** The options of the suite. */
@@ -44,6 +47,11 @@ export interface AdapterContractOptions {
   create(catalog: Catalog): StoreAdapter | Promise<StoreAdapter>;
   /** This function lets a time in milliseconds pass for the store. The default is a real wait. An adapter with its own clock moves it. */
   readonly pass?: (ms: number) => Promise<void>;
+  /**
+   * This function gives rows to the store in a different way than a write, for the proofs of the reads. A store that takes no
+   * write has it, for example an event log. `stored` is the stored name of a table.
+   */
+  readonly fill?: (adapter: StoreAdapter, stored: string, rows: readonly DatastoreRow[]) => Promise<void>;
   /**
    * The column of the adapter in a table of `capabilityTable`. The last case of the suite compares the results of the
    * cases with the column.
@@ -58,18 +66,23 @@ export interface AdapterContractCase extends ContractCase {
 
 /** This function gives an adapter with a different capability list. Each method stays a method of the first adapter. */
 function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): StoreAdapter {
-  const { versionOf, run, reshape, observe, keySpace, bucket } = adapter;
+  const { readOnly, versionOf, run, select, takes, reshape, observe, keySpace, bucket, documents, graph } = adapter;
   return {
     system: adapter.system,
     capabilities,
     collection: (stored) => adapter.collection(stored),
     write: (batch, options) => adapter.write(batch, options),
+    ...(readOnly !== undefined && { readOnly }),
     ...(versionOf && { versionOf: versionOf.bind(adapter) }),
     ...(run && { run: run.bind(adapter) }),
+    ...(select && { select: select.bind(adapter) }),
+    ...(takes && { takes: takes.bind(adapter) }),
     ...(reshape && { reshape: reshape.bind(adapter) }),
     ...(observe && { observe: observe.bind(adapter) }),
     ...(keySpace && { keySpace: keySpace.bind(adapter) }),
     ...(bucket && { bucket: bucket.bind(adapter) }),
+    ...(documents && { documents: documents.bind(adapter) }),
+    ...(graph && { graph: graph.bind(adapter) }),
     close: () => adapter.close(),
   };
 }
@@ -85,9 +98,9 @@ const people = (parts: object): object => ({ format: "query/1", from: { table: "
 
 /** The query of one read capability, and the rows that it must give. */
 const readProof = (capability: CapabilityId, cases: readonly (readonly [query: object, rows: readonly unknown[]])[]): Proof => ({
-  has: async (store) => {
-    await fill(store, "people", PEOPLE);
-    await fill(store, "tasks", TASKS);
+  has: async (store, context) => {
+    await context.fill("people", PEOPLE);
+    await context.fill("tasks", TASKS);
     for (const [query, rows] of cases) assert.deepEqual(await rowsOf(store, query), rows, `the rows of the query ${JSON.stringify(query)}`);
   },
   lacks: (store) => refused(() => store.query(cases[0]![0]), capability),
@@ -114,9 +127,9 @@ const PROOFS: Proofs = {
   ]),
   "link": {
     ...readProof("link", [[{ format: "query/1", from: { table: "people" }, joins: [OWNER], select: PAIR }, []]]),
-    has: async (store) => {
-      await fill(store, "people", PEOPLE);
-      await fill(store, "tasks", TASKS);
+    has: async (store, context) => {
+      await context.fill("people", PEOPLE);
+      await context.fill("tasks", TASKS);
       // A join has no order, so the test compares sorted rows.
       const sorted = async (joins: object[]) => (await rowsOf(store, { format: "query/1", from: { table: "people" }, joins, select: PAIR })).map((one) => JSON.stringify(one)).sort();
       const inner = [["Ada", "Dig"], ["Ada", "Water"], ["Dan", "Plant"]];
@@ -127,7 +140,7 @@ const PROOFS: Proofs = {
       const titles = async (from: string, on: object, joined: string) =>
         (await rowsOf(store, { format: "query/1", from: { table: from }, joins: [{ table: joined, on: [on] }], select: PAIR.slice(joined === "people" ? 0 : 1) })).map((one) => JSON.stringify(one)).sort();
       assert.deepEqual(await titles("tasks", { left: "tasks.owner", right: "people._id" }, "people"), text(inner), "the rows of a join through a ref column");
-      await fill(store, "notes", [row("n1", { person: "p1" }), row("n2", { person: "p2" })]);
+      await context.fill("notes", [row("n1", { person: "p1" }), row("n2", { person: "p2" })]);
       assert.deepEqual(await titles("notes", { left: "notes.person", right: "tasks.owner" }, "tasks"), ["Dig", "Water"].map((title) => JSON.stringify({ title })), "the rows of a join of two ref columns of one table");
       const wrong = await store.query({ format: "query/1", from: { table: "tasks" }, joins: [{ table: "teams", on: [{ left: "tasks.owner", right: "teams._id" }] }] });
       assert.equal(wrong.ok, false, "a join of a ref column with the id of a different table must give a problem");
@@ -280,15 +293,18 @@ const PROOFS: Proofs = {
 };
 
 /** All proofs of the suite. */
-const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS };
-
-/** The language of the changes of the suite: the one change is the next catalog. */
-const TO_CATALOG: CatalogChanges<Catalog, never> = { apply: (_catalog, [next]) => ok(next!), problemText: String };
+const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS, ...DOCUMENT_PROOFS, ...GRAPH_PROOFS, ...SOURCE_PROOFS };
 
 /** This function waits. A store of a server has its own clock, so only a real wait lets its time pass. */
 const wait = async (ms: number): Promise<void> => {
   await setTimeout(ms);
 };
+
+/** This function gives the function that fills the tables of a store. The default is a write of each row. */
+const filler =
+  ({ fill: own }: AdapterContractOptions, store: Datastore<Catalog>, adapter: StoreAdapter) =>
+  (table: string, rows: readonly DatastoreRow[]): Promise<void> =>
+    own === undefined ? fill(store, table, rows) : own(adapter, querySchemaOf(store.catalog).byName.get(table)!.record.stored, rows);
 
 /** This function makes a datastore for a case, and closes it at the end. */
 async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore<Catalog>, adapter: StoreAdapter) => Promise<void>, catalog: Catalog = CONTRACT_CATALOG): Promise<void> {
@@ -327,7 +343,7 @@ function lineCase(options: AdapterContractOptions, capability: CapabilityId, rep
             if (level === "none") await proof?.lacks?.(store);
             else {
               assert.ok(proof?.has !== undefined, `the list says ${capability}: ${level}, and the datastore has no call that uses it. Name the level none`);
-              await proof.has(store, { adapter, pass: options.pass ?? wait });
+              await proof.has(store, { adapter, pass: options.pass ?? wait, fill: filler(options, store, adapter) });
             }
             passed = true;
           } finally {

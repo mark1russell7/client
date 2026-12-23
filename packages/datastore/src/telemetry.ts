@@ -28,7 +28,7 @@ export const DATASTORE_SCOPE = "@procedures/datastore";
 /** The name of the histogram of the durations of the procedures `datastore.*`. */
 export const DATASTORE_DURATION = "procedures.datastore.duration";
 
-/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query`, `explain` and `change`. */
+/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query`, `search`, `explain` and `change`. */
 export const DATASTORE_OPERATION_DURATION = "procedures.datastore.operation.duration";
 
 /** The name of the histogram of the durations of the calls to a store. It is a name of the semantic conventions. */
@@ -37,11 +37,17 @@ export const DATASTORE_STORE_DURATION = "db.client.operation.duration";
 /** The name of the counter of the rows that the core reads from a store for its own work. */
 export const DATASTORE_CORE_ROWS = "procedures.datastore.core.rows";
 
+/** The name of the counter of the transactions that the SQL layer starts again after a conflict with a different transaction. */
+export const DATASTORE_SQL_RETRIES = "procedures.datastore.sql.retries";
+
 /** The event name of the log record of a failed call. */
 export const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
 
-/** The event name of the log record of a line of a change watcher of the MongoDB adapter. */
+/** The event name of the log record of a line of a change watcher of an adapter. */
 export const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
+
+/** The event name of the log record of an error in the feed of a store. */
+export const DATASTORE_FEED_EVENT = "procedures.datastore.feed";
 
 /** The event name of the log record of a refusal. */
 export const DATASTORE_REFUSAL_EVENT = "procedures.datastore.refusal";
@@ -67,7 +73,7 @@ export const DATASTORE_ATTRIBUTES = {
   changeKinds: "procedures.datastore.change.kinds",
   /** The codes of the problems of a change, for example `["HAS_READERS"]`. Only the span has them. */
   problemCodes: "procedures.datastore.problem.codes",
-  /** The operation of an open datastore: `write`, `query`, `explain` or `change`. */
+  /** The operation of an open datastore: `write`, `query`, `search`, `explain` or `change`. */
   operation: "procedures.datastore.operation",
   /** The kind of the store, for example `sqlite`. */
   system: "db.system.name",
@@ -79,9 +85,9 @@ export const DATASTORE_ATTRIBUTES = {
   batchSize: "db.operation.batch.size",
   /** The capability that a refused call needs. Only the span and the log record have it. */
   capability: "procedures.datastore.capability",
-  /** The count of the schema documents of a move. Only the span and the log record have it, as each count of a move. */
+  /** The count of the schema documents of a move, or of the documents of a mapping. Only the span and the log record have it, as each count of a move. */
   documents: "procedures.datastore.move.documents",
-  /** The count of the tables of a move. */
+  /** The count of the tables of a move or of a mapping. */
   tables: "procedures.datastore.move.tables",
   /** The count of the columns of a move. */
   columns: "procedures.datastore.move.columns",
@@ -95,8 +101,12 @@ export const DATASTORE_ATTRIBUTES = {
   files: "procedures.datastore.files",
   /** The count of the bytes of a read of a file. Only the span has it. */
   fileBytes: "procedures.datastore.file.bytes",
+  /** The count of the containers of the definitions of a store. Only the span has it. */
+  containers: "procedures.datastore.containers",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
+  /** The outcome of the run of a migration: `done`, `stopped`, `failed` or `undone`. Only the span has it. */
+  run: "procedures.datastore.migration.outcome",
   /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */
   planStore: "procedures.datastore.plan.store",
   /** The steps of a query that the core does. Only the span has them. */
@@ -260,7 +270,7 @@ export interface StoreCallOptions {
 /** The telemetry of one open datastore: its operations, its calls to the store, and the rows that the core reads. */
 export interface DatastoreTelemetry {
   /** This function observes one operation, for example `write`. `isRefusal` tells a refusal from a failure. */
-  readonly operation: <T>(name: "write" | "query" | "explain" | "change" | "path", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
+  readonly operation: <T>(name: "write" | "query" | "search" | "explain" | "change" | "check" | "path" | "definitions", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
   /** This function observes one call to the store. */
   readonly store: <T>(name: string, run: () => Promise<T>, options?: StoreCallOptions) => Promise<T>;
   /** This function adds the rows that the core read. */
@@ -314,6 +324,56 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
         context: context.active(),
       }),
   };
+}
+
+/** The severity of each level of a line of a change watcher. */
+const WATCH_SEVERITY: Readonly<Record<"debug" | "info" | "warn" | "error", SeverityNumber>> = { debug: SeverityNumber.DEBUG, info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR };
+
+/** The facts of a line of a change watcher: the count of tries, the kind of the event and the error. */
+export interface WatchFacts {
+  readonly attempt?: unknown;
+  readonly operationType?: unknown;
+  readonly error?: unknown;
+}
+
+/**
+ * This function gives the log record of a line of a change watcher, in the context of the caller. The record has the level, the count of
+ * tries and the class of an error. It has no text of the watcher, because that text can name a table.
+ */
+export function watchLogged(system: string, level: "debug" | "info" | "warn" | "error", { attempt, operationType, error }: WatchFacts): void {
+  const attributes: Attributes = { [DATASTORE_ATTRIBUTES.system]: system, "procedures.datastore.watch.level": level };
+  if (typeof attempt === "number") attributes["procedures.datastore.watch.attempt"] = attempt;
+  if (typeof operationType === "string") attributes["procedures.datastore.watch.operation"] = operationType;
+  if (error !== undefined) attributes[DATASTORE_ATTRIBUTES.errorType] = errorTypeOf(error);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_WATCH_EVENT,
+    severityNumber: WATCH_SEVERITY[level],
+    severityText: level.toUpperCase(),
+    body: "The change watcher of a table logged a line.",
+    attributes,
+    context: context.active(),
+  });
+}
+
+/**
+ * This function gives the log record of an error in the feed of a store. No caller waits for the feed, so the record is the
+ * only sign. It has the class of the error, not its text.
+ */
+export function feedFailed(system: string, error: unknown): void {
+  const type = errorTypeOf(error);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_FEED_EVENT,
+    severityNumber: SeverityNumber.ERROR,
+    severityText: "ERROR",
+    body: `The feed of the store failed: ${type}`,
+    attributes: { [DATASTORE_ATTRIBUTES.system]: system, [DATASTORE_ATTRIBUTES.errorType]: type },
+    context: context.active(),
+  });
+}
+
+/** This function counts one more try of a transaction of the SQL layer. `system` is the kind of the store. */
+export function sqlRetried(system: string): void {
+  instrument(DATASTORE_SQL_RETRIES, (meter) => meter.createCounter(DATASTORE_SQL_RETRIES, { unit: "{transaction}", description: "The transactions that the SQL layer starts again after a conflict with a different transaction." })).add(1, { [DATASTORE_ATTRIBUTES.system]: system });
 }
 
 /** The name of the counter of the messages of the live queries, by kind and side. */

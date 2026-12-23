@@ -1,0 +1,152 @@
+/** The tests of the etcd adapter on a server in memory: the contract, the model, the leases, the watch, and the writes that it refuses. */
+
+import { rejects } from "@mark1russell7/rigor-testkit";
+import { describe, expect, it, vi } from "vitest";
+import { tableOf } from "../../test/capability-table.js";
+import { fakeEtcd } from "../../test/fake-etcd.js";
+import { followsModel } from "../../test/key-records.js";
+import { openDatastore, type EntryChange } from "../contract/index.js";
+import { describeAdapterContract } from "../testing/index.js";
+import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
+import { etcdAdapter, etcdRecords, type EtcdAdapterOptions } from "./index.js";
+
+/** An address with a planted secret. */
+const SECRET = "secret7f3a";
+const url = `http://root:${SECRET}@etcd.test:2379/`;
+
+/** The clock of the servers of this file. A case moves it. */
+let time = 0;
+
+describeAdapterContract(
+  "etcdAdapter",
+  {
+    create: () => etcdAdapter({ url, fetch: fakeEtcd(() => time).fetch, writes: true }),
+    pass: async (ms) => void (time += ms),
+    table: tableOf("etcd"),
+  },
+  { describe, it },
+);
+
+/** This function opens a datastore on a server in memory. */
+function open(options: Partial<EtcdAdapterOptions> = {}) {
+  const server = fakeEtcd(() => time);
+  return { server, store: openDatastore({ catalog: SHAPES_CATALOG, adapter: etcdAdapter({ url, fetch: server.fetch, writes: true, ...options }) }) };
+}
+
+describe("the keys in etcd", () => {
+  it("give the answers of the model", async () => {
+    await followsModel(() => {
+      let now = 0;
+      return { records: etcdRecords({ url, fetch: fakeEtcd(() => now).fetch }, "k/"), pass: (ms) => void (now += ms) };
+    });
+  });
+
+  it("refuse each write before a request, until the option writes is true", async () => {
+    const { server, store } = open({ writes: undefined });
+    const keys = store.keySpace("cache");
+    for (const call of [() => keys.set("a", 1), () => keys.delete("a"), () => keys.add("a", 1)]) expect(await rejects(call, "a write")).toMatchObject({ code: "READ_ONLY", message: expect.stringContaining("The option writes of the etcd adapter is not true.") });
+    expect(server.log).toEqual([]);
+    expect(await keys.get("a")).toBeUndefined();
+  });
+
+  it("have the start of the option, and send the headers of the option", async () => {
+    const { server, store } = open({ prefixOf: ({ stored }) => `/app/${stored}/`, headers: { authorization: "t1" } });
+    await store.keySpace("cache").set("é", { n: 1 });
+    expect(server.log.at(-1)).toMatchObject({ path: "/v3/kv/txn", headers: { authorization: "t1" }, body: { success: [{ request_put: { key: Buffer.from("/app/s-cache/é").toString("base64") } }] } });
+  });
+
+  it("end the lease of a write that has a conflict", async () => {
+    const { server, store } = open();
+    const keys = store.keySpace("cache");
+    await keys.set("a", 1, { seconds: 1.2 });
+    expect(server.log[0]!.body).toEqual({ TTL: "2" });
+    expect(await rejects(() => keys.set("a", 2, { seconds: 9, expectedVersion: null }), "a conflict")).toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(server.leases()).toBe(1);
+  });
+
+  it("tell a fault with no address and no text of the answer", async () => {
+    const { server, store } = open();
+    const keys = store.keySpace("cache");
+    const cases = [
+      [() => ({ status: 503, text: SECRET }), "The etcd server refused /v3/kv/range with the status 503", "STORE_TIMEOUT"],
+      [() => ({ status: 502, text: SECRET }), "The etcd server refused /v3/kv/range with the status 502", "STORE_CUT"],
+      [() => ({ status: 200, text: `${SECRET} {` }), "The etcd server ended its answer to /v3/kv/range", "STORE_CUT"],
+      [() => ({ status: 200, text: "" }), "The etcd server ended its answer to /v3/kv/range", "STORE_CUT"],
+      [
+        () => {
+          throw new Error(`connect ${url}`);
+        },
+        "The etcd server gave no answer to /v3/kv/range",
+        "STORE_CUT",
+      ],
+      [
+        () => {
+          throw new TypeError("fetch failed", { cause: Object.assign(new Error(`connect ECONNREFUSED ${url}`), { code: "ECONNREFUSED", syscall: "connect" }) });
+        },
+        "The etcd server gave no answer to /v3/kv/range",
+        "STORE_UNREACHABLE",
+      ],
+    ] as const;
+    for (const [fault, message, code] of cases) {
+      server.faults.push(fault);
+      const error = await rejects(() => keys.get("a"), message);
+      expect(error).toMatchObject({ name: "StoreFault", code, changed: "nothing", retryable: true, cause: { message } });
+      const { cause } = error as { readonly cause: Error };
+      expect(JSON.stringify([String(error), (error as Error).stack, cause, String(cause), cause.stack, cause.cause])).not.toContain(SECRET);
+    }
+    // An answer with a different status is not a fault of the connection.
+    server.faults.push(() => ({ status: 401, text: SECRET }));
+    const refused = await rejects(() => keys.get("a"), "a refused request");
+    expect(refused).toMatchObject({ name: "Error", message: "The etcd server refused /v3/kv/range with the status 401" });
+    expect(refused).not.toHaveProperty("code");
+  });
+});
+
+describe("the feed of etcd", () => {
+  it("gives a fault of the first start to the caller, and does not start again", async () => {
+    const { server, store } = open();
+    for (const text of ['{"error":{"code":7}}', ""]) {
+      server.faults.push(() => ({ status: 200, text }));
+      expect(await rejects(() => store.keySpace("cache").observe(() => undefined), "a watch")).toBeInstanceOf(Error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(server.log).toHaveLength(2);
+  });
+
+  it("gives each change of a cut one time, also when the server refuses the next start", async () => {
+    const { server, store } = open();
+    const keys = store.keySpace("cache");
+    const seen: EntryChange[] = [];
+    await keys.observe((change) => seen.push(change));
+    await keys.set("a", 1);
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    server.cut();
+    server.faults.push(() => ({ status: 200, text: '{"result":{"header":{"revision":"2"},"created":true}}\n{"error":{"code":14}}' }));
+    // The next start gets the fault, so these writes wait for the start after it.
+    await vi.waitFor(() => expect(server.faults).toHaveLength(0), { timeout: 3_000 });
+    await keys.set("b", 1);
+    await keys.delete("b");
+    await vi.waitFor(() => expect(seen.map(({ type, name }) => `${type} ${name}`)).toEqual(["set a", "set b", "delete b"]), { timeout: 3_000 });
+    await store.close();
+  });
+
+  it("goes on from the oldest revision when the server removed the older ones, and ends with the adapter", async () => {
+    const { server, store } = open();
+    const keys = store.keySpace("cache");
+    const seen: EntryChange[] = [];
+    await keys.observe((change) => seen.push(change));
+    server.cut();
+    await keys.set("lost", 1);
+    await keys.set("last", 1);
+    server.compact();
+    await vi.waitFor(() => expect(server.log.filter(({ path }) => path === "/v3/watch")).toHaveLength(3), { timeout: 4_000 });
+    await keys.set("a", 1);
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual({ type: "set", name: "a" }));
+    await store.close();
+    // A different program writes to the same server.
+    await etcdRecords({ url, fetch: server.fetch }, "ctr-cache00000/").write("late", "1", {});
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(seen.at(-1)).toEqual({ type: "set", name: "a" });
+    expect(server.log.filter(({ path }) => path === "/v3/watch")).toHaveLength(3);
+  });
+});

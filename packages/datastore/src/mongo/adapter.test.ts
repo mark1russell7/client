@@ -45,7 +45,7 @@ function stubClient(hello: Record<string, unknown>, indexes: Record<string, stri
 describe("the capability lists of the MongoDB adapter", () => {
   it("differ in the lines of a batch, of a change of the catalog and of the feed, and each line of a replica set that the single server does not have needs a replica set", () => {
     const changed = CAPABILITY_IDS.filter((id) => JSON.stringify(MONGO_REPLICA_CAPABILITIES[id]) !== JSON.stringify(MONGO_SINGLE_CAPABILITIES[id]));
-    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-rule", "define-link"]);
+    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link"]);
     for (const id of changed) {
       expect(MONGO_REPLICA_CAPABILITIES[id].needs).toBe(REPLICA_SET);
       expect(MONGO_SINGLE_CAPABILITIES[id].level).toBe("none");
@@ -56,7 +56,7 @@ describe("the capability lists of the MongoDB adapter", () => {
   });
 
   it("have one good line for each capability, with the methods of the adapter", () => {
-    const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", close: async () => undefined };
+    const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", documents: () => undefined as never, close: async () => undefined };
     const replica: StoreAdapter = { ...methods, capabilities: MONGO_REPLICA_CAPABILITIES, observe: () => () => undefined };
     const single: StoreAdapter = { ...methods, capabilities: MONGO_SINGLE_CAPABILITIES };
     expect(adapterProblems(replica)).toEqual([]);

@@ -8,6 +8,15 @@ export interface GraphRead {
   readonly ids?: readonly string[];
 }
 
+/** One page of the rows of a table, in the order of the code points of their ids. */
+export interface GraphPage {
+  /** The start of each id. The default is each id. */
+  readonly prefix?: string | undefined;
+  /** The page starts after this id. */
+  readonly after?: string | undefined;
+  readonly limit: number;
+}
+
 /** One step of a commit. */
 export type GraphStep =
   | { readonly type: "set"; readonly shape: GraphShape; readonly record: GraphRecord }
@@ -42,6 +51,8 @@ export interface GraphStore {
   shapes(): Promise<ReadonlyMap<string, GraphShape>>;
   /** This method gives rows of a table in the order of their first write. */
   read(read: GraphRead): Promise<readonly GraphRecord[]>;
+  /** This method gives a page of the rows of a table. It reads no other row of a large table. */
+  page(shape: GraphShape, page: GraphPage): Promise<readonly GraphRecord[]>;
   /** This method gives the ids of the rows of a table in the order of their first write. */
   ids(shape: GraphShape): Promise<readonly string[]>;
   /**

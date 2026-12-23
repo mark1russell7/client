@@ -15,6 +15,7 @@ import { CONTRACT_CATALOG, row } from "../testing/fixtures.js";
 import type { DatastoreRow, StoreAdapter, StorePlan } from "./adapter.js";
 import { builtOn, CAPABILITY_IDS, CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
 import { openDatastore } from "./datastore.js";
+import { explainQuery } from "./explain.js";
 import { finishInCore, planQuery, prepareQuery, type PlanStep } from "./planner.js";
 import { DatastoreRefusal } from "./refusal.js";
 import { schemaOf } from "./schema.js";
@@ -145,6 +146,12 @@ const levels = fc.record({
 });
 
 describe("the planner", () => {
+  it("gives a plan with no conditions for a store with no list of its conditions", () => {
+    const plan = explainQuery({ format: "query/1", from: { table: "people" }, where: { "people.name": "Ada" } }, CONTRACT_CATALOG, memoryAdapter().capabilities);
+    expect(plan.ok).toBe(true);
+    expect(plan).not.toHaveProperty("conditions");
+  });
+
   it("gives the same rows, or refuses with the name of the capability, and tells who does each step", async () => {
     const outcomes = { split: 0, store: 0, core: 0, refused: 0 };
     await fc.assert(

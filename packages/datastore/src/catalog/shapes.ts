@@ -7,16 +7,16 @@
  *   as it reads each other container.
  */
 
-import { FILE_TYPE, FORMULA_TYPE, REF_TYPE, isLive, type Cardinality, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "./records.js";
+import { FILE_TYPE, FORMULA_TYPE, REF_TYPE, VECTOR_TYPE, isLive, type Cardinality, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "./records.js";
 
 /** The shapes of a container. */
-export const SHAPES = ["table", "document", "key", "file", "graph", "graphql"] as const;
+export const SHAPES = ["table", "document", "key", "file", "graph", "graphql", "event", "time"] as const;
 
 /** The shape of a container. */
 export type Shape = (typeof SHAPES)[number];
 
 /** The shapes of a container record. A container of the shape `table` is a table record. */
-export const CONTAINER_SHAPES = ["document", "key", "file", "graph", "graphql"] as const;
+export const CONTAINER_SHAPES = ["document", "key", "file", "graph", "graphql", "event", "time"] as const;
 
 /** The shape of a container record. */
 export type ContainerShape = (typeof CONTAINER_SHAPES)[number];
@@ -47,9 +47,21 @@ export interface TimeLimit {
   readonly field?: string;
 }
 
+/** The size of a container that keeps its newest records. The oldest records go when a new one has no place. */
+export interface SizeLimit {
+  /** The most bytes of the records. A store can count the bytes in its own form. */
+  readonly bytes: number;
+  /** The most records. */
+  readonly records?: number;
+}
+
 /** The settings of a container. The shape of the container tells which ones it permits. */
 export interface ContainerSettings {
   readonly timeLimit?: TimeLimit;
+  /** For the shape `document`: the container keeps its newest documents. A document is then written one time. */
+  readonly sizeLimit?: SizeLimit;
+  /** For the shape `document`: the id of the field with the time of a document. The store keeps the documents in the order of it. */
+  readonly timeField?: string;
   /** For the shape `key`: the regular expression that each key follows. */
   readonly keyPattern?: string;
   /** For the shape `key`: the type of each value. */
@@ -63,9 +75,9 @@ export interface ContainerSettings {
 }
 
 /** The names of the settings of a container. */
-export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "keyPattern", "valueType", "types", "maxBytes", "versions"];
+export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "sizeLimit", "timeField", "keyPattern", "valueType", "types", "maxBytes", "versions"];
 
-/** One container of a shape that is not `table`: a collection, a key space, a bucket, a graph or a GraphQL schema. */
+/** One container of a shape that is not `table`. Examples are a collection, a key space, a bucket and an event log. */
 export interface ContainerRecord extends CatalogRecord, ContainerSettings {
   /** The id of the namespace. A container with no namespace is in the first namespace, with the tables. */
   readonly namespace?: string;
@@ -78,8 +90,13 @@ export interface ContainerRecord extends CatalogRecord, ContainerSettings {
 }
 
 /**
- * The kinds of a field record. A document has the kind `field`. A graph has nodes and edges with fields. A GraphQL
- * schema has types with fields, operations, and the arguments of both.
+ * The kinds of a field record.
+ *
+ * - A document has the kind `field`, and a graph has nodes and edges with fields.
+ * - A GraphQL schema has types with fields, operations, and the arguments of both.
+ * - An event log has types of events with the fields of their data.
+ * - A group of series has the kind `type` for each series, with its labels as fields.
+ * - A bucket has a field for each key of the metadata of its files.
  */
 export const FIELD_KINDS = ["field", "node", "edge", "type", "operation", "argument"] as const;
 
@@ -121,8 +138,15 @@ export interface KeyRecord extends CatalogRecord {
   readonly primary?: boolean;
 }
 
-/** The kinds of an index: the order of the values, or the words of a text. */
-export const INDEX_KINDS = ["value", "text"] as const;
+/** The kinds of an index: the order of the values, the words of a text, or the nearest vectors. */
+export const INDEX_KINDS = ["value", "text", "vector"] as const;
+
+/** The model that made the vectors of an index. Two models give vectors that nobody can compare. */
+export interface VectorModel {
+  readonly name: string;
+  /** The count of the numbers of each vector. */
+  readonly dimensions: number;
+}
 
 /** One index. It makes a read fast, and it refuses no value: a key does that. */
 export interface IndexRecord extends CatalogRecord {
@@ -130,6 +154,8 @@ export interface IndexRecord extends CatalogRecord {
   readonly name: string;
   readonly fields: readonly string[];
   readonly kind: (typeof INDEX_KINDS)[number];
+  /** For the kind `vector`: the model of the vectors. A search with a vector of a different model is refused. */
+  readonly model?: VectorModel;
 }
 
 /** One rule that each record of a container follows, as a JSON Schema. */
@@ -224,11 +250,13 @@ export interface ShapeForm {
 /** What each shape permits. A new shape is a new line. */
 export const SHAPE_FORMS: Readonly<Record<Shape, ShapeForm>> = {
   table: { settings: [], roots: [], nested: {}, parts: ["keys", "indexes", "rules"], relations: true },
-  document: { settings: ["timeLimit"], roots: ["field"], nested: { field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },
+  document: { settings: ["timeLimit", "sizeLimit", "timeField"], roots: ["field"], nested: { field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },
   key: { settings: ["timeLimit", "keyPattern", "valueType"], roots: [], nested: {}, parts: [], relations: false },
-  file: { settings: ["timeLimit", "types", "maxBytes", "versions"], roots: [], nested: {}, parts: [], relations: false },
+  file: { settings: ["timeLimit", "types", "maxBytes", "versions"], roots: ["field"], nested: {}, parts: [], relations: false },
   graph: { settings: [], roots: ["node", "edge"], nested: { node: ["field"], edge: ["field"], field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },
   graphql: { settings: [], roots: ["type", "operation"], nested: { type: ["field"], field: ["argument"], operation: ["argument"] }, parts: [], relations: false },
+  event: { settings: ["timeLimit"], roots: ["type"], nested: { type: ["field"] }, parts: [], relations: false },
+  time: { settings: ["timeLimit"], roots: ["type"], nested: { type: ["field"] }, parts: [], relations: false },
 };
 
 /** This function gives the type of the items of a list at each depth, or the type itself. */
@@ -253,6 +281,7 @@ const COLUMN_VALUES: Readonly<Record<string, ValueType>> = {
   "yes-no": { type: "boolean" },
   "date": { type: "string", format: "date" },
   [FILE_TYPE]: { type: "array", items: { type: "string" } },
+  [VECTOR_TYPE]: { type: "array", items: { type: "number" } },
 };
 
 /** This function gives the type of the values of a column. A formula has the type of its result. */

@@ -15,6 +15,9 @@ import { PEOPLE, row } from "../testing/fixtures.js";
 import { NO_TEAMS_CATALOG, ROLE_CATALOG } from "../../test/graph-catalogs.js";
 import { comparePaths, pathRows } from "../../test/graph-paths.js";
 import { clearNeo4j, neo4jGraph } from "../../test/neo4j-graph.js";
+import { schemaAlgebra, type Catalog } from "../catalog/index.js";
+import { openDatastore } from "../contract/index.js";
+import { makeGraphAndRefuse } from "../../test/open-store.js";
 import { graphAdapter } from "./index.js";
 
 const url = process.env["GRAPH_TEST_URL"] ?? "";
@@ -29,7 +32,7 @@ afterAll(async () => {
   if (live) await clearNeo4j(url, prefix);
 });
 
-describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Graph") }, { describe: describe.runIf(live), it });
+describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Nodes and edges") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the graph adapter on a real server", () => {
   it("gives for a path of five steps the same rows as the SQLite adapter", async () => {
@@ -51,6 +54,13 @@ describe.runIf(live)("the graph adapter on a real server", () => {
     );
     // A test with no path proves nothing.
     expect(paths).toBeGreaterThanOrEqual(60);
+  });
+
+  it("gets a graph through the procedures, and refuses an edge between wrong kinds", async () => {
+    const catalog: Catalog = { workspace: "garden", tables: [], columns: [], links: [] };
+    const store = openDatastore({ catalog, adapter: await graphAdapter({ catalog, store: await create() }), changes: schemaAlgebra("garden") });
+    await makeGraphAndRefuse(store);
+    await store.close();
   });
 
   it("keeps the data of a link on its edge, also after a drop and an undo", async () => {

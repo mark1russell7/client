@@ -3,9 +3,11 @@
 import { isErr } from "@mark1russell7/optional";
 import { schemaChecker } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
-import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
-import { recordsIn, type RuleRecord } from "../catalog/shapes.js";
+import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, VECTOR_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+import { recordsIn, type ContainerRecord, type RuleRecord } from "../catalog/shapes.js";
 import { isFileCellValue } from "../file-cell/cell.js";
+import { containerTables, type ContainerTables, type TableSource } from "./container-tables.js";
+import { keyColumns } from "./key-parts.js";
 
 /** A `ref` column with its link and the id of the table that it points to. */
 export interface RefColumn {
@@ -37,6 +39,10 @@ export interface TableView {
   readonly unique: readonly (readonly ColumnRecord[])[];
   /** The rules of the values that the catalog defines. The type of a column is not one of them. */
   readonly rules: readonly TableRule[];
+  /** The container of keys that a query reads as this table. No write and no collection uses such a table. */
+  readonly container?: ContainerRecord;
+  /** For a table that a container gives: the source of its rows. A table of the catalog has none. */
+  readonly source?: TableSource;
 }
 
 /** The tables of a catalog. */
@@ -44,6 +50,8 @@ export interface Schema {
   readonly byId: ReadonlyMap<string, TableView>;
   readonly byName: ReadonlyMap<string, TableView>;
   readonly byStored: ReadonlyMap<string, TableView>;
+  /** The containers of keys that a query can read, by name. A name of a table or of two containers is not here. */
+  readonly keysByName: ReadonlyMap<string, TableView>;
   /** The `ref` columns that point to each table, with their tables. The key is the id of the table that they point to. */
   readonly incoming: ReadonlyMap<string, readonly { readonly from: TableView; readonly ref: RefColumn }[]>;
 }
@@ -72,18 +80,35 @@ function ruleOf({ id, field, schema }: RuleRecord, columns: readonly ColumnRecor
   return { column: columns.find((column) => column.id === field)!, id, permits, text: canonicalJson([field, schema]) };
 }
 
-/** This function reads the live tables of a good catalog. */
-export function schemaOf(catalog: Catalog): Schema {
+/** This function gives the containers of keys as tables for a query. A name that two of them have finds none. */
+function keyTables(catalog: Catalog, tables: ReadonlyMap<string, TableView>): ReadonlyMap<string, TableView> {
+  const live = recordsIn(catalog, "containers").filter((record) => isLive(record) && record.shape === "key");
+  const own = live.filter(({ name }) => !tables.has(name) && live.filter((other) => other.name === name).length === 1);
+  return new Map(
+    own.map((container): [string, TableView] => {
+      const { id, name, title, stored } = container;
+      return [name, { record: { id, name, title, stored, kind: "table" }, columns: keyColumns(container), stored: new Map(), refs: [], unique: [], rules: [], container }];
+    }),
+  );
+}
+
+/** The derived tables of a catalog with no containers. */
+const NO_CONTAINERS: ContainerTables = { tables: [], columns: [], links: [], sources: new Map() };
+
+/** This function reads the live tables of a good catalog. An adapter makes its collections from them. */
+export function schemaOf(catalog: Catalog, derived: ContainerTables = NO_CONTAINERS): Schema {
   const keys = byContainer(recordsIn(catalog, "keys"));
   const rules = byContainer(recordsIn(catalog, "rules"));
-  const links = new Map(catalog.links.filter(isLive).map((link) => [link.id, link]));
+  const allColumns = [...catalog.columns, ...derived.columns];
+  const links = new Map([...catalog.links, ...derived.links].filter(isLive).map((link) => [link.id, link]));
   const byId = new Map<string, TableView>();
   const byName = new Map<string, TableView>();
   const byStored = new Map<string, TableView>();
   const incoming = new Map<string, { from: TableView; ref: RefColumn }[]>();
-  for (const record of catalog.tables) {
+  for (const record of [...catalog.tables, ...derived.tables]) {
     if (!isLive(record) || (record.kind !== "table" && record.kind !== "join")) continue;
-    const own = catalog.columns.filter(({ table }) => table === record.id);
+    const source = derived.sources.get(record.id);
+    const own = allColumns.filter(({ table }) => table === record.id);
     const columns = own.filter(isLive).sort((a, b) => a.order - b.order);
     // The rule C5 gives each live `ref` column a live link and a side.
     const refs = columns
@@ -102,14 +127,18 @@ export function schemaOf(catalog: Catalog): Schema {
       refs,
       unique: distinct([...linked, ...keyed]),
       rules: (rules.get(record.id) ?? []).map((rule) => ruleOf(rule, columns)),
+      ...(source === undefined ? {} : { source }),
     };
     byId.set(record.id, view);
     byName.set(record.name, view);
     byStored.set(record.stored, view);
     for (const ref of refs) incoming.set(ref.target, [...(incoming.get(ref.target) ?? []), { from: view, ref }]);
   }
-  return { byId, byName, byStored, incoming };
+  return { byId, byName, byStored, incoming, keysByName: keyTables(catalog, byName) };
 }
+
+/** This function reads the tables of a good catalog that a query can read: its live tables, and the tables that its containers give. */
+export const querySchemaOf = (catalog: Catalog): Schema => schemaOf(catalog, containerTables(catalog));
 
 /** This function tells if a cell has no value. */
 export const isEmpty = (value: unknown): value is null | undefined => value === undefined || value === null;
@@ -118,7 +147,7 @@ export const isEmpty = (value: unknown): value is null | undefined => value === 
 // `@mark1russell7/coeval/query` does not export `isCellOf` in 0.39.6. After a release that exports it, use it here and remove the copy.
 
 /** This function tells if a text is a day of the calendar, for example `2026-02-28`. */
-function isDay(text: string): boolean {
+export function isDay(text: string): boolean {
   const time = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : Number.NaN;
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
 }
@@ -134,6 +163,7 @@ const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
   ["yes-no", (value: unknown) => typeof value === "boolean"],
   ["date", (value: unknown) => typeof value === "string" && isDay(value)],
   [FILE_TYPE, isFileCellValue],
+  [VECTOR_TYPE, (value: unknown) => Array.isArray(value) && value.length > 0 && value.every(Number.isFinite) && value.some((one) => one !== 0)],
 ]);
 
 /** The types whose cells are texts. A day is a text too, but not each text is a day. */

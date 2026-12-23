@@ -9,11 +9,27 @@
  *   changes nothing.
  * - `datastore.catalog.fromSchemas` and `datastore.catalog.toSchemas` move the schema documents to a catalog, and back. They
  *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
+ * - `datastore.catalog.fromGraphql` gives the typed changes that put the schema of a GraphQL service into a catalog. It is pure:
+ *   the caller asks the service, and it applies the changes.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
+ * - `datastore.data.get`, `list`, `write`, `patch`, `delete` and `transact` operate on the records of a container of any
+ *   shape. They open only the containers that the host gives with its option `dataOf`.
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
  * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
+ * - `datastore.search` gives the best rows of an index of a store of the host: by words, or by the nearest vectors.
+ * - `datastore.store.change` changes the definitions of an open store with typed changes.
+ * - `datastore.document.search`, `datastore.document.span` and `datastore.document.indexes` read the documents of a container
+ *   through its indexes, and the list of the indexes. `datastore.document.query` gives the rows of a query over nested fields and lists.
+ * - `datastore.document.map` gives the mapping of a container of documents to tables, with the rows of documents.
+ *   `datastore.document.unmap` gives the documents of the rows again. They are pure.
+ * - `datastore.graph.get`, `list`, `find` and `indexes` read the nodes and the edges of a graph container. `datastore.graph.set`
+ *   and `datastore.graph.delete` write one of them. Only these two and `datastore.store.change` write.
+ * - `datastore.store.import` reads the definitions of a store, and gives the change that adds them to the catalog.
+ *   `datastore.store.drift` gives each difference of the two. They change nothing: refer to `@procedures/datastore/import`.
+ * - `datastore.migration.plan` makes the plan of typed changes for a live store, and `datastore.migration.run` does its steps.
+ *   Refer to `@procedures/datastore/migrate`. Only the owner of a store has these four procedures: refer to `ownerOf`.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
@@ -26,11 +42,19 @@ import type { SchemaChange } from "./catalog/change.js";
 import type { Catalog } from "./catalog/records.js";
 import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
+import { mappingProcedures } from "./document/mapping-procedures.js";
+import { documentProcedures, openProcedures, type OpenStoreHost } from "./document/procedures.js";
+import { graphProcedures } from "./graph/procedures.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
+import { dataProcedures, type DataHost } from "./data/procedures.js";
 import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
-import { changeNeeds, shapesWithNoData } from "./contract/definitions.js";
-import { explainQuery } from "./contract/planner.js";
+import { changeNeeds } from "./contract/definitions.js";
+import { explainQuery } from "./contract/explain.js";
 import { DatastoreRefusal } from "./contract/refusal.js";
+import { ownerProcedures, type OwnerHostOptions } from "./owner.js";
+import { graphqlDraft } from "./graphql/definitions.js";
+import { graphqlSchemaOf, type GraphqlSchema } from "./graphql/schema.js";
+import { importChanges } from "./source/import.js";
 import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
 import {
@@ -40,6 +64,8 @@ import {
   CatalogChangeOutputSchema,
   CatalogCheckInputSchema,
   CatalogCheckOutputSchema,
+  CatalogFromGraphqlInputSchema,
+  CatalogFromGraphqlOutputSchema,
   CatalogFromSchemasInputSchema,
   CatalogFromSchemasOutputSchema,
   CatalogNeedsInputSchema,
@@ -53,11 +79,16 @@ import {
   FileReadOutputSchema,
   QueryNamesInputSchema,
   QueryNamesOutputSchema,
+  SEARCH_REFUSALS,
+  SearchInputSchema,
+  SearchOutputSchema,
   type CapabilitiesInput,
   type CapabilitiesOutput,
   type CatalogChangeInput,
   type CatalogChangeOutput,
   type CatalogCheckInput,
+  type CatalogFromGraphqlInput,
+  type CatalogFromGraphqlOutput,
   type CatalogFromSchemasInput,
   type CatalogNeedsInput,
   type CatalogNeedsOutput,
@@ -67,6 +98,8 @@ import {
   type FileReadInput,
   type QueryNamesInput,
   type QueryNamesOutput,
+  type SearchInput,
+  type SearchOutput,
 } from "./types.js";
 
 /** The name of the module. */
@@ -200,6 +233,55 @@ const catalogToSchemasProcedure: AnyProcedure = createProcedure()
   .handler(async ({ catalog }: CatalogCheckInput) => observed(pathToKey(TO_SCHEMAS_PATH), () => schemasOfCatalog(catalog), moveReport))
   .build();
 
+/** The path of `datastore.catalog.fromGraphql`. */
+const FROM_GRAPHQL_PATH = ["datastore", "catalog", "fromGraphql"];
+
+/** This function gives the answer for an error of the expected type. An other error is a fault of the code, so it goes on. */
+function answerOf(error: unknown, expected: typeof TypeError | typeof RangeError, code: "BAD_INTROSPECTION" | "NO_CONTAINER"): CatalogFromGraphqlOutput {
+  if (!(error instanceof expected)) throw error;
+  return { ok: false, code, message: error.message };
+}
+
+/** This function gives the changes that put a GraphQL service into a catalog. A bad introspection is an answer. */
+function changesOfGraphql({ catalog, name, title = name, container, introspection }: CatalogFromGraphqlInput): CatalogFromGraphqlOutput {
+  let schema: GraphqlSchema;
+  try {
+    schema = graphqlSchemaOf(introspection);
+  } catch (error) {
+    return answerOf(error, TypeError, "BAD_INTROSPECTION");
+  }
+  const draft = graphqlDraft({ name, title, schema });
+  try {
+    return { ok: true, changes: importChanges(catalog, draft, { container }), counts: { types: draft.types.length, operations: draft.operations?.length ?? 0 } };
+  } catch (error) {
+    return answerOf(error, RangeError, "NO_CONTAINER");
+  }
+}
+
+const catalogFromGraphqlProcedure: AnyProcedure = createProcedure()
+  .path(FROM_GRAPHQL_PATH)
+  .input(CatalogFromGraphqlInputSchema)
+  .output(CatalogFromGraphqlOutputSchema)
+  .meta({
+    description: "Give the typed changes that put the schema of a GraphQL service into a catalog: its types, its fields and its operations. A second import keeps the names that a person gave. It calls no service and it stores nothing, so apply the changes with datastore.catalog.change",
+    tags: ["datastore", "catalog", "graphql", "import"],
+    args: ["catalog", "name", "introspection"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: CatalogFromGraphqlInput) =>
+    observed(
+      pathToKey(FROM_GRAPHQL_PATH),
+      () => changesOfGraphql(input),
+      (answer) =>
+        answer.ok
+          ? { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.changes]: answer.changes.length } }
+          : { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] } },
+    ),
+  )
+  .build();
+
 /** The path of `datastore.capabilities`. */
 const CAPABILITIES_PATH = ["datastore", "capabilities"];
 
@@ -211,20 +293,36 @@ const CATALOG_READ: Effects = { reads: ["datastore"], writes: [], idempotent: tr
 
 /**
  * An open store, as the procedures use it. The procedures `datastore.query.*` read its `catalog`. A store with no catalog
- * gives them the code `NOT_FOUND`.
+ * gives them the code `NOT_FOUND`. The procedure `datastore.explain` reads its `takesOf` when it
+ * is there.
  */
-export type HostStore = Pick<Datastore, "system" | "capabilities"> & { readonly catalog?: Catalog | undefined };
+export type HostStore = Pick<Datastore, "system" | "capabilities"> & { readonly catalog?: Catalog | undefined } & Partial<Pick<Datastore, "takesOf">>;
+
+/** The search of an open store, as `datastore.search` uses it. */
+export type HostSearch = Pick<Datastore, "system" | "search">;
 
 /** The settings of a host. */
-export interface DatastoreHostOptions {
+export interface DatastoreHostOptions extends OwnerHostOptions {
   /**
    * This function gives an open store by its id, for the caller of the context. It gives `undefined` for an id with no
    * store, and for a store that the caller cannot see. The two cases have one answer, so a caller does not learn which
    * stores there are.
    */
   readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
+  /**
+   * This function gives the search of a store by its id, for the caller of the context. The result has the cells of rows, so
+   * the host gives it only to a caller that can read each row of the store. With no such function, no store has a search.
+   */
+  readonly searchOf?: (id: string, context: ProcedureContext) => HostSearch | undefined | Promise<HostSearch | undefined>;
   /** The files of the cells: the row of a cell for a caller, and the store of the media documents. With no such part, no cell has a file. */
   readonly files?: FileCellHost;
+  /** The store of a container for a caller and an access. With no such part, `datastore.data.*` opens no container. */
+  readonly dataOf?: DataHost;
+  /**
+   * The open store for a caller and a use. A use is a change of the definitions, or a read or a write of a container.
+   * With no such part, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store.
+   */
+  readonly openStoreOf?: OpenStoreHost;
 }
 
 /** This function makes the procedure `datastore.capabilities` for the stores of a host. */
@@ -264,7 +362,7 @@ async function needsOfChanges({ storeOf }: DatastoreHostOptions, input: CatalogN
   const applied = applyChanges(catalog, input.changes);
   if (applied.tag === "err") return { ok: false, problems: applied.error };
   const needs = changeNeeds(catalog, applied.value).map((capability) => ({ capability, ...(store !== undefined && { line: store.capabilities[capability] }) }));
-  return { ok: true, needs, noData: shapesWithNoData(catalog, applied.value) };
+  return { ok: true, needs, noData: [] };
 }
 
 /** This function gives the report of the needs: the count of the changes, the codes of the problems, and no name or id. */
@@ -416,8 +514,8 @@ async function explainStore({ storeOf }: DatastoreHostOptions, { store: id, quer
   const store = await storeOf?.(id, context);
   if (store?.catalog === undefined) return { ok: false, code: "NOT_FOUND" };
   try {
-    const answer = explainQuery(query, store.catalog, store.capabilities);
-    return answer.ok ? { ok: true, system: store.system, columns: answer.columns, steps: answer.steps } : answer;
+    const answer = explainQuery(query, store.catalog, store.capabilities, store.takesOf);
+    return answer.ok ? { ...answer, system: store.system } : answer;
   } catch (error) {
     if (!(error instanceof DatastoreRefusal) || error.capability === undefined) throw error;
     return { ok: false, code: "NO_CAPABILITY", capability: error.capability, message: error.message };
@@ -450,9 +548,52 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
     .handler(async (input: ExplainInput, context: ProcedureContext) => observed(pathToKey(EXPLAIN_PATH), () => explainStore(options, input, context), explainReport))
     .build();
 
+/** The effects of a procedure that reads rows of a store. */
+const ROW_READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
+
+/** The path of `datastore.search`. */
+const SEARCH_PATH = ["datastore", "search"];
+
+/** This function searches a table of a store of the host. A refusal of the rules is an answer. */
+async function searchStore({ searchOf }: DatastoreHostOptions, { store: id, ...request }: SearchInput, context: ProcedureContext): Promise<SearchOutput> {
+  const store = await searchOf?.(id, context);
+  if (store === undefined) return { ok: false, code: "NOT_FOUND" };
+  try {
+    return { ok: true, system: store.system, rows: (await store.search(request)).rows };
+  } catch (error) {
+    const code = error instanceof DatastoreRefusal ? SEARCH_REFUSALS.find((one) => one === error.code) : undefined;
+    if (code === undefined) throw error;
+    const { capability, message } = error as DatastoreRefusal;
+    return { ok: false, code, ...(capability === undefined ? {} : { capability }), message };
+  }
+}
+
+/** This function gives the report of a search: the count of the rows, or the code of the refusal. It has no word of the search. */
+function searchReport(answer: SearchOutput): CallReport {
+  if (answer.ok) return { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.system]: answer.system, [DATASTORE_ATTRIBUTES.rows]: answer.rows.length } };
+  return { outcome: "message" in answer ? "refused" : "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] } };
+}
+
+/** This function makes the procedure `datastore.search` for the stores of a host. */
+const searchProcedure = (options: DatastoreHostOptions): AnyProcedure =>
+  createProcedure()
+    .path(SEARCH_PATH)
+    .input(SearchInputSchema)
+    .output(SearchOutputSchema)
+    .meta({
+      description: "Give the best rows of an index of a table: by the words of its texts, or by the nearest vectors. A vector of a different model is refused, because its rank is wrong",
+      tags: ["datastore", "search", "words", "vector"],
+      args: ["store", "table", "index", "words"],
+      shorts: {},
+      output: "json",
+      effects: ROW_READ,
+    })
+    .handler(async (input: SearchInput, context: ProcedureContext) => observed(pathToKey(SEARCH_PATH), () => searchStore(options, input, context), searchReport))
+    .build();
+
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf)), ...ownerProcedures(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

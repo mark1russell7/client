@@ -6,8 +6,13 @@
 import type { QueryCell, QueryDocument } from "@mark1russell7/coeval/query";
 import type { CollectionStorage, StorageChangeEvent, StorageWriteOptions } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
+import type { StoreDefinitions } from "../import/definitions.js";
 import type { StoreBucket } from "./bucket.js";
 import { CAPABILITY_IDS, CAPABILITY_NEEDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
+import type { DocumentForm } from "../document/form.js";
+import type { GraphForm } from "../graph/form.js";
+import type { StoreDocuments } from "./documents.js";
+import type { StoreGraph } from "./graphs.js";
 import type { StoreKeySpace } from "./key-space.js";
 
 /** One row of a table: its id, and its cells by the stored name of each column. An empty cell has no key, or the value `null`. */
@@ -64,13 +69,36 @@ export interface StorePlan {
   readonly maxRows?: number | undefined;
 }
 
+/** The operators of a condition that a store can take. */
+export const CONDITION_OPERATORS = ["$eq", "$in", "$gt", "$gte", "$lt", "$lte"] as const;
+
+/** One condition that each row of a narrowed read follows. */
+export interface StoreCondition {
+  /** The stored name of the column, or `_id` for the id of the row. */
+  readonly column: string;
+  /** The type of the column. The order of a text is the order of its code units, and a store can have a different one. */
+  readonly type: string;
+  readonly operator: (typeof CONDITION_OPERATORS)[number];
+  /** The value, or the list of the values of `$in`. No value is `null`. */
+  readonly value: unknown;
+}
+
+/** A read of a collection that needs only the rows of some conditions. */
+export interface StoreRead {
+  readonly collection: string;
+  /** Each condition holds for the rows that the core needs. */
+  readonly where: readonly StoreCondition[];
+  /** The most rows that the core takes. The store can stop at one row more. */
+  readonly maxRows: number;
+}
+
 /** A change of the catalog that the store must follow, for example with a column or an index. */
 export interface StoreReshape {
   readonly before: Catalog;
   readonly after: Catalog;
 }
 
-/** One container of the shape `key` or `file`. The id does not change, so a rename or a move of the container moves no data. */
+/** One container of the shape `key`, `file`, `document` or `graph`. The id does not change, so a rename or a move of the container moves no data. */
 export interface StoreContainer {
   readonly id: string;
   /** The stored name. Two containers of different namespaces can have the same one. */
@@ -83,6 +111,8 @@ export interface StoreAdapter {
   readonly system: string;
   /** The capability list of this store, with its current settings. */
   readonly capabilities: CapabilityList;
+  /** The reason why the store is open for reads only. With it, the core refuses each write before a call to the store. */
+  readonly readOnly?: string | undefined;
   /** This method gives the reads of one table, by its stored name. A table with no row is an empty collection. */
   collection(stored: string): StoreCollection;
   /**
@@ -97,6 +127,13 @@ export interface StoreAdapter {
   /** This method gives the rows of a query. A store with the level `store` for a read capability has it. */
   run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
   /**
+   * This method gives the rows of a collection for the core, and it can use the conditions to give fewer rows. It can give
+   * rows that do not follow them, because the core evaluates the query again.
+   */
+  select?(read: StoreRead): Promise<readonly DatastoreRow[]>;
+  /** This method tells if `select` uses a condition: `true`, or the reason why the core does it. */
+  takes?(collection: string, condition: StoreCondition): true | string;
+  /**
    * This method makes the store follow a change of the catalog. It starts before the commit of the catalog. A second start
    * with the same change does nothing, because a commit that fails leaves the work of the first start.
    */
@@ -107,6 +144,21 @@ export interface StoreAdapter {
   keySpace?(container: StoreContainer): StoreKeySpace;
   /** This method gives the files of one container of the shape `file`. A store with the capability `file-value` has it. */
   bucket?(container: StoreContainer): StoreBucket;
+  /**
+   * This method gives the documents of one container of the shape `document`. The function `form` gives the current form of
+   * the container. A store with the capability `document-value` has it.
+   */
+  documents?(container: StoreContainer, form: () => DocumentForm): StoreDocuments;
+  /**
+   * This method gives the nodes and the edges of one container of the shape `graph`. The function `form` gives the current
+   * kinds of the container. A store with the capability `graph-value` has it.
+   */
+  graph?(container: StoreContainer, form: () => GraphForm): StoreGraph;
+  /**
+   * This method reads the definitions that the store has at this time: its containers with their fields, keys, indexes and links. It
+   * changes nothing. A reader of `./import` gives it to an adapter.
+   */
+  definitions?(): Promise<StoreDefinitions>;
   /** This method ends the use of the store. A second call does nothing. */
   close(): Promise<void>;
 }
@@ -119,19 +171,20 @@ export interface AdapterProblem {
 }
 
 /** The method that an adapter must have for the level `store` of a capability. */
-const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket">>> = {
+const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket" | "documents" | "graph">>> = {
   "filter": "run",
   "totals": "run",
   "link": "run",
   "full-join": "run",
   "sets": "run",
   "path": "run",
-  "nested": "run",
-  "search": "run",
+  "nested": "documents",
   "version": "versionOf",
   "feed": "observe",
   "key-value": "keySpace",
   "file-value": "bucket",
+  "document-value": "documents",
+  "graph-value": "graph",
 };
 
 /** This function gives the problem of one line, or nothing. */

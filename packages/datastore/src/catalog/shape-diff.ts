@@ -38,6 +38,8 @@ export function* shapeEdits(collection: ShapeCollection, old: AnyRecord, record:
 const FIELD_WORDS: Readonly<Record<string, string>> = {
   title: "the title",
   timeLimit: "the time limit",
+  sizeLimit: "the size limit",
+  timeField: "the field of the time",
   keyPattern: "the pattern of the keys",
   valueType: "the type of the values",
   types: "the permitted types",
@@ -50,6 +52,7 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   fields: "the list of fields",
   primary: "primary or not",
   kind: "the kind",
+  model: "the model of the vectors",
   field: "the field",
   schema: "the schema",
   via: "the field or the edge",

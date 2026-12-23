@@ -3,8 +3,12 @@
 import { describe, expect, it } from "vitest";
 import { recordsIn, type Catalog, type CollectionName } from "../catalog/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
+import { CONTAINER_SHAPES } from "../catalog/shapes.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
-import { definitionNeeds, shapesWithNoData } from "./definitions.js";
+import { memoryAdapter } from "../memory/index.js";
+import { schemaAlgebra } from "../catalog/index.js";
+import { catalogHash, DATA, definitionNeeds } from "./definitions.js";
+import { openDatastore } from "./index.js";
 
 const [people, tasks] = CONTRACT_CATALOG.tables;
 const age = CONTRACT_CATALOG.columns.find(({ name }) => name === "age")!;
@@ -53,13 +57,33 @@ describe("the needs of a change", () => {
   });
 });
 
-describe("the shapes with no data", () => {
-  it("are the shapes of the new live containers that an open datastore does not give", () => {
-    const graph = { ...cache!, id: "ctr-graph00000", name: "map", stored: "map", shape: "graph" as const };
-    const next = adding("containers", graph);
-    expect(shapesWithNoData(SHAPES_CATALOG, next)).toEqual(["graph"]);
-    expect(shapesWithNoData(next, next)).toEqual([]);
-    expect(shapesWithNoData(SHAPES_CATALOG, adding("containers", { ...graph, dropped: true }))).toEqual([]);
-    expect(shapesWithNoData(CONTRACT_CATALOG, SHAPES_CATALOG)).toEqual([]);
+describe("the hash of a catalog", () => {
+  it("is the same for a different order of the records, and for an empty list", () => {
+    const hash = catalogHash(CONTRACT_CATALOG);
+    expect(catalogHash({ ...CONTRACT_CATALOG, keys: [], tables: [...CONTRACT_CATALOG.tables].reverse(), columns: [...CONTRACT_CATALOG.columns].reverse() })).toBe(hash);
+    expect(catalogHash(editing("columns", age.id, { order: 9 }, CONTRACT_CATALOG))).not.toBe(hash);
+  });
+
+  it("holds a change to the catalog that it is for, and a dry run changes nothing", async () => {
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter(), changes: schemaAlgebra(CONTRACT_CATALOG.workspace) });
+    const base = catalogHash(store.catalog);
+    const rename = { op: "rename-table", table: tasks!.id, name: "jobs" } as const;
+    const dry = await store.change([rename], { base, dryRun: true });
+    expect(dry).toMatchObject({ ok: true, records: expect.any(Number) });
+    expect(store.catalog).toEqual(CONTRACT_CATALOG);
+    expect(await store.change([rename], { base })).toEqual(dry);
+    await expect(store.change([rename], { base })).rejects.toMatchObject({ code: "OLD_DEFINITIONS" });
+    await store.close();
+  });
+});
+
+describe("the shapes of the containers", () => {
+  it("have each a line for their data, and a new live container needs it", () => {
+    expect(Object.keys(DATA).sort()).toEqual([...CONTAINER_SHAPES].sort());
+    const api = { ...cache!, id: "ctr-api0000000", name: "api", stored: "api", shape: "graphql" as const };
+    const next = adding("containers", api);
+    expect(definitionNeeds(SHAPES_CATALOG, next)).toEqual(["define-container", "type-rows"]);
+    expect(definitionNeeds(next, next)).toEqual([]);
+    expect(definitionNeeds(SHAPES_CATALOG, adding("containers", { ...api, dropped: true }))).toEqual([]);
   });
 });

@@ -10,12 +10,17 @@ import type { CapabilityId } from "./capabilities.js";
  * - `NO_TABLE`: the catalog has no live table, or no live container of the shape, with the name or the id.
  * - `NO_CAPABILITY`: the call needs a capability with the level `none`.
  * - `TOO_MANY_ROWS`: the core must read more than `CORE_ROWS` rows.
- * - `BAD_ROWS`: a row, a key or a file breaks a rule of the catalog.
+ * - `BAD_ROWS`: a row, a key, a file or a document breaks a rule of the catalog.
+ * - `WRONG_MODEL`: a vector is not from the model of its index.
+ * - `WRONG_INDEX`: a search has words for an index of vectors, or a vector for an index of words.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
+ * - `READ_ONLY`: the call is a write, and the store is open for reads only or the source of the rows takes no such write.
+ * - `NO_DEFINITIONS`: the adapter has no reader of the definitions of its store.
+ * - `OLD_DEFINITIONS`: the store does not have the definitions that the changes or the plan are for.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
-/** One problem of a row. The table and the column are ids of the catalog. For a key or a file, `table` is its container and `row` is its name. */
+/** One problem of a row. The table and the column are ids of the catalog. For a key, a file or a document, `table` is its container and `row` is its name. */
 export interface RowProblem {
   /** The capability that found the problem. */
   readonly capability: "values" | "unique" | "keys";
