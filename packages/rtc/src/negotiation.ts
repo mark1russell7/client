@@ -4,6 +4,8 @@
  * - Each side of a connection can make an offer at each time. Two offers at the same time are a collision.
  * - In a collision, the polite peer drops its own offer and takes the offer of the other peer. The impolite peer ignores the other offer.
  * - `isPolite()` gives the role of each side from the two peer ids. The two sides always agree, and exactly one side is polite.
+ * - A connection that loses its path does not find a new one: it needs an ICE restart. `onConnectionState()`, `restartDue()` and
+ *   `onRemoteOffer()` tell when. The impolite side starts first, so a restart has no collision in most cases.
  * - The functions here only decide. The entry `/browser` does each step on an `RTCPeerConnection`.
  * This module has no browser and no Node import.
  */
@@ -83,4 +85,75 @@ export function remoteAnswerSet(state: NegotiationState): NegotiationState {
  */
 export function onCandidateError(state: NegotiationState): "swallow" | "raise" {
   return state.ignoreOffer ? "swallow" : "raise";
+}
+
+/** The wait after the state `disconnected`, in milliseconds. A connection can leave this state alone, for example after a short loss of packets. */
+export const DISCONNECTED_WAIT = 1_000;
+
+/** The polite side waits this time more than the impolite side before each restart, in milliseconds. */
+export const POLITE_RESTART_WAIT = 2_000;
+
+/** The waits after a restart before the next restart, in milliseconds. The last wait repeats while the member is in the call. */
+export const RESTART_WAITS: readonly number[] = [5_000, 8_000];
+
+/** The state of the restarts of one connection. */
+export interface RestartState {
+  /** True from the loss of the path until the state `connected`. One wait runs in this time. */
+  readonly lost: boolean;
+  /** The count of the restarts of the two sides after the loss of the path. */
+  readonly restarts: number;
+}
+
+/** The state of a connection with no loss of its path. */
+export const NO_RESTART: RestartState = { lost: false, restarts: 0 };
+
+/**
+ * The decision about a restart.
+ * - `none`: a wait that runs goes on.
+ * - `clear`: stop the wait.
+ * - `wait`: start a wait of `ms` in place of the wait that runs. Call `restartDue()` at its end.
+ * - `restart`: restart ICE, and start a wait of `ms` as for `wait`.
+ */
+export type RestartDecision = { readonly action: "none" } | { readonly action: "clear" } | { readonly action: "wait" | "restart"; readonly ms: number };
+
+/** The next state and the decision. */
+export interface RestartStep {
+  readonly state: RestartState;
+  readonly decision: RestartDecision;
+}
+
+/** This function counts a restart, and gives the wait before the next restart. */
+function restarted(state: RestartState, polite: boolean, action: "wait" | "restart"): RestartStep {
+  const wait = RESTART_WAITS[Math.min(state.restarts, RESTART_WAITS.length - 1)]!;
+  return { state: { lost: true, restarts: state.restarts + 1 }, decision: { action, ms: wait + (polite ? POLITE_RESTART_WAIT : 0) } };
+}
+
+/** This function decides what to do for a new `connectionState` of a connection. */
+export function onConnectionState(state: RestartState, polite: boolean, connection: string): RestartStep {
+  switch (connection) {
+    case "connected":
+    case "closed":
+      return { state: NO_RESTART, decision: { action: "clear" } };
+    case "disconnected":
+      if (state.lost) return { state, decision: { action: "none" } };
+      return { state: { lost: true, restarts: 0 }, decision: { action: "wait", ms: DISCONNECTED_WAIT + (polite ? POLITE_RESTART_WAIT : 0) } };
+    case "failed":
+      // After a restart, the wait for the next restart runs. Thus a connection that fails at once does not restart in a loop.
+      if (state.restarts > 0) return { state, decision: { action: "none" } };
+      if (!polite) return restarted(state, polite, "restart");
+      if (state.lost) return { state, decision: { action: "none" } };
+      return { state: { lost: true, restarts: 0 }, decision: { action: "wait", ms: POLITE_RESTART_WAIT } };
+    default:
+      return { state, decision: { action: "none" } };
+  }
+}
+
+/** This function decides what to do at the end of a wait. */
+export function restartDue(state: RestartState, polite: boolean): RestartStep {
+  return state.lost ? restarted(state, polite, "restart") : { state, decision: { action: "none" } };
+}
+
+/** This function decides what to do for an accepted offer of the other side. While the path is lost, the offer is a restart of the other side. */
+export function onRemoteOffer(state: RestartState, polite: boolean): RestartStep {
+  return state.lost ? restarted(state, polite, "wait") : { state, decision: { action: "none" } };
 }

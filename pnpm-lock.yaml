@@ -5909,6 +5909,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.0
         version: 2.1.5
+      '@mark1russell7/rigor-chaos':
+        specifier: ^0.5.0
+        version: 0.5.0
       typescript:
         specifier: ^7.0.2
         version: 7.1.2

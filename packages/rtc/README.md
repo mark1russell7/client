@@ -25,6 +25,16 @@ Each side of a connection can make an offer at each time. Two offers at the same
 - In a collision, the polite side drops its own offer. The impolite side ignores the other offer.
 - `onDescription()` and `onCandidateError()` give each decision. The entry `./browser` does the steps.
 
+## The restart of a connection
+
+A connection that loses its path does not find a new path alone, for example after a change of the network. It needs an ICE restart.
+
+- `onConnectionState()`, `restartDue()` and `onRemoteOffer()` decide when a side restarts. They are pure functions with no clock.
+- In the state `disconnected`, a side waits for `DISCONNECTED_WAIT` first. A short loss of packets thus causes no restart.
+- In the state `failed`, the impolite side restarts at once.
+- The polite side waits for `POLITE_RESTART_WAIT` more. Thus the two sides do not restart at the same time.
+- With no path after a restart, the next restart comes after the waits of `RESTART_WAITS`. The last wait repeats while the member is in the call.
+
 ## The relay
 
 A host makes one relay and gives it a room rule:
@@ -58,4 +68,6 @@ await call.leave();
 - The impolite side makes the first offer, so a join has no collision of offers. When no offer comes for `OFFER_WAIT`, the polite side makes it.
 - When the relay call of a signal fails, the call sends the signal again after the waits of `SIGNAL_WAITS`. A refused signal does not go again.
 - The state shows the error of a failed signal until the relay has the signal.
+- When a connection loses its path, the call restarts ICE on the same connection. The tracks and the streams stay.
+- A connection from your own `connect` needs the method `restartIce()` for this. The connection of the browser has it.
 - When the call loses its relay, the status is `reconnecting`. The call joins again after a short wait.
