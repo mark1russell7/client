@@ -3,7 +3,10 @@
  *
  * - `startCall()` joins a room through the relay and connects to each other member. Each connection does perfect negotiation
  *   (`negotiation.ts`), so either side can make an offer, and a collision ends well.
+ * - The impolite side makes the first offer of a connection. So a join has no collision, and no side rolls back its offer. In
+ *   the first connection of a page, Chromium can lose its gathering in a rollback: the connection then stays `new`, with no error.
  * - Each step of a connection runs after the step before it, in the sequence of the signals.
+ * - A signal whose relay call fails goes to the relay again after a short wait (`SIGNAL_WAITS`), before the signals after it.
  * - The local tracks go to each connection. The remote tracks of each member go to the state, so the page can play them.
  * - A lost relay (for example a new start of the host) gives the status `reconnecting`. The call closes its connections, joins
  *   again with a new peer id after a short wait, and connects again. The page shows the status.
@@ -105,6 +108,15 @@ export interface Call {
 /** The waits before a join again, in milliseconds. The last wait repeats. */
 export const REJOIN_WAITS: readonly number[] = [500, 1_000, 2_000, 5_000, 10_000];
 
+/** The longest wait of the polite side for the first offer of the other side, in milliseconds. Then the polite side makes the offer. */
+export const OFFER_WAIT = 2_000;
+
+/** The waits before a failed signal goes to the relay again, in milliseconds. The last wait repeats while the member is in the call. */
+export const SIGNAL_WAITS: readonly number[] = [250, 500, 1_000, 2_000, 5_000];
+
+/** The wire codes of a refused signal. The same signal gets the same answer, so the call does not send it again. */
+const REFUSED: ReadonlySet<string | undefined> = new Set(["NOT_FOUND", "FORBIDDEN", "UNAUTHORIZED", "VALIDATION_ERROR"]);
+
 /** The failures of the long poll in sequence after which the call joins again. */
 export const WAIT_FAILURES_BEFORE_REJOIN = 3;
 
@@ -116,6 +128,15 @@ interface Link {
   streams: StreamLike[];
   /** The last step of the link. Each new step runs after it. */
   tail: Promise<void>;
+  /**
+   * The last send to the member. Each signal is a separate call, and two calls can arrive in the other sequence.
+   * A candidate before its offer fails, so each send to a member starts after the send before it.
+   */
+  sends: Promise<void>;
+  /** The end of the wait of the polite side for the first offer of the member. */
+  offerWait: Cancel | undefined;
+  /** The last description from the member. A sender whose reply was lost sends the same description again. */
+  heard: SessionDescription | undefined;
 }
 
 /** This function gives the factory of the page: `new RTCPeerConnection(config)`. */
@@ -167,24 +188,30 @@ export function startCall(options: CallOptions): Call {
     tell();
   };
 
-  /**
-   * The last send to each member. Each signal is a separate call, and two calls can arrive in the other sequence.
-   * A candidate before its offer fails, so each send to a member starts after the send before it.
-   */
-  const sends = new Map<PeerId, Promise<void>>();
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => void clock.after(ms, resolve));
   const send = (to: PeerId, body: SignalBody): void => {
     const me = view?.me;
-    if (me === undefined) return;
-    const run = async (): Promise<void> => {
-      if (view?.me !== me) return;
-      await options.relay.signal(me, to, body);
-    };
-    const next = (sends.get(to) ?? Promise.resolve())
-      .then(run)
-      .catch((cause: unknown) => fail(`A signal to ${links.get(to)?.member.label ?? "a member"} failed: ${wordsOf(cause)}`));
-    sends.set(to, next);
-    void next.then(() => {
-      if (sends.get(to) === next) sends.delete(to);
+    const link = links.get(to);
+    if (me === undefined || link === undefined) return;
+    const isCurrent = (): boolean => view?.me === me && links.get(to) === link;
+    link.sends = link.sends.then(async () => {
+      let words: string | undefined;
+      for (let failures = 0; isCurrent(); failures += 1) {
+        try {
+          await options.relay.signal(me, to, body);
+          if (words !== undefined && error === words) {
+            error = undefined;
+            tell();
+          }
+          return;
+        } catch (cause) {
+          if (!isCurrent()) return;
+          words = `A signal to ${link.member.label} failed: ${wordsOf(cause)}`;
+          fail(words);
+          if (REFUSED.has(codeOf(cause))) return;
+          await pause(SIGNAL_WAITS[Math.min(failures, SIGNAL_WAITS.length - 1)]!);
+        }
+      }
     });
   };
   const step = (link: Link, run: () => Promise<void>): void => {
@@ -200,9 +227,9 @@ export function startCall(options: CallOptions): Call {
     const me = view?.me;
     if (me === undefined || links.has(member.peer)) return;
     const pc = connect({ iceServers });
-    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve() };
+    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, heard: undefined };
     links.set(member.peer, link);
-    pc.onnegotiationneeded = () =>
+    const offer = (): void =>
       step(link, async () => {
         link.negotiation = offerStarted(link.negotiation);
         try {
@@ -212,6 +239,14 @@ export function startCall(options: CallOptions): Call {
           link.negotiation = offerEnded(link.negotiation);
         }
       });
+    // The answer to the first offer has the local tracks too. The browser gives the event again when it needs one more offer.
+    pc.onnegotiationneeded = () => {
+      if (!link.polite || link.heard !== undefined) return offer();
+      link.offerWait ??= clock.after(OFFER_WAIT, () => {
+        link.offerWait = undefined;
+        offer();
+      });
+    };
     pc.onicecandidate = (event) => {
       if (event.candidate === null) return send(member.peer, { kind: "candidate", candidate: null });
       const candidate = decodeCandidate(event.candidate.toJSON());
@@ -231,6 +266,7 @@ export function startCall(options: CallOptions): Call {
     const link = links.get(peer);
     if (link === undefined) return;
     links.delete(peer);
+    link.offerWait?.();
     link.pc.close();
     tell();
   };
@@ -244,6 +280,10 @@ export function startCall(options: CallOptions): Call {
       case "bye":
         return close(from);
       case "description":
+        // A second answer fails in the state `stable`, and a second offer gives a second answer. So a copy does nothing.
+        if (link.heard?.type === body.description.type && link.heard.sdp === body.description.sdp) return;
+        link.heard = body.description;
+        link.offerWait?.();
         return step(link, async () => {
           const decided = onDescription(link.negotiation, link.polite, link.pc.signalingState as SignalingState, body.description);
           link.negotiation = decided.state;
