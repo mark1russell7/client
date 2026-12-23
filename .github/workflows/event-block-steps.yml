@@ -1,0 +1,55 @@
+name: Event block steps
+
+# What fills the longest block of the event loop in one sliced publish: the GC events by kind, the
+# handler calls and the rest (packages/client/bench/block-steps.ts, roadmap CLI-137). It is a report
+# with no gate. The budget of the block is in event-fan-out.yml.
+on:
+  pull_request:
+    paths:
+      - packages/client/bench/block-steps*.ts
+      - .github/workflows/event-block-steps.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  steps:
+    name: The steps of the block
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter mark1russell7-monorepo --filter "@procedures/client..."
+      - name: The steps at each size
+        working-directory: packages/client
+        run: |
+          mkdir -p bench-out
+          for size in 1000 10000 100000; do
+            node --import tsx bench/block-steps.ts --subscribers "$size" --children 5 --out "bench-out/steps-$size.json"
+          done
+      - name: The steps with a small and a large young generation
+        working-directory: packages/client
+        run: |
+          for young in 2 128; do
+            node --import tsx bench/block-steps.ts --subscribers 100000 --children 3 --young "$young" --out "bench-out/steps-100000-young-$young.json"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: event-block-steps
+          path: packages/client/bench-out/
+          if-no-files-found: error

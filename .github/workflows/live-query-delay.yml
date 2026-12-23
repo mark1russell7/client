@@ -7,7 +7,7 @@ name: Live query delay
 on:
   pull_request:
   schedule:
-    - cron: "24 4 * * 3"
+    - cron: "32 4 * * 3"
   workflow_dispatch:
     inputs:
       slow:
@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 3
       matrix:
         job: [1, 2, 3, 4, 5]
     steps:
