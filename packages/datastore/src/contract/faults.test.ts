@@ -14,7 +14,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { Client, createProcedure, createRegistry, defineModule, PortTransport, ProcedureServer, REGISTRY_READ_EFFECTS } from "@procedures/client";
 import fc from "fast-check";
-import { MongoClient, MongoNetworkError, MongoServerError } from "mongodb";
+import { MongoBulkWriteError, MongoClient, MongoNetworkError, MongoServerError, type BulkWriteResult } from "mongodb";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { faultyAdapter, STORE_SECRET } from "../../test/faulty-adapter.js";
@@ -61,6 +61,8 @@ describe("the reason of a fault", () => {
     ["Postgres with a closed socket", error({}, "Connection terminated unexpectedly"), "STORE_CUT"],
     ["MySQL that closes the connection", error({ code: "PROTOCOL_CONNECTION_LOST" }), "STORE_CUT"],
     ["a network error of MongoDB", new MongoNetworkError("connection 3 closed"), "STORE_CUT"],
+    ["a write of many documents that MongoDB did not answer", new MongoBulkWriteError(new MongoNetworkError("read ECONNRESET", { cause: error({ code: "ECONNRESET", syscall: "read" }) }), {} as BulkWriteResult), "STORE_CUT"],
+    ["a write of many documents with a wrong value", new MongoBulkWriteError({ message: "bad", code: 121 }, {} as BulkWriteResult), undefined],
     ["MongoDB with a new primary", new MongoServerError({ message: "not primary", code: 10107 }), "STORE_CUT"],
     ["a commit of MongoDB with no answer", error({ name: "MongoServerSelectionError", errorLabels: ["UnknownTransactionCommitResult"] }), "STORE_CUT"],
     ["a timeout of a fetch", error({ name: "TimeoutError" }), "STORE_TIMEOUT"],
@@ -86,6 +88,19 @@ describe("the reason of a fault", () => {
     const client = new MongoClient("mongodb://127.0.0.1:1/", { serverSelectionTimeoutMS: 50 });
     expect(storeFaultCode(await client.db("x").command({ ping: 1 }).catch((reason: unknown) => reason))).toBe("STORE_UNREACHABLE");
     await client.close();
+  });
+
+  it("does not say that nothing changed when the driver of MongoDB can have sent the write before", async () => {
+    // The driver sends a cut write again. When the second try finds no server, the caller gets only the error of the second try.
+    const client = new MongoClient("mongodb://127.0.0.1:1/", { serverSelectionTimeoutMS: 50 });
+    const selection = await client.db("x").collection("y").insertOne({}).catch((reason: unknown) => reason);
+    await client.close();
+    expect(new StoreFault("STORE_UNREACHABLE", "write", selection)).toMatchObject({ changed: "unknown", retryable: false });
+    expect(new StoreFault("STORE_UNREACHABLE", "write", new Error("in a different error", { cause: selection }))).toMatchObject({ changed: "unknown" });
+    expect(new StoreFault("STORE_UNREACHABLE", "read", selection)).toMatchObject({ changed: "nothing", retryable: true });
+    // The server or the driver can tell that no write is in the store.
+    for (const label of ["NoWritesPerformed", "TransientTransactionError"]) expect(new StoreFault("STORE_BUSY", "write", new MongoServerError({ message: "conflict", code: 112, errorLabels: [label] }))).toMatchObject({ changed: "nothing", retryable: true });
+    expect(new StoreFault("STORE_BUSY", "write", new MongoServerError({ message: "conflict", code: 112 }))).toMatchObject({ changed: "unknown" });
   });
 
   it("tells a person the reason, the effect and the next step, with no text of the store", async () => {

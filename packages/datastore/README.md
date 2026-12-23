@@ -280,7 +280,7 @@ A connection to a store can stop at each time. Then the call gives a `StoreFault
 
 | Code | What occurred |
 | --- | --- |
-| `STORE_UNREACHABLE` | No connection opens. The store did not get the call. |
+| `STORE_UNREACHABLE` | No connection opens. The driver of MongoDB tries a write again by itself, so for MongoDB the effect of a write is not known. |
 | `STORE_CUT` | The connection closed before the answer. |
 | `STORE_TIMEOUT` | The store gave no answer before the time limit of its driver. |
 | `STORE_BUSY` | A different program holds a lock of the store. |

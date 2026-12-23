@@ -13,7 +13,7 @@ import { isDatastoreRefusal } from "./refusal.js";
 /**
  * The codes of a fault.
  *
- * - `STORE_UNREACHABLE`: no connection opens, so the store did not get the call.
+ * - `STORE_UNREACHABLE`: no connection opens. A driver that tries again by itself can have sent the call before.
  * - `STORE_CUT`: the connection closed before the answer.
  * - `STORE_TIMEOUT`: the store gave no answer before the time limit of its driver.
  * - `STORE_BUSY`: a different program holds a lock, so the store did not do the call.
@@ -50,7 +50,7 @@ export class StoreFault extends Error {
 
   constructor(code: StoreFaultCode, work: StoreWork, cause?: unknown) {
     // A change of the definitions has more than one step, so the first steps can be in the store.
-    const changed = work === "read" || (work === "write" && (code === "STORE_UNREACHABLE" || code === "STORE_BUSY")) ? "nothing" : "unknown";
+    const changed = work === "read" || (work === "write" && (code === "STORE_UNREACHABLE" || code === "STORE_BUSY") && !canHaveWritten(cause)) ? "nothing" : "unknown";
     const next =
       changed === "nothing"
         ? "Nothing changed. Try again"
@@ -96,6 +96,29 @@ interface DriverError {
   readonly message?: unknown;
   readonly errorLabels?: unknown;
   readonly cause?: unknown;
+  readonly errorResponse?: unknown;
+}
+
+/** This function gives an error and its causes. A chain of causes with a circle must end. */
+function* chainOf(error: unknown): Generator<DriverError> {
+  for (let next = error, depth = 0; typeof next === "object" && next !== null && depth < 5; depth++) {
+    const own: DriverError = next;
+    yield own;
+    // A driver can put the error of the socket in its own error. The error of a bulk write of MongoDB has it in `errorResponse`.
+    next = own.cause ?? own.errorResponse;
+  }
+}
+
+/** The labels of an error of MongoDB that tell that no write is in the store. */
+const NO_WRITE_LABELS: ReadonlySet<unknown> = new Set(["NoWritesPerformed", "TransientTransactionError"]);
+
+/**
+ * This function tells if an earlier try of the driver can have put the write in the store. The driver of MongoDB sends a cut
+ * write again. When the second try finds no server, the error tells nothing of the first one.
+ */
+function canHaveWritten(cause: unknown): boolean {
+  const own = [...chainOf(cause)].filter(({ name }) => typeof name === "string" && name.startsWith("Mongo"));
+  return own.length > 0 && !own.some(({ errorLabels }) => Array.isArray(errorLabels) && errorLabels.some((label) => NO_WRITE_LABELS.has(label)));
 }
 
 /** This function gives the code of one error of a driver, without its causes. */
@@ -113,9 +136,8 @@ function ownCode({ name, code, errcode, syscall, message, errorLabels }: DriverE
 
 /** This function gives the code of the fault of an error, or nothing for an error of a different kind. It also reads the causes. */
 export function storeFaultCode(error: unknown): StoreFaultCode | undefined {
-  // A driver can put the error of the socket in its own error. A chain of causes with a circle must end.
-  for (let next = error, depth = 0; typeof next === "object" && next !== null && depth < 5; next = (next as DriverError).cause, depth++) {
-    const code = ownCode(next as DriverError);
+  for (const one of chainOf(error)) {
+    const code = ownCode(one);
     if (code !== undefined) return code;
   }
   return undefined;
