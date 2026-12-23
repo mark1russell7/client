@@ -12,34 +12,43 @@ APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
 APPS_GAPS_METRIC: dist/telemetry.d.ts#APPS_GAPS_METRIC
 APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
 APPS_SCOPE: dist/telemetry.d.ts#APPS_SCOPE
-APP_FAMILIES: dist/families.d.ts#APP_FAMILIES
+APP_CODE_LIMIT: dist/schema.d.ts#APP_CODE_LIMIT
+APP_FAMILIES: @procedures/access/app-rights#APP_FAMILIES (external)
 APP_FORMAT: dist/types.d.ts#APP_FORMAT
 APP_NAME_KEY: dist/app-context.d.ts#APP_NAME_KEY
 APP_NAME_PATTERN: dist/schema.d.ts#APP_NAME_PATTERN
-APP_RIGHTS: dist/families.d.ts#APP_RIGHTS
+APP_RIGHTS: @procedures/access/app-rights#APP_RIGHTS (external)
 APP_SCHEMA: dist/schema.d.ts#APP_SCHEMA
 APP_SCHEMA_ID: dist/schema.d.ts#APP_SCHEMA_ID
 AppAccess: dist/types.d.ts#AppAccess
 AppCheck: dist/types.d.ts#AppCheck
+AppCode: dist/types.d.ts#AppCode
+type AppCodeCheck: dist/code.d.ts#AppCodeCheck
+AppCodeProblemCode: dist/types.d.ts#AppCodeProblemCode
+AppComponent: dist/types.d.ts#AppComponent
 AppDependency: dist/types.d.ts#AppDependency
 AppDescription: dist/types.d.ts#AppDescription
-AppFamily: dist/families.d.ts#AppFamily
+type AppFamily: @procedures/access/app-rights#AppFamily (external)
 AppField: dist/types.d.ts#AppField
 AppGrant: dist/types.d.ts#AppGrant
 AppHistory: dist/types.d.ts#AppHistory
+type AppHostFacts: dist/code.d.ts#AppHostFacts
 AppIdentity: dist/types.d.ts#AppIdentity
 AppLifecycle: dist/types.d.ts#AppLifecycle
 AppManifest: dist/types.d.ts#AppManifest
 AppNeeds: dist/types.d.ts#AppNeeds
 AppNode: dist/check.d.ts#AppNode
 AppOperation: dist/types.d.ts#AppOperation
+AppOwnProcedure: dist/types.d.ts#AppOwnProcedure
 AppPath: dist/types.d.ts#AppPath
 AppPowers: dist/types.d.ts#AppPowers
 AppProblem: dist/types.d.ts#AppProblem
 AppProblemCode: dist/types.d.ts#AppProblemCode
-AppProcedure: dist/families.d.ts#AppProcedure
+type AppProcedure: @procedures/access/app-rights#AppProcedure (external)
+type AppRightsNeeds: @procedures/access/app-rights#AppRightsNeeds (external)
 AppRole: dist/types.d.ts#AppRole
 AppShape: dist/types.d.ts#AppShape
+AppSource: dist/types.d.ts#AppSource
 AppUpgrade: dist/types.d.ts#AppUpgrade
 AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
 AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
@@ -58,10 +67,13 @@ ArtifactApp: dist/artifact.d.ts#ArtifactApp
 ArtifactGap: dist/artifact.d.ts#ArtifactGap
 ArtifactGapCode: dist/artifact.d.ts#ArtifactGapCode
 CheckAppOptions: dist/check.d.ts#CheckAppOptions
+EXPORT_PATTERN: dist/schema.d.ts#EXPORT_PATTERN
 ExtraNeeds: dist/needs.d.ts#ExtraNeeds
 FIELD_TYPES: dist/schema.d.ts#FIELD_TYPES
 FieldType: dist/types.d.ts#FieldType
+MODULE_PATTERN: dist/schema.d.ts#MODULE_PATTERN
 NAME_PATTERN: dist/schema.d.ts#NAME_PATTERN
+NO_CODE: dist/code.d.ts#NO_CODE
 NO_NEEDS: dist/needs.d.ts#NO_NEEDS
 NeedsCheck: dist/needs.d.ts#NeedsCheck
 OPERATION_PATTERN: dist/schema.d.ts#OPERATION_PATTERN
@@ -76,7 +88,7 @@ ServedProcedure: dist/families.d.ts#ServedProcedure
 ShapeDescription: dist/types.d.ts#ShapeDescription
 ShapeKind: dist/types.d.ts#ShapeKind
 VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
-WAITING_FAMILIES: dist/families.d.ts#WAITING_FAMILIES
+WAITING_FAMILIES: @procedures/access/app-rights#WAITING_FAMILIES (external)
 WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
 appOfArtifact: dist/artifact.d.ts#appOfArtifact
 appOfContext: dist/app-context.d.ts#appOfContext
@@ -93,20 +105,26 @@ asApp: dist/app-context.d.ts#asApp
 checkApp: dist/check.d.ts#checkApp
 checkNeeds: dist/needs.d.ts#checkNeeds
 describeApp: dist/check.d.ts#describeApp
-exposeOfRights: dist/rights.d.ts#exposeOfRights
+exposeOfRights: @procedures/access/app-rights#exposeOfRights (external)
 extraCount: dist/needs.d.ts#extraCount
 extraNeeds: dist/needs.d.ts#extraNeeds
 extraNeedsText: dist/needs.d.ts#extraNeedsText
 hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
 leastNeeds: dist/needs.d.ts#leastNeeds
 narrowed: dist/needs.d.ts#narrowed
-permitsProcedure: dist/rights.d.ts#permitsProcedure
+operationWrites: dist/code.d.ts#operationWrites
+permitsProcedure: @procedures/access/app-rights#permitsProcedure (external)
 powerOf: dist/powers.d.ts#powerOf
 powersOfShape: dist/powers.d.ts#powersOfShape
-proceduresOfRights: dist/rights.d.ts#proceduresOfRights
+proceduresOfRights: @procedures/access/app-rights#proceduresOfRights (external)
+readCode: dist/code.d.ts#readCode
+readRights: @procedures/access/app-rights#readRights (external)
+refusalOfCall: @procedures/access/app-rights#refusalOfCall (external)
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
-rightOfProcedure: dist/families.d.ts#rightOfProcedure
-rightsOfCall: dist/rights.d.ts#rightsOfCall
+rightOfProcedure: @procedures/access/app-rights#rightOfProcedure (external)
+rightsOfCall: @procedures/access/app-rights#rightsOfCall (external)
+rightsOfHost: dist/code.d.ts#rightsOfHost
+rightsOfProcedures: @procedures/access/app-rights#rightsOfProcedures (external)
 servedFamilies: dist/families.d.ts#servedFamilies
 
 ## ./changes (dist/changes.d.ts): names
@@ -284,7 +302,7 @@ export type AppFieldName = AppFixedField | `powers.${string}`;
 export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
 
 ### dist/changes.d.ts#AppList
-export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades";
+export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades" | "components" | "procedures";
 
 ### dist/changes.d.ts#RENAMED_LISTS
 export declare const RENAMED_LISTS: readonly RenamedList[];
@@ -335,7 +353,7 @@ export interface AppNode {
 }
 
 ### dist/check.d.ts#CheckAppOptions
-export interface CheckAppOptions {
+export interface CheckAppOptions extends AppHostFacts {
     readonly apps?: readonly AppNode[];
 }
 
@@ -344,6 +362,30 @@ export declare function checkApp(value: unknown, options?: CheckAppOptions): App
 
 ### dist/check.d.ts#describeApp
 export declare function describeApp(manifest: AppManifest): AppDescription;
+
+### dist/code.d.ts#AppCodeCheck
+export interface AppCodeCheck {
+    readonly code: AppCode;
+    readonly problems: readonly AppProblem[];
+}
+
+### dist/code.d.ts#AppHostFacts
+export interface AppHostFacts {
+    readonly source?: AppSource | undefined;
+    readonly open?: ReadonlySet<string> | undefined;
+}
+
+### dist/code.d.ts#NO_CODE
+export declare const NO_CODE: AppCode;
+
+### dist/code.d.ts#operationWrites
+export declare function operationWrites(manifest: Pick<AppManifest, "operations">, operation: string): boolean;
+
+### dist/code.d.ts#readCode
+export declare function readCode(manifest: AppManifest, facts?: AppHostFacts): AppCodeCheck;
+
+### dist/code.d.ts#rightsOfHost
+export declare function rightsOfHost(facts?: AppHostFacts): readonly string[];
 
 ### dist/errors.d.ts#AppsError
 export declare class AppsError extends Error {
@@ -355,25 +397,6 @@ export declare class AppsError extends Error {
 
 ### dist/errors.d.ts#AppsErrorCode
 export type AppsErrorCode = "INVALID_MANIFEST" | "INVALID_APP_NAME";
-
-### dist/families.d.ts#APP_FAMILIES
-export declare const APP_FAMILIES: readonly AppFamily[];
-
-### dist/families.d.ts#APP_RIGHTS
-export declare const APP_RIGHTS: readonly string[];
-
-### dist/families.d.ts#AppFamily
-export interface AppFamily {
-    readonly name: string;
-    readonly title: string;
-    readonly procedures: readonly AppProcedure[];
-}
-
-### dist/families.d.ts#AppProcedure
-export interface AppProcedure {
-    readonly name: string;
-    readonly right: string;
-}
 
 ### dist/families.d.ts#ServedFamily
 export interface ServedFamily extends Omit<AppFamily, "procedures"> {
@@ -387,12 +410,6 @@ export interface ServedProcedure extends AppProcedure {
     readonly input?: unknown;
     readonly output?: unknown;
 }
-
-### dist/families.d.ts#WAITING_FAMILIES
-export declare const WAITING_FAMILIES: readonly string[];
-
-### dist/families.d.ts#rightOfProcedure
-export declare function rightOfProcedure(procedure: string): string | undefined;
 
 ### dist/families.d.ts#servedFamilies
 export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
@@ -414,6 +431,8 @@ export interface AppsApplyChangesOutput {
 export interface AppsCheckInput {
     readonly manifest: unknown;
     readonly apps?: readonly AppNode[] | undefined;
+    readonly source?: AppSource | undefined;
+    readonly open?: readonly string[] | undefined;
 }
 
 ### dist/module.d.ts#AppsCheckNeedsInput
@@ -554,17 +573,8 @@ export declare function powerOf(name: string): Power | undefined;
 ### dist/powers.d.ts#powersOfShape
 export declare function powersOfShape(shape: AppShape): PowerName[];
 
-### dist/rights.d.ts#exposeOfRights
-export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
-
-### dist/rights.d.ts#permitsProcedure
-export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
-
-### dist/rights.d.ts#proceduresOfRights
-export declare function proceduresOfRights(rights: readonly string[]): string[];
-
-### dist/rights.d.ts#rightsOfCall
-export declare function rightsOfCall(needs: Pick<AppNeeds, "rights">, callerRights: readonly string[]): string[];
+### dist/schema.d.ts#APP_CODE_LIMIT
+export declare const APP_CODE_LIMIT = 50;
 
 ### dist/schema.d.ts#APP_NAME_PATTERN
 export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
@@ -575,8 +585,14 @@ export declare const APP_SCHEMA: Readonly<Record<string, unknown>>;
 ### dist/schema.d.ts#APP_SCHEMA_ID
 export declare const APP_SCHEMA_ID = "https://mark1russell7.github.io/client/schemas/app-1.json";
 
+### dist/schema.d.ts#EXPORT_PATTERN
+export declare const EXPORT_PATTERN = "^[A-Za-z_$][A-Za-z0-9_$]*$";
+
 ### dist/schema.d.ts#FIELD_TYPES
 export declare const FIELD_TYPES: readonly FieldType[];
+
+### dist/schema.d.ts#MODULE_PATTERN
+export declare const MODULE_PATTERN = "^(?!db/)[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.ts$";
 
 ### dist/schema.d.ts#NAME_PATTERN
 export declare const NAME_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}$";
@@ -635,6 +651,28 @@ export interface AppCheck {
     readonly problems: readonly AppProblem[];
 }
 
+### dist/types.d.ts#AppCode
+export interface AppCode {
+    readonly components: readonly AppComponent[];
+    readonly procedures: readonly AppOwnProcedure[];
+    readonly rights: readonly string[];
+}
+
+### dist/types.d.ts#AppCodeProblemCode
+export type AppCodeProblemCode = "code-form" | "code-place" | "code-name" | "code-link" | "code-props" | "code-needs";
+
+### dist/types.d.ts#AppComponent
+export interface AppComponent {
+    readonly name: string;
+    readonly title?: string;
+    readonly module: string;
+    readonly export: string;
+    readonly schema: Readonly<Record<string, unknown>>;
+    readonly props?: Readonly<Record<string, unknown>>;
+    readonly data?: string;
+    readonly on?: Readonly<Record<string, string>>;
+}
+
 ### dist/types.d.ts#AppDependency
 export interface AppDependency {
     readonly name: string;
@@ -654,6 +692,8 @@ export interface AppDescription {
     readonly scheduled: readonly string[];
     readonly apps: readonly string[];
     readonly rights: readonly string[];
+    readonly components: readonly string[];
+    readonly procedures: readonly string[];
     readonly ungranted: readonly string[];
     readonly keepDays: number | null;
     readonly upgrades: number;
@@ -704,6 +744,8 @@ export interface AppManifest {
     readonly needs: AppNeeds;
     readonly history: AppHistory;
     readonly lifecycle: AppLifecycle;
+    readonly components?: readonly AppComponent[];
+    readonly procedures?: readonly AppOwnProcedure[];
 }
 
 ### dist/types.d.ts#AppNeeds
@@ -722,6 +764,14 @@ export interface AppOperation {
     readonly reads?: readonly string[];
     readonly writes?: readonly string[];
     readonly errors?: readonly string[];
+}
+
+### dist/types.d.ts#AppOwnProcedure
+export interface AppOwnProcedure {
+    readonly name: string;
+    readonly module: string;
+    readonly export: string;
+    readonly calls: readonly string[];
 }
 
 ### dist/types.d.ts#AppPath
@@ -750,7 +800,7 @@ export interface AppProblem {
 }
 
 ### dist/types.d.ts#AppProblemCode
-export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "unknown-right" | "wrong-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle";
+export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "unknown-right" | "wrong-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle" | AppCodeProblemCode;
 
 ### dist/types.d.ts#AppRole
 export interface AppRole {
@@ -766,6 +816,9 @@ export interface AppShape {
     readonly fields?: readonly AppField[];
     readonly stored?: boolean;
 }
+
+### dist/types.d.ts#AppSource
+export type AppSource = "folder" | "saved";
 
 ### dist/types.d.ts#AppUpgrade
 export interface AppUpgrade {

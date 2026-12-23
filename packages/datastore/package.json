@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/datastore",
   "version": "0.74.1",
-  "description": "The catalog of a datastore as data, the contract of a store adapter with its capability list, a memory adapter, the adapters of SQLite, MongoDB and a graph, the contract tests, the move from schema documents, and the procedures datastore.*.",
+  "description": "The catalog of a datastore as data, the contract of a store adapter with its capability list, a memory adapter, the SQL layer, the adapters of SQLite, Postgres, MySQL, MongoDB, a graph, Redis, etcd, a folder, the S3 interface, an event log, values over time and a GraphQL service, the contract tests, the move from schema documents, and the procedures datastore.*.",
   "keywords": [
     "datastore",
     "catalog",
@@ -10,6 +10,9 @@
     "tables",
     "adapter",
     "capabilities",
+    "postgres",
+    "mysql",
+    "sqlite",
     "procedures",
     "mcp"
   ],
@@ -33,6 +36,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./blob": {
+      "types": "./dist/blob/index.d.ts",
+      "import": "./dist/blob/index.js",
+      "default": "./dist/blob/index.js"
+    },
     "./catalog": {
       "types": "./dist/catalog/index.d.ts",
       "import": "./dist/catalog/index.js",
@@ -43,15 +51,65 @@
       "import": "./dist/contract/index.js",
       "default": "./dist/contract/index.js"
     },
+    "./definition-text": {
+      "types": "./dist/definition-text/index.d.ts",
+      "import": "./dist/definition-text/index.js",
+      "default": "./dist/definition-text/index.js"
+    },
+    "./etcd": {
+      "types": "./dist/etcd/index.d.ts",
+      "import": "./dist/etcd/index.js",
+      "default": "./dist/etcd/index.js"
+    },
+    "./events": {
+      "types": "./dist/events/index.d.ts",
+      "import": "./dist/events/index.js",
+      "default": "./dist/events/index.js"
+    },
+    "./eventlog": {
+      "types": "./dist/eventlog/index.d.ts",
+      "import": "./dist/eventlog/index.js",
+      "default": "./dist/eventlog/index.js"
+    },
     "./file-cell": {
       "types": "./dist/file-cell/index.d.ts",
       "import": "./dist/file-cell/index.js",
       "default": "./dist/file-cell/index.js"
     },
+    "./folder": {
+      "types": "./dist/folder/index.d.ts",
+      "import": "./dist/folder/index.js",
+      "default": "./dist/folder/index.js"
+    },
     "./graph": {
       "types": "./dist/graph/index.d.ts",
       "import": "./dist/graph/index.js",
       "default": "./dist/graph/index.js"
+    },
+    "./graphql": {
+      "types": "./dist/graphql/index.d.ts",
+      "import": "./dist/graphql/index.js",
+      "default": "./dist/graphql/index.js"
+    },
+    "./graphql-face": {
+      "types": "./dist/graphql-face/index.d.ts",
+      "import": "./dist/graphql-face/index.js",
+      "default": "./dist/graphql-face/index.js"
+    },
+    "./import": {
+      "types": "./dist/import/index.d.ts",
+      "import": "./dist/import/index.js",
+      "default": "./dist/import/index.js"
+    },
+    "./import/mongo": {
+      "types": "./dist/import/mongo.d.ts",
+      "import": "./dist/import/mongo.js",
+      "default": "./dist/import/mongo.js"
+    },
+    "./import/sqlite": {
+      "types": "./dist/import/sqlite.d.ts",
+      "import": "./dist/import/sqlite.js",
+      "default": "./dist/import/sqlite.js"
     },
     "./live": {
       "types": "./dist/live/index.d.ts",
@@ -62,6 +120,11 @@
       "types": "./dist/memory/index.d.ts",
       "import": "./dist/memory/index.js",
       "default": "./dist/memory/index.js"
+    },
+    "./migrate": {
+      "types": "./dist/migrate/index.d.ts",
+      "import": "./dist/migrate/index.js",
+      "default": "./dist/migrate/index.js"
     },
     "./module": {
       "types": "./dist/module.d.ts",
@@ -78,10 +141,45 @@
       "import": "./dist/move/index.js",
       "default": "./dist/move/index.js"
     },
+    "./mysql": {
+      "types": "./dist/mysql/index.d.ts",
+      "import": "./dist/mysql/index.js",
+      "default": "./dist/mysql/index.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres/index.d.ts",
+      "import": "./dist/postgres/index.js",
+      "default": "./dist/postgres/index.js"
+    },
+    "./redis": {
+      "types": "./dist/redis/index.d.ts",
+      "import": "./dist/redis/index.js",
+      "default": "./dist/redis/index.js"
+    },
     "./register": {
       "types": "./dist/register.d.ts",
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./s3": {
+      "types": "./dist/s3/index.d.ts",
+      "import": "./dist/s3/index.js",
+      "default": "./dist/s3/index.js"
+    },
+    "./series": {
+      "types": "./dist/series/index.d.ts",
+      "import": "./dist/series/index.js",
+      "default": "./dist/series/index.js"
+    },
+    "./source": {
+      "types": "./dist/source/index.d.ts",
+      "import": "./dist/source/index.js",
+      "default": "./dist/source/index.js"
+    },
+    "./sql": {
+      "types": "./dist/sql/index.d.ts",
+      "import": "./dist/sql/index.js",
+      "default": "./dist/sql/index.js"
     },
     "./sqlite": {
       "types": "./dist/sqlite/index.d.ts",
@@ -122,25 +220,40 @@
   },
   "dependencies": {
     "@mark1russell7/coeval": "^0.39.7",
+    "@mark1russell7/files": "^0.0.13",
     "@mark1russell7/optional": "^1.7.0",
     "@mark1russell7/rigor-generators": "^0.2.10",
+    "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/text": "^0.0.37",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "@procedures/collections": "workspace:*",
+    "@procedures/fs": "workspace:*",
     "@procedures/media": "workspace:*",
+    "graphql": "^16.15.0",
+    "jsonc-parser": "^3.3.1",
     "zod": "^4.6.5"
   },
   "peerDependencies": {
+    "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@mark1russell7/sqlite": "^0.9.0",
+    "@procedures/eventlog": "workspace:^",
     "@procedures/mongo": "workspace:^",
-    "mongodb": "^7.0.0"
+    "mongodb": "^7.0.0",
+    "polite-crawler": "^0.8.0"
   },
   "peerDependenciesMeta": {
+    "@mark1russell7/backup": {
+      "optional": true
+    },
     "@mark1russell7/rigor-testkit": {
       "optional": true
     },
     "@mark1russell7/sqlite": {
+      "optional": true
+    },
+    "@procedures/eventlog": {
       "optional": true
     },
     "@procedures/mongo": {
@@ -148,10 +261,15 @@
     },
     "mongodb": {
       "optional": true
+    },
+    "polite-crawler": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@mark1russell7/algebra": "^0.9.16",
     "@mark1russell7/backup": "^0.1.0",
+    "@mark1russell7/capacity": "^0.2.9",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/otel-ts": "^0.16.6",
     "@mark1russell7/rigor-bench": "^0.2.60",
@@ -167,14 +285,21 @@
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@procedures/browser": "workspace:*",
+    "@procedures/eventlog": "workspace:*",
     "@procedures/mcp-server": "workspace:*",
     "@procedures/mongo": "workspace:*",
+    "@procedures/sink": "workspace:*",
+    "@procedures/store": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "esbuild": "^0.28.2",
     "express": "^5.2.1",
+    "fake-indexeddb": "^6.2.5",
     "fast-check": "^4.10.2",
+    "mingo": "^7.2.8",
     "mongodb": "^7.0.0",
+    "pg": "^8.23.1",
+    "polite-crawler": "^0.8.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },
@@ -184,12 +309,18 @@
       ".",
       "./catalog",
       "./contract",
+      "./events",
       "./file-cell",
+      "./graphql",
+      "./import",
       "./live",
       "./memory",
+      "./migrate",
       "./module",
       "./move",
-      "./register"
+      "./register",
+      "./series",
+      "./source"
     ]
   }
 }

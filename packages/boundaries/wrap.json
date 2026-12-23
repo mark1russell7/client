@@ -1,0 +1,64 @@
+{
+  "home": "@mark1russell7/boundaries",
+  "entry": ".",
+  "namespace": [
+    "boundaries"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "workspacePackages": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "parserOptions": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "cwd": "root"
+        }
+      },
+      "defaultOptions": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "cwd": "root"
+        }
+      },
+      "boundaries": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its option packages can name a folder outside the root"
+        }
+      }
+    }
+  }
+}

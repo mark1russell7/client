@@ -5,7 +5,7 @@
  * - `list` gives the people, the members and the grants of each workspace that the caller reads.
  * - `explain` tells why a person has or does not have a right in a workspace. The caller must read the workspace, as for `list`.
  * - `check` decides a change with no write, so a page can ask for the step-up before the change.
- * - `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. The engine decides each change against the
+ * - `member.set`, `member.remove`, `role.set`, `role.remove`, `grant.set` and `grant.revoke` change the model. The engine decides each change against the
  *   model before the change (`checkChange`). The store writes the next model and appends the event of the change in one step.
  *
  * The check of a call does not start a procedure: it reads the model in the process. Thus the guard does not recurse.
@@ -14,10 +14,10 @@
 import { createProcedure, ServerError, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client/browser";
 import { z } from "zod";
 import { observeChange, PeopleChangeError, traceparentOf } from "./people-telemetry.js";
-import { changeEvent, checkChange, explainRight, peopleView, type ChangeDecision, type PeopleChange, type PeopleEvent, type PeopleView, type RightExplanation, type StepUp } from "./workspaces/changes.js";
+import { changeEvent, changeWorkspaces, checkChange, explainRight, peopleView, type ChangeDecision, type PeopleChange, type PeopleEvent, type PeopleView, type RightExplanation, type StepUp } from "./workspaces/changes.js";
 import { readable } from "./workspaces/checks.js";
 import { ACCESS, type WorkspaceModel } from "./workspaces/model.js";
-import { MEMBER_ROLES } from "./workspaces/roles.js";
+import { MEMBER_ROLES, WORKSPACE_RIGHTS } from "./workspaces/roles.js";
 
 /** One version of the model in the store. `version` changes with each write. */
 export interface PeopleSnapshot {
@@ -78,11 +78,23 @@ const MemberSetSchema = z.object({ workspace: Id, person: Id, role: z.enum(MEMBE
 const MemberRemoveSchema = z.object({ workspace: Id, person: Id });
 const GrantSetSchema = z.object({ from: Id, to: Id, access: z.array(z.enum(ACCESS)).min(1).max(ACCESS.length), why: z.string().max(500).optional() });
 const GrantRevokeSchema = z.object({ from: Id, to: Id });
+const RoleSchema = z.object({
+  id: Id.describe("The id of the role: small letters, digits and \"-\""),
+  title: z.string().min(1).max(200).describe("The name of the role for a person"),
+  rights: z.array(z.enum(WORKSPACE_RIGHTS.all as [string, ...string[]])).max(WORKSPACE_RIGHTS.all.length).describe("The rights that the role gives"),
+  includes: z.array(Id).max(100).optional().describe("The ids of other roles whose rights this role also gives"),
+  workspaces: z.array(Id).min(1).max(1000).optional().describe("The workspaces where the role applies. Absent: each workspace"),
+});
+const RoleWorkspace = Id.describe("One workspace where the role applies. The event of the change goes there");
+const RoleSetSchema = z.object({ workspace: RoleWorkspace, role: RoleSchema.describe("The role. It replaces the role of the same id") });
+const RoleRemoveSchema = z.object({ workspace: RoleWorkspace, role: Id.describe("The id of the role") });
 const ChangeSchema = z.discriminatedUnion("kind", [
   MemberSetSchema.extend({ kind: z.literal("member.set") }),
   MemberRemoveSchema.extend({ kind: z.literal("member.remove") }),
   GrantSetSchema.extend({ kind: z.literal("grant.set") }),
   GrantRevokeSchema.extend({ kind: z.literal("grant.revoke") }),
+  RoleSetSchema.extend({ kind: z.literal("role.set") }),
+  RoleRemoveSchema.extend({ kind: z.literal("role.remove") }),
 ]);
 const ExplainSchema = z.object({ person: Id.optional(), right: Id, workspace: Id });
 
@@ -120,7 +132,7 @@ export function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure
       const decision = checkChange(snapshot.model, request);
       if (!decision.ok) throw new PeopleChangeError(decision.code, decision.why, decision.problems);
       if (!decision.changed || request.actor === undefined) return { outcome: "unchanged" as const, changed: false, version: snapshot.version, event: null };
-      const event = changeEvent({ ...request, actor: request.actor }, decision.before, traceparentOf(span));
+      const event = changeEvent({ ...request, actor: request.actor }, decision.before, traceparentOf(span), changeWorkspaces(snapshot.model, input));
       const written = await options.store.commit({ expected: snapshot.version, model: decision.model, event });
       if (!written.ok) throw new PeopleChangeError("stale", "The model changed after the read. Read the model again, then send the change again.");
       return { outcome: "applied" as const, changed: true, version: written.version, event };
@@ -141,7 +153,7 @@ export function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure
       }
       return explainRight(model, person, input.right, input.workspace);
     }),
-    procedure(["check"], "Decide a change of a member or a grant with no write: the refusal and its reason, or the right that it uses", ChangeSchema, READS, async (input, context): Promise<PeopleCheckOutput> => {
+    procedure(["check"], "Decide a change of a member, a role or a grant with no write: the refusal and its reason, or the right that it uses", ChangeSchema, READS, async (input, context): Promise<PeopleCheckOutput> => {
       const caller = await options.callerOf(context);
       return checkOutput(checkChange((await options.store.read()).model, { actor: caller.person, change: input, stepUp: caller.stepUp, now: now() }));
     }),
@@ -156,6 +168,12 @@ export function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure
     ),
     procedure(["grant", "revoke"], "Stop the grant of a workspace in another workspace. It needs share on the target and a passkey step-up", GrantRevokeSchema, REMOVES, (input, context) =>
       change({ kind: "grant.revoke", ...input }, context),
+    ),
+    procedure(["role", "set"], "Define a role as a set of rights, or change it. It needs admin and a passkey step-up of an owner in each workspace where the role applies", RoleSetSchema, WRITES, (input, context) =>
+      change({ kind: "role.set", ...input }, context),
+    ),
+    procedure(["role", "remove"], "Remove a role that no member has. It needs admin and a passkey step-up of an owner in each workspace where the role applies", RoleRemoveSchema, REMOVES, (input, context) =>
+      change({ kind: "role.remove", ...input }, context),
     ),
   ];
 }

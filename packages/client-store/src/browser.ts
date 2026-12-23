@@ -4,7 +4,8 @@
  *
  * - `HybridStorage` keeps a local copy in front of a remote storage, with its errors and its types.
  * - `ApiStorage` is the remote storage over the collection procedures of a server.
- * - `EventsChangeFeed` pushes the remote changes to a `HybridStorage`.
+ * - `EventsChangeFeed` pushes the remote changes to a `HybridStorage`. `joinHints()` limits its rate.
+ * - `mapStorageKeys()` gives a storage other keys inside, for example one prefix for each partition.
  * - `ArtifactDbStorage` is a remote storage over the db of an artifact page (`window.claude.use("db")`).
  * - `TabCoordinator` lets one leader tab run the sync of a `HybridStorage`, and the other tabs
  *   copy its changes (roadmap CLI-25). It uses the Web Locks API and `BroadcastChannel`.
@@ -72,6 +73,11 @@ export type {
 export { ApiStorage } from "./storage/api.js";
 export type { ApiStorageOptions } from "./storage/api.js";
 export { EventsChangeFeed } from "./storage/feed.js";
+// At most one hint in each window of a feed, and a storage with other keys inside
+export { joinHints, joinedHint } from "./storage/hint-window.js";
+export type { JoinHintsOptions } from "./storage/hint-window.js";
+export { mapStorageKeys, prefixKeyMap } from "./storage/key-map.js";
+export type { StorageKeyMap } from "./storage/key-map.js";
 export type {
   ChangeEventSource,
   EventSubscriber,

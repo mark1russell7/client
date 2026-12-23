@@ -17,6 +17,8 @@ export type LiveChangesSince = { readonly ok: true; readonly changes: LiveChange
 
 /** A source of the rows and the changes of one query. */
 export interface LiveSource {
+  /** The name of the log of the positions. A source gives it when its log can start again with the same positions. */
+  readonly log?: string | undefined;
   /** This method gives the position of the last change. */
   head(): number;
   /** This method gives each row of the query at the head. */
@@ -30,14 +32,18 @@ export interface LiveSource {
   wait(position: number, ms: number, signal?: LiveSignal): Promise<boolean>;
 }
 
-/** This function gives the messages of the start of a session or of a read from `since`. */
-export function liveOpening(source: LiveSource, since: number | undefined): LiveMessage[] {
+/**
+ * This function gives the messages of the start of a session or of a read from `since`. `log` is the log of the last
+ * snapshot of the reader. A position of another log gives a reset. When the head moved with no change of the query, the
+ * changes have no row, so that the position of the reader moves too.
+ */
+export function liveOpening(source: LiveSource, since: number | undefined, log?: string): LiveMessage[] {
   if (since !== undefined) {
-    const found = source.changesSince(since);
+    const other = log !== undefined && source.log !== undefined && log !== source.log;
+    const found: LiveChangesSince = other ? { ok: false, reason: "ahead" } : source.changesSince(since);
     if (found.ok) {
       const { changes } = found;
-      const some = changes.rows.length > 0 || changes.out.length > 0;
-      return [...(some ? [changes] : []), { type: "caught-up", position: changes.position }];
+      return [...(changes.position > since ? [changes] : []), { type: "caught-up", position: changes.position }];
     }
     const snapshot = source.snapshot();
     return [{ type: "reset", reason: found.reason }, snapshot, { type: "caught-up", position: snapshot.position }];
@@ -57,6 +63,8 @@ function positionAfter(messages: readonly LiveMessage[], before: number | undefi
 export interface LiveSessionOptions {
   /** The position of the reader. With no position, the session starts with a snapshot. */
   readonly since?: number | undefined;
+  /** The log of the last snapshot of the reader. */
+  readonly log?: string | undefined;
   /** The time between two beats of an idle session, in ms. The default is 15000. */
   readonly beatMs?: number | undefined;
   /** The end of the session. */
@@ -72,7 +80,7 @@ export const DEFAULT_LIVE_BEAT_MS = 15_000;
  */
 export async function* liveSession(source: LiveSource, options: LiveSessionOptions = {}): AsyncGenerator<LiveMessage> {
   const { beatMs = DEFAULT_LIVE_BEAT_MS, signal } = options;
-  const opening = liveOpening(source, options.since);
+  const opening = liveOpening(source, options.since, options.log);
   yield* opening;
   let sent = positionAfter(opening, options.since) ?? source.head();
   const aborted = (): boolean => signal?.aborted === true;
@@ -91,9 +99,9 @@ export async function* liveSession(source: LiveSource, options: LiveSessionOptio
 }
 
 /** This function gives the answer of one read from `since`. With `waitMs`, it waits for a change after `since` first. */
-export async function liveAnswer(source: LiveSource, since: number | undefined, waitMs = 0, signal?: LiveSignal): Promise<LiveMessage[]> {
+export async function liveAnswer(source: LiveSource, since: number | undefined, waitMs = 0, signal?: LiveSignal, log?: string): Promise<LiveMessage[]> {
   if (since !== undefined && waitMs > 0 && source.head() === since) await source.wait(since, waitMs, signal);
-  return liveOpening(source, since);
+  return liveOpening(source, since, log);
 }
 
 /** One write of a memory source: a row, or the delete of an id. */
@@ -107,6 +115,8 @@ export interface MemoryLiveSourceOptions {
   readonly keep?: number | undefined;
   /** The clock of the waits. */
   readonly clock?: Clock | undefined;
+  /** The name of the log of the positions. Give a new name at each start, because the positions start again at 0. */
+  readonly log?: string | undefined;
 }
 
 /** A source in memory, with its writes. */
@@ -126,7 +136,7 @@ interface LoggedChange {
 
 /** This function gives a source in memory. Its first write has the position 1, and the empty source has the position 0. */
 export function memoryLiveSource(options: MemoryLiveSourceOptions = {}): MemoryLiveSource {
-  const { admits = () => true, keep = 1000, clock = realClock } = options;
+  const { admits = () => true, keep = 1000, clock = realClock, log: name } = options;
   const rows = new Map<string, LiveRow>();
   const log: LoggedChange[] = [];
   let head = 0;
@@ -137,9 +147,10 @@ export function memoryLiveSource(options: MemoryLiveSourceOptions = {}): MemoryL
   const sorted = (): LiveRow[] => [...rows.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   return {
+    log: name,
     head: () => head,
     rows: sorted,
-    snapshot: () => ({ type: "snapshot", position: head, rows: sorted() }),
+    snapshot: () => ({ type: "snapshot", position: head, ...(name === undefined ? {} : { log: name }), rows: sorted() }),
     changesSince(since) {
       if (since > head) return { ok: false, reason: "ahead" };
       if (since < oldest) return { ok: false, reason: "too-old" };

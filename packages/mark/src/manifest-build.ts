@@ -4,10 +4,11 @@
  * mark depends on each package that has procedures, so they are built before it.
  */
 
+import { createPrinter } from "@mark1russell7/text/print";
 import { loadEcosystemRegistry } from "./ecosystem.js";
 import { manifestPath, writeManifest } from "./manifest.js";
 
 const { registry, loaded, index } = await loadEcosystemRegistry(false, false);
 // Each command records the packages of its path: the lazy registry of a run loads only those (roadmap O93)
 const manifest = await writeManifest(registry.getAll(), index);
-console.log(`mark: ${manifestPath()} has ${manifest.commands.length} commands from ${loaded.length} packages`);
+createPrinter({ out: process.stdout }).line(`mark: ${manifestPath()} has ${manifest.commands.length} commands from ${loaded.length} packages`);

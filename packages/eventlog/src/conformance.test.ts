@@ -4,7 +4,7 @@ import { openDatabase } from "@mark1russell7/sqlite";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { encodeCursor, promiseBreaks, promisesOf, optionsSettings, simulate, type AppendResult, type CallFault, type ConformanceAdapter, type EventBackend, type EventEnvelope, type EventOptions, type History, type PlanStep } from "./index.js";
-import { memoryAdapter, replicatedAdapter, sampleOptions, smallOptions, sqliteAdapter } from "../test/backends.js";
+import { brokerAdapters, memoryAdapter, memoryBrokerAdapter, replicatedAdapter, sampleOptions, smallOptions, sqliteAdapter, threadAdapter } from "../test/backends.js";
 
 /** The count of the runs of a long search, for example `CONFORMANCE_RUNS=5000`. A normal run has one seed, so its coverage is the same at each start. */
 const RUNS: number | undefined = process.env["CONFORMANCE_RUNS"] === undefined ? undefined : Number(process.env["CONFORMANCE_RUNS"]);
@@ -25,9 +25,9 @@ const plan = fc.array(planStep, { minLength: 4, maxLength: 16 });
 const fault: fc.Arbitrary<CallFault | undefined> = fc.oneof({ weight: 12, arbitrary: fc.constant(undefined) }, { weight: 3, arbitrary: fc.constantFrom<CallFault>("before", "after", "twice", { ms: 15 }) });
 const faults = fc.array(fault, { maxLength: 40 });
 
-const ADAPTERS: readonly ConformanceAdapter[] = [memoryAdapter, sqliteAdapter, replicatedAdapter()];
+const ADAPTERS: readonly (readonly [string, ConformanceAdapter])[] = [...[memoryAdapter, sqliteAdapter, threadAdapter, replicatedAdapter(), memoryBrokerAdapter].map((adapter) => [adapter.support.name, adapter] as const), ...brokerAdapters];
 
-describe.each(ADAPTERS.map((adapter) => [adapter.support.name, adapter] as const))("the backend %s", (_, adapter) => {
+describe.each(ADAPTERS)("the backend %s", (_, adapter) => {
   it("holds each promise of each set of switches that it supports, with faults, failures, stops and lost hosts", async () => {
     await fc.assert(
       fc.asyncProperty(fc.nat({ max: 1_000_000 }), plan, faults, async (seed, steps, drawn) => {

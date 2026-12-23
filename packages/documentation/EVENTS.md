@@ -201,7 +201,32 @@ The bench `Event fan-out` measures the longest block of the event loop in one pu
 - The budget of a size is the worst median of the 6 runs plus the spread of the medians, rounded up to a whole millisecond.
 - Each night, the bench fails when the median of a size goes past its budget. `packages/client/bench/fan-out-budget.ts` holds the values, the runs and the check.
 - The jobs of the 6 runs had 5 CPU models: AMD EPYC 7763, 9V45 and 9V74, Intel Xeon Platinum 8573C and Intel Xeon 6975P-C. A block with a job on another model is no read.
-- The cause of the linear growth is not known (roadmap CLI-137). One slice of 256 handlers takes approximately 1.6 ms. At 100,000 handlers, the longest GC event is approximately a third of the block.
+
+The probe `packages/client/bench/block-steps.ts` divides the longest block of each publish into its parts (roadmap CLI-137). The table has the medians of three CI runs on Node.js 24. Each run has 5 children of 5 publishes:
+
+- [Run 1](https://github.com/mark1russell7/client/actions/runs/51217449827) is on Intel Xeon 6975P-C.
+- [Run 2](https://github.com/mark1russell7/client/actions/runs/51231284398) is on AMD EPYC 9V45.
+- [Run 3](https://github.com/mark1russell7/client/actions/runs/51245693299) is on AMD EPYC 9V74.
+
+| Handlers | Heap | Longest block of a publish | Its GC pause | The rest, near one slice |
+| --- | --- | --- | --- | --- |
+| 1,000 | 44, 48 and 45 MB | 0.9, 1.0 and 1.4 ms | 0 ms | 0.8, 0.8 and 1.2 ms |
+| 10,000 | 228, 229 and 231 MB | 6.2, 5.7 and 6.8 ms | 5.3, 4.5 and 5.6 ms | 1.1, 1.2 and 1.4 ms |
+| 100,000 | 1,458, 1,422 and 1,457 MB | 16.4, 21.0 and 26.1 ms | 13.0, 13.9 and 16.3 ms | 1.0, 1.0 and 1.4 ms |
+
+- A slice does not grow: it stays at approximately 1 ms at each size.
+- In most publishes, the pause of a minor GC makes the block. It grows with the subscribers. The bus cannot divide a GC pause, so smaller slices do not change it.
+- At 100,000 handlers, one publish of the 5 in each child has a much longer block: 70 to 155 ms. The bench above reads the worst publish of a child, so its 92 ms is this block.
+- The step of this long block is one step of the incremental marking of V8 on the main thread (`V8.GC_MC_INCREMENTAL`). Run 3 reads the phases of V8. The step takes 59 to 79 ms in 4 of the 5 long blocks of 82 to 96 ms.
+- In the fifth child, the end of a major GC takes 100 ms of 155 ms. Node.js reports no GC event for a marking step, so the GC events alone do not show it.
+- Node.js 26 has the same step: 49 to 61 ms in blocks of 64 to 77 ms.
+- V8 starts the marking when the heap grows to its limit. It reads the live objects, and 100,000 handlers have a heap of 1.4 GB in the bench. At 10,000 handlers, no long block has a marking step.
+- A smaller young generation (`--max-semi-space-size=2`) gives a longer median task, and blocks of 27 to 64 ms stay. With 128 MB, the pause of the minor GC gets two times longer.
+
+The block cannot be near one slice at 100,000 handlers. The bus gives the thread back after each slice of 1 ms, but it cannot divide a marking step or a GC pause of V8. The pause of a minor GC alone is longer than 10 ms.
+
+- Is a shorter block necessary? Divide the handlers between processes. With 10,000 handlers in a process, the longest block is 8 to 10 ms.
+- A smaller heap for each handler makes the marking step shorter too.
 
 ## The resubscribe after a reconnect
 

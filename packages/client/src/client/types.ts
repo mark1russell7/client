@@ -9,6 +9,7 @@ import type { Capability, ClearanceOrder } from "../procedures/types.js";
 import type { EventBus } from "../events/types.js";
 import type { Interceptor } from "../procedures/invoke.js";
 import type { ErrorMetadata } from "./errors/index.js";
+import type { CallEdge, CallShapeRule } from "../tracing/call-shape.js";
 
 /**
  * Method identifier using structured data (no string parsing needed).
@@ -410,4 +411,14 @@ export interface ClientOptions {
    * default is 64. A deeper call gets `FORBIDDEN` with the reason `depth`.
    */
   maxDepth?: number;
+
+  /**
+   * The facts of the edge of each call through the transport, for the trace shape. An example is
+   * `{ crossesWorkspace: true }` for a client of a different workspace. The client itself finds the
+   * place of the host and the fan-out of a batch.
+   */
+  callEdge?: CallEdge;
+
+  /** The rules that pick the trace shape of each call through the transport. The default is `DEFAULT_CALL_SHAPE_POLICY`. */
+  callShapePolicy?: readonly CallShapeRule[];
 }

@@ -223,19 +223,50 @@ pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: t
 
 The entry `@procedures/access/register` registers the procedures `access.pipeline.check`, `access.pipeline.plan` and `access.pipeline.move`. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
 
-## Changes of members and grants
+## The rights of an app
 
-A change of a member or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.
+The entry `@procedures/access/app-rights` has the procedures that an app can call, the right of each one, and the check of a call. It has no I/O, so a browser can use it. `@procedures/apps` exports the same names.
+
+A host has no map of its own. It gives only the names of the procedures that it opens to an app:
+
+```ts
+import { readRights, refusalOfCall, rightsOfProcedures } from "@procedures/access/app-rights";
+
+const open = new Set(["datastore.rows", "datastore.rowSave", "workflows.list"]);
+rightsOfProcedures(open); // => ["tables.read", "tables.write", "workflows.read"]
+
+const needs = ["tables.read", "tables.write"]; // needs.rights of the manifest
+refusalOfCall(needs, "datastore.rowSave", open); // => undefined: the call is permitted
+refusalOfCall(needs, "workflows.list", open); // => '"workflows.list" needs the right "workflows.read", and ...'
+refusalOfCall(needs, "datastore.tables", open); // => 'No right of an app gives "datastore.tables".'
+refusalOfCall(readRights(needs), "datastore.rowSave", open); // => a reason: the call writes
+```
+
+- `APP_FAMILIES` is the list, and `APP_RIGHTS` has the name of each right. No right gives another right.
+- `rightsOfProcedures(names)` gives the rights that a manifest can name on the host. It throws a `RangeError` for a name that no family has.
+- `refusalOfCall(rights, procedure, open)` gives the reason of a refusal, or undefined. The check of a manifest and a running call use this one rule.
+- The set `open` only closes procedures. A name in it that no family has stays closed.
+- `readRights(rights)` keeps the rights that only read, for a call that writes nothing.
+- `rightsOfCall(needs, callerRights)` gives the rights that the app needs and the caller also has. `exposeOfRights` makes them the expose rule of a server.
+
+The procedures `apps.families` and `apps.rightsOfCall` of `@procedures/apps` give the list and the rights of a call.
+
+## Changes of members, roles and grants
+
+A change of a member, a role or a grant is a typed record. `checkChange` decides it against the model before the change, and gives the next model. The engine gives each right, so the guard has no second rule set.
 
 | Change | Right of the actor |
 | --- | --- |
 | `member.set`, `member.remove` | `admin` on the workspace |
+| `role.set`, `role.remove` | `admin` on each workspace where the role applies, before and after the change |
 | `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
 
-- A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds.
+- A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds. A person also cannot define a role that gives their own role a new right.
 - Each change needs a passkey step-up of the actor, 5 minutes old or less. The host verifies the passkey and gives a `StepUp` record.
-- The actor must have the role `owner` in the workspace. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
-- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace.
+- The actor must have the role `owner` in the workspace. For a change of a role, this applies to each workspace of the role. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
+- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace, and no change removes a role that a member has.
+- A role with no `workspaces` applies in each workspace. Only a person who owns each one can define it. `changeWorkspaces` gives the workspaces of a change.
+- No change edits a built-in role.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
 
 `createPeopleModule` gives the module of the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call. `peopleProcedures` gives the same procedures as a list.
@@ -253,6 +284,6 @@ const registry = createRegistry(
 ```
 
 - `list`, `explain` and `check` read the model. `explain` refuses a workspace that the caller does not read. `check` decides a change with no write, so a page can ask for the passkey first.
-- `member.set`, `member.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
-- Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span.
+- `member.set`, `member.remove`, `role.set`, `role.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
+- Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span. The event of a role change also has each workspace of the role.
 - Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN, and a failure is an error record of severity ERROR, through `diagnostics` of `@mark1russell7/otel-ts/log`.

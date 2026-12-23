@@ -22,6 +22,9 @@ import type {
   ProcedureAnnounceMessage,
 } from "../types.js";
 import { ms, pathToMethod, type Duration } from "@procedures/client";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+
+const log = diagnostics("@procedures/peer");
 
 // =============================================================================
 // Types
@@ -213,7 +216,9 @@ async function discoverProcedures(
   } catch (error) {
     // If discovery fails, return empty procedures
     // The connection is still valid, just no auto-discovery
-    console.warn("Procedure discovery failed:", error);
+    log.warn("The discovery of the procedures of a peer failed, so the connection has no list of them", {
+      "exception.message": error instanceof Error ? error.message : String(error),
+    });
     return {
       peerId: "unknown",
       procedures: [],

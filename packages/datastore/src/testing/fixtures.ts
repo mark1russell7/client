@@ -1,7 +1,9 @@
 /** The catalog and the rows of the contract tests. The catalog has each delete rule, each cardinality and each type of a cell. */
 
+import { ok } from "@mark1russell7/optional";
 import type { Catalog, ColumnRecord, DeleteRule, LinkRecord, TableRecord } from "../catalog/records.js";
 import type { DatastoreRow } from "../contract/adapter.js";
+import type { CatalogChanges } from "../contract/datastore.js";
 
 const tail = (word: string): string => word.toLowerCase().slice(0, 10).padEnd(10, "0");
 
@@ -63,3 +65,6 @@ export const TASKS: readonly DatastoreRow[] = [
   row("t3", { title: "Plant", points: 3, owner: "p4" }),
   row("t4", { title: "Rest" }),
 ];
+
+/** The language of changes of the tests: one change is the full next catalog. */
+export const TO_CATALOG: CatalogChanges<Catalog, never> = { apply: (_catalog, [next]) => ok(next!), problemText: String };

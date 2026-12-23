@@ -1,0 +1,165 @@
+/**
+ * The child process of the HTTP heap test: a host and four clients in one process, over loopback.
+ *
+ * `node --expose-gc --import tsx bench/http-heap-arm.ts --calls <n> --windows <n> [--leak] [--gate]`
+ *
+ * It sends `calls` calls as a warm-up, then `calls` calls in each window. Before the first window
+ * and after the last one, the process is at rest and it takes a heap snapshot. The line of the result has the bytes
+ * for each call. The steps are the steps of the soak (`src/soak.test.ts`): values, streams that the reader stops,
+ * calls that the caller aborts, and quiet streams. With `--leak`, the handler keeps one small object for each
+ * call, so a test can show that the gate finds a leak. With `--gate`, the exit code is 1 when the
+ * objects of the program grow by more than `OBJECT_BYTES_PER_CALL` for each call.
+ */
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { writeHeapSnapshot } from "node:v8";
+import express from "express";
+import * as z from "zod";
+import { HttpTransport } from "../src/adapters/http/client/transport.js";
+import { HttpServerTransport } from "../src/adapters/http/server/transport.js";
+import { Client } from "../src/client/client.js";
+import { ms } from "../src/duration.js";
+import { createProcedure } from "../src/procedures/define.js";
+import { createRegistry } from "../src/procedures/module.js";
+import { pathToMethod } from "../src/server/method.js";
+import { ProcedureServer } from "../src/server/procedure-server.js";
+import { heapGrowth, heapSizes, type HeapSizes, type HeapSnapshot } from "./heap-growth.js";
+import { OBJECT_BYTES_PER_CALL } from "./http-heap-limit.js";
+
+const { values } = parseArgs({ options: { calls: { type: "string", default: "10000" }, windows: { type: "string", default: "1" }, leak: { type: "boolean", default: false }, gate: { type: "boolean", default: false } } });
+const calls = Number(values.calls);
+const windows = Number(values.windows);
+if (!Number.isInteger(calls) || calls < 1 || !Number.isInteger(windows) || windows < 1) throw new RangeError("--calls and --windows are whole numbers from 1");
+const gc = (globalThis as { gc?: () => void }).gc;
+if (gc === undefined) throw new Error("this process needs --expose-gc");
+
+const CLIENTS = 4;
+const kept: object[] = [];
+const sleep = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time));
+
+/** This function waits `time` milliseconds, or until the signal aborts. */
+function pause(time: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, time);
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
+const effects = { reads: [], writes: [] };
+const registry = createRegistry({
+  name: "heap",
+  procedures: [
+    createProcedure()
+      .path(["heap", "echo"])
+      .input(z.object({ n: z.number() }))
+      .output(z.number())
+      .meta({ effects })
+      .handler(async ({ n }) => {
+        if (values.leak) kept.push({ n });
+        return n;
+      })
+      .build(),
+    createProcedure()
+      .path(["heap", "slow"])
+      .input(z.object({}))
+      .output(z.string())
+      .meta({ effects })
+      .handler(async (_input, ctx) => {
+        await pause(200, ctx.signal);
+        return "done";
+      })
+      .build(),
+    createProcedure()
+      .path(["heap", "items"])
+      .input(z.object({ to: z.number(), gap: z.number() }))
+      .output(z.number())
+      .meta({ effects })
+      .handler(async function* (input: { to: number; gap: number }, ctx: { signal?: AbortSignal }) {
+        for (let n = 1; n <= input.to; n++) {
+          if (n > 1 && input.gap > 0) await pause(input.gap, ctx.signal);
+          if (ctx.signal?.aborted) return;
+          yield n;
+        }
+      } as never)
+      .build(),
+  ],
+});
+
+const host = new ProcedureServer({ registry, autoRegister: true });
+const app = express();
+const http = createServer(app);
+host.addTransport(new HttpServerTransport(host, { app, httpServer: http, keepAlive: ms(5) }));
+await host.start();
+await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", () => resolve()));
+const baseUrl = `http://127.0.0.1:${(http.address() as AddressInfo).port}/api`;
+const clients = Array.from({ length: CLIENTS }, () => new Client({ transport: new HttpTransport({ baseUrl }), throwOnError: true }));
+
+const items = pathToMethod(["heap", "items"]);
+async function step(client: Client, n: number): Promise<void> {
+  if (n % 70 === 0) {
+    for await (const item of client.stream<unknown, number>(items, { to: 1000, gap: 0 })) if (item === 3) break;
+  } else if (n % 110 === 0) {
+    const controller = new AbortController();
+    const call = client.call(pathToMethod(["heap", "slow"]), {}, { signal: controller.signal });
+    setTimeout(() => controller.abort(), 5);
+    await call.catch(() => undefined);
+  } else if (n % 130 === 0) {
+    for await (const _item of client.stream<unknown, number>(items, { to: 3, gap: 10 }));
+  } else if (n % 170 === 0) {
+    for await (const _item of client.stream<unknown, number>(items, { to: 3, gap: 10 })) break;
+  } else {
+    await client.call(pathToMethod(["heap", "echo"]), { n });
+  }
+}
+
+/** This function sends the calls of one window. */
+async function send(): Promise<void> {
+  await Promise.all(
+    clients.map(async (client) => {
+      for (let n = 1; n <= calls / CLIENTS; n++) await step(client, n);
+    }),
+  );
+}
+
+/** This function waits until the process is at rest, and collects the garbage. The callbacks of a collection can free more objects. */
+async function rest(): Promise<number> {
+  await sleep(500);
+  for (let turn = 0; turn < 3; turn++) {
+    gc!();
+    await sleep(20);
+  }
+  return process.memoryUsage().heapUsed;
+}
+
+// The snapshots go to files, and the process reads them at the end. In the heap, the first one is a part of the second one.
+const folder = mkdtempSync(join(tmpdir(), "http-heap-"));
+const sizesIn = (file: string): HeapSizes => heapSizes(JSON.parse(readFileSync(file, "utf8")) as HeapSnapshot);
+
+await send();
+await rest();
+const before = writeHeapSnapshot(join(folder, "before.heapsnapshot"));
+let used = await rest();
+/** The growth of `heapUsed` in each window, in bytes for each call */
+const perWindow: number[] = [];
+for (let window = 0; window < windows; window++) {
+  await send();
+  const now = await rest();
+  perWindow.push((now - used) / calls);
+  used = now;
+}
+const after = writeHeapSnapshot(join(folder, "after.heapsnapshot"));
+const growth = heapGrowth(sizesIn(before), sizesIn(after));
+rmSync(folder, { recursive: true, force: true });
+const total = calls * windows;
+const objectsPerCall = growth.objects / total;
+console.log(`http-heap ${JSON.stringify({ calls, windows, objectsPerCall, enginePerCall: growth.engine / total, perWindow, top: growth.top })}`);
+process.exit(values.gate && objectsPerCall >= OBJECT_BYTES_PER_CALL ? 1 : 0);

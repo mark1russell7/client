@@ -12,7 +12,7 @@
  *   before (D6).
  */
 import { context, createContextKey, isSpanContextValid, propagation, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
-import type { Attributes, Context, Span, TextMapSetter } from "@opentelemetry/api";
+import type { Attributes, Context, Span, SpanOptions, TextMapSetter } from "@opentelemetry/api";
 import type { ServerAddress } from "../client/types.js";
 import { isCallerErrorCode } from "../client/errors/known-codes.js";
 import { newIdempotencyKey } from "../procedures/idempotency.js";
@@ -135,11 +135,12 @@ export function hasApiTracer(): boolean {
 
 /**
  * This function starts a span of the API, or gives undefined when no SDK gives the span ids of
- * its own. With no SDK, the API gives a span with no ids, or with the ids of its parent.
+ * its own. With no SDK, the API gives a span with no ids, or with the ids of its parent. `more` has
+ * the links of the span, and `root` for a span that starts a new trace.
  */
-export function startApiSpan(name: string, kind: SpanKind, parent: Context, attributes?: Attributes): Span | undefined {
+export function startApiSpan(name: string, kind: SpanKind, parent: Context, attributes?: Attributes, more?: Pick<SpanOptions, "links" | "root">): Span | undefined {
   const parentSpan = trace.getSpanContext(parent);
-  const span = trace.getTracer(TRACER_NAME).startSpan(name, attributes === undefined ? { kind } : { kind, attributes }, parent);
+  const span = trace.getTracer(TRACER_NAME).startSpan(name, attributes === undefined ? { kind, ...more } : { kind, attributes, ...more }, parent);
   const own = span.spanContext();
   if (isSpanContextValid(own) && own.spanId !== parentSpan?.spanId) return span;
   span.end();

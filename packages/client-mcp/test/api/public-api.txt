@@ -6,11 +6,14 @@
 
 ## . (dist/index.d.ts): names
 
+type BundleModuleExports: dist/module-file.d.ts#BundleModuleExports
 type BundleSurfaceModule: dist/surface.d.ts#BundleSurfaceModule
 DEFAULT_ELICIT_TIMEOUT_MS: dist/transport/mcp-transport.d.ts#DEFAULT_ELICIT_TIMEOUT_MS
 DEFAULT_SERVE_BUNDLE: dist/procedures/mcp/serve.d.ts#DEFAULT_SERVE_BUNDLE
+DEFAULT_TOOL_TIMEOUT_MS: dist/server-config.d.ts#DEFAULT_TOOL_TIMEOUT_MS
 DEFAULT_UNTRUSTED_TAG: dist/untrusted.d.ts#DEFAULT_UNTRUSTED_TAG
 type HttpTransportOptions: dist/types.d.ts#HttpTransportOptions
+type LoadedModuleExports: dist/module-file.d.ts#LoadedModuleExports
 MCP_HTTP_LIMITS: dist/transport/guard.d.ts#MCP_HTTP_LIMITS
 MCP_TASK_LIMITS: dist/tasks.d.ts#MCP_TASK_LIMITS
 type McpFace: dist/face.d.ts#McpFace
@@ -71,6 +74,9 @@ encodePath: @procedures/mcp#encodePath (external)
 exposeRule: dist/surface.d.ts#exposeRule
 guardMcpRequest: dist/transport/guard.d.ts#guardMcpRequest
 importBundles: dist/surface.d.ts#importBundles
+isModuleFile: dist/module-file.d.ts#isModuleFile
+loadBundleModule: dist/module-file.d.ts#loadBundleModule
+loadModuleFile: dist/module-file.d.ts#loadModuleFile
 mcpExposeRule: dist/host.d.ts#mcpExposeRule
 mcpFace: dist/face.d.ts#mcpFace
 mcpListToolsProcedure: dist/procedures/mcp/list-tools.d.ts#mcpListToolsProcedure
@@ -80,6 +86,10 @@ mcpTaskShareKey: dist/tasks.d.ts#mcpTaskShareKey
 mergeContent: dist/surface.d.ts#mergeContent
 mergeInstructions: dist/surface.d.ts#mergeInstructions
 mergeSurfaces: dist/surface.d.ts#mergeSurfaces
+moduleFileUrl: dist/module-file.d.ts#moduleFileUrl
+namespacesOf: dist/module-file.d.ts#namespacesOf
+parseListing: dist/server-config.d.ts#parseListing
+parseTimeout: dist/server-config.d.ts#parseTimeout
 prepareServe: dist/procedures/mcp/serve.d.ts#prepareServe
 procedureToMcpTool: @procedures/mcp#procedureToMcpTool (external)
 proceduresToMcpTools: @procedures/mcp#proceduresToMcpTools (external)
@@ -99,6 +109,10 @@ registerMcpProcedures: dist/module.d.ts#registerMcpProcedures
 
 mcpModule: dist/module.d.ts#mcpModule
 registerMcpProcedures: dist/module.d.ts#registerMcpProcedures
+
+## bin: 1 commands
+
+procedures-mcp: ./dist/bin.js
 
 ## Declarations
 
@@ -254,6 +268,32 @@ export declare function mcpExposeRule(registry: ProcedureRegistry, options: Pick
 ### dist/host.d.ts#redirectConsoleToStderr
 export declare function redirectConsoleToStderr(): void;
 
+### dist/module-file.d.ts#BundleModuleExports
+export interface BundleModuleExports extends BundleSurfaceModule {
+    default?: ProcedureModule;
+    mcpHostModules?: readonly ProcedureModule[];
+}
+
+### dist/module-file.d.ts#LoadedModuleExports
+export type LoadedModuleExports = BundleModuleExports & {
+    default: ProcedureModule;
+};
+
+### dist/module-file.d.ts#isModuleFile
+export declare function isModuleFile(bundle: string): boolean;
+
+### dist/module-file.d.ts#loadBundleModule
+export declare function loadBundleModule(bundle: string, cwd?: string): Promise<LoadedModuleExports>;
+
+### dist/module-file.d.ts#loadModuleFile
+export declare function loadModuleFile(bundle: string, cwd?: string): Promise<LoadedModuleExports>;
+
+### dist/module-file.d.ts#moduleFileUrl
+export declare function moduleFileUrl(bundle: string, cwd?: string): string;
+
+### dist/module-file.d.ts#namespacesOf
+export declare function namespacesOf(module: ProcedureModule): string[];
+
 ### dist/module.d.ts#mcpModule
 export declare const mcpModule: ProcedureModule;
 
@@ -296,6 +336,15 @@ export declare const mcpServeProcedure: AnyProcedure;
 
 ### dist/procedures/mcp/serve.d.ts#prepareServe
 export declare function prepareServe(input: ServeOptions, from?: string, registry?: ProcedureRegistry): Promise<ServeSetup>;
+
+### dist/server-config.d.ts#DEFAULT_TOOL_TIMEOUT_MS
+export declare const DEFAULT_TOOL_TIMEOUT_MS = 600000;
+
+### dist/server-config.d.ts#parseListing
+export declare function parseListing(value: string | undefined): McpToolListing | undefined;
+
+### dist/server-config.d.ts#parseTimeout
+export declare function parseTimeout(value: string | undefined): number;
 
 ### dist/surface.d.ts#BundleSurfaceModule
 export interface BundleSurfaceModule {

@@ -1,6 +1,6 @@
 /**
  * The tests of the typed changes. Random walks of changes start from random valid catalogs. Each change gives a catalog
- * that follows the rules C1 to C9, the undo gives each record back, and a rename writes one record.
+ * that follows the rules, the undo gives each record back, and a rename writes one record.
  */
 
 import { canonicalJson, seedOf } from "@mark1russell7/rigor-generators";
@@ -8,17 +8,22 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { catalogs, fullCatalogs } from "../../test/arbitraries.js";
 import { OPS, steps, walk, type Walk } from "../../test/changes.js";
+import { fullShapeCatalogs, shapeCatalogs } from "../../test/shapes.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
-import { applyChanges, checkCatalog, isLive, readersOf, undoChanges, type Catalog, type CatalogRecord, type ChangeProblem, type SchemaChange } from "./index.js";
+import { applyChanges, checkCatalog, COLLECTION_NAMES, CONTAINER_SHAPES, isLive, readersOf, recordsIn, SHAPE_COLLECTION_NAMES, undoChanges, type Catalog, type CatalogRecord, type ChangeProblem, type SchemaChange } from "./index.js";
 
-const KINDS = ["tables", "columns", "links"] as const;
-const recordsOf = (catalog: Catalog): CatalogRecord[] => KINDS.flatMap((kind) => [...catalog[kind]]);
+const recordsOf = (catalog: Catalog): CatalogRecord[] => COLLECTION_NAMES.flatMap((kind): readonly CatalogRecord[] => recordsIn(catalog, kind));
+/** This function changes the list of each collection that is not empty. Thus a catalog with an empty list is equal to a catalog without it. */
+const eachList = (catalog: Catalog, change: (records: readonly CatalogRecord[]) => readonly CatalogRecord[]): Catalog => {
+  const lists = COLLECTION_NAMES.map((kind) => [kind, change(recordsIn(catalog, kind))] as const).filter(([kind, records]) => records.length > 0 || !(SHAPE_COLLECTION_NAMES as readonly string[]).includes(kind));
+  return { workspace: catalog.workspace, ...Object.fromEntries(lists) } as Catalog;
+};
 /** This function removes the stamp of the last change, which an undo does not remove. */
-const unstamped = (catalog: Catalog): Catalog => ({ ...catalog, ...Object.fromEntries(KINDS.map((kind) => [kind, catalog[kind].map(({ changed: _changed, ...record }: CatalogRecord) => record)])) });
+const unstamped = (catalog: Catalog): Catalog => eachList(catalog, (records) => records.map(({ changed: _changed, ...record }) => record));
 /** This function gives the records of a catalog whose ids a different catalog has. */
 const only = (catalog: Catalog, like: Catalog): Catalog => {
   const ids = new Set(recordsOf(like).map(({ id }) => id));
-  return { ...catalog, ...Object.fromEntries(KINDS.map((kind) => [kind, (catalog[kind] as readonly CatalogRecord[]).filter(({ id }) => ids.has(id))])) };
+  return eachList(catalog, (records) => records.filter(({ id }) => ids.has(id)));
 };
 const apply = (catalog: Catalog, changes: readonly SchemaChange[]): Catalog => {
   const applied = applyChanges(catalog, changes);
@@ -39,10 +44,10 @@ const written = (before: Catalog, after: Catalog): string[] => {
   const old = new Map(recordsOf(before).map((record) => [record.id, canonicalJson(record)]));
   return recordsOf(after).filter((record) => old.get(record.id) !== canonicalJson(record)).map(({ id }) => id);
 };
-/** This function runs a test on random walks from random catalogs. Half of the catalogs have a live record of each kind. */
-const onWalks = (name: string, test: (before: Catalog, walked: Walk) => void, numRuns = 300): void => {
+/** This function runs a test on random walks from random catalogs: catalogs of tables, and catalogs with each shape. */
+const onWalks = (name: string, test: (before: Catalog, walked: Walk) => void, numRuns = 400): void => {
   fc.assert(
-    fc.property(fc.oneof(catalogs, fullCatalogs), steps, (before, list) => test(before, walk(before, list))),
+    fc.property(fc.oneof(catalogs, fullCatalogs, shapeCatalogs, fullShapeCatalogs), steps, (before, list) => test(before, walk(before, list))),
     { seed: seedOf(`datastore changes: ${name}`), numRuns },
   );
 };
@@ -51,12 +56,20 @@ describe("the changes of a random walk", () => {
   it("use each kind of change, so the other properties test each kind", () => {
     const fits = new Map<string, number>();
     const codes = new Map<string, number>();
+    const shapes = new Set<string>();
     onWalks("coverage", (_before, { changes, refused }) => {
-      for (const { op } of changes) fits.set(op, (fits.get(op) ?? 0) + 1);
+      for (const change of changes) {
+        const { op } = change;
+        for (const key of [op, ...("collection" in change ? [`${op} ${change.collection}`] : [])]) fits.set(key, (fits.get(key) ?? 0) + 1);
+        if (op === "add-record" && change.collection === "containers") shapes.add(change.record.shape);
+      }
       for (const { code } of refused.flatMap(({ problems }) => problems)) codes.set(code, (codes.get(code) ?? 0) + 1);
     });
     expect(OPS.filter((op) => (fits.get(op) ?? 0) < 20)).toEqual([]);
-    expect([...codes.keys()].sort()).toEqual(["BAD_CHANGE", "BROKEN_RULE", "HAS_LINKS", "HAS_READERS", "NO_RECORD", "PART_OF_LINK"]);
+    expect([...codes.keys()].sort()).toEqual(["BAD_CHANGE", "BROKEN_RULE", "HAS_LINKS", "HAS_READERS", "IN_USE", "NO_RECORD", "PART_OF_LINK"]);
+    expect(SHAPE_COLLECTION_NAMES.filter((collection) => (fits.get(`add-record ${collection}`) ?? 0) < 5)).toEqual([]);
+    expect(SHAPE_COLLECTION_NAMES.filter((collection) => collection !== "namespaces" && (fits.get(`edit-record ${collection}`) ?? 0) < 3)).toEqual([]);
+    expect([...shapes].sort()).toEqual([...CONTAINER_SHAPES].sort());
   });
 
   it("give a catalog that follows the rules after each change, and keep each record and stored name", () => {
@@ -78,6 +91,15 @@ describe("the changes of a random walk", () => {
       const ids = new Set(recordsOf(before).map(({ id }) => id));
       expect(recordsOf(undone).filter((record) => !ids.has(record.id) && isLive(record))).toEqual([]);
     });
+  });
+
+  it("have an undo that gives the first catalog again for each shape, one change at a time", () => {
+    onWalks("undo of one", (before, { changes, catalogs: after }) => {
+      for (const [n, change] of changes.entries()) {
+        const [old, next] = [after[n - 1] ?? before, after[n]!];
+        expect(unstamped(only(apply(next, undoOf(old, [change])), old)), change.op).toEqual(unstamped(old));
+      }
+    }, 200);
   });
 
   it("have an undo of the undo that gives the catalog after the changes", () => {

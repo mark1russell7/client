@@ -9,12 +9,16 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
+import { tableOf } from "../../test/capability-table.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { PEOPLE, row } from "../testing/fixtures.js";
 import { NO_TEAMS_CATALOG, ROLE_CATALOG } from "../../test/graph-catalogs.js";
 import { comparePaths, pathRows } from "../../test/graph-paths.js";
 import { clearNeo4j, neo4jGraph } from "../../test/neo4j-graph.js";
-import { graphAdapter } from "./index.js";
+import { schemaAlgebra, type Catalog } from "../catalog/index.js";
+import { openDatastore } from "../contract/index.js";
+import { makeGraphAndRefuse } from "../../test/open-store.js";
+import { graphAdapter, type GraphStep } from "./index.js";
 
 const url = process.env["GRAPH_TEST_URL"] ?? "";
 const live = url !== "";
@@ -28,7 +32,7 @@ afterAll(async () => {
   if (live) await clearNeo4j(url, prefix);
 });
 
-describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }) }, { describe: describe.runIf(live), it });
+describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Nodes and edges") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the graph adapter on a real server", () => {
   it("gives for a path of five steps the same rows as the SQLite adapter", async () => {
@@ -52,6 +56,13 @@ describe.runIf(live)("the graph adapter on a real server", () => {
     expect(paths).toBeGreaterThanOrEqual(60);
   });
 
+  it("gets a graph through the procedures, and refuses an edge between wrong kinds", async () => {
+    const catalog: Catalog = { workspace: "garden", tables: [], columns: [], links: [] };
+    const store = openDatastore({ catalog, adapter: await graphAdapter({ catalog, store: await create() }), changes: schemaAlgebra("garden") });
+    await makeGraphAndRefuse(store);
+    await store.close();
+  });
+
   it("keeps the data of a link on its edge, also after a drop and an undo", async () => {
     const adapter = await graphAdapter({ catalog: ROLE_CATALOG, store: await create() });
     const member = row("m1", { left: "p1", right: "g1", role: "lead" });
@@ -69,6 +80,59 @@ describe.runIf(live)("the graph adapter on a real server", () => {
     await adapter.reshape!({ before: NO_TEAMS_CATALOG, after: ROLE_CATALOG });
     expect(await adapter.path({ steps })).toEqual([path]);
     await adapter.close();
+  });
+});
+
+describe.runIf(live)("a read during a commit on a real server", () => {
+  const shape = { kind: "node", label: "wide", refs: [] } as const;
+  /** This function gives a step that sets each cell of one wide row to one number. A mixed row has two numbers. */
+  const wide = (value: number): GraphStep => ({ type: "set", shape, record: { id: "w1", ends: {}, properties: Object.fromEntries(Array.from({ length: 100 }, (_, index) => [`s_c${index}`, value])) } });
+
+  it("gives no row with cells of two commits", { timeout: 60_000 }, async () => {
+    const store = await create();
+    await store.commit([], () => [wide(0)]);
+    let isDone = false;
+    const writes = (async () => {
+      for (let value = 1; value <= 200; value++) await store.commit([], () => [wide(value)]);
+    })().finally(() => (isDone = true));
+    let [reads, mixed] = [0, 0];
+    const readAll = async (): Promise<void> => {
+      while (!isDone) {
+        const [one] = await store.read({ shape, ids: ["w1"] });
+        reads += 1;
+        if (new Set(Object.values(one!.properties)).size !== 1) mixed += 1;
+      }
+    };
+    await Promise.all([writes, readAll(), readAll(), readAll(), readAll()]);
+    expect({ mixed, hasReads: reads >= 50 }).toEqual({ mixed: 0, hasReads: true });
+  });
+
+  it("waits for the end of a commit that is open", async () => {
+    const steps: string[] = [];
+    let [hold, arrive, go] = [false, (): void => undefined, (): void => undefined];
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const released = new Promise<void>((resolve) => (go = resolve));
+    /** This fetch holds the last call of a commit. */
+    const send = (async (address: string, init: RequestInit) => {
+      if (hold && /\/tx\/[^/]+\/commit$/.test(address)) {
+        arrive();
+        await released;
+        steps.push("commit");
+      }
+      return fetch(address, init);
+    }) as typeof fetch;
+    const store = await neo4jGraph({ url, namespace: `${prefix}held`, fetch: send });
+    await store.commit([], () => [wide(0)]);
+    hold = true;
+    const written = store.commit([], () => [wide(1)]);
+    await arrived;
+    const read = store.read({ shape, ids: ["w1"] }).finally(() => steps.push("read"));
+    // A read that does not wait ends in this time.
+    await new Promise((resolve) => void setTimeout(resolve, 500));
+    go();
+    await written;
+    expect((await read)[0]!.properties["s_c0"]).toBe(1);
+    expect(steps).toEqual(["commit", "read"]);
   });
 });
 
@@ -100,6 +164,41 @@ describe("the calls of the store on a server", () => {
     // The server ended the transaction, so it does not know it. The first error is the one that the caller sees.
     const broken = server(rows(), begun, { results: [], errors: [{ code: "Neo.ClientError", message: "bad text" }] }, 404);
     await expect((await broken.store).commit([], () => [])).rejects.toThrow(/Neo\.ClientError: bad text/);
+  });
+
+  it("reads a full row from a server that shows a commit before its end", async () => {
+    const cells: Record<string, unknown> = { _id: "p1", _json: "{}", s_age: 1, s_name: "Old" };
+    let [half, arrive] = [(): void => undefined, (): void => undefined];
+    const isHalf = new Promise<void>((resolve) => (half = resolve));
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    let applied = Promise.resolve();
+    // The server puts one cell of the commit in its place. Then the read comes, and then the server puts the other cell in its place.
+    const send = (async (address: string, { body }: RequestInit) => {
+      const { statements } = JSON.parse(body as string) as { statements: { statement: string }[] };
+      if (address === `${TX}/7/commit`) {
+        applied = (async () => {
+          cells["s_name"] = "New";
+          half();
+          await arrived;
+          cells["s_age"] = 2;
+        })();
+        await applied;
+        return Response.json(rows());
+      }
+      if (statements.some(({ statement }) => statement.includes("properties(n)"))) {
+        arrive();
+        // A write to the lock node waits for the commit that has the lock.
+        if (/^MATCH \(l:`a:lock`\) SET /.test(statements[0]!.statement)) await applied;
+      }
+      const data = statements.map(({ statement }) => [{ row: statement.includes("properties(n)") ? [{ ...cells }, []] : [statement.endsWith("RETURN count(n)") ? 0 : 1] }]);
+      return Response.json({ results: data.map((one) => ({ data: one })), errors: [], commit: begun.commit });
+    }) as typeof fetch;
+    const store = await neo4jGraph({ url: "http://server.test/", namespace: "a", fetch: send });
+    const written = store.commit([], () => [{ type: "set", shape, record: { id: "p1", ends: {}, properties: { s_age: 2, s_name: "New" } } }]);
+    await isHalf;
+    const read = await store.read({ shape, ids: ["p1"] });
+    await written;
+    expect(read).toEqual([{ id: "p1", ends: {}, properties: { s_age: 2, s_name: "New" } }]);
   });
 
   it("gives the result of each step after the commit, and refuses a call after its close", async () => {

@@ -5,6 +5,7 @@
  * - `sqliteGraph` is the store of this entry. It keeps the nodes and the edges in one SQLite file, through
  *   `@mark1russell7/sqlite`. It operates in Node.js only.
  * - The core does the steps of a query, and it holds the rules of the links. The store does the commit and the feed.
+ * - A graph container has its kinds of nodes and edges in the same store. The store refuses an edge with no node at an end.
  * - The method `path` follows links many steps in the store. A `query/1` document has no such step.
  * - A change of the catalog that makes or drops a link writes the rows of its table again. A rename writes no row.
  */
@@ -16,15 +17,18 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { withFaults } from "../contract/faults.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
+import { followParts, storeGraphOf } from "./container.js";
 import { graphRecordOf, graphShapes, rowOf, walkOf, type GraphPathQuery, type GraphShape, type GraphShapes } from "./model.js";
 import type { GraphPath, GraphStep, GraphStore } from "./store.js";
 
 export { MAX_PATH_STEPS, type EdgeShape, type GraphEnd, type GraphHop, type GraphPathQuery, type GraphPathStep, type GraphRecord, type GraphShape, type GraphWalk, type NodeShape } from "./model.js";
 export { sqliteGraph, type SqliteGraphOptions } from "./sqlite.js";
-export type { GraphPath, GraphPathEdge, GraphRead, GraphStep, GraphStore } from "./store.js";
+export type { GraphPage, GraphPath, GraphPathEdge, GraphRead, GraphStep, GraphStore } from "./store.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
@@ -44,7 +48,7 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   "sets": line("none", NO_STEP),
   "path": line("none", `${NO_STEP} The method path of the adapter follows links many steps in the store.`),
   "nested": line("none", NO_STEP),
-  "search": line("none", NO_STEP),
+  ...CORE_SEARCH,
   "commit": line("store", "One transaction of the graph store writes the nodes and the edges of a batch."),
   "version": line("store", "The version is a hash of the row, and the transaction tests it before the writes."),
   "values": line("core", "The core reads the types of the catalog before the write."),
@@ -54,6 +58,24 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   "kept": line("none", "No program keeps the result of a view."),
   "index": line("none", "The datastore has no call that indexes a column. The store indexes the ends of each edge."),
   "explain": line("none", "The adapter does not explain its own work. The datastore gives the plan of a query."),
+  "one-record": line("store", "One statement writes a node or an edge."),
+  "one-container": line("store", "One transaction of the graph store writes the nodes or the edges of a batch."),
+  "define-container": line("store", "The adapter gives the graph store the new shape: a kind of nodes for a table, and a kind of edges for a join table."),
+  "define-field": line("core", "The core writes the record. A node keeps a cell of each column."),
+  "define-type": line("core", "The core reads the rows, and refuses a type that does not accept a cell."),
+  "define-key": line("core", "The core reads the rows of the table before the change and before each write."),
+  "define-link": line("store", "The adapter gives the graph store the new kind of edges."),
+  ...CORE_DEFINITIONS,
+  ...CORE_INDEX,
+  ...NO_CALL,
+  ...ONE_NAMESPACE,
+  ...TABLES_ONLY,
+  "graph-value": line("store", "A kind of nodes is a label, and a relation of a kind of edges is a type of an edge. The core permits only the pairs of the relations."),
+  "graph-ends": line("store", "The store refuses an edge with no node at an end, and a delete of a node with an edge. The commit reads the other edge of a node that permits one."),
+  "graph-list": line("store", "The store reads a page of a kind by the ids."),
+  "graph-swap": line("store", "The version is a hash of the node or the edge, and the commit tests it before the write."),
+  "graph-key": line("store", "The adapter writes one entry node for the values of a key, in the commit of the node or the edge."),
+  "graph-index": line("store", "The adapter writes one entry node for the values of an index, in the commit of the node or the edge."),
 };
 
 /** The options of `graphAdapter`. */
@@ -132,6 +154,7 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
   let shapes = graphShapes(catalog);
   try {
     await follow(store, shapes);
+    await followParts(store, shapes, catalog);
   } catch (error) {
     await store.close();
     throw error;
@@ -176,16 +199,18 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
     reshape: async ({ after }) => {
       const next = graphShapes(after);
       await follow(store, next);
+      await followParts(store, next, after);
       catalog = after;
       shapes = next;
     },
     observe: (listener) => listeners.add(listener),
+    graph: (_container, form) => storeGraphOf(store, () => shapes, form),
     path: (query, { maxPaths = CORE_ROWS } = {}) =>
       telemetry.operation(
         "path",
         async () => {
           const walk = walkOf(catalog, shapes, query);
-          const paths = await telemetry.store("path", () => store.walk(walk, maxPaths + 1));
+          const paths = await telemetry.store("path", () => withFaults("read", () => store.walk(walk, maxPaths + 1)));
           if (paths.length > maxPaths) throw new DatastoreRefusal("TOO_MANY_ROWS", `The graph has more than ${maxPaths} paths for the question`, { capability: "path" });
           const keys = new Map(paths.map((path) => [path, JSON.stringify([path.nodes, path.edges.map(({ id }) => id)])]));
           return [...paths].sort((a, b) => byIds(keys.get(a)!, keys.get(b)!));

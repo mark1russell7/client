@@ -28,15 +28,22 @@ inputs:
     description: The value 1 compares the store with a copy of itself, so each difference is noise.
     default: ""
   memory-files:
-    description: The value 1 keeps the files of MongoDB in memory, so no disk of the runner is in the path.
-    default: ""
+    description: The value writes gives the write cases a second MongoDB with its files in memory, so no disk of the runner is in their path. The value 1 keeps the files of one MongoDB in memory, and an empty value keeps them on the disk.
+    default: writes
 
 runs:
   using: composite
   steps:
     - uses: ./.github/actions/start-mongo
       with:
-        memory-files: ${{ inputs.memory-files }}
+        memory-files: ${{ inputs.memory-files == '1' && '1' || '' }}
+    # The read cases keep the MongoDB on the disk, because their limits come from runs with it
+    - if: inputs.memory-files == 'writes'
+      uses: ./.github/actions/start-mongo
+      with:
+        name: mongo-writes
+        port: "27018"
+        memory-files: "1"
     - uses: ./.github/actions/store-gate-tools
     - shell: bash
       run: pnpm --filter "@procedures/mongo^..." run build
@@ -53,6 +60,7 @@ runs:
       working-directory: packages/client-mongo
       env:
         MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
+        MONGO_WRITE_URL: ${{ inputs.memory-files == 'writes' && 'mongodb://localhost:27018/?directConnection=true' || '' }}
         JOB: ${{ inputs.job }}
         FROM: ${{ inputs.from }}
         CASES: ${{ inputs.cases }}

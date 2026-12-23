@@ -111,7 +111,9 @@ describe("lib.graph (R44)", () => {
     await expect(graph(dir)).rejects.toThrow(/Not a workspace root/);
   });
 
-  it("gives the graph of this workspace without a cycle, with @procedures/client at level 0", async () => {
+  // The procedure reads the manifest of each package of the repository, one after the other. On a loaded Windows runner,
+  // about 100 reads took more than the 5 s of the default limit.
+  it("gives the graph of this workspace without a cycle, with @procedures/client at level 0", { timeout: 60_000 }, async () => {
     const result = await graph();
     expect(result.nodes.length).toBeGreaterThan(30);
     expect(result.acyclic).toBe(true);

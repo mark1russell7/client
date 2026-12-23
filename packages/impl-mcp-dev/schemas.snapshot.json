@@ -2453,37 +2453,6 @@
             },
             "additionalProperties": {}
           },
-          "job": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "install",
-                  "test",
-                  "typecheck",
-                  "build",
-                  "lint",
-                  "browser",
-                  "other"
-                ]
-              },
-              "filter": {
-                "type": "string"
-              },
-              "inputs": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "kind"
-            ],
-            "additionalProperties": {},
-            "description": "The resource model of a procedure that starts a heavy command"
-          },
           "untrusted": {
             "description": "The output fields that hold text from outside the host",
             "type": "array",
@@ -2529,6 +2498,37 @@
                 "type": "boolean"
               }
             },
+            "additionalProperties": {}
+          },
+          "job": {
+            "description": "The resource model of a procedure that starts a heavy command",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "install",
+                  "test",
+                  "typecheck",
+                  "build",
+                  "lint",
+                  "browser",
+                  "other"
+                ]
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "filter": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
             "additionalProperties": {}
           }
         },
@@ -3023,8 +3023,18 @@
         "pattern": "^(?:[^*]+\\*?|\\*)$",
         "description": "The event names: one name, or a prefix with a last *, for example deploy.*"
       },
+      "order": {
+        "description": "An attribute key: the events with the largest numbers of the key first, each with its number in rank (default: the newest first)",
+        "pattern": "^[^\"]+$",
+        "type": "string"
+      },
       "distinct": {
         "description": "An attribute key: only the newest event of each name and each value of the key",
+        "type": "string",
+        "pattern": "^[^\"]+$"
+      },
+      "order": {
+        "description": "An attribute key: the events with the largest numbers of the key first, each with its number in rank (default: the newest first)",
         "type": "string",
         "pattern": "^[^\"]+$"
       }
@@ -3631,6 +3641,7 @@
         "type": "string",
         "enum": [
           "FULL",
+          "NOOP",
           "PASSIVE",
           "RESTART",
           "TRUNCATE"
@@ -3704,6 +3715,10 @@
             "type": "number",
             "description": "This value is the time in milliseconds that a statement waits for the lock of a different connection. The default is 0: then the statement fails at once with \"database is locked\"."
           },
+          "autocheckpointPages": {
+            "type": "number",
+            "description": "This value is the pragma `wal_autocheckpoint`: the number of pages in the log that starts a checkpoint at the end of a commit. The default is the default of SQLite, 1000. The value 0 turns the automatic checkpoint off. `setAutocheckpoint` changes it later."
+          },
           "makeFolder": {
             "type": "boolean",
             "description": "This value makes the folder of the file when the folder is not there. The default is false."
@@ -3713,8 +3728,8 @@
             "description": "This value is the mode of the folders that `makeFolder` makes, for example `0o700`."
           }
         },
-        "additionalProperties": {},
-        "description": "The pragmas and the folder."
+        "additionalProperties": false,
+        "description": "The pragmas and the folder. The procedure does not take options.trace: it is not JSON."
       }
     },
     "required": [

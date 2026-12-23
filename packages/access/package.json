@@ -38,6 +38,11 @@
       "import": "./dist/workspaces/index.js",
       "default": "./dist/workspaces/index.js"
     },
+    "./app-rights": {
+      "types": "./dist/app-rights.d.ts",
+      "import": "./dist/app-rights.js",
+      "default": "./dist/app-rights.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
@@ -82,7 +87,10 @@
     "node": ">=22"
   },
   "client": {
-    "procedures": "./dist/register.js"
+    "procedures": "./dist/register.js",
+    "browser": [
+      "./app-rights"
+    ]
   },
   "dependencies": {
     "@mark1russell7/collections": "^0.12.6",

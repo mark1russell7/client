@@ -187,6 +187,8 @@ describe("followLog", () => {
   });
 
   it("gives each event one time in order for each plan of cuts (property)", async () => {
+    // The clock ends each wait at once, with no timer. A timer of Windows takes 15 ms, and the plans have about 1,000 waits.
+    const clock: FollowLogOptions["clock"] = { now: () => 0, after: (_ms, run) => (queueMicrotask(run), () => undefined) };
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 30 }), fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 0, maxLength: 12 }), fc.integer({ min: 1, max: 4 }), async (count, cuts, pageSize) => {
         // A fake host: the cursor is the count of the events before it. Call `n` gives at most `cuts[n]` items, then a cut.
@@ -209,7 +211,7 @@ describe("followLog", () => {
             })();
           },
         };
-        const items = await readUntil(followLog(options(client, { maxAttempts: 100 })), (item) => item.kind === "caught-up");
+        const items = await readUntil(followLog(options(client, { maxAttempts: 100, clock })), (item) => item.kind === "caught-up");
         const ids = items.flatMap((item) => (item.kind === "events" ? item.events.map((event) => event.id) : []));
         return JSON.stringify(ids) === JSON.stringify(Array.from({ length: count }, (_, at) => `e${String(at)}`));
       }),

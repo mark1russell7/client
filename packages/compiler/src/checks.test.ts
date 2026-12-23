@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { Client, PURE_EFFECTS, RUNS_REFS_TAG, anySchema, defineProcedure, describeRegistry, type AnyProcedure, type Effects } from "@procedures/client/browser";
+import { either, type EffectSummary } from "./effects.js";
 import { checkProgram, type CheckResult } from "./program.js";
 import { makeHarness, READ_EFFECTS, stubTransport } from "../test/harness.js";
 import type { DiagnosticCode } from "./diagnostics.js";
@@ -208,6 +209,17 @@ describe("effects: may and must", () => {
     expect(one.mustEffects).toEqual({ reads: [], writes: [] });
     const both = check(call("client.conditional", { condition: true, then: write("a"), else: write("b") }));
     expect(both.mustEffects).toEqual({ reads: [], writes: ["store"] });
+  });
+
+  it("gives two branches with different origins the network as must, and each origin as may", () => {
+    const calls = (reads: string[]): EffectSummary => ({ may: { reads: new Set(reads), writes: new Set(), destructive: false, idempotent: true }, must: { reads: new Set(reads), writes: new Set() } });
+    const [a, b] = ["network:api.example.com", "network:mail.example.com"] as const;
+    const common = (x: string[], y: string[]): string[] => [...either(calls(x), calls(y)).must.reads].sort();
+    expect(common([a], [b])).toEqual(["network"]);
+    expect(common([a], ["network"])).toEqual(["network"]);
+    expect(common([a, "fs"], [a, b])).toEqual([a]);
+    expect(common([a], ["fs"])).toEqual([]);
+    expect([...(either(calls([a]), calls([b])).may.reads ?? [])]).toEqual([a, b]);
   });
 
   it("does not count the later operands of and/or, the catch, or the fn of map over a list that can be empty", () => {

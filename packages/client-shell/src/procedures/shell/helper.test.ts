@@ -68,6 +68,15 @@ describe("shell.run", () => {
   }, 20_000);
 });
 
+describe("the stdin of shell.run", () => {
+  it("writes the text to the program, and is empty without it", async () => {
+    const script = "let s = ''; process.stdin.on('data', (d) => (s += d)); process.stdin.on('end', () => process.stdout.write('[' + s + ']'))";
+    const run = (input: object) => client.call<unknown, ShellRunOutput>({ service: "shell", operation: "run" }, { command: process.execPath, args: ["-e", script], timeout: 10_000, ...input });
+    expect((await run({ stdin: "a\nb" })).stdout).toBe("[a\nb]");
+    expect((await run({})).stdout).toBe("[]");
+  }, 20_000);
+});
+
 describe("shell.exec", () => {
   it("writes the stdin input to the command", async () => {
     const script = "let s = ''; process.stdin.on('data', (d) => (s += d)); process.stdin.on('end', () => process.stdout.write('[' + s + ']'))";

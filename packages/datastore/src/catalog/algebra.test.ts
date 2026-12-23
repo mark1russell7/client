@@ -9,8 +9,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { catalogs, fullCatalogs } from "../../test/arbitraries.js";
 import { steps, walk } from "../../test/changes.js";
+import { fullShapeCatalogs, shapeCatalogs } from "../../test/shapes.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
-import { changeText, diffCatalogs, schemaAlgebra, type Catalog, type SchemaChange } from "./index.js";
+import { changeText, COLLECTION_NAMES, recordsIn, SHAPE_COLLECTION_NAMES, diffCatalogs, schemaAlgebra, type Catalog, type SchemaChange } from "./index.js";
 
 const algebra = schemaAlgebra("w");
 const AT = "2026-05-01T00:00:00Z";
@@ -18,14 +19,15 @@ const AT = "2026-05-01T00:00:00Z";
 /** This function sorts the records by id, because their order has no meaning. */
 const sorted = (catalog: Catalog): Catalog => {
   const sort = <T extends { readonly id: string }>(records: readonly T[]): T[] => records.toSorted((a, b) => (a.id < b.id ? -1 : 1));
-  return { ...catalog, tables: sort(catalog.tables), columns: sort(catalog.columns), links: sort(catalog.links) };
+  const lists = COLLECTION_NAMES.map((kind) => [kind, sort<{ readonly id: string }>(recordsIn(catalog, kind))] as const).filter(([kind, records]) => records.length > 0 || !(SHAPE_COLLECTION_NAMES as readonly string[]).includes(kind));
+  return { workspace: catalog.workspace, ...Object.fromEntries(lists) } as Catalog;
 };
 const apply = (catalog: Catalog, changes: readonly SchemaChange[]): Catalog => {
   const applied = algebra.apply(catalog, changes);
   if (applied.tag === "err") throw new Error(`the changes do not fit: ${JSON.stringify(applied.error)}`);
   return applied.value;
 };
-const both = fc.oneof(catalogs, fullCatalogs);
+const both = fc.oneof(catalogs, fullCatalogs, shapeCatalogs, fullShapeCatalogs);
 
 describe("the diff", () => {
   it("gives the second catalog, from the empty catalog and from a catalog before it", () => {
@@ -192,7 +194,7 @@ describe("the words of a change", () => {
         for (const [n, change] of changes.entries()) {
           const words = changeText(change, after[n - 1] ?? before);
           expect(words).toMatch(/^(Add|Rename|Change|Move|Drop|Restore|Write) /);
-          expect(words).not.toMatch(/(tbl|col|lnk)-/);
+          expect(words).not.toMatch(/(tbl|col|lnk|nsp|ctr|fld|key|idx|rul|rel)-/);
         }
       }),
       { seed: seedOf("datastore algebra: words"), numRuns: 100 },

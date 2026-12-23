@@ -7,7 +7,7 @@
  * - The policy (policy.ts) makes each workspace a scope with an access list, so the engine gives each decision.
  * - The record scopes (records.ts) make one record a scope with its home as parent, so a record grant shares one record, not a workspace.
  * - The checks (checks.ts) answer the questions of a host: who reads a record, who writes it, and how data moves.
- * - The changes (changes.ts) are typed changes of the members and the grants, with their guard, their step-up and their event.
+ * - The changes (changes.ts) are typed changes of the members, the roles and the grants, with their guard, their step-up and their event.
  * - A pipeline (pipeline.ts) is data: its stages, and the moves of the work from one stage into the next through a join.
  *
  * The add-on names no app, no person and no workspace. The data comes from the caller.
@@ -23,6 +23,7 @@ export {
   changeEvent,
   changeRight,
   changeWorkspace,
+  changeWorkspaces,
   checkChange,
   explainRight,
   peopleView,

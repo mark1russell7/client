@@ -7,9 +7,16 @@
 import { MongoClient } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/records.js";
+import { schemaAlgebra } from "../catalog/index.js";
 import { openDatastore } from "../contract/index.js";
-import { describeAdapterContract } from "../testing/index.js";
+import { tableOf } from "../../test/capability-table.js";
+import { makeAndRefuse } from "../../test/open-store.js";
+import { itAgreesWithTheReference } from "../../test/server-differential.js";
+import { describeAdapterContract, documentContender } from "../testing/index.js";
+import { definitionSteps } from "../document/steps.js";
+import { DOCUMENTS_CATALOG } from "../testing/document-proofs.js";
 import { CONTRACT_CATALOG, PEOPLE, row } from "../testing/fixtures.js";
+import { mongoCollections, readState } from "./definitions.js";
 import { MONGO_REPLICA_CAPABILITIES, MONGO_SINGLE_CAPABILITIES, mongoAdapter } from "./index.js";
 
 const url = process.env["MONGO_TEST_URL"];
@@ -42,9 +49,11 @@ afterAll(async () => {
   await client.close();
 });
 
-describeAdapterContract("mongoAdapter", { create: (catalog) => create(catalog) }, { describe: describe.runIf(live), it });
+describeAdapterContract("mongoAdapter", { create: (catalog) => create(catalog), table: tableOf(topology === "single-server" ? "MongoDB, single server" : "MongoDB, replica set") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the MongoDB adapter on a real server", () => {
+  itAgreesWithTheReference(documentContender("MongoDB", (catalog) => create(catalog)));
+
   it("gives the capability list of the topology of the server", async () => {
     const adapter = await create(CONTRACT_CATALOG);
     try {
@@ -72,6 +81,40 @@ describe.runIf(live)("the MongoDB adapter on a real server", () => {
       expect((await adapter.collection("s-members").getAll()).map(({ id }) => id)).toEqual(["m2"]);
     } finally {
       await adapter.close();
+    }
+  });
+
+  it("keeps the definitions of each document container as the adapter wants them, so a second open has no step", async () => {
+    const adapter = await create(DOCUMENTS_CATALOG);
+    try {
+      const db = (await clientOf()).db(databases.at(-1));
+      const want = mongoCollections(DOCUMENTS_CATALOG);
+      expect(definitionSteps(await readState(db, want), want)).toEqual([]);
+    } finally {
+      await adapter.close();
+    }
+  });
+
+  // A change of the definitions writes many collections of the catalog, so it needs a transaction.
+  it.runIf(topology === "replica-set")("makes a container with nested fields and indexes through the procedures, and refuses a document that breaks its rules", async () => {
+    const catalog: Catalog = { workspace: "docs", tables: [], columns: [], links: [] };
+    const store = openDatastore({ catalog, adapter: await create(catalog), changes: schemaAlgebra("docs") });
+    try {
+      await makeAndRefuse(store);
+    } finally {
+      await store.close();
+    }
+  });
+
+  it("finds a document by a nested field of a list through the index of the catalog", async () => {
+    const store = openDatastore({ catalog: DOCUMENTS_CATALOG, adapter: await create(DOCUMENTS_CATALOG) });
+    try {
+      for (let n = 0; n < 20; n += 1) await store.documents("orders").set(`o${n}`, { s_title: "kite", s_lines: [{ s_sku: `k-${n}`, s_n: n }] });
+      const found = (await clientOf()).db(databases.at(-1)).collection("s-orders").find({ "s_lines.s_sku": "k-7" });
+      expect((await found.clone().toArray()).map(({ _id }) => String(_id))).toEqual(["o7"]);
+      expect(JSON.stringify(await found.explain("queryPlanner"))).toContain("dx:value:idx-sku0000000");
+    } finally {
+      await store.close();
     }
   });
 
@@ -130,7 +173,7 @@ describe.runIf(live)("the MongoDB adapter on a real server", () => {
     try {
       expect(store.capabilities).toBe(MONGO_SINGLE_CAPABILITIES);
       await store.collection("people").set("p1", PEOPLE[0]!);
-      await expect(store.write([{ type: "set", table: "people", id: "p2", row: PEOPLE[1]! }, { type: "delete", table: "people", id: "p1" }])).rejects.toMatchObject({ code: "NO_CAPABILITY", capability: "commit" });
+      await expect(store.write([{ type: "set", table: "people", id: "p2", row: PEOPLE[1]! }, { type: "delete", table: "people", id: "p1" }])).rejects.toMatchObject({ code: "NO_CAPABILITY", capability: "one-container" });
       expect(await store.collection("people").getAll()).toEqual([PEOPLE[0]]);
     } finally {
       await store.close();

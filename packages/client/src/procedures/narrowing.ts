@@ -24,6 +24,7 @@
 
 import type { Capability, CapabilityRequest, ClearanceOf, ClearanceOrder, PermittedEffects } from "./types.js";
 import { UNLIMITED_CAPABILITY, narrowCapability } from "./capability.js";
+import { permitsResource } from "./resources.js";
 
 /**
  * The metadata key of the narrowing of a call. Its value is a `CapabilityRequest` as an object or
@@ -284,10 +285,10 @@ function noteWiderEffects(held: PermittedEffects | undefined, asked: PermittedEf
     const permit = held?.[kind];
     const wanted = asked[kind];
     if (wanted === undefined || permit === undefined || permit === "any") continue;
-    const extra = wanted === "any" ? ["any"] : wanted.filter((name) => !permit.includes(name));
+    const extra = wanted === "any" ? ["any"] : wanted.filter((name) => !permitsResource(permit, name));
     if (extra.length > 0) {
       const holds = permit.length > 0 ? permit.join(", ") : "nothing";
-      notes.push({ field: "effects", kind: "widens", message: `The narrowing asks for the ${kind} ${extra.join(", ")}, and the call holds ${holds}. That part has no effect.` });
+      notes.push({ field: "effects", kind: "widens", message: `The narrowing asks for the ${kind} ${extra.join(", ")}, and the call holds ${holds}. The part above that has no effect.` });
     }
   }
   if (held?.destructive === false && asked.destructive === true) {

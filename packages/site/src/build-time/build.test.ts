@@ -5,6 +5,7 @@ import { PRERENDERED_ATTRIBUTE as APP_PRERENDERED_ATTRIBUTE } from "../lib/readi
 import { SITE_URL, type PageMeta } from "../lib/seo";
 import { llmsTxt } from "./llms";
 import { ogCard, ogImageAlt } from "./og-image";
+import { prerenderDefault } from "./prerender-default";
 import { siteFacts, siteHeadOptions, STATIC_SITE } from "./static-routes";
 
 const site = siteFacts({ version: "1.0.0", author: "A. Author <author@example.com> (https://example.com/author)" }, "https://example.github.io/client");
@@ -60,8 +61,8 @@ describe("the head of a page", () => {
 });
 
 describe("the options of the static site", () => {
-  it("prerenders when Chromium starts, and SITE_PRERENDER can turn it off or make it necessary", () => {
-    expect(prerenderMode(undefined, STATIC_SITE.prerenderFallback)).toBe("auto");
+  it("takes the prerender mode of the computer or of CI, and SITE_PRERENDER can turn it off or make it necessary", () => {
+    expect(STATIC_SITE.prerenderFallback).toBe(prerenderDefault(process.env));
     expect(prerenderMode("0", STATIC_SITE.prerenderFallback)).toBe("off");
     expect(prerenderMode("1", STATIC_SITE.prerenderFallback)).toBe("on");
   });

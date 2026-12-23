@@ -135,6 +135,7 @@ changeBefore: dist/workspaces/changes.d.ts#changeBefore
 changeEvent: dist/workspaces/changes.d.ts#changeEvent
 changeRight: dist/workspaces/changes.d.ts#changeRight
 changeWorkspace: dist/workspaces/changes.d.ts#changeWorkspace
+changeWorkspaces: dist/workspaces/changes.d.ts#changeWorkspaces
 checkChange: dist/workspaces/changes.d.ts#checkChange
 countLabels: dist/workspaces/labels.d.ts#countLabels
 explainRight: dist/workspaces/changes.d.ts#explainRight
@@ -186,6 +187,23 @@ workspaceScope: dist/workspaces/policy.d.ts#workspaceScope
 workspaceSubject: dist/workspaces/policy.d.ts#workspaceSubject
 writable: dist/workspaces/checks.d.ts#writable
 writeChoices: dist/workspaces/checks.d.ts#writeChoices
+
+## ./app-rights (dist/app-rights.d.ts): names
+
+APP_FAMILIES: dist/app-rights.d.ts#APP_FAMILIES
+APP_RIGHTS: dist/app-rights.d.ts#APP_RIGHTS
+AppFamily: dist/app-rights.d.ts#AppFamily
+AppProcedure: dist/app-rights.d.ts#AppProcedure
+AppRightsNeeds: dist/app-rights.d.ts#AppRightsNeeds
+WAITING_FAMILIES: dist/app-rights.d.ts#WAITING_FAMILIES
+exposeOfRights: dist/app-rights.d.ts#exposeOfRights
+permitsProcedure: dist/app-rights.d.ts#permitsProcedure
+proceduresOfRights: dist/app-rights.d.ts#proceduresOfRights
+readRights: dist/app-rights.d.ts#readRights
+refusalOfCall: dist/app-rights.d.ts#refusalOfCall
+rightOfProcedure: dist/app-rights.d.ts#rightOfProcedure
+rightsOfCall: dist/app-rights.d.ts#rightsOfCall
+rightsOfProcedures: dist/app-rights.d.ts#rightsOfProcedures
 
 ## ./module (dist/module.d.ts): names
 
@@ -310,6 +328,57 @@ export declare function accessWriteGuard(options: AccessWriteGuardOptions): Coll
 ### dist/admit.d.ts#subjectOf
 export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
 
+### dist/app-rights.d.ts#APP_FAMILIES
+export declare const APP_FAMILIES: readonly AppFamily[];
+
+### dist/app-rights.d.ts#APP_RIGHTS
+export declare const APP_RIGHTS: readonly string[];
+
+### dist/app-rights.d.ts#AppFamily
+export interface AppFamily {
+    readonly name: string;
+    readonly title: string;
+    readonly procedures: readonly AppProcedure[];
+}
+
+### dist/app-rights.d.ts#AppProcedure
+export interface AppProcedure {
+    readonly name: string;
+    readonly right: string;
+}
+
+### dist/app-rights.d.ts#AppRightsNeeds
+export interface AppRightsNeeds {
+    readonly rights?: readonly string[] | undefined;
+}
+
+### dist/app-rights.d.ts#WAITING_FAMILIES
+export declare const WAITING_FAMILIES: readonly string[];
+
+### dist/app-rights.d.ts#exposeOfRights
+export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
+
+### dist/app-rights.d.ts#permitsProcedure
+export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
+
+### dist/app-rights.d.ts#proceduresOfRights
+export declare function proceduresOfRights(rights: readonly string[]): string[];
+
+### dist/app-rights.d.ts#readRights
+export declare function readRights(rights: readonly string[]): string[];
+
+### dist/app-rights.d.ts#refusalOfCall
+export declare function refusalOfCall(rights: readonly string[], procedure: string, open?: ReadonlySet<string>): string | undefined;
+
+### dist/app-rights.d.ts#rightOfProcedure
+export declare function rightOfProcedure(procedure: string): string | undefined;
+
+### dist/app-rights.d.ts#rightsOfCall
+export declare function rightsOfCall(needs: AppRightsNeeds, callerRights: readonly string[]): string[];
+
+### dist/app-rights.d.ts#rightsOfProcedures
+export declare function rightsOfProcedures(procedures: Iterable<string>): string[];
+
 ### dist/module.d.ts#PEOPLE_MODULE_NAME
 export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";
 
@@ -431,10 +500,10 @@ export declare function peopleProcedures(options: PeopleProceduresOptions): AnyP
 export declare const CHANGE_EVENT_PREFIX = "access.";
 
 ### dist/workspaces/changes.d.ts#CHANGE_KINDS
-export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke"];
+export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove"];
 
 ### dist/workspaces/changes.d.ts#ChangeBefore
-export type ChangeBefore = Member | Grant | null;
+export type ChangeBefore = Member | Grant | Role | null;
 
 ### dist/workspaces/changes.d.ts#ChangeDecision
 export type ChangeDecision = {
@@ -487,6 +556,16 @@ export type PeopleChange =
     readonly kind: "grant.revoke";
     readonly from: string;
     readonly to: string;
+}
+ | {
+    readonly kind: "role.set";
+    readonly workspace: string;
+    readonly role: Role;
+}
+ | {
+    readonly kind: "role.remove";
+    readonly workspace: string;
+    readonly role: string;
 };
 
 ### dist/workspaces/changes.d.ts#PeopleEvent
@@ -497,6 +576,7 @@ export interface PeopleEvent {
     readonly actor: string;
     readonly change: PeopleChange;
     readonly before: ChangeBefore;
+    readonly workspaces?: readonly string[] | undefined;
     readonly traceparent?: string | undefined;
 }
 
@@ -560,13 +640,16 @@ export declare function changeBefore(model: WorkspaceModel, change: PeopleChange
 ### dist/workspaces/changes.d.ts#changeEvent
 export declare function changeEvent(request: ChangeRequest & {
     readonly actor: string;
-}, before: ChangeBefore, traceparent?: string): PeopleEvent;
+}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent;
 
 ### dist/workspaces/changes.d.ts#changeRight
 export declare function changeRight(change: PeopleChange): Right;
 
 ### dist/workspaces/changes.d.ts#changeWorkspace
 export declare function changeWorkspace(change: PeopleChange): string;
+
+### dist/workspaces/changes.d.ts#changeWorkspaces
+export declare function changeWorkspaces(model: WorkspaceModel, change: PeopleChange): readonly string[];
 
 ### dist/workspaces/changes.d.ts#checkChange
 export declare function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision;

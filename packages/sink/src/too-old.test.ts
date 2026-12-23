@@ -52,9 +52,11 @@ const RELEASED = {
   "/api/traces/page": "0.4.20",
   "/api/exemplars": "0.5.0",
   "/api/trace-shape/retired": "0.5.0",
-  // These two routes come after 0.5.0: the next release of the sink
-  "/api/coverage/floors": "0.5.1",
-  "/api/cardinality": "0.5.1",
+  // The release after 0.5.0 is 0.6.0: the sink has no release 0.5.1
+  "/api/coverage/floors": "0.6.0",
+  "/api/cardinality": "0.6.0",
+  "/api/alerts/silences": "0.6.0",
+  "/api/trace/stitched": "0.6.0",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */
@@ -92,13 +94,15 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(24);
+    expect(newer).toHaveLength(26);
     expect(newer).toContain("chartEvents");
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
+    expect(newer).toContain("traceShape");
     expect(newer).toContain("traceShapeRatchet");
     for (const route of ["serviceGraph", "chartEvents", "alerts"] as const) expect(newer).toContain(route);
     expect(newer).toContain("traceql");
+    expect(newer).toContain("stitchedTrace");
   });
 
   it("gives SINK_TOO_OLD with the route, the version that it needs and the upgrade steps, for each newer route", () => {
@@ -132,6 +136,10 @@ describe("a 404 of each route", () => {
   it("names the Profiles routes with the version 0.4.12", () => {
     expect(caught(() => readSinkAnswer("profiles", 404, "Not Found"))).toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.12", path: "/api/profiles" });
     expect(caught(() => readSinkAnswer("flame", 404, "Not Found"))).toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.12", path: "/api/flame" });
+  });
+
+  it("names the route of the shape with the version 0.4.14", () => {
+    expect(caught(() => readSinkAnswer("traceShape", 404, "Not Found"))).toMatchObject({ code: "SINK_TOO_OLD", needs: "0.4.14", path: "/api/trace-shape" });
   });
 
   it("names the ratchet route of the shape with the version 0.4.16", () => {
@@ -184,6 +192,7 @@ describe("the procedures on a sink that is too old", () => {
     errors: {},
     services: {},
     trace: { id: TRACE },
+    stitchedTrace: { id: TRACE, hidden: ["payments"] },
     events: { name: "alerts.*" },
     points: { name: "nodejs.*" },
     stats: {},
@@ -199,6 +208,7 @@ describe("the procedures on a sink that is too old", () => {
     logql: { query: '{service="shop"}' },
     promql: { query: "up" },
     traceql: { query: "{ status = error }", hidden: ["payments"] },
+    traceShape: {},
     traceShapeRatchet: {},
     serviceGraph: {},
     profiles: {},

@@ -15,7 +15,8 @@ import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
 import { context as otelContext, SpanKind, trace, type Context } from "@opentelemetry/api";
-import { callerContext, endApiSpan, recordCallSpan, rpcAttributes, servedCallContext, startApiSpan, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { callerContext, endApiSpan, recordCallSpan, servedCallContext, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { startHostSpan, withCallerTrust } from "../tracing/call-edge.js";
 import { IDEMPOTENCY_HITS, IDEMPOTENCY_SOURCE, OTHER_METHOD, recordIdempotencyHit, recordServedCall } from "../tracing/call-metrics.js";
 import { makesApiSpans } from "../procedures/interceptors.js";
 import type {
@@ -546,6 +547,12 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * (roadmap R14).
    */
   private lifetime = new AbortController();
+  /**
+   * The controller of each call in flight that has a request signal. `abortCalls()` aborts them. A call does not join
+   * the signal of the server itself: on Node.js 22, `AbortSignal.any` keeps a record of each joined signal until its
+   * source goes. The signal of the server stays until the stop, so each call kept approximately 100 bytes (roadmap O114).
+   */
+  private readonly running = new Set<AbortController>();
   /** True from `stopIntake()` until the next `start()`: a new call gets UNAVAILABLE */
   private draining = false;
   /** The calls in flight, a stream until its end */
@@ -1049,15 +1056,22 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       this.recordUninvoked(key, start, hidden.status);
       return hidden;
     }
+    let own: AbortController | undefined;
+    const signalOf = (first: AbortSignal | undefined): AbortSignal => {
+      if (!first || this.lifetime.signal.aborted) return joinSignals(first, this.lifetime.signal);
+      own = new AbortController();
+      this.running.add(own);
+      return joinSignals(first, own.signal);
+    };
     return this.tracked(() => {
       const idempotencyKey = this.idempotency ? idempotencyKeyOf(request.metadata) : undefined;
       // The key of the cache has the principal: another caller with the same key does not get the
       // result of this call (audit s21). The JSON text keeps the three parts apart.
       const principal = request.principal ? JSON.stringify([request.principal.via, request.principal.id]) : "";
       return idempotencyKey === undefined || isRepeatable(effectsOf(procedure))
-        ? this.run(procedure, request, joinSignals(request.signal ?? request.scope?.signal, this.lifetime.signal), start, request.scope)
+        ? this.run(procedure, request, signalOf(request.signal ?? request.scope?.signal), start, request.scope)
         : this.runKeyed(procedure, request, JSON.stringify([key, principal, idempotencyKey]), start);
-    }, admission.release);
+    }, admission.release, () => own && this.running.delete(own));
   }
 
   /**
@@ -1116,10 +1130,11 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * `drain()` waits for the call. At that end, the call gives back the units that it holds in the
    * in-flight bounds (CLI-132), before the response goes to the face. Thus `drain()` also waits for the release.
    */
-  private async tracked(run: () => Promise<ServerResponse<unknown>> | ServerResponse<unknown>, release?: CallLimitRelease): Promise<ServerResponse<unknown>> {
+  private async tracked(run: () => Promise<ServerResponse<unknown>> | ServerResponse<unknown>, release?: CallLimitRelease, unlink?: () => void): Promise<ServerResponse<unknown>> {
     this.calls++;
     // Without a release, the end of the call is synchronous, as before CLI-132
     const ended = (): Promise<void> | undefined => {
+      unlink?.();
       if (!release) {
         this.callEnded();
         return undefined;
@@ -1405,7 +1420,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
   ): Promise<ServerResponse<unknown>> {
     const key = pathToKey(procedure.path);
     const caller = this.recordsCalls ? this.openCall(request) : undefined;
-    const span = caller && startApiSpan(key, SpanKind.SERVER, caller, rpcAttributes(key));
+    const span = caller && startHostSpan(key, caller, request.metadata ?? {}).span;
     const active = caller && span ? trace.setSpan(caller, span) : caller;
     if (active && span) recordCallSpan(active);
     // A run that throws gives its error to each repeat. A wait that the caller stopped is not a hit.
@@ -1463,8 +1478,9 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
 
   /** This method makes the context of the call of `request`, and keeps its slot for the log lines after the call. */
   private openCall(request: ServerRequest<unknown>): Context {
+    const trusted = this.trustsCaller(request);
     const { context, slot } = withCallSlot(
-      servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request), contextOfScope(request.scope)), enduserOf(request.principal))
+      withCallerTrust(servedCallContext(callerContext(request.metadata ?? {}, trusted, contextOfScope(request.scope)), enduserOf(request.principal)), trusted)
     );
     this.callSlots.set(request, slot);
     return context;
@@ -1761,6 +1777,13 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     await super.start();
   }
 
+  /** This method aborts the signal of the server and of each call in flight. */
+  private abortCalls(): void {
+    this.lifetime.abort();
+    for (const call of this.running) call.abort(this.lifetime.signal.reason);
+    this.running.clear();
+  }
+
   /** The intake opens again after a close: a new signal, no drain and a new close. */
   private reopen(): void {
     if (this.lifetime.signal.aborted) this.lifetime = new AbortController();
@@ -1786,7 +1809,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
    * continues to the deadline. The method uses only the clock of the server, and it does not throw.
    */
   drain(deadline: number, signal: AbortSignal): Promise<void> {
-    const cooperative = (): void => this.lifetime.abort();
+    const cooperative = (): void => this.abortCalls();
     if (signal.aborted) cooperative();
     if (this.calls === 0 || deadline <= this.clock.now()) return Promise.resolve();
     return new Promise<void>((resolve) => {
@@ -1816,7 +1839,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
   close(): Promise<void> {
     this.closing ??= (async () => {
       this.stopIntake();
-      this.lifetime.abort();
+      this.abortCalls();
       await super.stop();
     })();
     return this.closing;

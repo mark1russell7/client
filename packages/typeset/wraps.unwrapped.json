@@ -1,0 +1,36 @@
+{
+  "homes": {
+    "@mark1russell7/typeset/breaking": {
+      "balancedBreaker": {
+        "kind": "hand-written",
+        "procedure": "typeset.breaking.breaks",
+        "reason": "It gives a breaker, an object with a method. The procedure takes the name of the breaker and its options, and it gives the breaks."
+      },
+      "totalFit": {
+        "kind": "hand-written",
+        "procedure": "typeset.breaking.breaks",
+        "reason": "It gives a breaker, an object with a method. The procedure takes the name of the breaker and its options, and it gives the breaks."
+      }
+    },
+    "@mark1russell7/typeset/fonts": {
+      "readFont": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method glyph. JSON cannot carry it."
+      },
+      "widthBound": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method width. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/typeset/fonts/inspect": {
+      "glyphAdvances": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method glyph, in the field `font`. JSON cannot carry it."
+      },
+      "readTables": {
+        "kind": "object-output",
+        "reason": "The result holds an instance of the class Reader. JSON cannot carry it."
+      }
+    }
+  }
+}

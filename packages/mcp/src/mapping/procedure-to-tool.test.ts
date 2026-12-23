@@ -3,7 +3,9 @@
  * The description of a defined procedure tells the effects of its body (roadmap R23).
  */
 
-import { describe, it, expect } from "vitest";
+import { afterAll, describe, it, expect } from "vitest";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { SeverityNumber } from "@opentelemetry/api";
 import { defineProcedure, markDataDriven, outputSchema, type AnyProcedure } from "@procedures/client";
 import {
   createToolMap,
@@ -140,6 +142,26 @@ describe("the override of the hints of a tool (CLI-10)", () => {
     expect(tool.annotations).toEqual({ readOnlyHint: true, openWorldHint: true });
     const plain = procedureToMcpTool(procedure(["any", "thing"], { toolHints: { destructiveHint: true } }));
     expect(toToolDefinition(plain).annotations).toEqual({ destructiveHint: true });
+  });
+});
+
+describe("two procedures with one tool name", () => {
+  const capture = captureTelemetry();
+  const unregister = capture.register();
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+  });
+
+  it("gives the last tool, and a log record names the two procedures", async () => {
+    const [first, second] = proceduresToMcpTools([procedure(["a_b", "c"], {}), procedure(["a", "b_c"], {})]).map((tool) => ({ ...tool, name: "a_b_c" }));
+    expect(createToolMap([first!, second!]).get("a_b_c")).toBe(second);
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/mcp");
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      severityNumber: SeverityNumber.WARN,
+      attributes: { "mcp.tool.name": "a_b_c", "procedure.hidden": "a_b.c", "procedure.kept": "a.b_c" },
+    });
   });
 });
 

@@ -6,8 +6,8 @@
 
 import { quantity, type Quantity } from "@mark1russell7/quantity";
 import { loop, pollSchedule, type Loop, type LoopOptions } from "@mark1russell7/service/loop";
+import { type EventBackend } from "./backend.js";
 import { type ArchiveSource, type ArchiveStore, archiveStep } from "./archive.js";
-import { type Log } from "./log.js";
 import { type Outbox, type SendEvents } from "./outbox.js";
 import { type ReplicatedLog } from "./replica.js";
 
@@ -22,9 +22,9 @@ export interface LogLoopOptions extends Omit<LoopOptions, "name"> {
 }
 
 /** This function makes the loop of the retention sweep. It starts each day, in small steps while events stay. */
-export function sweepLoop(log: Log, options: LogLoopOptions & { readonly limit?: number | undefined } = {}): Loop {
+export function sweepLoop(log: Pick<EventBackend, "sweep">, options: LogLoopOptions & { readonly limit?: number | undefined } = {}): Loop {
   const { name = "eventlog.sweep", interval = quantity(24, "h"), timeout = quantity(5, "min"), limit = DEFAULT_SWEEP_LIMIT, ...rest } = options;
-  return loop(pollSchedule({ interval, jitter: 0.1, timeout }), () => (log.sweep({ limit }).more ? "more" : undefined), { ...rest, name });
+  return loop(pollSchedule({ interval, jitter: 0.1, timeout }), async () => ((await log.sweep({ limit })).more ? "more" : undefined), { ...rest, name });
 }
 
 /** This function makes the send loop of an outbox. A failed send keeps each event for the next round. */
