@@ -33,7 +33,13 @@
 npm install @procedures/mcp-server @procedures/client
 ```
 
-The package needs Node.js 22 or later.
+The package needs Node.js 22 or later. It has no dependency: its files have the code of the packages that it needs, for example the MCP SDK. The file `dist/THIRD-PARTY-NOTICES.txt` has their licenses.
+
+The library needs `@procedures/client` next to it. A TypeScript project also needs the packages whose types are in the API of the host:
+
+```bash
+npm install --save-dev @modelcontextprotocol/sdk @procedures/mcp
+```
 
 ## Start a host
 
@@ -99,14 +105,14 @@ To turn strict calls off, give `policy: { strictCalls: false }`. Turn them off o
 
 ## The lean server
 
-The bin `procedures-mcp` serves the procedures of your bundles over stdio. It has no bundle of its own, so npx installs only this package and your bundle.
+The bin `procedures-mcp` serves the procedures of your bundles over stdio. It has no bundle of its own and no dependency, so npx installs only this package and your bundle.
 
 ```json
 {
   "mcpServers": {
     "my-tools": {
       "command": "npx",
-      "args": ["-y", "-p", "@procedures/mcp-server", "-p", "@procedures/client", "-p", "my-tools", "procedures-mcp"],
+      "args": ["-y", "-p", "@procedures/mcp-server", "-p", "my-tools", "procedures-mcp"],
       "env": { "MCP_BUNDLES": "my-tools" }
     }
   }
@@ -123,6 +129,9 @@ The bin `procedures-mcp` serves the procedures of your bundles over stdio. It ha
 | `MCP_TOOL_TIMEOUT_MS` | the default of the full server | The time limit of each call. `0` is no limit. |
 | `MCP_DEBUG` | `false` | With `true`, debug lines go to stderr. |
 
+- A bundle that imports `@procedures/client` declares it as a dependency or as a peer dependency, so npx installs it next to the server. Then the server uses the same copy.
+- Without that package in the install, the server uses the copy in its own file. The first start is then the fastest: a module file with no import, or a bundle with all its code in its files.
+- A bundle with its own copy of the client in its files gives the names of its untrusted fields in `metadata.untrusted`. A mark of `markUntrusted()` stays in one copy, so it does not reach the server.
 - The default export of a bundle is its `ProcedureModule`. Its `mcpNamespaces` give its tools. Without them, its own namespaces are its tools.
 - Node.js 22 or later loads a module file. A module file in TypeScript needs a version of Node.js that removes the types.
 - The settings of `@procedures/mcp-dev-tools` that need more packages, for example `MCP_FS_ROOT` and `MCP_PEERS`, stop the start. Start that server for them.

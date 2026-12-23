@@ -69,6 +69,9 @@ export async function loadModuleFile(bundle: string, cwd: string = process.cwd()
   return withModule(exports, `the module file ${bundle}`);
 }
 
+/** The name of this package. As a bundle, it gives its own module, also when nothing else is installed. */
+const OWN_PACKAGE = "@procedures/mcp-server";
+
 /** True for the error of an import that did not find the package itself or its `module` entry. */
 function isNotFound(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
@@ -81,6 +84,7 @@ function isNotFound(error: unknown): boolean {
  * the project that starts the server. A bundle that does not load is an error.
  */
 export async function loadBundleModule(bundle: string, cwd: string = process.cwd()): Promise<LoadedModuleExports> {
+  if (bundle === OWN_PACKAGE) return withModule(await import("./module.js"), `the bundle ${bundle}`);
   const entry = `${bundle}/module`;
   let exports: BundleModuleExports;
   try {

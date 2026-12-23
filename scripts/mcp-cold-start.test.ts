@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { keptSteps, npxArguments, npxCli, slowSteps, timeStart, verdictOf, type ColdStart } from "./mcp-cold-start.ts";
+import { installedIn, keptSteps, npxArguments, npxCli, slowSteps, timeStart, verdictOf, type ColdStart } from "./mcp-cold-start.ts";
 
 // The tests of the cold start gate of `procedures-mcp`. They time no real start: the server is a small file.
 
@@ -60,6 +60,22 @@ describe("keptSteps", () => {
   it("keeps all steps when they are not over the limit", () => {
     assert.deepEqual(keptSteps(requests.slice(0, 3), 3), requests.slice(0, 3));
     assert.deepEqual(keptSteps([], 3), []);
+  });
+});
+
+describe("installedIn", () => {
+  it("counts each package one time, with its files and its bytes, and gives zero for an empty cache", () => {
+    const cache = join(folder, "cache");
+    assert.deepEqual(installedIn(cache), { packages: 0, files: 0, bytes: 0 });
+    const modules = join(cache, "_npx", "0a1b", "node_modules");
+    const files = ["one/package.json", "one/dist/package.json", "@scope/two/package.json", "@scope/two/node_modules/three/package.json", "@scope/two/dist/index.js"];
+    for (const file of files) {
+      mkdirSync(join(modules, file, ".."), { recursive: true });
+      writeFileSync(join(modules, file), "{}");
+    }
+    // The manifest that npx writes for itself is not a file of a package
+    writeFileSync(join(cache, "_npx", "0a1b", "package.json"), "{}");
+    assert.deepEqual(installedIn(cache), { packages: 3, files: 5, bytes: 10 });
   });
 });
 

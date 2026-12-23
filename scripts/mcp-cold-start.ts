@@ -16,15 +16,16 @@
  * failure, but a run with no answer still fails. The times are true only on an idle runner, so start
  * this script in CI and not on a shared computer.
  *
- * The record of each run has the slow steps of npm from its debug log: a request that npm sent again, a
- * request or a phase of the install that took 2 seconds or more, and each warning. The script prints
- * them for a run over the limit and for a run with no answer, so the job tells where the time went.
+ * The record of each run counts the packages, the files and the bytes that npx installed. It also has
+ * the slow steps of npm from its debug log: a request that npm sent again, a request or a phase of the
+ * install that took 2 seconds or more, and each warning. The script prints the steps for a run over
+ * the limit and for a run with no answer, so the job tells where the time went.
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { performance } from "node:perf_hooks";
 import { readCommandLine } from "./lib/command-line.ts";
@@ -49,8 +50,15 @@ const SLOW_STEP_MS = 2_000;
 /** The most steps of npm that the record of one run keeps. */
 const STEP_LIMIT = 40;
 
+/** The packages of one install, with their files and their bytes. */
+export interface Installed {
+  readonly packages: number;
+  readonly files: number;
+  readonly bytes: number;
+}
+
 /** One start: its time and its count of tools, or the reason of the failure. `npm` has the slow steps of npm. */
-export type ColdStart = ({ readonly ms: number; readonly tools: number } | { readonly error: string }) & { readonly npm?: readonly string[] };
+export type ColdStart = ({ readonly ms: number; readonly tools: number } | { readonly error: string }) & { readonly npm?: readonly string[]; readonly installed?: Installed };
 
 /** The verdict of the gate over the runs. */
 export interface ColdStartVerdict {
@@ -165,6 +173,25 @@ function npmStepsOf(cache: string): string[] {
   return keptSteps(names.flatMap((name) => slowSteps(readFileSync(join(logs, name), "utf8"))));
 }
 
+/** This function counts the packages, the files and the bytes of each install of npx in an npm cache. npx installs in `_npx`. */
+export function installedIn(cache: string): Installed {
+  const root = join(cache, "_npx");
+  let packages = 0;
+  let files = 0;
+  let bytes = 0;
+  if (!existsSync(root)) return { packages, files, bytes };
+  for (const entry of readdirSync(root, { withFileTypes: true, recursive: true })) {
+    const folder = entry.parentPath.split(sep);
+    if (!entry.isFile() || !folder.includes("node_modules")) continue;
+    files++;
+    bytes += statSync(join(entry.parentPath, entry.name)).size;
+    // The manifest of a package is in `node_modules/<name>` or in `node_modules/@<scope>/<name>`
+    const name = folder.slice(folder.lastIndexOf("node_modules") + 1);
+    if (entry.name === "package.json" && name.length === (name[0]?.startsWith("@") === true ? 2 : 1)) packages++;
+  }
+  return { packages, files, bytes };
+}
+
 /** This function does one cold run: an empty npm cache and an empty folder. */
 async function coldRun(npx: string, tarballs: readonly string[]): Promise<ColdStart> {
   const folder = mkdtempSync(join(tmpdir(), "mcp-cold-start-"));
@@ -178,7 +205,7 @@ async function coldRun(npx: string, tarballs: readonly string[]): Promise<ColdSt
       // npm writes the time of each phase in its debug log only with "timing"
       env: { ...process.env, npm_config_cache: cache, npm_config_timing: "true", npm_config_update_notifier: "false", MCP_BUNDLES: "@procedures/mcp-server" },
     });
-    return { ...run, npm: npmStepsOf(cache) };
+    return { ...run, npm: npmStepsOf(cache), installed: installedIn(cache) };
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
@@ -212,6 +239,7 @@ if (import.meta.main) {
     const run = await coldRun(npx, tarballs);
     runs.push(run);
     console.log(`run ${index + 1}: ${"error" in run ? run.error : `${Math.round(run.ms)} ms, ${run.tools} tools`}`);
+    if (run.installed) console.log(`  ${run.installed.packages} packages, ${run.installed.files} files, ${(run.installed.bytes / 1e6).toFixed(1)} MB`);
     if ("error" in run || run.ms >= limitMs) for (const step of run.npm ?? []) console.log(`  npm: ${step}`);
   }
   const verdict = verdictOf(runs, limitMs, wanted);

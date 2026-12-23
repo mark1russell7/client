@@ -66,24 +66,36 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node scripts/bundle.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "dependencies": {
+  "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@procedures/client": "workspace:^",
+    "@procedures/mcp": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "@procedures/client": {
+      "optional": true
+    },
+    "@procedures/mcp": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
     "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/service": "^0.13.7",
     "@mark1russell7/text": "^0.0.39",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@procedures/mcp": "workspace:*",
+    "esbuild": "^0.28.2",
     "zod": "^4.6.5",
-    "@mark1russell7/service": "^0.13.7"
-  },
-  "peerDependencies": {
-    "@procedures/client": "workspace:^"
-  },
-  "devDependencies": {
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",

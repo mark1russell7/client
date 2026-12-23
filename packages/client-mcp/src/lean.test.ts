@@ -11,7 +11,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { fakeProcess } from "@mark1russell7/service/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createLeanHost, FULL_SERVER_SETTINGS, LEAN_SERVER_HELP, leanConfig, runLeanServer, type LeanServerConfig } from "./lean.js";
+import { LEAN_SERVER_HELP } from "./lean-help.js";
+import { createLeanHost, FULL_SERVER_SETTINGS, leanConfig, runLeanServer, type LeanServerConfig } from "./lean.js";
 import { loadBundleModule } from "./module-file.js";
 
 const module = (name: string, writes: string): string => `
@@ -118,7 +119,7 @@ describe("runLeanServer", () => {
 
 describe("the install of the lean server", () => {
   const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-  const manifest = (folder: string): { bin?: Record<string, string>; dependencies?: Record<string, string>; peerDependencies?: Record<string, string> } =>
+  const manifest = (folder: string): { bin?: Record<string, string>; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string>; peerDependenciesMeta?: Record<string, { optional?: boolean }> } =>
     JSON.parse(readFileSync(join(packages, folder, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
 
   it("needs only the host packages of the monorepo: no bundle and no compiler", () => {
@@ -137,5 +138,11 @@ describe("the install of the lean server", () => {
     };
     add("client-mcp");
     expect([...closure].sort()).toEqual(["@procedures/client", "@procedures/mcp"]);
+  });
+
+  it("brings no other package: npx installs each dependency and each peer that is not optional", () => {
+    const { dependencies = {}, optionalDependencies = {}, peerDependencies = {}, peerDependenciesMeta = {} } = manifest("client-mcp");
+    const installed = [...Object.keys(dependencies), ...Object.keys(optionalDependencies), ...Object.keys(peerDependencies).filter((name) => peerDependenciesMeta[name]?.optional !== true)];
+    expect(installed).toEqual([]);
   });
 });

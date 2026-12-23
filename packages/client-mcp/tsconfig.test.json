@@ -3,5 +3,14 @@
   "extends": [
     "./tsconfig.json",
     "@mark1russell7/cue/ts/config/test.json"
+  ],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": false
+  },
+  "include": [
+    "src/**/*",
+    "scripts/**/*",
+    "test/**/*"
   ]
 }

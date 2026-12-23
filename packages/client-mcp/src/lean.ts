@@ -4,7 +4,7 @@
  *
  * `@procedures/mcp-dev-tools` depends on its default bundle and on the compiler, so a first start
  * from npm installs some hundreds of packages. An MCP client stops a start that takes too long. This
- * server depends only on the packages of the host, so a package of tools can start it from npm.
+ * package has no dependency, so npx installs only it and the packages of the tools.
  *
  * - An entry of `MCP_BUNDLES` is a bundle package (its `module` entry) or a module file. With no
  *   entry, the server does not start.
@@ -51,20 +51,6 @@ export const FULL_SERVER_SETTINGS = [
   "MCP_HTTP_TOKEN",
   "MCP_HTTP_MAX_SESSIONS",
 ] as const;
-
-/** The text of `procedures-mcp --help`. */
-export const LEAN_SERVER_HELP: string = [
-  "procedures-mcp: an MCP server over stdio for the procedures of your bundles.",
-  "",
-  "Settings, from the environment:",
-  "  MCP_BUNDLES          the bundles, with a comma between them: a package with a module entry or the path of a module file",
-  "  MCP_LISTING          the form of the tool list",
-  "  MCP_READ_ONLY        true: only the procedures that change nothing",
-  "  MCP_TOOL_TIMEOUT_MS  the time limit of one call, in milliseconds",
-  "  MCP_SERVER_NAME      the name of the server in the handshake",
-  "  MCP_SERVER_VERSION   the version of the server in the handshake",
-  "  MCP_DEBUG            true: more messages on stderr",
-].join("\n");
 
 /** This function reads the configuration from the environment. A wrong or a missing value is an error. */
 export function leanConfig(env: Readonly<Record<string, string | undefined>> = process.env): LeanServerConfig {

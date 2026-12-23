@@ -5,11 +5,13 @@ name: MCP cold start
 # and it must be below 15 seconds: half of the start limit of Claude Code. Refer to
 # scripts/mcp-cold-start.ts. The record of each system is an artifact.
 #
-# Ubuntu holds the gate: its worst run takes about 7 seconds. Windows takes 72 to 103 seconds on the
-# same tarballs, and some runs have no answer in 120 seconds. npx installs 124 packages with 6,886
-# files there. So a time over the limit is only a warning on Windows, until the bin is one bundled
-# file with no dependency to install. Then remove --report-only. A run with no answer is a failure
-# on each system.
+# There are two measurements, and a run with no answer is a failure in each one:
+#
+# - The server alone. The bin has the code of its packages in one file, so npx installs one package.
+#   The gate holds on Ubuntu and on Windows.
+# - The server and @procedures/client, as for a package of tools that needs the client. npx installs the
+#   client and its packages. The gate holds on Ubuntu. On Windows a time over the limit is a warning:
+#   the install of many small files is slow there.
 
 on:
   # A pull request starts this gate from gates.yml, when it changes an input of the gate
@@ -46,11 +48,16 @@ jobs:
       - name: Build the server and its dependencies
         run: pnpm --filter "@procedures/mcp-server..." run build
       - name: Pack the workspace packages of the server
-        run: pnpm --filter "@procedures/mcp-server" --filter "@procedures/mcp" --filter "@procedures/client" -r exec pnpm pack --pack-destination "${{ github.workspace }}/tarballs"
-      - name: Measure the cold start
-        run: node scripts/mcp-cold-start.ts --tarballs tarballs --out mcp-cold-start.json ${{ matrix.os == 'windows-latest' && '--report-only' || '' }}
+        run: |
+          pnpm --filter "@procedures/mcp-server" -r exec pnpm pack --pack-destination "${{ github.workspace }}/tarballs"
+          pnpm --filter "@procedures/mcp-server" --filter "@procedures/client" -r exec pnpm pack --pack-destination "${{ github.workspace }}/tarballs-with-client"
+      - name: Measure the cold start of the server
+        run: node scripts/mcp-cold-start.ts --tarballs tarballs --out mcp-cold-start.json
+      - name: Measure the cold start of the server with the client
+        if: ${{ !cancelled() }}
+        run: node scripts/mcp-cold-start.ts --tarballs tarballs-with-client --out mcp-cold-start-with-client.json ${{ matrix.os == 'windows-latest' && '--report-only' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: mcp-cold-start-${{ matrix.os }}
-          path: mcp-cold-start.json
+          path: mcp-cold-start*.json
