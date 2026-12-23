@@ -136,4 +136,31 @@ describe("the kinds of the values", () => {
     await settle();
     expect(seen).toEqual([{ type: "set", name: "a" }, { type: "set", name: "a" }, { type: "delete", name: "a" }]);
   });
+
+  it("have a feed that goes on after a fault of the server", async () => {
+    const server = fakeRedis(() => time);
+    let isBroken = true;
+    const send: RedisAdapterOptions["send"] = async (words) => {
+      if (words[0] === "EXISTS" && isBroken) throw new Error("The connection is closed");
+      return server.send(words);
+    };
+    const { store } = open({ send }, server);
+    const keys = store.keySpace("cache");
+    const seen: EntryChange[] = [];
+    await keys.observe((change) => seen.push(change));
+    await keys.set("a", 1);
+    await keys.delete("a");
+    await settle();
+    isBroken = false;
+    await keys.set("b", 1);
+    await keys.delete("b");
+    await settle();
+    expect(seen).toEqual([{ type: "set", name: "a" }, { type: "set", name: "b" }, { type: "delete", name: "b" }]);
+  });
+
+  it("refuse a text of a different form at the records too", async () => {
+    for (const [kind, text] of [["hash", "[1]"], ["list", "1"], ["set", '"a"'], ["zset", "{}"], ["stream", "1"]] as const) {
+      expect(await rejects(() => redisRecords(fakeRedis(() => time), "k:", kind).write("a", text, {}), kind)).toMatchObject({ code: "BAD_ROWS" });
+    }
+  });
 });

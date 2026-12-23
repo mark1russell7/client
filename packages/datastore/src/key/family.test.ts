@@ -3,7 +3,7 @@
 import { rejects } from "@mark1russell7/rigor-testkit";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { keyFamily, textOfValue, untilDone, valueOfText, type KeyRecords } from "./family.js";
+import { keyFamily, pageMethod, textOfValue, untilDone, valueOfText, type KeyRecords } from "./family.js";
 import { memoryRecords } from "./memory.js";
 
 describe("the text of a value", () => {
@@ -43,6 +43,14 @@ describe("the keys of a store", () => {
     const keys = keyFamily(records);
     expect([await keys.keys!({ limit: 1 }), await keys.add!("a", 2, { seconds: 0.0001 })]).toEqual([["a"], 7]);
     expect(calls).toEqual([{ limit: 1 }, ["a", 2, 1]]);
+  });
+
+  it("fill a page after a name that went between the list and its read", async () => {
+    const all = ["a", "b", "c", "d"];
+    const names: NonNullable<KeyRecords["names"]> = async ({ after = "", limit }) => all.filter((name) => name > after).slice(0, limit);
+    const page = pageMethod({ names, read: async (name) => (name === "b" ? undefined : { text: name, version: "1" }) })!;
+    expect((await page({ limit: 2 })).map(({ name }) => name)).toEqual(["a", "c"]);
+    expect((await page({ limit: 9 })).map(({ name }) => name)).toEqual(["a", "c", "d"]);
   });
 
   it("name the current value and its version in a conflict", async () => {
