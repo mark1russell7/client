@@ -260,6 +260,27 @@ type SqliteGraphOptions: dist/graph/sqlite.d.ts#SqliteGraphOptions
 graphAdapter: dist/graph/index.d.ts#graphAdapter
 sqliteGraph: dist/graph/sqlite.d.ts#sqliteGraph
 
+## ./live (dist/live/index.d.ts): names
+
+LiveApplied: dist/contract/live/apply.d.ts#LiveApplied
+type LiveBeat: dist/contract/live/format.d.ts#LiveBeat
+type LiveCaughtUp: dist/contract/live/format.d.ts#LiveCaughtUp
+type LiveChanges: dist/contract/live/format.d.ts#LiveChanges
+LiveEntry: dist/contract/live/apply.d.ts#LiveEntry
+type LiveMessage: dist/contract/live/format.d.ts#LiveMessage
+type LiveMessageType: dist/contract/live/format.d.ts#LiveMessageType
+type LiveOut: dist/contract/live/format.d.ts#LiveOut
+type LiveReset: dist/contract/live/format.d.ts#LiveReset
+type LiveResetReason: dist/contract/live/format.d.ts#LiveResetReason
+type LiveRow: dist/contract/live/format.d.ts#LiveRow
+type LiveSnapshot: dist/contract/live/format.d.ts#LiveSnapshot
+LiveState: dist/contract/live/apply.d.ts#LiveState
+NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
+applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
+emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
+liveRows: dist/contract/live/apply.d.ts#liveRows
+liveSince: dist/contract/live/apply.d.ts#liveSince
+
 ## ./memory (dist/memory/index.d.ts): names
 
 MEMORY_CAPABILITIES: dist/memory/index.d.ts#MEMORY_CAPABILITIES
