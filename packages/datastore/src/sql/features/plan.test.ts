@@ -1,6 +1,6 @@
 /**
- * The plan of the features on the dialects of the servers: the statements of a change, its refusals, and the way back of a failed
- * change. The contract tests do the same plans on the real servers.
+ * The plan of the features on the dialects of the servers. The tests examine the statements of a change, its refusals and its undo.
+ * The contract tests do the same plans on the real servers.
  */
 
 import { describe, expect, it } from "vitest";
