@@ -6,8 +6,8 @@
 import { storeFaultCode } from "../contract/faults.js";
 import type { SqlDriver } from "./adapter.js";
 import { followPlan, undoPlan } from "./definitions.js";
-import type { SqlDialect, SqlFrame } from "./dialect.js";
-import { define, native, runLater, type SqlAnswer, type SqlCell, type SqlProgram, type SqlStatement } from "./program.js";
+import { frameFrom, type SqlDialect, type SqlFrame } from "./dialect.js";
+import { native, runLater, type SqlAnswer, type SqlCell, type SqlProgram, type SqlStatement } from "./program.js";
 import type { SqlSchema } from "./tables.js";
 import { sqlRetried } from "../telemetry.js";
 
@@ -22,7 +22,7 @@ export interface SqlConnection {
 export const TRANSACTION_TRIES = 8;
 
 /** The transaction of a text that writes. It does not have the writer of the feed, so the feed tells its rows. */
-const TEXT_WRITES: SqlFrame = { begin: [define("BEGIN")], end: [define("COMMIT")], fail: [define("ROLLBACK")] };
+const TEXT_WRITES = frameFrom("BEGIN");
 
 /** The name of the cell that tells if a statement of a frame has its lock. */
 const LOCKED = "locked";

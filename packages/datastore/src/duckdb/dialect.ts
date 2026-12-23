@@ -4,8 +4,7 @@
  */
 
 import { DUCKDB_NATIVE } from "../sql/native/duckdb.js";
-import type { SqlDialect, SqlFault, SqlFrame, SqlKind } from "../sql/dialect.js";
-import { define } from "../sql/program.js";
+import { frameFrom, type SqlDialect, type SqlFault, type SqlKind } from "../sql/dialect.js";
 
 /** The faults of the messages of DuckDB. An error of its client has no code, and each message starts with its kind. */
 const FAULTS: readonly (readonly [start: string, fault: SqlFault])[] = [
@@ -18,7 +17,7 @@ const FAULTS: readonly (readonly [start: string, fault: SqlFault])[] = [
 /** The sequence of the places of the rows. */
 const PLACES = "_datastore_places";
 
-const FRAME: SqlFrame = { begin: [define("BEGIN TRANSACTION")], end: [define("COMMIT")], fail: [define("ROLLBACK")] };
+const FRAME = frameFrom("BEGIN TRANSACTION");
 
 const NAMES: Readonly<Record<SqlKind, string>> = { "id": "VARCHAR", "text": "VARCHAR", "number": "DOUBLE", "yes-no": "BOOLEAN", "json": "JSON" };
 const typeOf = (kind: SqlKind): { definition: string; name: string } => ({ definition: NAMES[kind], name: NAMES[kind].toLowerCase() });

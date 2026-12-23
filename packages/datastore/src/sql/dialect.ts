@@ -9,7 +9,7 @@ import { FORMULA_TYPE, REF_TYPE } from "../catalog/records.js";
 import type { StoreFeature } from "../contract/features.js";
 import type { FeatureLine } from "../contract/definition-lines.js";
 import type { SqlMarks } from "./features/tokens.js";
-import type { SqlCell, SqlProgram, SqlStatement } from "./program.js";
+import { define, type SqlCell, type SqlProgram, type SqlStatement } from "./program.js";
 
 /** The kind of a stored cell. An `id` is the id of a row or a link to one. */
 export type SqlKind = "id" | "text" | "number" | "yes-no" | "json";
@@ -51,6 +51,9 @@ export interface SqlFrame {
   readonly end: readonly SqlStatement[];
   readonly fail: readonly SqlStatement[];
 }
+
+/** This function gives the frame of a transaction that starts with one statement, commits at its end and rolls back after a failure. */
+export const frameFrom = (begin: string): SqlFrame => ({ begin: [define(begin)], end: [define("COMMIT")], fail: [define("ROLLBACK")] });
 
 /** The parts of an expression of a query. Each function gets SQL text and gives SQL text. */
 export interface SqlExpressions {

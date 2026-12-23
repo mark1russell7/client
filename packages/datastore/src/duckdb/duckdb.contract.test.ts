@@ -1,6 +1,6 @@
 /**
  * The contract tests of a store adapter, on the DuckDB adapter, with a real DuckDB. Set `DUCKDB_TEST_FOLDER` to a folder that has the
- * package `@duckdb/node-api`: the job `duckdb` of CI installs it. Without the folder, the tests do not start. Each place is a new
+ * package `@duckdb/node-api`. Without the folder, the tests do not start. Each place is a new
  * instance in memory, and two adapters on one place use one instance.
  */
 

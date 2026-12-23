@@ -4,6 +4,7 @@ import { StorageListeners } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
+import { NO_NATIVE_LINES } from "../contract/definition-lines.js";
 import type { NativeValue } from "../contract/native.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { watchLogged } from "../telemetry.js";
@@ -121,7 +122,8 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
 
   return {
     system: dialect.system,
-    capabilities,
+    // A driver with no session for the texts of a person takes none, whatever the list of its product says.
+    capabilities: driver.text === undefined ? { ...capabilities, ...NO_NATIVE_LINES } : capabilities,
     versionOf,
     collection,
     write: async (batch, { origin } = {}) => {

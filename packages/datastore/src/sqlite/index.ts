@@ -15,7 +15,6 @@ import { openDatabase, transaction, type OpenOptions } from "@mark1russell7/sqli
 import type { Catalog } from "../catalog/records.js";
 import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
-import { NO_NATIVE_LINES } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { keyFamily } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
@@ -139,7 +138,7 @@ export function sqliteAdapter({ catalog, path = ":memory:", open = {}, now = Dat
     },
   };
   return {
-    ...sqlAdapter({ dialect: SQLITE_DIALECT, driver, schema, capabilities: driver.text === undefined ? { ...SQLITE_CAPABILITIES, ...NO_NATIVE_LINES } : SQLITE_CAPABILITIES }),
+    ...sqlAdapter({ dialect: SQLITE_DIALECT, driver, schema, capabilities: SQLITE_CAPABILITIES }),
     keySpace: ({ id }) => keyFamily(keys.records(id)),
   };
 }
