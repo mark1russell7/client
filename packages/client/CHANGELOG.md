@@ -1,5 +1,106 @@
 # @procedures/client
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: Each call gives the metrics of its depth, next to `rpc.server.call.duration` and `rpc.client.call.duration`.
+  
+  - `procedures.server.call.depth` and `procedures.server.call.nested`: the depth of the deepest nested call and the number of nested calls of each call of a host.
+  - `procedures.server.handler.duration`: the time of the handler of each call of a host with a value. The part of the interceptors and the validation is the call duration less this time.
+  - `procedures.call.refusals`: each refused call, with its reason (`procedures.refusal.reason`). A refusal that goes up through its callers counts one time.
+  - `procedures.call.deadline_hits`: each call that a timeout or the deadline of a capability ended.
+  - `procedures.client.call.retries`: each try of a client after the first try of a call.
+  - `procedures.client.queue.duration`: the wait of a call in the queue of the rate limit middleware.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. The public API does not change. With no meter provider, the API records nothing.
+- 20898a9: An HTTP call and a command of `mark` keep handles until their end.
+  
+  - The HTTP face gives each call a handle scope, also each call of a batch. A `client.chain` can open a database, use it and close it in one call. The end of the call closes each object that is still open, before the answer or at the end of the stream. Before, a procedure with handles got `NOT_ACCEPTABLE` over HTTP. The option `handles: false` of `procedureHandler` and `HttpServerTransport` keeps that behavior.
+  - `localFace()` gives the same scope to each call, so the cold mode of `mark` has it. A program of `mark --json` has one scope.
+  - `client.exec()` and `client.execStream()` have the option `handles`: the scope of each local call of the program.
+  - `handleInCallScope()` is new: it handles one request with a handle scope of its own. `HandleScope` has the option `lifetime`, for the text of the error of a handle that is not open.
+- 20898a9: The context of a call on the HTTP face and the WebSocket face comes from the scope of its request.
+  `ctx.scope` is a `call` child of the scope that the HTTP transport of `@mark1russell7/service` makes.
+  It has the signal, the deadline (the header `timeout-ms` included) and the trace of the request.
+  `ctx.scope.get(PRINCIPAL)` gives the principal. A nested call runs in a `call` child of the scope of its parent.
+  `procedureHandler` and `upgradeHandler` accept the scope of a request as an optional last argument.
+  A host gives it to them for each listener that it owns. When the time of the scope passes, the call ends with `TIMEOUT`.
+  Without a scope, a call reads these facts from its request as before.
+- 4395c07: The search of a catalog uses the BM25 of `@mark1russell7/text/bm25`, the home of BM25. `searchDocuments`, `procedure.search` and the search listing of the MCP server give the same hits and the same scores as before. The client keeps only the weights of the fields, the match of the start of a word and the thesaurus.
+  
+  Each search gives an internal span `catalog.search` with the counts of the search, and a point of the histogram `catalog.search.duration` in seconds. The count of the points gives the rate. A search that fails gives the span the status of an error, and the point the attribute `error.type`. With no OpenTelemetry SDK, the API does nothing. A patch, as the rule for 0.x gives for a feature.
+- f6887c1: A composed procedure gives one child span for each step, and its trace has the shape of its static graph.
+  
+  - Each step of `client.chain` gives an `INTERNAL` span `client.chain step`. Each task of `client.parallel` gives a span `client.parallel task`. The branch of `client.conditional` that runs gives a span `client.conditional branch`. Each span has the attributes `procedure.step.index`, `procedure.step.id` (the `$name`, else the index) and `procedure.step.method`.
+  - The calls of a step are children of its span. The tracing interceptor gives a nested call the active span as its parent, when that span is in the trace of the parent. Before, the parent was always the span of the parent invocation.
+  - `CallEffect` has the new optional field `trace`: the trace context of the step of the call.
+  - The shape gate (`src/tracing/chain-shape.ts`, not exported) reads the static graph of a program and compares the step spans of a trace with it.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. With no SDK of OpenTelemetry, no span starts and no behaviour changes.
+- 20898a9: The durations of the client use the entry `/time` of `@mark1russell7/quantity`, and the dependency goes to `^0.5.3`, the version of the rate limiter. Thus a browser bundle has one copy of the library and only the units of time. The worker of the call journey on the site becomes about 3.6 KB smaller after gzip. The functions and the types do not change. A patch, because the public API stays the same.
+- 4395c07: A `ProcedureServer` with a `tracingInterceptor` gives one point of `rpc.server.call.duration` for each call, also when the handler does not start.
+  
+  - A refusal at the door is a point: no credentials, a limit, a drain or a path outside the expose rule of the principal.
+  - A capability that the server cannot narrow gives a point too.
+  - A call that its signal or its narrowing stops before the interceptors is a point too.
+  - A path with no procedure gives `rpc.method` the value `_OTHER`, as the RPC semantic conventions give. A caller cannot make one series for each text that it sends.
+  - The repeat of a keyed call gets the first result without a handler, and it gives its own point.
+  
+  Before, these calls gave no point, so the error rate of a host did not show them. A patch: the rule for 0.x gives a PATCH for a new feature. The public API does not change.
+- 4395c07: Each log line of a host is also a log record of OpenTelemetry, with the trace and the keys of its call.
+  
+  - A host without a `logger` makes a log record of each line, through the log bridge of `@mark1russell7/otel-ts`. The console gets the same lines as before. With no logger provider, a record goes nowhere.
+  - A failure goes to the log in the context of its call, also after the SERVER span ended. Thus its record has the trace id, the span id, `request.id` and `enduser.id`. The hook `onError` runs in the same context.
+  - `recordLogger(logger)` of `@procedures/peer` makes the records and gives the lines to a logger of the app. `logger: false` gives the console only.
+  - `Logger` has the new optional field `keepsConsole`: the logger gets each line, and the console keeps its lines.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. The new field and the new option value are optional.
+- 20898a9: The results of keyed calls can stay after a restart of the host.
+  
+  - The option `idempotency` of `ProcedureServer` gets `store`. `durableResults(store)` makes its value from an `IdempotencyStore`. A retry to a restarted host gets the first result, and the handler does not run again. Without the option, the results stay in memory only.
+  - `@procedures/sqlite` gets the entry `./idempotency` with `sqliteIdempotencyStore`: the results in one table of a database, with a time to live and a limit.
+  - The counter `procedures.server.idempotency.hits` counts each repeat that got the first result, by procedure and by source. The counter `procedures.server.idempotency.store_failures` counts the failures of the store.
+  - A repeat of a keyed call now has its own `SERVER` span, with an event for the hit.
+  
+  A PATCH, as the rule for 0.x gives for a new feature.
+- c8c697b: A procedure can declare the resource model of its job in `metadata.job`: the kind, the inputs that change its memory, and the package filter. `jobCallOf()` gives the typed call of an invocation from that model.
+  
+  The new `jobLeaseInterceptor()` runs the commands of such a procedure under a lease of the host. `headroomLease()` gives the leases of headroom, which predicts the memory, waits for room and records the peak. A host with no interceptor runs each command as before.
+  
+  The tools of `defineCliTool()` and `vitest.run` put the lease before their program. A command under a lease has the attribute `procedure.cli.leased`. The procedures `pnpm.install`, `pnpm.add`, `pnpm.remove`, `pnpm.update`, `vitest.run`, `vitest.coverage` and `docker.build` have a model.
+  
+  A PATCH, as the rule for 0.x gives for a new feature.
+- 20898a9: A nested call allocates less memory. A handler that calls no procedure makes no copy of the options of the call, and the calls with one signal share one view of the bus. With no OpenTelemetry SDK, the tracing interceptor does no work for the API. A step of `client.chain` on a host with spans allocates 12 % fewer bytes, and a direct nested call 30 % fewer.
+- 613eae8: Four packages take `@mark1russell7/collections` `^0.12.6`, the range of the other packages: `@procedures/client` and `@procedures/mongo` (before: `^0.10.0`), `@procedures/fs` (before: `^0.11.1`) and `@procedures/dag` (before: `^0.11.3`). An install of these packages thus has one version of the library from them. The timer of a cache with a time to live does not keep a Node.js process alive (0.11.6), and the error of an event listener is a log record of OpenTelemetry (0.12.6).
+  
+  The manifest of `@procedures/dag` comes from 0.12.6. Its procedures and their schemas are equal. The README of `@procedures/collections` tells why storage, overlay and undo stay in that package.
+  
+  PATCH: a dependency update with no change of the API of these packages.
+- 333fc00: One home for the telemetry wrapper of a package of procedures.
+  
+  - The new entry `@procedures/client/observed` has `createProcedureTelemetry`, `errorTypeOf`, `OBSERVED_ATTRIBUTES` and `OBSERVED_DURATION_BUCKETS`. It gives a span, a duration point and a log record for each call.
+  - The packages `apps`, `pages` and `workflow` each had a copy of `observed`. They now call the new entry. Their names, their metrics and their attributes stay the same.
+  - A failed call of `pages` now has an exception event with the type of the error only. The event had the message and the stack of the error before. The status of a failed call of `apps` now has the type of the error as its message.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 018ab2b: A batched HTTP call makes one trace again, also in a browser with an instrumentation of `fetch`.
+  
+  - The batcher keeps the active context of each call. A request of one call starts each step of its transport in that context. So an instrumentation of `fetch` starts its span in the trace of the call.
+  - A request of many calls starts in the context of its first call. So the request makes no trace of its own.
+  - Before, the context manager of a browser lost the context of the call between the call and the request. The `traceparent` header then carried a trace that differed from the trace in the metadata.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 37bdbf0: `Client` records each try that it sends in the histogram `rpc.client.call.duration` of the OpenTelemetry API. A point has the procedure, the status of the try and the address of the server. A failed try also has `error.type`. With no meter provider, the client records nothing. The docs of the `tracing` option of `createProcedureHost()` name the points of the host.
+- e3af251: `tracingInterceptor` records each call of a host in the histogram `rpc.server.call.duration` of the OpenTelemetry API. A point has the procedure and the status of the call, and no attribute of high cardinality. With no SDK, nothing changes.
+- 9b66de8: `tracingInterceptor` follows the rule of OpenTelemetry for a server span: a caller error leaves the status of the span unset. A caller error has a code that `errorCodeToHTTPStatus` gives a 4xx status, for example `VALIDATION_ERROR`, `FORBIDDEN` or `NOT_FOUND`. The span keeps `error.type`, `rpc.status_code`, `procedure.error.code` and the exception event. A server error, an unknown code, a nested call and a client call keep the status of an error. Thus an SLO of the server spans does not count caller errors as bad calls.
+- d420311: The body of a streaming handler runs in the context of its call.
+  
+  - The reader of a stream takes its items after the call returned. Before this change, the body of the handler thus ran in the context of the reader.
+  - Now each step of the handler has the span, `request.id`, `enduser.id` and the other context keys of its call. Its log records, nested calls and `finally` block have them too.
+  - With no SDK of OpenTelemetry, the stream is the same as before.
+  
+  A patch: the change corrects a bug and changes no type.
+
 ## 0.73.0
 
 No changes in this release.

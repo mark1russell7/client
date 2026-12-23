@@ -1,5 +1,53 @@
 # @procedures/media
 
+## 0.74.0
+
+### Patch Changes
+
+- b161e9f: A table column of the type `file`: a cell holds media documents.
+  
+  - A cell of the type `file` is a list of names of media documents. The datastore refuses each other value.
+  - The procedures `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes. The rights of a file are the rights of its row. The host gives them with the new option `files` of `createDatastoreModule`.
+  - The new entry `@procedures/datastore/file-cell` is the client part: the upload after a drop, the value of the cell, the read of a file, and the types that a page can open.
+  - The store of `@procedures/media/store` has the method `open`. It gives the status of a document to a host with no owner token.
+  - `@procedures/browser` exports `CdpConnection`, for a test that drops a file or clicks.
+  - The right `tables.read` of an app permits the two new procedures.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 908a648: A file reference that any document can hold, and the read of the file through the document.
+  
+  - A document of any type holds a stored file as the value `{ "$file": <id> }`, with the optional fields `type` and `name`. `findMediaRefs` examines each reference of a document, and `mediaRefAt` gives the reference at a JSON Pointer.
+  - The new option `holders` of `createMediaModule` gives a holder for each kind of document. With it, the module has the read procedure `media.ref.read` in place of `media.read`. A reader gets the bytes only through a document that references the file, with the rights of that document.
+  - Each call of `media.ref.read` gives a span, a point of `procedures.media.duration`, and a log record for a failure.
+  - `pages.change` refuses a bad file reference in the props or the rows of a block. `pageMediaHolder` of `@procedures/pages` gives the holder of the pages.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: The entry `./upload` has `mediaIdOf(read, options)`: the id of a file from its bytes in parts. A browser can hash a large file, and it holds one part of 512 KiB at a time.
+- 20898a9: The byte ranges of a file use the integer range set of `@mark1russell7/collections`. The exported functions and their results are the same.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/json@0.74.0
+  - @procedures/fs@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

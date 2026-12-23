@@ -1,5 +1,54 @@
 # @procedures/store
 
+## 0.74.0
+
+### Patch Changes
+
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 09e7dbc: A write-through `HybridStorage` sends its queue at once when the remote comes back.
+  
+  - Before, a queued write waited for the drain timer. After a long outage, the wait was up to 5 minutes.
+  - A read of the remote that succeeds after a failure starts the send at once. The read is a get, a pull or a delta of the feed. A gap of the feed asks for a pull, so a resubscribe also starts the send.
+  - A send that succeeds empties the queue and stops the timer. A send that fails keeps the queue, and the next delay grows with the backoff.
+  - The storage makes one early send for each backoff period. After a failed early send, the next read that succeeds does not send again. The queue waits for the timer.
+  - An application that calls `syncToRemote()` when its socket connects again can stop that call.
+  
+  A patch: a fix before 1.0.0.
+- 6d09833: After faults of the network, each tab and the remote hold the same records again. A new test holds this law with a real server, two devices with three tabs each, seeded faults of the connections and leaders that stop. It found four faults, and this release corrects them:
+  
+  - An older own write that reaches the remote after a newer own write or delete stayed hidden from the local copy. The storage now reads such an id again.
+  - With `capture: "observe"`, a pull could write over a write before its capture. The local copy then missed an item that the remote had. The storage now writes the captured value back.
+  - `onDropped` could get the value that a pull wrote, and not the value of the dropped write. It now gets the value of the queued write.
+  - With `copy: "tab"`, two tabs that wrote one id at the same time kept different values. The leader now sends its value of that id. A tab of an older release copies it as each other batch.
+  
+  A PATCH: the public API does not change.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+- Updated dependencies [20898a9]
+  - @procedures/client@0.74.0
+  - @procedures/collections@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes
