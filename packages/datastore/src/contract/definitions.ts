@@ -3,8 +3,9 @@
  * kind of a typed change. A proposal, an undo and a full record all give the same answer.
  */
 
-import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { canonicalHash, canonicalJson } from "@mark1russell7/rigor-generators";
 import { isLive, type Catalog, type CatalogRecord } from "../catalog/records.js";
+import { catalogRows } from "../catalog/self.js";
 import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type Shape } from "../catalog/shapes.js";
 import type { CapabilityId } from "./capabilities.js";
 
@@ -69,18 +70,30 @@ function needsOf(own: CapabilityId, before: Fields | undefined, after: Fields): 
   return changed.map((field) => FIELDS[field] ?? own);
 }
 
-/** This function gives the capabilities that a change from one catalog to the next one needs, each one time. */
-export function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[] {
+/** One record that is not the same in two catalogs, with the capabilities that its change needs. */
+export interface ChangedRecord {
+  readonly collection: CollectionName;
+  readonly before?: CatalogRecord | undefined;
+  readonly after: CatalogRecord;
+  readonly needs: readonly CapabilityId[];
+}
+
+/** This function gives each record that a change from one catalog to the next one makes or changes. */
+export function changedRecords(before: Catalog, after: Catalog): ChangedRecord[] {
   // A dropped container is in the list, because it is not new.
   const holders = new Set([...recordsIn(before, "tables"), ...recordsIn(before, "containers")].map(({ id }) => id));
-  const needs = COLLECTION_NAMES.flatMap((collection) => {
-    const known = new Map(recordsIn(before, collection).map((record) => [record.id, record]));
-    return recordsIn(after, collection).flatMap((record) => {
+  return COLLECTION_NAMES.flatMap((collection) => {
+    const known = new Map((recordsIn(before, collection) as readonly CatalogRecord[]).map((record) => [record.id, record]));
+    return (recordsIn(after, collection) as readonly CatalogRecord[]).flatMap((record): ChangedRecord[] => {
       const old = known.get(record.id);
-      const next = record as unknown as Fields;
-      return old === record ? [] : needsOf(newOf(collection, next, holders), old as Fields | undefined, next);
+      return old === record ? [] : [{ collection, before: old, after: record, needs: needsOf(newOf(collection, record as Fields, holders), old as Fields | undefined, record as Fields) }];
     });
   });
+}
+
+/** This function gives the capabilities that a change from one catalog to the next one needs, each one time. */
+export function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[] {
+  const needs = changedRecords(before, after).flatMap((record) => record.needs);
   const known = new Map(recordsIn(before, "containers").map((record) => [record.id, record]));
   for (const record of recordsIn(after, "containers").filter(isLive)) {
     const old = known.get(record.id);
@@ -94,6 +107,12 @@ export function definitionNeeds(before: Catalog, after: Catalog): readonly Capab
 
 /** This function gives each capability that an open datastore needs for a change of its catalog. The records of a change are one commit. */
 export const changeNeeds = (before: Catalog, after: Catalog): readonly CapabilityId[] => ["commit", ...definitionNeeds(before, after)];
+
+/** This function gives the hash of a catalog. The order of its records is not a part of it. */
+export function catalogHash(catalog: Catalog): string {
+  const rows = Object.entries(catalogRows(catalog)).map(([name, records]) => [name, [...records].sort((a, b) => (a.id < b.id ? -1 : 1))]);
+  return canonicalHash({ workspace: catalog.workspace, records: Object.fromEntries(rows) });
+}
 
 /** The shapes of the containers whose data an open datastore gives. */
 export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file"];

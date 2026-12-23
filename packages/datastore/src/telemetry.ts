@@ -99,6 +99,8 @@ export const DATASTORE_ATTRIBUTES = {
   containers: "procedures.datastore.containers",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
+  /** The outcome of the run of a migration: `done`, `stopped`, `failed` or `undone`. Only the span has it. */
+  run: "procedures.datastore.migration.outcome",
   /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */
   planStore: "procedures.datastore.plan.store",
   /** The steps of a query that the core does. Only the span has them. */
@@ -262,7 +264,7 @@ export interface StoreCallOptions {
 /** The telemetry of one open datastore: its operations, its calls to the store, and the rows that the core reads. */
 export interface DatastoreTelemetry {
   /** This function observes one operation, for example `write`. `isRefusal` tells a refusal from a failure. */
-  readonly operation: <T>(name: "write" | "query" | "explain" | "change" | "path" | "definitions", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
+  readonly operation: <T>(name: "write" | "query" | "explain" | "change" | "check" | "path" | "definitions", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
   /** This function observes one call to the store. */
   readonly store: <T>(name: string, run: () => Promise<T>, options?: StoreCallOptions) => Promise<T>;
   /** This function adds the rows that the core read. */

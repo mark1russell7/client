@@ -13,8 +13,9 @@ import type { CapabilityId } from "./capabilities.js";
  * - `BAD_ROWS`: a row, a key or a file breaks a rule of the catalog.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
  * - `NO_DEFINITIONS`: the adapter has no reader of the definitions of its store.
+ * - `OLD_DEFINITIONS`: the store does not have the definitions that the changes or the plan are for.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "NO_DEFINITIONS";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
 /** One problem of a row. The table and the column are ids of the catalog. For a key or a file, `table` is its container and `row` is its name. */
 export interface RowProblem {

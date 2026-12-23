@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import { recordsIn, type Catalog, type CollectionName } from "../catalog/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
-import { definitionNeeds, shapesWithNoData } from "./definitions.js";
+import { memoryAdapter } from "../memory/index.js";
+import { schemaAlgebra } from "../catalog/index.js";
+import { catalogHash, definitionNeeds, shapesWithNoData } from "./definitions.js";
+import { openDatastore } from "./index.js";
 
 const [people, tasks] = CONTRACT_CATALOG.tables;
 const age = CONTRACT_CATALOG.columns.find(({ name }) => name === "age")!;
@@ -50,6 +53,26 @@ describe("the needs of a change", () => {
 
   it("name a record of a link as a link", () => {
     expect(definitionNeeds(EMPTY, CONTRACT_CATALOG)).toEqual(["define-container", "define-link"]);
+  });
+});
+
+describe("the hash of a catalog", () => {
+  it("is the same for a different order of the records, and for an empty list", () => {
+    const hash = catalogHash(CONTRACT_CATALOG);
+    expect(catalogHash({ ...CONTRACT_CATALOG, keys: [], tables: [...CONTRACT_CATALOG.tables].reverse(), columns: [...CONTRACT_CATALOG.columns].reverse() })).toBe(hash);
+    expect(catalogHash(editing("columns", age.id, { order: 9 }, CONTRACT_CATALOG))).not.toBe(hash);
+  });
+
+  it("holds a change to the catalog that it is for, and a dry run changes nothing", async () => {
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter(), changes: schemaAlgebra(CONTRACT_CATALOG.workspace) });
+    const base = catalogHash(store.catalog);
+    const rename = { op: "rename-table", table: tasks!.id, name: "jobs" } as const;
+    const dry = await store.change([rename], { base, dryRun: true });
+    expect(dry).toMatchObject({ ok: true, records: expect.any(Number) });
+    expect(store.catalog).toEqual(CONTRACT_CATALOG);
+    expect(await store.change([rename], { base })).toEqual(dry);
+    await expect(store.change([rename], { base })).rejects.toMatchObject({ code: "OLD_DEFINITIONS" });
+    await store.close();
   });
 });
 

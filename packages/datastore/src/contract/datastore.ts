@@ -24,13 +24,13 @@ import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContai
 import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
-import { changeNeeds, shapesWithNoData } from "./definitions.js";
+import { catalogHash, changeNeeds, shapesWithNoData } from "./definitions.js";
 import { withFaults, type StoreFault, type StoreWork } from "./faults.js";
 import { keySpaceOf, type ContainerHost, type KeySpace } from "./key-space.js";
 import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
-import { schemaOf, type TableView } from "./schema.js";
+import { schemaOf, type Schema, type TableView } from "./schema.js";
 
 /** The language of the typed changes of a catalog: the part of a `ChangeAlgebra` of coeval that the datastore uses. */
 export type CatalogChanges<C, P = unknown> = Pick<ChangeAlgebra<Catalog, C, P>, "apply" | "problemText">;
@@ -51,11 +51,24 @@ export type DatastoreWrite =
 
 /**
  * The result of `change`: the new catalog with the number of its written records, or the problems in words. `rows` has
- * the rows of the store that break a rule of the new catalog.
+ * the rows of the store that break a rule of the new catalog. `unchecked` tells that a dry run did not read a table,
+ * because it has too many rows for the core. The store does that check in the commit of the change.
  */
 export type CatalogChange =
-  | { readonly ok: true; readonly catalog: Catalog; readonly records: number }
+  | { readonly ok: true; readonly catalog: Catalog; readonly records: number; readonly unchecked?: true }
   | { readonly ok: false; readonly problems: readonly string[]; readonly rows?: readonly RowProblem[] };
+
+/** The options of `change`. */
+export interface ChangeOptions {
+  /** The hash of the catalog that the changes are for, from `catalogHash`. A datastore with a different catalog refuses them. */
+  readonly base?: string | undefined;
+  /**
+   * With `true`, the call does each check and changes nothing. `records` is then the count of the records that a change writes.
+   * The core also does the checks that the store does in its commit, on `CORE_ROWS` rows at most. For a larger table the
+   * answer has `unchecked: true`.
+   */
+  readonly dryRun?: boolean | undefined;
+}
 
 /** An open store. */
 export interface Datastore<C = never> {
@@ -106,9 +119,11 @@ export interface Datastore<C = never> {
    * row. A change that makes a rule stricter gives problems when a row in the store breaks the new rule.
    *
    * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does a part of the change. The code is
-   *   `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule.
+   *   `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule, and `OLD_DEFINITIONS` for a different `base`.
    */
-  change(changes: readonly C[]): Promise<CatalogChange>;
+  change(changes: readonly C[], options?: ChangeOptions): Promise<CatalogChange>;
+  /** This field is `true` when the adapter has a reader of the definitions of its store. */
+  readonly readsDefinitions: boolean;
   /**
    * This method reads the definitions that the store has at this time, for an import or for a drift check. The names in them are the
    * names of the store.
@@ -239,6 +254,21 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
 
   /** The rules that the core holds for the rows of a change of the catalog. */
   const changeRules: CoreRules = { values: level("define-type") === "core", rules: level("define-rule") === "core", unique: level("define-key") === "core", keys: level("define-link") === "core" };
+
+  /** The rules of a dry run. The store does no commit, so the core holds the rules of the store too. */
+  const dryRules: CoreRules = { values: level("define-type") !== "none", rules: level("define-rule") !== "none", unique: level("define-key") !== "none", keys: level("define-link") !== "none" };
+
+  /** This function finds the rows that break a rule of the next catalog. A dry run leaves a table that is too large for the core to the store. */
+  const rowsAgainst = async (next: Schema, dryRun: boolean): Promise<{ readonly rows: readonly RowProblem[]; readonly unchecked: boolean }> => {
+    const problems = async (rules: CoreRules): Promise<readonly RowProblem[]> => (Object.values(rules).some(Boolean) ? changedRowProblems(schema, next, new Set(catalog.tables.map(({ id }) => id)), rules, reads) : []);
+    if (!dryRun) return { rows: await problems(changeRules), unchecked: false };
+    try {
+      return { rows: await problems(dryRules), unchecked: false };
+    } catch (error) {
+      if (!(error instanceof DatastoreRefusal) || error.code !== "TOO_MANY_ROWS") throw error;
+      return { rows: await problems(changeRules), unchecked: true };
+    }
+  };
 
   /** This function does a batch. The caller is in the queue of the writes. */
   const writeNow = async (batch: readonly DatastoreWrite[], origin: StorageWriteOptions | undefined): Promise<readonly boolean[]> => {
@@ -497,13 +527,14 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     }
   };
 
-  const change = (changes: readonly C[]): Promise<CatalogChange> =>
+  const change = (changes: readonly C[], { base, dryRun = false }: ChangeOptions = {}): Promise<CatalogChange> =>
     telemetry.operation(
-      "change",
+      dryRun ? "check" : "change",
       () =>
         inOrder(async (): Promise<CatalogChange> => {
           checkOpen();
           if (language === undefined) throw new DatastoreRefusal("NO_CHANGE_LANGUAGE", "The datastore is open without a language of changes: give openDatastore the option changes");
+          if (base !== undefined && base !== catalogHash(catalog)) throw new DatastoreRefusal("OLD_DEFINITIONS", "The catalog of the store is not the catalog that the changes are for. Read the catalog again");
           const applied = language.apply(catalog, changes);
           if (isErr(applied)) return { ok: false, problems: applied.error.map((problem) => language.problemText(problem)) };
           const next = applied.value;
@@ -513,9 +544,10 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
           changeNeeds(catalog, next).forEach(need);
           const nextSchema = schemaOf(next);
-          const rows = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
+          const { rows, unchecked } = await rowsAgainst(nextSchema, dryRun);
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
+          if (dryRun) return { ok: true, catalog: next, records: writes.length, ...(unchecked && { unchecked }) };
           if (adapter.reshape !== undefined) await inStore("definitions", "reshape", () => adapter.reshape!({ before: catalog, after: next }));
           if (writes.length > 0) await sendRecords(writes, next);
           catalog = next;
@@ -543,6 +575,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     },
     system,
     capabilities,
+    readsDefinitions: adapter.definitions !== undefined,
     collection,
     keySpace: (name) => keySpaceOf(containerHost(name, "key", (container) => adapter.keySpace!(container))),
     bucket: (name) => bucketOf(containerHost(name, "file", (container) => adapter.bucket!(container))),
