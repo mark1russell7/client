@@ -60,6 +60,7 @@ function natsSession(write: (data: string) => void, address: BrokerAddress, ring
   const info = (text: string): void => {
     const server: unknown = JSON.parse(text);
     if (!isRecord(server)) throw new BrokerError("PROTOCOL", "The server gave no good INFO.");
+    // path-check: the parts of a version number (`2.11.4`), not a path or a topic
     const [major = 0, minor = 0] = String(server["version"]).split(".").map(Number);
     if (server["tls_required"] === true) throw new BrokerError("REFUSED", "The server asks for TLS, and this version has no TLS.");
     if (server["jetstream"] !== true || !(major > OLDEST[0] || (major === OLDEST[0] && minor >= OLDEST[1]))) throw new BrokerError("REFUSED", "The server is not NATS 2.11 or later with JetStream.");
