@@ -130,11 +130,15 @@ export function readTable(marks: SqlMarks, stored: string, sql: string, take: (i
   const breaks = [0, ...tokens.flatMap((token, index) => (index < end && token.depth === 1 && isMark(token, ",") ? [index] : [])), end];
   const parts: StoreFeature[] = [];
   const stays: string[] = [];
-  breaks.slice(1).forEach((to, position) => {
-    const item = between(read, breaks[position]! + 1, to);
+  // An index leaves the list, so the places of the other items do not count it.
+  let position = 0;
+  breaks.slice(1).forEach((to, index) => {
+    const item = between(read, breaks[index]! + 1, to);
     const feature = readItem(marks, stored, item) ?? take(item);
+    if (feature?.kind === "index") return void parts.push(feature);
     if (feature === undefined) stays.push(item);
-    else parts.push({ ...feature, ...(feature.kind === "index" ? {} : { position }) });
+    else parts.push({ ...feature, position });
+    position += 1;
   });
   const partition = tokens.findIndex((token, index) => index > end && token.depth === 0 && isWord(token, "PARTITION") && isWord(tokens[index + 1], "BY"));
   const options = between(read, end + 1, partition === -1 ? undefined : partition);

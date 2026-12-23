@@ -84,9 +84,11 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.list",
       "datastore.graph.find",
       "datastore.graph.indexes",
+      "datastore.feature.list",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete"],
-    manage: ["datastore.tableMake", "datastore.change", "datastore.store.change"],
+    // A text in the language of a store can use each table, so no right on one table is sufficient.
+    manage: ["datastore.tableMake", "datastore.change", "datastore.store.change", "datastore.native.read", "datastore.native.write"],
   }),
   family("workflows", "Workflow documents", {
     read: ["workflow.check", "workflow.outputChoices"],

@@ -72,16 +72,16 @@ the column of the adapter. The build stops for a level that no test shows.
 | graph | `graph-swap` | Refuse a node or an edge over a newer one | none | none | none | none | none | none | none | none | none | none | store | none | none |
 | graph | `graph-key` | Hold a value of a node or an edge one time | none | none | none | none | none | none | none | none | none | none | store | none | none |
 | graph | `graph-index` | Find nodes and edges by an index | none | none | none | none | none | none | none | none | none | none | store | none | none |
-| feature | `feature-table` | Keep a table with the words of the store | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-view` | Keep a view in the store | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-kept-view` | Keep a view with its rows | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-check` | Refuse a row with a check | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-generated` | Calculate a column in the store | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-sequence` | Count with a sequence | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-index` | Keep an index with the words of the store | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-partial-index` | Index the rows of a condition | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-partition` | Divide a table into partitions | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-trigger` | Run a trigger at a write | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| feature | `feature-routine` | Keep a function or a procedure | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| native | `native-read` | Read in the language of the store | none | store | none | none | none | none | none | none | none | none | none | none | none |
-| native | `native-write` | Write in the language of the store | none | store | none | none | none | none | none | none | none | none | none | none | none |
+| feature | `feature-table` | Keep a table with the words of the store | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-view` | Keep a view in the store | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-kept-view` | Keep a view with its rows | none | none | store | none | none | none | none | none | none | none | none | none | none |
+| feature | `feature-check` | Refuse a row with a check | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-generated` | Calculate a column in the store | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-sequence` | Count with a sequence | none | none | store | none | store | none | none | none | none | none | none | none | none |
+| feature | `feature-index` | Keep an index with the words of the store | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-partial-index` | Index the rows of a condition | none | store | store | none | none | none | none | none | none | none | none | none | none |
+| feature | `feature-partition` | Divide a table into partitions | none | none | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-trigger` | Run a trigger at a write | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| feature | `feature-routine` | Keep a function or a procedure | none | none | store | store | store | none | none | none | none | none | none | none | none |
+| native | `native-read` | Read in the language of the store | none | store | store | store | store | none | none | none | none | none | none | none | none |
+| native | `native-write` | Write in the language of the store | none | store | store | store | store | none | none | none | none | none | none | none | none |

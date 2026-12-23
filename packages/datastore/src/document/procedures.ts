@@ -37,11 +37,17 @@ import {
   type StoreChangeOutput,
 } from "./procedure-schemas.js";
 
-/** The use of an open store. It is a read or a write of the data of one container, or a change of the definitions. */
-export type OpenStoreUse = { readonly store: string; readonly use: "read" | "write"; readonly container: string } | { readonly store: string; readonly use: "define" };
+/**
+ * The use of an open store. It is a read or a write of the data of one container, or a use of the full store:
+ *
+ * - `define`: a change of the definitions.
+ * - `features`: a read of the features, for example the views and the triggers.
+ * - `native-read` and `native-write`: a text in the language of the store. It can use each table, so no rule of a container holds it.
+ */
+export type OpenStoreUse = { readonly store: string; readonly use: "read" | "write"; readonly container: string } | { readonly store: string; readonly use: "define" | "features" | "native-read" | "native-write" };
 
 /** An open store, as the procedures use it. Its option `changes` is `schemaAlgebra` of the entry `./catalog`. */
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph" | "features" | "native">;
 
 /**
  * This function of a host gives an open store when the caller of the context has the right for the use. It gives
@@ -66,7 +72,7 @@ function refusalOf(error: unknown): OpenStoreRefusal {
 }
 
 /** The answer of a procedure of an open store. */
-export type OpenAnswer = { readonly ok: true } | OpenStoreRefusal | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly unknown[] };
+export type OpenAnswer = { readonly ok: true } | OpenStoreRefusal | { readonly ok: false; readonly code: "STORE_ERROR" } | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly unknown[] };
 
 /** This function gives the report of an answer: counts and codes, and no name or value. The operation of the store gives the log record of a refusal. */
 function reportOf<O extends OpenAnswer>(answer: O | OpenStoreRefusal, count: (answer: Extract<O, { readonly ok: true }>) => number): CallReport {
@@ -83,7 +89,7 @@ export type MakeOpenProcedure = <I, O extends OpenAnswer>(
   schemas: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
   meta: { readonly description: string; readonly tags: string[]; readonly args: string[]; readonly effects: Effects },
   useOf: (input: I) => OpenStoreUse,
-  run: (store: OpenHostStore, input: I) => Promise<O>,
+  run: (store: OpenHostStore, input: I, context: ProcedureContext) => Promise<O>,
   count: (answer: Extract<O, { readonly ok: true }>) => number,
 ) => AnyProcedure;
 
@@ -101,7 +107,7 @@ export const openProcedures =
           pathToKey(path),
           async () => {
             const store = await openStoreOf?.(useOf(own), context);
-            return store === undefined ? NOT_FOUND : run(store, own).catch(refusalOf);
+            return store === undefined ? NOT_FOUND : run(store, own, context).catch(refusalOf);
           },
           (answer) => reportOf(answer, count),
         ),

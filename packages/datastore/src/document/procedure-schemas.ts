@@ -11,7 +11,7 @@ import { PAGE_LIMIT } from "../contract/key-space.js";
 import type { RowProblem } from "../contract/refusal.js";
 
 /** The codes of a refused call. Each code after `VERSION_CONFLICT` is a code of `DatastoreRefusal`. */
-export const OPEN_STORE_CODES = ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS"] as const;
+export const OPEN_STORE_CODES = ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY", "NO_RIGHT"] as const;
 
 /** The answer of a refused call. The call changed nothing. */
 export interface OpenStoreRefusal {

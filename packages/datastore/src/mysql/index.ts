@@ -27,7 +27,7 @@ import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { openSqlAdapter } from "../sql/adapter.js";
-import { contractLine, sqlCapabilities } from "../sql/capabilities.js";
+import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
 import type { SqlRecord } from "../sql/program.js";
 import { serverDriver, type SqlConnection } from "../sql/server.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "./dialect.js";
@@ -35,7 +35,7 @@ import { MARIADB_DIALECT, MYSQL_DIALECT } from "./dialect.js";
 export { MARIADB_DIALECT, MYSQL_DIALECT } from "./dialect.js";
 
 /** This function gives the capability list of a product. */
-const capabilitiesOf = (product: string): CapabilityList =>
+const capabilitiesOf = (product: string, dialect: typeof MYSQL_DIALECT): CapabilityList =>
   sqlCapabilities({
     product,
     values: "The typed columns refuse a value of a wrong kind, because the session has a strict mode.",
@@ -43,14 +43,15 @@ const capabilitiesOf = (product: string): CapabilityList =>
     container: "The adapter makes a table.",
     type: "The adapter fills a second column and gives it the name of the first one.",
     feed: contractLine("none", `${product} has no message for a write of a different program.`),
+    ...dialectWords(dialect),
     definitions: "The change commits at once, and it has no rollback.",
   });
 
 /** The capability list of the adapter on MySQL. */
-export const MYSQL_CAPABILITIES: CapabilityList = capabilitiesOf("MySQL");
+export const MYSQL_CAPABILITIES: CapabilityList = capabilitiesOf("MySQL", MYSQL_DIALECT);
 
 /** The capability list of the adapter on MariaDB. */
-export const MARIADB_CAPABILITIES: CapabilityList = capabilitiesOf("MariaDB");
+export const MARIADB_CAPABILITIES: CapabilityList = capabilitiesOf("MariaDB", MARIADB_DIALECT);
 
 /** A connection of a pool of `mysql2/promise`. */
 export interface MysqlConnection {
@@ -79,9 +80,9 @@ export interface MysqlAdapterOptions {
 async function connectionOf(pool: MysqlPool): Promise<SqlConnection> {
   const connection = await pool.getConnection();
   return {
-    run: async ({ text, parameters }) => {
-      // A prepared statement refuses some definitions, and a definition has no parameters.
-      const [result] = await (parameters.length === 0 ? connection.query(text) : connection.execute(text, [...parameters]));
+    run: async ({ kind, text, parameters }) => {
+      // A prepared statement refuses some definitions, and a definition has no parameters. It takes one statement only, so the text of a person is one.
+      const [result] = await (parameters.length === 0 && kind !== "native" ? connection.query(text) : connection.execute(text, [...parameters]));
       return Array.isArray(result) ? { rows: result as SqlRecord[], changes: 0 } : { rows: [], changes: Number((result as { affectedRows?: unknown }).affectedRows ?? 0) };
     },
     release: (isBroken) => (isBroken ? connection.destroy() : connection.release()),

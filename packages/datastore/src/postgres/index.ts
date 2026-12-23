@@ -23,7 +23,7 @@ import type { Catalog } from "../catalog/records.js";
 import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { openSqlAdapter } from "../sql/adapter.js";
-import { contractLine, sqlCapabilities } from "../sql/capabilities.js";
+import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
 import { serverDriver } from "../sql/server.js";
 import { channelOf, postgresDialect } from "./dialect.js";
 import { listenTo } from "./feed.js";
@@ -39,6 +39,7 @@ export const POSTGRES_CAPABILITIES: CapabilityList = sqlCapabilities({
   keys: "Postgres checks it at the commit.",
   container: "The adapter makes a table in one transaction.",
   type: "The adapter changes the type of the column in one transaction.",
+  ...dialectWords(postgresDialect({ schema: "public", writer: "" })),
   feed: contractLine("store", "The adapter tells each commit of its process. A trigger of each table tells the writes of other programs with NOTIFY."),
 });
 

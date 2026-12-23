@@ -31,13 +31,14 @@ import { Client, createRegistry, invokePath, outputValue, pathToMethod, PortTran
 import { HttpTransport, WebSocketTransport } from "@procedures/client/client";
 import { HttpServerTransport, WebSocketServerTransport } from "@procedures/client/node";
 import { createMcpHost } from "@procedures/mcp-server";
-import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
+import { schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
 import { documentMapping, openDatastore, rowsOfDocument } from "./contract/index.js";
 import { graphAdapter, sqliteGraph } from "./graph/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule } from "./module.js";
 import { uploadCellFiles } from "./file-cell/index.js";
 import { catalogOfSchemas } from "./move/index.js";
+import { sqliteAdapter } from "./sqlite/index.js";
 import { DATASTORE_SCOPE } from "./telemetry.js";
 import { CONTRACT_CATALOG } from "./testing/fixtures.js";
 import { GRAPH_CATALOG } from "./testing/graph-proofs.js";
@@ -61,6 +62,9 @@ const MAPPED = documentMapping(WORDS, DOCS);
 if (!MAPPED.ok) throw new Error(MAPPED.problems.join(". "));
 const MAPPING = MAPPED.mapping;
 
+/** A catalog with a view in the language of SQLite. */
+const VIEWED: Catalog = { workspace: "views", tables: [], columns: [], links: [], features: [{ id: "fea-names00000", kind: "view", name: "names", stored: "names", dialect: "sqlite", text: "AS SELECT 1 AS n" }] };
+
 /** The input of each procedure, and a part of its answer. */
 const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
@@ -76,6 +80,8 @@ const CALLS = {
   "datastore.document.map": { input: { catalog: WORDS, container: DOCS, documents: [{ id: "a", value: LISTED }] }, answer: { ok: true, documents: [{ id: "a" }] } },
   "datastore.document.unmap": { input: { catalog: WORDS, container: DOCS, documents: [rowsOfDocument(MAPPING, "a", LISTED)] }, answer: { ok: true, documents: [{ id: "a", value: LISTED }] } },
   "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
+  "datastore.feature.list": { input: { store: STORE }, answer: { ok: true, features: [{ kind: "view", stored: "names" }] } },
+  "datastore.native.read": { input: { store: STORE, text: "SELECT ? AS n", values: [1] }, answer: { ok: true, rows: [{ n: 1 }] } },
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
@@ -113,6 +119,7 @@ const datastore = createDatastoreModule({
   openStoreOf: async (use) => {
     await reached();
     if (use.use === "write") return openDatastore({ catalog: GRAPH_CATALOG, adapter: await graphAdapter({ catalog: GRAPH_CATALOG, store: sqliteGraph() }), changes: schemaAlgebra("contract") });
+    if (use.use === "features" || use.use === "native-read") return openDatastore({ catalog: VIEWED, adapter: sqliteAdapter({ catalog: VIEWED }), native: { record: () => undefined } });
     const docs = openDatastore({ catalog: WORDS, adapter: memoryAdapter(), changes: schemaAlgebra("docs") });
     await docs.documents("docs").set("a", { title: "Fern" });
     return docs;
@@ -246,7 +253,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(66);
+    expect(report.lines).toHaveLength(76);
     expect(report.ok).toBe(true);
   });
 });

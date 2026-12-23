@@ -723,7 +723,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     );
 
   const native = nativeOf({
-    adapter,
+    system: adapter.system,
+    send: (mode, ...call) => telemetry.store(`native-${mode}`, () => adapter.native![mode](...call)),
     options: options.native,
     check: (mode) => {
       checkOpen();
@@ -732,7 +733,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     },
     observe: (mode, run, rows) =>
       // A write waits for its place in the queue, because the rules of the core read the rows.
-      telemetry.operation(`native.${mode}`, () => (mode === "write" ? inOrder(run) : run()), (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: rows(value) } })),
+      telemetry.operation(`native-${mode}`, () => (mode === "write" ? inOrder(run) : run()), (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: rows(value) } })),
     isRefusal: isDatastoreRefusal,
     now: Date.now,
   });

@@ -22,6 +22,21 @@ export {
   type FileStreamOptions,
   type StoreBucket,
 } from "./bucket.js";
+export { featureRecords, storeFeature, type StoreFeature } from "./features.js";
+export {
+  NATIVE_ROWS,
+  NATIVE_ROWS_LIMIT,
+  type Native,
+  type NativeAnswer,
+  type NativeCall,
+  type NativeOptions,
+  type NativeRow,
+  type NativeRun,
+  type NativeValue,
+  type NativeWriteAnswer,
+  type StoreNative,
+  type StoreNativeAnswer,
+} from "./native.js";
 export { changeNeeds, definitionNeeds } from "./definitions.js";
 export {
   PAGE_LIMIT,

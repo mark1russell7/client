@@ -4,6 +4,7 @@
  */
 
 import { literal, quotedName, type SqlDialect, type SqlFault, type SqlFrame, type SqlKind } from "../sql/dialect.js";
+import { MARIADB_TEXTS, MYSQL_TEXTS } from "../sql/native/mysql.js";
 import { define, read } from "../sql/program.js";
 
 /** The faults of the numbers of the errors of MySQL and MariaDB. */
@@ -26,7 +27,7 @@ const FAULTS: ReadonlyMap<unknown, SqlFault> = new Map<unknown, SqlFault>([
 ]);
 
 /** The parts that MySQL and MariaDB do not share. */
-interface Product {
+interface Product extends Pick<SqlDialect, "features" | "native"> {
   readonly system: "mysql" | "mariadb";
   /** The collation of each text: the order of the code points, where each space counts. */
   readonly collation: string;
@@ -58,7 +59,7 @@ function cast(sql: string, to: SqlKind): string {
 }
 
 /** This function gives the dialect of a product. */
-function dialectOf({ system, collation, json, typeName, longPart }: Product): SqlDialect {
+function dialectOf({ system, collation, json, typeName, longPart, ...texts }: Product): SqlDialect {
   const quote = "`";
   const text = (name: string): string => `CAST(${name} AS CHAR)`;
   return {
@@ -112,6 +113,7 @@ function dialectOf({ system, collation, json, typeName, longPart }: Product): Sq
     lock: " FOR UPDATE",
     writes: WRITES,
     definitions: DEFINITIONS,
+    ...texts,
     faultOf: (error) => FAULTS.get((error as { errno?: unknown } | null)?.errno),
   };
 }
@@ -124,6 +126,7 @@ export const MYSQL_DIALECT: SqlDialect = dialectOf({
   typeName: "data_type",
   // MySQL has no unique index of a full long text, so the index has its hash.
   longPart: (sql) => `(SHA2(${sql}, 256))`,
+  ...MYSQL_TEXTS,
 });
 
 /** The words that mark a JSON column of MariaDB, because its type is `LONGTEXT`. */
@@ -136,4 +139,5 @@ export const MARIADB_DIALECT: SqlDialect = dialectOf({
   json: `JSON COMMENT ${JSON_COMMENT}`,
   typeName: `IF(column_comment = ${JSON_COMMENT}, ${JSON_COMMENT}, data_type)`,
   longPart: (sql) => sql,
+  ...MARIADB_TEXTS,
 });

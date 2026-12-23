@@ -107,6 +107,8 @@ export interface SqlFeatures {
 
 /** The sessions of a product for a text of a person. */
 export interface SqlNative {
+  /** The words of the capability line: how the store holds a text to reads. */
+  readonly how: string;
   /** The session that the store holds to reads. */
   readonly reads: SqlFrame;
   /** This function gives the statements of a read. The last one gives the rows, and `most` is the most rows that it gives. */

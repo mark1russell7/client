@@ -13,7 +13,7 @@ const BUDGETS = { sqlite: 150, postgres: 290, mysql: 170 } as const;
  * The files of the layer that hold one product, with the most lines of code of each one. A product has a reader of its features
  * and a session for the texts of a person.
  */
-const PRODUCT_FILES = { "features/sqlite.ts": 20, "native/sqlite.ts": 45 } as const;
+const PRODUCT_FILES = { "features/sqlite.ts": 20, "features/postgres.ts": 55, "features/mysql.ts": 78, "native/sqlite.ts": 55, "native/postgres.ts": 18, "native/mysql.ts": 27 } as const;
 
 /** The files of a folder that belong to a different family. The size gate of the adapters in `src/adapter-size.test.ts` holds them. */
 const OTHER_FAMILIES: ReadonlySet<string> = new Set(["sqlite/keys.ts"]);

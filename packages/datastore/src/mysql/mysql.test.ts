@@ -113,11 +113,11 @@ describe("the dialects", () => {
     expect(MYSQL_DIALECT.faultOf(undefined)).toBeUndefined();
   });
 
-  it("have the same data, but for the name, the collation, the JSON column and the index of a long text", () => {
+  it("have the same data, but for the name, the collation, the JSON column, the features and the index of a long text", () => {
     /** The data of a dialect, with the result of each function that a product can change. */
     const facts = (dialect: SqlDialect): Record<string, unknown> => ({ ...(JSON.parse(JSON.stringify(dialect)) as object), unique: dialect.uniquePart("x", "text"), uniqueId: dialect.uniquePart("x", "id"), typed: dialect.expressions.typed("?", "text") });
     const [mysql, maria] = [facts(MYSQL_DIALECT), facts(MARIADB_DIALECT)];
-    expect(Object.keys(mysql).filter((key) => JSON.stringify(mysql[key]) !== JSON.stringify(maria[key]))).toEqual(["system", "types", "tableOptions", "state", "unique", "typed"]);
+    expect(Object.keys(mysql).filter((key) => JSON.stringify(mysql[key]) !== JSON.stringify(maria[key]))).toEqual(["system", "types", "tableOptions", "state", "features", "unique", "typed"]);
   });
 
   it("give each cell a new form for a change of its type", () => {

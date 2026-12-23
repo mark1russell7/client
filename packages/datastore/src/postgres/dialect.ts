@@ -3,6 +3,8 @@
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { ID_COLUMN } from "../sql/tables.js";
 import { literal, quotedName, tableName, type SqlDialect, type SqlFault, type SqlKind, type SqlObject } from "../sql/dialect.js";
+import { postgresFeatures } from "../sql/features/postgres.js";
+import { postgresNative } from "../sql/native/postgres.js";
 import { define, read } from "../sql/program.js";
 
 /** The kind of the store, as `db.system.name` of the semantic conventions. */
@@ -83,6 +85,7 @@ export function postgresDialect({ schema, writer }: PostgresDialectOptions): Sql
   const tell = `tell:${canonicalHash(TELL).slice(0, 24)}`;
   const tellName = tableName({ quote, schema }, tell);
   const same = (sql: string): string => sql;
+  const features = postgresFeatures(schema);
   return {
     system: POSTGRES_SYSTEM,
     quote,
@@ -136,6 +139,8 @@ export function postgresDialect({ schema, writer }: PostgresDialectOptions): Sql
     lock: " FOR UPDATE",
     writes: { begin: [define("BEGIN ISOLATION LEVEL REPEATABLE READ"), read(`SELECT set_config('${WRITER}', $1, true)`, [writer])], end: [define("COMMIT")], fail: [define("ROLLBACK")] },
     definitions: { begin: [define("BEGIN"), read("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [channel])], end: [define("COMMIT")], fail: [define("ROLLBACK")] },
+    features,
+    native: postgresNative(features.place),
     faultOf: (error) => FAULTS.get((error as { code?: unknown } | null)?.code),
   };
 }

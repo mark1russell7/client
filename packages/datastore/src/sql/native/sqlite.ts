@@ -4,6 +4,7 @@
  */
 
 import type { SqlDriver } from "../adapter.js";
+import type { SqlNative } from "../dialect.js";
 import type { SqlAnswer, SqlCell, SqlRecord } from "../program.js";
 
 /** The actions of a text that reads. The numbers are the action codes of SQLite. */
@@ -11,6 +12,15 @@ const READ_ACTIONS: ReadonlySet<number> = new Set([/* SQLITE_READ */ 20, /* SQLI
 
 /** The answers of an authorizer. */
 const [PERMIT, REFUSE] = [0, 1];
+
+/** The session of SQLite for a text that reads. The authorizer of the connection holds it, so it needs no frame and no other statement. */
+export const SQLITE_NATIVE: SqlNative = {
+  how: "SQLite asks the adapter for each action of a text before it starts. The adapter permits only the reads, so SQLite refuses each other text.",
+  reads: { begin: [], end: [], fail: [] },
+  read: () => [],
+  // SQLite gives the code 23 for each action that the authorizer refuses.
+  isWrite: (error) => (error as { errcode?: unknown } | null)?.errcode === 23,
+};
 
 /** The part of a prepared statement that a text uses. */
 interface TextStatement {

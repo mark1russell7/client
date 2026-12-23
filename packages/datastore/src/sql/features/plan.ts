@@ -111,10 +111,11 @@ export function featurePlan(dialect: SqlDialect, wanted: readonly FeatureUnit[],
   };
 }
 
-/** This function reads the features of the store, in the place of their texts. */
+/** This function reads the features of the store, in the place of their texts. The place in the list of a table is only for a table with its own text. */
 export function* readFeatures({ features }: SqlDialect, owned: ReadonlySet<string>): SqlProgram<readonly StoreFeature[]> {
   for (const statement of features!.place) yield statement;
-  return yield* features!.read(owned);
+  const found = yield* features!.read(owned);
+  return found.map(({ position, ...feature }) => (position === undefined || owned.has(feature.owner ?? "") ? feature : { ...feature, position }));
 }
 
 /** This function reads the state of the features for a plan. It reads the store only when the table of the adapter does not have a unit as it is. */

@@ -20,7 +20,7 @@ import { DatastoreRefusal } from "../contract/refusal.js";
 import { keyFamily } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 import { sqlAdapter, type SqlDriver } from "../sql/adapter.js";
-import { contractLine, sqlCapabilities } from "../sql/capabilities.js";
+import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
 import { followPlan, metaTable } from "../sql/definitions.js";
 import { sqliteAnswer, sqliteTexts } from "../sql/native/sqlite.js";
 import { runNow, type SqlAnswer, type SqlRecord, type SqlStatement } from "../sql/program.js";
@@ -43,8 +43,7 @@ export const SQLITE_CAPABILITIES: CapabilityList = {
     type: "The adapter makes the table again with the new type.",
     feed: contractLine("store", "The adapter reads the rows that a delete rule changes, and tells each commit to its listeners."),
     totals: ["sum-rounding"],
-    without: SQLITE_DIALECT.features!.without,
-    reads: "SQLite asks the adapter for each action of a text before it starts. The adapter permits only the reads, so SQLite refuses each other text.",
+    ...dialectWords(SQLITE_DIALECT),
   }),
   ...KEY_LINES,
 };

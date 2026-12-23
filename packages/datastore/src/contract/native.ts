@@ -5,7 +5,6 @@
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { encodeBase64 } from "@procedures/media";
-import type { StoreAdapter } from "./adapter.js";
 import { DatastoreRefusal } from "./refusal.js";
 
 /** A value of a mark in a text. */
@@ -117,7 +116,9 @@ export const confirmOf = (system: string, text: string, values: readonly NativeV
 
 /** The parts of an open datastore that the texts use. */
 export interface NativeHost {
-  readonly adapter: StoreAdapter;
+  readonly system: string;
+  /** This function sends a text to the store. */
+  readonly send: (mode: "read" | "write", ...call: Parameters<StoreNative["read"]>) => Promise<StoreNativeAnswer>;
   readonly options: NativeOptions | undefined;
   /** This function refuses a call that the store cannot do. */
   readonly check: (mode: "read" | "write") => void;
@@ -128,7 +129,7 @@ export interface NativeHost {
 }
 
 /** This function makes the texts of an open datastore. */
-export function nativeOf({ adapter, options, check, observe, isRefusal, now }: NativeHost): Native {
+export function nativeOf({ system, send, options, check, observe, isRefusal, now }: NativeHost): Native {
   const rightOf = (mode: "read" | "write"): NativeOptions => {
     if (options === undefined || (mode === "write" && options.writes !== true)) throw new DatastoreRefusal("NO_RIGHT", `The host gives no right to ${mode} in the language of the store`, { capability: `native-${mode}` });
     return options;
@@ -138,13 +139,13 @@ export function nativeOf({ adapter, options, check, observe, isRefusal, now }: N
     const { record } = rightOf(mode);
     const most = Math.min(Math.max(1, Math.trunc(limit)), NATIVE_ROWS_LIMIT);
     const at = now();
-    const own = { at, ...(by === undefined ? {} : { by }), system: adapter.system, mode, text, values };
+    const own = { at, ...(by === undefined ? {} : { by }), system, mode, text, values };
     const end = (outcome: NativeRun["outcome"], rows: number, error?: string): void | Promise<void> => record({ ...own, outcome, rows, ms: now() - at, ...(error === undefined ? {} : { error }) });
     if (mode === "write") await end("started", 0);
     let answer: StoreNativeAnswer;
     try {
       // One row more than the limit tells that the text has more rows.
-      answer = await adapter.native![mode](text, values, most + 1);
+      answer = await send(mode, text, values, most + 1);
     } catch (error) {
       const { code, name } = error as { readonly code?: unknown; readonly name?: unknown };
       await end(isRefusal(error) ? "refused" : "error", 0, String(code ?? name ?? "_OTHER"));
@@ -171,7 +172,7 @@ export function nativeOf({ adapter, options, check, observe, isRefusal, now }: N
         async () => {
           check("write");
           rightOf("write");
-          const wanted = confirmOf(adapter.system, text, call.values ?? []);
+          const wanted = confirmOf(system, text, call.values ?? []);
           if (confirm !== wanted) return { done: false, confirm: wanted };
           return { done: true, ...(await run("write", text, call)) };
         },

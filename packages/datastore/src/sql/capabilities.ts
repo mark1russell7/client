@@ -2,6 +2,7 @@
 
 import type { CapabilityLine, CapabilityList, DifferenceId } from "../contract/capabilities.js";
 import { CORE_DEFINITIONS, NO_NATIVE_LINES, NO_CALL, NO_FEATURE_LINES, ONE_NAMESPACE, TABLES_ONLY, type FeatureLine } from "../contract/definition-lines.js";
+import type { SqlDialect } from "./dialect.js";
 
 /** This function makes a line that a contract test shows. */
 export const contractLine = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
@@ -28,6 +29,12 @@ export interface SqlWords {
   /** The words of the session that the store holds to reads. Without it, the adapter takes no text. */
   readonly reads?: string;
 }
+
+/** This function gives the words of a dialect with sessions of its own for a text. */
+export const dialectWords = ({ features, native }: Pick<SqlDialect, "features" | "native">): Pick<SqlWords, "without" | "reads"> => ({
+  ...(features !== undefined && { without: features.without }),
+  ...(native !== undefined && { reads: native.how }),
+});
 
 /** This function gives the lines of the features of a product. A kind that it does not have has its reason. */
 const featureLines = (product: string, without: Readonly<Partial<Record<FeatureLine, string>>>): Readonly<Record<FeatureLine, CapabilityLine>> =>

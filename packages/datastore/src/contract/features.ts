@@ -35,8 +35,7 @@ export function featureRecords(catalog: Catalog, dialect: string, found: readonl
     const container = owner === undefined ? undefined : owners.get(owner);
     // The table of the feature is dropped in the catalog, or it is a table of the adapter.
     if (owner !== undefined && container === undefined) continue;
-    const { position, ...rest } = feature;
-    const own = { ...rest, ...(container === undefined ? {} : { container }), ...(position === undefined || tables.has(owner!) ? {} : { position }) };
+    const own = { ...feature, ...(container === undefined ? {} : { container }) };
     const old = known.get(JSON.stringify([featurePlace(own), own.stored]));
     if (old?.dropped === true) continue;
     const id = old?.id ?? `fea-${canonicalHash([own.kind, owner ?? "", own.arguments ?? "", own.stored]).slice(0, 10)}`;
