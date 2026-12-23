@@ -68,7 +68,7 @@ function freeName(used: Set<string>, name: string, longer: string, mark: string)
 
 /** This function gives a name that a query can have for a table, for example `order-line` for `OrderLine`. */
 function tableName(text: string): string {
-  const key = matchKey(text.replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2").normalize("NFKD"), "-").replaceAll(/[^a-z0-9-]/g, "");
+  const key = matchKey(text.replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2"), "-").normalize("NFKD").replaceAll(/[^a-z0-9-]/g, "");
   return (/^[a-z]/.test(key) ? key : `t-${key}`).slice(0, NAME_LIMIT).replace(/-+$/, "");
 }
 
