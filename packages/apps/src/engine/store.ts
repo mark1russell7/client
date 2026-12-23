@@ -106,7 +106,7 @@ export function storeBudget(given: number = STORE_BUDGET_MS): number {
   return given;
 }
 
-/** The guard of the calls of a host: it runs one call with the time budget, a span and a point of the store histogram. */
+/** The guard of the calls of a host: it does one call with the time budget, a span and a point of the store histogram. */
 export type StoreGuard = <T>(operation: AppStoreOperation, run: () => T | Promise<T>) => Promise<T>;
 
 /**
@@ -234,7 +234,7 @@ export const storedProposals = async (store: AppStore, workspace: string, name: 
 /** The times that the engine reads the documents of an app again when a write comes between its reads. */
 export const READ_TRIES = 3;
 
-/** This function tells if the documents of an app agree with its record: each version to the head, each proposal and the count of the open ones. */
+/** This function tells if the documents agree with the record: each version to the head, each proposal, and the count of the open ones. */
 const agree = (record: AppRecord, docs: AppHistoryDocs): boolean =>
   docs.versions.length === record.head &&
   docs.versions.every(({ version }, at) => version === at + 1) &&
@@ -252,7 +252,7 @@ export interface StoredHistory {
 
 /**
  * This function gives the record of an app with its documents, or `undefined` when the store has no record. The reads are not
- * one transaction. When a write comes between them, the function reads again. Documents that never agree give an `AppStoreError`.
+ * one transaction. When a write comes between them, the function reads again. Documents that do not agree after three reads give an `AppStoreError`.
  */
 export async function storedHistory(store: AppStore, workspace: string, name: string): Promise<StoredHistory | undefined> {
   for (let tries = READ_TRIES; tries > 0; tries--) {

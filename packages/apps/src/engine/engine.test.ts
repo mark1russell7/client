@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { appWith, READING_LIST, STOCK, titled } from "../../test/apps.js";
-import { recordOf } from "../../test/app-store-contract.js";
+import { savedRecord } from "../../test/app-store-contract.js";
 import { DAY_MS, memoryAppStore, NOW, testHost, type TestHost } from "../../test/engine.js";
 import { appItemKey, type AppChange } from "../changes.js";
 import { APP_CHANGE_LIMIT } from "../size.js";
@@ -87,7 +87,7 @@ describe("apps.save", () => {
   });
 
   it("writes version 1 of an app that the host saved before the versions", async () => {
-    const host = testHost({ store: memoryAppStore(recordOf("garden", "stock", { head: 0, by: "ben", manifest: STOCK })) });
+    const host = testHost({ store: memoryAppStore(savedRecord("garden", "stock", { head: 0, by: "ben", manifest: STOCK })) });
     expect(await host.call("read", { name: "stock" })).toMatchObject({ head: 0, manifest: STOCK });
     expect(await host.call("save", { manifest: titled("Parts"), rev: 1 })).toMatchObject({ ok: true, version: 2 });
     expect((await host.call("history", { name: "stock" })).versions).toMatchObject([{ version: 2, by: "ana" }, { version: 1, by: "ben" }]);
@@ -241,7 +241,7 @@ describe("apps.propose", () => {
   });
 
   it("refuses a proposal over the limit of the open ones, and too many changes", async () => {
-    const full = memoryAppStore(recordOf("garden", "stock", { manifest: STOCK, proposals: 120, open: MAX_OPEN_PROPOSALS, head: 0 }));
+    const full = memoryAppStore(savedRecord("garden", "stock", { manifest: STOCK, proposals: 120, open: MAX_OPEN_PROPOSALS, head: 0 }));
     expect(await testHost({ store: full }).call("propose", { name: "stock", base: 0, manifest: titled("Parts") })).toMatchObject({ code: "CONFLICT", problems: [{ message: expect.stringContaining(String(MAX_OPEN_PROPOSALS)) }] });
     await expect((await savedHost()).call("propose", { name: "stock", base: 1, changes: Array.from({ length: APP_CHANGE_LIMIT + 1 }, () => ({ op: "set" })) })).rejects.toThrow();
   });
@@ -341,7 +341,7 @@ describe("apps.publish and apps.unpublish", () => {
   });
 
   it("refuse a publish of an app that only has proposals, and write version 1 of an older app", async () => {
-    const host = testHost({ store: memoryAppStore(recordOf("garden", "stock", { head: 0, manifest: { ...STOCK, needs: { powers: {}, apps: [] } } })) });
+    const host = testHost({ store: memoryAppStore(savedRecord("garden", "stock", { head: 0, manifest: { ...STOCK, needs: { powers: {}, apps: [] } } })) });
     expect(await host.call("publish", { name: "stock", head: 0 })).toMatchObject({ ok: true, version: 1 });
     expect(host.store.versionDocs.size).toBe(1);
     await host.call("propose", { name: "ideas", manifest: appWith("ideas") });

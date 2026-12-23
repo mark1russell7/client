@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { appDatastore } from "../../test/app-datastore.js";
-import { documentsOf, recordOf } from "../../test/app-store-contract.js";
+import { documentsOf, savedRecord } from "../../test/app-store-contract.js";
 import { memoryAppStore } from "../../test/engine.js";
 import { proposalDoc, versionDoc, type AppRecord, type AppStore, type AppWrite } from "../engine/index.js";
 import { datastoreAppStore } from "./index.js";
@@ -32,7 +32,7 @@ const writeOf = ({ place: [workspace, name], seq, versions, proposal }: Step): A
   workspace,
   name,
   seq,
-  record: recordOf(workspace, name, { seq: seq + 1 }),
+  record: savedRecord(workspace, name, { seq: seq + 1 }),
   versions: versions.map((version) => versionDoc(name, version, [], "ana", AT)),
   ...(proposal === undefined ? {} : { proposal: proposalDoc(name, proposal.number, 1, [], "ben", AT, proposal.note) }),
 });

@@ -1,5 +1,5 @@
 /**
- * The procedures of the engine as data. Importing this file registers nothing.
+ * The procedures of the engine as data. An import of this file registers nothing.
  *
  * - `apps.list`, `apps.read` and `apps.history` read the apps of a workspace.
  * - `apps.save`, `apps.remove`, `apps.removed` and `apps.restore` write an app and keep a removed one.
@@ -160,7 +160,7 @@ interface Operation<Name extends keyof AppEngine> {
   readonly description: string;
   readonly args: readonly string[];
   readonly effects: Effects;
-  /** The input has data of an app. A ref in it does not run. */
+  /** The input has data of an app. A ref in it does not start. */
   readonly raw?: true;
   /** The attributes of the span for a good answer: counts and versions, and no name. */
   readonly note: (answer: Good<Name>) => Attributes;

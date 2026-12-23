@@ -44,7 +44,7 @@ export function withAppTable(catalog: Catalog): Catalog {
 
 /**
  * This function gives the id of the row of a document, for example `version:garden/stock/2`. The app record has no number.
- * The marks of an id in the workspace or in the name are escaped, so two apps never have one row.
+ * The marks of an id in the workspace or in the name are escaped, so two apps do not share a row.
  */
 export const appRowId = (kind: AppDocumentKind, workspace: string, name: string, number?: number): string =>
   `${kind}:${[workspace, name].map(encodeURIComponent).join("/")}${number === undefined ? "" : `/${number}`}`;

@@ -1,5 +1,5 @@
 /**
- * The engine of the saved apps: the entry `./engine`. Importing this file registers nothing.
+ * The engine of the saved apps: the entry `./engine`. An import of this file registers nothing.
  *
  * A host gives its store and the model of its workspaces to `createAppsModule`. The entry `./datastore` has a store for a
  * host with `@procedures/datastore`.

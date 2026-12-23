@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { STOCK, titled } from "../../test/apps.js";
-import { recordOf } from "../../test/app-store-contract.js";
+import { savedRecord } from "../../test/app-store-contract.js";
 import { memoryAppStore, testHost, type MemoryAppStore, type TestHost } from "../../test/engine.js";
 import type { AppStore } from "./store.js";
 
@@ -18,7 +18,7 @@ async function stockHost(store: MemoryAppStore = memoryAppStore()): Promise<Test
 const BAD_STORE = { code: "BAD_STORE" };
 
 describe("the check of an app record", () => {
-  const GOOD = recordOf("garden", "stock", { manifest: STOCK });
+  const GOOD = savedRecord("garden", "stock", { manifest: STOCK });
   const LIVE = { version: 1, manifest: STOCK, by: "ana", at: GOOD.at };
 
   it.each([
@@ -42,7 +42,7 @@ describe("the check of an app record", () => {
   });
 
   it("refuses the record of a different app or workspace", async () => {
-    for (const record of [recordOf("garden", "tools"), recordOf("orchard", "stock")]) {
+    for (const record of [savedRecord("garden", "tools"), savedRecord("orchard", "stock")]) {
       await expect(testHost({ store: { ...memoryAppStore(), app: () => record } }).call("read", { name: "stock" })).rejects.toMatchObject({ ...BAD_STORE, message: "The store gave the record of a different app" });
     }
   });
@@ -54,7 +54,7 @@ describe("the check of an app record", () => {
   });
 
   it("counts a bad record in the list of a writer, and shows the other apps", async () => {
-    const store = memoryAppStore(recordOf("garden", "tools"), recordOf("garden", "beds"));
+    const store = memoryAppStore(savedRecord("garden", "tools"), savedRecord("garden", "beds"));
     const host = testHost({ store: { ...store, apps: (workspace) => [{ name: "secret" }, ...(store.apps(workspace) as unknown[])] } });
     const mine = await host.call("list", {});
     expect([mine.apps.map(({ name }: any) => name), mine.unread]).toEqual([["beds", "tools"], 1]);

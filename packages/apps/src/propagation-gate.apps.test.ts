@@ -26,7 +26,7 @@ import { HttpTransport, WebSocketTransport } from "@procedures/client/client";
 import { HttpServerTransport, WebSocketServerTransport } from "@procedures/client/node";
 import { ProcedureServer } from "@procedures/client/server";
 import { createMcpHost } from "@procedures/mcp-server";
-import { recordOf } from "../test/app-store-contract.js";
+import { savedRecord } from "../test/app-store-contract.js";
 import { STOCK, titled } from "../test/apps.js";
 import { memoryAppStore, MODEL } from "../test/engine.js";
 import { createAppsModule } from "./engine/index.js";
@@ -52,7 +52,7 @@ const CALLS: Readonly<Record<string, object>> = {
   propose: { workspace: "garden", name: "stock", base: 9, manifest: titled("Parts") },
 };
 
-const stored = memoryAppStore(recordOf("garden", "stock", { manifest: STOCK }));
+const stored = memoryAppStore(savedRecord("garden", "stock", { manifest: STOCK }));
 const appsModule = createAppsModule({
   store: { ...stored, app: async (...place) => (await reached(), stored.app(...place)) },
   workspaces: MODEL,

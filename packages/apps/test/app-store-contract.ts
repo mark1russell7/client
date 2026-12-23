@@ -11,7 +11,7 @@ import { appWith, titled } from "./apps.js";
 const AT = "2026-12-01T00:00:00.000Z";
 
 /** This function gives the record of an app after its first save, with some other fields. */
-export const recordOf = (workspace: string, name: string, parts: Partial<AppRecord> = {}): AppRecord => ({
+export const savedRecord = (workspace: string, name: string, parts: Partial<AppRecord> = {}): AppRecord => ({
   workspace,
   name,
   seq: 1,
@@ -30,12 +30,12 @@ export const recordOf = (workspace: string, name: string, parts: Partial<AppReco
 });
 
 /** This function gives the write of the first save of an app. */
-export const firstWrite = (workspace: string, name: string): AppWrite => ({ workspace, name, seq: 0, record: recordOf(workspace, name), versions: [versionDoc(name, 1, diffApps(emptyApp(), appWith(name)), "ana", AT)] });
+export const firstWrite = (workspace: string, name: string): AppWrite => ({ workspace, name, seq: 0, record: savedRecord(workspace, name), versions: [versionDoc(name, 1, diffApps(emptyApp(), appWith(name)), "ana", AT)] });
 
 /** This function gives the write of a second save, over the record with the number `seq`. */
 const secondWrite = (title: string, seq = 1): AppWrite => {
   const manifest = titled(title, appWith("stock"));
-  return { workspace: "garden", name: "stock", seq, record: recordOf("garden", "stock", { seq: seq + 1, rev: 2, head: 2, manifest }), versions: [versionDoc("stock", 2, diffApps(appWith("stock"), manifest), "ben", AT)] };
+  return { workspace: "garden", name: "stock", seq, record: savedRecord("garden", "stock", { seq: seq + 1, rev: 2, head: 2, manifest }), versions: [versionDoc("stock", 2, diffApps(appWith("stock"), manifest), "ben", AT)] };
 };
 
 /** This function gives the write of a proposal over the record with the number `seq`. */
@@ -43,7 +43,7 @@ const proposalWrite = (seq = 1, note = ""): AppWrite => ({
   workspace: "garden",
   name: "stock",
   seq,
-  record: recordOf("garden", "stock", { seq: seq + 1, proposals: 1, open: 1 }),
+  record: savedRecord("garden", "stock", { seq: seq + 1, proposals: 1, open: 1 }),
   versions: [],
   proposal: proposalDoc("stock", 1, 1, diffApps(appWith("stock"), titled("Bins", appWith("stock"))), "agent:ben", AT, note),
 });
@@ -105,7 +105,7 @@ export function describeAppStoreContract(what: string, create: () => AppStore | 
       const { proposal } = proposalWrite();
       expect(await store.proposals("garden", "stock")).toEqual([proposal]);
       const decided = { ...proposal!, decisions: ["dropped" as const], decided: { at: AT, by: "ana", version: null } };
-      expect(await store.commit({ ...proposalWrite(2), record: recordOf("garden", "stock", { seq: 3, proposals: 1 }), proposal: decided })).toBe(true);
+      expect(await store.commit({ ...proposalWrite(2), record: savedRecord("garden", "stock", { seq: 3, proposals: 1 }), proposal: decided })).toBe(true);
       expect(await store.proposals("garden", "stock")).toEqual([decided]);
     });
 
