@@ -1,6 +1,6 @@
 /**
  * The tests of an SQL store with a real server, next to the contract tests: the queries of the corpus, random batches, the changes of
- * a type, texts that a store can change, and two programs at the same time. Each case gets a new place: a schema or a database.
+ * a type, texts that a store can change, two programs at the same time, and documents in the tables of a mapping. Each case gets a new place: a schema or a database.
  */
 
 import { describe, expect, it } from "vitest";
@@ -8,8 +8,10 @@ import type { Catalog } from "../src/catalog/records.js";
 import { openDatastore, type DatastoreRow, type StoreAdapter } from "../src/contract/index.js";
 import { memoryAdapter } from "../src/memory/index.js";
 import { CONTRACT_CATALOG, row } from "../src/testing/fixtures.js";
+import { tableContender } from "../src/testing/index.js";
 import { checkBatches } from "./batches.js";
 import { CORPUS_ROWS, corpusResults } from "./query-corpus.js";
+import { itAgreesWithTheReference } from "./server-differential.js";
 import { checkTypeChange, TYPE_CHANGES, typedCatalog } from "./type-changes.js";
 
 /** The options of `describeServerStore`. */
@@ -43,6 +45,8 @@ export function describeServerStore(name: string, { live, place, open, checkedAt
         await store!.write(CORPUS_ROWS);
         expect(await corpusResults(store!)).toEqual(await corpusResults(reference!));
       }));
+
+    itAgreesWithTheReference(tableContender(name, (catalog) => open(catalog, place())));
 
     it("does random batches as SQLite does them", { timeout: 120_000 }, () => withAdapter(CONTRACT_CATALOG, (adapter) => checkBatches({ adapter, checkedAt, runs: 40 })));
 

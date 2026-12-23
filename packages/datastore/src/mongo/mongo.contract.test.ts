@@ -11,7 +11,8 @@ import { schemaAlgebra } from "../catalog/index.js";
 import { openDatastore } from "../contract/index.js";
 import { tableOf } from "../../test/capability-table.js";
 import { makeAndRefuse } from "../../test/open-store.js";
-import { describeAdapterContract } from "../testing/index.js";
+import { itAgreesWithTheReference } from "../../test/server-differential.js";
+import { describeAdapterContract, documentContender } from "../testing/index.js";
 import { definitionSteps } from "../document/steps.js";
 import { DOCUMENTS_CATALOG } from "../testing/document-proofs.js";
 import { CONTRACT_CATALOG, PEOPLE, row } from "../testing/fixtures.js";
@@ -51,6 +52,8 @@ afterAll(async () => {
 describeAdapterContract("mongoAdapter", { create: (catalog) => create(catalog), table: tableOf(topology === "single-server" ? "MongoDB, single server" : "MongoDB, replica set") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the MongoDB adapter on a real server", () => {
+  itAgreesWithTheReference(documentContender("MongoDB", (catalog) => create(catalog)));
+
   it("gives the capability list of the topology of the server", async () => {
     const adapter = await create(CONTRACT_CATALOG);
     try {
