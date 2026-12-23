@@ -22,7 +22,7 @@ const FAULTS: ReadonlyMap<unknown, SqlFault> = new Map<unknown, SqlFault>([
   ["22003", "range"],
 ]);
 
-/** The order of texts is the order of their code points, as in the reference evaluator. */
+/** The order of texts is the order of their code points. The reference evaluator differs only for the characters from U+E000 to U+FFFF. */
 const TEXT = 'text COLLATE "C"';
 
 /** The type of a parameter of a query. */

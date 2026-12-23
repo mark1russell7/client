@@ -1,0 +1,86 @@
+/**
+ * The SQL text of a query. For the dialect of SQLite, the text is the text of `compileSqlite`, the first compiler of the language. Each
+ * dialect gives the rows of the reference evaluator for a corpus with each part of the language.
+ */
+
+import { compileSqlite, type QueryField } from "@mark1russell7/coeval/query";
+import * as filters from "@procedures/client/query";
+import { describe, expect, it } from "vitest";
+import { CORPUS, CORPUS_ROWS, corpusResults } from "../../test/query-corpus.js";
+import { onePool, secondAdapter, secondDialect } from "../../test/second-dialect.js";
+import { openDatastore, type StoreAdapter, type StorePlan } from "../contract/index.js";
+import { memoryAdapter } from "../memory/index.js";
+import { SQLITE_DIALECT, sqliteAdapter } from "../sqlite/index.js";
+import { CONTRACT_CATALOG } from "../testing/fixtures.js";
+import { compileSql, ID_COLUMN } from "./index.js";
+
+/** This function gives the results of the corpus on an adapter. */
+async function resultsOn(adapter: StoreAdapter): Promise<Record<string, unknown>> {
+  const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter });
+  try {
+    await store.write(CORPUS_ROWS);
+    return await corpusResults(store);
+  } finally {
+    await store.close();
+  }
+}
+
+/** This function gives the plan of each query of the corpus, as the core gives it to an adapter. */
+async function plansOf(): Promise<Record<string, StorePlan>> {
+  const plans: StorePlan[] = [];
+  const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+  await resultsOn({ ...adapter, run: async (plan) => (plans.push(plan), adapter.run!(plan)) });
+  return Object.fromEntries(Object.keys(CORPUS).map((name, index) => [name, plans[index]!]));
+}
+
+/** This function gives the text of the first compiler for a plan. */
+function firstText({ query, tables }: StorePlan): { readonly text: string; readonly parameters: readonly unknown[] } {
+  const fields = new Map(Object.entries(tables).map(([name, { columns }]) => [name, Object.entries(columns).map(([field, { type, table }]): QueryField => ({ name: field, type, ...(table === undefined ? {} : { table }) }))]));
+  const names = new Map(Object.entries(tables).map(([name, { collection, columns }]) => [name, { table: collection, id: ID_COLUMN, fields: Object.fromEntries(Object.entries(columns).map(([field, { stored }]) => [field, stored])) }]));
+  const compiled = compileSqlite(query, fields, names, filters);
+  if (!compiled.ok) throw new Error(JSON.stringify(compiled.problems));
+  return { text: compiled.sql.text, parameters: compiled.sql.parameters };
+}
+
+describe("the SQL text of a query", () => {
+  it("is the text of the first compiler in the dialect of SQLite", async () => {
+    const plans = await plansOf();
+    expect(Object.keys(plans)).toHaveLength(Object.keys(CORPUS).length);
+    for (const [name, plan] of Object.entries(plans)) {
+      const { text, parameters } = compileSql(SQLITE_DIALECT, plan);
+      expect({ text, parameters }, name).toEqual(firstText(plan));
+    }
+  });
+
+  it("has no value of the document, and its marks have the order of the parameters", async () => {
+    const plans = await plansOf();
+    const { text, parameters } = compileSql(secondDialect("late"), plans["$and, $or and $nor"]!);
+    expect(text).not.toContain("Ada");
+    expect(parameters).toEqual(["Ada", 20, 1, 24]);
+    expect(text.match(/\?\d+/g)).toEqual(["?1", "?2", "?3", "?4"]);
+  });
+
+  it("is not there for a document with a problem", () => {
+    expect(() => compileSql(SQLITE_DIALECT, { query: { format: "query/1", from: { table: "nothing" } }, tables: {} } as unknown as StorePlan)).toThrow(/has no SQL text/);
+  });
+});
+
+describe("the queries of the corpus", () => {
+  it.each([
+    ["the dialect of SQLite", () => sqliteAdapter({ catalog: CONTRACT_CATALOG })],
+    ["a dialect with keys at the commit", () => secondAdapter(CONTRACT_CATALOG, "late", onePool())],
+    ["a dialect with keys at each write", () => secondAdapter(CONTRACT_CATALOG, "early", onePool())],
+  ])("give the rows of the reference evaluator in %s", async (_name, open) => {
+    const expected = await resultsOn(memoryAdapter());
+    expect(Object.entries(expected).filter(([, rows]) => !Array.isArray(rows))).toEqual([]);
+    expect(await resultsOn(await open())).toEqual(expected);
+  });
+
+  it("sorts texts by their code points in an SQL store", async () => {
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: await secondAdapter(CONTRACT_CATALOG, "late") });
+    const names = ["\u{1F33B}", "\uFFFD", "a"];
+    await store.write(names.map((name, index) => ({ type: "set", table: "teams", id: `g${index}`, row: { id: `g${index}`, values: { s_title: name } } })));
+    expect(await store.query({ format: "query/1", from: { table: "teams" }, order: [{ column: "teams.title" }], select: [{ column: "teams.title", as: "title" }] })).toMatchObject({ rows: [{ title: "a" }, { title: "\uFFFD" }, { title: "\u{1F33B}" }] });
+    await store.close();
+  });
+});

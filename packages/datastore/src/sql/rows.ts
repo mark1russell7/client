@@ -182,12 +182,25 @@ function* checkVersions(dialect: SqlDialect, schema: SqlSchema, batch: readonly 
   if (conflicts.length > 0) throw new filters.VersionConflictError(conflicts);
 }
 
-/** This function tells if a later write of a batch needs the place of a delete, because it writes the same table and can write the same row. */
-const isWrittenLater = (batch: readonly StoreWrite[], index: number, one: RemoveWrite): boolean =>
-  batch.slice(index + 1).some((later) => later.collection === one.collection && (one.type === "clear" || later.type === "clear" || later.id === one.id));
+/**
+ * This function tells if a later set of a batch makes a removed row again, or links to it. Such a delete or clear cannot come after
+ * the other writes: it removes the row of the set.
+ */
+function isNeededLater({ tables }: SqlSchema, batch: readonly StoreWrite[], index: number, one: RemoveWrite): boolean {
+  const isRemoved = (id: unknown): boolean => (one.type === "clear" ? id !== undefined && id !== null : id === one.id);
+  return batch.slice(index + 1).some((later) => {
+    if (later.type !== "set") return false;
+    if (later.collection === one.collection && isRemoved(later.id)) return true;
+    return tables.get(later.collection)?.references.some(({ target, column }) => target === one.collection && isRemoved(later.row.values[column])) === true;
+  });
+}
 
 /** This function tells if a key stopped a write, and a later write of the batch can remove the link. */
 const isStoppedByLink = ({ references, faultOf }: SqlDialect, error: unknown): boolean => references.checkedAt === "write" && faultOf(error) === "link";
+
+/** This function gives the sets of a batch whose row no earlier write of the batch removes. */
+const setsOfBatch = (batch: readonly StoreWrite[]): SetWrite[] =>
+  batch.filter((one, index): one is SetWrite => one.type === "set" && !batch.slice(0, index).some((before) => before.collection === one.collection && (before.type === "clear" || (before.type === "delete" && before.id === one.id))));
 
 /** This function gives the sets of a batch from an index to the next write that is not a set. */
 function runOfSets(batch: readonly StoreWrite[], from: number): SetWrite[] {
@@ -202,8 +215,9 @@ function runOfSets(batch: readonly StoreWrite[], from: number): SetWrite[] {
 /**
  * This function does the writes of a batch in their order. The driver gives it one transaction.
  *
- * A store that checks a key at each write gets some help. First, the program makes the rows of the sets that come together, so a link
- * can point to a later row. Then a delete that a link stops gets a new try after the other writes.
+ * A store that checks a key at each write gets some help. First, the program makes the rows of the sets, so a link can point to a
+ * later row. Then a delete that a link stops gets a new try after the other writes. Two batches stay refused in such a store: a link
+ * to a missing row that a later write of the batch removes, and a delete of a linked row that a later write of the batch makes again.
  *
  * @throws VersionConflictError when a row does not have its expected version
  * @throws DatastoreRefusal with the code `NO_TABLE` for a table that the catalog does not have
@@ -217,12 +231,16 @@ export function* writeRows(dialect: SqlDialect, schema: SqlSchema, batch: readon
     if (table === undefined) throw new DatastoreRefusal("NO_TABLE", `The store has no table ${stored}`);
     return table;
   };
-  /** This function does a set. In a store that makes the row first, the first set of a run makes the rows of the run. */
+  /** This function makes the rows of some sets. */
+  function* place(sets: readonly SetWrite[]): SqlProgram<void> {
+    for (const one of sets) yield placeStatement(dialect, tableOf(one.collection), one.id);
+  }
+  /** This function does a set. In a store that makes the row first, a set after a delete makes the rows again, because the delete can remove them. */
   function* set(index: number, one: SetWrite): SqlProgram<void> {
     const table = tableOf(one.collection);
     if (dialect.upsert === "conflict") yield upsertStatement(dialect, table, one.row);
     else {
-      if (batch[index - 1]?.type !== "set") for (const next of runOfSets(batch, index)) yield placeStatement(dialect, tableOf(next.collection), next.id);
+      if (index > 0 && batch[index - 1]!.type !== "set") yield* place(runOfSets(batch, index));
       yield updateStatement(dialect, table, one.row);
     }
     done[index] = true;
@@ -239,6 +257,7 @@ export function* writeRows(dialect: SqlDialect, schema: SqlSchema, batch: readon
     changes.push(...(yield* changesOfEffects(dialect, schema, one, effects, tag)));
   }
   yield* checkVersions(dialect, schema, batch);
+  if (dialect.upsert === "row-first") yield* place(setsOfBatch(batch));
   let late: (readonly [index: number, write: RemoveWrite])[] = [];
   for (const [index, one] of batch.entries()) {
     if (one.type === "set") yield* set(index, one);
@@ -246,7 +265,7 @@ export function* writeRows(dialect: SqlDialect, schema: SqlSchema, batch: readon
       try {
         yield* remove(index, one);
       } catch (error) {
-        if (!isStoppedByLink(dialect, error) || isWrittenLater(batch, index, one)) throw error;
+        if (!isStoppedByLink(dialect, error) || isNeededLater(schema, batch, index, one)) throw error;
         late.push([index, one]);
       }
     }
