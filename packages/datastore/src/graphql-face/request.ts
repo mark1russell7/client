@@ -35,6 +35,7 @@ import {
 } from "graphql";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { serial } from "../serial.js";
+import { thrownAs } from "../thrown.js";
 import { graphqlSchemaOf, type FaceResolvers, type FaceTable, type GraphqlLimits, type GraphqlStore } from "./schema.js";
 import { sizeOfRequest } from "./size.js";
 
@@ -305,8 +306,7 @@ function parsed(text: string, maxTokens: number): DocumentNode | GraphQLError {
   try {
     return parse(text, { maxTokens });
   } catch (error) {
-    if (error instanceof GraphQLError) return error;
-    throw error;
+    return thrownAs(error, GraphQLError);
   }
 }
 

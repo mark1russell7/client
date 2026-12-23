@@ -11,6 +11,7 @@ import { draftOfJsonSchema, jsonSchemaOfCatalog } from "./json-schema.js";
 import { draftOfSql, sqlOfCatalog } from "./sql.js";
 import { MAX_DEFINITION_TEXT, type DefinitionLanguage } from "./languages.js";
 import type { Catalog } from "../catalog/records.js";
+import { thrownAs } from "../thrown.js";
 
 /** The answer of a text: the plan of its changes, or its problems with their places. */
 export type DefinitionPlan = ({ readonly ok: true } & DraftPlan) | { readonly ok: false; readonly problems: readonly TextProblem[] };
@@ -50,7 +51,7 @@ export function planOfText(language: DefinitionLanguage, text: string, catalog: 
     draft = LANGUAGES[language].read(catalog, text);
   } catch (error) {
     // A parser calls itself for each level, so a text with thousands of levels has no room on the stack
-    if (!(error instanceof RangeError)) throw error;
+    thrownAs(error, RangeError);
     return wrong([{ ...START, problem: "The text has too many levels inside each other" }]);
   }
   if (draft.problems.length > 0) return wrong(draft.problems);

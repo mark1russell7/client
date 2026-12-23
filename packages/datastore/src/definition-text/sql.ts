@@ -18,6 +18,7 @@
 
 import type { Catalog, DeleteRule } from "../catalog/records.js";
 import { checkDraft, draftOf, placesOf, type Draft, type DraftColumn, type DraftTable, type TextPlace, type TextProblem } from "./draft.js";
+import { thrownAs } from "../thrown.js";
 
 const TYPES: ReadonlyMap<string, string> = new Map([
   ...["TEXT", "VARCHAR", "CHAR"].map((name) => [name, "text"] as const),
@@ -102,8 +103,8 @@ class Reader {
         this.statement();
         if (!this.ended() && !this.mark(";")) throw this.wrong("a semicolon");
       } catch (error) {
-        if (!(error instanceof StatementFault)) throw error;
-        this.problems.push({ ...this.placeAt(error.token.at), problem: error.message });
+        const { token, message } = thrownAs(error, StatementFault);
+        this.problems.push({ ...this.placeAt(token.at), problem: message });
         while (!this.ended() && !this.mark(";")) this.next += 1;
       }
     }

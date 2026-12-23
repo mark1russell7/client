@@ -16,6 +16,7 @@ import { GraphQLError, Kind, parse, type ConstDirectiveNode, type ConstValueNode
 import { DELETE_RULES, type Catalog, type DeleteRule } from "../catalog/records.js";
 import { namesWithout } from "../graphql-face/names.js";
 import { checkDraft, draftOf, matchDraft, placesOf, START, type Draft, type DraftColumn, type DraftLink, type DraftTable, type TextProblem } from "./draft.js";
+import { thrownAs } from "../thrown.js";
 
 const TYPES: ReadonlyMap<string, string> = new Map([
   ["String", "text"],
@@ -130,8 +131,8 @@ export function draftOfGraphql(catalog: Catalog, text: string): Draft {
       return false;
     });
   } catch (error) {
-    if (!(error instanceof GraphQLError)) throw error;
-    problems.push({ ...(error.locations?.[0] ?? START), problem: error.message });
+    const { locations, message } = thrownAs(error, GraphQLError);
+    problems.push({ ...(locations?.[0] ?? START), problem: message });
   }
   const heads = types.map((node) => ({ node, ...directives(node.directives, ["name", "was"]) }));
   const names = new Map(heads.map(({ node, name }) => [node.name.value, name ?? node.name.value]));

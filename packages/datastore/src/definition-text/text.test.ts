@@ -289,6 +289,12 @@ describe("a wrong text", () => {
     for (const [index, [, , reason]] of expected.entries()) expect(plan.problems[index]!.problem).toMatch(reason);
   });
 
+  it("gives a new link a name that no column of its table has", () => {
+    const { catalog } = good(planOfText("sql", "CREATE TABLE a (b text NULL);\nALTER TABLE people ADD a text, ADD a_c text;\nALTER TABLE a ADD c text REFERENCES people", CONTRACT_CATALOG));
+    expect(catalog.links.at(-1)).toMatchObject({ left: { table: PEOPLE, name: "a_c_" } });
+    expect(catalog.columns.find(({ name }) => name === "b")).not.toHaveProperty("required");
+  });
+
   it("shows the place of a change that the catalog refuses", () => {
     const view = { id: "tbl-view000000", name: "ages", title: "ages", kind: "view" as const, stored: "ages", query: { format: "query/1", from: { table: PEOPLE!, as: "p" }, select: [{ column: "p.col-peopage000", as: "age" }] } };
     const catalog = { ...CONTRACT_CATALOG, tables: [...CONTRACT_CATALOG.tables, view] };
