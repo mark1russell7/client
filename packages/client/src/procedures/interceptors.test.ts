@@ -10,6 +10,7 @@ import { describe, it, expect } from "vitest";
 import { ProcedureRegistry } from "./registry.js";
 import { defineProcedure } from "./define.js";
 import { outputSchema } from "./core/schemas.js";
+import { coreProcedures } from "./core/index.js";
 import { invokePath, outputValue, outputItems, InvocationError, type Interceptor, type Invocation } from "./invoke.js";
 import { timeoutInterceptor, tracingInterceptor, metricsInterceptor, type InvocationSpan } from "./interceptors.js";
 import type { AnyProcedure, ProcedureContext } from "./types.js";
@@ -216,6 +217,75 @@ describe("metricsInterceptor", () => {
     expect(snapshot["t.leaf"]).toMatchObject({ calls: 1, errors: 0 });
     expect(snapshot["t.fail"]).toMatchObject({ calls: 1, errors: 1 });
     expect(snapshot["t.outer"]!.totalMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("tells the requests of the callers from the nested calls, with the time and the wait of each request", async () => {
+    const { registry } = setup();
+    let clock = 0;
+    let idle = 100;
+    const metrics = metricsInterceptor({ now: () => clock, idle: () => idle });
+    registry.register(
+      defineProcedure({
+        path: ["t", "io"],
+        input: any,
+        output: any,
+        handler: async (_input, ctx) => {
+          await ctx.client.call(["t", "leaf"], { n: 1 });
+          // 10 ms, and the event loop has no work in 7 of them
+          clock += 10;
+          idle += 7;
+          return null;
+        },
+      }) as AnyProcedure,
+    );
+    const options = { registry, interceptors: [metrics.interceptor] };
+    await invokePath(["t", "io"], {}, options);
+    await invokePath(["t", "io"], {}, options);
+    await invokePath(["t", "leaf"], { n: 1 }, options);
+    const snapshot = metrics.snapshot();
+    expect(snapshot["t.io"]!.requests).toEqual({ calls: 2, totalMs: 20, maxMs: 10, waitMs: 14 });
+    // Two nested calls and one request
+    expect(snapshot["t.leaf"]).toMatchObject({ calls: 3, requests: { calls: 1, totalMs: 0, waitMs: 0 } });
+    // The snapshot is a copy
+    snapshot["t.io"]!.requests!.calls = 99;
+    expect(metrics.snapshot()["t.io"]!.requests!.calls).toBe(2);
+  });
+
+  it("gives no wait when the runtime has no idle time, and never more wait than the time of the request", async () => {
+    const { registry } = setup();
+    const without = metricsInterceptor({ idle: () => undefined });
+    await invokePath(["t", "leaf"], { n: 1 }, { registry, interceptors: [without.interceptor] });
+    expect(without.snapshot()["t.leaf"]!.requests).not.toHaveProperty("waitMs");
+    let idle = 0;
+    const coarse = metricsInterceptor({ now: () => 0, idle: () => (idle += 5) });
+    await invokePath(["t", "leaf"], { n: 1 }, { registry, interceptors: [coarse.interceptor] });
+    expect(coarse.snapshot()["t.leaf"]!.requests!.waitMs).toBe(0);
+  });
+
+  it("reads the wait of a request from the event loop of Node.js", async () => {
+    const { registry } = setup();
+    const metrics = metricsInterceptor();
+    registry.register(defineProcedure({ path: ["t", "timer"], input: any, output: any, handler: () => sleep(40) }) as AnyProcedure);
+    await invokePath(["t", "timer"], {}, { registry, interceptors: [metrics.interceptor] });
+    const { waitMs, totalMs } = metrics.snapshot()["t.timer"]!.requests!;
+    // The handler waits for a timer only. A slow runner adds work, so the test asks for a part of the time.
+    expect(waitMs).toBeGreaterThan(0);
+    expect(waitMs).toBeLessThanOrEqual(totalMs);
+  });
+
+  it("counts the steps of each client.chain call, also of a chain in a chain", async () => {
+    const { registry } = setup();
+    for (const procedure of coreProcedures) registry.register(procedure);
+    const metrics = metricsInterceptor();
+    const options = { registry, interceptors: [metrics.interceptor] };
+    const leaf = { $proc: ["t", "leaf"], input: { n: 1 } };
+    await invokePath(["client", "chain"], { steps: [leaf, leaf, leaf] }, options);
+    await invokePath(["client", "chain"], { steps: [{ $proc: ["client", "chain"], input: { steps: [leaf, leaf] } }] }, options);
+    const snapshot = metrics.snapshot();
+    expect(snapshot["client.chain"]).toMatchObject({ calls: 3, steps: { total: 6, max: 3 }, requests: { calls: 2 } });
+    expect(snapshot["t.leaf"]).toMatchObject({ calls: 5 });
+    expect(snapshot["t.leaf"]).not.toHaveProperty("steps");
+    expect(snapshot["t.leaf"]).not.toHaveProperty("requests");
   });
 });
 

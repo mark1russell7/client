@@ -79,6 +79,8 @@ export {
   type EventBackend,
 } from "./backend.js";
 export { openMemoryLog, type MemoryLogOptions } from "./memory-log.js";
+export { createMemoryBroker, type Broker, type BrokerRecord, type BrokerTopic, type BrokerTopicName, type PublishResult } from "./broker.js";
+export { brokerSupport, openBrokerLog, type BrokerLogOptions } from "./broker-log.js";
 export {
   REPLICA_BATCH,
   REPLICA_BYTES,
@@ -176,6 +178,8 @@ export { openProcessed, type Processed, type ProcessedOptions } from "./processe
 export { DEFAULT_OUTBOX_KEEP, DEFAULT_SEND_EVENTS, openOutbox, type FlushReport, type Outbox, type OutboxDeadLetter, type OutboxOptions, type SendEvents } from "./outbox.js";
 export { DEFAULT_SWEEP_LIMIT, archiveLoop, outboxLoop, replicaLoop, sweepLoop, type LogLoopOptions } from "./loops.js";
 export {
+  BROKER_ATTRIBUTES,
+  BROKER_DURATION,
   DELIVERIES,
   DOORBELL_RINGS,
   EVENTLOG_ATTRIBUTES,

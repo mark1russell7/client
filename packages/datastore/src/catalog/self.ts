@@ -1,14 +1,15 @@
 /**
- * The catalog of the catalog. The catalog is a table too: a constant catalog describes the three collections, in the
+ * The catalog of the catalog. The catalog is a table too: a constant catalog describes each collection, in the
  * form of each other catalog. Thus a query can read the catalog as it reads each other table.
  *
  * The records have nested fields, and a table has flat cells. `catalogRows` gives each record as a row of these tables.
  */
 
 import { CATALOG_PREFIX, REF_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "./records.js";
+import { recordsIn, SHAPE_COLLECTION_NAMES, type CollectionName, type ShapeCollection, type ShapeRecords } from "./shapes.js";
 
-/** The value of a cell of the catalog. A query and a program are JSON documents. */
-export type CatalogCell = string | number | boolean | Readonly<Record<string, unknown>>;
+/** The value of a cell of the catalog. A query, a program, a list and a type are JSON values. */
+export type CatalogCell = string | number | boolean | readonly unknown[] | Readonly<Record<string, unknown>>;
 
 /** One record of a catalog as a row. An empty cell has no key. */
 export interface CatalogRow {
@@ -18,7 +19,7 @@ export interface CatalogRow {
 }
 
 /** The stored names of the tables of the catalog. */
-export type CatalogTableName = "catalog-tables" | "catalog-columns" | "catalog-links";
+export type CatalogTableName = `catalog-${CollectionName}`;
 
 /** One column of a table of the catalog: its name, its type, and if each row has a value. */
 type ColumnSpec = readonly [name: string, type: string, required: boolean, link?: { readonly to: string; readonly back: string }];
@@ -35,8 +36,12 @@ const COMMON: readonly ColumnSpec[] = [
   ["changedAt", "text", false],
 ];
 
+const NAMED: readonly ColumnSpec[] = [["name", "text", true]];
+/** The columns of a part of a container. The container can be a table or a container, so the cell is a text and not a link. */
+const PART: readonly ColumnSpec[] = [["container", "text", true], ...NAMED];
+
 /** The columns of each table of the catalog. */
-const SPECS: Readonly<Record<string, readonly ColumnSpec[]>> = {
+const SPECS: Readonly<Record<CollectionName, readonly ColumnSpec[]>> = {
   tables: [["name", "text", true], ["title", "text", true], ["kind", "text", true], ["stored", "text", true], ref("link", false, "links", "joinTables"), ["query", "json", false], ...COMMON],
   columns: [
     ref("table", true, "tables", "columns"),
@@ -52,7 +57,44 @@ const SPECS: Readonly<Record<string, readonly ColumnSpec[]>> = {
     ...COMMON,
   ],
   links: [["cardinality", "text", true], ref("left", true, "tables", "leftLinks"), ["leftName", "text", false], ref("right", true, "tables", "rightLinks"), ["rightName", "text", false], ["onDelete", "text", true], ...COMMON],
+  namespaces: [...NAMED, ["stored", "text", true], ...COMMON],
+  containers: [
+    ref("namespace", false, "namespaces", "containers"),
+    ["shape", "text", true],
+    ...NAMED,
+    ["title", "text", true],
+    ["stored", "text", true],
+    ["timeLimit", "json", false],
+    ["sizeLimit", "json", false],
+    ["timeField", "text", false],
+    ["keyPattern", "text", false],
+    ["valueType", "json", false],
+    ["types", "json", false],
+    ["maxBytes", "number", false],
+    ["versions", "number", false],
+    ...COMMON,
+  ],
+  fields: [
+    ref("container", true, "containers", "fields"),
+    ref("parent", false, "fields", "fields"),
+    ["kind", "text", true],
+    ...NAMED,
+    ["stored", "text", true],
+    ["value", "json", false],
+    ref("of", false, "fields", "usedBy"),
+    ["operation", "text", false],
+    ["order", "number", true],
+    ["required", "yes-no", false],
+    ...COMMON,
+  ],
+  keys: [...PART, ["fields", "json", true], ["primary", "yes-no", false], ...COMMON],
+  indexes: [...PART, ["fields", "json", true], ["kind", "text", true], ["model", "json", false], ...COMMON],
+  rules: [...PART, ["field", "text", false], ["schema", "json", true], ...COMMON],
+  relations: [...NAMED, ["leftContainer", "text", true], ["leftPart", "text", false], ["rightContainer", "text", true], ["rightPart", "text", false], ["via", "text", true], ["cardinality", "text", true], ...COMMON],
 };
+
+/** The start of the ids of the columns of each table. It makes the id of a column different from the ids of the other tables. */
+const ID_STARTS: Readonly<Record<CollectionName, string>> = { tables: "t", columns: "c", links: "l", namespaces: "ns", containers: "cn", fields: "fd", keys: "ky", indexes: "ix", rules: "ru", relations: "re" };
 
 /** This function gives the constant id of a record of the catalog of the catalog: the prefix, and the first ten characters of the words. */
 const idOf = (prefix: string, ...words: readonly string[]): string => `${prefix}-${words.join("").toLowerCase().slice(0, 10).padEnd(10, "0")}`;
@@ -62,13 +104,12 @@ function makeCatalog(): Catalog {
   const tables: TableRecord[] = [];
   const columns: ColumnRecord[] = [];
   const links: LinkRecord[] = [];
-  for (const [collection, specs] of Object.entries(SPECS)) {
+  for (const [collection, specs] of Object.entries(SPECS) as [CollectionName, readonly ColumnSpec[]][]) {
     const table = idOf("tbl", collection);
     const name = `${CATALOG_PREFIX}${collection}`;
     tables.push({ id: table, name, title: `The ${collection} of the catalog`, kind: "table", stored: name });
     for (const [order, [column, type, required, target]] of specs.entries()) {
-      // The first letter of the collection makes the id of a column different from the ids of the other tables.
-      const own = [collection.slice(0, 1), column];
+      const own = [ID_STARTS[collection], column];
       const plain: ColumnRecord = { id: idOf("col", ...own), table, name: column, stored: column, type, order, ...(required ? { required } : {}) };
       if (target === undefined) {
         columns.push(plain);
@@ -82,7 +123,7 @@ function makeCatalog(): Catalog {
   return { workspace: "catalog", tables, columns, links };
 }
 
-/** The catalog of the catalog: the tables `catalog-tables`, `catalog-columns` and `catalog-links`, with their columns and links. */
+/** The catalog of the catalog: one table for each collection, for example `catalog-tables`, with its columns and links. */
 export const CATALOG_OF_CATALOG: Catalog = /* @__PURE__ */ makeCatalog();
 
 /** This function gives the cells of the fields with a value, with the cells of the fields that each record has. */
@@ -90,6 +131,16 @@ function rowOf(record: CatalogRecord, fields: Readonly<Record<string, CatalogCel
   const { id, dropped, by, at, changed } = record;
   const cells = Object.entries<CatalogCell | undefined>({ ...fields, dropped, by, at, changedBy: changed?.by, changedAt: changed?.at });
   return { id, cells: Object.fromEntries(cells.filter((cell): cell is [string, CatalogCell] => cell[1] !== undefined)) };
+}
+
+/** This function gives the records of one collection of the shapes as rows. The cells have the names of the fields. */
+function shapeRows<K extends ShapeCollection>(catalog: Catalog, collection: K): CatalogRow[] {
+  return recordsIn(catalog, collection).map((record) => {
+    const { id: _id, dropped: _dropped, by: _by, at: _at, changed: _changed, ...fields } = record as ShapeRecords[ShapeCollection];
+    if (!("left" in fields)) return rowOf(record, fields as Readonly<Record<string, CatalogCell | undefined>>);
+    const { left, right, ...rest } = fields;
+    return rowOf(record, { ...rest, leftContainer: left.container, leftPart: left.part, rightContainer: right.container, rightPart: right.part });
+  });
 }
 
 /**
@@ -110,5 +161,6 @@ export function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName,
       const { cardinality, left, right, onDelete } = record;
       return rowOf(record, { cardinality, left: left.table, leftName: left.name, right: right.table, rightName: right.name, onDelete });
     }),
+    ...(Object.fromEntries(SHAPE_COLLECTION_NAMES.map((collection) => [`${CATALOG_PREFIX}${collection}`, shapeRows(catalog, collection)])) as unknown as Record<`catalog-${ShapeCollection}`, readonly CatalogRow[]>),
   };
 }

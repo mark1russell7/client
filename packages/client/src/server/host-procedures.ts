@@ -49,7 +49,25 @@ const metricsOutput = z.object({
   procedures: z
     .record(
       z.string(),
-      z.object({ calls: z.number(), errors: z.number(), totalMs: z.number(), maxMs: z.number() }),
+      z.object({
+        calls: z.number(),
+        errors: z.number(),
+        totalMs: z.number(),
+        maxMs: z.number(),
+        requests: z
+          .object({
+            calls: z.number(),
+            totalMs: z.number().describe("The sum of the durations, in milliseconds"),
+            maxMs: z.number(),
+            waitMs: z.number().optional().describe("The part of totalMs in which the event loop had no work, in milliseconds"),
+          })
+          .optional()
+          .describe("The calls that came from a caller of the host, without the nested calls"),
+        steps: z
+          .object({ total: z.number().describe("The sum of the steps of each call"), max: z.number().describe("The steps of the longest program") })
+          .optional()
+          .describe("The lengths of the programs of client.chain"),
+      }),
     )
     .describe("The calls, the errors and the time of each procedure since the start, by key"),
 });

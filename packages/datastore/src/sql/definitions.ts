@@ -1,0 +1,208 @@
+/**
+ * The statements that make a store follow a catalog, as data. The plan compares the tables of the catalog with the state of
+ * the store, so a second plan after the statements is empty.
+ *
+ * - A dialect with the way `copy` keeps the text of each table in a table of the adapter. A new column at the end is an
+ *   `ALTER TABLE`. Each other difference copies the table to a new table.
+ * - The other ways compare the types of the columns with the types that the store names. They need no table of the adapter.
+ * - The name of an index, a key or a trigger changes with its text. Thus the plan compares the names only.
+ * - The plan makes each new object before it drops an old one. A failure then leaves the old objects in place.
+ */
+
+import { kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlObject } from "./dialect.js";
+import { define, read, write, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
+import { cellColumns, type SqlSchema, type SqlTable } from "./tables.js";
+
+/** The table of the adapter that keeps the SQL text of each table that it made. Only a dialect with the way `copy` has it. */
+export const META_TABLE = "_datastore_tables";
+
+/** The columns and the objects that are in a store. */
+export interface SqlState {
+  /** The names of the types of the columns by the name of the column, by table. */
+  readonly tables: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** The names of the objects of the adapter by table. An object of the store with no table has the owner `""`. */
+  readonly objects: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The text of each table that the adapter made, and its columns. */
+  readonly known: ReadonlyMap<string, { readonly ddl: string; readonly columns: readonly string[] }>;
+}
+
+/** The statements of a change of the definitions. */
+export interface DefinitionPlan {
+  readonly steps: readonly SqlStatement[];
+  /** True: a step copies a table, so the driver must turn its checks of the foreign keys off. */
+  readonly copies: boolean;
+}
+
+/** The objects of the adapter: each name starts with one of these words. */
+const OWN_NAME = /^(?:ix|ux|fk|feed):/;
+
+/** This function gives the statement that makes the table of the adapter. */
+export const metaTable = (dialect: SqlDialect): SqlStatement => define(`CREATE TABLE IF NOT EXISTS ${tableName(dialect, META_TABLE)} (stored TEXT PRIMARY KEY NOT NULL, ddl TEXT NOT NULL, columns TEXT NOT NULL)${dialect.tableOptions}`);
+
+/** This function reads the state of a store. */
+export function* readState(dialect: SqlDialect): SqlProgram<SqlState> {
+  const tables = new Map<string, Map<string, string>>();
+  const objects = new Map<string, Set<string>>();
+  const { rows } = yield read(dialect.state);
+  for (const { kind, owner, name, type } of rows) {
+    const table = String(owner);
+    if (String(kind) === "column") tables.set(table, (tables.get(table) ?? new Map<string, string>()).set(String(name), String(type).toLowerCase()));
+    else if (table === "" || OWN_NAME.test(String(name))) objects.set(table, (objects.get(table) ?? new Set<string>()).add(String(name)));
+  }
+  let made: readonly SqlRecord[] = [];
+  if (dialect.retype === "copy") ({ rows: made } = yield read(`SELECT stored, ddl, columns FROM ${tableName(dialect, META_TABLE)}`));
+  return { tables, objects, known: new Map(made.map(({ stored, ddl, columns }) => [String(stored), { ddl: String(ddl), columns: JSON.parse(String(columns)) as string[] }])) };
+}
+
+/** The name of a table or a column that a change makes before it drops the old one. */
+const nextName = (name: string): string => `${name}:new`;
+
+/** The parts of a plan that changes the columns of one table. */
+interface TablePlan {
+  readonly steps: readonly SqlStatement[];
+  readonly copies?: boolean;
+  /** True: the old indexes and keys of the table go before the steps. */
+  readonly renews?: boolean;
+}
+
+/** This function gives the words of the columns of a table for the table of the adapter. */
+const columnWords = (table: SqlTable): string[] => table.columns.map(({ stored, definition }) => `${stored} ${definition}`);
+
+/** This function gives the statement that keeps the text of a table. */
+const remember = (dialect: SqlDialect, table: SqlTable): SqlStatement =>
+  write(`INSERT INTO ${tableName(dialect, META_TABLE)} (stored, ddl, columns) VALUES (?, ?, ?) ON CONFLICT(stored) DO UPDATE SET ddl = excluded.ddl, columns = excluded.columns`, [table.stored, table.create, JSON.stringify(columnWords(table))]);
+
+/** This function gives the statement that adds a column at the end of a table. */
+const addColumn = (dialect: SqlDialect, table: SqlTable, name: string, definition: string): SqlStatement => define(`ALTER TABLE ${tableName(dialect, table.stored)} ADD COLUMN ${quotedName(dialect, name)} ${definition}`);
+
+/** This function gives the steps that copy the rows of a table to a new table with the columns of the catalog. */
+function copySteps(dialect: SqlDialect, table: SqlTable, have: ReadonlyMap<string, string>): SqlStatement[] {
+  const [own, temporary] = [tableName(dialect, table.stored), tableName(dialect, nextName(table.stored))];
+  const common = cellColumns(table).filter((name) => have.has(name)).map((name) => quotedName(dialect, name)).join(", ");
+  return [
+    define(`DROP TABLE IF EXISTS ${temporary}`),
+    define(table.createAs(nextName(table.stored))),
+    define(`INSERT INTO ${temporary} (${common}) SELECT ${common} FROM ${own}`),
+    define(`DROP TABLE ${own}`),
+    define(`ALTER TABLE ${temporary} RENAME TO ${quotedName(dialect, table.stored)}`),
+  ];
+}
+
+/** This function gives the steps of a table in a dialect that copies a table with a different column. */
+function copyPlan(dialect: SqlDialect, table: SqlTable, { tables, known }: SqlState): TablePlan {
+  const have = tables.get(table.stored);
+  const before = known.get(table.stored);
+  if (have === undefined) return { steps: [define(table.create), remember(dialect, table)] };
+  if (before?.ddl === table.create) return { steps: [] };
+  const columns = columnWords(table);
+  if (before !== undefined && before.columns.length <= columns.length && before.columns.every((column, index) => column === columns[index])) {
+    return { steps: [...table.columns.filter(({ stored }) => !have.has(stored)).map(({ stored, definition }) => addColumn(dialect, table, stored, definition)), remember(dialect, table)] };
+  }
+  return { steps: [...copySteps(dialect, table, have), remember(dialect, table)], copies: true, renews: true };
+}
+
+/** This function gives the SQL of a cell of a kind as a cell of a different kind. A kind that is not known is a text. */
+function converted({ conversions }: SqlDialect, sql: string, from: SqlKind | undefined, to: SqlKind): string {
+  if (to === "json") return conversions.toJson(sql, from ?? "text");
+  return conversions.cast(from === "json" ? conversions.ofJson(sql) : sql, to);
+}
+
+/** This function gives the steps that change the type of one column. */
+function retypeSteps(dialect: SqlDialect, table: SqlTable, stored: string, type: string, to: SqlKind): SqlStatement[] {
+  const [own, column, second] = [tableName(dialect, table.stored), quotedName(dialect, stored), quotedName(dialect, nextName(stored))];
+  const { definition } = dialect.types[to];
+  const from = (Object.keys(dialect.types) as SqlKind[]).find((kind) => dialect.types[kind].name === type);
+  const value = converted(dialect, column, from, to);
+  if (dialect.retype === "in-place") return [define(`ALTER TABLE ${own} ALTER COLUMN ${column} TYPE ${definition} USING ${value}`)];
+  return [
+    addColumn(dialect, table, nextName(stored), definition),
+    define(`UPDATE ${own} SET ${second} = ${value} WHERE ${column} IS NOT NULL`),
+    define(`ALTER TABLE ${own} DROP COLUMN ${column}`),
+    define(`ALTER TABLE ${own} RENAME COLUMN ${second} TO ${column}`),
+  ];
+}
+
+/** This function gives the steps of a table in a dialect that changes the type of a column. */
+function alterPlan(dialect: SqlDialect, table: SqlTable, { tables }: SqlState): TablePlan {
+  const have = tables.get(table.stored);
+  if (have === undefined) return { steps: [define(table.create)] };
+  const steps: SqlStatement[] = [];
+  let renews = false;
+  for (const { stored, type, definition } of table.columns) {
+    const kind = kindOf(type);
+    const now = have.get(stored);
+    const second = have.has(nextName(stored));
+    if (now === undefined && second) {
+      // A change stopped between the drop of the old column and the new name.
+      steps.push(define(`ALTER TABLE ${tableName(dialect, table.stored)} RENAME COLUMN ${quotedName(dialect, nextName(stored))} TO ${quotedName(dialect, stored)}`));
+      continue;
+    }
+    if (second) steps.push(define(`ALTER TABLE ${tableName(dialect, table.stored)} DROP COLUMN ${quotedName(dialect, nextName(stored))}`));
+    if (now === undefined) steps.push(addColumn(dialect, table, stored, definition));
+    else if (now !== dialect.types[kind].name) {
+      renews = true;
+      steps.push(...retypeSteps(dialect, table, stored, now, kind));
+    }
+  }
+  return { steps, renews };
+}
+
+/** This function gives the statement that drops an object of a table. */
+function dropObject(dialect: SqlDialect, stored: string, name: string): SqlStatement {
+  const table = tableName(dialect, stored);
+  if (name.startsWith("fk:")) return define(`ALTER TABLE ${table} DROP ${dialect.dropKey} ${quotedName(dialect, name)}`);
+  if (name.startsWith("feed:")) return define(`DROP TRIGGER ${quotedName(dialect, name)} ON ${table}`);
+  return define(dialect.dropIndex(table, name));
+}
+
+/** This function gives the objects of a table, or of the store, that are not there yet. */
+const missing = (wanted: readonly Pick<SqlObject, "name" | "sql">[], have: ReadonlySet<string> | undefined): SqlStatement[] => wanted.filter(({ name }) => have?.has(name) !== true).map(({ sql }) => define(sql));
+
+/** The order of the drops: a key needs its index until the end. */
+const DROP_ORDER = ["feed:", "fk:", "ux:", "ix:"];
+const dropPlace = (name: string): number => DROP_ORDER.findIndex((prefix) => name.startsWith(prefix));
+
+/** This function gives the statements that make a store follow the tables of a catalog. A store that follows them already gives no step. */
+export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): DefinitionPlan {
+  const plans = [...tables.values()].map((table) => {
+    const plan = dialect.retype === "copy" ? copyPlan(dialect, table, state) : alterPlan(dialect, table, state);
+    const wanted = new Set([...table.indexes, ...table.keys, ...table.triggers].map(({ name }) => name));
+    const have = [...(state.objects.get(table.stored) ?? [])].sort((a, b) => dropPlace(a) - dropPlace(b));
+    const drops = (names: readonly string[]): SqlStatement[] => names.map((name) => dropObject(dialect, table.stored, name));
+    // A copy drops the old table with its indexes. A new type can change the text of an index, so each one goes first.
+    if (plan.renews === true) return { table, plan, first: plan.copies === true ? [] : drops(have), have: new Set<string>(), last: [] };
+    return { table, plan, first: [], have: new Set(have), last: drops(have.filter((name) => !wanted.has(name))) };
+  });
+  return {
+    copies: plans.some(({ plan }) => plan.copies === true),
+    steps: [
+      ...missing(dialect.objects, state.objects.get("")),
+      ...plans.flatMap(({ first, plan }) => [...first, ...plan.steps]),
+      ...plans.flatMap(({ table, have }) => missing(table.indexes, have)),
+      // Each table is there now, so a key can point to it.
+      ...plans.flatMap(({ table, have }) => missing([...table.keys, ...table.triggers], have)),
+      ...plans.flatMap(({ last }) => last),
+    ],
+  };
+}
+
+/** The parts of a change that failed in a store with no rollback. */
+export interface FailedChange {
+  readonly next: SqlSchema;
+  readonly before: SqlSchema;
+  /** The state before the change. */
+  readonly first: SqlState;
+  /** The state after the step that failed. */
+  readonly now: SqlState;
+}
+
+/**
+ * This function gives the statements that put the old tables back after a change that failed. A table that the change made goes
+ * again. A table that was there before the change stays, also when no catalog has it, because it can have rows.
+ */
+export function undoSteps(dialect: SqlDialect, { next, before, first, now }: FailedChange): readonly SqlStatement[] {
+  const made = [...next.tables.keys()].filter((stored) => now.tables.has(stored) && !first.tables.has(stored));
+  // Two new tables can point to each other, so each key goes before the first table.
+  const keys = made.flatMap((stored) => [...(now.objects.get(stored) ?? [])].filter((name) => name.startsWith("fk:")).map((name) => dropObject(dialect, stored, name)));
+  return [...definitionPlan(dialect, before, now).steps, ...keys, ...made.map((stored) => define(`DROP TABLE ${tableName(dialect, stored)}`))];
+}

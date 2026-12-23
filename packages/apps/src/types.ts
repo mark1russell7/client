@@ -4,6 +4,8 @@
  * An app is a named set of declarations with a version. The manifest has seven parts: identity, shapes, operations,
  * access, needs, history and lifecycle. A page is not a part: it is one power in the needs. A power follows a shape of
  * data, so each power has its own optional line, and the line names the shapes that get the power.
+ *
+ * An app of a folder can also have code parts: components and procedures of its own.
  */
 
 /** The name of the format of the manifest. */
@@ -189,6 +191,54 @@ export interface AppIdentity {
   readonly version: string;
 }
 
+/** A component of the app: a view that the app brings. The fields are data. The host loads the module. */
+export interface AppComponent {
+  /** The name of the component, unique in the app: lowercase letters, digits and hyphens. */
+  readonly name: string;
+  /** The title that a person sees. */
+  readonly title?: string;
+  /** The file of the module in the folder of the app, for example `parts/health.ts`. */
+  readonly module: string;
+  /** The export of the module that shows the component. */
+  readonly export: string;
+  /** The JSON Schema of the props, draft 2020-12. */
+  readonly schema: Readonly<Record<string, unknown>>;
+  /** The props. No props mean `{}`. */
+  readonly props?: Readonly<Record<string, unknown>>;
+  /** The name of the procedure of the app that gives the data. */
+  readonly data?: string;
+  /** The name of the procedure of the app for each event of the component. */
+  readonly on?: Readonly<Record<string, string>>;
+}
+
+/** A procedure of the app: the handler of one of its operations. The fields are data. The host loads the module. */
+export interface AppOwnProcedure {
+  /** The name of an operation of the manifest. The grants and the writes of the operation apply to the procedure. */
+  readonly name: string;
+  /** The file of the module in the folder of the app, for example `parts/health.ts`. */
+  readonly module: string;
+  /** The export of the module that gives the handler. */
+  readonly export: string;
+  /** The names of the procedures of the platform that the handler calls, for example `datastore.rows`. */
+  readonly calls: readonly string[];
+}
+
+/** The code parts of an app, with the rights that they have. */
+export interface AppCode {
+  /** The components of the app. */
+  readonly components: readonly AppComponent[];
+  /** The procedures of the app. */
+  readonly procedures: readonly AppOwnProcedure[];
+  /** The rights in the needs of the app. */
+  readonly rights: readonly string[];
+}
+
+/**
+ * The source of a manifest. A `folder` app is in a repository, so a person reviews its code. A `saved` app is a document
+ * that a person or an agent saved, so it has no code parts.
+ */
+export type AppSource = "folder" | "saved";
+
 /** A manifest of the format `app/1`. */
 export interface AppManifest {
   /** The format: `app/1`. */
@@ -207,10 +257,17 @@ export interface AppManifest {
   readonly history: AppHistory;
   /** The lifecycle part. */
   readonly lifecycle: AppLifecycle;
+  /** The components of the app. The list has one item at least. An app with no component has no list. */
+  readonly components?: readonly AppComponent[];
+  /** The procedures of the app. The list has one item at least. An app with no procedure has no list. */
+  readonly procedures?: readonly AppOwnProcedure[];
 }
 
 /** The path of a field in a manifest: the keys and the indexes from the root. */
 export type AppPath = readonly (string | number)[];
+
+/** The code of a problem of a code part. `AppProblemCode` tells what each one means. */
+export type AppCodeProblemCode = "code-form" | "code-place" | "code-name" | "code-link" | "code-props" | "code-needs";
 
 /**
  * The code of a problem of a manifest.
@@ -225,6 +282,12 @@ export type AppPath = readonly (string | number)[];
  * - `bad-upgrade`: an upgrade step does not go from one version to the next one, or goes past its shape.
  * - `missing-upgrade`: a stored shape has no upgrade step to one of its versions. A shape gives one problem, for its first missing step.
  * - `cycle`: the dependencies of apps make a cycle.
+ * - `code-form`: the JSON Schema of `app/1` refuses a field of a component or of a procedure.
+ * - `code-place`: a saved app has a code part.
+ * - `code-name`: two components or two procedures have the same name, or a procedure has the name of no operation.
+ * - `code-link`: a component names a procedure that the app does not have.
+ * - `code-props`: the schema of a component is not a JSON Schema, or the props do not fit it.
+ * - `code-needs`: a procedure calls a procedure of the platform that the needs do not permit.
  */
 export type AppProblemCode =
   | "schema"
@@ -239,7 +302,8 @@ export type AppProblemCode =
   | "field-type"
   | "bad-upgrade"
   | "missing-upgrade"
-  | "cycle";
+  | "cycle"
+  | AppCodeProblemCode;
 
 /** A problem of a manifest. */
 export interface AppProblem {
@@ -303,6 +367,10 @@ export interface AppDescription {
   readonly apps: readonly string[];
   /** The rights that the app needs. */
   readonly rights: readonly string[];
+  /** The names of the components of the app. */
+  readonly components: readonly string[];
+  /** The names of the procedures of the app. */
+  readonly procedures: readonly string[];
   /** The operations that no grant lets a role call. Nobody can call them. */
   readonly ungranted: readonly string[];
   /** The number of days that the platform keeps the record of a change. `null` keeps each record. */

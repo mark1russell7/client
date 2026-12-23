@@ -42,6 +42,14 @@ describe("the graph adapter", () => {
     for (const catalog of [TREE_CATALOG, ROLE_CATALOG, NO_TEAMS_CATALOG, NO_OWNER_CATALOG]) expect(checkCatalog(catalog).problems).toEqual([]);
   });
 
+  it("gives the fault of a lost connection in the search of a path, as in each other read", async () => {
+    const store = sqliteGraph({ path: file });
+    const cut = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+    const adapter = await graphAdapter({ catalog: ROLE_CATALOG, store: { ...store, walk: () => Promise.reject(cut) } });
+    await expect(adapter.path({ from: ["p1"], steps: [TEAM] })).rejects.toMatchObject({ name: "StoreFault", code: "STORE_CUT", work: "read", retryable: true, cause: cut });
+    await adapter.close();
+  });
+
   it("keeps a row as a node, and a link as an edge with its data as properties", async () => {
     const adapter = await graphAdapter({ catalog: ROLE_CATALOG, store: sqliteGraph({ path: file }) });
     await adapter.write(ROWS);

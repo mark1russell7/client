@@ -35,6 +35,7 @@ import type { InfoInput } from "./procedures/database.info.js";
 import type { ListInput as ListCollectionsInput, ListOutput as ListCollectionsOutput } from "./procedures/collections.list.js";
 import type { CreateInput as CreateCollectionInput, CreateOutput as CreateCollectionOutput } from "./procedures/collections.create.js";
 import type { DropInput as DropCollectionInput, DropOutput as DropCollectionOutput } from "./procedures/collections.drop.js";
+import type { MoveSequenceInput, MoveSequenceOutput } from "./procedures/collections.move-sequence.js";
 import type { StatsInput } from "./procedures/collections.stats.js";
 import type { FindInput, FindOutput } from "./procedures/documents.find.js";
 import type { GetInput, GetOutput } from "./procedures/documents.get.js";
@@ -61,6 +62,8 @@ export type {
   CreateCollectionOutput,
   DropCollectionInput,
   DropCollectionOutput,
+  MoveSequenceInput,
+  MoveSequenceOutput,
   StatsInput,
   FindInput,
   FindOutput,
@@ -143,6 +146,7 @@ export type ProcedureInput<P extends readonly string[]> =
   P extends ["mongo", "collections", "list"] ? ListCollectionsInput :
   P extends ["mongo", "collections", "create"] ? CreateCollectionInput :
   P extends ["mongo", "collections", "drop"] ? DropCollectionInput :
+  P extends ["mongo", "collections", "moveSequence"] ? MoveSequenceInput :
   P extends ["mongo", "collections", "stats"] ? StatsInput :
   P extends ["mongo", "documents", "find"] ? FindInput :
   P extends ["mongo", "documents", "get"] ? GetInput :
@@ -169,6 +173,7 @@ export type ProcedureOutput<P extends readonly string[]> =
   P extends ["mongo", "collections", "list"] ? ListCollectionsOutput :
   P extends ["mongo", "collections", "create"] ? CreateCollectionOutput :
   P extends ["mongo", "collections", "drop"] ? DropCollectionOutput :
+  P extends ["mongo", "collections", "moveSequence"] ? MoveSequenceOutput :
   P extends ["mongo", "collections", "stats"] ? CollectionStats :
   P extends ["mongo", "documents", "find"] ? FindOutput :
   P extends ["mongo", "documents", "get"] ? GetOutput :

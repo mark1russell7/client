@@ -9,10 +9,12 @@
 DEFAULT_MODEL: dist/procedures/speech/transcribe.d.ts#DEFAULT_MODEL
 DEFAULT_TIMEOUT_MS: dist/run.d.ts#DEFAULT_TIMEOUT_MS
 type FindModelOptions: dist/programs.d.ts#FindModelOptions
+type FindSpeechEngineOptions: dist/programs.d.ts#FindSpeechEngineOptions
 LANGUAGE_PATTERN: dist/engine.d.ts#LANGUAGE_PATTERN
 MODEL_FOLDER_ENV: dist/programs.d.ts#MODEL_FOLDER_ENV
 MODEL_NAME_PATTERN: dist/programs.d.ts#MODEL_NAME_PATTERN
 ParseWhisperOptions: dist/parse.d.ts#ParseWhisperOptions
+type SpeechEngineFiles: dist/programs.d.ts#SpeechEngineFiles
 type SpeechHostOptions: dist/run.d.ts#SpeechHostOptions
 SpeechModelMissingError: dist/programs.d.ts#SpeechModelMissingError
 type SpeechRunner: dist/run.d.ts#SpeechRunner
@@ -30,6 +32,8 @@ type WhisperRun: dist/engine.d.ts#WhisperRun
 createSpeechModule: dist/module.d.ts#createSpeechModule
 createSpeechProcedures: dist/module.d.ts#createSpeechProcedures
 createSpeechRunner: dist/run.d.ts#createSpeechRunner
+findModel: dist/programs.d.ts#findModel
+findSpeechEngine: dist/programs.d.ts#findSpeechEngine
 isSpecialToken: dist/parse.d.ts#isSpecialToken
 mergeTracks: dist/transcript.d.ts#mergeTracks
 modelCandidates: dist/programs.d.ts#modelCandidates
@@ -133,11 +137,23 @@ export interface FindModelOptions extends Pick<FindProgramOptions, "env" | "plat
     readonly program?: string | undefined;
 }
 
+### dist/programs.d.ts#FindSpeechEngineOptions
+export interface FindSpeechEngineOptions extends FindProgramOptions {
+    readonly executable?: string | undefined;
+    readonly modelFolders?: readonly string[] | undefined;
+}
+
 ### dist/programs.d.ts#MODEL_FOLDER_ENV
 export declare const MODEL_FOLDER_ENV = "WHISPER_MODEL_DIR";
 
 ### dist/programs.d.ts#MODEL_NAME_PATTERN
 export declare const MODEL_NAME_PATTERN: RegExp;
+
+### dist/programs.d.ts#SpeechEngineFiles
+export interface SpeechEngineFiles {
+    readonly program: string;
+    readonly model: string;
+}
 
 ### dist/programs.d.ts#SpeechModelMissingError
 export declare class SpeechModelMissingError extends Error {
@@ -150,6 +166,12 @@ export declare class SpeechModelMissingError extends Error {
 
 ### dist/programs.d.ts#WHISPER_CLI
 export declare const WHISPER_CLI: ProgramSpec;
+
+### dist/programs.d.ts#findModel
+export declare function findModel(model: string, options?: FindModelOptions): string | undefined;
+
+### dist/programs.d.ts#findSpeechEngine
+export declare function findSpeechEngine(model: string, options?: FindSpeechEngineOptions): SpeechEngineFiles | undefined;
 
 ### dist/programs.d.ts#modelCandidates
 export declare function modelCandidates(model: string, options?: FindModelOptions): string[];
@@ -164,9 +186,7 @@ export declare function requireModel(model: string, options?: FindModelOptions):
 export declare const DEFAULT_TIMEOUT_MS = 600000;
 
 ### dist/run.d.ts#SpeechHostOptions
-export interface SpeechHostOptions extends FindProgramOptions {
-    readonly executable?: string | undefined;
-    readonly modelFolders?: readonly string[] | undefined;
+export interface SpeechHostOptions extends FindSpeechEngineOptions {
     readonly tempFolder?: string | undefined;
 }
 

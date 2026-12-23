@@ -314,6 +314,8 @@ await subscription.run({ signal, doorbell });
 | `openMemoryLog` | `memory` | Tests, and events that can go with the process. |
 | `openLog` | up to `sync` | One SQLite file. This is the default. |
 | `openReplicatedLog` | up to `replica` | A primary with its file, and a replica on a second host. |
+| `openBrokerLog` on `connectNats` | up to `file` | NATS JetStream, for apps on many hosts. |
+| `openBrokerLog` on `connectRedis` | up to `sync` | Redis Streams, for apps that already have Redis. |
 
 A backend refuses a catalog with a switch that it does not hold. `backendProblems` gives the reasons.
 
@@ -336,6 +338,39 @@ const log = openReplicatedLog({ db, catalog, now: Date.now, replica: replicaPort
 - No part of the package starts a failover by itself. A person or a watch decides it.
 - The dead letters, the redactions and the positions of the consumers go to the replica. The daily budgets do not.
 - `replicaLoop` sends the rows again after a cut. `archiveLoop` moves the events of `archive` to a store that you give.
+
+### The switch of the backend
+
+One address picks the backend. The producers, the subscriptions, the follows and the procedures do not change.
+
+```ts
+import { openEventBackend } from "@procedures/eventlog/brokers";
+
+const { log, doorbell, close } = await openEventBackend({ address, catalog, now: Date.now });
+```
+
+| Address | Backend |
+|---|---|
+| `memory:` | `openMemoryLog` |
+| `sqlite:<path>` | `openLog` |
+| `nats://[user:password@]host[:4222]/<log>` | `openBrokerLog` on NATS 2.11 or later, with JetStream |
+| `redis://[user:password@]host[:6379]/<log>` | `openBrokerLog` on Redis 6 or later |
+
+- The address can hold a password. Get it from the environment, and do not write it to a log record.
+- With a broker, the doorbell rings for the appends of each process. Thus a live follow in a second process does not wait for its next read.
+- The default durability of an event type is `sync`. NATS does not hold it, and Redis holds it only with `appendonly yes` and `appendfsync always`. Set `durability` in the switches of the type, or use `allowWeaker` when the loss of the last events is acceptable.
+- **A send again is safe.** The id of an event is its key in the broker, and the broker refuses a second record of a key. After a `BrokerError`, send the same events again.
+- **Ack after the work.** A position moves only forward, and a consumer that stops continues from its last ack.
+- A log on a broker has the retention modes `keep` and `age`. The modes `count` and `latest` need a query that a broker does not have.
+- A move to a different address starts an empty log with a new id. A cursor of the old log gives `CURSOR_UNKNOWN`.
+
+Each call of a broker is a span, for example `publish events`, and a point of the histogram `messaging.client.operation.duration`. A failure also gives a log record of severity WARN. No signal holds a key, a body or the address.
+
+### A new broker
+
+`Broker` is the contract of a broker. It has a conditional publish, the last record of a key, a read from a position, a removal and a ring. `createMemoryBroker` is the reference. Give your broker to `openBrokerLog`, and add it to `test/broker-targets.ts`. The same tests then examine it, with faults in its connection.
+
+MQTT does not hold this contract. An MQTT server keeps only the last message of a topic, so a client cannot read from a position. Kafka holds a part of it: it has no conditional publish on a key.
 
 ### A new backend
 
@@ -413,15 +448,21 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - `src/conformance.test.ts` draws switches, plans and faults with fast-check, for each backend. `CONFORMANCE_RUNS=1500` makes the search longer.
 - `src/matrix.test.ts` has each pair of values that the rules permit, with the fault plans of rigor-chaos, on each backend.
 - `bench/matrix.ts` is the speed gate of each cell: the cost of an event does not grow with the count of events that wait.
-- `bench/backends.ts` measures the highest rate of durable appends of each backend.
+- `src/broker-log.test.ts` compares each broker with the log on SQLite for random lists of calls. It also cuts the connections of a producer and a consumer.
+- `bench/backends.ts` measures the rate of appends, the CPU time of an event, and the delay from an append to a live follow, for each backend.
+- The workflow `event-brokers.yml` starts these tests and this bench on real servers of NATS and Redis.
 
 ## The limits of this version
 
 - A check gives the first bad field only.
 - `checkEventOfType` does not examine `data` against the JSON Schema of its version. The append of the log does.
-- The doorbell rings in one process. A follow in a different process reads each 5 seconds. A page follows through the host of the log.
+- With SQLite, the doorbell rings in one process. A follow in a different process reads each 5 seconds. A page follows through the host of the log.
 - A follow with a slow reader ends when the reader takes its next item, not by a timer.
 - `followStep` gives a reset for a cursor before a prune of an event of its topic.
 - One log has one primary and one replica. An append with one event is one sync of the disk, so send events in groups for a high rate.
 - A primary that pruned events before the replica got them needs a new replica from a copy of its file.
+- The connection to a broker has no TLS, so use it in a private network. A NATS stream has one replica.
+- On a broker, `lag` counts positions and not events. A redaction also uses a position, so `lag` can be higher than the count of events.
+- On a broker, two appends of one moment can together pass the daily budget of a producer by the size of one append.
+- The sweep of a broker reads the log from its start. The stub of a redacted event stays for the age of its type, counted from the redaction.
 - The number `-0` in `data` becomes `0` in the JSON text. The hash of the two values is equal.

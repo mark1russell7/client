@@ -2,6 +2,10 @@
 // packages/documentation/ARCHITECTURE.md. Start the check with `pnpm check:boundaries`, after
 // `pnpm build`: an import of another package resolves through its exports map to its dist/ folder.
 //
+// The pattern packages/*/src of that script has no quotes, so the shell expands it. With quotes,
+// dependency-cruiser expands it: it lists packages/ with all subfolders, and it follows each
+// workspace link of each node_modules folder. That list uses more than 4 GB of memory.
+//
 // The shared package @mark1russell7/boundaries gives the rules and the options of each pnpm
 // workspace: a relative import stays in its package, an import of another package goes through an
 // entry of its package.json, an import of a workspace package resolves, an import of a workspace

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ms } from "@procedures/client";
 import { InMemoryStorage, type StorageChangeBatch, type StorageObserver } from "@procedures/collections";
 import { FakeBrowser, FakeTab } from "../../test/fake-browser.js";
-import { IndexedDbQueueStore } from "../indexeddb.js";
+import { IndexedDbQueueStore, IndexedDbStorage } from "../indexeddb.js";
 import { HybridStorage, type DroppedWrite, type HybridStorageOptions } from "./hybrid.js";
 import { TabCoordinator } from "./tab-coordinator.js";
 
@@ -102,15 +102,17 @@ describe("the cases of the convergence law", () => {
   });
 });
 
-describe("the tabs with a copy of each tab", () => {
-  function openTab(browser: FakeBrowser, remote: InMemoryStorage<Item>) {
+describe("the tabs of one browser", () => {
+  type Copy = "shared" | "tab";
+
+  function openTab(browser: FakeBrowser, remote: InMemoryStorage<Item>, copy: Copy) {
     const tab = new FakeTab(browser);
-    const local = new InMemoryStorage<Item>();
+    const local = copy === "shared" ? new IndexedDbStorage<Item>("notes", { indexedDB: browser.indexedDB }) : new InMemoryStorage<Item>();
     const batches: StorageChangeBatch<Item>[] = [];
     const coordinator = new TabCoordinator<Item>({
       name: "notes",
       local,
-      copy: "tab",
+      copy,
       remote: () => new Proxy(remote, {
         get(target, property) {
           if (property === "close") return () => Promise.resolve();
@@ -126,10 +128,10 @@ describe("the tabs with a copy of each tab", () => {
     return { tab, local, coordinator, batches };
   }
 
-  async function threeTabs() {
+  async function threeTabs(copy: Copy = "tab") {
     const browser = new FakeBrowser();
     const remote = new InMemoryStorage<Item>({ versionOf });
-    const tabs = [openTab(browser, remote), openTab(browser, remote), openTab(browser, remote)] as const;
+    const tabs = [openTab(browser, remote, copy), openTab(browser, remote, copy), openTab(browser, remote, copy)] as const;
     await expect.poll(() => tabs[0].coordinator.role).toBe("leader");
     await settle();
     return { browser, remote, tabs, valuesOf: () => Promise.all(tabs.map(({ local }) => local.get("a"))), close: () => Promise.all(tabs.map(({ coordinator }) => coordinator.close())) };
@@ -173,6 +175,87 @@ describe("the tabs with a copy of each tab", () => {
     await expect.poll(() => tabs[1].coordinator.role).toBe("leader");
     await settle();
     expect(await tabs[2].local.get("a")).toEqual(await tabs[1].local.get("a"));
+    await close();
+  });
+
+  /** The leader dies before its acknowledgements go out, so each other tab gives its writes to the next leader again. */
+  async function nextLeader({ browser, tabs }: Awaited<ReturnType<typeof threeTabs>>, write: () => Promise<void>): Promise<void> {
+    browser.drop = (message) => message.type === "ack";
+    await write();
+    await settle();
+    tabs[0].tab.kill();
+    await expect.poll(() => tabs[1].coordinator.role).toBe("leader");
+    await settle();
+    await tabs[1].coordinator.syncStorage!.sync();
+    await settle();
+  }
+
+  it.each<{ copy: Copy; older: 1 | 2; newer: 1 | 2 }>([
+    { copy: "tab", older: 2, newer: 1 },
+    { copy: "tab", older: 1, newer: 2 },
+    { copy: "shared", older: 2, newer: 1 },
+    { copy: "shared", older: 1, newer: 2 },
+  ])("the copy $copy: a write of tab $newer after a write of tab $older stays the last write when the next leader gets both again", async ({ copy, older, newer }) => {
+    const opened = await threeTabs(copy);
+    const { remote, tabs, valuesOf, close } = opened;
+    await nextLeader(opened, async () => {
+      await tabs[older].local.set("a", item("a", "old"));
+      await settle();
+      // This tab has the older write: the two writes are not at the same time
+      await tabs[newer].local.set("a", item("a", "new"));
+    });
+    expect(await remote.get("a")).toEqual(item("a", "new"));
+    expect((await valuesOf()).slice(1)).toEqual([item("a", "new"), item("a", "new")]);
+    await close();
+  });
+
+  it("an older write that comes again does not bring back an id that another tab cleared", async () => {
+    const opened = await threeTabs();
+    const { remote, tabs, valuesOf, close } = opened;
+    await nextLeader(opened, async () => {
+      await tabs[2].local.set("a", item("a", "old"));
+      await settle();
+      await tabs[1].local.clear();
+    });
+    expect(await remote.get("a")).toBeUndefined();
+    expect((await valuesOf()).slice(1)).toEqual([undefined, undefined]);
+    await close();
+  });
+
+  it("an older clear that comes again keeps a newer write of another tab", async () => {
+    const opened = await threeTabs();
+    const { remote, tabs, valuesOf, close } = opened;
+    await nextLeader(opened, async () => {
+      await tabs[2].local.set("a", item("a", "old"));
+      await settle();
+      await tabs[2].local.clear();
+      await settle();
+      await tabs[1].local.set("a", item("a", "new"));
+    });
+    expect(await remote.get("a")).toEqual(item("a", "new"));
+    expect((await valuesOf()).slice(1)).toEqual([item("a", "new"), item("a", "new")]);
+    await close();
+  });
+
+  it.each([
+    { last: "write", rev: "new" },
+    { last: "clear", rev: undefined },
+  ])("the next leader pushes the last $last of a dead tab in place of the older write that comes again", async ({ last, rev }) => {
+    const { browser, remote, tabs, close } = await threeTabs();
+    // No tab leads during the two writes, and the tab of the newer write dies before the next leader
+    browser.paused = true;
+    tabs[0].tab.kill();
+    await tabs[2].local.set("a", item("a", "old"));
+    await settle();
+    if (last === "write") await tabs[1].local.set("a", item("a", "new"));
+    else await tabs[1].local.clear();
+    await settle();
+    tabs[1].tab.kill();
+    browser.resume();
+    await expect.poll(() => tabs[2].coordinator.role).toBe("leader");
+    await tabs[2].coordinator.syncStorage!.sync();
+    await settle();
+    expect([(await remote.get("a"))?.rev, (await tabs[2].local.get("a"))?.rev]).toEqual([rev, rev]);
     await close();
   });
 

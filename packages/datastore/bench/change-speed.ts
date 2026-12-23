@@ -8,8 +8,9 @@
  * An outcome that is not a pass fails the check. A `no read` tells that the run has too little data.
  */
 
-import { budgetVerdict, growthVerdict, type BudgetVerdict, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
+import { budgetVerdict, growthVerdict, type BudgetVerdict, type GrowthVerdict } from "@mark1russell7/rigor-bench";
 import { BUDGET_SIZE, CHANGE_CASES, OPERATIONS, parseCase, type Operation } from "./change-cases.js";
+import { dataFaults, type JobFile } from "./runs.js";
 
 /** The largest growth of a call for 10 times more columns. It is two times a linear cost, and one fifth of a cost of n x n. */
 export const MAX_GROWTH = 20;
@@ -23,17 +24,8 @@ export const BUDGET_MS = 1_000;
 /** The largest difference between the medians of two children of the same build, in milliseconds. A larger one is noise. */
 export const MAX_DIFFERENCE_MS = 100;
 
-/** The fewest jobs of a gate. With fewer jobs, one runner can decide the growth. */
-export const MIN_JOBS = 5;
-
 /** The file of one job. The two sides of a record are two children of the same build. */
-export interface ChangeJob {
-  readonly job: string;
-  readonly env: { readonly cpu: string };
-  readonly records: readonly PairedTime[];
-  /** The cases that the job skipped, as `freshRun` gives them. */
-  readonly skipped: readonly { readonly case: string; readonly reason: string }[];
-}
+export type ChangeJob = JobFile;
 
 /** The verdict of the gate. The readings are there when the run has all its data. */
 export interface ChangeSpeed {
@@ -44,17 +36,10 @@ export interface ChangeSpeed {
   readonly budget?: BudgetVerdict;
 }
 
-/** The reason of a skip of a child over its time limit. */
-const OVER_LIMIT = /^took more than \d+ ms$/;
-
 /** This function gives the verdict of the gate over the jobs of one run. */
 export function changeSpeed(jobs: readonly ChangeJob[]): ChangeSpeed {
-  const skips = jobs.flatMap(({ job, skipped }) => skipped.map((skip) => ({ ...skip, words: `${skip.case} (job ${job}): ${skip.reason}` })));
-  if (skips.length > 0) return { outcome: skips.some(({ reason }) => OVER_LIMIT.test(reason)) ? "block" : "no read", reasons: skips.map(({ words }) => words) };
-  const count = new Set(jobs.map(({ job }) => job)).size;
-  if (count < MIN_JOBS) return { outcome: "no read", reasons: [`the gate needs ${MIN_JOBS} jobs or more, and the run has ${count}`] };
-  const absent = jobs.flatMap(({ job, records }) => CHANGE_CASES.filter((id) => !records.some((record) => record.case === id)).map((id) => `no record of ${id} (job ${job})`));
-  if (absent.length > 0) return { outcome: "no read", reasons: absent };
+  const faults = dataFaults(CHANGE_CASES, jobs);
+  if (faults !== undefined) return faults;
 
   const records = jobs.flatMap(({ job, records: own }) => own.map((record) => ({ job, record, ...parseCase(record.case) })));
   const growthOf = (operation: Operation): GrowthVerdict =>
