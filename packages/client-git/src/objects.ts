@@ -47,7 +47,6 @@ export function parseObjects(bytes: Buffer, names: readonly string[]): Map<strin
       found.set(name, { type: "missing", oid: null, body: null });
       continue;
     }
-    // path-check: the head line of an object has two spaces, and it holds no path
     const [oid = "", type = "", size = ""] = head.split(" ");
     const length = size === "" ? Number.NaN : Number(size);
     if (!Number.isInteger(length) || length < 0 || at + length >= bytes.length) return null;
@@ -111,7 +110,6 @@ export function catFileReader(): CatFileReader {
           text += decoder.write(chunk.subarray(at, end < 0 ? chunk.length : end));
           if (end < 0) break;
           at = end + 1;
-          // path-check: the head line of an object has two spaces, and it holds no path
           const head = take().split(" ");
           const size = Number(head[2]);
           if (head.length !== 3 || !Number.isInteger(size) || size < 0) out.push(null);
