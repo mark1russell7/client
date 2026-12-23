@@ -9,7 +9,7 @@ The app is the host. It gives its people, its projects, its tools and its instru
 ## Install
 
 ```sh
-pnpm add @procedures/copilot
+pnpm add @procedures/copilot @mark1russell7/service
 ```
 
 ## The smallest host

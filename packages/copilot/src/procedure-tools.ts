@@ -11,7 +11,7 @@
  * - A tool call comes outside the question, so each call runs in the trace of the question and in a view of its own.
  */
 import { context, SpanStatusCode, trace, type Context } from "@opentelemetry/api";
-import { invokeProcedure, jsonSchemaOf, outputValue, type AnyProcedure, type Capability, type Interceptor, type Principal } from "@procedures/client";
+import { invokeProcedure, jsonSchemaOf, outputValue, pathToKey, type AnyProcedure, type Capability, type Interceptor, type Principal } from "@procedures/client";
 import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import { z } from "zod";
@@ -66,7 +66,7 @@ export interface CallOptions {
 const CallInput = z.object({ path: z.string().min(1).max(120).describe("The path of the procedure, as the tool `procedures` gives it"), input: z.unknown().optional().describe("The input of the procedure") }).strict();
 const ProceduresInput = z.object({ path: z.string().min(1).max(120).optional().describe("A path, to get the schema of its input") }).strict();
 
-const dotted = (procedure: AnyProcedure): string => procedure.path.join(".");
+const dotted = (procedure: AnyProcedure): string => pathToKey(procedure.path);
 
 /** This function tells if a procedure declares that it only reads. A procedure with no declaration does not pass. */
 function onlyReads(procedure: AnyProcedure): boolean {
