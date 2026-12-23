@@ -4261,6 +4261,9 @@ importers:
 
   packages/schedule:
     dependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.19
+        version: 0.9.19(zod@4.6.7)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -6602,6 +6605,15 @@ packages:
       zod:
         optional: true
 
+  '@mark1russell7/algebra@0.9.19':
+    resolution: {integrity: sha512-970K0pDmIZP09L4Ej7izMq45SyK3DnlkcPvRR9nGYvlkRaiFU1/dgl+ZQoZGLHCN8+1CH+j65q3G859+kZa1lg==}
+    engines: {node: '>=22.19'}
+    peerDependencies:
+      zod: ^4.1.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
   '@mark1russell7/algebra@0.9.6':
     resolution: {integrity: sha512-FJAmXgBQTbd99es9+D4s6iit/m2nDWR1KLl5BDQWPtiNsguWzMrjqL4vMi0VIl9YKf/wTbP6yb/4r9aPF4/gng==}
     engines: {node: '>=22.19'}
@@ -6954,6 +6966,15 @@ packages:
 
   '@mark1russell7/quantity@0.5.4':
     resolution: {integrity: sha512-EPjGAKNre1SWiXnvK+V41FIK30r4wi9jogJUZVRLcwpG2chMHKmw3B2UvIYf8yjIqagr3xOHfcopdwsOZ06rKA==}
+    engines: {node: '>=22.19'}
+    peerDependencies:
+      zod: ^4.1.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@mark1russell7/quantity@0.6.0':
+    resolution: {integrity: sha512-odFbo7DYOdXNb2P10a7rPs4Q68+1Ojq8dEi8gR8VFcw5MVGI2C5gDZFzEjTmyO9bWwA0tzpW9IFuMVI5ikz9Og==}
     engines: {node: '>=22.19'}
     peerDependencies:
       zod: ^4.1.0
@@ -11198,6 +11219,13 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
+  '@mark1russell7/algebra@0.9.19(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/quantity': 0.6.0(zod@4.6.7)
+      '@mark1russell7/rigor-statistics': 0.2.44
+    optionalDependencies:
+      zod: 4.6.7
+
   '@mark1russell7/algebra@0.9.6(zod@4.6.7)':
     dependencies:
       '@mark1russell7/quantity': 0.4.1(zod@4.6.7)
@@ -11678,6 +11706,12 @@ snapshots:
       zod: 4.6.7
 
   '@mark1russell7/quantity@0.5.4(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/rational': 0.1.5
+    optionalDependencies:
+      zod: 4.6.7
+
+  '@mark1russell7/quantity@0.6.0(zod@4.6.7)':
     dependencies:
       '@mark1russell7/rational': 0.1.5
     optionalDependencies:

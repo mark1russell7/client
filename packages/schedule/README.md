@@ -95,7 +95,7 @@ const store = new FileScheduleStore("schedules.json", { staleMs: 30_000 });
 
 ## Cron expressions
 
-This package parses cron itself. The format is small, and `Intl` gives the offsets of the time zones. A cron library brings a time zone database or another format that this package does not need.
+The parser and the times come from `@mark1russell7/algebra/cron`, and `Intl` gives the offsets of the time zones. The schedules of `@mark1russell7/service` use the same parser. Thus one expression has the same times in the two packages.
 
 | Field | Values |
 |---|---|
@@ -107,8 +107,8 @@ This package parses cron itself. The format is small, and `Intl` gives the offse
 
 - Each field takes `*`, a number, a range `a-b`, a step after `/` (`*/15`, `a-b/n`, `a/n`), and lists of these with commas.
 - The names `@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight` and `@hourly` replace the 5 fields.
-- When the two day fields have a limit, a day matches when one of the two matches, as in Vixie cron. A field that starts with `*` has no limit.
-- An expression without a time in the next 9 years is an error of `schedule.add`.
+- When no day field starts with `*`, a day matches when one of the two fields matches, as in Vixie cron. Else a day matches when the two fields match. Thus `0 0 */10 * 1` is each Monday on day 1, 11, 21 or 31.
+- An expression without a time, for example `0 0 31 2 *`, is an error of `schedule.add`.
 
 ## Time zones
 
