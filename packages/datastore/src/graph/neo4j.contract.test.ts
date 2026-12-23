@@ -9,6 +9,7 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
+import { tableOf } from "../../test/capability-table.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { PEOPLE, row } from "../testing/fixtures.js";
 import { NO_TEAMS_CATALOG, ROLE_CATALOG } from "../../test/graph-catalogs.js";
@@ -28,7 +29,7 @@ afterAll(async () => {
   if (live) await clearNeo4j(url, prefix);
 });
 
-describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }) }, { describe: describe.runIf(live), it });
+describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Graph") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the graph adapter on a real server", () => {
   it("gives for a path of five steps the same rows as the SQLite adapter", async () => {

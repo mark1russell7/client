@@ -49,7 +49,7 @@ export const steps: fc.Arbitrary<readonly Step[]> = fc.array(fc.record({ op: fc.
 const NONE = "none000000";
 const NAMES = ["Tasks", "people", "Owner", "due date", "état"];
 
-/** This function gives the ids of the dropped parts of a record of a shape: a test answer that does not use the code of the changes. */
+/** This function gives the ids of the dropped parts of a record of a shape. It does not use the code of the changes. */
 function droppedParts(catalog: Catalog, record: string): string[] {
   const all = COLLECTION_NAMES.flatMap((collection): readonly CatalogRecord[] => recordsIn(catalog, collection)).filter((one) => !isLive(one));
   const inside = (one: CatalogRecord & { readonly container?: string; readonly parent?: string }): boolean => {

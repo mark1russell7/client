@@ -1,22 +1,33 @@
 /**
- * The tests of the contract tests. A false line of a capability list fails the case of its line, and no other case. An
- * adapter whose store does the queries passes, so the suite does not need the core.
+ * The tests of the contract tests. A false line of a capability list fails the case of its line. It can fail the cases of
+ * the lines that use it, and the test names them. An adapter whose store does the queries passes, so the suite does not need the
+ * core. The clock of each adapter is a number, so no case waits.
  */
 
-import { describe, expect, it } from "vitest";
+import { setImmediate } from "node:timers/promises";
+import { describe, expect, it, vi } from "vitest";
 import { evaluateQuery } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
-import { CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StorePlan } from "../contract/index.js";
+import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
 import { CATALOG_OF_CATALOG, type Catalog } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
-import { adapterContract, describeAdapterContract } from "./index.js";
+import { adapterContract, capabilityTable, describeAdapterContract, type AdapterContractOptions } from "./index.js";
+
+// The suite waits with `setTimeout` when an adapter gives no clock. Here the wait moves the clock of the adapter.
+const clock = vi.hoisted(() => ({ time: 0 }));
+vi.mock(import("node:timers/promises"), async (original) => ({
+  ...(await original()),
+  setTimeout: (async (ms: number) => {
+    clock.time += ms;
+  }) as typeof import("node:timers/promises").setTimeout,
+}));
 
 const says = (level: CapabilityLine["level"]): CapabilityLine => ({ level, how: "The adapter says so.", evidence: "product" });
 
 /** This function changes an adapter: some lines of its list, and some methods. */
 const changed = (lines: Partial<CapabilityList>, methods: (adapter: StoreAdapter) => Partial<StoreAdapter> = () => ({})): StoreAdapter => {
-  const adapter = memoryAdapter();
+  const adapter = memoryAdapter({ now: () => clock.time });
   return { ...adapter, capabilities: { ...adapter.capabilities, ...lines }, ...methods(adapter) };
 };
 
@@ -40,9 +51,9 @@ const runOf =
 const STORE_READS = { filter: says("store"), totals: says("store"), link: says("store") };
 
 /** This function runs the suite and gives the names of the cases that fail, with their messages. */
-async function failures(create: () => StoreAdapter): Promise<Record<string, string>> {
+async function failures(create: () => StoreAdapter, more: Partial<AdapterContractOptions> = {}): Promise<Record<string, string>> {
   const failed: Record<string, string> = {};
-  for (const { name, capability, run } of adapterContract({ create })) {
+  for (const { name, capability, run } of adapterContract({ create, ...more })) {
     try {
       await run({ skip: () => undefined });
     } catch (error) {
@@ -54,38 +65,146 @@ async function failures(create: () => StoreAdapter): Promise<Record<string, stri
 
 describeAdapterContract("an adapter whose store does the queries", { create: () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter) })) }, { describe, it });
 
+/** This function changes the keys of each container. */
+const keysWith = (edit: (keys: StoreKeySpace) => Partial<StoreKeySpace>): (() => StoreAdapter) => () =>
+  changed({}, ({ keySpace }) => ({
+    keySpace: (container) => {
+      const keys = keySpace!(container);
+      return { ...keys, ...edit(keys) };
+    },
+  }));
+
+/** This function changes the files of each container. */
+const filesWith = (edit: (files: StoreBucket) => Partial<StoreBucket>): (() => StoreAdapter) => () =>
+  changed({}, ({ bucket }) => ({
+    bucket: (container) => {
+      const files = bucket!(container);
+      return { ...files, ...edit(files) };
+    },
+  }));
+
+/** This function changes each batch before the store gets it. */
+const writesWith = (edit: (batch: readonly StoreWrite[]) => readonly StoreWrite[]): (() => StoreAdapter) => () => changed({}, (adapter) => ({ write: (batch, options) => adapter.write(edit(batch), options) }));
+
+/** This function makes a store that removes the rows of some tables at a change of the catalog. */
+const clears = (tables: (change: StoreReshape) => readonly string[]): (() => StoreAdapter) => () =>
+  changed({}, (adapter) => ({
+    reshape: async (change) => {
+      await adapter.write(tables(change).map((collection) => ({ type: "clear", collection })));
+    },
+  }));
+
+/** The groups of the writes of a batch by a word of each write. */
+const groupsOf = (batch: readonly StoreWrite[], word: (write: StoreWrite, n: number) => unknown): readonly StoreWrite[][] => {
+  const words = batch.map(word);
+  return [...new Set(words)].map((one) => batch.filter((_write, n) => words[n] === one));
+};
+
+/** This function makes a store that writes a batch in many commits. */
+const inParts = (word: (write: StoreWrite, n: number) => unknown): (() => StoreAdapter) => () =>
+  changed({}, (adapter) => ({
+    write: async (batch, options) => {
+      const done: boolean[] = [];
+      for (const part of groupsOf(batch, word)) done.push(...(await adapter.write(part, options)));
+      return done;
+    },
+  }));
+
+/** The rows of a store that writes the first cell of a row before the others. */
+const cellByCell = (): StoreAdapter =>
+  changed({}, (adapter) => ({
+    write: async (batch, options) => {
+      const [only, ...others] = batch;
+      const old = only?.type === "set" ? await adapter.collection(only.collection).get(only.id) : undefined;
+      if (only?.type === "set" && old !== undefined && others.length === 0 && only.expectedVersion === undefined) {
+        await adapter.write([{ ...only, row: { id: only.id, values: { ...old.values, ...Object.fromEntries(Object.entries(only.row.values).slice(0, 1)) } } }], options);
+        await setImmediate();
+      }
+      return adapter.write(batch, options);
+    },
+  }));
+
+/** This function makes a store that gives a container a new place when its namespace changes. */
+const placedByNamespace = (): StoreAdapter => {
+  const places = new Map<string, string>();
+  return changed({}, ({ keySpace }) => ({
+    keySpace: (container) => keySpace!({ ...container, id: `${container.id}${places.get(container.id) ?? ""}` }),
+    reshape: async ({ after }) => {
+      for (const { id, namespace } of after.containers ?? []) if (namespace !== undefined) places.set(id, namespace);
+    },
+  }));
+};
+
+const sharedPlace = ({ id, ...rest }: StoreContainer): StoreContainer => ({ ...rest, id: id === "ctr-shopwords0" ? "ctr-words00000" : id });
+
 describe("a false line of a capability list", () => {
-  it.each<[CapabilityId, string, () => StoreAdapter]>([
+  it.each<[CapabilityId, string, () => StoreAdapter, (readonly CapabilityId[])?]>([
+    ["one-record", "the store writes the cells of a row one by one", cellByCell],
+    ["one-container", "the store writes the rows one by one", inParts((_write, n) => n), ["commit"]],
+    ["snapshot", "the datastore has no call for it", () => changed({ snapshot: says("store") })],
+    ["serial", "the datastore has no call for it", () => changed({ serial: says("store") })],
+    ["define-namespace", "two namespaces have one place", () => changed({}, ({ keySpace }) => ({ keySpace: (container) => keySpace!(sharedPlace(container)) }))],
+    ["define-container", "the store refuses a table that it does not know", writesWith((batch) => { if (batch.some(({ collection }) => collection === "s-plants")) throw new Error("no such table"); return batch; })],
+    ["define-field", "the store loses the cells of a new column", writesWith((batch) => batch.map((write) => (write.type !== "set" ? write : { ...write, row: { ...write.row, values: Object.fromEntries(Object.entries(write.row.values).filter(([name]) => name !== "s_colour")) } })))],
+    ["define-type", "the store does not check the cells", () => changed({ "define-type": says("store") })],
+    ["define-rename", "the store finds a table by the name of a person", clears(({ before, after }) => before.tables.filter(({ id, name }) => after.tables.some((one) => one.id === id && one.name !== name)).map(({ stored }) => stored))],
+    ["define-move", "a container has its place in its namespace", placedByNamespace],
+    ["define-drop", "the store removes the rows of a dropped table", clears(({ after }) => after.tables.filter(({ dropped }) => dropped).map(({ stored }) => stored))],
+    ["define-key", "the store does not check the rows", () => changed({ "define-key": says("store") })],
+    ["define-index", "the datastore has no call for it", () => changed({ "define-index": says("store") })],
+    ["define-rule", "the store does not check the rule", () => changed({ "define-rule": says("store") })],
+    ["define-link", "the store does not check the links that come back", () => changed({ "define-link": says("store") })],
+    ["define-relation", "the core cannot do it", () => changed({ "define-relation": says("core") })],
+    ["key-value", "a delete does not tell if the key was there", keysWith((keys) => ({ delete: async (key) => (await keys.delete(key), true) })), ["key-expiry"]],
+    ["key-value", "the store has no method for it", () => changed({}, () => ({ keySpace: undefined }) as unknown as Partial<StoreAdapter>), ["key-scan", "key-expiry", "key-swap", "key-count"]],
+    ["key-scan", "the store gives the keys with no order", keysWith((keys) => ({ keys: async (page) => [...(await keys.keys!(page))].reverse() }))],
+    ["key-expiry", "the store does not read the time", keysWith((keys) => ({ set: (key, value, { seconds: _seconds, ...rest }) => keys.set(key, value, rest) }))],
+    ["key-swap", "the store does not read the expected version", keysWith((keys) => ({ set: (key, value, { expectedVersion: _version, ...rest }) => keys.set(key, value, rest) }))],
+    ["key-count", "the store reads and writes in two steps", keysWith((keys) => ({
+      add: async (key, by) => {
+        const old = (await keys.get(key))?.value ?? 0;
+        await keys.set(key, (old as number) + by, {});
+        return (old as number) + by;
+      },
+    }))],
+    ["file-value", "the store loses the type of a file", filesWith((files) => ({ put: (name, content, options) => files.put(name, content, { ...options, type: "application/octet-stream" }) }))],
+    ["file-range", "the store gives the full file", filesWith((files) => ({ get: (name, { version }) => files.get(name, { version }) }))],
+    ["file-list", "the store does not read the prefix", filesWith((files) => ({ list: ({ prefix: _prefix, ...page }) => files.list!(page) }))],
+    ["file-versions", "the store keeps the last version only", filesWith((files) => ({ put: (name, content, options) => files.put(name, content, { ...options, keep: 1 }) }))],
+    ["file-expiry", "the store does not read the time", filesWith((files) => ({ put: (name, content, { seconds: _seconds, ...rest }) => files.put(name, content, rest) }))],
     ["filter", "the store does not read the filter", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, ({ where: _where, ...query }) => query) }))],
     ["filter", "the store has no method for a query", () => changed({ filter: says("store") })],
     ["totals", "the store does not read the filter of the groups", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, (query) => (query.group === undefined ? query : { ...query, group: { ...query.group, having: undefined } })) }))],
     ["link", "the store drops each row with no match", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, (query) => ({ ...query, ...(query.joins && { joins: query.joins.map((join) => ({ ...join, kind: "inner" })) }) })) }))],
     [
       "commit",
-      "the store writes the rows one by one",
-      () =>
-        changed({}, (adapter) => ({
-          write: async (batch, options) => {
-            const done: boolean[] = [];
-            for (const write of batch) done.push(...(await adapter.write([write], options)));
-            return done;
-          },
-        })),
+      "the store writes the tables one by one",
+      inParts(({ collection }) => collection),
     ],
     ["version", "the store does not read the expected version", () => changed({}, (adapter) => ({ write: (batch, options) => adapter.write(batch.map((write) => ({ ...write, expectedVersion: undefined })), options) }))],
-    ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" }))],
+    ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-drop", "define-link"]],
     ["values", "the store does not check the values", () => changed({ values: says("store") })],
-    ["unique", "the store does not check the unique values", () => changed({ unique: says("store") })],
-    ["keys", "the store does not check the links", () => changed({ keys: says("store") })],
+    ["unique", "the store does not check the unique values", () => changed({ unique: says("store") }), ["define-key"]],
+    ["keys", "the store does not check the links", () => changed({ keys: says("store") }), ["define-link"]],
     ["feed", "the store has the method and tells no change", () => changed({}, () => ({ observe: () => () => undefined }))],
     ["feed", "the store has no method for the feed", () => changed({}, () => ({ observe: undefined }) as unknown as Partial<StoreAdapter>)],
     ["sets", "the datastore has no call for it", () => changed({ sets: says("store") })],
     ["search", "the core cannot do it", () => changed({ search: says("core") })],
     ["index", "the datastore has no call for it", () => changed({ index: says("store") })],
-  ])("fails the case of %s: %s", async (capability, _why, create) => {
+  ])("fails the case of %s: %s", async (capability, _why, create, more = []) => {
     const failed = await failures(create);
     // A wrong write or a wrong feed also breaks the collections, because each collection uses them.
-    expect(Object.keys(failed).filter((name) => (CAPABILITY_IDS as readonly string[]).includes(name))).toEqual([capability]);
+    expect(Object.keys(failed).filter((name) => (CAPABILITY_IDS as readonly string[]).includes(name))).toEqual(CAPABILITY_IDS.filter((id) => id === capability || more.includes(id)));
+  });
+
+  it("fails the case of the table, when the table has a level that no case showed", async () => {
+    const levels = Object.fromEntries(CAPABILITY_IDS.map((id) => [id, memoryAdapter().capabilities[id].level]));
+    const name = "the table of the capabilities has the results of this suite in the column New";
+    const table = (columns: Parameters<typeof capabilityTable>[0]) => ({ table: { column: "New", text: capabilityTable(columns) } });
+    expect(await failures(() => changed({}), table({ New: levels }))).toEqual({});
+    expect(await failures(() => changed({}), table({ New: { ...levels, filter: "store" } }))).toEqual({ [name]: expect.stringContaining("the levels of the column New") });
+    expect(await failures(() => changed({ "define-rule": says("store") }), table({ New: { ...levels, "define-rule": "store" } }))).toEqual({ "define-rule": expect.any(String), [name]: expect.any(String) });
+    expect(await failures(() => changed({}), table({ Old: levels }))).toEqual({ [name]: "the table has no column New" });
   });
 
   it("names the capability in the message", async () => {
@@ -118,12 +237,19 @@ describe("a store that has only the tables of its catalog", () => {
 
   it("passes when it follows the change, and fails only the case of the change when it does not", async () => {
     expect(await failures(() => strict(true))).toEqual({});
-    expect(await failures(() => strict(false))).toEqual({ [CHANGE]: "no such table" });
+    expect(await failures(() => strict(false))).toEqual({ "define-container": "no such table", [CHANGE]: "no such table" });
   });
 });
 
 describe("a store with fewer capabilities", () => {
-  it.each<[CapabilityId]>([["filter"], ["totals"], ["link"], ["commit"], ["version"], ["values"], ["unique"], ["keys"], ["feed"]])("passes with the level none for %s", async (capability) => {
-    expect(await failures(() => changed({ [capability]: says("none") }))).toEqual({});
+  // A store that writes no record has no row for the other cases.
+  it("passes the case of one-record with the level none", async () => {
+    const lines = CAPABILITY_IDS.filter((id) => builtOn(id).includes("one-record")).map((id) => [id, says("none")]);
+    expect(Object.keys(await failures(() => changed(Object.fromEntries(lines))))).not.toContain("one-record");
+  });
+
+  it.each(CAPABILITY_IDS.filter((id) => id !== "one-record").map((id) => [id]))("passes with the level none for %s, and for each line that is built on it", async (capability) => {
+    const lines = CAPABILITY_IDS.filter((id) => builtOn(id).includes(capability)).map((id) => [id, says("none")]);
+    expect(await failures(() => changed(Object.fromEntries(lines)))).toEqual({});
   });
 });

@@ -71,7 +71,7 @@ export const shapeId = (collection: CollectionName, n: number): string => `${PRE
 
 const itemAt = <T>(items: readonly T[], n: number): T | undefined => (items.length === 0 ? undefined : items[n % items.length]);
 
-/** The ids of the live values of each live container that can have a key: the columns of a table that are not formulas, and the fields of the kind `field`. */
+/** The ids of the live values of each live container that can have a key. A table has its columns that are not formulas, and a container has its fields of the kind `field`. */
 export function valuesOf(catalog: Catalog): Map<string, string[]> {
   const values = new Map<string, string[]>();
   for (const { id } of catalog.tables.filter((table) => isLive(table) && table.kind === "table")) values.set(id, catalog.columns.filter((column) => isLive(column) && column.table === id && column.type !== "formula").map((column) => column.id));
