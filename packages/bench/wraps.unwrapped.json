@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/rigor-bench": {
+      "controlFactor": {
+        "kind": "object-output",
+        "reason": "A reference row has the factor undefined, and JSON has no such value."
+      },
+      "gateLineCli": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stdout. It has an effect, so a call as data cannot give it."
+      },
+      "pairedChild": {
+        "kind": "callback",
+        "reason": "It needs a function in the input options.sample.base. It has an effect, so a call as data cannot give it."
+      }
+    }
+  }
+}

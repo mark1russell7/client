@@ -1,0 +1,54 @@
+{
+  "homes": {
+    "@mark1russell7/site-pages": {
+      "answerRequest": {
+        "kind": "object-input",
+        "reason": "The input route is an object with the method request. JSON cannot carry it."
+      },
+      "fontPreloadPlugin": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method configResolved. JSON cannot carry it."
+      },
+      "githubGreenRun": {
+        "kind": "callback",
+        "reason": "It needs a function in the input options.fetch. It has an effect, so a call as data cannot give it."
+      },
+      "githubOpenWork": {
+        "kind": "callback",
+        "reason": "It needs a function in the input options.fetch. It has an effect, so a call as data cannot give it."
+      },
+      "githubReleaseLag": {
+        "kind": "callback",
+        "reason": "It needs a function in the input options.fetch. It has an effect, so a call as data cannot give it."
+      },
+      "githubReleases": {
+        "kind": "callback",
+        "reason": "It needs a function in the input options.fetch. It has an effect, so a call as data cannot give it."
+      },
+      "npmPublishTimes": {
+        "item": "address-inputs",
+        "reason": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host. The procedures of @procedures/npm read the registry."
+      },
+      "parseBuildArgs": {
+        "kind": "object-output",
+        "reason": "The result holds the function fetch. JSON cannot carry it."
+      },
+      "prerenderRoutes": {
+        "kind": "object-input",
+        "reason": "The input options.browser is an object with the method newContext. JSON cannot carry it."
+      },
+      "renderImages": {
+        "kind": "object-input",
+        "reason": "The input browser is an object with the method newContext. JSON cannot carry it."
+      },
+      "runCli": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stdout. It has an effect, so a call as data cannot give it."
+      },
+      "staticSitePlugin": {
+        "kind": "object-input",
+        "reason": "The input options is an object with the method pages. JSON cannot carry it."
+      }
+    }
+  }
+}
