@@ -43,7 +43,12 @@ export interface GraphPathEdge {
   readonly properties: Readonly<Record<string, unknown>>;
 }
 
-/** A store of nodes and edges. `sqliteGraph` makes one on SQLite, and a program can give a different one. */
+/**
+ * A store of nodes and edges. `sqliteGraph` makes one on SQLite, and a program can give a different one.
+ *
+ * Each read gives the store between two commits. It does not give a part of a commit, for example a row with old and new cells. A server
+ * with the isolation level "read committed" can show such a part, so its store takes a lock or reads a snapshot.
+ */
 export interface GraphStore {
   /** The kind of the store, as `db.system.name` of the semantic conventions. */
   readonly system: string;

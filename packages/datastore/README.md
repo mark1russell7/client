@@ -820,7 +820,7 @@ await graph.edges("knows").set("1", { from: { kind: "person", id: "ada" }, to: {
 
 ### The store of the graph
 
-A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary. The method `page` of a store gives the rows of a table in the order of their ids.
+A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary. The method `page` of a store gives the rows of a table in the order of their ids. Each read of a store gives the data between two commits. It does not give a part of a commit.
 
 A graph server is only a check of the interface. The contract tests have a store for Neo4j Community Edition 5.26, through its HTTP API. The package does not ship this store.
 
