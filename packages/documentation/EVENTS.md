@@ -201,7 +201,22 @@ The bench `Event fan-out` measures the longest block of the event loop in one pu
 - The budget of a size is the worst median of the 6 runs plus the spread of the medians, rounded up to a whole millisecond.
 - Each night, the bench fails when the median of a size goes past its budget. `packages/client/bench/fan-out-budget.ts` holds the values, the runs and the check.
 - The jobs of the 6 runs had 5 CPU models: AMD EPYC 7763, 9V45 and 9V74, Intel Xeon Platinum 8573C and Intel Xeon 6975P-C. A block with a job on another model is no read.
-- The cause of the linear growth is not known (roadmap CLI-137). One slice of 256 handlers takes approximately 1.6 ms. At 100,000 handlers, the longest GC event is approximately a third of the block.
+
+The garbage collector (GC) makes the block grow, not the slices (roadmap CLI-137). The probe `packages/client/bench/block-steps.ts` divides the longest block of each publish into its parts. These are the medians of [one CI run](https://github.com/mark1russell7/client/actions/runs/51217449827) with 5 children of 5 publishes, on one CPU model:
+
+| Handlers | Heap | Longest block of a publish | Its GC pause | The rest, near one slice |
+| --- | --- | --- | --- | --- |
+| 1,000 | 44 MB | 0.9 ms | 0 ms | 0.8 ms |
+| 10,000 | 228 MB | 6.2 ms | 5.3 ms | 1.1 ms |
+| 100,000 | 1,458 MB | 16.4 ms | 13.0 ms | 1.0 ms |
+
+- A slice stays at approximately 1 ms at each size. The pause of a minor GC grows, because it copies the live young objects.
+- At 100,000 handlers, one publish of the 5 in each child has a much longer block: 70 to 79 ms. The bench above reads the worst publish of a child, so its 92 ms is this block.
+- In that block, the handlers take approximately 5 ms, and the process uses four processors, as a parallel GC does. `perf_hooks` gave no GC event for it. The cause is thus a conclusion from these reads: the pause of a major GC, which marks the live heap.
+- The probe also starts V8 with `--trace-gc` and writes the pause of the V8 trace for each block. The log of the workflow `Event block steps` has these lines.
+- The bus cannot divide a GC pause. Smaller slices do not change it.
+- A smaller young generation (`--max-semi-space-size=2`) decreases the minor pause from 13 ms to 1 ms. But the median task gets two times longer, and a block of 64 ms stays. With 128 MB, the minor pause increases to 30 ms.
+- The live heap sets the pause, and a subscription of the probe holds approximately 15 KB. To make the block shorter, divide the subscribers between processes, or make a subscription smaller.
 
 ## The resubscribe after a reconnect
 
