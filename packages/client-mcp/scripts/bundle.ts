@@ -1,7 +1,6 @@
 /**
- * This script builds the JavaScript of the package with esbuild. `tsc -b` gives only the declarations.
- *
- *   node scripts/bundle.ts
+ * The build of the JavaScript of the package with esbuild. `tsc -b` gives only the declarations.
+ * `scripts/build.ts` starts it.
  *
  * npx installs each dependency of a package, also when a program has the code of it. So the package
  * has no dependency: each file of `dist` has the code of the packages that it needs.
@@ -15,7 +14,7 @@
  * The build stops when a file imports another package, or when a package has no license text.
  */
 
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { build, type BuildOptions, type Metafile } from "esbuild";
@@ -148,12 +147,4 @@ export async function bundlePackage(root: string, out: string): Promise<BuiltFil
   writeFileSync(join(out, NOTICES_FILE), noticesText(packages));
   const outputs = Object.entries({ ...library.metafile.outputs, ...standalone.metafile.outputs });
   return { packages, bytes: Object.fromEntries(outputs.map(([file, { bytes }]) => [resolve(root, file).slice(resolve(out).length + 1).split("\\").join("/"), bytes])) };
-}
-
-if (import.meta.main) {
-  const root = resolve(import.meta.dirname, "..");
-  const out = join(root, "dist");
-  // The names of the chunks have a hash, so an old chunk stays after a change
-  rmSync(join(out, "chunks"), { recursive: true, force: true });
-  await bundlePackage(root, out);
 }

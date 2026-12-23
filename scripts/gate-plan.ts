@@ -68,7 +68,7 @@ export const GATES: readonly Gate[] = [
   {
     id: "mcp-cold-start",
     folder: "packages/client-mcp",
-    entries: ["packages/client-mcp/src/bin.ts", "packages/client-mcp/scripts/bundle.ts", "packages/client-mcp/package.json"],
+    entries: ["packages/client-mcp/src/bin.ts", "packages/client-mcp/scripts/build.ts", "packages/client-mcp/package.json"],
     within: ["packages/client-mcp/", "scripts/", ".github/"],
   },
 ];

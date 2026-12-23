@@ -66,7 +66,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -b && node scripts/bundle.ts",
+    "build": "tsc -b && node scripts/build.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "test": "vitest run",
