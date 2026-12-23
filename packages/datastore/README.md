@@ -26,7 +26,7 @@ A host registers the procedures with `createRegistry(createDatastoreModule({ sto
 
 ## The records
 
-A catalog has three collections: `tables`, `columns` and `links`.
+A catalog has three collections for tables: `tables`, `columns` and `links`. It can have seven more for a store of any shape.
 
 - The `id` is the identity of a record, and it does not change. Each reference in a record, a query or a formula is an id.
 - The `name` is for a person, and it can change. A rename writes one record.
@@ -34,6 +34,36 @@ A catalog has three collections: `tables`, `columns` and `links`.
 - A drop sets `dropped`, and the record stays. Thus the catalog does not give its id or its stored name again.
 
 A view is a table record with a query, and a formula is a column record with a program. The join table of a link from many to many is a table record of the kind `join`.
+
+## A store of any shape
+
+A store holds namespaces, a namespace holds containers, and each container has one shape. The table is the first shape. A catalog with tables only has no new list, and it operates as before.
+
+| Collection | What one record is |
+| --- | --- |
+| `namespaces` | A group of containers with their own names, for example a schema or a database. |
+| `containers` | One container of the shape `document`, `key`, `file`, `graph` or `graphql`, with its settings. |
+| `fields` | One field of a container. It can have a parent, so an object and a list of objects hold nested fields. |
+| `keys` | Columns or fields whose values are in the container one time. |
+| `indexes` | Columns or fields that a read finds fast. |
+| `rules` | A JSON Schema for a value, or for the full record. |
+| `relations` | A relation between two containers of any shape. |
+
+- `SHAPE_FORMS` tells as data which settings, fields and parts each shape permits. The check refuses a different record.
+- `containersOf`, `fieldsOf` and `relationsOf` give the records of all shapes in one form. A caller reads a table as each other container.
+- A key, an index and a rule can also name a table and its columns.
+- A table has no namespace at this time.
+
+```ts
+const shop: Catalog = {
+  ...catalog,
+  containers: [
+    { id: "ctr-visits0000", shape: "key", name: "visits", title: "Visits", stored: "visits", keyPattern: "^day:", valueType: { type: "number" }, timeLimit: { seconds: 86_400 } },
+    { id: "ctr-photos0000", shape: "file", name: "photos", title: "Photos", stored: "photos", types: ["image/*"], maxBytes: 5_000_000 },
+  ],
+  rules: [{ id: "rul-short00000", container: "tbl-plants0000", name: "short", field: "col-name000000", schema: { type: "string", maxLength: 80 } }],
+};
+```
 
 ## The rules
 
@@ -48,6 +78,12 @@ A view is a table record with a query, and a formula is a column record with a p
 | C7 | A link has the correct number of `ref` columns, join tables and side names. |
 | C8 | The delete rule agrees with the cardinality and with a `required` column. |
 | C9 | A view and a formula read only live ids. |
+| S1 | A shape permits each record, each setting and each part of its container. |
+| S2 | A live name is in its place one time. |
+| S3 | A live stored name is in its place one time. |
+| S4 | Each reference names a live record of the correct kind. |
+| S5 | A nested field is in a field that can hold it, with no loop. |
+| S6 | A key and an index have different fields with a value, and a rule and a pattern are readable. |
 
 ```ts
 import { checkCatalog, type Catalog } from "@procedures/datastore/catalog";
@@ -78,12 +114,15 @@ A change is data with a kind in the field `op`. The examples use a `catalog` tha
 | View | `add-view`, `set-view`, and the rename and the drop of a table |
 | Column | `add-column`, `rename-column`, `set-column`, `move-column`, `drop-column` |
 | Link | `add-link`, `add-many-link`, `rename-end`, `set-link`, `drop-link` |
+| Container, field, key, index, rule, relation, namespace | `add-record`, `edit-record`, `rename-record`, `move-record`, `drop-record` |
 | Each record | `restore`, `set-records` |
 
 - A rename writes one record. It changes no row, no query and no formula, because they hold ids.
 - A drop keeps the record and its cells. `restore` gives them back.
 - A drop of a record that a view or a formula reads is refused. The problem `HAS_READERS` names each reader.
 - A link makes and drops its `ref` columns and its join table.
+- The five changes `*-record` are the same for each shape. `SHAPE_FORMS` tells what they permit, so no adapter has a change of its own.
+- A drop of a container drops its fields, keys, indexes and rules. One undo gives them all back.
 - A change can have a `stamp`: the person and the time that the records keep.
 - `set-records` writes whole records. It is for a difference that no other change can say.
 
@@ -119,7 +158,7 @@ The order of the records in a collection has no meaning, and a replay can give a
 
 ## The catalog of the catalog
 
-`CATALOG_OF_CATALOG` describes the three collections in the form of each other catalog: the tables `catalog-tables`, `catalog-columns` and `catalog-links`. It passes the same checks. `catalogRows` gives the records of a catalog as rows of these tables.
+`CATALOG_OF_CATALOG` describes the ten collections in the form of each other catalog, for example the tables `catalog-tables` and `catalog-containers`. It passes the same checks. `catalogRows` gives the records of a catalog as rows of these tables.
 
 ## Move the schema documents
 
@@ -164,7 +203,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 17 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 43 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -174,10 +213,20 @@ Each adapter gives a capability list: one line for each of the 17 capabilities. 
 | --- | --- |
 | Read | `filter`, `totals`, `link`, `full-join`, `sets`, `path`, `nested`, `search` |
 | Write | `commit`, `version`, `values`, `unique`, `keys` |
+| Transaction | `one-record`, `one-container`, `snapshot`, `serial` |
 | Live | `feed`, `kept` |
 | Speed | `index`, `explain` |
+| Define | `define-namespace`, `define-container`, `define-field`, `define-type`, `define-rename`, `define-move`, `define-drop`, `define-key`, `define-index`, `define-rule`, `define-link`, `define-relation` |
+| Key | `key-value`, `key-scan`, `key-expiry`, `key-swap`, `key-count` |
+| File | `file-value`, `file-range`, `file-list`, `file-versions`, `file-expiry` |
 
-The core can do `filter`, `totals`, `link`, `values`, `unique` and `keys`. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
+[`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
+
+- Some lines are built on other lines. For example, `define-key` needs `commit` and `unique`. `builtOn` gives all lines below a line, and a list with a missing one is a bad list.
+- A batch needs the smallest level of a transaction that holds it: `one-record`, `one-container` or `commit`.
+- A change of the catalog needs `commit` and the definition lines of its records. `changeNeeds` gives them for two catalogs.
+
+The core can do 14 lines: `filter`, `totals`, `link`, `values`, `unique`, `keys` and eight definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
 
 ## Open a store
 
@@ -195,9 +244,31 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `explain` gives the plan of a query: the program that does each step. It reads no row.
+- `keySpace` and `bucket` give the keys and the files of a container.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
+
+### Keys and files
+
+A container of the shape `key` or `file` has its data next to the tables. The memory adapter keeps both. The other adapters keep tables only, so a change with such a container is refused.
+
+```ts
+const shopStore = openDatastore({ catalog: shop, adapter: memoryAdapter() });
+
+const visits = shopStore.keySpace("visits");
+await visits.add("day:2026-03-01", 1); // 1
+await visits.get("day:2026-03-01"); // { value: 1, version: "..." }
+
+const photos = shopStore.bucket("photos");
+await photos.put("fern.png", bytes, { type: "image/png" });
+await photos.get("fern.png", { range: { start: 0, end: 8 } });
+```
+
+- The core checks the pattern of a key, the type of a value, the type and the size of a file, and the time limit. An adapter gets only a good call.
+- `set` with an `expectedVersion` refuses a write over a newer value.
+- A list gives one page of 1,000 names at most. `after` gives the next page.
+- A container of the shape `document`, `graph` or `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
 
@@ -268,11 +339,12 @@ const store = openDatastore({ catalog, adapter });
 - At its start, the adapter sends `hello` to the server. The answer selects one of two capability lists.
 - The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
 
-The two lists are different in three lines. Each of the three needs a replica set.
+The two lists are different in these lines. Each of them needs a replica set.
 
 | Line | Replica set | Single server |
 | --- | --- | --- |
-| `commit` | `store`: one transaction writes the batch over many collections. | `none`: a batch has one write. |
+| `commit`, `one-container` | `store`: one transaction writes the batch over many collections. | `none`: a batch has one write. |
+| The group Define | `store` or `core`: one transaction writes the records of the change. | `none`: a change writes many records. |
 | `keys` | `core`: the core checks a link, and one transaction does the writes of the delete rules. | `none`: a delete rule writes many rows. |
 | `feed` | `store`: the adapter tells its own commits, and a change stream of each table tells the writes of other programs. | `none`: a single server has no change stream. |
 
@@ -451,7 +523,13 @@ import { describeAdapterContract } from "@procedures/datastore/testing";
 describeAdapterContract("my store", { create: (catalog) => myAdapter(catalog) }, { describe, it });
 ```
 
-The suite has one case for each line of the list, one for a change of the catalog, and the cases of a collection. A line with the level `store` or `core` must do its work. A line with the level `none` must give a refusal. A false line fails the case of its line. The datastore has no call yet for eight capabilities, for example `search` and `index`. Their level must be `none`.
+The suite has one case for each line of the list, one for a change of the catalog, and the cases of a collection. No case names a product. A line with the level `store` or `core` must do its work. A line with the level `none` must give a refusal. A false line fails the case of its line.
+
+The datastore has no call yet for twelve capabilities, for example `search` and `index`. Their level must be `none`.
+
+- The option `table` has the text of a table and the name of a column. The last case compares the levels that the other cases showed with that column.
+- The option `pass` moves the clock of an adapter. Without it, the cases of a time limit wait.
+- `capabilityTable` and `readCapabilityTable` write and read the table.
 
 ## The procedures
 
@@ -459,6 +537,7 @@ The suite has one case for each line of the list, one for a change of the catalo
 | --- | --- | --- |
 | `datastore.catalog.check` | `{ catalog }` | It gives `{ ok, problems }`. Each problem has its rule, its record, its path and a message. |
 | `datastore.catalog.change` | `{ catalog, changes }` | It gives `{ ok, catalog, words, undo }`, or `{ ok, problems }`. It stores nothing: the caller keeps the catalog. |
+| `datastore.catalog.needs` | `{ store, changes }` or `{ catalog, changes }` | It gives `{ ok, needs, noData }`: each capability that the changes need. With `store`, each one has its line in the list of the store. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
