@@ -1,6 +1,6 @@
 /**
- * The entry `@procedures/datastore/duckdb`: an adapter that keeps the tables of a catalog in a DuckDB database, and reads Parquet, CSV
- * and JSON files as tables. The SQL layer of the entry `@procedures/datastore/sql` does the work, and this adapter has the dialect
+ * The entry `@procedures/datastore/duckdb`: an adapter that keeps the tables of a catalog in a DuckDB database. It also reads Parquet,
+ * CSV and JSON files as tables. The SQL layer of the entry `@procedures/datastore/sql` does the work, and this adapter has the dialect
  * of DuckDB, its connections and its file tables.
  *
  * ```ts
@@ -15,7 +15,7 @@
  * - One process can open a database file for writes. The adapters of one instance write one after the other.
  * - A file table is a view on its files. A query reads the files with no import, and a write to the table is a refusal.
  * - The core holds the links and the unique values. DuckDB has no delete rule, and an upsert cannot change an indexed column.
- *   The core reads the rows of a table for this, so a table with a key and more rows than the limit of the core takes no write.
+ *   The core reads the rows of a table for this. Thus a table with a key and more than 10,000 rows takes no write.
  * - A query can read each file that the process can read. Before a person gets a right to native texts, set `allowed_directories`
  *   on the instance, and then `enable_external_access` to `false`.
  */

@@ -137,11 +137,11 @@ describe("the features of Postgres", () => {
     expect(makeText(POSTGRES, bed, [area, check])).toBe(
       `CREATE UNLOGGED TABLE "My garden"."Plant bed" (id integer GENERATED ALWAYS AS IDENTITY (START WITH 7 INCREMENT BY 1) NOT NULL, name text COLLATE pg_catalog."C" DEFAULT 'a'::text, "area" double precision GENERATED ALWAYS AS ((width * (2)::double precision)) STORED, CONSTRAINT "wide; enough" CHECK (width > 0::double precision AND name <> ')'::text), CONSTRAINT "Plant bed_pkey" PRIMARY KEY (id)) WITH (fillfactor=70)`,
     );
-    const textOf = (name: string): string => makeText(POSTGRES, found.find(({ stored }) => stored === name)!);
-    expect(textOf("live name")).toBe(`CREATE UNIQUE INDEX "live name" ON "My garden"."Plant bed" USING btree (lower(name), id DESC NULLS LAST) INCLUDE (area) WHERE (NOT dead)`);
-    expect(textOf("visits_2026")).toBe(`CREATE TABLE "My garden"."visits_2026" PARTITION OF "My garden"."visits" FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')`);
-    expect(textOf("ticket")).toBe(`CREATE SEQUENCE "My garden"."ticket" AS integer START WITH 100 INCREMENT BY -10 MINVALUE 1 MAXVALUE 1000 CACHE 5 CYCLE`);
-    expect(textOf("kept")).toBe(`CREATE MATERIALIZED VIEW "My garden"."kept" AS  SELECT 1 AS a`);
+    const statementOf = (name: string): string => makeText(POSTGRES, found.find(({ stored }) => stored === name)!);
+    expect(statementOf("live name")).toBe(`CREATE UNIQUE INDEX "live name" ON "My garden"."Plant bed" USING btree (lower(name), id DESC NULLS LAST) INCLUDE (area) WHERE (NOT dead)`);
+    expect(statementOf("visits_2026")).toBe(`CREATE TABLE "My garden"."visits_2026" PARTITION OF "My garden"."visits" FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')`);
+    expect(statementOf("ticket")).toBe(`CREATE SEQUENCE "My garden"."ticket" AS integer START WITH 100 INCREMENT BY -10 MINVALUE 1 MAXVALUE 1000 CACHE 5 CYCLE`);
+    expect(statementOf("kept")).toBe(`CREATE MATERIALIZED VIEW "My garden"."kept" AS  SELECT 1 AS a`);
   });
 
   it("go with the names of their tables and the types of their arguments", () => {

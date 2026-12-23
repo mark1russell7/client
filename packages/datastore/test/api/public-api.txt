@@ -7,6 +7,7 @@
 ## . (dist/index.d.ts): names
 
 CHANGE_ROWS: dist/document/procedure-schemas.d.ts#CHANGE_ROWS
+type CallerOf: dist/native/procedures.d.ts#CallerOf
 CapabilitiesInput: dist/types.d.ts#CapabilitiesInput
 CapabilitiesInputSchema: dist/types.d.ts#CapabilitiesInputSchema
 CapabilitiesOutput: dist/types.d.ts#CapabilitiesOutput
@@ -82,6 +83,10 @@ ExplainInput: dist/types.d.ts#ExplainInput
 ExplainInputSchema: dist/types.d.ts#ExplainInputSchema
 ExplainOutput: dist/types.d.ts#ExplainOutput
 ExplainOutputSchema: dist/types.d.ts#ExplainOutputSchema
+FeatureListInput: dist/native/procedure-schemas.d.ts#FeatureListInput
+FeatureListInputSchema: dist/native/procedure-schemas.d.ts#FeatureListInputSchema
+FeatureListOutput: dist/native/procedure-schemas.d.ts#FeatureListOutput
+FeatureListOutputSchema: dist/native/procedure-schemas.d.ts#FeatureListOutputSchema
 type FileCellHost: dist/file-cell/read.d.ts#FileCellHost
 FileListInput: dist/types.d.ts#FileListInput
 FileListInputSchema: dist/types.d.ts#FileListInputSchema
@@ -120,6 +125,14 @@ MigrationRunInput: dist/owner-types.d.ts#MigrationRunInput
 MigrationRunInputSchema: dist/owner-types.d.ts#MigrationRunInputSchema
 MigrationRunOutput: dist/owner-types.d.ts#MigrationRunOutput
 MigrationRunOutputSchema: dist/owner-types.d.ts#MigrationRunOutputSchema
+NativeReadInput: dist/native/procedure-schemas.d.ts#NativeReadInput
+NativeReadInputSchema: dist/native/procedure-schemas.d.ts#NativeReadInputSchema
+NativeReadOutput: dist/native/procedure-schemas.d.ts#NativeReadOutput
+NativeReadOutputSchema: dist/native/procedure-schemas.d.ts#NativeReadOutputSchema
+NativeWriteInput: dist/native/procedure-schemas.d.ts#NativeWriteInput
+NativeWriteInputSchema: dist/native/procedure-schemas.d.ts#NativeWriteInputSchema
+NativeWriteOutput: dist/native/procedure-schemas.d.ts#NativeWriteOutput
+NativeWriteOutputSchema: dist/native/procedure-schemas.d.ts#NativeWriteOutputSchema
 OPEN_STORE_CODES: dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
 type OpenHostStore: dist/document/procedures.d.ts#OpenHostStore
 type OpenStoreHost: dist/document/procedures.d.ts#OpenStoreHost
@@ -139,6 +152,7 @@ StoreChangeOutput: dist/document/procedure-schemas.d.ts#StoreChangeOutput
 StoreChangeOutputSchema: dist/document/procedure-schemas.d.ts#StoreChangeOutputSchema
 StoreDriftOutput: dist/owner-types.d.ts#StoreDriftOutput
 StoreDriftOutputSchema: dist/owner-types.d.ts#StoreDriftOutputSchema
+StoreErrorAnswer: dist/native/procedure-schemas.d.ts#StoreErrorAnswer
 StoreImportOutput: dist/owner-types.d.ts#StoreImportOutput
 StoreImportOutputSchema: dist/owner-types.d.ts#StoreImportOutputSchema
 StoreInput: dist/owner-types.d.ts#StoreInput
@@ -192,9 +206,17 @@ EDIT_FIELDS: dist/catalog/change.d.ts#EDIT_FIELDS
 EditCollection: dist/catalog/change.d.ts#EditCollection
 EditField: dist/catalog/change.d.ts#EditField
 EditRecord: dist/catalog/change.d.ts#EditRecord
+FEATURES_WITH_ROWS: dist/catalog/shapes.d.ts#FEATURES_WITH_ROWS
+FEATURE_FORMS: dist/catalog/shapes.d.ts#FEATURE_FORMS
+FEATURE_KINDS: dist/catalog/shapes.d.ts#FEATURE_KINDS
+FEATURE_PARTS: dist/catalog/shapes.d.ts#FEATURE_PARTS
 FIELD_KINDS: dist/catalog/shapes.d.ts#FIELD_KINDS
 FILE_TYPE: dist/catalog/records.d.ts#FILE_TYPE
 FORMULA_TYPE: dist/catalog/records.d.ts#FORMULA_TYPE
+FeatureForm: dist/catalog/shapes.d.ts#FeatureForm
+FeatureKind: dist/catalog/shapes.d.ts#FeatureKind
+FeatureParts: dist/catalog/shapes.d.ts#FeatureParts
+FeatureRecord: dist/catalog/shapes.d.ts#FeatureRecord
 FieldKind: dist/catalog/shapes.d.ts#FieldKind
 FieldRecord: dist/catalog/shapes.d.ts#FieldRecord
 FieldView: dist/catalog/shapes.d.ts#FieldView
@@ -224,6 +246,7 @@ SHAPE_FORMS: dist/catalog/shapes.d.ts#SHAPE_FORMS
 SIDES: dist/catalog/records.d.ts#SIDES
 SchemaAlgebra: dist/catalog/algebra.d.ts#SchemaAlgebra
 SchemaChange: dist/catalog/change.d.ts#SchemaChange
+SequenceNumbers: dist/catalog/shapes.d.ts#SequenceNumbers
 Shape: dist/catalog/shapes.d.ts#Shape
 ShapeChange: dist/catalog/change.d.ts#ShapeChange
 ShapeCollection: dist/catalog/shapes.d.ts#ShapeCollection
@@ -247,6 +270,7 @@ changeText: dist/catalog/algebra.d.ts#changeText
 checkCatalog: dist/catalog/check.d.ts#checkCatalog
 containersOf: dist/catalog/shapes.d.ts#containersOf
 diffCatalogs: dist/catalog/algebra.d.ts#diffCatalogs
+featurePlace: dist/catalog/shapes.d.ts#featurePlace
 fieldsOf: dist/catalog/shapes.d.ts#fieldsOf
 holdsFields: dist/catalog/shapes.d.ts#holdsFields
 isLive: dist/catalog/records.d.ts#isLive
@@ -398,8 +422,18 @@ type MappingNote: dist/document/mapping.d.ts#MappingNote
 type MappingRecords: dist/document/mapping.d.ts#MappingRecords
 MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
 MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
+NATIVE_ROWS: dist/contract/native.d.ts#NATIVE_ROWS
+NATIVE_ROWS_LIMIT: dist/contract/native.d.ts#NATIVE_ROWS_LIMIT
 NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
 type NamedKeyEntry: dist/contract/key-space.d.ts#NamedKeyEntry
+type Native: dist/contract/native.d.ts#Native
+type NativeAnswer: dist/contract/native.d.ts#NativeAnswer
+type NativeCall: dist/contract/native.d.ts#NativeCall
+type NativeOptions: dist/contract/native.d.ts#NativeOptions
+type NativeRow: dist/contract/native.d.ts#NativeRow
+type NativeRun: dist/contract/native.d.ts#NativeRun
+type NativeValue: dist/contract/native.d.ts#NativeValue
+type NativeWriteAnswer: dist/contract/native.d.ts#NativeWriteAnswer
 type NodeEntry: dist/contract/graphs.d.ts#NodeEntry
 type Nodes: dist/contract/graphs.d.ts#Nodes
 PAGE_LIMIT: dist/contract/key-space.d.ts#PAGE_LIMIT
@@ -422,10 +456,13 @@ type StoreDocuments: dist/contract/documents.d.ts#StoreDocuments
 type StoreEnds: dist/contract/graphs.d.ts#StoreEnds
 StoreFault: dist/contract/faults.d.ts#StoreFault
 StoreFaultCode: dist/contract/faults.d.ts#StoreFaultCode
+type StoreFeature: dist/contract/features.d.ts#StoreFeature
 type StoreGraph: dist/contract/graphs.d.ts#StoreGraph
 type StoreGraphEntry: dist/contract/graphs.d.ts#StoreGraphEntry
 type StoreIndex: dist/contract/documents.d.ts#StoreIndex
 type StoreKeySpace: dist/contract/key-space.d.ts#StoreKeySpace
+type StoreNative: dist/contract/native.d.ts#StoreNative
+type StoreNativeAnswer: dist/contract/native.d.ts#StoreNativeAnswer
 type StorePage: dist/contract/key-space.d.ts#StorePage
 StorePlan: dist/contract/adapter.d.ts#StorePlan
 StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
@@ -446,6 +483,7 @@ documentMapping: dist/document/mapping.d.ts#documentMapping
 documentOfRows: dist/document/table-rows.d.ts#documentOfRows
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 explainQuery: dist/contract/planner.d.ts#explainQuery
+featureRecords: dist/contract/features.d.ts#featureRecords
 finishDocuments: dist/document/query.d.ts#finishDocuments
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 liveAbort: dist/contract/live/format.d.ts#liveAbort
@@ -466,9 +504,22 @@ readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
 rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
 storeFaultCode: dist/contract/faults.d.ts#storeFaultCode
+storeFeature: dist/contract/features.d.ts#storeFeature
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
 withFaults: dist/contract/faults.d.ts#withFaults
 withMappedTables: dist/document/mapping.d.ts#withMappedTables
+
+## ./duckdb (dist/duckdb/index.d.ts): names
+
+DUCKDB_CAPABILITIES: dist/duckdb/index.d.ts#DUCKDB_CAPABILITIES
+DUCKDB_DIALECT: dist/duckdb/dialect.d.ts#DUCKDB_DIALECT
+DuckdbAdapterOptions: dist/duckdb/index.d.ts#DuckdbAdapterOptions
+type DuckdbConnection: dist/duckdb/pool.d.ts#DuckdbConnection
+type DuckdbFiles: dist/duckdb/files.d.ts#DuckdbFiles
+type DuckdbInstance: dist/duckdb/pool.d.ts#DuckdbInstance
+type DuckdbReader: dist/duckdb/pool.d.ts#DuckdbReader
+type DuckdbStatement: dist/duckdb/pool.d.ts#DuckdbStatement
+duckdbAdapter: dist/duckdb/index.d.ts#duckdbAdapter
 
 ## ./etcd (dist/etcd/index.d.ts): names
 
@@ -717,9 +768,12 @@ type SqlDialect: dist/sql/dialect.d.ts#SqlDialect
 type SqlDriver: dist/sql/adapter.d.ts#SqlDriver
 type SqlExpressions: dist/sql/dialect.d.ts#SqlExpressions
 type SqlFault: dist/sql/dialect.d.ts#SqlFault
+type SqlFeatures: dist/sql/dialect.d.ts#SqlFeatures
 type SqlFrame: dist/sql/dialect.d.ts#SqlFrame
 type SqlIndex: dist/sql/tables.d.ts#SqlIndex
 type SqlKind: dist/sql/dialect.d.ts#SqlKind
+type SqlMarks: dist/sql/features/tokens.d.ts#SqlMarks
+type SqlNative: dist/sql/dialect.d.ts#SqlNative
 type SqlNote: dist/sql/adapter.d.ts#SqlNote
 type SqlObject: dist/sql/dialect.d.ts#SqlObject
 type SqlProgram: dist/sql/program.d.ts#SqlProgram
@@ -730,6 +784,7 @@ type SqlSchema: dist/sql/tables.d.ts#SqlSchema
 type SqlState: dist/sql/definitions.d.ts#SqlState
 type SqlStatement: dist/sql/program.d.ts#SqlStatement
 type SqlTable: dist/sql/tables.d.ts#SqlTable
+type SqlToken: dist/sql/features/tokens.d.ts#SqlToken
 type SqlType: dist/sql/dialect.d.ts#SqlType
 type SqlWords: dist/sql/capabilities.d.ts#SqlWords
 TRANSACTION_TRIES: dist/sql/server.d.ts#TRANSACTION_TRIES
@@ -738,13 +793,17 @@ contractLine: dist/sql/capabilities.d.ts#contractLine
 decodeRow: dist/sql/tables.d.ts#decodeRow
 define: dist/sql/program.d.ts#define
 definitionPlan: dist/sql/definitions.d.ts#definitionPlan
+dialectWords: dist/sql/capabilities.d.ts#dialectWords
 encodeRow: dist/sql/tables.d.ts#encodeRow
 kindOf: dist/sql/dialect.d.ts#kindOf
 literal: dist/sql/dialect.d.ts#literal
 metaTable: dist/sql/definitions.d.ts#metaTable
+native: dist/sql/program.d.ts#native
 openSqlAdapter: dist/sql/adapter.d.ts#openSqlAdapter
 quotedName: dist/sql/dialect.d.ts#quotedName
 read: dist/sql/program.d.ts#read
+readCreate: dist/sql/features/read.d.ts#readCreate
+readKey: dist/sql/features/read.d.ts#readKey
 readState: dist/sql/definitions.d.ts#readState
 refusalOf: dist/sql/adapter.d.ts#refusalOf
 runLater: dist/sql/program.d.ts#runLater
@@ -754,6 +813,7 @@ sqlAdapter: dist/sql/adapter.d.ts#sqlAdapter
 sqlCapabilities: dist/sql/capabilities.d.ts#sqlCapabilities
 sqlSchema: dist/sql/tables.d.ts#sqlSchema
 tableName: dist/sql/dialect.d.ts#tableName
+tokensOf: dist/sql/features/tokens.d.ts#tokensOf
 write: dist/sql/program.d.ts#write
 
 ## ./sqlite (dist/sqlite/index.d.ts): names
@@ -1260,8 +1320,55 @@ export interface ContainerView {
     readonly record: TableRecord | ContainerRecord;
 }
 
+### dist/catalog/shapes.d.ts#FEATURES_WITH_ROWS
+export declare const FEATURES_WITH_ROWS: readonly FeatureKind[];
+
+### dist/catalog/shapes.d.ts#FEATURE_FORMS
+export declare const FEATURE_FORMS: Readonly<Record<FeatureKind, FeatureForm>>;
+
+### dist/catalog/shapes.d.ts#FEATURE_KINDS
+export declare const FEATURE_KINDS: readonly ["table", "view", "kept-view", "check", "generated", "sequence", "index", "partition", "trigger", "routine"];
+
+### dist/catalog/shapes.d.ts#FEATURE_PARTS
+export declare const FEATURE_PARTS: readonly (keyof FeatureParts)[];
+
 ### dist/catalog/shapes.d.ts#FIELD_KINDS
 export declare const FIELD_KINDS: readonly ["field", "node", "edge", "type", "operation", "argument"];
+
+### dist/catalog/shapes.d.ts#FeatureForm
+export interface FeatureForm {
+    readonly owner: "needs" | "none";
+    readonly parts: readonly (keyof FeatureParts)[];
+    readonly needs: readonly ("text" | keyof FeatureParts)[];
+}
+
+### dist/catalog/shapes.d.ts#FeatureKind
+export type FeatureKind = (typeof FEATURE_KINDS)[number];
+
+### dist/catalog/shapes.d.ts#FeatureParts
+export interface FeatureParts {
+    readonly head?: string;
+    readonly options?: string;
+    readonly type?: string;
+    readonly kept?: boolean;
+    readonly unique?: boolean;
+    readonly where?: string;
+    readonly event?: string;
+    readonly sequence?: SequenceNumbers;
+    readonly routine?: "function" | "procedure";
+    readonly arguments?: string;
+    readonly position?: number;
+}
+
+### dist/catalog/shapes.d.ts#FeatureRecord
+export interface FeatureRecord extends CatalogRecord, FeatureParts {
+    readonly kind: FeatureKind;
+    readonly container?: string;
+    readonly name: string;
+    readonly stored: string;
+    readonly dialect?: string;
+    readonly text?: string;
+}
 
 ### dist/catalog/shapes.d.ts#FieldKind
 export type FieldKind = (typeof FIELD_KINDS)[number];
@@ -1367,6 +1474,16 @@ export declare const SHAPE_COLLECTION_NAMES: readonly ShapeCollection[];
 ### dist/catalog/shapes.d.ts#SHAPE_FORMS
 export declare const SHAPE_FORMS: Readonly<Record<Shape, ShapeForm>>;
 
+### dist/catalog/shapes.d.ts#SequenceNumbers
+export interface SequenceNumbers {
+    readonly start?: string;
+    readonly step?: string;
+    readonly least?: string;
+    readonly most?: string;
+    readonly cache?: string;
+    readonly cycle?: boolean;
+}
+
 ### dist/catalog/shapes.d.ts#Shape
 export type Shape = (typeof SHAPES)[number];
 
@@ -1391,6 +1508,7 @@ export interface ShapeRecords {
     readonly indexes: IndexRecord;
     readonly rules: RuleRecord;
     readonly relations: RelationRecord;
+    readonly features: FeatureRecord;
 }
 
 ### dist/catalog/shapes.d.ts#SizeLimit
@@ -1417,6 +1535,9 @@ export interface ValueType {
 
 ### dist/catalog/shapes.d.ts#containersOf
 export declare function containersOf(catalog: Catalog): ContainerView[];
+
+### dist/catalog/shapes.d.ts#featurePlace
+export declare const featurePlace: ({ kind, container, arguments: types }: Pick<FeatureRecord, "kind" | "container" | "arguments">) => string;
 
 ### dist/catalog/shapes.d.ts#fieldsOf
 export declare function fieldsOf(catalog: Catalog, container: string): FieldView[];
@@ -1477,6 +1598,8 @@ export interface StoreAdapter {
     bucket?(container: StoreContainer): StoreBucket;
     documents?(container: StoreContainer, form: () => DocumentForm): StoreDocuments;
     graph?(container: StoreContainer, form: () => GraphForm): StoreGraph;
+    features?(): Promise<readonly StoreFeature[]>;
+    readonly native?: StoreNative;
     definitions?(): Promise<StoreDefinitions>;
     close(): Promise<void>;
 }
@@ -1874,10 +1997,62 @@ export declare const CAPABILITIES: {
         readonly group: "graph";
         readonly title: "Find nodes and edges by an index";
     };
+    readonly "feature-table": {
+        readonly group: "feature";
+        readonly title: "Keep a table with the words of the store";
+    };
+    readonly "feature-view": {
+        readonly group: "feature";
+        readonly title: "Keep a view in the store";
+    };
+    readonly "feature-kept-view": {
+        readonly group: "feature";
+        readonly title: "Keep a view with its rows";
+    };
+    readonly "feature-check": {
+        readonly group: "feature";
+        readonly title: "Refuse a row with a check";
+    };
+    readonly "feature-generated": {
+        readonly group: "feature";
+        readonly title: "Calculate a column in the store";
+    };
+    readonly "feature-sequence": {
+        readonly group: "feature";
+        readonly title: "Count with a sequence";
+    };
+    readonly "feature-index": {
+        readonly group: "feature";
+        readonly title: "Keep an index with the words of the store";
+    };
+    readonly "feature-partial-index": {
+        readonly group: "feature";
+        readonly title: "Index the rows of a condition";
+    };
+    readonly "feature-partition": {
+        readonly group: "feature";
+        readonly title: "Divide a table into partitions";
+    };
+    readonly "feature-trigger": {
+        readonly group: "feature";
+        readonly title: "Run a trigger at a write";
+    };
+    readonly "feature-routine": {
+        readonly group: "feature";
+        readonly title: "Keep a function or a procedure";
+    };
+    readonly "native-read": {
+        readonly group: "native";
+        readonly title: "Read in the language of the store";
+    };
+    readonly "native-write": {
+        readonly group: "native";
+        readonly title: "Write in the language of the store";
+    };
 };
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
-export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph"];
+export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph", "feature", "native"];
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_IDS
 export declare const CAPABILITY_IDS: readonly CapabilityId[];
@@ -1989,6 +2164,8 @@ export interface Datastore<C = never> {
     change(changes: readonly C[], options?: ChangeOptions): Promise<CatalogChange>;
     readonly readsDefinitions: boolean;
     definitions(): Promise<StoreDefinitions>;
+    features(): Promise<readonly FeatureRecord[]>;
+    readonly native: Native;
     close(): Promise<void>;
 }
 
@@ -1997,6 +2174,8 @@ export interface DatastoreOptions<C = never, P = unknown> {
     readonly catalog: Catalog;
     readonly adapter: StoreAdapter;
     readonly changes?: CatalogChanges<C, P>;
+    readonly features?: boolean;
+    readonly native?: NativeOptions;
 }
 
 ### dist/contract/datastore.d.ts#openDatastore
@@ -2102,6 +2281,17 @@ export declare function storeFaultCode(error: unknown): StoreFaultCode | undefin
 
 ### dist/contract/faults.d.ts#withFaults
 export declare function withFaults<T>(work: StoreWork, run: () => Promise<T>): Promise<T>;
+
+### dist/contract/features.d.ts#StoreFeature
+export interface StoreFeature extends FeatureParts, Pick<FeatureRecord, "kind" | "stored" | "text"> {
+    readonly owner?: string;
+}
+
+### dist/contract/features.d.ts#featureRecords
+export declare function featureRecords(catalog: Catalog, dialect: string, found: readonly StoreFeature[]): readonly FeatureRecord[];
+
+### dist/contract/features.d.ts#storeFeature
+export declare function storeFeature(record: FeatureRecord, owner: string | undefined): StoreFeature;
 
 ### dist/contract/graphs.d.ts#EdgeEnd
 export interface EdgeEnd {
@@ -2534,6 +2724,80 @@ export declare function liveSession(source: LiveSource, options?: LiveSessionOpt
 ### dist/contract/live/source.d.ts#memoryLiveSource
 export declare function memoryLiveSource(options?: MemoryLiveSourceOptions): MemoryLiveSource;
 
+### dist/contract/native.d.ts#NATIVE_ROWS
+export declare const NATIVE_ROWS = 1000;
+
+### dist/contract/native.d.ts#NATIVE_ROWS_LIMIT
+export declare const NATIVE_ROWS_LIMIT = 10000;
+
+### dist/contract/native.d.ts#Native
+export interface Native {
+    read(text: string, options?: NativeCall): Promise<NativeAnswer>;
+    write(text: string, options?: NativeCall & {
+        readonly confirm?: string | undefined;
+    }): Promise<NativeWriteAnswer>;
+}
+
+### dist/contract/native.d.ts#NativeAnswer
+export interface NativeAnswer {
+    readonly rows: readonly NativeRow[];
+    readonly more: boolean;
+}
+
+### dist/contract/native.d.ts#NativeCall
+export interface NativeCall {
+    readonly values?: readonly NativeValue[] | undefined;
+    readonly by?: string | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/contract/native.d.ts#NativeOptions
+export interface NativeOptions {
+    readonly record: (run: NativeRun) => void | Promise<void>;
+    readonly writes?: boolean;
+}
+
+### dist/contract/native.d.ts#NativeRow
+export type NativeRow = Readonly<Record<string, unknown>>;
+
+### dist/contract/native.d.ts#NativeRun
+export interface NativeRun {
+    readonly at: number;
+    readonly by?: string;
+    readonly system: string;
+    readonly mode: "read" | "write";
+    readonly text: string;
+    readonly values: readonly NativeValue[];
+    readonly outcome: "started" | "ok" | "refused" | "error";
+    readonly error?: string;
+    readonly rows: number;
+    readonly ms: number;
+}
+
+### dist/contract/native.d.ts#NativeValue
+export type NativeValue = string | number | boolean | null;
+
+### dist/contract/native.d.ts#NativeWriteAnswer
+export type NativeWriteAnswer = {
+    readonly done: false;
+    readonly confirm: string;
+} | (NativeAnswer & {
+    readonly done: true;
+    readonly changes: number;
+});
+
+### dist/contract/native.d.ts#StoreNative
+export interface StoreNative {
+    read(text: string, values: readonly NativeValue[], most: number): Promise<StoreNativeAnswer>;
+    write(text: string, values: readonly NativeValue[], most: number): Promise<StoreNativeAnswer>;
+}
+
+### dist/contract/native.d.ts#StoreNativeAnswer
+export interface StoreNativeAnswer {
+    readonly rows: readonly NativeRow[];
+    readonly changes: number;
+}
+
 ### dist/contract/operations.d.ts#ContainerData
 export interface ContainerData {
     readonly shape: "table" | "key" | "file";
@@ -2633,7 +2897,7 @@ export declare class DatastoreRefusal extends Error {
 }
 
 ### dist/contract/refusal.d.ts#DatastoreRefusalCode
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
 ### dist/contract/refusal.d.ts#RowProblem
 export interface RowProblem {
@@ -2978,7 +3242,7 @@ export interface DocumentSpanInput extends DocumentPlace, DocumentSpan {
 export declare const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput>;
 
 ### dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
-export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS"];
+export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY", "NO_RIGHT"];
 
 ### dist/document/procedure-schemas.d.ts#OpenStoreRefusal
 export interface OpenStoreRefusal {
@@ -3016,7 +3280,7 @@ export type StoreChangeOutput = {
 export declare const StoreChangeOutputSchema: z.ZodType<StoreChangeOutput>;
 
 ### dist/document/procedures.d.ts#OpenHostStore
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph" | "features" | "native">;
 
 ### dist/document/procedures.d.ts#OpenStoreHost
 export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => OpenHostStore | undefined | Promise<OpenHostStore | undefined>;
@@ -3028,7 +3292,7 @@ export type OpenStoreUse = {
     readonly container: string;
 } | {
     readonly store: string;
-    readonly use: "define";
+    readonly use: "define" | "features" | "native-read" | "native-write";
 };
 
 ### dist/document/query.d.ts#DOCUMENT_CELLS
@@ -3136,6 +3400,51 @@ export declare function documentOfRows(mapping: DocumentMapping, tables: readonl
 
 ### dist/document/table-rows.d.ts#rowsOfDocument
 export declare function rowsOfDocument(mapping: DocumentMapping, id: string, document: DocumentValue): DocumentRows;
+
+### dist/duckdb/dialect.d.ts#DUCKDB_DIALECT
+export declare const DUCKDB_DIALECT: SqlDialect;
+
+### dist/duckdb/files.d.ts#DuckdbFiles
+export interface DuckdbFiles {
+    readonly format: "parquet" | "csv" | "json";
+    readonly paths: readonly string[];
+    readonly id?: string;
+}
+
+### dist/duckdb/index.d.ts#DUCKDB_CAPABILITIES
+export declare const DUCKDB_CAPABILITIES: CapabilityList;
+
+### dist/duckdb/index.d.ts#DuckdbAdapterOptions
+export interface DuckdbAdapterOptions {
+    readonly catalog: Catalog;
+    readonly instance: DuckdbInstance;
+    readonly files?: Readonly<Record<string, DuckdbFiles>>;
+}
+
+### dist/duckdb/index.d.ts#duckdbAdapter
+export declare function duckdbAdapter({ catalog, instance, files }: DuckdbAdapterOptions): Promise<StoreAdapter>;
+
+### dist/duckdb/pool.d.ts#DuckdbConnection
+export interface DuckdbConnection {
+    prepare(sql: string): Promise<DuckdbStatement>;
+    closeSync(): void;
+}
+
+### dist/duckdb/pool.d.ts#DuckdbInstance
+export interface DuckdbInstance {
+    connect(): Promise<DuckdbConnection>;
+}
+
+### dist/duckdb/pool.d.ts#DuckdbReader
+export interface DuckdbReader {
+    getRowObjectsJson(): SqlRecord[];
+}
+
+### dist/duckdb/pool.d.ts#DuckdbStatement
+export interface DuckdbStatement {
+    bind(values: (string | number | null)[]): void;
+    runAndReadAll(): Promise<DuckdbReader>;
+}
 
 ### dist/etcd/index.d.ts#ETCD_CAPABILITIES
 export declare const ETCD_CAPABILITIES: CapabilityList;
@@ -3890,6 +4199,7 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
     readonly openStoreOf?: OpenStoreHost;
+    readonly callerOf?: CallerOf;
 }
 
 ### dist/module.d.ts#HostStore
@@ -4069,6 +4379,77 @@ export interface MysqlPool {
 ### dist/mysql/index.d.ts#mysqlAdapter
 export declare function mysqlAdapter({ catalog, pool }: MysqlAdapterOptions): Promise<StoreAdapter>;
 
+### dist/native/procedure-schemas.d.ts#FeatureListInput
+export interface FeatureListInput {
+    readonly store: string;
+}
+
+### dist/native/procedure-schemas.d.ts#FeatureListInputSchema
+export declare const FeatureListInputSchema: z.ZodType<FeatureListInput>;
+
+### dist/native/procedure-schemas.d.ts#FeatureListOutput
+export type FeatureListOutput = {
+    readonly ok: true;
+    readonly features: readonly FeatureRecord[];
+} | OpenStoreRefusal;
+
+### dist/native/procedure-schemas.d.ts#FeatureListOutputSchema
+export declare const FeatureListOutputSchema: z.ZodType<FeatureListOutput>;
+
+### dist/native/procedure-schemas.d.ts#NativeReadInput
+export interface NativeReadInput extends FeatureListInput {
+    readonly text: string;
+    readonly values?: readonly NativeValue[] | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/native/procedure-schemas.d.ts#NativeReadInputSchema
+export declare const NativeReadInputSchema: z.ZodType<NativeReadInput>;
+
+### dist/native/procedure-schemas.d.ts#NativeReadOutput
+export type NativeReadOutput = {
+    readonly ok: true;
+    readonly rows: readonly NativeRow[];
+    readonly more: boolean;
+} | StoreErrorAnswer | OpenStoreRefusal;
+
+### dist/native/procedure-schemas.d.ts#NativeReadOutputSchema
+export declare const NativeReadOutputSchema: z.ZodType<NativeReadOutput>;
+
+### dist/native/procedure-schemas.d.ts#NativeWriteInput
+export interface NativeWriteInput extends NativeReadInput {
+    readonly confirm?: string | undefined;
+}
+
+### dist/native/procedure-schemas.d.ts#NativeWriteInputSchema
+export declare const NativeWriteInputSchema: z.ZodType<NativeWriteInput>;
+
+### dist/native/procedure-schemas.d.ts#NativeWriteOutput
+export type NativeWriteOutput = {
+    readonly ok: true;
+    readonly done: false;
+    readonly confirm: string;
+} | {
+    readonly ok: true;
+    readonly done: true;
+    readonly rows: readonly NativeRow[];
+    readonly more: boolean;
+    readonly changes: number;
+} | StoreErrorAnswer | OpenStoreRefusal;
+
+### dist/native/procedure-schemas.d.ts#NativeWriteOutputSchema
+export declare const NativeWriteOutputSchema: z.ZodType<NativeWriteOutput>;
+
+### dist/native/procedure-schemas.d.ts#StoreErrorAnswer
+export interface StoreErrorAnswer {
+    readonly ok: false;
+    readonly code: "STORE_ERROR";
+    readonly message: string;
+}
+
+### dist/native/procedures.d.ts#CallerOf
+export type CallerOf = (context: ProcedureContext) => string | undefined;
+
 ### dist/owner-types.d.ts#MigrationPlanInput
 export interface MigrationPlanInput extends StoreInput {
     readonly changes: readonly SchemaChange[];
@@ -4181,6 +4562,7 @@ export interface PostgresClient {
     readonly query: (query: {
         readonly text: string;
         readonly values?: unknown[];
+        readonly queryMode?: "extended";
     }) => Promise<{
         readonly rows: SqlRecord[];
         readonly rowCount: number | null;
@@ -4301,6 +4683,7 @@ export interface SqlDriver {
     readonly read: <T>(program: () => SqlProgram<T>) => Promise<T>;
     readonly write: <T>(program: () => SqlProgram<T>) => Promise<T>;
     readonly follow: (next: SqlSchema, before: SqlSchema) => Promise<void>;
+    readonly text?: (mode: "read" | "write", sql: string, values: readonly SqlCell[], most: number) => Promise<SqlAnswer>;
     readonly watch?: (tell: (notes: readonly SqlNote[]) => void) => () => void;
     readonly close: () => Promise<void>;
 }
@@ -4327,24 +4710,30 @@ export declare function sqlAdapter({ dialect, driver, schema: first, capabilitie
 export interface SqlWords {
     readonly product: string;
     readonly values: string;
-    readonly keys: string;
+    readonly keys?: string;
     readonly container: string;
     readonly type: string;
     readonly feed: CapabilityLine;
     readonly totals?: readonly DifferenceId[];
     readonly definitions?: string;
+    readonly without?: Readonly<Partial<Record<FeatureLine, string>>>;
+    readonly reads?: string;
 }
 
 ### dist/sql/capabilities.d.ts#contractLine
 export declare const contractLine: (level: CapabilityLine["level"], how: string) => CapabilityLine;
 
+### dist/sql/capabilities.d.ts#dialectWords
+export declare const dialectWords: ({ features, native }: Pick<SqlDialect, "features" | "native">) => Pick<SqlWords, "without" | "reads">;
+
 ### dist/sql/capabilities.d.ts#sqlCapabilities
-export declare function sqlCapabilities({ product, values, keys, container, type, feed, totals, definitions }: SqlWords): CapabilityList;
+export declare function sqlCapabilities({ product, values, keys, container, type, feed, totals, definitions, without, reads }: SqlWords): CapabilityList;
 
 ### dist/sql/definitions.d.ts#DefinitionPlan
 export interface DefinitionPlan {
     readonly steps: readonly SqlStatement[];
     readonly copies: boolean;
+    readonly changes: boolean;
 }
 
 ### dist/sql/definitions.d.ts#META_TABLE
@@ -4393,7 +4782,7 @@ export interface SqlDialect {
     readonly nameBytes?: number;
     readonly parameters: number;
     readonly references: {
-        readonly form: "inline" | "constraint";
+        readonly form: "inline" | "constraint" | "none";
         readonly suffix: string;
         readonly checkedAt: "commit" | "write";
     };
@@ -4411,6 +4800,8 @@ export interface SqlDialect {
     readonly lock: string;
     readonly writes: SqlFrame;
     readonly definitions: SqlFrame;
+    readonly features?: SqlFeatures;
+    readonly native?: SqlNative;
     readonly faultOf: (error: unknown) => SqlFault | undefined;
 }
 
@@ -4432,6 +4823,17 @@ export interface SqlExpressions {
 ### dist/sql/dialect.d.ts#SqlFault
 export type SqlFault = "link" | "unique" | "value" | "range" | "retry";
 
+### dist/sql/dialect.d.ts#SqlFeatures
+export interface SqlFeatures {
+    readonly marks: SqlMarks;
+    readonly without: Readonly<Partial<Record<FeatureLine, string>>>;
+    readonly dropCheck: "CHECK" | "CONSTRAINT";
+    readonly triggerOfTable: boolean;
+    readonly place: readonly SqlStatement[];
+    readonly make: (text: string) => SqlStatement;
+    readonly read: (owned: ReadonlySet<string>) => SqlProgram<readonly StoreFeature[]>;
+}
+
 ### dist/sql/dialect.d.ts#SqlFrame
 export interface SqlFrame {
     readonly begin: readonly SqlStatement[];
@@ -4442,9 +4844,17 @@ export interface SqlFrame {
 ### dist/sql/dialect.d.ts#SqlKind
 export type SqlKind = "id" | "text" | "number" | "yes-no" | "json";
 
+### dist/sql/dialect.d.ts#SqlNative
+export interface SqlNative {
+    readonly how: string;
+    readonly reads: SqlFrame;
+    readonly read: (text: string, values: readonly SqlCell[], most: number) => readonly SqlStatement[];
+    readonly isWrite: (error: unknown) => boolean;
+}
+
 ### dist/sql/dialect.d.ts#SqlObject
 export interface SqlObject {
-    readonly kind: "index" | "key" | "trigger" | "function" | "schema";
+    readonly kind: "index" | "key" | "trigger" | "function" | "schema" | "sequence";
     readonly name: string;
     readonly sql: string;
 }
@@ -4467,6 +4877,30 @@ export declare const quotedName: ({ quote }: Pick<SqlDialect, "quote">, name: st
 ### dist/sql/dialect.d.ts#tableName
 export declare const tableName: (dialect: Pick<SqlDialect, "quote" | "schema">, stored: string) => string;
 
+### dist/sql/features/read.d.ts#readCreate
+export declare function readCreate(marks: SqlMarks, sql: string, take?: (owner: string, item: string) => StoreFeature | undefined): readonly StoreFeature[];
+
+### dist/sql/features/read.d.ts#readKey
+export declare function readKey(marks: SqlMarks, owner: string, sql: string): StoreFeature | undefined;
+
+### dist/sql/features/tokens.d.ts#SqlMarks
+export interface SqlMarks {
+    readonly names: string;
+    readonly escapes: boolean;
+}
+
+### dist/sql/features/tokens.d.ts#SqlToken
+export interface SqlToken {
+    readonly kind: "word" | "name" | "text" | "mark";
+    readonly value: string;
+    readonly at: number;
+    readonly end: number;
+    readonly depth: number;
+}
+
+### dist/sql/features/tokens.d.ts#tokensOf
+export declare function tokensOf({ names, escapes }: SqlMarks, sql: string): readonly SqlToken[];
+
 ### dist/sql/program.d.ts#SqlAnswer
 export interface SqlAnswer {
     readonly rows: readonly SqlRecord[];
@@ -4484,13 +4918,16 @@ export type SqlRecord = Readonly<Record<string, unknown>>;
 
 ### dist/sql/program.d.ts#SqlStatement
 export interface SqlStatement {
-    readonly kind: "read" | "write" | "define";
+    readonly kind: "read" | "write" | "define" | "native";
     readonly text: string;
     readonly parameters: readonly SqlCell[];
 }
 
 ### dist/sql/program.d.ts#define
 export declare const define: (text: string) => SqlStatement;
+
+### dist/sql/program.d.ts#native
+export declare const native: (text: string, parameters?: readonly SqlCell[]) => SqlStatement;
 
 ### dist/sql/program.d.ts#read
 export declare const read: (text: string, parameters?: readonly SqlCell[]) => SqlStatement;
@@ -4562,6 +4999,7 @@ export interface SqlReference {
 export interface SqlSchema {
     readonly tables: ReadonlyMap<string, SqlTable>;
     readonly incoming: ReadonlyMap<string, readonly SqlReference[]>;
+    readonly features: readonly FeatureUnit[];
 }
 
 ### dist/sql/tables.d.ts#SqlTable
@@ -4572,6 +5010,7 @@ export interface SqlTable {
     readonly indexes: readonly SqlIndex[];
     readonly keys: readonly SqlIndex[];
     readonly triggers: readonly SqlIndex[];
+    readonly clauses: readonly string[];
     readonly create: string;
     readonly createAs: (name: string) => string;
 }

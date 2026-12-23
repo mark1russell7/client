@@ -1,8 +1,8 @@
 /**
- * The speed gate of the stores. The claim: the extra time of a call through the datastore is `LIMIT_MS` or less, for a read, a write
- * and a page of a list, on SQLite and on MongoDB.
+ * The speed gate of the stores. The claim: the extra time of a call through the datastore is `LIMIT_MS` or less. The gate has a read,
+ * a write and a page of a list, on SQLite and on MongoDB.
  *
- * - The extra time of a round is the time of the arm minus the time of the driver in the same round, on the same runner.
+ * - The extra time of a round is the time of the arm minus the time of the driver. The two are from the same round on the same runner.
  * - The arm `again` is a second child of the same build. A large difference between the two is noise, and the gate gives `no read`.
  * - The arm `planted` has a delay in each call. The gate must see it in each case, or it gives `no read`: such a gate is blind.
  *
