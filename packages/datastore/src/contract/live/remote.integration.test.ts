@@ -58,7 +58,8 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
           return cut(request);
         }
         const messages = await liveAnswer(source, input.since, input.waitMs);
-        if (!online) return cut(request);
+        // The read of a page that is gone, or a read from before the cut, gets no answer
+        if (request.socket.destroyed) return;
         reads.push({ input, messages });
         return response.setHeader("content-type", "application/json").end(JSON.stringify({ messages }));
       })().catch((error: unknown) => response.writeHead(500).end(String(error)));
@@ -90,6 +91,8 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     online = false;
+    // The cut ends the long poll of the old page too
+    server.closeAllConnections();
     await value("globalThis.old = true");
     await connection.send("Page.reload", {}, sessionId);
     await expect.poll(() => value("globalThis.old === undefined && document.readyState"), { timeout: 20_000 }).toBe("complete");
@@ -102,6 +105,7 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
     online = true;
     await shows("a=2 b=5");
     const later = reads.slice(before);
+    expect(later.filter(({ input }) => input.since === 4)).toHaveLength(1);
     expect(later[0]!.input.since).toBe(4);
     expect(later.flatMap(({ messages }) => messages).flatMap((message) => (message.type === "changes" ? [...message.rows, ...message.out].map(({ id }) => id) : message.type === "caught-up" ? [] : [message.type]))).toEqual(["b", "c"]);
   }, 120_000);

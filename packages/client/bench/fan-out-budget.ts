@@ -6,8 +6,8 @@
  *
  * The block grows linearly with the subscribers: approximately 9 ms at 10,000 and 92 ms at 100,000. A slice of 256
  * handlers takes approximately 1 ms at each size. The pause of a minor GC makes the block of most
- * publishes, and the step of the longest block at 100,000 is not known. `block-steps.ts` reads the parts of the block, and
- * EVENTS.md has its numbers (roadmap CLI-137). The budget holds the block of the code of today, and a change that makes it longer blocks.
+ * publishes. One step of the incremental marking of V8 makes the longest block at 100,000, and the bus cannot divide it.
+ * `block-steps.ts` reads the parts of the block, and EVENTS.md has its numbers (roadmap CLI-137). The budget holds the block of the code of today, and a change that makes it longer blocks.
  */
 
 import { cpuEntry, runLimit } from "@mark1russell7/rigor-bench";
