@@ -203,7 +203,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 43 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 53 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -219,6 +219,7 @@ Each adapter gives a capability list: one line for each of the 43 capabilities. 
 | Define | `define-namespace`, `define-container`, `define-field`, `define-type`, `define-rename`, `define-move`, `define-drop`, `define-key`, `define-index`, `define-rule`, `define-link`, `define-relation` |
 | Key | `key-value`, `key-scan`, `key-expiry`, `key-swap`, `key-count` |
 | File | `file-value`, `file-range`, `file-list`, `file-versions`, `file-expiry` |
+| Document | `document-value`, `document-list`, `document-swap`, `document-key`, `document-guard`, `document-index`, `document-search`, `document-expiry`, `document-size`, `document-time` |
 
 [`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
 
@@ -244,14 +245,14 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `explain` gives the plan of a query: the program that does each step. It reads no row.
-- `keySpace` and `bucket` give the keys and the files of a container.
+- `keySpace`, `bucket` and `documents` give the keys, the files and the documents of a container.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 ### Keys and files
 
-A container of the shape `key` or `file` has its data next to the tables. The memory adapter keeps both. The other adapters keep tables only, so a change with such a container is refused.
+A container of the shape `key` or `file` has its data next to the tables. The memory adapter keeps both. The other adapters keep no keys and no files, so a change with such a container is refused.
 
 ```ts
 const shopStore = openDatastore({ catalog: shop, adapter: memoryAdapter() });
@@ -268,7 +269,51 @@ await photos.get("fern.png", { range: { start: 0, end: 8 } });
 - The core checks the pattern of a key, the type of a value, the type and the size of a file, and the time limit. An adapter gets only a good call.
 - `set` with an `expectedVersion` refuses a write over a newer value.
 - A list gives one page of 1,000 names at most. `after` gives the next page.
-- A container of the shape `document`, `graph` or `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
+- A container of the shape `graph` or `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
+
+### Documents
+
+A container of the shape `document` keeps nested documents. The MongoDB adapter and the memory adapter have it.
+
+```ts
+const orders: Catalog = {
+  workspace: "shop",
+  tables: [],
+  columns: [],
+  links: [],
+  containers: [{ id: "ctr-orders0000", shape: "document", name: "orders", title: "Orders", stored: "orders" }],
+  fields: [
+    { id: "fld-buyer00000", container: "ctr-orders0000", kind: "field", name: "buyer", stored: "buyer", value: { type: "object" }, required: true, order: 0 },
+    { id: "fld-mail000000", container: "ctr-orders0000", kind: "field", name: "mail", stored: "mail", value: { type: "string" }, parent: "fld-buyer00000", order: 0 },
+    { id: "fld-note000000", container: "ctr-orders0000", kind: "field", name: "note", stored: "note", value: { type: "string" }, order: 1 },
+  ],
+  keys: [{ id: "key-mail000000", container: "ctr-orders0000", name: "mail", fields: ["fld-mail000000"] }],
+  indexes: [{ id: "idx-note000000", container: "ctr-orders0000", name: "note", fields: ["fld-note000000"], kind: "text" }],
+};
+
+const documents = openDatastore({ catalog: orders, adapter: memoryAdapter() }).documents("orders");
+await documents.set("o1", { buyer: { mail: "a@example.org" }, note: "Two ferns" });
+await documents.search("ferns"); // [{ id: "o1", value: { ... }, version: "..." }]
+await documents.set("o2", { buyer: { mail: 5 } }); // The refusal BAD_ROWS
+```
+
+- The keys of a value are the stored names of the fields. A level with one field record or more permits no other name. A level with none permits each name.
+- The value `null` is an empty value. A field with the flag `required` refuses it, and a key does not hold it.
+- The core checks each document before the store gets it. A store with the line `document-guard` also has a validator, so it refuses a bad document of a different program.
+- A name of the first level does not start with `_` or `$`. The store has its own fields with such names.
+- `expectedVersion` refuses a write over a newer document, and `null` is for no document.
+
+Three settings of a container give its documents an end or an order.
+
+| Setting | What it does |
+| --- | --- |
+| `timeLimit` | A document goes after a time. The time starts at the write, or at a field with a date. |
+| `sizeLimit` | The container keeps its newest documents. The oldest ones go when a new one has no place. |
+| `timeField` | The store keeps the documents in the order of this field, and `span` reads a part of the time. |
+
+- A container with a `sizeLimit` or a `timeField` writes a document one time. It has no delete of one document. It gets the setting when it is made.
+- A container with a `timeField` has no key and no index of the words.
+- A stricter change reads the documents of its container, 10,000 at most. The answer names each document that breaks the new rule.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
 
@@ -338,6 +383,21 @@ const store = openDatastore({ catalog, adapter });
 - A partial filter keeps the tombstones and the empty cells out of each unique index.
 - At its start, the adapter sends `hello` to the server. The answer selects one of two capability lists.
 - The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
+
+The adapter keeps each container of documents in one collection. The definitions of the collection come from the catalog, at the start and at each change.
+
+| Record of the catalog | Definition in MongoDB |
+| --- | --- |
+| The fields and the rules | A validator with `$jsonSchema`. A rule that MongoDB reads in a different way stays with the core. |
+| A key | A unique index with a partial filter for the empty values. |
+| An index | An index on the nested paths, or a text index with no language. |
+| `timeLimit` | An index with an end time of zero seconds on the field `_ends`. A read hides a document whose time ended. |
+| `sizeLimit` | A capped collection. |
+| `timeField` | A time series collection on the field `_at`. It has no validator, so the core alone checks its documents. |
+
+- A change makes only the definitions that are different. It starts again after a failure, and a second start has no step.
+- MongoDB splits a text into words in its own way. For example, it reads `a_b` as one word, and the memory adapter reads two.
+- A time series collection has no unique ids. Two programs that write one id at the same moment can write two documents.
 
 The two lists are different in these lines. Each of them needs a replica set.
 
@@ -538,6 +598,10 @@ The datastore has no call yet for twelve capabilities, for example `search` and 
 | `datastore.catalog.check` | `{ catalog }` | It gives `{ ok, problems }`. Each problem has its rule, its record, its path and a message. |
 | `datastore.catalog.change` | `{ catalog, changes }` | It gives `{ ok, catalog, words, undo }`, or `{ ok, problems }`. It stores nothing: the caller keeps the catalog. |
 | `datastore.catalog.needs` | `{ store, changes }` or `{ catalog, changes }` | It gives `{ ok, needs, noData }`: each capability that the changes need. With `store`, each one has its line in the list of the store. |
+| `datastore.store.change` | `{ store, changes }` | It changes the definitions of an open store, and gives `{ ok, catalog, records }`. It is destructive. |
+| `datastore.document.search` | `{ store, container, text, limit }` | It gives `{ ok, documents }`: the documents with one of the words of a text. |
+| `datastore.document.span` | `{ store, container, from, to, limit }` | It gives `{ ok, documents }`: the documents of a part of the time. |
+| `datastore.document.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
@@ -549,6 +613,18 @@ The datastore has no call yet for twelve capabilities, for example `search` and 
 | `datastore.query.expand` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the query with plain joins in the place of each step along a link. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
+
+### Change an open store
+
+```ts
+const module = createDatastoreModule({
+  openStoreOf: ({ store, use }, context) => (mayUse(context, store, use) ? stores.get(store) : undefined),
+});
+```
+
+- The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the use `read` names the container.
+- Without the option, `datastore.store.change` and `datastore.document.*` open no store. `storeOf` alone gives no caller a write.
+- A refused change gives `{ ok: false, code }`. The code `PROBLEMS` has the problems in words, and the first 100 rows or documents with a problem.
 
 ### Saved queries
 
@@ -577,6 +653,8 @@ The name of a span of a call to the store is the operation and the id of the tab
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
+
+The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents or of the indexes.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 

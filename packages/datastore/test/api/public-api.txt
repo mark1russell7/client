@@ -6,6 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
+CHANGE_ROWS: dist/document/procedure-schemas.d.ts#CHANGE_ROWS
 CapabilitiesInput: dist/types.d.ts#CapabilitiesInput
 CapabilitiesInputSchema: dist/types.d.ts#CapabilitiesInputSchema
 CapabilitiesOutput: dist/types.d.ts#CapabilitiesOutput
@@ -41,6 +42,16 @@ DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 DATASTORE_WATCH_EVENT: dist/telemetry.d.ts#DATASTORE_WATCH_EVENT
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
+DocumentIndexesOutput: dist/document/procedure-schemas.d.ts#DocumentIndexesOutput
+DocumentIndexesOutputSchema: dist/document/procedure-schemas.d.ts#DocumentIndexesOutputSchema
+DocumentListOutput: dist/document/procedure-schemas.d.ts#DocumentListOutput
+DocumentListOutputSchema: dist/document/procedure-schemas.d.ts#DocumentListOutputSchema
+DocumentPlace: dist/document/procedure-schemas.d.ts#DocumentPlace
+DocumentPlaceSchema: dist/document/procedure-schemas.d.ts#DocumentPlaceSchema
+DocumentSearchInput: dist/document/procedure-schemas.d.ts#DocumentSearchInput
+DocumentSearchInputSchema: dist/document/procedure-schemas.d.ts#DocumentSearchInputSchema
+DocumentSpanInput: dist/document/procedure-schemas.d.ts#DocumentSpanInput
+DocumentSpanInputSchema: dist/document/procedure-schemas.d.ts#DocumentSpanInputSchema
 ExplainInput: dist/types.d.ts#ExplainInput
 ExplainInputSchema: dist/types.d.ts#ExplainInputSchema
 ExplainOutput: dist/types.d.ts#ExplainOutput
@@ -57,12 +68,21 @@ FileReadOutput: dist/types.d.ts#FileReadOutput
 FileReadOutputSchema: dist/types.d.ts#FileReadOutputSchema
 type HostRow: dist/file-cell/read.d.ts#HostRow
 HostStore: dist/module.d.ts#HostStore
+OPEN_STORE_CODES: dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
+type OpenHostStore: dist/document/procedures.d.ts#OpenHostStore
+type OpenStoreHost: dist/document/procedures.d.ts#OpenStoreHost
+OpenStoreRefusal: dist/document/procedure-schemas.d.ts#OpenStoreRefusal
+type OpenStoreUse: dist/document/procedures.d.ts#OpenStoreUse
 QueryNamesInput: dist/types.d.ts#QueryNamesInput
 QueryNamesInputSchema: dist/types.d.ts#QueryNamesInputSchema
 QueryNamesOutput: dist/types.d.ts#QueryNamesOutput
 QueryNamesOutputSchema: dist/types.d.ts#QueryNamesOutputSchema
 QueryNamesProblem: dist/types.d.ts#QueryNamesProblem
 SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
+StoreChangeInput: dist/document/procedure-schemas.d.ts#StoreChangeInput
+StoreChangeInputSchema: dist/document/procedure-schemas.d.ts#StoreChangeInputSchema
+StoreChangeOutput: dist/document/procedure-schemas.d.ts#StoreChangeOutput
+StoreChangeOutputSchema: dist/document/procedure-schemas.d.ts#StoreChangeOutputSchema
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
@@ -142,6 +162,7 @@ ShapeLists: dist/catalog/records.d.ts#ShapeLists
 ShapeRecords: dist/catalog/shapes.d.ts#ShapeRecords
 type ShapeUser: dist/catalog/shape-refs.d.ts#ShapeUser
 Side: dist/catalog/records.d.ts#Side
+SizeLimit: dist/catalog/shapes.d.ts#SizeLimit
 Stamp: dist/catalog/records.d.ts#Stamp
 Stamped: dist/catalog/change.d.ts#Stamped
 TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
@@ -195,6 +216,11 @@ DatastoreRefusal: dist/contract/refusal.d.ts#DatastoreRefusal
 DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
 DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
 DatastoreWrite: dist/contract/datastore.d.ts#DatastoreWrite
+type DocumentEntry: dist/contract/documents.d.ts#DocumentEntry
+type DocumentSpan: dist/contract/documents.d.ts#DocumentSpan
+type DocumentValue: dist/contract/documents.d.ts#DocumentValue
+type DocumentWriteOptions: dist/contract/documents.d.ts#DocumentWriteOptions
+type Documents: dist/contract/documents.d.ts#Documents
 EVIDENCE: dist/contract/capabilities.d.ts#EVIDENCE
 type FileContent: dist/contract/bucket.d.ts#FileContent
 type FileGetOptions: dist/contract/bucket.d.ts#FileGetOptions
@@ -259,6 +285,9 @@ type StoreBucket: dist/contract/bucket.d.ts#StoreBucket
 StoreChange: dist/contract/adapter.d.ts#StoreChange
 StoreCollection: dist/contract/adapter.d.ts#StoreCollection
 StoreContainer: dist/contract/adapter.d.ts#StoreContainer
+type StoreDocumentWrite: dist/contract/documents.d.ts#StoreDocumentWrite
+type StoreDocuments: dist/contract/documents.d.ts#StoreDocuments
+type StoreIndex: dist/contract/documents.d.ts#StoreIndex
 type StoreKeySpace: dist/contract/key-space.d.ts#StoreKeySpace
 StorePlan: dist/contract/adapter.d.ts#StorePlan
 StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
@@ -354,12 +383,12 @@ MONGO_REPLICA_CAPABILITIES: dist/mongo/index.d.ts#MONGO_REPLICA_CAPABILITIES
 MONGO_SINGLE_CAPABILITIES: dist/mongo/index.d.ts#MONGO_SINGLE_CAPABILITIES
 MONGO_SYSTEM: dist/mongo/index.d.ts#MONGO_SYSTEM
 MongoAdapterOptions: dist/mongo/index.d.ts#MongoAdapterOptions
-MongoCellType: dist/mongo/index.d.ts#MongoCellType
-MongoUniqueIndex: dist/mongo/index.d.ts#MongoUniqueIndex
+type MongoCellType: dist/mongo/definitions.d.ts#MongoCellType
+type MongoUniqueIndex: dist/mongo/definitions.d.ts#MongoUniqueIndex
 REPLICA_SET: dist/mongo/index.d.ts#REPLICA_SET
 mongoAdapter: dist/mongo/index.d.ts#mongoAdapter
 mongoCapabilities: dist/mongo/index.d.ts#mongoCapabilities
-mongoIndexes: dist/mongo/index.d.ts#mongoIndexes
+mongoIndexes: dist/mongo/definitions.d.ts#mongoIndexes
 watchLogger: dist/mongo/index.d.ts#watchLogger
 
 ## ./move (dist/move/index.d.ts): names
@@ -822,6 +851,8 @@ export interface ContainerRecord extends CatalogRecord, ContainerSettings {
 ### dist/catalog/shapes.d.ts#ContainerSettings
 export interface ContainerSettings {
     readonly timeLimit?: TimeLimit;
+    readonly sizeLimit?: SizeLimit;
+    readonly timeField?: string;
     readonly keyPattern?: string;
     readonly valueType?: ValueType;
     readonly types?: readonly string[];
@@ -976,6 +1007,12 @@ export interface ShapeRecords {
     readonly relations: RelationRecord;
 }
 
+### dist/catalog/shapes.d.ts#SizeLimit
+export interface SizeLimit {
+    readonly bytes: number;
+    readonly records?: number;
+}
+
 ### dist/catalog/shapes.d.ts#TimeLimit
 export interface TimeLimit {
     readonly seconds: number;
@@ -1051,6 +1088,7 @@ export interface StoreAdapter {
     observe?(listener: (changes: readonly StoreChange[]) => void): () => void;
     keySpace?(container: StoreContainer): StoreKeySpace;
     bucket?(container: StoreContainer): StoreBucket;
+    documents?(container: StoreContainer, form: () => DocumentForm): StoreDocuments;
     close(): Promise<void>;
 }
 
@@ -1340,10 +1378,50 @@ export declare const CAPABILITIES: {
         readonly group: "file";
         readonly title: "Remove a file after a time";
     };
+    readonly "document-value": {
+        readonly group: "document";
+        readonly title: "Keep a nested document";
+    };
+    readonly "document-list": {
+        readonly group: "document";
+        readonly title: "List the documents";
+    };
+    readonly "document-swap": {
+        readonly group: "document";
+        readonly title: "Refuse a document over a newer one";
+    };
+    readonly "document-key": {
+        readonly group: "document";
+        readonly title: "Hold a nested value one time";
+    };
+    readonly "document-guard": {
+        readonly group: "document";
+        readonly title: "Refuse a bad document of a different program";
+    };
+    readonly "document-index": {
+        readonly group: "document";
+        readonly title: "Index a nested field";
+    };
+    readonly "document-search": {
+        readonly group: "document";
+        readonly title: "Find documents by their words";
+    };
+    readonly "document-expiry": {
+        readonly group: "document";
+        readonly title: "Remove a document after a time";
+    };
+    readonly "document-size": {
+        readonly group: "document";
+        readonly title: "Keep the newest documents of a size";
+    };
+    readonly "document-time": {
+        readonly group: "document";
+        readonly title: "Keep the documents in the order of the time";
+    };
 };
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
-export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file"];
+export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document"];
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_IDS
 export declare const CAPABILITY_IDS: readonly CapabilityId[];
@@ -1427,6 +1505,7 @@ export interface Datastore<C = never> {
     collection(table: string): CollectionStorage<DatastoreRow>;
     keySpace(container: string): KeySpace;
     bucket(container: string): Bucket;
+    documents(container: string): Documents;
     write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     query(query: unknown): Promise<QueryResult>;
     explain(query: unknown): Promise<QueryExplanation>;
@@ -1466,6 +1545,71 @@ export declare const changeNeeds: (before: Catalog, after: Catalog) => readonly 
 
 ### dist/contract/definitions.d.ts#definitionNeeds
 export declare function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[];
+
+### dist/contract/documents.d.ts#DocumentEntry
+export interface DocumentEntry {
+    readonly id: string;
+    readonly value: DocumentValue;
+    readonly version: string;
+}
+
+### dist/contract/documents.d.ts#DocumentSpan
+export interface DocumentSpan {
+    readonly from?: number | undefined;
+    readonly to?: number | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/contract/documents.d.ts#DocumentValue
+export type DocumentValue = Readonly<Record<string, unknown>>;
+
+### dist/contract/documents.d.ts#DocumentWriteOptions
+export interface DocumentWriteOptions {
+    readonly seconds?: number | undefined;
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/contract/documents.d.ts#Documents
+export interface Documents {
+    get(id: string): Promise<DocumentEntry | undefined>;
+    set(id: string, value: DocumentValue, options?: DocumentWriteOptions): Promise<void>;
+    delete(id: string): Promise<boolean>;
+    list(page?: PageOptions): Promise<readonly DocumentEntry[]>;
+    search(text: string, options?: {
+        readonly limit?: number | undefined;
+    }): Promise<readonly DocumentEntry[]>;
+    span(span?: DocumentSpan): Promise<readonly DocumentEntry[]>;
+    indexes(): Promise<readonly StoreIndex[]>;
+}
+
+### dist/contract/documents.d.ts#StoreDocumentWrite
+export interface StoreDocumentWrite {
+    readonly expectedVersion?: string | null | undefined;
+    readonly seconds?: number | undefined;
+    readonly from?: number | undefined;
+    readonly at?: number | undefined;
+}
+
+### dist/contract/documents.d.ts#StoreDocuments
+export interface StoreDocuments {
+    get(id: string): Promise<DocumentEntry | undefined>;
+    set(id: string, value: DocumentValue, options: StoreDocumentWrite): Promise<void>;
+    delete(id: string): Promise<boolean>;
+    list?(page: PageOptions & {
+        readonly limit: number;
+    }): Promise<readonly DocumentEntry[]>;
+    search?(words: readonly string[], limit: number): Promise<readonly DocumentEntry[]>;
+    span?(span: DocumentSpan & {
+        readonly limit: number;
+    }): Promise<readonly DocumentEntry[]>;
+    indexes?(): Promise<readonly StoreIndex[]>;
+}
+
+### dist/contract/documents.d.ts#StoreIndex
+export interface StoreIndex {
+    readonly id: string;
+    readonly kind: "key" | "value" | "text";
+}
 
 ### dist/contract/key-space.d.ts#KeyEntry
 export interface KeyEntry {
@@ -1850,6 +1994,103 @@ export interface RowProblem {
 ### dist/contract/refusal.d.ts#isDatastoreRefusal
 export declare function isDatastoreRefusal(error: unknown): boolean;
 
+### dist/document/procedure-schemas.d.ts#CHANGE_ROWS
+export declare const CHANGE_ROWS = 100;
+
+### dist/document/procedure-schemas.d.ts#DocumentIndexesOutput
+export type DocumentIndexesOutput = {
+    readonly ok: true;
+    readonly indexes: readonly StoreIndex[];
+} | OpenStoreRefusal;
+
+### dist/document/procedure-schemas.d.ts#DocumentIndexesOutputSchema
+export declare const DocumentIndexesOutputSchema: z.ZodType<DocumentIndexesOutput>;
+
+### dist/document/procedure-schemas.d.ts#DocumentListOutput
+export type DocumentListOutput = {
+    readonly ok: true;
+    readonly documents: readonly DocumentEntry[];
+} | OpenStoreRefusal;
+
+### dist/document/procedure-schemas.d.ts#DocumentListOutputSchema
+export declare const DocumentListOutputSchema: z.ZodType<DocumentListOutput>;
+
+### dist/document/procedure-schemas.d.ts#DocumentPlace
+export interface DocumentPlace {
+    readonly store: string;
+    readonly container: string;
+}
+
+### dist/document/procedure-schemas.d.ts#DocumentPlaceSchema
+export declare const DocumentPlaceSchema: z.ZodType<DocumentPlace>;
+
+### dist/document/procedure-schemas.d.ts#DocumentSearchInput
+export interface DocumentSearchInput extends DocumentPlace {
+    readonly text: string;
+    readonly limit?: number | undefined;
+}
+
+### dist/document/procedure-schemas.d.ts#DocumentSearchInputSchema
+export declare const DocumentSearchInputSchema: z.ZodType<DocumentSearchInput>;
+
+### dist/document/procedure-schemas.d.ts#DocumentSpanInput
+export interface DocumentSpanInput extends DocumentPlace, DocumentSpan {
+}
+
+### dist/document/procedure-schemas.d.ts#DocumentSpanInputSchema
+export declare const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput>;
+
+### dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
+export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS"];
+
+### dist/document/procedure-schemas.d.ts#OpenStoreRefusal
+export interface OpenStoreRefusal {
+    readonly ok: false;
+    readonly code: (typeof OPEN_STORE_CODES)[number];
+    readonly message: string;
+    readonly capability?: CapabilityId;
+}
+
+### dist/document/procedure-schemas.d.ts#StoreChangeInput
+export interface StoreChangeInput {
+    readonly store: string;
+    readonly changes: readonly SchemaChange[];
+}
+
+### dist/document/procedure-schemas.d.ts#StoreChangeInputSchema
+export declare const StoreChangeInputSchema: z.ZodType<StoreChangeInput>;
+
+### dist/document/procedure-schemas.d.ts#StoreChangeOutput
+export type StoreChangeOutput = {
+    readonly ok: true;
+    readonly catalog: Catalog;
+    readonly records: number;
+} | {
+    readonly ok: false;
+    readonly code: "PROBLEMS";
+    readonly problems: readonly string[];
+    readonly rows: readonly RowProblem[];
+} | OpenStoreRefusal;
+
+### dist/document/procedure-schemas.d.ts#StoreChangeOutputSchema
+export declare const StoreChangeOutputSchema: z.ZodType<StoreChangeOutput>;
+
+### dist/document/procedures.d.ts#OpenHostStore
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents">;
+
+### dist/document/procedures.d.ts#OpenStoreHost
+export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => OpenHostStore | undefined | Promise<OpenHostStore | undefined>;
+
+### dist/document/procedures.d.ts#OpenStoreUse
+export type OpenStoreUse = {
+    readonly store: string;
+    readonly use: "read";
+    readonly container: string;
+} | {
+    readonly store: string;
+    readonly use: "define";
+};
+
 ### dist/file-cell/cell.d.ts#CellFileRecord
 export interface CellFileRecord {
     readonly cell: FileCell;
@@ -2114,6 +2355,7 @@ export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
 export interface DatastoreHostOptions {
     readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
     readonly files?: FileCellHost;
+    readonly openStoreOf?: OpenStoreHost;
 }
 
 ### dist/module.d.ts#HostStore
@@ -2129,6 +2371,22 @@ export declare const datastoreModule: ProcedureModule;
 
 ### dist/module.d.ts#registerDatastoreProcedures
 export declare function registerDatastoreProcedures(registry?: ProcedureRegistry): void;
+
+### dist/mongo/definitions.d.ts#MongoCellType
+export type MongoCellType = "string" | "number" | "bool";
+
+### dist/mongo/definitions.d.ts#MongoUniqueIndex
+export interface MongoUniqueIndex {
+    readonly collection: string;
+    readonly name: string;
+    readonly key: Readonly<Record<string, 1>>;
+    readonly partialFilterExpression: Readonly<Record<string, {
+        readonly $type: MongoCellType;
+    }>>;
+}
+
+### dist/mongo/definitions.d.ts#mongoIndexes
+export declare function mongoIndexes(catalog: Catalog, prefix?: string): MongoUniqueIndex[];
 
 ### dist/mongo/index.d.ts#MONGO_REPLICA_CAPABILITIES
 export declare const MONGO_REPLICA_CAPABILITIES: CapabilityList;
@@ -2147,32 +2405,17 @@ export interface MongoAdapterOptions {
     readonly prefix?: string;
     readonly counters?: string;
     readonly topology?: "auto" | "single-server";
-}
-
-### dist/mongo/index.d.ts#MongoCellType
-export type MongoCellType = "string" | "number" | "bool";
-
-### dist/mongo/index.d.ts#MongoUniqueIndex
-export interface MongoUniqueIndex {
-    readonly collection: string;
-    readonly name: string;
-    readonly key: Readonly<Record<string, 1>>;
-    readonly partialFilterExpression: Readonly<Record<string, {
-        readonly $type: MongoCellType;
-    }>>;
+    readonly now?: () => number;
 }
 
 ### dist/mongo/index.d.ts#REPLICA_SET
 export declare const REPLICA_SET = "a replica set";
 
 ### dist/mongo/index.d.ts#mongoAdapter
-export declare function mongoAdapter({ client, database, catalog: first, prefix, counters, topology }: MongoAdapterOptions): Promise<StoreAdapter>;
+export declare function mongoAdapter({ client, database, catalog: first, prefix, counters, topology, now }: MongoAdapterOptions): Promise<StoreAdapter>;
 
 ### dist/mongo/index.d.ts#mongoCapabilities
 export declare function mongoCapabilities(replicaSet: boolean): CapabilityList;
-
-### dist/mongo/index.d.ts#mongoIndexes
-export declare function mongoIndexes(catalog: Catalog, prefix?: string): MongoUniqueIndex[];
 
 ### dist/mongo/index.d.ts#watchLogger
 export declare function watchLogger(): Logger;

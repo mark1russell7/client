@@ -1,6 +1,6 @@
 /** The documents of the MongoDB adapter: the small steps of the document family, as calls of one collection. */
 
-import type { Collection, Db, Document, Filter } from "mongodb";
+import { ObjectId, type Collection, type Db, type Document, type Filter } from "mongodb";
 import type { StoreDocuments } from "../contract/documents.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { documentFamily, type DocumentRecord, type DocumentRecords, type WriteOutcome } from "../document/family.js";
@@ -98,8 +98,8 @@ function mongoRecords(documents: () => Collection<Stored>, form: () => DocumentF
   };
 }
 
-/** This function gives the documents of a container in a database. The form gives the name of the collection, so the first call finds it. */
+/** This function gives the documents of a container in a database. The form gives the name of the collection, so the first use finds it. */
 export function mongoDocuments(db: Db, form: () => DocumentForm, prefix: string, now: () => number): Required<StoreDocuments> {
   let collection: Collection<Stored> | undefined;
-  return documentFamily(mongoRecords(() => (collection ??= db.collection<Stored>(documentCollection(form(), prefix))), form, now), form, { now, version: () => crypto.randomUUID() });
+  return documentFamily(mongoRecords(() => (collection ??= db.collection<Stored>(documentCollection(form(), prefix))), form, now), form, { now, version: () => new ObjectId().toHexString() });
 }
