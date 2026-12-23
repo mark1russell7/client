@@ -132,7 +132,9 @@ export function fakeRedis(clock: () => number): FakeRedis {
       if (kind !== "string") writes["DEL"]!(key, []);
       for (let at = 0; at < rest.length; ) {
         const count = Number(rest[at]);
-        writes[rest[at + 1]!]!(key, rest.slice(at + 2, at + 1 + count));
+        const write = writeOf.get(rest[at + 1]!);
+        if (typeof write !== "function") throw new Error(`ERR unknown command '${rest[at + 1]}'`);
+        write(key, rest.slice(at + 2, at + 1 + count));
         at += count + 1;
       }
       if (ms !== "") writes["PEXPIRE"]!(key, [ms!]);
@@ -151,6 +153,9 @@ export function fakeRedis(clock: () => number): FakeRedis {
     },
   };
 
+  // The names of the commands can come from a socket, so a map has them: it has no name of its own.
+  const [writeOf, scriptOf] = [new Map(Object.entries(writes)), new Map(Object.entries(scripts))];
+
   return {
     log,
     send: async (words) => {
@@ -158,7 +163,9 @@ export function fakeRedis(clock: () => number): FakeRedis {
       const [name, ...rest] = words as [string, ...string[]];
       if (name === "EVAL") {
         const [text, , key, ...own] = rest as [string, string, string, ...string[]];
-        return scripts[text]!(key, own);
+        const script = scriptOf.get(text);
+        if (typeof script !== "function") throw new Error("ERR unknown script");
+        return script(key, own);
       }
       if (name === "EXISTS") return find(rest[0]!) === undefined ? 0 : 1;
       if (name === "SCAN") {
@@ -171,8 +178,9 @@ export function fakeRedis(clock: () => number): FakeRedis {
         const found = keys.slice(Math.max(0, start - 1), start + step).filter((key) => isMatch(key) && find(key)?.kind === kind);
         return [start + step >= keys.length ? "0" : String(start + step), found];
       }
-      if (name in writes) return writes[name]!(rest[0]!, rest.slice(1)) ?? "OK";
-      throw new Error(`ERR unknown command '${name}'`);
+      const write = writeOf.get(name);
+      if (typeof write !== "function") throw new Error(`ERR unknown command '${name}'`);
+      return write(rest[0]!, rest.slice(1)) ?? "OK";
     },
     subscribe: async (pattern, listener) => {
       const isMatch = matcherOf(pattern);
