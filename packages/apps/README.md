@@ -14,7 +14,7 @@ A host registers the procedures with `createRegistry(appsModule)`, or with `impo
 
 ## The manifest
 
-An app is a named set of declarations with a version. Each manifest has seven parts:
+An app is a named set of declarations with a version. Each manifest has these seven parts. An app with code of its own also has [code parts](#the-code-parts).
 
 | Part | Field | What it holds |
 | --- | --- | --- |
@@ -72,15 +72,66 @@ A power gets a line when one real app needs it. Import and export waits for its 
 
 ## The checks
 
-`checkApp(manifest, { apps })` gives `{ ok, problems }`. Each problem has a code, the path of its field, its JSON Pointer and a message.
+`checkApp(manifest, { apps, source, open })` gives `{ ok, problems }`. Each problem has a code, the path of its field, its JSON Pointer and a message. All three options are optional.
 
-1. The JSON Schema `APP_SCHEMA` checks the form of each field. A manifest with a schema problem gets no more checks.
+1. The JSON Schema `APP_SCHEMA` checks the form of each field. A manifest with the problem `schema` gets no more checks. A bad form in a code part has the code `code-form`, and it does not stop the checks 2 to 5.
 2. Each name is unique in its list. Each name resolves: a shape, an operation, a role or an app.
 3. Each line of the powers has the name of a known power, and each shape of the line can have the power. Each right is a right of a procedure family.
 4. Each stored shape has an upgrade step to each of its versions. A shape gives one problem, for its first missing step. The highest version of a shape is `SHAPE_VERSION_LIMIT` (1000).
 5. The dependencies make no cycle. The check reads the dependencies of the other apps in `apps`.
+6. The code parts obey the rules of the next section.
 
 `describeApp(manifest)` gives the names and the counts of an app. It also gives the powers that each shape can have, and the powers that it has. Two more lists are the operations on a schedule, and the operations that no grant lets a role call.
+
+## The code parts
+
+An app can have components and procedures of its own. The manifest names them, and the code is in modules in the folder of the app. The two fields are optional, and each one has 1 to 50 items.
+
+```json
+{
+  "components": [
+    {
+      "name": "notes-board",
+      "title": "The notes",
+      "module": "parts/board.ts",
+      "export": "board",
+      "schema": { "type": "object", "required": ["limit"], "properties": { "limit": { "type": "integer" } } },
+      "props": { "limit": 20 },
+      "data": "notes.list",
+      "on": { "add": "notes.add" }
+    }
+  ],
+  "procedures": [
+    { "name": "notes.list", "module": "parts/notes.ts", "export": "list", "calls": ["datastore.rows"] },
+    { "name": "notes.add", "module": "parts/notes.ts", "export": "add", "calls": ["datastore.rowSave"] }
+  ]
+}
+```
+
+- A component names its module, an export of it and the JSON Schema of its props. `data` names the procedure that gives its data. `on` names the procedure of each event.
+- A procedure has the name of an operation of the app. Thus the grants and the writes of the operation apply to it. `calls` names each procedure of the platform that its handler calls.
+- `needs.rights` gives the rights of these calls. The example needs `tables.read` and `tables.write`.
+- A module is a `.ts` file in the folder of the app. A path out of the folder and a path in `db/` are refused.
+
+| Code | The problem |
+| --- | --- |
+| `code-form` | A field of a code part has a bad form, or its name is unknown. |
+| `code-place` | A saved app has a code part. |
+| `code-name` | Two code parts have one name, or a procedure has the name of no operation. |
+| `code-link` | `data` or `on` names a procedure that the app does not have. |
+| `code-props` | The `schema` is not a JSON Schema, or the `props` do not fit it. |
+| `code-needs` | No right of the app permits a call. The code is also for a call that writes when the operation has no `writes`. |
+
+A host gives two facts to the check:
+
+- `source` is `folder` or `saved`, and the default is `folder`. Only an app in a folder has code parts, because a person reviews its files.
+- `open` is the set of the platform procedures that the host opens to an app. The default is each procedure of the families. A right that no open procedure needs gives `unknown-right`.
+
+Give `source: "saved"` for each manifest that no person reviewed. The check of a folder app runs the patterns of a component schema on the props, and a bad pattern can be slow. The check of a saved app does not read these schemas.
+
+`readCode(manifest, { source, open })` gives `{ code, problems }`. When there is a problem, `code` has no component and no procedure. This package loads no module. A host loads the modules of an app only when `checkApp` finds no problem.
+
+The check reads only what the manifest says. A handler can do other calls when it runs, so the host also refuses each call with `refusalOfCall`. `operationWrites` tells if an operation writes, and `readRights` gives the rights for one that does not.
 
 ## The procedure families and the rights of a call
 
@@ -198,9 +249,9 @@ const undo = inverseOf(changes); // its apply to after gives before
 | Op | What it changes |
 | --- | --- |
 | `set` | A single field: `$schema`, the name, the title, the owner, the version, `keepDays`, `install`, `remove`, `rights`, or one power line, for example `powers.pages`. The value `null` is an absent field. |
-| `add`, `remove` | An item of a list: shapes, operations, roles, grants, apps or upgrades. The change names the key of the item before it. |
+| `add`, `remove` | An item of a list: shapes, operations, roles, grants, apps, upgrades, components or procedures. The change names the key of the item before it. |
 | `edit` | An item of a list, with the same key. |
-| `rename` | A shape, an operation or a role, and each reference to it: links, operations, grants, upgrade steps and power lines. |
+| `rename` | A shape, an operation or a role, and each reference to it: links, operations, grants, upgrade steps, power lines and code parts. |
 
 Each change holds the value before it and the value after it. A change that does not fit gives a problem with the JSON Pointer of the change, and no manifest. `readAppChange` reads a change from data and gives the path of the first bad field, for example `/changes/3/list`.
 
@@ -212,13 +263,16 @@ Each change holds the value before it and the value after it. A change that does
 - a list, or the power lines, with more items than `APP_LIST_LIMIT` (1000). The rule also holds for a list in an item, for example `reads`.
 - a manifest with more values than `APP_VALUE_LIMIT` (20000)
 
-A version in the middle of a history can have other problems.
+- an empty list of components or of procedures. The first item adds the list, and the last item removes it.
+
+A version in the middle of a history can have other problems, for example a code part in a saved app.
 
 `diffApps` uses O(n log n) time and O(n) memory for a list of n items. It needs two manifests with these properties:
 
 - Each manifest is a JSON value.
 - Each item of a list has a key, and each key comes one time in its list.
 - No power line has the value `null`.
+- No list of components or of procedures is empty.
 
 A manifest that `readAppDoc` accepts has these properties. A manifest without one of them causes an `AppsError` with the code `INVALID_MANIFEST`. `diffApps` does not check the size or the other rules of `readAppDoc`.
 
@@ -237,7 +291,7 @@ The generated manifests have texts with lone surrogates. These texts are valid J
 
 | Procedure | Input | Output |
 | --- | --- | --- |
-| `apps.check` | `{ manifest, apps? }` | `{ ok, problems }` |
+| `apps.check` | `{ manifest, apps?, source?, open? }` | `{ ok, problems }` |
 | `apps.describe` | `{ manifest }` | the description. A manifest with a problem gives the error `INVALID_MANIFEST`. |
 | `apps.ofArtifact` | `{ artifact, folder }` | `{ manifest, gaps }` |
 | `apps.families` | `{}` | `{ families }`: each procedure with its right, and with its schemas when the host has it |
