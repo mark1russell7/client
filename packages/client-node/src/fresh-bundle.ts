@@ -185,7 +185,7 @@ const plugin = (sources: Map<string, string>): Plugin => ({
         ];
         const line = `var ${declared.join(", ")};`;
         // The declaration goes on the first line (after a hashbang), so the line numbers stay those of the source.
-        text = text.startsWith("#!") ? text.replace(/^(#![^\n]*\n)/, `$1${line}`) : line + text;
+        text = text.startsWith("#!") ? text.replace(/^#![^\n]*\n/, (hashbang) => hashbang + line) : line + text;
       }
       const ext = extname(args.path).slice(1);
       return { contents: text, loader: LOADERS[ext] ?? (ext as Loader) };

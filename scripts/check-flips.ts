@@ -236,7 +236,7 @@ function sizeFlips(): Flip[] {
     if (!html.includes("</head>")) throw new Error(`${page} has no head`);
     return new Map([
       [join(dist, name), text],
-      [page, html.replace("</head>", `${tag(`${base}${name}`)}</head>`)],
+      [page, html.replace("</head>", () => `${tag(`${base}${name}`)}</head>`)],
     ]);
   };
   const flips: Flip[] = [];

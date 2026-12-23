@@ -32,7 +32,7 @@ export interface DocumentRecords {
   /** This method writes a new record. It gives `there` when a record has the id. */
   insert(record: DocumentRecord): Promise<WriteOutcome>;
   /** This method writes over the record with the id. With a version, it writes only over that version. Without it, it also writes a new record. */
-  replace(record: DocumentRecord, version?: string): Promise<WriteOutcome>;
+  overwrite(record: DocumentRecord, version?: string): Promise<WriteOutcome>;
   /** This method removes the record with the id, and tells if it was there. */
   remove(id: string): Promise<boolean>;
   /** This method removes the records whose time ended. */
@@ -93,11 +93,11 @@ export function documentFamily(records: DocumentRecords, form: () => DocumentFor
         throw new DatastoreRefusal("BAD_ROWS", "A container with a size limit or a field of the time writes a document one time, and a document has this id");
       }
       if (expectedVersion === undefined) {
-        await write(() => records.replace(record));
+        await write(() => records.overwrite(record));
         return;
       }
       const found = await current(id);
-      if (found?.version !== expectedVersion || (await write(() => records.replace(record, expectedVersion))) !== "done") documentConflict(id, expectedVersion, found?.version === expectedVersion ? await current(id) : found);
+      if (found?.version !== expectedVersion || (await write(() => records.overwrite(record, expectedVersion))) !== "done") documentConflict(id, expectedVersion, found?.version === expectedVersion ? await current(id) : found);
     },
     delete: async (id) => {
       const found = await current(id);

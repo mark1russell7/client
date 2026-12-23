@@ -74,7 +74,7 @@ function mongoRecords(documents: () => Collection<Stored>, form: () => DocumentF
         return outcomeOf(error);
       }
     },
-    replace: async (record, version) => {
+    overwrite: async (record, version) => {
       const { _id, ...rest } = toStored(record);
       try {
         const { matchedCount } = await documents().replaceOne({ _id, ...(version === undefined ? {} : { _version: version }) }, rest, { upsert: version === undefined });
