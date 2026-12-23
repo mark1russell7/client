@@ -53,6 +53,12 @@ describe("APP_FAMILIES", () => {
     ["datastore.document.indexes", "tables.read"],
     ["datastore.document.search", "tables.read"],
     ["datastore.document.span", "tables.read"],
+    ["datastore.graph.get", "tables.read"],
+    ["datastore.graph.list", "tables.read"],
+    ["datastore.graph.find", "tables.read"],
+    ["datastore.graph.indexes", "tables.read"],
+    ["datastore.graph.set", "tables.write"],
+    ["datastore.graph.delete", "tables.write"],
     ["datastore.store.change", "tables.manage"],
   ])("gives %s the right %s", (procedure, right) => {
     expect(rightOfProcedure(procedure)).toBe(right);

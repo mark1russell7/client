@@ -33,11 +33,11 @@ import {
   type StoreChangeOutput,
 } from "./procedure-schemas.js";
 
-/** The use of an open store: a read of the documents of one container, or a change of the definitions of the store. */
-export type OpenStoreUse = { readonly store: string; readonly use: "read"; readonly container: string } | { readonly store: string; readonly use: "define" };
+/** The use of an open store. It is a read or a write of the data of one container, or a change of the definitions. */
+export type OpenStoreUse = { readonly store: string; readonly use: "read" | "write"; readonly container: string } | { readonly store: string; readonly use: "define" };
 
 /** An open store, as the procedures use it. Its option `changes` is `schemaAlgebra` of the entry `./catalog`. */
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph">;
 
 /**
  * This function of a host gives an open store when the caller of the context has the right for the use. It gives
@@ -45,7 +45,8 @@ export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents"
  */
 export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => OpenHostStore | undefined | Promise<OpenHostStore | undefined>;
 
-const READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
+/** The effects of a procedure that reads an open store. */
+export const READ_EFFECTS: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
 /** A change can drop a container with its data. */
 const DEFINE: Effects = { reads: ["datastore"], writes: ["datastore"], idempotent: false, destructive: true };
 
@@ -60,43 +61,51 @@ function refusalOf(error: unknown): OpenStoreRefusal {
   return { ok: false, code: known, message, ...(capability !== undefined && { capability }) };
 }
 
-type Answer = StoreChangeOutput | DocumentListOutput | DocumentIndexesOutput;
+/** The answer of a procedure of an open store. */
+export type OpenAnswer = { readonly ok: true } | OpenStoreRefusal | Extract<StoreChangeOutput, { readonly ok: false }>;
 
 /** This function gives the report of an answer: counts and codes, and no name or value. The operation of the store gives the log record of a refusal. */
-function reportOf(answer: Answer): CallReport {
+function reportOf<O extends OpenAnswer>(answer: O | OpenStoreRefusal, count: (answer: Extract<O, { readonly ok: true }>) => number): CallReport {
   if (!answer.ok) {
     const codes = { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] };
     return { outcome: "problems", spanAttributes: "problems" in answer ? { ...codes, [DATASTORE_ATTRIBUTES.problems]: answer.problems.length } : codes };
   }
-  return { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: "records" in answer ? answer.records : "documents" in answer ? answer.documents.length : answer.indexes.length } };
+  return { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: count(answer as Extract<O, { readonly ok: true }>) } };
 }
 
-/** This function makes `datastore.store.change` and the procedures `datastore.document.*` for the stores of a host. */
-export function openStoreProcedures(openStoreOf: OpenStoreHost | undefined): AnyProcedure[] {
-  /** This function makes one procedure. A refusal is an answer, and a fault goes to the caller. */
-  const procedure = <I, O extends Answer>(
-    path: string[],
-    [input, output]: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
-    meta: { readonly description: string; readonly tags: string[]; readonly args: string[]; readonly effects: Effects },
-    useOf: (input: I) => OpenStoreUse,
-    run: (store: OpenHostStore, input: I) => Promise<O>,
-  ): AnyProcedure =>
+/** This function makes one procedure of an open store. A refusal is an answer, and a fault goes to the caller. `count` gives the number of rows of the report. */
+export type MakeOpenProcedure = <I, O extends OpenAnswer>(
+  path: string[],
+  schemas: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
+  meta: { readonly description: string; readonly tags: string[]; readonly args: string[]; readonly effects: Effects },
+  useOf: (input: I) => OpenStoreUse,
+  run: (store: OpenHostStore, input: I) => Promise<O>,
+  count: (answer: Extract<O, { readonly ok: true }>) => number,
+) => AnyProcedure;
+
+/** This function gives the function that makes each procedure for the open stores of a host. */
+export const openProcedures =
+  (openStoreOf: OpenStoreHost | undefined): MakeOpenProcedure =>
+  (path, [input, output], meta, useOf, run, count) =>
     createProcedure()
       .path(path)
       .input(input)
       .output(output)
       .meta({ ...meta, shorts: {}, output: "json" })
-      .handler(async (own: I, context: ProcedureContext) =>
+      .handler(async (own, context: ProcedureContext) =>
         observed(
           pathToKey(path),
-          async (): Promise<O | OpenStoreRefusal> => {
+          async () => {
             const store = await openStoreOf?.(useOf(own), context);
             return store === undefined ? NOT_FOUND : run(store, own).catch(refusalOf);
           },
-          reportOf,
+          (answer) => reportOf(answer, count),
         ),
       )
       .build();
+
+/** This function makes `datastore.store.change` and the procedures `datastore.document.*`. */
+export function documentProcedures(make: MakeOpenProcedure): AnyProcedure[] {
   /** This function makes one read of the documents of a container. */
   const onDocuments = <I extends DocumentPlace, O extends DocumentListOutput | DocumentIndexesOutput>(
     name: string,
@@ -104,17 +113,19 @@ export function openStoreProcedures(openStoreOf: OpenStoreHost | undefined): Any
     args: string[],
     description: string,
     run: (documents: Documents, input: I) => Promise<O>,
+    count: (answer: Extract<O, { readonly ok: true }>) => number,
   ): AnyProcedure =>
-    procedure(
+    make(
       ["datastore", "document", name],
       schemas,
-      { description, tags: ["datastore", "document", name], args: ["store", "container", ...args], effects: READ },
+      { description, tags: ["datastore", "document", name], args: ["store", "container", ...args], effects: READ_EFFECTS },
       ({ store, container }) => ({ store, container, use: "read" }),
       async (store, input) => run(store.documents(input.container), input),
+      count,
     );
 
   return [
-    procedure<StoreChangeInput, StoreChangeOutput>(
+    make<StoreChangeInput, StoreChangeOutput>(
       ["datastore", "store", "change"],
       [StoreChangeInputSchema, StoreChangeOutputSchema],
       {
@@ -129,6 +140,7 @@ export function openStoreProcedures(openStoreOf: OpenStoreHost | undefined): Any
         const answer = await store.change(changes);
         return answer.ok ? answer : { ok: false, code: "PROBLEMS", problems: answer.problems, rows: (answer.rows ?? []).slice(0, CHANGE_ROWS) };
       },
+      ({ records }) => records,
     ),
     onDocuments<DocumentSearchInput, DocumentListOutput>(
       "search",
@@ -136,6 +148,7 @@ export function openStoreProcedures(openStoreOf: OpenStoreHost | undefined): Any
       ["text"],
       "Give the documents of a container with one of the words of a text. The container needs an index of the kind text",
       async (documents, { text, limit }) => ({ ok: true, documents: await documents.search(text, { limit }) }),
+      ({ documents }) => documents.length,
     ),
     onDocuments<DocumentSpanInput, DocumentListOutput>(
       "span",
@@ -143,6 +156,7 @@ export function openStoreProcedures(openStoreOf: OpenStoreHost | undefined): Any
       ["from", "to"],
       "Give the documents of a span of time, in the order of their times. The container needs a field of the time",
       async (documents, { from, to, limit }) => ({ ok: true, documents: await documents.span({ from, to, limit }) }),
+      ({ documents }) => documents.length,
     ),
     onDocuments<DocumentPlace, DocumentIndexesOutput>(
       "indexes",
@@ -150,6 +164,7 @@ export function openStoreProcedures(openStoreOf: OpenStoreHost | undefined): Any
       [],
       "Give the keys and the indexes that the store holds for a container of documents. It reads no document",
       async (documents) => ({ ok: true, indexes: await documents.indexes() }),
+      ({ indexes }) => indexes.length,
     ),
   ];
 }

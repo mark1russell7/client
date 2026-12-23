@@ -33,12 +33,14 @@ import { HttpServerTransport, WebSocketServerTransport } from "@procedures/clien
 import { createMcpHost } from "@procedures/mcp-server";
 import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
 import { openDatastore } from "./contract/index.js";
+import { graphAdapter, sqliteGraph } from "./graph/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule } from "./module.js";
 import { uploadCellFiles } from "./file-cell/index.js";
 import { catalogOfSchemas } from "./move/index.js";
 import { DATASTORE_SCOPE } from "./telemetry.js";
 import { CONTRACT_CATALOG } from "./testing/fixtures.js";
+import { GRAPH_CATALOG } from "./testing/graph-proofs.js";
 import { DOCS, WORDS } from "../test/documents.js";
 import { cellOf, garden, PLANTS, sourceFile } from "../test/file-cells.js";
 import { FULL_DOCUMENTS, WORKSPACE } from "../test/schema-documents.js";
@@ -63,6 +65,7 @@ const CALLS = {
   "datastore.file.read": { input: { ...cellOf("r1"), document: DOCUMENT! }, answer: { ok: true, size: 4, base64: "bGVhZg==" } },
   "datastore.store.change": { input: { store: STORE, changes: [{ op: "rename-record", record: DOCS, name: "papers" }] }, answer: { ok: true } },
   "datastore.document.search": { input: { store: STORE, container: "docs", text: "fern" }, answer: { ok: true, documents: [{ id: "a" }] } },
+  "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
@@ -93,8 +96,9 @@ const datastore = createDatastoreModule({
     return id === STORE ? store : undefined;
   },
   // Each call gets a new store, so the same change fits each time.
-  openStoreOf: async () => {
+  openStoreOf: async (use) => {
     await reached();
+    if (use.use === "write") return openDatastore({ catalog: GRAPH_CATALOG, adapter: await graphAdapter({ catalog: GRAPH_CATALOG, store: sqliteGraph() }), changes: schemaAlgebra("contract") });
     const docs = openDatastore({ catalog: WORDS, adapter: memoryAdapter(), changes: schemaAlgebra("docs") });
     await docs.documents("docs").set("a", { title: "Fern" });
     return docs;
@@ -228,7 +232,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(41);
+    expect(report.lines).toHaveLength(46);
     expect(report.ok).toBe(true);
   });
 });

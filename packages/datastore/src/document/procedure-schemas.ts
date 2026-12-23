@@ -38,11 +38,11 @@ export type StoreChangeOutput =
   | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly string[]; readonly rows: readonly RowProblem[] }
   | OpenStoreRefusal;
 
-/** The place of the documents of a container. */
+/** The place of a container of documents, or of a graph. */
 export interface DocumentPlace {
   /** The id of a store of the host. */
   readonly store: string;
-  /** The id or the name of a container of the shape `document`. */
+  /** The id or the name of a container of the shape of the procedure. */
   readonly container: string;
 }
 
@@ -61,7 +61,8 @@ export type DocumentListOutput = { readonly ok: true; readonly documents: readon
 /** The output of `datastore.document.indexes`. */
 export type DocumentIndexesOutput = { readonly ok: true; readonly indexes: readonly StoreIndex[] } | OpenStoreRefusal;
 
-const REFUSED = z.object({
+/** The schema of the answer of a refused call. */
+export const RefusedSchema: z.ZodType<OpenStoreRefusal> = z.object({
   ok: z.literal(false),
   code: z.enum(OPEN_STORE_CODES).describe("The reason. NOT_FOUND tells that the host gives no such store or container to this caller"),
   message: z.string().describe("The words of the reason"),
@@ -69,7 +70,7 @@ const REFUSED = z.object({
     .enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]])
     .optional()
     .describe("The capability that the store does not have"),
-});
+}) as unknown as z.ZodType<OpenStoreRefusal>;
 
 /** The input schema of `datastore.store.change`. */
 export const StoreChangeInputSchema: z.ZodType<StoreChangeInput> = z.strictObject({
@@ -101,7 +102,7 @@ export const StoreChangeOutputSchema: z.ZodType<StoreChangeOutput> = z.union([
       )
       .describe(`The rows and documents that break a new rule, ${CHANGE_ROWS} at most`),
   }),
-  REFUSED,
+  RefusedSchema,
 ]) as unknown as z.ZodType<StoreChangeOutput>;
 
 const PLACE = {
@@ -129,7 +130,7 @@ export const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput> = z.strictObj
 export const DocumentPlaceSchema: z.ZodType<DocumentPlace> = z.strictObject(PLACE);
 
 /** The output schema of `datastore.document.search` and `datastore.document.span`. */
-export const DocumentListOutputSchema: z.ZodType<DocumentListOutput> = z.discriminatedUnion("ok", [
+export const DocumentListOutputSchema: z.ZodType<DocumentListOutput> = z.union([
   z.object({
     ok: z.literal(true),
     documents: z
@@ -142,16 +143,16 @@ export const DocumentListOutputSchema: z.ZodType<DocumentListOutput> = z.discrim
       )
       .describe("The documents"),
   }),
-  REFUSED,
+  RefusedSchema,
 ]) as unknown as z.ZodType<DocumentListOutput>;
 
 /** The output schema of `datastore.document.indexes`. */
-export const DocumentIndexesOutputSchema: z.ZodType<DocumentIndexesOutput> = z.discriminatedUnion("ok", [
+export const DocumentIndexesOutputSchema: z.ZodType<DocumentIndexesOutput> = z.union([
   z.object({
     ok: z.literal(true),
     indexes: z
       .array(z.object({ id: z.string().describe("The id of the record of the key or of the index"), kind: z.enum(["key", "value", "text"]).describe("The kind of the index") }))
       .describe("The keys and the indexes that the store holds for the container"),
   }),
-  REFUSED,
+  RefusedSchema,
 ]) as unknown as z.ZodType<DocumentIndexesOutput>;

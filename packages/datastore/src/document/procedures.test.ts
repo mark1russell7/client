@@ -74,7 +74,7 @@ describe("datastore.store.change", () => {
     const plain = openDatastore({ catalog: EMPTY, adapter: memoryAdapter() });
     const changes = making(documentCatalog());
     expect(await callIn(openStoreHost(() => plain), "datastore.store.change", { store: "garden", changes })).toMatchObject({ ok: false, code: "NO_CHANGE_LANGUAGE" });
-    const shape = { op: "add-record", collection: "containers", record: { id: "ctr-map0000000", shape: "graph", name: "map", title: "Map" } };
+    const shape = { op: "add-record", collection: "containers", record: { id: "ctr-api0000000", shape: "graphql", name: "api", title: "API" } };
     expect(await callIn(openStoreHost(() => open()), "datastore.store.change", { store: "garden", changes: [shape] })).toMatchObject({ ok: false, code: "NO_CAPABILITY", capability: "define-container" });
     const conflict = Object.assign(new Error("a newer record"), { code: "VERSION_CONFLICT" });
     const broken = (error: unknown): OpenStoreHost => () => ({ ...open(), change: () => Promise.reject(error) });
