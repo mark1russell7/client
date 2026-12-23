@@ -3,8 +3,8 @@
  *
  * - `startCall()` joins a room through the relay and connects to each other member. Each connection does perfect negotiation
  *   (`negotiation.ts`), so either side can make an offer, and a collision ends well.
- * - The impolite side makes the first offer of a connection. So a join has no collision, and no side rolls back its offer. On
- *   a loaded computer, Chromium sometimes gave no ICE candidate after a rollback: the connection stayed `new`, with no error.
+ * - The impolite side makes the first offer of a connection. So a join has no collision, and no side rolls back its offer. In
+ *   the first connection of a page, Chromium can lose its gathering in a rollback: the connection then stays `new`, with no error.
  * - Each step of a connection runs after the step before it, in the sequence of the signals.
  * - A signal whose relay call fails goes to the relay again after a short wait (`SIGNAL_WAITS`), before the signals after it.
  * - The local tracks go to each connection. The remote tracks of each member go to the state, so the page can play them.

@@ -186,7 +186,7 @@ describe("startCall", () => {
     relay.close();
   });
 
-  // On a loaded computer, Chromium sometimes gave no candidate after an early rollback, and the connection stayed `new`.
+  // In the first connection of a page, Chromium can lose its gathering in a rollback, and the connection stays `new`.
   it.each([[["a", "b"], "ben"], [["b", "a"], "ana"]] as const)("starts with one offer, from the impolite side, so no side rolls back (ids %s)", async (ids, impolite) => {
     FakeConnection.all = [];
     const clock = fakeClock(0);
