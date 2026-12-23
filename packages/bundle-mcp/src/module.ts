@@ -135,8 +135,8 @@ export const mcpNamespaces: readonly string[] = [
  *   tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the
  *   lockfile in one call, and with `latest` also the ranges of each `package.json`.
  *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
- * - `sink.traceql`, `sink.profiles`, `sink.flame`, `sink.traceShapeRatchet`, `sink.alerts`, `sink.serviceGraph` and `sink.chartEvents` read
- *   the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
+ * - `sink.traceql`, `sink.stitchedTrace`, `sink.profiles`, `sink.flame`, `sink.traceShapeRatchet`, `sink.alerts`, `sink.serviceGraph` and
+ *   `sink.chartEvents` read the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
  *   the schemas and the listing cost.
  * - `sink.coverage`, `sink.coverageFloors`, `sink.cardinality`, `sink.exemplars` and `sink.retiredServices` also read the sink only.
  *   They stay out of the tools for the same reason. `sink.logsPage` and `sink.tracesPage` do too: a model reads `sink.logs` and `sink.traces`.
@@ -174,6 +174,7 @@ export const mcpExclude: readonly string[] = [
   "procedure.register",
   ...pnpmExclude,
   "sink.traceql",
+  "sink.stitchedTrace",
   "sink.profiles",
   "sink.flame",
   "sink.traceShapeRatchet",

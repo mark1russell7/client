@@ -49,7 +49,7 @@ describe("bundle-mcp", () => {
       expect(mcpExclude, key).not.toContain(key);
     }
     // These sink procedures are in the registry, but they are not tools. The note writes and the retire change the sink.
-    for (const name of ["traceql", "profiles", "flame", "traceShapeRatchet", "alerts", "serviceGraph", "chartEvents", "coverage", "coverageFloors", "cardinality", "exemplars", "retiredServices", "retireService", "logsPage", "tracesPage", "addNote", "changeNote", "deleteNote"]) {
+    for (const name of ["traceql", "stitchedTrace", "profiles", "flame", "traceShapeRatchet", "alerts", "serviceGraph", "chartEvents", "coverage", "coverageFloors", "cardinality", "exemplars", "retiredServices", "retireService", "logsPage", "tracesPage", "addNote", "changeNote", "deleteNote"]) {
       expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
       expect(mcpExclude).toContain(`sink.${name}`);
     }
