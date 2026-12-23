@@ -19,16 +19,19 @@ import { catalogRows } from "../catalog/self.js";
 import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
-import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
+import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreCondition, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
 import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
+import { conditionsOf } from "./conditions.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
+import { storeTables } from "./file-tables.js";
 import { keySpaceOf, type ContainerHost, type KeySpace } from "./key-space.js";
-import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
+import { finishInCore, noCapability, planQuery, prepareQuery, sourceNeeds, type CoreWork, type PlanCondition, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
-import { schemaOf, type TableView } from "./schema.js";
+import { querySchemaOf, type TableView } from "./schema.js";
+import { searchRows, searchTarget, type SearchRequest, type SearchResult } from "./search.js";
 
 /** The language of the typed changes of a catalog: the part of a `ChangeAlgebra` of coeval that the datastore uses. */
 export type CatalogChanges<C, P = unknown> = Pick<ChangeAlgebra<Catalog, C, P>, "apply" | "problemText">;
@@ -100,6 +103,13 @@ export interface Datastore<C = never> {
    */
   explain(query: unknown): Promise<QueryExplanation>;
   /**
+   * This method gives the best rows of an index: by the words of its texts, or by the nearest vectors. An equal score keeps
+   * the order of the ids.
+   *
+   * @throws DatastoreRefusal with the code `WRONG_MODEL` when the vector is not from the model of the index
+   */
+  search(request: SearchRequest): Promise<SearchResult>;
+  /**
    * This method changes the catalog with typed changes. It writes the changed records of the catalog in one commit, and no
    * row. A change that makes a rule stricter gives problems when a row in the store breaks the new rule.
    *
@@ -168,7 +178,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const inOrder = serial();
   const level = (id: CapabilityId) => capabilities[id].level;
   const need = (id: CapabilityId): void => {
-    if (level(id) === "none") throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${id}. ${capabilities[id].how}`, { capability: id });
+    if (level(id) === "none") throw noCapability(id, capabilities);
   };
   /** This function refuses a batch that the store cannot do in one step: of one record, of one container, or of many of them. */
   const needBatch = (writes: readonly StoreWrite[]): void => {
@@ -176,7 +186,9 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     else need(writes.length > 1 ? "one-container" : "one-record");
   };
   let catalog = options.catalog;
-  let schema = schemaOf(catalog);
+  let schema = querySchemaOf(catalog);
+  // The rows of the files come from the buckets, and each other collection is a collection of the store.
+  const store = storeTables(adapter, (stored) => schema.byStored.get(stored));
   let isClosed = false;
   const checkOpen = (): void => {
     if (isClosed) throw new DatastoreClosedError("datastore", { system });
@@ -193,13 +205,29 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     return table;
   };
 
-  /** This function reads the rows of collections for the core, and refuses more than `CORE_ROWS` rows. */
-  const readForCore = async (collections: readonly string[]): Promise<Map<string, DatastoreRow[]> | undefined> => {
+  /**
+   * This function reads the rows of collections for the core, and refuses more than `CORE_ROWS` rows. A store with narrowed
+   * reads gets the conditions of the query.
+   */
+  const readForCore = async (collections: readonly string[], conditions: ReadonlyMap<string, readonly StoreCondition[]> = new Map()): Promise<Map<string, readonly DatastoreRow[]> | undefined> => {
     let total = 0;
-    for (const name of collections) total += await telemetry.store("size", () => adapter.collection(name).size(), { table: signalName(name) });
+    const rows = new Map<string, readonly DatastoreRow[]>();
+    const others: string[] = [];
+    for (const name of collections) {
+      const select = store.selectOf(name);
+      if (select === undefined) {
+        others.push(name);
+        continue;
+      }
+      const read = { collection: name, where: conditions.get(name) ?? [], maxRows: CORE_ROWS - total };
+      const some = await telemetry.store("select", () => select(read), { table: signalName(name) });
+      rows.set(name, some);
+      total += some.length;
+      if (total > CORE_ROWS) return undefined;
+    }
+    for (const name of others) total += await telemetry.store("size", () => store.collection(name).size(), { table: signalName(name) });
     if (total > CORE_ROWS) return undefined;
-    const rows = new Map<string, DatastoreRow[]>();
-    for (const name of collections) rows.set(name, await telemetry.store("getAll", () => adapter.collection(name).getAll(), { table: signalName(name) }));
+    for (const name of others) rows.set(name, await telemetry.store("getAll", () => store.collection(name).getAll(), { table: signalName(name) }));
     telemetry.coreRows([...rows.values()].reduce((count, some) => count + some.length, 0));
     return rows;
   };
@@ -211,7 +239,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       return rows.get(collection)!;
     },
     some: async (collection: string, ids: readonly string[]) => {
-      const rows = await telemetry.store("getBatch", () => adapter.collection(collection).getBatch([...ids]), { table: signalName(collection) });
+      const rows = await telemetry.store("getBatch", () => store.collection(collection).getBatch([...ids]), { table: signalName(collection) });
       telemetry.coreRows(rows.size);
       return rows;
     },
@@ -235,6 +263,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     const own = batch.map((write) => {
       const table = tableOf(write.table);
       const { table: _name, ...rest } = write;
+      if (table.source?.readOnly !== undefined) throw new DatastoreRefusal("READ_ONLY", `The table takes no write. ${table.source.readOnly}`);
       if (write.type !== "clear" && write.expectedVersion !== undefined) need("version");
       if (write.type === "set") {
         const problem = formProblem(write.row, write.id);
@@ -261,8 +290,10 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
 
   const collection = (name: string): CollectionStorage<DatastoreRow> => {
     checkOpen();
-    const { id: table, stored } = tableOf(name).record;
-    const source = adapter.collection(stored);
+    const view = tableOf(name);
+    sourceNeeds([view]).forEach(need);
+    const { id: table, stored } = view.record;
+    const source = store.collection(stored);
     let ended = false;
     const open = (): void => {
       checkOpen();
@@ -294,7 +325,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       ...(getChangesSince && { getChangesSince: read("getChangesSince", (since?: string) => getChangesSince.call(source, since)) }),
       ...(select && { query: read("query", (...args: Parameters<typeof select>) => select.apply(source, args)) }),
       ...(getMetadata && { getMetadata: read("getMetadata", () => getMetadata.call(source)) }),
-      ...(level("feed") === "store" && {
+      ...(level("feed") === "store" && view.source?.shape !== "file" && {
         observe: (observer) => {
           open();
           return adapter.observe!((changes) => {
@@ -381,8 +412,11 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   };
 
   /** This function reads the rows of the tables of a query, and does each step in the core. */
-  const runInCore = async ({ query: document, tables, fields }: PreparedQuery): Promise<QueryResult> => {
-    const load = (): ReturnType<typeof readForCore> => readForCore(tables.map(([, { record }]) => record.stored));
+  const runInCore = async (prepared: PreparedQuery): Promise<QueryResult> => {
+    const { query: document, tables, fields } = prepared;
+    const found = conditionsOf(prepared);
+    const conditions = new Map(tables.map(([name, { record }]) => [record.stored, (found.get(name) ?? []).map(({ condition }) => condition)]));
+    const load = (): ReturnType<typeof readForCore> => readForCore(tables.map(([, { record }]) => record.stored), conditions);
     // Two reads can have a commit between them, so a query over many tables waits for its place in the queue.
     const stored = await (tables.length > 1 ? inOrder(load) : load());
     if (stored === undefined) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the tables of the query have more` }], stopped: "rows" };
@@ -420,15 +454,43 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     );
   };
 
+  /** This function gives the program that filters first with each simple condition. A store with no narrowed reads has no such list. */
+  const conditionPlan = (prepared: PreparedQuery): { readonly conditions?: readonly PlanCondition[] } => {
+    const found = conditionsOf(prepared);
+    const conditions = prepared.tables.flatMap(([table, { record }]) => {
+      const takes = store.takesOf(record.stored);
+      return (takes === undefined ? [] : (found.get(table) ?? [])).map(({ column, condition }): PlanCondition => {
+        const answer = takes!(condition);
+        return { table, column, operator: condition.operator, ...(answer === true ? { by: "store" } : { by: "core", why: answer }) };
+      });
+    });
+    return conditions.length === 0 ? {} : { conditions };
+  };
+
   const explain = (value: unknown): Promise<QueryExplanation> =>
     telemetry.operation(
       "explain",
       async (): Promise<QueryExplanation> => {
         checkOpen();
         const prepared = prepareQuery(value, schema);
-        return prepared.ok ? { ok: true, columns: prepared.columns, steps: planQuery(prepared, capabilities).steps } : prepared;
+        return prepared.ok ? { ok: true, columns: prepared.columns, steps: planQuery(prepared, capabilities).steps, ...conditionPlan(prepared) } : prepared;
       },
       (answer) => (answer.ok ? { outcome: "ok", spanAttributes: planAttributes(answer.steps) } : { outcome: "problems" }),
+    );
+
+  const search = (request: SearchRequest): Promise<SearchResult> =>
+    telemetry.operation(
+      "search",
+      async () => {
+        checkOpen();
+        const target = searchTarget(catalog, tableOf(request.table), request);
+        need(target.capability);
+        const { stored } = target.table.record;
+        const rows = await readForCore([stored]);
+        if (rows === undefined) throw new DatastoreRefusal("TOO_MANY_ROWS", `The core ranks ${CORE_ROWS} rows at most, and the table has more`, { capability: target.capability });
+        return searchRows(target, rows.get(stored)!, request);
+      },
+      ({ rows }) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: rows.length } }),
     );
 
   /** This function gives the writes of the records that the store does not have. It finds a catalog that another program changed. */
@@ -438,7 +500,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     const before = new Map(recordRows(catalog));
     for (const [name, rows] of recordRows(next)) {
       const known = new Map(before.get(name)!.map((row) => [row.id, canonicalJson(row)]));
-      const stored = new Map((await telemetry.store("getAll", () => adapter.collection(name).getAll(), { table: name })).map((row) => [row.id, row]));
+      const stored = new Map((await telemetry.store("getAll", () => store.collection(name).getAll(), { table: name })).map((row) => [row.id, row]));
       for (const [id, row] of stored) {
         if (canonicalJson(row) !== known.get(id)) conflicts.push({ id, expected: null, found: true, value: row });
       }
@@ -468,7 +530,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           const [shape] = shapesWithNoData(catalog, next);
           if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
           changeNeeds(catalog, next).forEach(need);
-          const nextSchema = schemaOf(next);
+          const nextSchema = querySchemaOf(next);
           const rows = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
@@ -494,6 +556,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     write,
     query,
     explain,
+    search,
     change,
     close: async () => {
       if (isClosed) return;

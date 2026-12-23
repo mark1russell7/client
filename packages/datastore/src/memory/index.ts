@@ -10,7 +10,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_SEARCH, NO_CALL, NO_SOURCES } from "../contract/definition-lines.js";
 import type { StoreKeySpace } from "../contract/key-space.js";
 import { copyOf } from "../copy.js";
 import { serial } from "../serial.js";
@@ -31,7 +31,7 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "sets": line("none", NO_STEP),
   "path": line("none", NO_STEP),
   "nested": line("none", NO_STEP),
-  "search": line("none", NO_STEP),
+  ...CORE_SEARCH,
   "commit": line("store", "One step changes the maps of all the tables."),
   "version": line("store", "The version is a hash of the row, and one step tests it and writes."),
   "values": line("core", "The core reads the types of the catalog before the write."),
@@ -62,6 +62,8 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "file-expiry": line("store", "Each call compares the end time of a file with the clock."),
   ...CORE_DEFINITIONS,
   ...NO_CALL,
+  ...NO_SOURCES,
+  "define-index": line("core", "The core writes the record. A search reads the rows and makes the rank again."),
 };
 
 /** The options of `memoryAdapter`. */

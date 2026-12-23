@@ -17,7 +17,7 @@ export const SHAPE_RULES = {
   S3: "A live stored name is in its place one time.",
   S4: "Each reference names a live record of the correct kind.",
   S5: "A nested field is in a field that can hold it, with no loop.",
-  S6: "A key and an index have different fields with a value, and a rule and a pattern are readable.",
+  S6: "A key and an index have different fields with a value, an index of vectors has a model, and a rule and a pattern are readable.",
 } as const;
 
 /** The live records of the shapes, as the checks read them. */
@@ -205,6 +205,11 @@ function* readableParts(index: ShapeIndex): Generator<Found> {
         else if (columns.get(id)?.type === FORMULA_TYPE) yield { record: record.id, path: [...path, "fields", n], message: "A formula has no value in the store." };
       }
     }
+  }
+  for (const { record, path } of live.indexes) {
+    const isVector = record.kind === "vector";
+    if (isVector !== (record.model !== undefined)) yield { record: record.id, path: [...path, "model"], message: isVector ? "An index of vectors names the model of its vectors." : "Only an index of vectors has a model." };
+    if (isVector && record.fields.length > 1) yield { record: record.id, path: [...path, "fields"], message: "An index of vectors has one field." };
   }
   for (const [, ...more] of groupsOf(live.keys, ({ record }) => (record.primary === true ? record.container : undefined)).values()) {
     for (const { record, path } of more) yield { record: record.id, path: [...path, "primary"], message: "A container has one primary key at most." };

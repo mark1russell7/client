@@ -30,9 +30,22 @@ export const ONE_NAMESPACE: Lines<"define-namespace" | "define-move"> = {
 
 const NO_KEYS = line("none", "The adapter keeps tables only, and no container of keys.");
 const NO_FILES = line("none", "The adapter keeps tables only, and no container of files.");
+const NO_SHAPES = line("none", "The adapter gives no event log, no series and no service of others.");
+
+/** The lines of a store that gives no records of a system of others. */
+export const NO_SOURCES: Lines<"event-rows" | "time-rows" | "type-rows"> = { "event-rows": NO_SHAPES, "time-rows": NO_SHAPES, "type-rows": NO_SHAPES };
+
+/** The lines of the search in the core. An adapter whose collections give their rows can have them. */
+export const CORE_SEARCH: Lines<"search" | "vector"> = {
+  "search": line("core", "The core reads the rows, and ranks them by the words of the index with BM25."),
+  "vector": line("core", "The core reads the rows, and ranks them by the cosine of the vectors."),
+};
+
+/** The line of a store whose search with vectors is not open. */
+const NO_VECTOR = line("none", "The adapter does not open the search with vectors.");
 
 /** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry"> = {
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | "vector" | "event-rows" | "time-rows" | "type-rows"> = {
   "key-value": NO_KEYS,
   "key-scan": NO_KEYS,
   "key-expiry": NO_KEYS,
@@ -43,4 +56,6 @@ export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-s
   "file-list": NO_FILES,
   "file-versions": NO_FILES,
   "file-expiry": NO_FILES,
+  "vector": NO_VECTOR,
+  ...NO_SOURCES,
 };

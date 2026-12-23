@@ -13,6 +13,8 @@ export interface ProofContext {
   readonly adapter: StoreAdapter;
   /** This function lets a time in milliseconds pass for the store. */
   readonly pass: (ms: number) => Promise<void>;
+  /** This function gives rows to a table. A system that takes no write gets them in its own way. */
+  readonly fill: (table: string, rows: readonly DatastoreRow[]) => Promise<void>;
 }
 
 /** The proof of one line. `has` uses the capability, and `lacks` checks the refusal of a call with the level `none`. */

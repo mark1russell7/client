@@ -50,6 +50,7 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   fields: "the list of fields",
   primary: "primary or not",
   kind: "the kind",
+  model: "the model of the vectors",
   field: "the field",
   schema: "the schema",
   via: "the field or the edge",

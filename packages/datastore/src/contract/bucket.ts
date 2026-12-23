@@ -15,7 +15,14 @@ export interface FileInfo {
   readonly size: number;
   /** The version of the file. Each write gives a new one. */
   readonly version: string;
+  /** The time of the write, as an ISO 8601 text in UTC. A store with no clock does not give it. */
+  readonly time?: string;
+  /** The words that a caller gave with the file, for example the row that it belongs to. */
+  readonly metadata?: FileMetadata;
 }
+
+/** The metadata of a file: a text for each name. */
+export type FileMetadata = Readonly<Record<string, string>>;
 
 /** The bytes of a file from `start`, and before `end`. */
 export interface FileRange {
@@ -36,6 +43,8 @@ export interface FilePutOptions {
   readonly type: string;
   /** The time in seconds after which the store has no such file. The default is the time limit of the container. */
   readonly seconds?: number | undefined;
+  /** The metadata of the file. A query on the files of the container reads it. */
+  readonly metadata?: FileMetadata | undefined;
 }
 
 /** A file with its bytes. */
@@ -47,6 +56,8 @@ export interface FileContent {
 
 /** The files of one container in a store. The core checks each call before the store gets it. */
 export interface StoreBucket {
+  /** This field is `true` when the store keeps the metadata of a file. Without it, a write with metadata is refused. */
+  readonly metadata?: true;
   /** This method gives a file, or nothing. A range after the end of the file gives fewer bytes. */
   get(name: string, options: FileGetOptions): Promise<FileContent | undefined>;
   /** This method writes a file, and gives its metadata. `keep` is the number of versions that the store keeps, with the new one. */
@@ -107,14 +118,15 @@ export function bucketOf({ record, source, need, read, write }: ContainerHost<St
       }
       return read("get", () => source.get(name, { ...(range === undefined ? {} : { range }), ...(version === undefined ? {} : { version }) }));
     },
-    put: (name, bytes, { type, seconds }) =>
+    put: (name, bytes, { type, seconds, metadata }) =>
       write("put", () => {
         const own = checked(name, bytes, type);
         const time = secondsOf(own, name, seconds);
         if (time !== undefined) need("file-expiry");
         const keep = own.versions ?? 1;
         if (keep > 1) need("file-versions");
-        return () => source.put(name, bytes, { type, keep, ...(time === undefined ? {} : { seconds: time }) });
+        if (metadata !== undefined && source.metadata !== true) refuseEntry(own.id, name, "the store keeps no metadata of a file");
+        return () => source.put(name, bytes, { type, keep, ...(metadata === undefined ? {} : { metadata }), ...(time === undefined ? {} : { seconds: time }) });
       }),
     delete: (name) =>
       write("delete", () => {

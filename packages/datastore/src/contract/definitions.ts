@@ -46,7 +46,7 @@ const SETTINGS: Readonly<Partial<Record<Shape, readonly (readonly [field: keyof 
 };
 
 /** The capability that a container of each shape needs for its data. A table has no such line, because each store has tables. */
-const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value" };
+export const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value", event: "event-rows", time: "time-rows", graphql: "type-rows" };
 
 /** The fields of a record as data. */
 type Fields = CatalogRecord & Readonly<Record<string, unknown>>;
@@ -96,7 +96,7 @@ export function definitionNeeds(before: Catalog, after: Catalog): readonly Capab
 export const changeNeeds = (before: Catalog, after: Catalog): readonly CapabilityId[] => ["commit", ...definitionNeeds(before, after)];
 
 /** The shapes of the containers whose data an open datastore gives. */
-export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file"];
+export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file", "event", "time", "graphql"];
 
 /** This function gives the new live containers whose shape has no data in an open datastore, for example a graph. */
 export const shapesWithNoData = (before: Catalog, after: Catalog): readonly Shape[] => {

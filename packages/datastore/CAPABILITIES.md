@@ -16,7 +16,8 @@ the column of the adapter. The build stops for a level that no test shows.
 | read | `sets` | Union, intersect and except | none | none | none | none | none |
 | read | `path` | Follow a link many steps | none | none | none | none | none |
 | read | `nested` | Open a list in a row | none | none | none | none | none |
-| read | `search` | Search the text with a rank | none | none | none | none | none |
+| read | `search` | Search the text with a rank | core | none | none | none | none |
+| read | `vector` | Find the nearest vectors | core | none | none | none | none |
 | write | `commit` | Write many rows in one commit | store | store | store | store | none |
 | write | `version` | Refuse a write over a newer row | store | store | store | store | store |
 | write | `values` | Refuse a bad or missing value | core | core | core | core | core |
@@ -38,7 +39,7 @@ the column of the adapter. The build stops for a level that no test shows.
 | define | `define-move` | Move a container or a field | store | none | none | none | none |
 | define | `define-drop` | Drop and restore a definition | core | core | core | core | none |
 | define | `define-key` | Define a key | core | store | core | store | none |
-| define | `define-index` | Define an index | none | none | none | none | none |
+| define | `define-index` | Define an index | core | none | none | none | none |
 | define | `define-rule` | Define a rule of the values | core | core | core | core | none |
 | define | `define-link` | Define a link of two tables | core | store | store | core | none |
 | define | `define-relation` | Define a relation of two containers | none | none | none | none | none |
@@ -52,3 +53,6 @@ the column of the adapter. The build stops for a level that no test shows.
 | file | `file-list` | List the files of a prefix | store | none | none | none | none |
 | file | `file-versions` | Keep the versions of a file | store | none | none | none | none |
 | file | `file-expiry` | Remove a file after a time | store | none | none | none | none |
+| shape | `event-rows` | Give the events of a log as rows | none | none | none | none | none |
+| shape | `time-rows` | Give the values of a series as rows | none | none | none | none | none |
+| shape | `type-rows` | Give the objects of a service as rows | none | none | none | none | none |

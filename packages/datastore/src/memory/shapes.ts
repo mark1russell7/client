@@ -80,12 +80,13 @@ export function memoryBucket(clock: Clock): StoreBucket {
   // Each file has its versions, the last one first.
   const files = new Timed<readonly FileContent[]>(clock);
   return {
+    metadata: true,
     get: async (name, { range, version }) => {
       const found = files.get(name)?.find(({ info }) => version === undefined || info.version === version);
       return found && { info: found.info, bytes: range === undefined ? found.bytes.slice() : found.bytes.slice(range.start, range.end) };
     },
-    put: async (name, bytes, { type, keep, seconds }) => {
-      const info: FileInfo = { name, type, size: bytes.byteLength, version: files.version([name, type]) };
+    put: async (name, bytes, { type, keep, seconds, metadata }) => {
+      const info: FileInfo = { name, type, size: bytes.byteLength, version: files.version([name, type]), time: new Date(clock()).toISOString(), ...(metadata === undefined ? {} : { metadata: { ...metadata } }) };
       files.set(name, [{ info, bytes: bytes.slice() }, ...(files.get(name) ?? [])].slice(0, keep), seconds);
       return info;
     },

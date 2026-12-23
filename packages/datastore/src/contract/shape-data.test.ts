@@ -61,10 +61,17 @@ describe("the containers of an open datastore", () => {
 });
 
 describe("a container of a shape with no data", () => {
-  it.each(["document", "graph", "graphql"] as const)("of the shape %s is not permitted in a change, and nothing changes", async (shape) => {
+  it.each(["document", "graph"] as const)("of the shape %s is not permitted in a change, and nothing changes", async (shape) => {
     const store = open();
     const next = withContainers((all) => [...all, { id: "ctr-new0000000", name: "new", title: "New", stored: "new", shape }]);
     expect(await rejects(() => store.change([next]), "the change")).toMatchObject({ code: "NO_CAPABILITY", capability: "define-container", message: expect.stringContaining(`the shape ${shape}`) });
+    expect(store.catalog).toBe(SHAPES_CATALOG);
+  });
+
+  it.each([["event", "event-rows"], ["time", "time-rows"], ["graphql", "type-rows"]] as const)("of the shape %s is refused in a change with the line %s of the store", async (shape, capability) => {
+    const store = open();
+    const next = withContainers((all) => [...all, { id: "ctr-new0000000", name: "new", title: "New", stored: "new", shape }]);
+    expect(await rejects(() => store.change([next]), "the change")).toMatchObject({ code: "NO_CAPABILITY", capability });
     expect(store.catalog).toBe(SHAPES_CATALOG);
   });
 });
