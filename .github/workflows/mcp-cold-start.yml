@@ -5,43 +5,26 @@ name: MCP cold start
 # and it must be below 15 seconds: half of the start limit of Claude Code. Refer to
 # scripts/mcp-cold-start.ts. The record of each system is an artifact.
 #
-# Ubuntu holds the gate: its worst run takes about 7 seconds. Windows takes 84 to 94 seconds on the
-# same tarballs, over the start limit, because npx writes the files of each dependency there. So
-# Windows is a report with a warning until the bin is one bundled file with no dependency to
-# install. Then remove --report-only.
+# Ubuntu holds the gate: its worst run takes about 7 seconds. Windows takes 72 to 103 seconds on the
+# same tarballs, and some runs have no answer in 120 seconds. npx installs 124 packages with 6,886
+# files there. So a time over the limit is only a warning on Windows, until the bin is one bundled
+# file with no dependency to install. Then remove --report-only. A run with no answer is a failure
+# on each system.
 
 on:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   workflow_dispatch:
-  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mcp-cold-start-${{ github.ref }}
-  cancel-in-progress: true
+  group: mcp-cold-start-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/client-mcp/**
-            scripts/mcp-cold-start.ts
-            .github/workflows/mcp-cold-start.yml
-
   cold-start:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: Cold start (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -59,8 +42,7 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-      - name: Install the packages
-        run: pnpm install --frozen-lockfile
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - name: Build the server and its dependencies
         run: pnpm --filter "@procedures/mcp-server..." run build
       - name: Pack the workspace packages of the server
@@ -72,16 +54,3 @@ jobs:
         with:
           name: mcp-cold-start-${{ matrix.os }}
           path: mcp-cold-start.json
-
-  mcp-cold-start-ok:
-    name: MCP cold start OK
-    if: ${{ !cancelled() }}
-    needs: [changes, cold-start]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          gate: speed
