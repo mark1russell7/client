@@ -1,6 +1,6 @@
 /**
  * The validator of a document container: the fields and the rules as one JSON Schema with the stored names. A store holds
- * it, so the store refuses a bad document of a different program too. It never refuses a document that the core accepts:
+ * it, so the store refuses a bad document of a different program too. It does not refuse a document that the core accepts:
  * a rule with a word that stores read in different ways stays with the core.
  */
 
@@ -52,7 +52,7 @@ export function portableRule(schema: unknown): JsonSchema | undefined {
 /** This function gives the schema of a value that can be empty, or not. */
 const emptyOr = (schema: JsonSchema, required: boolean): JsonSchema => (required || Object.keys(schema).length === 0 ? schema : { anyOf: [{ type: "null" }, schema] });
 
-/** This function puts the schema of a level at the place of the objects of a type: the items of a list, or the value itself. */
+/** This function puts the schema of a level at the objects of a type. They are the items of a list, or the value itself. */
 function atObjects(value: ValueType, level: JsonSchema): JsonSchema {
   return value.type === "array" ? { type: "array", items: atObjects(value.items!, level) } : level;
 }
@@ -63,8 +63,10 @@ function levelSchema(level: readonly DocumentField[], rules: ReadonlyMap<string,
   const required = level.filter((field) => field.required && !field.dropped).map(({ stored }) => stored);
   const properties = level.map(({ id, stored, value, required: isRequired, dropped, fields }): [string, JsonSchema] => {
     if (dropped) return [stored, {}];
-    const words = fields === undefined ? typeWords(value) : atObjects(value, levelSchema(fields, rules, {}));
-    const own = rules.get(id) ?? [];
+    // A required field of each type refuses only the empty value.
+    const words = fields !== undefined ? atObjects(value, levelSchema(fields, rules, {})) : isRequired && value.type === undefined ? { not: { type: "null" } } : typeWords(value);
+    // The only value of the type `null` is an empty value, and no rule checks one.
+    const own = value.type === "null" ? [] : (rules.get(id) ?? []);
     return [stored, emptyOr(own.length === 0 ? words : { ...words, allOf: own }, isRequired)];
   });
   return { type: "object", ...(required.length === 0 ? {} : { required }), properties: { ...Object.fromEntries(properties), ...more }, additionalProperties: false };

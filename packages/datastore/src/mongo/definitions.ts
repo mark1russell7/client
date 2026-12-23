@@ -81,7 +81,7 @@ const SMALLEST = 4096;
 /** The longest time in seconds that the server takes for old documents. A longer time stays in the end time of each document only. */
 const LONGEST = 1_000_000_000;
 
-/** This function gives the numbers of the blocks as the server keeps them. The server then never removes a document too early. */
+/** This function gives the numbers of the blocks as the server keeps them. The server then does not remove a document too early. */
 function blocksOf(blocks: BlockDefinition): BlockDefinition {
   if (blocks.by === "size") return { ...blocks, bytes: Math.max(SMALLEST, Math.ceil(blocks.bytes / 256) * 256) };
   return blocks.seconds === undefined || blocks.seconds > LONGEST ? { by: "time" } : { by: "time", seconds: Math.ceil(blocks.seconds) };
@@ -137,7 +137,7 @@ function readBlocks({ capped, size, max, timeseries, expireAfterSeconds }: Docum
 }
 
 /** This function reads the definitions of the wanted collections that are in the database. */
-async function readState(db: Db, want: readonly CollectionDefinition<{ readonly name: string }>[]): Promise<Map<string, CollectionState>> {
+export async function readState(db: Db, want: readonly CollectionDefinition<{ readonly name: string }>[]): Promise<Map<string, CollectionState>> {
   const defined = want.filter(({ validator, blocks }) => validator !== undefined || blocks !== undefined).map(({ name }) => name);
   const infos = defined.length === 0 ? [] : ((await db.listCollections({ name: { $in: defined } }, { nameOnly: false }).toArray()) as CollectionInfo[]);
   const options = new Map(infos.map((info): [string, Document] => [info.name, info.options ?? {}]));

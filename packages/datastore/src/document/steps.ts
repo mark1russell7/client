@@ -1,7 +1,6 @@
 /**
- * The definitions of the collections of a store as data, and the steps from the definitions that a store has to the ones
- * that a catalog wants. The steps come from the state of the store. Thus a second start after a failure does only the
- * steps that are not done.
+ * The definitions of the collections of a store as data, and the steps to the definitions of a catalog. The steps start
+ * from the state of the store. Thus a second start after a failure does only the steps that are not done.
  */
 
 import { canonicalHash, canonicalJson } from "@mark1russell7/rigor-generators";

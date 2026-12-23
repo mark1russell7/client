@@ -77,6 +77,8 @@ export class FakeServer {
   readonly streams = new Set<FakeStream>();
   /** The error of each new change stream, or none. */
   watchError: Error | undefined;
+  /** The error of each write of one document, or none. */
+  writeError: Error | undefined;
   private token = 0;
 
   docs(namespace: string): Map<unknown, Document> {
@@ -147,6 +149,7 @@ function fakeCollection(server: FakeServer, namespace: string) {
   const isTimed = (): boolean => optionsOf()["timeseries"] !== undefined;
   /** This function checks a document with the validator and the unique indexes, and writes it. */
   const save = (next: Document, isNew: boolean): void => {
+    if (server.writeError !== undefined) throw server.writeError;
     const { validator, capped, size, max } = optionsOf();
     if (validator !== undefined && !testOf((validator as { $jsonSchema: object }).$jsonSchema)(next)) throw failure(121, "Document failed validation");
     checkUnique(next, 0);

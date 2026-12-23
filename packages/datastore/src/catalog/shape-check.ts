@@ -49,8 +49,8 @@ function indexOf(catalog: Catalog): ShapeIndex {
 const shapeOf = ({ containers, liveTables }: ShapeIndex, id: string): Shape | undefined => containers.get(id)?.shape ?? (liveTables.has(id) ? "table" : undefined);
 
 /**
- * A container with a size limit or a field of the time keeps its records in blocks, in the order of the writes or of the
- * time. Thus the two settings do not go together, and some parts have no place in the blocks.
+ * A container with a size limit or a field of the time keeps its records in blocks. A block has the order of the writes or
+ * of the time. Thus the two settings do not go together, and some parts have no place in the blocks.
  */
 function* blocks({ containers, keys, indexes }: ShapeIndex["live"]): Generator<Found> {
   const timed = new Set<string>();

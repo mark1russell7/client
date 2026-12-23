@@ -92,7 +92,7 @@ const BAD: readonly (readonly [what: string, value: DocumentValue])[] = [
   ["a number below the minimum", order("a", "a@example.com", { s_total: -1 })],
 ];
 
-/** This function changes the definitions of an open store: it makes a container with nested fields, a key and an index, and then changes and drops it. */
+/** This function changes the definitions of an open store. It makes a container with nested fields and a key, and then it drops the container. */
 async function definitions(store: Datastore<Catalog>): Promise<void> {
   const { catalog } = store;
   const take = async (next: Catalog): Promise<boolean> => store.change([next]).then(({ ok }) => ok, () => false);

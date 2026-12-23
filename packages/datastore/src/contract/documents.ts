@@ -71,7 +71,7 @@ export interface StoreDocuments {
   search?(words: readonly string[], limit: number): Promise<readonly DocumentEntry[]>;
   /** This method gives the documents of a span in the order of their times. A store with the capability `document-time` has it. */
   span?(span: DocumentSpan & { readonly limit: number }): Promise<readonly DocumentEntry[]>;
-  /** This method gives the keys and the indexes that the store holds now. A store with the capability `document-index` has it. */
+  /** This method gives the current keys and indexes of the store. A store with the capability `document-index` has it. */
   indexes?(): Promise<readonly StoreIndex[]>;
 }
 
