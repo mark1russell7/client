@@ -15,7 +15,7 @@
     "changeset": "changeset",
     "check:api": "api-report check",
     "check:packages": "node scripts/check-packages.ts",
-    "check:boundaries": "depcruise --config .dependency-cruiser.ts \"packages/*/src\"",
+    "check:boundaries": "node --max-old-space-size=8192 node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config .dependency-cruiser.ts \"packages/*/src\"",
     "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines",
     "check:command-lines": "node --test scripts/check-command-lines.test.ts && node scripts/check-command-lines.ts",
     "check:conventions": "conventions check",
@@ -52,6 +52,10 @@
   },
   "conventions": {
     "rules": {
+      "no-console": {
+        "baseline": 51,
+        "reason": "28 calls are the documented default logger of the core, which has no dependency on a logger. 16 calls print the result of a command, and the printer hides a text with the form of a token. 7 calls are in the site"
+      },
       "no-local-paths": {
         "allow": [
           "newdev",

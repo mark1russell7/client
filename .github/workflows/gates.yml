@@ -107,6 +107,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/eventlog-gates.yml
 
+  mcp-cold-start:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'mcp-cold-start')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mcp-cold-start.yml
+
   store-gate-spread-ok:
     name: Spread of the store gate OK
     if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'store-gate-spread') }}
@@ -196,13 +203,26 @@ jobs:
           needs: '{"eventlog-gates": ${{ toJSON(needs.eventlog-gates) }}}'
           gate: speed
 
+  mcp-cold-start-ok:
+    name: MCP cold start OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'mcp-cold-start') }}
+    needs: [changes, mcp-cold-start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"mcp-cold-start": ${{ toJSON(needs.mcp-cold-start) }}}'
+          gate: speed
+
   # The required check. On a draft it has a different name, so a draft has no "Harness OK" that a merge can take for a
   # pass of the gates. A job name with an expression has its value only when the job runs, so the job also runs when no
   # gate starts.
   harness-ok:
     name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Harness OK' }}
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
-    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, schema-change-speed, mongo-contract-repeat, eventlog-gates]
+    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, schema-change-speed, mongo-contract-repeat, eventlog-gates, mcp-cold-start]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

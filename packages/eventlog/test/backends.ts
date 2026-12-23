@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { MessageChannel } from "node:worker_threads";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { enumerateSpace } from "@mark1russell7/strategy-space";
 import {
@@ -24,6 +25,8 @@ import {
   type ReplicaPort,
   type ReplicatedLog,
 } from "../src/index.js";
+import { connectLog, type LogThreadHandle, type ThreadCallerOptions, type ThreadedLog } from "../src/thread-client.js";
+import { serveLog, type ThreadSetup } from "../src/thread-server.js";
 
 /** The params of a run: small limits and short times, so a small plan reaches each of them. */
 const SMALL: Readonly<Record<string, Readonly<Record<string, number>>>> = {
@@ -90,6 +93,35 @@ export const sqliteAdapter: ConformanceAdapter = {
       },
       close: () => {
         db.close();
+        rmSync(folder, { recursive: true, force: true });
+      },
+    };
+  },
+};
+
+/** The two sides of a log in a thread, with a message channel in this thread between them. Each message is a copy, as with a thread. */
+export function channelLog(setup: ThreadSetup, options: ThreadCallerOptions): Promise<ThreadedLog> {
+  const { port1, port2 } = new MessageChannel();
+  serveLog(port1, setup);
+  const thread = Object.assign(port2, { terminate: async () => port2.close() });
+  return connectLog(thread as unknown as LogThreadHandle, options);
+}
+
+/** The log in a thread, on one SQLite file. A restart closes the log and opens the file again. */
+export const threadAdapter: ConformanceAdapter = {
+  support: { ...SQLITE_SUPPORT, name: "sqlite-thread" },
+  open: async ({ catalog, now }) => {
+    const folder = mkdtempSync(join(tmpdir(), "eventlog-thread-"));
+    const start = (): Promise<ThreadedLog> => channelLog({ path: join(folder, "log.db"), catalog }, { now });
+    let log = await start();
+    return {
+      backend: () => log,
+      restart: async () => {
+        await log.close();
+        log = await start();
+      },
+      close: async () => {
+        await log.close();
         rmSync(folder, { recursive: true, force: true });
       },
     };

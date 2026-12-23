@@ -1,10 +1,11 @@
 /**
- * Two feeds of hazards at a point: the active alerts of the National Weather Service (NWS) of the
- * United States, and the earthquakes of the U.S. Geological Survey (USGS).
+ * Three feeds of hazards at a point: the active alerts of the National Weather Service (NWS) of the
+ * United States, the earthquakes of the U.S. Geological Survey (USGS), and the archive of the
+ * Integrated Public Alert and Warning System (IPAWS) of the Federal Emergency Management Agency (FEMA).
  *
  * Each request and each check of an answer is data: a document of the format `api-operation/1`
  * (`@procedures/compiler/api`). The request goes at the pace of its host, through `polite-crawler`.
- * Neither service takes a key.
+ * No service takes a key.
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
@@ -16,9 +17,12 @@ import { geoSend, type MapDataContext } from "./polite.js";
 export const NWS_ATTRIBUTION = "National Weather Service (weather.gov)";
 /** The source line of the earthquakes. */
 export const USGS_ATTRIBUTION = "U.S. Geological Survey (earthquake.usgs.gov)";
+/** The source line of the archived public alerts. */
+export const IPAWS_ATTRIBUTION = "FEMA, OpenFEMA dataset IPAWS Archived Alerts (fema.gov)";
 
 const ref = (...path: string[]): ApiTerm => ({ type: "ref", value: ["names", ...path] });
-const httpReason: ApiTerm = { type: ["ops", "concat"], value: ["HTTP ", { type: ["ops", "text"], value: [ref("status")] }] };
+const concat = (...parts: ApiTerm[]): ApiTerm => ({ type: ["ops", "concat"], value: parts });
+const httpReason: ApiTerm = concat("HTTP ", { type: ["ops", "text"], value: [ref("status")] });
 const point = { lat: { type: "number", minimum: -90, maximum: 90 }, lon: { type: "number", minimum: -180, maximum: 180 } };
 const errorRules = {
   statuses: [
@@ -79,6 +83,60 @@ export const USGS_EARTHQUAKES_OPERATION: ApiOperation = {
     headers: [["accept", "application/geo+json"]],
   },
   response: { schema: collection, invalid: "The answer has no list of features.", fields: [["features", ref("body", "features")]] },
+};
+
+/** The fields of the archive that the procedure reads. The CAP text of a message is long, so the request does not ask for it. */
+const ARCHIVE_FIELDS = "id,identifier,sender,sent,status,msgType,info";
+
+/**
+ * The operation of the archived public alerts whose area has a point, newest first (the OpenFEMA
+ * dataset `IpawsArchivedAlerts`). The input `point` is `lon lat`, the order of the WKT text. The
+ * patterns of the inputs keep each quote out of the filter.
+ */
+export const IPAWS_ARCHIVE_OPERATION: ApiOperation = {
+  format: "api-operation/1",
+  name: "geo.archivedAlerts",
+  service: { origin: "https://www.fema.gov", errors: errorRules },
+  input: {
+    type: "object",
+    required: ["point", "since", "until", "status", "limit"],
+    properties: {
+      point: { type: "string", pattern: "^-?[0-9]+(\\.[0-9]{1,4})? -?[0-9]+(\\.[0-9]{1,4})?$" },
+      since: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+      until: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+      status: { enum: ["Actual", "Exercise", "System"] },
+      limit: { type: "integer", minimum: 1, maximum: 1000 },
+    },
+  },
+  request: {
+    method: "GET",
+    path: "/api/open/v1/IpawsArchivedAlerts",
+    query: [
+      [
+        "$filter",
+        concat(
+          "geo.intersects(searchGeometry, geography'POINT(",
+          ref("input", "point"),
+          ")') and status eq '",
+          ref("input", "status"),
+          "' and sent ge '",
+          ref("input", "since"),
+          "' and sent le '",
+          ref("input", "until"),
+          "'",
+        ),
+      ],
+      ["$orderby", "sent desc"],
+      ["$select", ARCHIVE_FIELDS],
+      ["$top", ref("input", "limit")],
+    ],
+    headers: [["accept", "application/json"]],
+  },
+  response: {
+    schema: { type: "object", required: ["IpawsArchivedAlerts"], properties: { IpawsArchivedAlerts: { type: "array" } } },
+    invalid: "The answer has no list of alerts.",
+    fields: [["alerts", ref("body", "IpawsArchivedAlerts")]],
+  },
 };
 
 /** A call of a feed that failed, with the kind of the failure. */
@@ -189,6 +247,82 @@ export function nwsAlert(feature: unknown): WeatherAlert {
   const sender = text(properties["senderName"]);
   if (sender !== undefined) alert.sender = sender;
   return alert;
+}
+
+/** One info block of an archived alert: the text of the message in one language. */
+export interface ArchivedAlertInfo {
+  event: string;
+  severity: string;
+  urgency: string;
+  certainty: string;
+  /** The description of each area of the block. */
+  areas: string[];
+  language?: string | undefined;
+  headline?: string | undefined;
+  description?: string | undefined;
+  instruction?: string | undefined;
+  effective?: string | undefined;
+  onset?: string | undefined;
+  expires?: string | undefined;
+  senderName?: string | undefined;
+}
+
+/** One archived message of IPAWS, in the words of the Common Alerting Protocol (CAP). */
+export interface ArchivedAlert {
+  /** The id of the row in the archive. */
+  id: string;
+  /** The identifier of the CAP message. */
+  identifier: string;
+  sender: string;
+  /** The time of the message, in UTC. */
+  sent: string;
+  /** Actual, Exercise or System. */
+  status: string;
+  /** Alert, Update, Cancel or Ack. */
+  messageType: string;
+  /** The info blocks. A cancel can have none. */
+  infos: ArchivedAlertInfo[];
+}
+
+const OPTIONAL_INFO_FIELDS = ["language", "headline", "description", "instruction", "effective", "onset", "expires", "senderName"] as const;
+const records = (value: unknown): Readonly<Record<string, unknown>>[] => (Array.isArray(value) ? value.map(record) : []);
+
+function ipawsInfo(block: Readonly<Record<string, unknown>>): ArchivedAlertInfo {
+  const info: ArchivedAlertInfo = {
+    event: text(block["event"]) ?? "",
+    severity: text(block["severity"]) ?? "Unknown",
+    urgency: text(block["urgency"]) ?? "Unknown",
+    certainty: text(block["certainty"]) ?? "Unknown",
+    areas: records(block["area"]).flatMap((area) => text(area["areaDesc"]) ?? []),
+  };
+  for (const name of OPTIONAL_INFO_FIELDS) {
+    const value = text(block[name]);
+    if (value !== undefined) info[name] = value;
+  }
+  return info;
+}
+
+/**
+ * This function gives the archived alert of one row. A row with no id, identifier or sent time
+ * throws: an alert must not drop with no word.
+ */
+export function ipawsAlert(row: unknown): ArchivedAlert {
+  const fields = record(row);
+  const id = text(fields["id"]);
+  const identifier = text(fields["identifier"]);
+  const sent = text(fields["sent"]);
+  if (id === undefined || identifier === undefined || sent === undefined) {
+    throw new HazardFeedError("OpenFEMA", "server", 200, "A row has no id, identifier or sent time.");
+  }
+  return {
+    id,
+    identifier,
+    sender: text(fields["sender"]) ?? "",
+    sent,
+    status: text(fields["status"]) ?? "",
+    messageType: text(fields["msgType"]) ?? "",
+    infos: records(fields["info"]).map(ipawsInfo),
+  };
 }
 
 /** One earthquake of the USGS. */

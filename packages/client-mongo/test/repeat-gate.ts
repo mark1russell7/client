@@ -35,7 +35,8 @@ export function loadFiles(folder: string): string[] {
   return readdirSync(folder)
     .filter((name) => name.endsWith(".test.ts"))
     .sort()
-    .map((name) => join(folder, name))
+    // A forward slash on each platform, because CASE_FILES and vitest use it
+    .map((name) => `${folder}/${name}`)
     .filter((file) => !CASE_FILES.includes(file) && !readFileSync(file, "utf8").includes(FAILPOINT_MARK));
 }
 

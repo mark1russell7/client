@@ -1,0 +1,56 @@
+{
+  "programs": [
+    {
+      "name": "document-of-a-formula-from-its-text",
+      "description": "The document of a formula that adds one to the field n of a record. The function app builds the formula from its parts, and toDocument gives the document that a store keeps.",
+      "program": {
+        "$proc": [
+          "vex",
+          "toDocument"
+        ],
+        "input": {
+          "e": {
+            "$proc": [
+              "vex",
+              "app"
+            ],
+            "input": {
+              "op": "add",
+              "args": [
+                {
+                  "tag": "ref",
+                  "path": [
+                    "n"
+                  ]
+                },
+                {
+                  "tag": "lit",
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "value": {
+          "type": [
+            "ops",
+            "add"
+          ],
+          "value": [
+            {
+              "type": "ref",
+              "value": [
+                "self",
+                "n"
+              ]
+            },
+            1
+          ]
+        }
+      }
+    }
+  ]
+}

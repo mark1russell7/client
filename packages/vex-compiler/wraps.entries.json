@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/vex-compiler": {
+      ".": {
+        "kind": "object-output",
+        "reason": "Its four functions give a runtime, a program or a loaded function. JSON cannot carry them. The entry ./module gives the source of a program as a text."
+      }
+    }
+  }
+}

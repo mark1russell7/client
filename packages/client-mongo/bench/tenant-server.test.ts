@@ -57,6 +57,24 @@ describe("the server readings of the tenant bench", () => {
 
   it("gives the cases of each tenant suite to the plan of the workflow", () => {
     expect(SUITE_CASES["tenant-partition"]).toEqual(PARTITION_CASES);
-    expect(Object.keys(SUITE_CASES).sort()).toEqual(["tenant", "tenant-ceiling", "tenant-first", "tenant-partition", "tenant-separate"]);
+    expect(Object.keys(SUITE_CASES).sort()).toEqual([
+      "tenant",
+      "tenant-bound",
+      "tenant-bound-id",
+      "tenant-bound-size",
+      "tenant-burst",
+      "tenant-burst-pool",
+      "tenant-burst-warm",
+      "tenant-ceiling",
+      "tenant-first",
+      "tenant-forms",
+      "tenant-forms-first",
+      "tenant-order",
+      "tenant-partition",
+      "tenant-pool-cost",
+      "tenant-rule",
+      "tenant-separate",
+    ]);
+    for (const cases of Object.values(SUITE_CASES)) expect(cases.length).toBeGreaterThan(0);
   });
 });

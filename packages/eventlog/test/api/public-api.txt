@@ -268,9 +268,19 @@ settingsOf: dist/options.d.ts#settingsOf
 
 ## ./host (dist/host.d.ts): names
 
-EventlogHost: dist/host.d.ts#EventlogHost
+type EventlogHost: dist/host-parts.d.ts#EventlogHost
 EventlogHostOptions: dist/host.d.ts#EventlogHostOptions
 openEventlogHost: dist/host.d.ts#openEventlogHost
+
+## ./thread (dist/thread.d.ts): names
+
+EventlogThreadHostOptions: dist/thread.d.ts#EventlogThreadHostOptions
+LogThreadOptions: dist/thread.d.ts#LogThreadOptions
+type ThreadCallerOptions: dist/thread-client.d.ts#ThreadCallerOptions
+type ThreadSetup: dist/thread-server.d.ts#ThreadSetup
+type ThreadedLog: dist/thread-client.d.ts#ThreadedLog
+openEventlogThreadHost: dist/thread.d.ts#openEventlogThreadHost
+openLogThread: dist/thread.d.ts#openLogThread
 
 ## ./follow-client (dist/follow-client.d.ts): names
 
@@ -329,7 +339,9 @@ export declare function sequenceText(position: number): string;
 
 ### dist/archive.d.ts#ArchiveSource
 export interface ArchiveSource {
-    readonly archivable: Log["archivable"];
+    archivable(options?: {
+        readonly limit?: number | undefined;
+    }): Awaitable<readonly ArchiveBatch[]>;
     dropArchived(batch: ArchiveBatch): Awaitable<object>;
 }
 
@@ -924,9 +936,9 @@ export type FollowStep = {
 ### dist/follow.d.ts#followStep
 export declare function followStep(log: Log, request: FollowRequest): FollowStep;
 
-### dist/host.d.ts#EventlogHost
-export interface EventlogHost {
-    readonly log: Log;
+### dist/host-parts.d.ts#EventlogHost
+export interface EventlogHost<L extends EventBackend = Log> {
+    readonly log: L;
     readonly doorbell: Doorbell;
     readonly procedures: readonly AnyProcedure[];
     readonly module: ProcedureModule;
@@ -1113,7 +1125,7 @@ export declare function outboxLoop(outbox: Outbox, send: SendEvents, options?: L
 export declare function replicaLoop(log: Pick<ReplicatedLog, "ship">, options?: LogLoopOptions): Loop;
 
 ### dist/loops.d.ts#sweepLoop
-export declare function sweepLoop(log: Log, options?: LogLoopOptions & {
+export declare function sweepLoop(log: Pick<EventBackend, "sweep">, options?: LogLoopOptions & {
     readonly limit?: number | undefined;
 }): Loop;
 
@@ -1684,3 +1696,38 @@ export declare const OPERATION_DURATION = "procedures.eventlog.operation.duratio
 
 ### dist/telemetry.d.ts#OPERATION_FAILURE_EVENT
 export declare const OPERATION_FAILURE_EVENT = "procedures.eventlog.operation.failure";
+
+### dist/thread-client.d.ts#ThreadCallerOptions
+export type ThreadCallerOptions = Pick<LogOptions, "now" | "dailyBytes" | "onAppend">;
+
+### dist/thread-client.d.ts#ThreadedLog
+export interface ThreadedLog extends EventBackend {
+    archivable(options?: {
+        readonly limit?: number | undefined;
+    }): Promise<readonly ArchiveBatch[]>;
+    dropArchived(batch: ArchiveBatch): Promise<ReturnType<Log["dropArchived"]>>;
+    prunes(): Promise<ReturnType<Log["prunes"]>>;
+    close(): Promise<void>;
+}
+
+### dist/thread-server.d.ts#ThreadSetup
+export interface ThreadSetup {
+    readonly path: string;
+    readonly catalog: readonly EventTypeEntry[];
+    readonly table?: string | undefined;
+}
+
+### dist/thread.d.ts#EventlogThreadHostOptions
+export interface EventlogThreadHostOptions extends LogThreadOptions, Pick<EventlogProceduresOptions, "callerOf" | "clock"> {
+}
+
+### dist/thread.d.ts#LogThreadOptions
+export interface LogThreadOptions extends ThreadSetup, ThreadCallerOptions {
+    readonly worker?: URL | undefined;
+}
+
+### dist/thread.d.ts#openEventlogThreadHost
+export declare function openEventlogThreadHost(options: EventlogThreadHostOptions): Promise<EventlogHost<ThreadedLog>>;
+
+### dist/thread.d.ts#openLogThread
+export declare function openLogThread({ path, catalog, table, worker, ...caller }: LogThreadOptions): Promise<ThreadedLog>;

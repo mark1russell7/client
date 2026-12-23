@@ -1,0 +1,103 @@
+{
+  "homes": {
+    "@mark1russell7/vex": {
+      "applyMove": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method has, in the field `s`. JSON cannot carry it."
+      },
+      "axisTargets": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method has, in the field `s`. JSON cannot carry it."
+      },
+      "compile": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method run. JSON cannot carry it."
+      },
+      "defineDomain": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `spec.ops.fn: (self: D, ...args: never[]) => unknown`."
+      },
+      "domainOf": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `domains.ops.fn: (self: any, ...args: never[]) => unknown`."
+      },
+      "evaluate": {
+        "kind": "hand-written",
+        "procedure": "vex.evaluate",
+        "reason": "Its space is data and its domains have names, because the space and the domains of the function hold functions. It gives the result at each key."
+      },
+      "explain": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `opts.domains.ops.fn: (self: any, ...args: never[]) => unknown`."
+      },
+      "findMethod": {
+        "kind": "object-output",
+        "reason": "The result holds `(...args: unknown[]) => unknown`. JSON cannot carry it."
+      },
+      "kernelPlan": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method run. JSON cannot carry it."
+      },
+      "listOps": {
+        "kind": "object-output",
+        "reason": "The result holds `list: a function`. JSON cannot carry it."
+      },
+      "matchesKind": {
+        "kind": "callback",
+        "reason": "It takes a domain, and it calls the function is of the domain."
+      },
+      "resolveAddr": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method has, in the field `s`. JSON cannot carry it."
+      },
+      "resolveOp": {
+        "kind": "object-output",
+        "reason": "The result holds `domain.ops.fn: (self: any, ...args: never[]) => unknown`. JSON cannot carry it."
+      },
+      "ruleOf": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `domains.ops.fn: (self: any, ...args: never[]) => unknown`."
+      },
+      "safeIs": {
+        "kind": "callback",
+        "reason": "It takes a domain, and it calls the function is of the domain."
+      },
+      "traversal": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `env.domains.ops.fn: (self: any, ...args: never[]) => unknown`."
+      },
+      "vex": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `domains.ops.fn: (self: any, ...args: never[]) => unknown`."
+      },
+      "vexChecker": {
+        "kind": "object-output",
+        "reason": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "vexDefinitions": {
+        "kind": "object-output",
+        "reason": "The result holds `evaluators: EvalFn`. JSON cannot carry it."
+      },
+      "vexMachine": {
+        "kind": "object-output",
+        "reason": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "vexSelf": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method has, in the field `space`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/vex/query": {
+      "matchView": {
+        "kind": "hand-written",
+        "procedure": "vex.query.matchView",
+        "reason": "Its domains have names, because a domain holds functions. The counts of the facets are records."
+      },
+      "sortIds": {
+        "kind": "hand-written",
+        "procedure": "vex.query.sortIds",
+        "reason": "Its domains have names, because a domain holds functions."
+      }
+    }
+  }
+}

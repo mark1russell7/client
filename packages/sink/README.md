@@ -22,6 +22,7 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.errors` | `GET /api/errors` | The failed spans and the error logs of a window, the newest first. |
 | `sink.services` | `GET /api/services` | The span count, the failed spans, the error rate and the slowest span of each service. |
 | `sink.trace` | `GET /api/trace?id=` | The spans and the logs of one trace, in the order of their times. |
+| `sink.stitchedTrace` | `GET /api/trace/stitched?id=` | One trace with each trace that continues its work, and the junctions between them. |
 | `sink.events` | `GET /api/events` | The event records whose name matches `name`, the newest first. |
 | `sink.points` | `GET /api/points` | The metric points whose name matches `name`, the newest first. |
 | `sink.stats` | `GET /api/stats` | The rows and bytes of each signal, the file size and the retention rules. |
@@ -36,6 +37,7 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.logql` | `GET /api/logql` | The answer of a LogQL query on the log records of a window: the records of a log query, or the series of a metric query. |
 | `sink.promql` | `GET /api/promql` | The series of a PromQL query on the metric points of a window, or one point for each series at a time. |
 | `sink.traceql` | `GET /api/traceql` | The traces of a TraceQL query on the spans of a window, the newest first. Each trace has the first spans of its span set. |
+| `sink.traceShape` | `GET /api/trace-shape` | The shape of the traces of each service of a window: how deep, how linked and how complete they are. |
 | `sink.traceShapeRatchet` | `GET /api/trace-shape/ratchet` | The ratchet of each measure of the shape of the traces of each service, over the daily checks of the sink. It also gives the losses. |
 | `sink.profiles` | `GET /api/profiles` | The profiles that start in a window, the newest first. Each profile has its service, its type of values, its counts and the sum of its samples. |
 | `sink.flame` | `GET /api/flame` | The flame graph of the profiles of a window: their samples, merged by the path of functions from the root. |
@@ -55,7 +57,11 @@ The window has four optional fields:
 - `limit`: the most rows, from 1 to 1000. The default is 50.
 - `service`: only the rows of this service.
 
-The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
+The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key.
+
+With the attribute key `order`, `sink.events` gives the events with the largest numbers of the key first. Each event has its number in `rank`. A sink older than otel-sink 0.6.0 ignores `order` and gives no `rank`.
+
+`sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
 
 The procedure `sink.traces` also takes `name` (a span name, or a prefix with a last `*`), `minMs` (the least duration of the span) and `status` (0, 1 or 2). A trace matches when one of its spans matches each filter. The procedure `sink.names` also takes `of`: `metrics`, `spans` or `events`.
 
@@ -90,17 +96,39 @@ The sink supports a subset of TraceQL. A span set has conditions on `resource.se
 
 `sink.traceql` is not an MCP tool of `@procedures/bundle-mcp`.
 
+The procedure `sink.stitchedTrace` takes the trace `id`, no window, and `hidden`. A junction splits one piece of work into two traces: a stub in the trace of the caller, and a root in the next trace. The answer has four fields:
+
+- `traces`: the trace of `id`, then the traces under it by their `depth`. Each trace has its `spans`, its `logs` and `truncated`.
+- `junctions`: the junctions `from` a stub `to` a root. The `state` is `open`, `repeat`, `closed`, `missing` or `cut`.
+- `callers`: the junctions into the trace of `id`.
+- `truncated`: true when a limit of the sink stopped the read.
+
+The caller sets `hidden` from its access rule, as for `sink.traceql`. The answer has no span and no log record of these services. A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`. `sink.stitchedTrace` is not an MCP tool of `@procedures/bundle-mcp`.
+
+The rows of `sink.services` also have `lastMs` and `newestMs` when the sink gives them. `lastMs` is the end of the newest span of the window. `newestMs` is the newest time of a span, a log record or a metric point.
+
 The procedure `sink.flame` also takes `type` and `unit`: the type and the unit of the values, each of 1 to 100 characters. The defaults of the sink are `cpu` and `nanoseconds`, the values of the CPU profiles of otel-ts. The answer has `sampleType`, `sampleUnit`, the count of the `profiles` of the window, and the `root` node `(all)`. Each node has its function `name`, its `file`, its `self` and `total` values, and its `children`, the largest total first. A sink older than otel-sink 0.4.12 has no profiles, and its answer is a `404`.
 
 `sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.
 
 The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.alerts`, `sink.links`, `sink.traceShapeRatchet`, `sink.coverageFloors` and `sink.retiredServices` take no window.
 
+The procedure `sink.traceShape` tells if the traces of each service are real traces. The answer has `traces`, `crossService` and `services`, in the order of the names. `limit` is the most services. Each service has these fields:
+
+- `spans` and `traces`: the counts of the window. `spansPerTrace` has the median `p50` and the quantile `p90` of the spans of each trace.
+- `deep`: the traces with two or more spans. `crossService`: the traces with spans of two or more services.
+- `orphans`: the spans that name a parent that is not in the store.
+- `conventions`: the spans with an attribute of the semantic conventions for HTTP, RPC, databases or messaging.
+- `secrets`: the count of the strings that have the shape of a token.
+- `linked` and `danglingLinks`: the spans with a link to a cause, and the links to a span that is not in the store.
+
+A measure of this list that is not a plain count has a `count` and a `share` from 0 to 1. A sink older than otel-sink 0.4.20 does not give `linked` and `danglingLinks`. A sink older than otel-sink 0.4.14 has no such route, and the procedure gives `SINK_TOO_OLD`.
+
 The sink checks the shape of the traces each day, and keeps the readings of each check. `sink.traceShapeRatchet` gives `runs` (the count of the checks), `lastMs` (the time of the newest check, or null), `verdicts` and `losses`. Each verdict has a service, a measure, its unit, its direction of gain (`better`) and the `ratchet` of its readings. The ratchet has the newest `value`, the `level`, the `band`, the `limit` and the `state`: `gain`, `hold`, `loss` or `too-few`.
 
 A newer sink also gives `silentRuns`, `longestGap` and `quiet`. A quiet verdict is a service that stopped its traces. The losses are the verdicts with the state `loss`, and each quiet verdict. A sink older than otel-sink 0.4.16 has no checks, and its answer is a `404`.
 
-`sink.traceShapeRatchet` is not an MCP tool of `@procedures/bundle-mcp`.
+`sink.traceShape` and `sink.traceShapeRatchet` are not MCP tools of `@procedures/bundle-mcp`.
 
 ## The alerts and the service graph
 

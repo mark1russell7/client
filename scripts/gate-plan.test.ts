@@ -27,6 +27,7 @@ describe("the gates that a change starts", () => {
     "schema-change-speed": ["packages/datastore/bench/change-arm.ts", "packages/datastore/src/catalog/index.ts"],
     "mongo-contract-repeat": ["packages/client-mongo/src/storage/document-storage.ts", "packages/client-mongo/test/contract-it.ts", "packages/client-collections/src/testing/storage-contract.ts"],
     "eventlog-gates": ["packages/eventlog/bench/gates.ts", "packages/eventlog/src/index.ts"],
+    "mcp-cold-start": ["scripts/mcp-cold-start.ts", "packages/client-mcp/src/bin.ts", "packages/client-mcp/src/lean.ts", "packages/client-mcp/src/standalone.ts", "packages/client-mcp/scripts/bundle.ts", "packages/client-mcp/package.json"],
   };
 
   for (const { id } of GATES) {

@@ -123,7 +123,9 @@ export const mcpNamespaces: readonly string[] = [
  * - `sqlite.clearDatabase` drops each table of a database, `sqlite.snapshot` replaces the file
  *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder.
  *   `sqlite.ensureProjection` drops the tables of a projection with an old version;
- * - `sqlite.listRecoveries` and `sqlite.sqliteFault` read only. They stay out until a separate change adds them to the
+ * - `sqlite.listRecoveries`, `sqlite.sqliteFault`, `sqlite.checkIntegrityInBackground`,
+ *   `sqlite.hasNoopCheckpoint` and `sqlite.statementFacts` read only, and `sqlite.setAutocheckpoint`
+ *   changes one setting of an open connection. They stay out until a separate change adds them to the
  *   pins of the tool list. The other generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
  *   (roadmap 3.2). The bundle does not import that package, so the MCP server does not have them.
@@ -135,8 +137,8 @@ export const mcpNamespaces: readonly string[] = [
  *   tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the
  *   lockfile in one call, and with `latest` also the ranges of each `package.json`.
  *   `pnpm.store.path` gives the path of the store for a snapshot or a restore, and no tool uses it.
- * - `sink.traceql`, `sink.profiles`, `sink.flame`, `sink.traceShapeRatchet`, `sink.alerts`, `sink.serviceGraph` and `sink.chartEvents` read
- *   the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
+ * - `sink.traceql`, `sink.stitchedTrace`, `sink.profiles`, `sink.flame`, `sink.traceShape`, `sink.traceShapeRatchet`, `sink.alerts`,
+ *   `sink.serviceGraph` and `sink.chartEvents` read the sink and change nothing. They stay out of the tools until a separate change adds them to the pins of the tool list,
  *   the schemas and the listing cost.
  * - `sink.coverage`, `sink.coverageFloors`, `sink.cardinality`, `sink.exemplars` and `sink.retiredServices` also read the sink only.
  *   They stay out of the tools for the same reason. `sink.logsPage` and `sink.tracesPage` do too: a model reads `sink.logs` and `sink.traces`.
@@ -162,6 +164,10 @@ export const mcpExclude: readonly string[] = [
   "sqlite.ensureProjection",
   "sqlite.listRecoveries",
   "sqlite.sqliteFault",
+  "sqlite.checkIntegrityInBackground",
+  "sqlite.hasNoopCheckpoint",
+  "sqlite.setAutocheckpoint",
+  "sqlite.statementFacts",
   "mongo.documents.bulk",
   "mongo.watch",
   "vitest.watch",
@@ -174,8 +180,10 @@ export const mcpExclude: readonly string[] = [
   "procedure.register",
   ...pnpmExclude,
   "sink.traceql",
+  "sink.stitchedTrace",
   "sink.profiles",
   "sink.flame",
+  "sink.traceShape",
   "sink.traceShapeRatchet",
   "sink.alerts",
   "sink.serviceGraph",

@@ -67,7 +67,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/rigor-statistics": "^0.1.29",
+    "@mark1russell7/rigor-statistics": "^0.2.44",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*"
   },

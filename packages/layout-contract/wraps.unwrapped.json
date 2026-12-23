@@ -1,0 +1,70 @@
+{
+  "homes": {
+    "@mark1russell7/layout-contract": {
+      "catalogChoices": {
+        "item": "generic-recursive-types",
+        "reason": "The type OptionSchema holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      },
+      "catalogDefaults": {
+        "item": "generic-recursive-types",
+        "reason": "The type OptionSchema holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      },
+      "catalogOptions": {
+        "item": "generic-recursive-types",
+        "reason": "The type OptionSchema holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      },
+      "checkCatalog": {
+        "item": "generic-recursive-types",
+        "reason": "The type OptionSchema holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      },
+      "composeFamily": {
+        "kind": "callback",
+        "reason": "It takes the seeded steps of a family, and each step is a function that keeps the state of its generator."
+      },
+      "createFamilyRegistry": {
+        "kind": "object-output",
+        "reason": "It gives a registry, an object with methods that keeps the families of its host."
+      },
+      "listOptions": {
+        "item": "generic-recursive-types",
+        "reason": "The type ListItem holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      },
+      "parseStrategyCatalog": {
+        "item": "generic-recursive-types",
+        "reason": "The type OptionSchema holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      },
+      "portfolio": {
+        "kind": "callback",
+        "reason": "It takes the members of a portfolio, and each member is a function of the engine."
+      },
+      "writeStrategyCatalog": {
+        "item": "generic-recursive-types",
+        "reason": "The type OptionSchema holds itself in the field of, with a new type parameter at each level. The generator stops at 64 levels."
+      }
+    },
+    "@mark1russell7/layout-contract/text": {
+      "canvasAdvance": {
+        "kind": "object-input",
+        "reason": "It takes the canvas context of a page. A call has no page, and layout.text.layout takes the widths as data."
+      },
+      "createMeasurer": {
+        "kind": "hand-written",
+        "procedure": "layout.text.layout",
+        "reason": "It gives a measurer, an object with methods. The procedure makes it from the width of each character."
+      },
+      "createTextCharset": {
+        "kind": "object-output",
+        "reason": "It gives a character set, an object with methods that measure its members with the measurer of the host."
+      },
+      "createTextLayoutCache": {
+        "kind": "object-output",
+        "reason": "It gives a cache, an object with methods. A cache helps only the calls of one host."
+      },
+      "layoutText": {
+        "kind": "hand-written",
+        "procedure": "layout.text.layout",
+        "reason": "It takes a measurer, an object with methods. The procedure makes the measurer from the width of each character."
+      }
+    }
+  }
+}

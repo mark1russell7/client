@@ -1,0 +1,128 @@
+{
+  "home": "ireko",
+  "entry": ".",
+  "namespace": [
+    "ireko"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "columns": {
+        "signature": 1
+      },
+      "grid": {
+        "signature": 1
+      },
+      "layers": {
+        "signature": 1
+      },
+      "radial": {
+        "signature": 1
+      },
+      "tree": {
+        "signature": 1
+      },
+      "defineStrategy": {
+        "exempt": "It takes a strategy, and a strategy holds its functions."
+      },
+      "defineRouter": {
+        "exempt": "It takes a router, and a router holds its functions."
+      },
+      "createEngine": {
+        "exempt": "The hand-written procedure ireko.strategies.layout covers it: it makes the engine and gives the layout."
+      }
+    }
+  },
+  "entries": [
+    {
+      "entry": "./render",
+      "namespace": [
+        "ireko",
+        "render"
+      ],
+      "manifest": "src/manifests/render.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "widthOfCanvas": {
+            "exempt": "It reads the canvas of a page, so a host with no browser cannot call it."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./svg",
+      "namespace": [
+        "ireko",
+        "svg"
+      ],
+      "manifest": "src/manifests/svg.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "isContainer": {
+            "exempt": "The procedure ireko.render.isContainer covers it: the two entries export one function."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./text",
+      "namespace": [
+        "ireko",
+        "text"
+      ],
+      "manifest": "src/manifests/text.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./shapes",
+      "namespace": [
+        "ireko",
+        "shapes"
+      ],
+      "manifest": "src/manifests/shapes.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./strategies/force",
+      "namespace": [
+        "ireko",
+        "strategies"
+      ],
+      "manifest": "src/manifests/strategies-force.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "force": {
+            "signature": 1
+          }
+        }
+      }
+    }
+  ],
+  "pure": true
+}

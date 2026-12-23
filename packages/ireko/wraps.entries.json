@@ -1,0 +1,26 @@
+{
+  "homes": {
+    "ireko": {
+      "./canvas": {
+        "kind": "object-output",
+        "reason": "Its functions draw on the canvas of a page and give a renderer with methods."
+      },
+      "./dom": {
+        "kind": "object-output",
+        "reason": "Its functions draw in the elements of a page and give a renderer with methods."
+      },
+      "./examples": {
+        "kind": "object-output",
+        "reason": "It has no function: its only export is the list of the example graphs."
+      },
+      "./react": {
+        "kind": "object-output",
+        "reason": "Its functions are React components and a hook. They work only in a component of React."
+      },
+      "./xyflow": {
+        "kind": "object-output",
+        "reason": "Its functions are React components and the nodes of React Flow. The import needs React, and the package does not have it."
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { metaOf } from "../lib/seo";
-import { packages, procedures } from "./index";
+import { allProcedures as procedures } from "./all-procedures";
+import { packages } from "./packages";
 import { loadRouteCatalog } from "./route-catalog";
 
 const full = { packages, procedures };

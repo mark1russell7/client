@@ -1,0 +1,41 @@
+{
+  "homes": {
+    "@mark1russell7/market-sources": {
+      "createAzureClient": {
+        "kind": "hand-written",
+        "procedure": "market.sources.azurePrices",
+        "reason": "It makes a client from a transport and a pace, which are functions. The procedure takes them from its module, and it gives the answer of the client."
+      },
+      "createBestBuyClient": {
+        "kind": "callback",
+        "reason": "It makes a client from a transport and a pace, which are functions. The client of Best Buy also needs a key, and a key is not an input of a procedure."
+      },
+      "createBlsClient": {
+        "kind": "hand-written",
+        "procedure": "market.sources.blsAverages",
+        "reason": "It makes a client from a transport and a pace, which are functions. The procedure takes them from its module, and it gives the answer of the client."
+      },
+      "createDigiKeyClient": {
+        "kind": "callback",
+        "reason": "It makes a client from a transport and a pace, which are functions. The client of Digi-Key also needs a key, and a key is not an input of a procedure."
+      },
+      "createEbayClient": {
+        "kind": "callback",
+        "reason": "It makes a client from a transport and a pace, which are functions. The client of eBay also needs a key, and a key is not an input of a procedure."
+      },
+      "createKrogerClient": {
+        "kind": "callback",
+        "reason": "It makes a client from a transport and a pace, which are functions. The client of Kroger also needs a key, and a key is not an input of a procedure."
+      },
+      "createKrogerLocationClient": {
+        "kind": "callback",
+        "reason": "It makes a client from a transport and a pace, which are functions. The client of Kroger also needs a key, and a key is not an input of a procedure."
+      },
+      "createPlanClient": {
+        "kind": "hand-written",
+        "procedure": "market.sources.plans",
+        "reason": "It makes a client from a transport and a pace, which are functions. The procedure takes them from its module, and it gives the answer of the client."
+      }
+    }
+  }
+}

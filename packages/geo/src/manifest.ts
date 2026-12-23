@@ -163,25 +163,7 @@ export const manifest: ExportsManifest = {
               "type": "null"
             },
             {
-              "$ref": "#/$defs/GeometryCollection"
-            },
-            {
-              "$ref": "#/$defs/MultiLineString"
-            },
-            {
-              "$ref": "#/$defs/MultiPoint"
-            },
-            {
-              "$ref": "#/$defs/Polygon"
-            },
-            {
-              "$ref": "#/$defs/LineString"
-            },
-            {
-              "$ref": "#/$defs/Point"
-            },
-            {
-              "$ref": "#/$defs/MultiPolygon"
+              "$ref": "#/$defs/Geometry"
             }
           ]
         },
