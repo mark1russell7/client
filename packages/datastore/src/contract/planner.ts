@@ -78,7 +78,7 @@ export function prepareQuery(value: unknown, schema: Schema): PreparedQuery | { 
   const parsed = parseQuery(value);
   if (!parsed.ok) return parsed;
   const tables = tablesOfQuery(parsed.query).flatMap((name) => {
-    const table = schema.byName.get(name);
+    const table = schema.byName.get(name) ?? schema.keysByName.get(name);
     return table === undefined ? [] : [[name, table] as const];
   });
   const fields = new Map(tables.map(([name, table]) => [name, fieldsOf(schema, table)]));
@@ -194,18 +194,28 @@ export function finishInCore(columns: readonly QueryColumn[], { query, fields, r
   return { ok: true, columns, rows: done.rows.map((row) => Object.fromEntries(result.map(([name, source]) => [name, row[source] ?? null]))) };
 }
 
+/** The words of a line of a query over keys. */
+const OVER_KEYS = { level: "core", how: "The core reads the keys and evaluates the query.", evidence: "contract" } as const;
+
 /**
- * This function plans a good query for the capability list of a store.
+ * This function plans a good query for the capability list of a store. A query that reads a container of keys is for the
+ * core, and it needs the list of the keys only.
  *
  * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does a step
  */
-export function planQuery(prepared: PreparedQuery, capabilities: CapabilityList): QuerySplit {
+export function planQuery(prepared: PreparedQuery, lines: CapabilityList): QuerySplit {
   const { query } = prepared;
+  const refuse = (capability: CapabilityId): never => {
+    throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${capability}. ${lines[capability].how}`, { capability });
+  };
+  const readsKeys = prepared.tables.some(([, { container }]) => container !== undefined);
+  if (readsKeys && lines["key-scan"].level === "none") refuse("key-scan");
+  const capabilities: CapabilityList = readsKeys ? { ...lines, filter: OVER_KEYS, totals: OVER_KEYS, link: OVER_KEYS } : lines;
   const work = (Object.keys(STEP_CAPABILITIES) as WorkStep[]).filter((step) => (step === "joins" ? Boolean(query.joins?.length) : step === "order" ? Boolean(query.order?.length) : query[step] !== undefined));
   for (const step of work) {
     const capability = STEP_CAPABILITIES[step];
     // The core computes a column also for a store with no filter.
-    if (step !== "compute" && capabilities[capability].level === "none") throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${capability}. ${capabilities[capability].how}`, { capability });
+    if (step !== "compute" && capabilities[capability].level === "none") refuse(capability);
   }
   const firstOfCore = work.findIndex((step) => capabilities[STEP_CAPABILITIES[step]].level !== "store");
   let count = firstOfCore < 0 ? work.length : firstOfCore;

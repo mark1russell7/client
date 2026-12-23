@@ -7,14 +7,17 @@ import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { VersionConflictError, versionConflicts, type VersionConflict } from "@procedures/client/query";
 import { InMemoryStorage, StorageListeners } from "@procedures/collections";
 import { changesOfBatch } from "../batch-changes.js";
+import { bucketFamily } from "../blob/family.js";
+import { memoryFileBytes } from "../blob/memory.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
 import { CORE_DEFINITIONS, NO_CALL } from "../contract/definition-lines.js";
 import type { StoreKeySpace } from "../contract/key-space.js";
 import { copyOf } from "../copy.js";
+import { keyFamily } from "../key/family.js";
+import { memoryRecords, type Clock } from "../key/memory.js";
 import { serial } from "../serial.js";
-import { memoryBucket, memoryKeySpace, type Clock } from "./shapes.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
@@ -50,16 +53,20 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "define-move": line("store", "The id of a container is its place, so a move keeps the data."),
   "define-key": line("core", "The core reads the rows of the table before the change and before each write."),
   "define-link": line("core", "The core reads the two tables before the change and before each write."),
-  "key-value": line("store", "The adapter keeps a copy of each value in a map."),
+  "key-value": line("store", "The adapter keeps the JSON text of each value in a map."),
   "key-scan": line("store", "The adapter reads each key and sorts them."),
   "key-expiry": line("store", "Each call compares the end time of a key with the clock."),
   "key-swap": line("store", "Each write gives a new version, and one step tests it and writes."),
-  "key-count": line("store", "One step reads the number and writes the sum."),
+  "key-count": line("store", "A write has the version of the number that it read, and it starts again after a different write."),
+  "key-feed": line("store", "The adapter tells each write to its listeners. The end of a time has no change."),
   "file-value": line("store", "The adapter keeps a copy of the bytes in a map."),
   "file-range": line("store", "The adapter gives a part of the bytes."),
   "file-list": line("store", "The adapter reads each name and sorts them."),
   "file-versions": line("store", "The adapter keeps the last versions of each file."),
   "file-expiry": line("store", "Each call compares the end time of a file with the clock."),
+  "file-swap": line("store", "Each write gives a new version, and one step tests it and writes."),
+  "file-grace": line("store", "A deleted file keeps its bytes until the end of its grace time."),
+  "file-feed": line("store", "The adapter tells each write to its listeners. The end of a time has no change."),
   ...CORE_DEFINITIONS,
   ...NO_CALL,
 };
@@ -129,8 +136,8 @@ export function memoryAdapter({ versionOf = canonicalHash, now = Date.now }: Mem
         return done;
       }),
     observe: (listener) => listeners.add(listener),
-    keySpace: ({ id }) => partOf(keySpaces, id, memoryKeySpace),
-    bucket: ({ id }) => partOf(buckets, id, memoryBucket),
+    keySpace: ({ id }) => partOf(keySpaces, id, (clock) => keyFamily(memoryRecords(clock))),
+    bucket: ({ id }) => partOf(buckets, id, (clock) => bucketFamily(memoryRecords(clock), memoryFileBytes(), clock)),
     close: async () => {
       listeners.clear();
       await Promise.all([...collections.values()].map((storage) => storage.close()));

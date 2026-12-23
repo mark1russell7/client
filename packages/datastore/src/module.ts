@@ -11,6 +11,8 @@
  *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
+ * - `datastore.data.get`, `list`, `write`, `patch`, `delete` and `transact` operate on the records of a container of any
+ *   shape. They open only the containers that the host gives with its option `dataOf`.
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
  * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
@@ -27,6 +29,7 @@ import type { Catalog } from "./catalog/records.js";
 import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
+import { dataProcedures, type DataHost } from "./data/procedures.js";
 import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
 import { changeNeeds, shapesWithNoData } from "./contract/definitions.js";
 import { explainQuery } from "./contract/planner.js";
@@ -225,6 +228,8 @@ export interface DatastoreHostOptions {
   readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
   /** The files of the cells: the row of a cell for a caller, and the store of the media documents. With no such part, no cell has a file. */
   readonly files?: FileCellHost;
+  /** The store of a container for a caller and an access. With no such part, `datastore.data.*` opens no container. */
+  readonly dataOf?: DataHost;
 }
 
 /** This function makes the procedure `datastore.capabilities` for the stores of a host. */
@@ -452,7 +457,7 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

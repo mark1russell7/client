@@ -58,12 +58,13 @@ export interface AdapterContractCase extends ContractCase {
 
 /** This function gives an adapter with a different capability list. Each method stays a method of the first adapter. */
 function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): StoreAdapter {
-  const { versionOf, run, reshape, observe, keySpace, bucket } = adapter;
+  const { readOnly, versionOf, run, reshape, observe, keySpace, bucket } = adapter;
   return {
     system: adapter.system,
     capabilities,
     collection: (stored) => adapter.collection(stored),
     write: (batch, options) => adapter.write(batch, options),
+    ...(readOnly !== undefined && { readOnly }),
     ...(versionOf && { versionOf: versionOf.bind(adapter) }),
     ...(run && { run: run.bind(adapter) }),
     ...(reshape && { reshape: reshape.bind(adapter) }),

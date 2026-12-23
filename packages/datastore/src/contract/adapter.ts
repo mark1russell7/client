@@ -83,6 +83,8 @@ export interface StoreAdapter {
   readonly system: string;
   /** The capability list of this store, with its current settings. */
   readonly capabilities: CapabilityList;
+  /** The reason why the store is open for reads only. With it, the core refuses each write before a call to the store. */
+  readonly readOnly?: string | undefined;
   /** This method gives the reads of one table, by its stored name. A table with no row is an empty collection. */
   collection(stored: string): StoreCollection;
   /**

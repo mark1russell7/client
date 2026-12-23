@@ -8,9 +8,38 @@ export * from "./capabilities.js";
 export * from "./closed.js";
 export * from "./adapter.js";
 export * from "./refusal.js";
-export type { Bucket, FileContent, FileGetOptions, FileInfo, FilePutOptions, FileRange, StoreBucket } from "./bucket.js";
+export {
+  STREAM_BYTES,
+  type Bucket,
+  type FileContent,
+  type FileDeleteOptions,
+  type FileGetOptions,
+  type FileInfo,
+  type FilePutOptions,
+  type FileRange,
+  type FileSource,
+  type FileStream,
+  type FileStreamOptions,
+  type StoreBucket,
+} from "./bucket.js";
 export { changeNeeds, definitionNeeds } from "./definitions.js";
-export { PAGE_LIMIT, type KeyEntry, type KeySpace, type KeyWriteOptions, type PageOptions, type StoreKeySpace } from "./key-space.js";
+export {
+  PAGE_LIMIT,
+  type EntryChange,
+  type EntryListener,
+  type ExpectedOptions,
+  type KeyEntry,
+  type KeySpace,
+  type KeySpaceEntry,
+  type KeyWriteOptions,
+  type NamedKeyEntry,
+  type PageOptions,
+  type StopFeed,
+  type StoreKeySpace,
+  type StorePage,
+} from "./key-space.js";
+export { compareNames } from "./order.js";
 export * from "./datastore.js";
+export { TRANSACTION_LEVELS, type ContainerData, type DataRecord, type DatastoreWrite, type DataWrite, type TransactionLevel } from "./operations.js";
 export { explainQuery, PLAN_STEPS, type PlanStep, type PlanStepName, type QueryExplanation } from "./planner.js";
 export * from "./live/index.js";

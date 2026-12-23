@@ -9,10 +9,13 @@ import { expect, it } from "vitest";
 /** The most lines of code of each adapter, with no comments and no empty lines. */
 const BUDGETS = { sqlite: 150, postgres: 290, mysql: 170 } as const;
 
+/** The files of a folder that belong to a different family. The size gate of the adapters in `src/adapter-size.test.ts` holds them. */
+const OTHER_FAMILIES: ReadonlySet<string> = new Set(["sqlite/keys.ts"]);
+
 /** This function counts the lines of code of the files of a folder. */
 function linesOf(folder: string): number {
   const place = new URL(`../${folder}/`, import.meta.url);
-  const files = readdirSync(place).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
+  const files = readdirSync(place).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts") && !OTHER_FAMILIES.has(`${folder}/${name}`));
   return files.map((name) => readFileSync(new URL(name, place), "utf8").replaceAll(/^\s*\/\*\*?[\s\S]*?\*\//gm, "").split("\n").filter((line) => !/^\s*(?:\/\/.*)?$/.test(line)).length).reduce((sum, count) => sum + count, 0);
 }
 

@@ -28,19 +28,28 @@ export const ONE_NAMESPACE: Lines<"define-namespace" | "define-move"> = {
   "define-move": line("none", "The adapter has no namespaces and no nested fields, so nothing can move."),
 };
 
-const NO_KEYS = line("none", "The adapter keeps tables only, and no container of keys.");
-const NO_FILES = line("none", "The adapter keeps tables only, and no container of files.");
+const NO_KEYS = line("none", "The adapter has no container of keys.");
+const NO_FILES = line("none", "The adapter has no container of files.");
 
-/** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry"> = {
-  "key-value": NO_KEYS,
-  "key-scan": NO_KEYS,
-  "key-expiry": NO_KEYS,
-  "key-swap": NO_KEYS,
-  "key-count": NO_KEYS,
+/** The lines of a store with no container of files. */
+export const NO_FILE_LINES: Lines<"file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | "file-swap" | "file-grace" | "file-feed"> = {
   "file-value": NO_FILES,
   "file-range": NO_FILES,
   "file-list": NO_FILES,
   "file-versions": NO_FILES,
   "file-expiry": NO_FILES,
+  "file-swap": NO_FILES,
+  "file-grace": NO_FILES,
+  "file-feed": NO_FILES,
+};
+
+/** The lines of a store that keeps tables only. */
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "key-feed" | keyof typeof NO_FILE_LINES> = {
+  "key-value": NO_KEYS,
+  "key-scan": NO_KEYS,
+  "key-expiry": NO_KEYS,
+  "key-swap": NO_KEYS,
+  "key-count": NO_KEYS,
+  "key-feed": NO_KEYS,
+  ...NO_FILE_LINES,
 };
