@@ -1,5 +1,44 @@
 # @procedures/signaldb
 
+## 0.74.0
+
+### Minor Changes
+
+- 20898a9: `SignalDbStorage` takes a collection of SignalDB 1 (`^1.8.1`) or SignalDB 2 (`^2.0.1`). The writes of SignalDB 2 give promises, and the storage waits for them. The observers get the changes of one id in their order, also when the app writes during a write of the storage. With SignalDB 1, a write that the app makes during the last read of the first load is not lost.
+  
+  Breaking for the types: `SignalDbCollection` is now an interface with the members that the storage uses, not the class `Collection` of SignalDB 1. A `Collection` of the two versions fits it. Code that reads other members through `SignalDbCollection` must use the type `Collection` of `@signaldb/core`.
+  
+  `@procedures/collections` has the new function `valuesEqual(a, b)`: it compares two JSON values by their content.
+
+### Patch Changes
+
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+- Updated dependencies [20898a9]
+  - @procedures/client@0.74.0
+  - @procedures/collections@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

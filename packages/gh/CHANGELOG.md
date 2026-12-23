@@ -1,5 +1,58 @@
 # @procedures/gh
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: The new entry `@procedures/gh/job-log` reads the log of a job of GitHub Actions. It has pure functions only: `jobLogLines`, `jobLogGroups`, `jobLogSteps`, `outputLines`, `firstOutput`, `stampOf` and `logLineText`. The lines that GitHub prints as the echo of a script are not output, so a search does not find the text of a command that did not run. The new procedure `gh.run.log` gives the steps and the output lines of one job. A patch, as the rule for 0.x gives for a new feature.
+- 20898a9: Reads that wait for the late answers of GitHub.
+  
+  - The new function `readMergeable` reads a pull request until GitHub gives its mergeable state. The result is `mergeable`, `conflict`, `closed` or `unknown`. A `null` after the last read is `unknown`, not a conflict.
+  - The new function `readCommitPulls` reads the pull requests of a commit until GitHub lists one. An empty list after the last read is `unknown`.
+  - The new function `lateRead` is the loop of both. It uses `retry` of `@mark1russell7/service` on the clock of the caller.
+  - The new procedures `gh.pr.mergeable` and `gh.commit.pulls` make these reads through `gh api`.
+  - `readBehindMerge` uses `readMergeable`. A closed pull request stops it at the first read. Its other decisions stay the same.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: The commits of a pull request:
+  
+  - The new procedure `gh.pr.commits` gives the newest commits of a pull request, each with its count of parents, its committer time and its author.
+  - The entry `@procedures/gh/states` gets `pullCommitsQuery` and `pullCommitsOf`, a pure query builder and its reader. One query reads up to 50 pull requests. `readPullCommits` does the two steps with the transport of the caller.
+  - `newestCommit` gives the commit with the latest committer time. With `merges: false`, a merge commit does not count.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 6d09833: The new entry `./pull-ref` reads and writes the ref of a pull request as text. `parsePullRef` reads `12`, `#12`, `owner/name#12` and the URL forms, and it gives the repository in lower case. `formatPullRef` writes each form. `findPullRefs` gives each pull request that a longer text names.
+  
+  The new procedure `gh.pr.ref` gives the ref of a text and each of its forms. It runs no command and sends no request.
+  
+  A PATCH, as the rule for 0.x gives for a feature with no breaking change.
+- 20898a9: The REST client of GitHub has list reads: `readRestPages` gives the items of all the pages of a list. `readViewerLogin` gives the login of the user of a token. `readAccountRepositories` gives the repositories of an account. A read gives `undefined` for a list that it cannot read to its end, and does not give a part of a list. The pure parts `viewerRequest`, `extractViewerLogin` and `accountRepositoriesList` are for a client of your own. A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/shell@0.74.0
+  - @procedures/fs@0.74.0
+  - @procedures/http@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

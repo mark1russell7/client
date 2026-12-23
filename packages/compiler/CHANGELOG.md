@@ -1,5 +1,121 @@
 # @procedures/compiler
 
+## 0.74.0
+
+### Minor Changes
+
+- 333fc00: The exports generator gives a JSON form to bytes (a `Uint8Array`): a list of integers from 0 to 255, the form of the other typed arrays. The loader makes a `Uint8Array` from the list of an input, and an output of bytes becomes a list. A value out of the range of a byte fails the check of the input.
+  
+  Bytes are a list, not base64 text. A list is approximately 3 times larger. But a base64 text is also a string, so in a union, for example `string | Uint8Array`, the procedure cannot know the member. A list is not a string, so the union keeps its two members.
+  
+  The change to each manifest:
+  
+  - `@procedures/generators`: `sha256Hex` takes a text or a list of bytes. The manifest is 284 bytes larger (0.4 %). The count of procedures stays at 36 of 40.
+  - `@procedures/proxy`: `answerBytes`, `encodeWebSocketFrame`, `readWebSocketFrame` and `splitBytes` get a procedure, so 6 of 14 functions have one (before: 2). The manifest is 5261 bytes larger (68 %).
+  - No manifest of another wrap changes.
+  
+  MINOR: before 1.0.0, a breaking change raises MINOR. The input `head` of `proxy.readHttpHead` and `bytes` of `proxy.webSocketFrameLength` was an HTTP response (`{ "answer": {...} }`), and the procedure made its bytes. At this time it is a list of bytes: the procedure `proxy.answerBytes` gives them. The packages are in one fixed group, so `@procedures/generators` gets the same version. Its own change is a new input form only.
+
+### Patch Changes
+
+- 3850c2e: The exports generator gives the schema `{ "type": "string" }` to an intersection with `string`, for example `keyof O & string` or a branded text. A value of such a type is a string. Before, the generator read the methods of `String` and exempted the function. Two functions of `@mark1russell7/strategy-space`, `sweepOf` and `sweepGrid`, get a procedure. No manifest of another wrap changes.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. A function that was exempt gets a procedure, and no schema of a procedure changes.
+- 333fc00: The wraps gate counts the output fields with no description. `undescribedOutputFields(manifest)` gives each field of an object output with no description, as `<function>.<field>`. A field takes the description of a definition through its `$ref`, as the MCP face does. `Coverage` has the optional count `undescribed`. `raisedRatchet()` keeps the lower count, and `undescribedRose()` is true when a count goes above its ratchet. The monorepo holds the count of each home in `wraps.coverage.json`, so it can only go down.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new field of `Coverage` is optional, and a ratchet with no count gives the same result as before.
+- 333fc00: A `Date` in the type of a function has a JSON form: the codec `date`.
+  
+  - The decision: a `Date` is a text in the format `date-time` (ISO 8601, RFC 3339), not epoch milliseconds. It is the form that `JSON.stringify` gives, and the schema checks the calendar. An input has the offset `Z` or a numeric offset, and the loader makes a `Date` of the instant. An output is in UTC with milliseconds, as `toISOString()` gives it. A `Date` that is not valid or past the year 9999 has no text, so the check of the output fails.
+  - `ExportsCodec` has the new member `"date"`. The generator gives the codec to a `Date` in an input and in an output, also in a list, a record and a union. A function that took a `Date` has a procedure now, and an export with another reason for its exemption keeps it.
+  - `collections.dateCompare` compares two dates that come as texts.
+  - `sqlite.quarantine` takes its option `now` as a text. The wrap marks the procedure as destructive and not idempotent. A host with a root refuses it, because its option `folder` can name any folder.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 333fc00: A generated procedure becomes an MCP tool when each field of its input, and each field of an object output, has a description. The model reads these descriptions to call a tool.
+  
+  - `@procedures/compiler` has two new functions. `fieldsWithoutText(manifest, procedure)` gives the fields of a procedure of an exports manifest with no description. `proceduresWithoutText(manifest)` gives the keys of the procedures with such a field.
+  - `@procedures/bundle-assistant` gives 28 generated procedures of `geo` as new tools: the procedures with a description for each field, for example `geo.areaSquareMeters`, `geo.sunPosition` and `geo.viewshed`. Each one is pure. The other generated procedures of `geo` stay out of the tools until the home gives the text of their fields. `geo.distanceKm` stays a tool.
+  - `@procedures/bundle-mcp` keeps the generated procedures of `@mark1russell7/cue` out of the tools by the same rule. The tools do not change, because the home gives no text for the fields yet.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The compiler has two new exports, and the assistant bundle has new tools. No tool goes away, and no schema changes.
+- 333fc00: The exports generator merges equal schema definitions into one. A generic type gave one definition for each use, for example `Err_E` and `Err_E_2` to `Err_E_9` in `@procedures/optional` with the same schema. Each tool schema carries the definitions that it reaches, so each copy cost tokens of context.
+  
+  - Two definitions are equal when their schemas are equal after each reference points to its merged name. The merge repeats, so a definition that refers to two copies merges too. The first name by code unit stays.
+  - Two recursive definitions of the same shape merge. A cycle of two or more definitions merges only when its members were merged before.
+  - The manifests of seven wraps are made again. The manifest of `@procedures/optional` falls from 30 KB to 20 KB. The input and output of each procedure accept the same values as before. Only the names of the definitions change, and a name that stood for a copy is gone.
+  
+  PATCH: before 1.0.0, a backward-compatible change raises PATCH. No procedure changes its path, its input or its output.
+- 333fc00: An `Iterable` input takes a list or a handle of an iterable class of the package.
+  
+  - The generator gives a parameter of an `Iterable` type the schema `anyOf`: first the handle of each iterable class of the package, then the list. When the type of the items holds a type parameter, the input takes each iterable class. Else the class must agree with the type of the items.
+  - The loader gets an object from the handle scope only for a value with the form of a handle. Before, a procedure with a handle input needed a scope also for a call with a list.
+  - A procedure with such an input stays an operator of sub-programs. The operator takes only the list, because a sub-program has no handle scope.
+  - `@procedures/collections`: `collections.toArray`, `collect`, `count`, `reduce` and the other functions of an iterable take the handle that `collections.range` or a constructor of a collection gives. Their effects now read the scope `handles`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature, and a list input works as before.
+- 333fc00: The exports generator has the codec `non-finite`. JSON has no number that is not finite, so `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"`, as in the JSON mapping of protobuf. The loader encodes such a number as its string in each output, and it decodes the string in an input. The field `nonFinite: true` of an overlay gives each number of the manifest the codec. With no field, the schema of a number does not change.
+  
+  `collections.graph.stopOrder` and `strategy.search.crowdingDistances` get a procedure. Their wraps set `nonFinite`. No manifest of another wrap changes.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new overlay field is optional, and its default keeps the old schemas. An output that holds a number that is not finite now gives its string, not the number. Before, the check of a number output refused such a value.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 333fc00: A record handle takes two forms in an input: a handle or the inline object. The inline object is the record with a sub-program for each function field. Before, a record that no pure factory gives was a handle only, so the inline form was dropped, for example the record `Handler` of a package with effects that are not pure.
+  
+  - The input schema of such a record is `anyOf` a handle or the inline object. The handle stays the first member. An output stays a handle only.
+  - The loader opens each form. A value with the one key `handle` comes from the handle scope of the caller. Any other object is the inline form, and its sub-programs become functions. An inline record with its own field `handle` is no longer read as a handle.
+  - The generator gives no inline form in three cases: the input names more than one record, another member of the input has a sub-program, or the record is not JSON in an input.
+  - The manifests of `@procedures/collections` and `@procedures/collections-summary-tree` are written again. Each procedure that takes a record accepts the inline form too, and no procedure changes its output. The manifests grow, because each use of a generic record has its own definition.
+  
+  PATCH for each package: before 1.0.0, a backward-compatible feature raises PATCH. Each input accepts more values than before, and no value that was accepted is refused.
+- 333fc00: `@procedures/text` gives the functions of the other entries of `@mark1russell7/text` as procedures, at `text.<entry>.<function>`.
+  
+  - The 21 other entries have a manifest, and 36 of their 50 functions have a procedure. Examples are `text.bm25.bm25Rank`, `text.redact.redactSecrets`, `text.passage.splitPassages` and `text.classNames.classNames`. Each procedure has no effects.
+  - The new exports `textEntryManifests` and `textEntryProcedures` give the manifests and the procedures. A manifest gives the reason for each function with no procedure.
+  - The procedures at `text.<function>`, `text.load` and `text.search` do not change.
+  
+  `@procedures/compiler`: one `wrap.json` can wrap many entries of a home.
+  
+  - The new field `entries` of `wrap.json` lists more entries, each with its namespace, its manifest file and its overlay. A file with no `entries` works as before.
+  - `procedures-wraps`, `checkWrap()` and `writeWrap()` read each entry. The coverage of `writeWrap()` is the sum over the entries.
+  - The entry `./wraps` has the new function `wrapEntriesOf()` and the new type `WrapEntry`.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 20898a9: The generator of exports manifests makes a procedure for more functions.
+  
+  - An `Error` has the codec `error`: a record of `name`, `message`, `code`, `errno`, `errcode` and `cause`. The record has no stack. The field `errors` of the overlay names the parameters of the type `unknown` that take an error.
+  - A generator or an `Iterable` at the top of an output is a list, with the codec `iterated`. The loader stops at 100,000 items (`MAX_ITERATED_ITEMS`) with an error.
+  - The input leaves out an optional option whose type is not JSON, for example a callback with no result. The new field `omitted` of a procedure names each one.
+  - The field `signature` of the overlay names one signature of a function with more than one.
+  - The key of a record of any key (`keyof any`) is a string or a number.
+  - An entry of `wraps.unwrapped.json` can have the field `procedure`: the path of the procedure that covers the function.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. An old manifest gives the same procedures as before.
+- 20898a9: The wraps gate joins its paths with `@mark1russell7/files/url-path`, and it has no path helpers of its own. A problem of a list file of the option `list` names the file with the given path. Before, it had only the last name of the path.
+- 20898a9: The wraps gate is two procedures: `compiler.wraps.check` and `compiler.wraps.generate`. The new entry `@procedures/compiler/wraps/module` gives them, and `@procedures/bundle-dev` has them. The bin `procedures-wraps` is their command line, with the same output and the same exit codes. Each run gives a span, a point of the duration metric and one log record with the number of problems.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [97ccd66]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/cli-kit@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

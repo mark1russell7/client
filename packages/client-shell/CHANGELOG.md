@@ -1,5 +1,48 @@
 # @procedures/shell
 
+## 0.74.0
+
+### Patch Changes
+
+- c8c697b: A procedure can declare the resource model of its job in `metadata.job`: the kind, the inputs that change its memory, and the package filter. `jobCallOf()` gives the typed call of an invocation from that model.
+  
+  The new `jobLeaseInterceptor()` runs the commands of such a procedure under a lease of the host. `headroomLease()` gives the leases of headroom, which predicts the memory, waits for room and records the peak. A host with no interceptor runs each command as before.
+  
+  The tools of `defineCliTool()` and `vitest.run` put the lease before their program. A command under a lease has the attribute `procedure.cli.leased`. The procedures `pnpm.install`, `pnpm.add`, `pnpm.remove`, `pnpm.update`, `vitest.run`, `vitest.coverage` and `docker.build` have a model.
+  
+  A PATCH, as the rule for 0.x gives for a new feature.
+- 20898a9: `renderScreenshot` and `renderScreenshotBytes` give the page the width that `size` asks for. Before, the flag `--window-size` set the size, and a page of 390 px had the layout of approximately 500 px, because the window of a browser has a minimum width. The size comes from the Chrome DevTools Protocol, as for `session.screenshot`.
+  
+  New, with the old behavior as the default: the option `launcher` of a screenshot, the options `budget` and `errorPage` of `session.screenshot`, and one command span for each browser of a session. A session keeps the scale of the flag `--force-device-scale-factor`. `@procedures/shell/command` exports `startCommandSpan` for a program that a package starts with `spawnProgram`.
+  
+  Deprecated: `screenshotArgs`, and the option `runner` of a screenshot. With `runner`, the flags still set the size.
+- 20898a9: A reader of a POSIX command line that starts no shell.
+  
+  - The new function `readCommandLine` gives the argument list of each command of an `&&` list. It reads plain words, quoted words and a backslash before a character. For each other form it gives the position and the reason, and no words.
+  - The new procedure `shell.parse` gives the same result. It starts no program and reads no file.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

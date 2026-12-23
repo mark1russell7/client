@@ -1,5 +1,112 @@
 # @procedures/mark
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: An HTTP call and a command of `mark` keep handles until their end.
+  
+  - The HTTP face gives each call a handle scope, also each call of a batch. A `client.chain` can open a database, use it and close it in one call. The end of the call closes each object that is still open, before the answer or at the end of the stream. Before, a procedure with handles got `NOT_ACCEPTABLE` over HTTP. The option `handles: false` of `procedureHandler` and `HttpServerTransport` keeps that behavior.
+  - `localFace()` gives the same scope to each call, so the cold mode of `mark` has it. A program of `mark --json` has one scope.
+  - `client.exec()` and `client.execStream()` have the option `handles`: the scope of each local call of the program.
+  - `handleInCallScope()` is new: it handles one request with a handle scope of its own. `HandleScope` has the option `lifetime`, for the text of the error of a handle that is not open.
+- 97ccd66: The parse gives each problem as a record: a `code`, the `flag`, the `field` and the `message`.
+  
+  - `parseCommandLine()` and `parseLeadingGlobals()` give `problems` next to `errors`. The `errors` list holds the messages of the same records, in the same order.
+  - `PARSE_PROBLEM_CODES` gives the codes: `UNKNOWN_GLOBAL`, `UNKNOWN_FLAG`, `NEEDS_VALUE`, `TAKES_NO_VALUE`, `BAD_VALUE`, `FILE_NOT_READ`, `GIVEN_TWICE` and `EXTRA_ARGUMENTS`.
+  - The output of `cli.parse` has `problems`. A problem without a flag or a field has no such key.
+  - The new option `onProblems` of `createProcedureCli()` gets the records before the program prints the messages.
+  - The `parseLeadingGlobals()` of `mark` gives the `problems` too.
+- 20898a9: `mark` shows the stack of an error for each form of `--verbose`, also `--verbose=true` and `-V` in a group of letters. After `--`, the text `--verbose` is an argument and shows no stack.
+- f6887c1: `MCP_PEERS` and `mark mcp --peers` take a JSON array of peers. Each entry has `name`, `source` and an optional `tools` list of patterns.
+  
+  - Only the procedures of the peer that match a pattern go into the registry of the server. Thus no tool and no `call_tool` reaches the other procedures, for example the store of a site.
+  - `host.peers` gives the count of the hidden procedures of each peer in `hidden`.
+  - When the patterns match no procedure of the manifest, the peer gives no tools, and its state tells why.
+  - The text form `name=source` does not change.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: A new package: `@procedures/optional-schema` gives the entry `/schema` of `@mark1russell7/optional` as procedures, in the namespace `optional.schema`.
+  
+  - `optional.schema.pointerText` gives the JSON Pointer of a path.
+  - `optional.schema.schemaDecoder` decodes a value with a checker that is a sub-program.
+  - `schemaChecker` gives a function, so it has no procedure. `wraps.unwrapped.json` names it with its kind.
+  
+  `@procedures/mark` has the new package in its dependencies, so its commands are in the CLI.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 20898a9: The measured numbers in the README come from the newest nightly run. The page of the package on the site shows them with their date, their commit and a freshness limit.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [97ccd66]
+- Updated dependencies [97ccd66]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [74c1dd2]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [20898a9]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+- Updated dependencies [f6887c1]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+  - @procedures/proxy@0.74.0
+  - @procedures/client@0.74.0
+  - @procedures/peer@0.74.0
+  - @procedures/collections-summary-tree@0.74.0
+  - @procedures/cli-kit@0.74.0
+  - @procedures/cli-run@0.74.0
+  - @procedures/collections@0.74.0
+  - @procedures/files@0.74.0
+  - @procedures/collections-graph@0.74.0
+  - @procedures/optional@0.74.0
+  - @procedures/optional-read@0.74.0
+  - @procedures/shell@0.74.0
+  - @procedures/pnpm@0.74.0
+  - @procedures/vitest@0.74.0
+  - @procedures/lib@0.74.0
+  - @procedures/mcp-dev-tools@0.74.0
+  - @procedures/fs@0.74.0
+  - @procedures/optional-schema@0.74.0
+  - @procedures/procedure@0.74.0
+  - @procedures/service@0.74.0
+  - @procedures/chaos@0.74.0
+  - @procedures/package-id@0.74.0
+  - @procedures/market@0.74.0
+  - @procedures/testkit@0.74.0
+  - @procedures/algebra@0.74.0
+  - @procedures/collections-testing@0.74.0
+  - @procedures/predicates@0.74.0
+  - @procedures/quantity@0.74.0
+  - @procedures/rational@0.74.0
+  - @procedures/server@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

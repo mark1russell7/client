@@ -1,5 +1,69 @@
 # @procedures/text
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: `@procedures/text` gives the functions of the other entries of `@mark1russell7/text` as procedures, at `text.<entry>.<function>`.
+  
+  - The 21 other entries have a manifest, and 36 of their 50 functions have a procedure. Examples are `text.bm25.bm25Rank`, `text.redact.redactSecrets`, `text.passage.splitPassages` and `text.classNames.classNames`. Each procedure has no effects.
+  - The new exports `textEntryManifests` and `textEntryProcedures` give the manifests and the procedures. A manifest gives the reason for each function with no procedure.
+  - The procedures at `text.<function>`, `text.load` and `text.search` do not change.
+  
+  `@procedures/compiler`: one `wrap.json` can wrap many entries of a home.
+  
+  - The new field `entries` of `wrap.json` lists more entries, each with its namespace, its manifest file and its overlay. A file with no `entries` works as before.
+  - `procedures-wraps`, `checkWrap()` and `writeWrap()` read each entry. The coverage of `writeWrap()` is the sum over the entries.
+  - The entry `./wraps` has the new function `wrapEntriesOf()` and the new type `WrapEntry`.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 20898a9: More functions of the libraries are procedures.
+  
+  - `@procedures/collections`: the functions of a lazy sequence (`map`, `filter`, `flatMap`, `take`, `skip`, `chunk`, `window`, `zip` and the others), `toMap`, `ttlCache`, `lruCache` and `hasCapability`. A sequence gives a list of at most 100,000 items.
+  - `@procedures/collections-summary-tree`: `leaves`.
+  - `@procedures/cue`: `resolveFeatures`.
+  - `@procedures/optional`: `filter` and `tryCatch`. The error of `tryCatch` is a record with no stack.
+  - `@procedures/service`: `quotaStep`.
+  - `@procedures/sqlite`: `ensureProjection`, `listRecoveries` and `sqliteFault`. A host with a root refuses the first two.
+  - `@procedures/text`: `text.lines.textLines`, `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue` and `text.redact.redactSecretShapes`.
+  - `@procedures/bundle-mcp`: the list of the tools does not change. `mcpExclude` names the three new procedures of `@procedures/sqlite`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export goes or changes its type.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/compiler@0.74.0
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

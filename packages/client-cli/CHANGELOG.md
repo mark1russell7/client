@@ -1,5 +1,39 @@
 # @procedures/cli-run
 
+## 0.74.0
+
+### Patch Changes
+
+- 97ccd66: `cli.run` writes the argv of `mark` with `commandLineOf()` of `@procedures/cli-kit`, the home of command-line arguments.
+  
+  - The argv is the same as before for each input. A snapshot and a property test compare it with the old mapping.
+  - A key of `args` that contains "=" is now a `CommandLineError` with the code `BAD_NAME`. Before, the argv `--a=b=1` gave the flag `a` the value `b=1`.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [97ccd66]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/cli-kit@0.74.0
+  - @procedures/shell@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes
