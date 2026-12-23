@@ -7,7 +7,7 @@
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 54 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 55 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>54 Procedures] --> B[Repository State<br/>7 procedures]
+    A[client-git<br/>55 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>5 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects<br/>26 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins<br/>27 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -1017,6 +1017,32 @@ const test = await client.exec(["git", "merge", "probe"], { owner: "octocat", re
 if (test.conflict) console.log(test.conflicts);
 ```
 
+### The proof of a join
+
+A join puts the commits of many branches on one branch, and only the join goes through the checks. After its merge, the branches of the members close. The ancestry of the commits is no proof of the content. A later commit can revert a member, and a merge can keep the other side. So this procedure compares the lines.
+
+| Procedure | Input | Output | Effects |
+|---|---|---|---|
+| `git.join.check` | `target`, `join`, `members`, `exclude`, `limits` | `target`, `join`, `members`, `held` | reads the repository |
+
+- The procedure takes the added lines of each member from its merge base to its head. A line with fewer than 6 letters and digits does not count.
+- A line is there when the target has the same text in the same file or in another file. The spaces do not count.
+- A member has a hold when 10 % or more of its lines are missing. It also has a hold when one file with 20 or more added lines lost half of them. `limits` changes these numbers.
+- A member that is not in the join has a hold, and so has a member with no line to compare.
+- `removals` names the commits that took the missing lines out. `exclude` leaves out made files and data.
+- The check sees text, not behavior. A rename in all files looks like a loss. Thus a hold is a question for a reader.
+- The procedure fetches nothing and closes nothing. Fetch the heads of the members first.
+
+```typescript
+const proof = await client.exec(["git", "join", "check"], {
+  target: "origin/main",
+  join: "0123456789abcdef0123456789abcdef01234567", // the head of the join, after a squash merge
+  members: [{ name: "#7", head: "refs/remotes/pull/7" }, { name: "#8", head: "refs/remotes/pull/8" }],
+  exclude: ["pnpm-lock.yaml"],
+});
+for (const member of proof.members) console.log(member.name, member.holds.length === 0 ? "close it" : member.holds);
+```
+
 ### Functions for tools of a checkout
 
 These entries register no procedures. A tool uses them when it commits its own files to a checkout that other processes also use.
@@ -1027,6 +1053,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
 | `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
+| `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
 
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
@@ -1055,6 +1082,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | **Merge and Rebase** | `git.merge` | Merge into the current branch |
 | | `git.merge.abort` | Stop a merge with conflicts |
 | | `git.merge.probe` | Test the merge of a pull request in a bare cache |
+| | `git.join.check` | Prove that a join of branches lost no line |
 | | `git.rebase` | Rebase the current branch |
 | | `git.rebase.continue` | Continue a rebase |
 | | `git.rebase.abort` | Stop a rebase |
