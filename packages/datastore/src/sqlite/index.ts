@@ -8,6 +8,7 @@
  * - A change of the catalog adds the new tables and columns. A change of a foreign key or of a type copies the table to a
  *   new table in one transaction. A rename writes no table, because the tables have stored names only.
  * - The feed tells each changed row, also the rows that a delete rule changes.
+ * - One table has the keys of the containers of the shape `key`. Two processes can use one file at the same time.
  */
 
 import { compileSqlite, readSqliteRows, type QueryField } from "@mark1russell7/coeval/query";
@@ -18,11 +19,15 @@ import { StorageListeners } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection, StorePlan, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, NO_CALL, NO_FILE_LINES, ONE_NAMESPACE } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
+import { keyFamily } from "../key/family.js";
+import type { Clock } from "../key/memory.js";
+import { sqliteKeys, type SqliteKeys } from "./keys.js";
 import { refusalOf } from "./refusals.js";
 import { decodeRow, encodeRow, ID_COLUMN, literal, META_TABLE, quoted, REST_COLUMN, sqlTables, type SqlTable } from "./tables.js";
 
+export { KEYS_TABLE } from "./keys.js";
 export { decodeRow, encodeRow, ID_COLUMN, META_TABLE, REST_COLUMN, sqlTables, type SqlColumn, type SqlIndex, type SqlTable } from "./tables.js";
 
 /** This function makes a line that a contract test shows. */
@@ -62,8 +67,14 @@ export const SQLITE_CAPABILITIES: CapabilityList = {
   "define-link": line("store", "The adapter makes a foreign key with the delete rule of the link."),
   ...CORE_DEFINITIONS,
   ...NO_CALL,
+  "key-value": line("store", "One table has the keys of all containers, with the JSON text and the end time of each value."),
+  "key-scan": line("store", "The index of the keys gives them in their order."),
+  "key-expiry": line("store", "Each read compares the end time of a key with the clock, and each write removes the old keys."),
+  "key-swap": line("store", "One transaction tests the version and writes. A second process waits for its end."),
+  "key-count": line("store", "A write has the version of the number that it read, and it starts again after a different write."),
+  "key-feed": line("store", "The adapter reads the new rows after each write, and looks for the writes of other processes at an interval. The end of a time has no change."),
+  ...NO_FILE_LINES,
   ...ONE_NAMESPACE,
-  ...TABLES_ONLY,
 };
 
 /** The options of `sqliteAdapter`. */
@@ -73,11 +84,16 @@ export interface SqliteAdapterOptions {
   /** The path of the file. The default is `:memory:`, a database with no file. */
   readonly path?: string;
   /**
-   * The options of `openDatabase`. The datastore gives a CLIENT span to each operation of the adapter. The option `trace` also gives
+   * The options of `openDatabase`. The default of `busyTimeoutMs` is 5000 here, so two processes can use one file. The datastore gives a CLIENT span to each operation of the adapter. The option `trace` also gives
    * a span to each statement, and such a span names the stored tables. Thus give it only where a signal can hold them.
    */
   readonly open?: OpenOptions;
+  /** The clock of the time limits of the keys, in milliseconds. The default is `Date.now`. A test gives its own clock. */
+  readonly now?: Clock;
 }
+
+/** The time in milliseconds that a call waits for a second process with the same file. */
+const BUSY_MS = 5_000;
 
 /** The temporary table where the triggers note each changed row. */
 const FEED_TABLE = "_datastore_feed";
@@ -121,8 +137,14 @@ class SqliteTables {
    * table with a different column to a new table. A second call with the same catalog changes nothing.
    */
   follow(catalog: Catalog): void {
-    const { db } = this;
     const next = sqlTables(catalog);
+    if (!this.workOf(next).isDone) this.make(next);
+    this.useTables(next);
+  }
+
+  /** This function gives the work that makes the file follow the tables of a catalog. */
+  private workOf(next: ReadonlyMap<string, SqlTable>): { readonly make: SqlTable[]; readonly grow: SqlTable[]; readonly rebuild: SqlTable[]; readonly existing: ReadonlySet<string>; readonly isDone: boolean } {
+    const { db } = this;
     const known = new Map(
       (db.prepare(`SELECT stored, ddl, columns FROM ${quoted(META_TABLE)}`).all() as { stored: string; ddl: string; columns: string }[]).map(({ stored, ddl, columns }) => [stored, { ddl, columns: JSON.parse(columns) as string[] }]),
     );
@@ -141,16 +163,17 @@ class SqliteTables {
         (isPrefix ? grow : rebuild).push(table);
       }
     }
-    const indexes = [...next.values()].some((table) => !this.hasIndexes(table));
-    if (make.length + grow.length + rebuild.length === 0 && !indexes) {
-      this.useTables(next);
-      return;
-    }
+    return { make, grow, rebuild, existing, isDone: make.length + grow.length + rebuild.length === 0 && [...next.values()].every((table) => this.hasIndexes(table)) };
+  }
+
+  /** This function does the work in one transaction. It reads the tables again there, because a second process can change them before the lock. */
+  private make(next: ReadonlyMap<string, SqlTable>): void {
+    const { db } = this;
     // A copy of a table needs the foreign keys off, and SQLite changes that setting only out of a transaction.
-    const copies = rebuild.length > 0;
-    if (copies) db.exec("PRAGMA foreign_keys = OFF");
+    db.exec("PRAGMA foreign_keys = OFF");
     try {
       transaction(db, () => {
+        const { make, grow, rebuild, existing } = this.workOf(next);
         for (const table of make) db.exec(table.create);
         // `addMissingColumns` of `@mark1russell7/sqlite` 0.9.0 refuses a name with a hyphen, and a stored name can have one.
         for (const table of grow) {
@@ -160,12 +183,11 @@ class SqliteTables {
         for (const table of rebuild) this.copy(table, existing.has(table.stored));
         for (const table of [...make, ...grow, ...rebuild]) this.remember(table);
         for (const table of next.values()) this.makeIndexes(table);
-        if (copies && db.prepare("PRAGMA foreign_key_check").all().length > 0) throw new DatastoreRefusal("BAD_ROWS", "A row of the store breaks a foreign key of the new catalog");
+        if (rebuild.length > 0 && db.prepare("PRAGMA foreign_key_check").all().length > 0) throw new DatastoreRefusal("BAD_ROWS", "A row of the store breaks a foreign key of the new catalog");
       });
     } finally {
-      if (copies) db.exec("PRAGMA foreign_keys = ON");
+      db.exec("PRAGMA foreign_keys = ON");
     }
-    this.useTables(next);
   }
 
   /** This function copies the rows of a table to a new table with the columns of the catalog. */
@@ -239,13 +261,15 @@ function upsertOf(table: SqlTable): string {
 }
 
 /** This function makes an adapter of a SQLite file with the tables of a catalog. */
-export function sqliteAdapter({ catalog, path = ":memory:", open = {} }: SqliteAdapterOptions): StoreAdapter {
-  const db = openDatabase(path, open);
+export function sqliteAdapter({ catalog, path = ":memory:", open = {}, now = Date.now }: SqliteAdapterOptions): StoreAdapter {
+  const db = openDatabase(path, { busyTimeoutMs: BUSY_MS, ...open });
   const listeners = new StorageListeners<readonly StoreChange[]>();
   let tables: SqliteTables;
+  let keys: SqliteKeys;
   try {
     tables = new SqliteTables(db);
     tables.follow(catalog);
+    keys = sqliteKeys(db, { now });
   } catch (error) {
     db.close();
     throw error;
@@ -365,9 +389,11 @@ export function sqliteAdapter({ catalog, path = ":memory:", open = {} }: SqliteA
       }
     },
     observe: (listener) => listeners.add(listener),
+    keySpace: ({ id }) => keyFamily(keys.records(id)),
     close: async () => {
       if (isClosed) return;
       isClosed = true;
+      keys.close();
       listeners.clear();
       db.close();
     },

@@ -1,0 +1,142 @@
+/**
+ * The records of the key family in one table of a SQLite file. The keys of the SQLite adapter and the index of a folder
+ * of files use it.
+ *
+ * - Each write is one transaction that takes the write lock at its start. Thus a test of a version and its write are one
+ *   step, also with a second process.
+ * - The number of a row is the version of its value. A write gives a new number, and SQLite gives no number two times.
+ * - A deleted key stays for one day as a row with no value, so the feed of a different process gets the delete.
+ * - Each write removes the rows whose time ended. No read gives such a row before that.
+ */
+
+import { transaction, type openDatabase } from "@mark1russell7/sqlite";
+import { StorageListeners } from "@procedures/collections";
+import type { EntryChange } from "../contract/key-space.js";
+import type { KeyRecords, NamedText, StoredText } from "../key/family.js";
+import type { Clock } from "../key/memory.js";
+import { quoted } from "./tables.js";
+
+/** The table of the keys of all containers. */
+export const KEYS_TABLE = "_datastore_keys";
+
+/** The time in milliseconds for which a deleted key stays as a row with no value. */
+const DELETED_FOR = 24 * 60 * 60 * 1000;
+
+/** The time in milliseconds between two looks for the writes of a different connection. */
+export const POLL_MS = 250;
+
+/** A timer that does not keep the process alive after `unref`. The types of this package have no global of a host. */
+interface Timer {
+  unref(): void;
+}
+const timers = globalThis as unknown as { setInterval(run: () => void, ms: number): Timer; clearInterval(timer: Timer | undefined): void };
+
+/** The options of `sqliteKeys`. */
+export interface SqliteKeysOptions {
+  /** The clock of the time limits. */
+  readonly now: Clock;
+}
+
+/** The records of all containers of a file. */
+export interface SqliteKeys {
+  /** This function gives the records of one container, by its id. */
+  records(container: string): KeyRecords;
+  /** This function ends each feed. */
+  close(): void;
+}
+
+/** This function makes the table of the keys, and gives the records of its containers. */
+export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteKeysOptions): SqliteKeys {
+  const table = quoted(KEYS_TABLE);
+  transaction(db, () => {
+    db.exec(`CREATE TABLE IF NOT EXISTS ${table} (seq INTEGER PRIMARY KEY AUTOINCREMENT, container TEXT NOT NULL, key TEXT NOT NULL, value TEXT, ends INTEGER, UNIQUE (container, key)) STRICT`);
+    db.exec(`CREATE INDEX IF NOT EXISTS ${quoted(`ix:${KEYS_TABLE}:ends`)} ON ${table} (ends) WHERE ends IS NOT NULL`);
+  });
+  const live = "value IS NOT NULL AND (ends IS NULL OR ends > ?)";
+  const one = db.prepare(`SELECT value AS text, seq AS version FROM ${table} WHERE container = ? AND key = ? AND ${live}`);
+  const many = db.prepare(`SELECT key AS name, value AS text, seq AS version FROM ${table} WHERE container = ? AND key >= ? AND key > ? AND ${live} ORDER BY key`);
+  const put = db.prepare(`INSERT OR REPLACE INTO ${table} (container, key, value, ends) VALUES (?, ?, ?, ?)`);
+  const clean = db.prepare(`DELETE FROM ${table} WHERE ends <= ?`);
+  const since = db.prepare(`SELECT seq, container, key AS name, value IS NULL AS gone FROM ${table} WHERE seq > ? ORDER BY seq`);
+  const last = db.prepare("SELECT coalesce(max(seq), 0) AS seq FROM sqlite_sequence WHERE name = ?");
+  const outside = db.prepare("PRAGMA data_version");
+
+  const read = (container: string, name: string): StoredText | undefined => {
+    const found = one.get(container, name, now()) as { text: string; version: number } | undefined;
+    return found && { text: found.text, version: String(found.version) };
+  };
+
+  const feeds = new Map<string, StorageListeners<EntryChange>>();
+  /** The number of the last change that the feeds told, and the count of the writes of other connections at that time. */
+  let told = 0;
+  let seen: unknown;
+  let timer: Timer | undefined;
+  /** This function tells each change after the last one, of this connection and of the others. */
+  const tell = (): void => {
+    if (timer === undefined) return;
+    for (const { seq, container, name, gone } of since.all(told) as unknown as { seq: number; container: string; name: string; gone: number }[]) {
+      // A listener can write, and then the call of that write told the later changes.
+      if (seq <= told) continue;
+      told = seq;
+      feeds.get(container)?.emit({ type: gone === 1 ? "delete" : "set", name });
+    }
+  };
+  const stopLooks = (): void => {
+    timers.clearInterval(timer);
+    timer = undefined;
+  };
+  /** This function starts the looks for the writes of other connections. The timer does not keep the process alive. */
+  const startLooks = (): void => {
+    if (timer !== undefined) return;
+    told = (last.get(KEYS_TABLE) as { seq: number }).seq;
+    seen = outside.get()!["data_version"];
+    timer = timers.setInterval(() => {
+      const version = outside.get()!["data_version"];
+      if (version !== seen) tell();
+      seen = version;
+    }, POLL_MS);
+    timer.unref();
+  };
+
+  return {
+    records: (container) => ({
+      read: async (name) => read(container, name),
+      write: async (name, text, { ms, expected }) => {
+        const done = transaction(db, () => {
+          const time = now();
+          const found = read(container, name);
+          if (expected !== undefined && (found?.version ?? null) !== expected) return "conflict";
+          clean.run(time);
+          if (text === undefined && found === undefined) return false;
+          put.run(container, name, text ?? null, text === undefined ? time + DELETED_FOR : ms === undefined ? null : time + ms);
+          return true;
+        });
+        if (done === true) tell();
+        return done;
+      },
+      page: async ({ prefix = "", after = "", limit }) => {
+        const found: NamedText[] = [];
+        // The order of SQLite is the order of the UTF-8 bytes, so the names of a prefix are together.
+        for (const { name, text, version } of many.iterate(container, prefix, after, now()) as Iterable<{ name: string; text: string; version: number }>) {
+          if (found.length === limit || !name.startsWith(prefix)) break;
+          found.push({ name, text, version: String(version) });
+        }
+        return found;
+      },
+      observe: async (listener) => {
+        startLooks();
+        const listeners = feeds.get(container) ?? new StorageListeners<EntryChange>();
+        feeds.set(container, listeners);
+        const stop = listeners.add(listener);
+        return () => {
+          stop();
+          if ([...feeds.values()].every(({ size }) => size === 0)) stopLooks();
+        };
+      },
+    }),
+    close: () => {
+      for (const listeners of feeds.values()) listeners.clear();
+      stopLooks();
+    },
+  };
+}

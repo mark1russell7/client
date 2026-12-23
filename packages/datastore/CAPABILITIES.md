@@ -42,12 +42,12 @@ the column of the adapter. The build stops for a level that no test shows.
 | define | `define-rule` | Define a rule of the values | core | core | core | core | none |
 | define | `define-link` | Define a link of two tables | core | store | store | core | none |
 | define | `define-relation` | Define a relation of two containers | none | none | none | none | none |
-| key | `key-value` | Keep a value under a key | store | none | none | none | none |
-| key | `key-scan` | List the keys of a prefix | store | none | none | none | none |
-| key | `key-expiry` | Remove a key after a time | store | none | none | none | none |
-| key | `key-swap` | Refuse a value over a newer value | store | none | none | none | none |
-| key | `key-count` | Add to a number in one step | store | none | none | none | none |
-| key | `key-feed` | Tell each change of a key | store | none | none | none | none |
+| key | `key-value` | Keep a value under a key | store | store | none | none | none |
+| key | `key-scan` | List the keys of a prefix | store | store | none | none | none |
+| key | `key-expiry` | Remove a key after a time | store | store | none | none | none |
+| key | `key-swap` | Refuse a value over a newer value | store | store | none | none | none |
+| key | `key-count` | Add to a number in one step | store | store | none | none | none |
+| key | `key-feed` | Tell each change of a key | store | store | none | none | none |
 | file | `file-value` | Keep a file with its type | store | none | none | none | none |
 | file | `file-range` | Read a part of a file | store | none | none | none | none |
 | file | `file-list` | List the files of a prefix | store | none | none | none | none |
