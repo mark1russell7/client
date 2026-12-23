@@ -18,8 +18,41 @@ export interface GcRead {
   readonly kind: string;
 }
 
+/** One GC pause of the text of `--trace-gc`. */
+export interface TracedPause {
+  /** The end of the pause, in milliseconds from the start of the isolate. */
+  readonly end: number;
+  readonly ms: number;
+  /** `Scavenge` is a minor GC and `Mark-Compact` is a major GC. */
+  readonly kind: "Scavenge" | "Mark-Compact";
+}
+
+/** The clock of the isolate starts some milliseconds after `performance.timeOrigin`, or before it. */
+const CLOCK_SLACK_MS = 10;
+
+const TRACE_LINE = /^\[\d+:0x[0-9a-f]+\]\s+(\d+) ms: [^\n]*?(Scavenge|Mark-Compact) [^\n]*? MB, (\d+(?:\.\d+)?) \/ \d/;
+
+/** This function reads the GC pauses from the output of a process with `--trace-gc`. Each other line has no effect. */
+export function tracedPauses(text: string): readonly TracedPause[] {
+  return text.split("\n").flatMap((line) => {
+    const [, end, kind, ms] = TRACE_LINE.exec(line) ?? [];
+    return end === undefined ? [] : [{ end: Number(end), ms: Number(ms), kind: kind as TracedPause["kind"] }];
+  });
+}
+
+/**
+ * This function gives the longest traced pause that fits in the gap, or undefined. `perf_hooks` of Node.js 24 gave no GC
+ * event for some long gaps on CI, so the trace of V8 is the second witness.
+ */
+export function pauseIn(gap: { readonly start: number; readonly ms: number }, pauses: readonly TracedPause[]): TracedPause | undefined {
+  return pauses
+    .filter(({ end, ms }) => ms <= gap.ms && end >= gap.start - CLOCK_SLACK_MS && end <= gap.start + gap.ms + CLOCK_SLACK_MS)
+    .reduce<TracedPause | undefined>((longest, pause) => (longest !== undefined && longest.ms >= pause.ms ? longest : pause), undefined);
+}
+
 /** The parts of one gap. */
 export interface GapSteps {
+  readonly start: number;
   readonly ms: number;
   /** The GC time in the gap. An event that only overlaps the gap counts with its part in the gap. */
   readonly gcMs: number;
@@ -51,5 +84,5 @@ export function gapSteps(gap: GapRead, events: readonly GcRead[]): GapSteps {
     covered = Math.max(covered, end);
   }
   const ms = gap.end - gap.start;
-  return { ms, gcMs, restMs: ms - gcMs, gc, handlersMs: gap.handlersMs, cpuMs: gap.cpuMs, faults: gap.faults };
+  return { start: gap.start, ms, gcMs, restMs: ms - gcMs, gc, handlersMs: gap.handlersMs, cpuMs: gap.cpuMs, faults: gap.faults };
 }

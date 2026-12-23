@@ -8,6 +8,8 @@
  * - `handlers`: the calls of one slice. Each call puts the event in the queue of a subscription.
  * - `microtasks`: the rest of the gap, where the subscribers get the item and make their frames.
  * - `gc`: the GC events in the gap, by kind. They are in the two parts above.
+ * - `traced`: the longest pause in the gap from `--trace-gc`. The first run on CI had long gaps with no GC event of
+ *   `perf_hooks`, and this trace is the second witness.
  * - `cpu` and `faults`: the CPU time of the process and the page faults. A long gap with no CPU time is a wait.
  *
  * `--young <MB>` gives each half of the young generation this size (`--max-semi-space-size`). With it, a block that comes
@@ -27,7 +29,7 @@ import { createEventBus } from "../src/events/bus.js";
 import { EventPublisher } from "../src/events/publisher.js";
 import type { EventItem } from "../src/events/remote.js";
 import { invokeProcedure } from "../src/procedures/invoke.js";
-import { gapSteps, type GapRead, type GcRead, type GapSteps } from "./block-steps-read.js";
+import { gapSteps, pauseIn, tracedPauses, type GapRead, type GapSteps, type GcRead, type TracedPause } from "./block-steps-read.js";
 import { SLICE_SIZE } from "./fan-out-cases.js";
 
 const WARM_PUBLISHES = 2;
@@ -54,6 +56,11 @@ interface ChildSteps {
   readonly longest: readonly GapSteps[];
   readonly medianGapMs: number;
   readonly heapMb: number;
+}
+
+/** The read of a child, with the pause of the V8 trace in each of the longest gaps. */
+interface TracedSteps extends ChildSteps {
+  readonly longest: readonly (GapSteps & { readonly traced: TracedPause | undefined })[];
 }
 
 /** This function publishes in this process and gives the steps of the gaps. */
@@ -137,17 +144,19 @@ if (values.child) {
   process.exit(0);
 }
 
-const flags = ["--import", "tsx", ...(values.young === undefined ? [] : [`--max-semi-space-size=${values.young}`])];
-const reads = Array.from({ length: children }, (): ChildSteps => {
-  const text = execFileSync(process.execPath, [...flags, fileURLToPath(import.meta.url), "--child", "--subscribers", String(subscribers)], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  return JSON.parse(text.trim().split("\n").at(-1)!) as ChildSteps;
+const flags = ["--import", "tsx", "--trace-gc", ...(values.young === undefined ? [] : [`--max-semi-space-size=${values.young}`])];
+const reads = Array.from({ length: children }, (): TracedSteps => {
+  const text = execFileSync(process.execPath, [...flags, fileURLToPath(import.meta.url), "--child", "--subscribers", String(subscribers)], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] });
+  const steps = JSON.parse(text.trim().split("\n").at(-1)!) as ChildSteps;
+  const pauses = tracedPauses(text);
+  return { ...steps, longest: steps.longest.map((gap) => ({ ...gap, traced: pauseIn(gap, pauses) })) };
 });
 const ms = (value: number): string => value.toFixed(1);
 console.log(`${String(subscribers)} subscribers, young generation ${values.young ?? "default"}, heap ${String(median(reads.map((read) => read.heapMb)))} MB, median gap ${ms(median(reads.map((read) => read.medianGapMs)))} ms`);
 for (const [child, { longest }] of reads.entries()) {
   for (const gap of longest) {
     const gc = Object.entries(gap.gc).map(([kind, one]) => `${kind} ${ms(one.ms)} (${String(one.count)})`);
-    console.log(`  child ${String(child + 1)}: longest gap ${ms(gap.ms)} ms = GC ${ms(gap.gcMs)} [${gc.join(", ")}] + rest ${ms(gap.restMs)}, handlers ${ms(gap.handlersMs)}, CPU ${ms(gap.cpuMs)}, page faults ${String(gap.faults)}`);
+    console.log(`  child ${String(child + 1)}: longest gap ${ms(gap.ms)} ms = GC ${ms(gap.gcMs)} [${gc.join(", ")}] + rest ${ms(gap.restMs)}, V8 trace ${gap.traced === undefined ? "no pause" : `${gap.traced.kind} ${ms(gap.traced.ms)}`}, handlers ${ms(gap.handlersMs)}, CPU ${ms(gap.cpuMs)}, page faults ${String(gap.faults)}`);
   }
 }
 if (values.out !== undefined) writeFileSync(values.out, `${JSON.stringify({ cpu: cpus()[0]?.model, node: process.version, subscribers, sliceSize: SLICE_SIZE, young: values.young, reads }, null, 2)}\n`);
