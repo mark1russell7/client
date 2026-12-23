@@ -39,7 +39,7 @@ export interface MemoryAppStore extends AppStore {
 
 /** This function gives a store in memory with some records. */
 export function memoryAppStore(...records: readonly AppRecord[]): MemoryAppStore {
-  const key = (workspace: string, name: string): string => `${workspace}/${name}`;
+  const key = (workspace: string, name: string): string => `${encodeURIComponent(workspace)}/${name}`;
   const docsOf = <T>(docs: ReadonlyMap<string, T>, workspace: string, name: string): T[] => [...docs].flatMap(([id, doc]) => (id.startsWith(`${key(workspace, name)}/`) ? [doc] : []));
   const store: MemoryAppStore = {
     records: new Map(records.map((record) => [key(record.workspace, record.name), record])),
