@@ -23,18 +23,24 @@ type BrowserGuardOptions: dist/server/browser-guard.d.ts#BrowserGuardOptions
 CIRCUIT_BREAKER_MACHINE: dist/machines.d.ts#CIRCUIT_BREAKER_MACHINE
 CONSOLE_LOGGER: dist/logger.d.ts#CONSOLE_LOGGER
 type CacheOverride: dist/client/call-types.d.ts#CacheOverride
+type CallEdge: dist/tracing/call-shape.d.ts#CallEdge
 type CallEffect: dist/procedures/program.d.ts#CallEffect
 type CallHistoryEntry: dist/adapters/mock/client/types.d.ts#CallHistoryEntry
 type CallLimit: dist/server/limits.d.ts#CallLimit
 type CallLimitCovers: dist/server/limits.d.ts#CallLimitCovers
 type CallLimitKey: dist/server/limits.d.ts#CallLimitKey
 type CallLimitKeyPart: dist/server/limits.d.ts#CallLimitKeyPart
+type CallPlace: dist/tracing/call-shape.d.ts#CallPlace
 type CallPolicy: dist/procedures/policy.d.ts#CallPolicy
 type CallPosition: dist/procedures/program.d.ts#CallPosition
 type CallRefusal: dist/procedures/policy.d.ts#CallRefusal
 type CallRequest: dist/client/call-types.d.ts#CallRequest
 type CallResponse: dist/client/call-types.d.ts#CallResponse
 type CallScopeOptions: dist/server/call-handles.d.ts#CallScopeOptions
+type CallShape: dist/tracing/call-shape.d.ts#CallShape
+type CallShapeChoice: dist/tracing/call-shape.d.ts#CallShapeChoice
+type CallShapeCondition: dist/tracing/call-shape.d.ts#CallShapeCondition
+type CallShapeRule: dist/tracing/call-shape.d.ts#CallShapeRule
 type Caller: dist/procedures/caller.d.ts#Caller
 type CallerOptions: dist/procedures/caller.d.ts#CallerOptions
 type Cancel: @mark1russell7/service/clock#Cancel (external)
@@ -70,6 +76,7 @@ type ContinueDecision: dist/procedures/ref.d.ts#ContinueDecision
 type Credentials: dist/server/types.d.ts#Credentials
 type CurrentItem: dist/procedures/collection/precondition.d.ts#CurrentItem
 DEADLINE_METADATA_KEY: dist/client/deadline.d.ts#DEADLINE_METADATA_KEY
+DEFAULT_CALL_SHAPE_POLICY: dist/tracing/call-shape.d.ts#DEFAULT_CALL_SHAPE_POLICY
 DEFAULT_FIND_LIMIT: dist/procedures/collection/query.d.ts#DEFAULT_FIND_LIMIT
 DEFAULT_KEPT_METADATA: dist/server/error-policy.d.ts#DEFAULT_KEPT_METADATA
 DEFAULT_LIVE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_BYTES
@@ -477,7 +484,9 @@ asVersionConflictError: dist/procedures/collection/precondition.d.ts#asVersionCo
 assertValidPath: dist/procedures/registry.d.ts#assertValidPath
 bearerOf: dist/server/request-auth.d.ts#bearerOf
 buildResponse: dist/client/call-types.d.ts#buildResponse
+builtSchema: dist/procedures/lazy-schema.d.ts#builtSchema
 callMatches: dist/procedures/policy.d.ts#callMatches
+callShape: dist/tracing/call-shape.d.ts#callShape
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
@@ -499,6 +508,7 @@ constantProcedure: dist/procedures/core/index.d.ts#constantProcedure
 cookiesOf: dist/server/request-auth.d.ts#cookiesOf
 coreModule: dist/procedures/core/index.d.ts#coreModule
 coreProcedures: dist/procedures/core/index.d.ts#coreProcedures
+coversResource: dist/procedures/resources.d.ts#coversResource
 createAndRegister: dist/procedures/discovery.d.ts#createAndRegister
 createBatchExecutor: dist/client/batch-executor.d.ts#createBatchExecutor
 createCollectionProcedures: dist/procedures/collection/procedures.d.ts#createCollectionProcedures
@@ -623,10 +633,12 @@ jobCallOf: dist/procedures/job.d.ts#jobCallOf
 jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
 jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
 jobModelOf: dist/procedures/job.d.ts#jobModelOf
+joinResource: dist/procedures/resources.d.ts#joinResource
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
 lastResortError: dist/server/last-resort.d.ts#lastResortError
+lazySchema: dist/procedures/lazy-schema.d.ts#lazySchema
 leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 liveTopic: dist/events/live-state.d.ts#liveTopic
@@ -642,6 +654,7 @@ markUntrusted: dist/procedures/untrusted.d.ts#markUntrusted
 matchPath: dist/client/route-resolver.d.ts#matchPath
 matchesSelector: dist/procedures/collection/query.d.ts#matchesSelector
 mathProcedures: dist/procedures/core/math.d.ts#mathProcedures
+meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 mergeRoutes: dist/client/call-types.d.ts#mergeRoutes
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
@@ -660,6 +673,7 @@ narrowCapability: dist/procedures/capability.d.ts#narrowCapability
 narrowWithin: dist/procedures/narrowing.d.ts#narrowWithin
 narrowingOf: dist/procedures/narrowing.d.ts#narrowingOf
 nestedCallRefusal: dist/procedures/policy.d.ts#nestedCallRefusal
+networkResource: dist/procedures/resources.d.ts#networkResource
 newIdempotencyKey: dist/procedures/idempotency.d.ts#newIdempotencyKey
 newSpanId: dist/tracing/traceparent.d.ts#newSpanId
 newTraceId: dist/tracing/traceparent.d.ts#newTraceId
@@ -674,6 +688,7 @@ originOf: dist/procedures/program.d.ts#originOf
 outputItems: dist/procedures/invoke.d.ts#outputItems
 outputSchema: dist/procedures/core/schemas.d.ts#outputSchema
 outputValue: dist/procedures/invoke.d.ts#outputValue
+overlapsResource: dist/procedures/resources.d.ts#overlapsResource
 parallelProcedure: dist/procedures/core/index.d.ts#parallelProcedure
 parseProcedureJson: dist/procedures/ref.d.ts#parseProcedureJson
 parseTraceparent: dist/tracing/traceparent.d.ts#parseTraceparent
@@ -682,6 +697,7 @@ pathToKey: dist/procedures/types.d.ts#pathToKey
 pathToMethod: dist/server/method.d.ts#pathToMethod
 peerModule: dist/client/peer-module.d.ts#peerModule
 permitsEffects: dist/procedures/capability.d.ts#permitsEffects
+permitsResource: dist/procedures/resources.d.ts#permitsResource
 postOnlyStrategy: dist/adapters/http/shared/strategies.d.ts#postOnlyStrategy
 preconditionNotSupported: dist/procedures/collection/precondition.d.ts#preconditionNotSupported
 preloadRefPaths: dist/procedures/ref.d.ts#preloadRefPaths
@@ -779,18 +795,24 @@ type BatchStrategy: dist/client/call-types.d.ts#BatchStrategy
 CIRCUIT_BREAKER_MACHINE: dist/machines.d.ts#CIRCUIT_BREAKER_MACHINE
 CONSOLE_LOGGER: dist/logger.d.ts#CONSOLE_LOGGER
 type CacheOverride: dist/client/call-types.d.ts#CacheOverride
+type CallEdge: dist/tracing/call-shape.d.ts#CallEdge
 type CallEffect: dist/procedures/program.d.ts#CallEffect
 type CallHistoryEntry: dist/adapters/mock/client/types.d.ts#CallHistoryEntry
 type CallLimit: dist/server/limits.d.ts#CallLimit
 type CallLimitCovers: dist/server/limits.d.ts#CallLimitCovers
 type CallLimitKey: dist/server/limits.d.ts#CallLimitKey
 type CallLimitKeyPart: dist/server/limits.d.ts#CallLimitKeyPart
+type CallPlace: dist/tracing/call-shape.d.ts#CallPlace
 type CallPolicy: dist/procedures/policy.d.ts#CallPolicy
 type CallPosition: dist/procedures/program.d.ts#CallPosition
 type CallRefusal: dist/procedures/policy.d.ts#CallRefusal
 type CallRequest: dist/client/call-types.d.ts#CallRequest
 type CallResponse: dist/client/call-types.d.ts#CallResponse
 type CallScopeOptions: dist/server/call-handles.d.ts#CallScopeOptions
+type CallShape: dist/tracing/call-shape.d.ts#CallShape
+type CallShapeChoice: dist/tracing/call-shape.d.ts#CallShapeChoice
+type CallShapeCondition: dist/tracing/call-shape.d.ts#CallShapeCondition
+type CallShapeRule: dist/tracing/call-shape.d.ts#CallShapeRule
 type Caller: dist/procedures/caller.d.ts#Caller
 type CallerOptions: dist/procedures/caller.d.ts#CallerOptions
 type Cancel: @mark1russell7/service/clock#Cancel (external)
@@ -826,6 +848,7 @@ type ContinueDecision: dist/procedures/ref.d.ts#ContinueDecision
 type Credentials: dist/server/types.d.ts#Credentials
 type CurrentItem: dist/procedures/collection/precondition.d.ts#CurrentItem
 DEADLINE_METADATA_KEY: dist/client/deadline.d.ts#DEADLINE_METADATA_KEY
+DEFAULT_CALL_SHAPE_POLICY: dist/tracing/call-shape.d.ts#DEFAULT_CALL_SHAPE_POLICY
 DEFAULT_FIND_LIMIT: dist/procedures/collection/query.d.ts#DEFAULT_FIND_LIMIT
 DEFAULT_KEPT_METADATA: dist/server/error-policy.d.ts#DEFAULT_KEPT_METADATA
 DEFAULT_LIVE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_BYTES
@@ -1229,7 +1252,9 @@ asVersionConflictError: dist/procedures/collection/precondition.d.ts#asVersionCo
 assertValidPath: dist/procedures/registry.d.ts#assertValidPath
 bearerOf: dist/server/request-auth.d.ts#bearerOf
 buildResponse: dist/client/call-types.d.ts#buildResponse
+builtSchema: dist/procedures/lazy-schema.d.ts#builtSchema
 callMatches: dist/procedures/policy.d.ts#callMatches
+callShape: dist/tracing/call-shape.d.ts#callShape
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
@@ -1250,6 +1275,7 @@ constantProcedure: dist/procedures/core/index.d.ts#constantProcedure
 cookiesOf: dist/server/request-auth.d.ts#cookiesOf
 coreModule: dist/procedures/core/index.d.ts#coreModule
 coreProcedures: dist/procedures/core/index.d.ts#coreProcedures
+coversResource: dist/procedures/resources.d.ts#coversResource
 createAndRegister: dist/procedures/discovery.d.ts#createAndRegister
 createBatchExecutor: dist/client/batch-executor.d.ts#createBatchExecutor
 createCollectionProcedures: dist/procedures/collection/procedures.d.ts#createCollectionProcedures
@@ -1369,10 +1395,12 @@ jobCallOf: dist/procedures/job.d.ts#jobCallOf
 jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
 jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
 jobModelOf: dist/procedures/job.d.ts#jobModelOf
+joinResource: dist/procedures/resources.d.ts#joinResource
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
 lastResortError: dist/server/last-resort.d.ts#lastResortError
+lazySchema: dist/procedures/lazy-schema.d.ts#lazySchema
 leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 liveTopic: dist/events/live-state.d.ts#liveTopic
@@ -1388,6 +1416,7 @@ markUntrusted: dist/procedures/untrusted.d.ts#markUntrusted
 matchPath: dist/client/route-resolver.d.ts#matchPath
 matchesSelector: dist/procedures/collection/query.d.ts#matchesSelector
 mathProcedures: dist/procedures/core/math.d.ts#mathProcedures
+meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 mergeRoutes: dist/client/call-types.d.ts#mergeRoutes
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
@@ -1406,6 +1435,7 @@ narrowCapability: dist/procedures/capability.d.ts#narrowCapability
 narrowWithin: dist/procedures/narrowing.d.ts#narrowWithin
 narrowingOf: dist/procedures/narrowing.d.ts#narrowingOf
 nestedCallRefusal: dist/procedures/policy.d.ts#nestedCallRefusal
+networkResource: dist/procedures/resources.d.ts#networkResource
 newIdempotencyKey: dist/procedures/idempotency.d.ts#newIdempotencyKey
 newSpanId: dist/tracing/traceparent.d.ts#newSpanId
 newTraceId: dist/tracing/traceparent.d.ts#newTraceId
@@ -1420,6 +1450,7 @@ originOf: dist/procedures/program.d.ts#originOf
 outputItems: dist/procedures/invoke.d.ts#outputItems
 outputSchema: dist/procedures/core/schemas.d.ts#outputSchema
 outputValue: dist/procedures/invoke.d.ts#outputValue
+overlapsResource: dist/procedures/resources.d.ts#overlapsResource
 parallelProcedure: dist/procedures/core/index.d.ts#parallelProcedure
 parseProcedureJson: dist/procedures/ref.d.ts#parseProcedureJson
 parseTraceparent: dist/tracing/traceparent.d.ts#parseTraceparent
@@ -1428,6 +1459,7 @@ pathToKey: dist/procedures/types.d.ts#pathToKey
 pathToMethod: dist/server/method.d.ts#pathToMethod
 peerModule: dist/client/peer-module.d.ts#peerModule
 permitsEffects: dist/procedures/capability.d.ts#permitsEffects
+permitsResource: dist/procedures/resources.d.ts#permitsResource
 postOnlyStrategy: dist/adapters/http/shared/strategies.d.ts#postOnlyStrategy
 preconditionNotSupported: dist/procedures/collection/precondition.d.ts#preconditionNotSupported
 preloadRefPaths: dist/procedures/ref.d.ts#preloadRefPaths
@@ -1512,7 +1544,9 @@ type Addressing: dist/adapters/http/server/addressing.d.ts#Addressing
 BodyError: dist/adapters/http/server/body.d.ts#BodyError
 type BodyPathAddressingOptions: dist/adapters/http/server/addressing.d.ts#BodyPathAddressingOptions
 type CallAddress: dist/adapters/http/server/addressing.d.ts#CallAddress
+type CompressionOptions: dist/adapters/http/server/compression.d.ts#CompressionOptions
 type ConnectionEventHandler: dist/adapters/websocket/server/types.d.ts#ConnectionEventHandler
+type ContentCoding: dist/adapters/http/server/compression.d.ts#ContentCoding
 type CorsOptions: dist/adapters/http/server/cors.d.ts#CorsOptions
 type CredentialedCorsOptions: dist/adapters/http/server/cors.d.ts#CredentialedCorsOptions
 type HandlerBatchOptions: dist/adapters/http/server/batch.d.ts#HandlerBatchOptions
@@ -1540,6 +1574,7 @@ WebSocketTransport: dist/adapters/websocket/client/node.d.ts#WebSocketTransport
 type WebSocketTransportOptions: dist/adapters/websocket/client/types.d.ts#WebSocketTransportOptions
 type WriteNdjsonStreamOptions: dist/adapters/http/server/ndjson.d.ts#WriteNdjsonStreamOptions
 bodyPathAddressing: dist/adapters/http/server/addressing.d.ts#bodyPathAddressing
+contentCodingOf: dist/adapters/http/server/compression.d.ts#contentCodingOf
 credentialedCors: dist/adapters/http/server/cors.d.ts#credentialedCors
 defaultServerUrlStrategy: dist/adapters/http/server/strategies.d.ts#defaultServerUrlStrategy
 procedureHandler: dist/adapters/http/server/handler.d.ts#procedureHandler
@@ -2017,6 +2052,7 @@ anySchema: dist/procedures/core/schemas.d.ts#anySchema
 applyPatch: dist/procedures/collection/query.d.ts#applyPatch
 asVersionConflictError: dist/procedures/collection/precondition.d.ts#asVersionConflictError
 assertValidPath: dist/procedures/registry.d.ts#assertValidPath
+builtSchema: dist/procedures/lazy-schema.d.ts#builtSchema
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
@@ -2036,6 +2072,7 @@ conditionalProcedure: dist/procedures/core/index.d.ts#conditionalProcedure
 constantProcedure: dist/procedures/core/index.d.ts#constantProcedure
 coreModule: dist/procedures/core/index.d.ts#coreModule
 coreProcedures: dist/procedures/core/index.d.ts#coreProcedures
+coversResource: dist/procedures/resources.d.ts#coversResource
 createAndRegister: dist/procedures/discovery.d.ts#createAndRegister
 createCollectionProcedures: dist/procedures/collection/procedures.d.ts#createCollectionProcedures
 createElicit: dist/procedures/elicit.d.ts#createElicit
@@ -2113,9 +2150,11 @@ jobCallOf: dist/procedures/job.d.ts#jobCallOf
 jobLeaseInterceptor: dist/procedures/job.d.ts#jobLeaseInterceptor
 jobLeaseOf: dist/procedures/job.d.ts#jobLeaseOf
 jobModelOf: dist/procedures/job.d.ts#jobModelOf
+joinResource: dist/procedures/resources.d.ts#joinResource
 jsonSchemaOf: dist/procedures/schema.d.ts#jsonSchemaOf
 keyToPath: dist/procedures/types.d.ts#keyToPath
 ladder: dist/procedures/capability.d.ts#ladder
+lazySchema: dist/procedures/lazy-schema.d.ts#lazySchema
 leasedCommand: dist/procedures/job.d.ts#leasedCommand
 listProceduresProcedure: dist/procedures/define-procedure.d.ts#listProceduresProcedure
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
@@ -2126,6 +2165,7 @@ markDataDriven: dist/procedures/ref.d.ts#markDataDriven
 markUntrusted: dist/procedures/untrusted.d.ts#markUntrusted
 matchesSelector: dist/procedures/collection/query.d.ts#matchesSelector
 mathProcedures: dist/procedures/core/math.d.ts#mathProcedures
+meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
@@ -2136,6 +2176,7 @@ namespace: dist/procedures/define.d.ts#namespace
 narrowCapability: dist/procedures/capability.d.ts#narrowCapability
 narrowWithin: dist/procedures/narrowing.d.ts#narrowWithin
 narrowingOf: dist/procedures/narrowing.d.ts#narrowingOf
+networkResource: dist/procedures/resources.d.ts#networkResource
 newIdempotencyKey: dist/procedures/idempotency.d.ts#newIdempotencyKey
 noneProcedure: dist/procedures/core/index.d.ts#noneProcedure
 normalizeRef: dist/procedures/ref.d.ts#normalizeRef
@@ -2145,11 +2186,13 @@ operatorAnswer: dist/procedures/elicit.d.ts#operatorAnswer
 orProcedure: dist/procedures/core/index.d.ts#orProcedure
 originOf: dist/procedures/program.d.ts#originOf
 outputSchema: dist/procedures/core/schemas.d.ts#outputSchema
+overlapsResource: dist/procedures/resources.d.ts#overlapsResource
 parallelProcedure: dist/procedures/core/index.d.ts#parallelProcedure
 parseProcedureJson: dist/procedures/ref.d.ts#parseProcedureJson
 patchProblems: dist/procedures/collection/query.d.ts#patchProblems
 pathToKey: dist/procedures/types.d.ts#pathToKey
 permitsEffects: dist/procedures/capability.d.ts#permitsEffects
+permitsResource: dist/procedures/resources.d.ts#permitsResource
 preconditionNotSupported: dist/procedures/collection/precondition.d.ts#preconditionNotSupported
 preloadRefPaths: dist/procedures/ref.d.ts#preloadRefPaths
 prepareRootCall: dist/procedures/program.d.ts#prepareRootCall
@@ -2332,6 +2375,15 @@ CONTRACT_COLLECTION: dist/testing/transport-contract.d.ts#CONTRACT_COLLECTION
 CONTRACT_PATHS: dist/testing/transport-contract.d.ts#CONTRACT_PATHS
 CONTRACT_PRINCIPAL: dist/testing/transport-contract.d.ts#CONTRACT_PRINCIPAL
 CONTRACT_TOKEN: dist/testing/transport-contract.d.ts#CONTRACT_TOKEN
+type CallTelemetry: dist/testing/call-telemetry.d.ts#CallTelemetry
+type CallTelemetryCapture: dist/testing/call-telemetry.d.ts#CallTelemetryCapture
+type CallTelemetryCase: dist/testing/call-telemetry.d.ts#CallTelemetryCase
+type CallTelemetryExpectation: dist/testing/call-telemetry.d.ts#CallTelemetryExpectation
+type CallTelemetryRunner: dist/testing/call-telemetry.d.ts#CallTelemetryRunner
+type CallTelemetrySpec: dist/testing/call-telemetry.d.ts#CallTelemetrySpec
+type CapturedLogRecord: dist/testing/call-telemetry.d.ts#CapturedLogRecord
+type CapturedPoint: dist/testing/call-telemetry.d.ts#CapturedPoint
+type CapturedSpan: dist/testing/call-telemetry.d.ts#CapturedSpan
 type ContractCallOptions: dist/testing/transport-contract.d.ts#ContractCallOptions
 type ContractCaller: dist/testing/transport-contract.d.ts#ContractCaller
 type ContractCapabilities: dist/testing/transport-contract.d.ts#ContractCapabilities
@@ -2343,8 +2395,10 @@ type ContractServer: dist/testing/transport-contract.d.ts#ContractServer
 type ContractSpec: dist/testing/transport-contract.d.ts#ContractSpec
 LogStorage: dist/testing/log-storage.d.ts#LogStorage
 type McpClientLike: dist/testing/mcp-caller.d.ts#McpClientLike
+captureCall: dist/testing/call-telemetry.d.ts#captureCall
 clientCaller: dist/testing/transport-contract.d.ts#clientCaller
 contractDescription: dist/testing/transport-contract.d.ts#contractDescription
+describeCallTelemetry: dist/testing/call-telemetry.d.ts#describeCallTelemetry
 describeTransportContract: dist/testing/transport-contract.d.ts#describeTransportContract
 mcpCaller: dist/testing/mcp-caller.d.ts#mcpCaller
 
@@ -2426,6 +2480,20 @@ export declare class BodyError extends Error {
 ### dist/adapters/http/server/body.d.ts#readJsonBody
 export declare function readJsonBody(req: IncomingMessage, limit: number): Promise<unknown>;
 
+### dist/adapters/http/server/compression.d.ts#CompressionOptions
+export interface CompressionOptions {
+    readonly minBytes?: number | undefined;
+    readonly codings?: readonly ContentCoding[] | undefined;
+    readonly brotliQuality?: number | undefined;
+    readonly gzipLevel?: number | undefined;
+}
+
+### dist/adapters/http/server/compression.d.ts#ContentCoding
+export type ContentCoding = "br" | "gzip";
+
+### dist/adapters/http/server/compression.d.ts#contentCodingOf
+export declare function contentCodingOf(header: string | readonly string[] | undefined, codings?: readonly ContentCoding[]): ContentCoding | null;
+
 ### dist/adapters/http/server/cors.d.ts#CorsOptions
 export interface CorsOptions {
     readonly origin?: string | readonly string[] | ((origin: string) => boolean) | undefined;
@@ -2472,6 +2540,7 @@ export interface ProcedureHandlerOptions extends BrowserGuardOptions {
     readonly secretQuery?: readonly string[] | undefined;
     readonly batch?: boolean | HandlerBatchOptions | undefined;
     readonly handles?: CallScopeOptions["handles"] | false;
+    readonly compression?: boolean | CompressionOptions | undefined;
 }
 
 ### dist/adapters/http/server/handler.d.ts#UrlRequest
@@ -2874,6 +2943,7 @@ export interface WebSocketServerTransportOptions extends Omit<BrowserGuardOption
         interval?: Duration;
         misses?: number;
     } | false;
+    clock?: Clock | undefined;
     reverseRequestTimeout?: Duration;
     secretHeaders?: readonly string[] | undefined;
     logger?: Logger | undefined;
@@ -5882,6 +5952,12 @@ export declare function jobModelOf(procedure: {
 ### dist/procedures/job.d.ts#leasedCommand
 export declare function leasedCommand(lease: readonly [string, ...string[]] | undefined, command: string, args: readonly string[]): JobCommand;
 
+### dist/procedures/lazy-schema.d.ts#builtSchema
+export declare function builtSchema<S>(schema: S): S;
+
+### dist/procedures/lazy-schema.d.ts#lazySchema
+export declare function lazySchema<S extends object>(build: () => S): S;
+
 ### dist/procedures/manifest.d.ts#CliDescription
 export interface CliDescription {
     readonly args?: readonly string[] | undefined;
@@ -6479,6 +6555,24 @@ export declare function loadAllIn(registry: Pick<ResolvingRegistry, "lazy" | "lo
 ### dist/procedures/registry.d.ts#resolveIn
 export declare function resolveIn(registry: ResolvingRegistry, path: ProcedurePath): Promise<AnyProcedure | undefined>;
 
+### dist/procedures/resources.d.ts#coversResource
+export declare function coversResource(wide: string, name: string): boolean;
+
+### dist/procedures/resources.d.ts#joinResource
+export declare function joinResource(a: string, b: string): string | undefined;
+
+### dist/procedures/resources.d.ts#meetResource
+export declare function meetResource(a: string, b: string): string | undefined;
+
+### dist/procedures/resources.d.ts#networkResource
+export declare function networkResource(url: string | URL): string;
+
+### dist/procedures/resources.d.ts#overlapsResource
+export declare function overlapsResource(a: string, b: string): boolean;
+
+### dist/procedures/resources.d.ts#permitsResource
+export declare function permitsResource(permit: readonly string[], name: string): boolean;
+
 ### dist/procedures/runtime-programs.d.ts#isRuntimeDefined
 export declare function isRuntimeDefined(procedure: {
     handler?: unknown;
@@ -6568,13 +6662,13 @@ export declare function describeIssues(issues: ReadonlyArray<StandardSchemaV1.Is
 export declare function isStandardSchema(value: unknown): value is StandardSchemaV1;
 
 ### dist/procedures/schema.d.ts#jsonSchemaOf
-export declare function jsonSchemaOf(schema: ProcedureSchema | undefined, options?: {
+export declare function jsonSchemaOf(given: ProcedureSchema | undefined, options?: {
     io?: "input" | "output";
     target?: JsonSchemaTarget;
 }): JsonSchema | undefined;
 
 ### dist/procedures/schema.d.ts#validateSchema
-export declare function validateSchema<T>(schema: ProcedureSchema<T>, value: unknown): SchemaResult<T> | Promise<SchemaResult<T>>;
+export declare function validateSchema<T>(given: ProcedureSchema<T>, value: unknown): SchemaResult<T> | Promise<SchemaResult<T>>;
 
 ### dist/procedures/schema.d.ts#validateSchemaAsync
 export declare function validateSchemaAsync<T>(schema: ProcedureSchema<T>, value: unknown): Promise<SchemaResult<T>>;
@@ -7477,6 +7571,103 @@ export interface ServerTransport {
     isRunning(): boolean;
 }
 
+### dist/testing/call-telemetry.d.ts#CallTelemetry
+export interface CallTelemetry {
+    readonly output?: unknown;
+    readonly error?: unknown;
+    readonly spans: readonly CapturedSpan[];
+    readonly points: readonly CapturedPoint[];
+    readonly exported: string;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryCapture
+export interface CallTelemetryCapture {
+    register(): () => void;
+    reset(): Promise<void>;
+    shutdown(): Promise<void>;
+    spans(): Promise<readonly CapturedSpan[]>;
+    logRecords(): Promise<readonly CapturedLogRecord[]>;
+    metricPoints(): Promise<readonly CapturedPoint[]>;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryCase
+export interface CallTelemetryCase {
+    readonly path: ProcedurePath;
+    readonly input: unknown;
+    readonly error?: string | undefined;
+    readonly commands?: readonly string[] | undefined;
+    readonly secret?: string | undefined;
+    readonly output?: ((output: unknown) => void) | undefined;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryExpectation
+export interface CallTelemetryExpectation {
+    toBe(expected: unknown): void;
+    toEqual(expected: unknown): void;
+    toContain(expected: unknown): void;
+    readonly not: CallTelemetryExpectation;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryRunner
+export interface CallTelemetryRunner {
+    describe(name: string, body: () => void): void;
+    it(name: string, body: () => Promise<void>): void;
+    beforeAll(body: () => void): void;
+    afterAll(body: () => Promise<void>): void;
+    expect(actual: unknown, message?: string): CallTelemetryExpectation;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetrySpec
+export interface CallTelemetrySpec {
+    readonly name: string;
+    readonly registry: ProcedureRegistry | (() => ProcedureRegistry);
+    readonly capture: CallTelemetryCapture;
+    readonly contextManager?: ContextManager | undefined;
+    readonly commandScope?: string | undefined;
+    readonly cases: readonly CallTelemetryCase[];
+}
+
+### dist/testing/call-telemetry.d.ts#CapturedLogRecord
+export interface CapturedLogRecord {
+    readonly body?: unknown;
+    readonly attributes: object;
+}
+
+### dist/testing/call-telemetry.d.ts#CapturedPoint
+export interface CapturedPoint {
+    readonly name: string;
+    readonly attributes: Readonly<Record<string, unknown>>;
+}
+
+### dist/testing/call-telemetry.d.ts#CapturedSpan
+export interface CapturedSpan {
+    readonly name: string;
+    readonly kind: SpanKind;
+    readonly attributes: Readonly<Record<string, unknown>>;
+    readonly events: readonly unknown[];
+    readonly links: readonly unknown[];
+    readonly status: {
+        readonly code: SpanStatusCode;
+        readonly message?: string;
+    };
+    readonly instrumentationScope: {
+        readonly name: string;
+    };
+    readonly parentSpanContext?: {
+        readonly spanId: string;
+    } | undefined;
+    spanContext(): {
+        readonly traceId: string;
+        readonly spanId: string;
+    };
+}
+
+### dist/testing/call-telemetry.d.ts#captureCall
+export declare function captureCall(capture: CallTelemetryCapture, registry: ProcedureRegistry, path: ProcedurePath, input: unknown): Promise<CallTelemetry>;
+
+### dist/testing/call-telemetry.d.ts#describeCallTelemetry
+export declare function describeCallTelemetry(runner: CallTelemetryRunner, spec: CallTelemetrySpec): void;
+
 ### dist/testing/log-storage.d.ts#LogStorage
 export declare class LogStorage implements CollectionStorage<unknown> {
     readonly data: Map<string, unknown>;
@@ -7665,6 +7856,49 @@ export interface TimerDefaults {
         readonly storageGraceMs: number;
     };
 }
+
+### dist/tracing/call-shape.d.ts#CallEdge
+export interface CallEdge {
+    readonly place?: CallPlace | undefined;
+    readonly callerWaits?: boolean | undefined;
+    readonly durableWait?: boolean | undefined;
+    readonly fanOut?: number | undefined;
+    readonly crossesWorkspace?: boolean | undefined;
+}
+
+### dist/tracing/call-shape.d.ts#CallPlace
+export type CallPlace = "process" | "computer" | "remote";
+
+### dist/tracing/call-shape.d.ts#CallShape
+export type CallShape = "parent" | "link" | "junction";
+
+### dist/tracing/call-shape.d.ts#CallShapeChoice
+export interface CallShapeChoice {
+    readonly shape: CallShape;
+    readonly rule: string;
+}
+
+### dist/tracing/call-shape.d.ts#CallShapeCondition
+export interface CallShapeCondition {
+    readonly place?: readonly CallPlace[] | undefined;
+    readonly callerWaits?: boolean | undefined;
+    readonly durableWait?: boolean | undefined;
+    readonly minFanOut?: number | undefined;
+    readonly crossesWorkspace?: boolean | undefined;
+}
+
+### dist/tracing/call-shape.d.ts#CallShapeRule
+export interface CallShapeRule {
+    readonly id: string;
+    readonly when: CallShapeCondition;
+    readonly shape: CallShape;
+}
+
+### dist/tracing/call-shape.d.ts#DEFAULT_CALL_SHAPE_POLICY
+export declare const DEFAULT_CALL_SHAPE_POLICY: readonly CallShapeRule[];
+
+### dist/tracing/call-shape.d.ts#callShape
+export declare function callShape(edge: CallEdge, policy?: readonly CallShapeRule[]): CallShapeChoice;
 
 ### dist/tracing/traceparent.d.ts#TRACEPARENT_METADATA_KEY
 export declare const TRACEPARENT_METADATA_KEY = "traceparent";

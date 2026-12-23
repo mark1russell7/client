@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { procedures } from "./index";
+import { allProcedures as procedures } from "./all-procedures";
 import { countCatalog, namespaceOf } from "../lib/catalog";
 import { catalogCounts, findProcedure, loadPackage, loadPackages, packageDirs, packagesOfKey } from "./summaries";
 

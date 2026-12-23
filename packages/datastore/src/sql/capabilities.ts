@@ -31,7 +31,7 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
   const batch = contractLine("store", `One transaction of ${product} does the writes of a batch.`);
   const changed = (level: CapabilityLine["level"], how: string): CapabilityLine => contractLine(level, definitions === undefined ? how : `${how} ${definitions}`);
   return {
-    "filter": { ...compiled, differs: ["text-order"] },
+    "filter": { ...compiled, how: `${compiled.how} Rows with equal values of the order have no fixed order.`, differs: ["text-order"] },
     "totals": { ...compiled, differs: ["text-order", ...totals] },
     "link": compiled,
     "full-join": contractLine("none", NO_STEP),

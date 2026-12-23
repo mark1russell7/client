@@ -12,6 +12,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./definition-text` | The definitions of a catalog as a text in GraphQL, SQL or JSON Schema, and the typed changes of a new text. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
 | `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
+| `./eventlog` | A source of a live query over the durable log of `@procedures/eventlog`. A reader resumes after a restart of the host. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./folder` | An adapter that keeps files in a folder of the host. It operates in Node.js, and it needs `@mark1russell7/backup`, `@mark1russell7/sqlite` and `@procedures/fs`. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
@@ -1009,6 +1010,19 @@ const registry = createRegistry();
 for (const procedure of liveQueryProcedures({ path: ["asks", "live"], sourceOf: () => source })) registry.register(procedure);
 source.write({ type: "set", id: "a1", values: { status: "open" } });
 ```
+
+`memoryLiveSource` starts again at the position 0 after a restart, so a reader then needs a snapshot. A host that keeps its changes in the log of `@procedures/eventlog` uses `eventLogLiveSource` of the entry `./eventlog`. The position is then the position of the log, and a reader that comes back gets only the changes after it:
+
+```ts
+import { eventLogLiveSource } from "@procedures/datastore/eventlog";
+
+const sourceOf = (context) =>
+  eventLogLiveSource({ log, doorbell, table: "asks", readable: workspacesOf(context), rows: () => openAsks(context), row: (id) => openAsk(context, id) });
+```
+
+- The host writes the row, and then appends the event `db.document.changed`. The event holds no value. The source reads the current row from the host.
+- A position before a prune gives a reset, and so does a position of another log. A snapshot names its log, and the reader gives the name back with its position.
+- `readable`, `rows` and `row` hold the access rule of one reader. Make one source for each reader.
 
 A reader uses one of five strategies. The three stream strategies differ only in the transport of the client.
 

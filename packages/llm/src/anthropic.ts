@@ -13,6 +13,7 @@
  */
 
 import type { Backoff } from "@mark1russell7/service/backoff";
+import { redactSecrets } from "@mark1russell7/text/redact";
 import { InvocationError, type ProcedureContext, type ProcedurePath } from "@procedures/client";
 import { LlmError } from "./errors.js";
 import { DEFAULT_BACKOFF, DEFAULT_REQUEST_RETRIES, deadlineLeft, retryAfterMs, withRetries } from "./retry.js";
@@ -146,9 +147,9 @@ export function apiKey(settings: LlmSettings): string {
   return value.trim();
 }
 
-/** This function removes the key from a text. An empty key changes nothing. */
+/** This function removes each form of the key from a text, also the form in a URL. An empty key changes nothing. */
 function withoutKey(text: string, key: string): string {
-  return key === "" ? text : text.split(key).join("[key]");
+  return redactSecrets(text, [key], { mark: "[key]" });
 }
 
 /** The text blocks of an answer, joined. */

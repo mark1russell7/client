@@ -482,6 +482,42 @@ const users = new HybridStorage(new ApiStorage(client, { collection: "users" }),
 - The server serves the events with the option `events` of `ProcedureServer`, for example `{ topics: ["collections.*"] }`. Without a subscriber, the procedures publish nothing.
 - `ApiStorage` sends the `origin` of a write to the procedure. Thus the storage of the server and the event have it.
 
+### The rate of the hints
+
+Each hint without values makes a pull. `joinHints(feed, { window })` gives a feed with at most one hint in each window.
+
+- The first hint goes at once. The hints of the window join into one hint, and that hint goes at the end of the window.
+- A delta with values first gives the joined hint. A gap drops it, because the storage then pulls all the changes.
+- A joined hint keeps `reset`. It has no `since` when a hint between its parts is lost, so the storage pulls and loses no change.
+- The option `clock` takes the clock of the window, for a test.
+
+```ts
+import { ms } from "@procedures/client/browser";
+import { ApiStorage, EventsChangeFeed, HybridStorage, joinHints } from "@procedures/store/browser";
+
+const cursors = new HybridStorage(new ApiStorage(client, { collection: "cursors" }), {
+  feed: joinHints(new EventsChangeFeed(client, { collection: "cursors" }), { window: ms(120) }),
+});
+```
+
+### A local copy with other keys
+
+An application can keep the items of many partitions with one key form, for example `<scope>|<id>`. `mapStorageKeys(inner, map)` gives the sync a local copy with the ids of the remote.
+
+- `toKey(id)` gives the key inside, and `toId(key)` gives the id outside. `prefixKeyMap(prefix)` makes the map of a prefix.
+- The batches of `observe()`, the changes, and the ids of a version conflict have the ids outside.
+- The storage inside holds the items of one map only. Its size and its clear are those of the partition.
+- The result has an optional method only when the storage inside has it.
+
+```ts
+import { HybridStorage, mapStorageKeys, prefixKeyMap } from "@procedures/store/browser";
+
+const board = new HybridStorage(remote, {
+  local: mapStorageKeys(copies, prefixKeyMap("board:7|")),
+  capture: "observe",
+});
+```
+
 ### The hook around a remote apply
 
 The option `aroundRemoteApply` puts each apply of the remote changes inside a hook. For example, the hook starts a span of a trace with the `traceparent` of the server.
@@ -679,7 +715,8 @@ The entry `@procedures/store/browser` has the parts of the store that run in a b
 
 - `HybridStorage`, its errors and its types.
 - `ApiStorage`, the remote storage over the collection procedures of a server.
-- `EventsChangeFeed`, the push feed of the remote changes.
+- `EventsChangeFeed`, the push feed of the remote changes, and `joinHints`, the limit of its rate.
+- `mapStorageKeys` and `prefixKeyMap`, a local copy with other keys inside.
 - `TabCoordinator`: one leader tab does the sync of a `HybridStorage`, and the other tabs copy its changes.
 - `TabGroup`: one leader tab does the sync of many collections, with one lock and one channel.
 - All of `@procedures/store/indexeddb`: `IndexedDbStorage`, the IndexedDB stores and their fallbacks in memory.

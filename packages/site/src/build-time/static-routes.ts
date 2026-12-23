@@ -12,8 +12,8 @@
  * - `sitemap.xml` and `llms.txt`.
  *
  * `SITE_URL` sets the absolute URL of the site. `SITE_PRERENDER=0` builds without Chromium (no page HTML and no
- * images). `SITE_PRERENDER=1` makes Chromium necessary. Without the variable, the build prerenders when Chromium
- * starts, and warns when it does not.
+ * images). `SITE_PRERENDER=1` makes Chromium necessary, and the site config of CI sets it. Without the variable, a build on a
+ * computer prerenders when Chromium starts, and warns when it does not. A build in CI does not prerender (`prerenderDefault`).
  */
 
 import { readFile } from "node:fs/promises";
@@ -31,13 +31,15 @@ import {
   type StaticSiteOptions,
   type StaticSitePages,
 } from "@mark1russell7/site-pages";
-import { packages, procedures } from "../data";
+import { allProcedures } from "../data/all-procedures";
+import { packages } from "../data/packages";
 import { build } from "../data/site";
 import { docs } from "../data/docs";
 import { LOADING_SELECTOR } from "../lib/readiness";
 import { LIBRARY_NAME, REPOSITORY_URL, SITE_NAME, SITE_TAGLINE, SITE_URL, registerDocDescriptions, staticPages } from "../lib/seo";
 import { llmsTxt } from "./llms";
 import { ogCard, ogImageAlt, ogImageHtml } from "./og-image";
+import { prerenderDefault } from "./prerender-default";
 
 /** The fields of `packages/client/package.json` that the site reads. */
 export interface LibraryPackage {
@@ -94,7 +96,7 @@ async function sitePages(output: StaticSiteBuild): Promise<StaticSitePages> {
   const site = siteFacts(library, output.env["SITE_URL"]);
   // The head tags of the docs pages get their real descriptions (the main bundle has none)
   registerDocDescriptions(docs.map((doc) => [doc.slug, doc.description] as const));
-  const routes = staticPages({ procedures, packages });
+  const routes = staticPages({ procedures: allProcedures, packages });
   const tokens = colorTokens(await readFile(path.join(output.root, "src", "styles", "tokens.css"), "utf8"));
   return {
     site,
@@ -113,7 +115,7 @@ export const STATIC_SITE: StaticSiteOptions = {
   name: "client-site:static-site",
   pages: sitePages,
   launch: launchChromium,
-  prerenderFallback: "auto",
+  prerenderFallback: prerenderDefault(process.env),
   prerender: {
     loadingSelector: LOADING_SELECTOR,
     // A page with another title than its route stops the build.

@@ -1,0 +1,221 @@
+{
+  "homes": {
+    "@mark1russell7/coeval": {
+      "agree": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "agreeRun": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "agreeSchedule": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `engine: ScheduleEngineFactory`."
+      },
+      "agreeTypes": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "attributeGraph": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "boundary": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `machines.evaluators.compile: (input: CompileInput) => Code`."
+      },
+      "check": {
+        "kind": "hand-written",
+        "procedure": "coeval.formula.check",
+        "reason": "It takes a machine, which holds functions. The procedure checks a formula with the standard machine of the home."
+      },
+      "checkCycles": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method graph, in the field `target`. JSON cannot carry it."
+      },
+      "checkLatent": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "checkWorld": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "compilePath": {
+        "kind": "object-output",
+        "reason": "The result holds `nav.derefs: DerefCode`. JSON cannot carry it."
+      },
+      "compose": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `languages.code: (prev: Machine) => LanguageCode`."
+      },
+      "conforms": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "decodeValue": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "defineLanguage": {
+        "kind": "object-output",
+        "reason": "The result holds `code: (prev: Machine) => LanguageCode`. JSON cannot carry it."
+      },
+      "durable": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "effectsOf": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "evaluate": {
+        "kind": "hand-written",
+        "procedure": "coeval.formula.evaluate",
+        "reason": "It takes a machine, which holds functions. The procedure evaluates a formula with the standard machine of the home."
+      },
+      "extendDomain": {
+        "kind": "object-output",
+        "reason": "The result holds `the function that it gives: prev.evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "factsOf": {
+        "kind": "hand-written",
+        "procedure": "coeval.formula.check",
+        "reason": "It takes a machine, which holds functions. The procedure gives the names that a formula reads."
+      },
+      "formulaDefinitions": {
+        "kind": "object-output",
+        "reason": "The result holds `evaluators: EvalFn`. JSON cannot carry it."
+      },
+      "formulaEvaluators": {
+        "kind": "object-output",
+        "reason": "The result holds `compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "formulaMachine": {
+        "kind": "object-output",
+        "reason": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "ifRunner": {
+        "kind": "object-output",
+        "reason": "The result holds `compileRun: (input: CompileInput) => RunCode`. JSON cannot carry it."
+      },
+      "mergeMachines": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `parts: (prev: Machine) => MachinePart`."
+      },
+      "nearestWalker": {
+        "kind": "object-output",
+        "reason": "The result holds `Walker`. JSON cannot carry it."
+      },
+      "partsOf": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method fill, in the field `split`. JSON cannot carry it."
+      },
+      "planner": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "prepare": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "printReads": {
+        "kind": "object-output",
+        "reason": "The result holds `options.stamp: a function`. JSON cannot carry it."
+      },
+      "random": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method next. JSON cannot carry it."
+      },
+      "recorder": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method log. JSON cannot carry it."
+      },
+      "reference": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "referenceRun": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "resolveCompiled": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `rt.machine.evaluators.compile: (input: CompileInput) => Code`."
+      },
+      "restrictMachine": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "run": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "schedule": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "splitParts": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method fill. JSON cannot carry it."
+      },
+      "stepper": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "stepperNext": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "stepperStart": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "syntaxFormat": {
+        "kind": "object-output",
+        "reason": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "treeNodeEvaluator": {
+        "kind": "object-output",
+        "reason": "The result holds `compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "typeCheck": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "verifyReads": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `target.evaluators.compile: (input: CompileInput) => Code`."
+      }
+    },
+    "@mark1russell7/coeval/layers": {
+      "checkLayers": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method parse, in the field `addOns`. JSON cannot carry it."
+      },
+      "joinLayers": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method parse, in the field `joiners`. JSON cannot carry it."
+      },
+      "readLayer": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method parse, in the field `addOn`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/coeval/query": {
+      "checkQuery": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean`."
+      },
+      "compileSqlite": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean`."
+      },
+      "evaluateQuery": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean`."
+      }
+    }
+  }
+}

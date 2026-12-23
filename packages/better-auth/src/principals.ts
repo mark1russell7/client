@@ -4,6 +4,9 @@
  * requests at the same time, to one session lookup.
  */
 import { ObjectId, type Db } from "mongodb";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+
+const log = diagnostics("@procedures/better-auth");
 
 /** A group of a user: an organization of the organization plugin, with the role of the user. */
 export interface UserGroup {
@@ -38,7 +41,7 @@ export interface SessionPrincipalsOptions {
   readonly groupsMemoMs?: number | undefined;
   /** The clock (default `Date.now`). The tests give their own. */
   readonly now?: (() => number) | undefined;
-  /** The function that reports a failed lookup (default `console.warn`). */
+  /** The function that reports a failed lookup (default: a log record of the severity WARN). */
   readonly warn?: ((message: string) => void) | undefined;
 }
 
@@ -64,7 +67,7 @@ export class SessionPrincipals {
   }
 
   #warn(message: string): void {
-    (this.#options.warn ?? ((text: string) => console.warn(text)))(message);
+    (this.#options.warn ?? ((text: string) => log.warn(text)))(message);
   }
 
   #email(user: Record<string, unknown>): string | undefined {

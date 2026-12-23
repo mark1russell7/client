@@ -1,0 +1,14 @@
+{
+  "homes": {
+    "@mark1russell7/typeset": {
+      ".": {
+        "kind": "object-output",
+        "reason": "The root has no function of its own. It gives four of the entries as namespaces, and each one of them with a function has its procedures."
+      },
+      "./text": {
+        "kind": "object-output",
+        "reason": "Its only export is the class Text, a rope with methods that keeps the width function of its host."
+      }
+    }
+  }
+}

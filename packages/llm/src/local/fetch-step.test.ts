@@ -38,6 +38,9 @@ describe("the records of the local models", () => {
     expect(SEARCH_MODEL.dims).toBe(384);
     expect(megabytes(SEARCH_MODEL.bytes)).toBe("25.0 MB");
     expect(megabytes(ANSWER_MODEL.bytes)).toBe("491.4 MB");
+    // The unit stays the same for each size, so two files compare in one look
+    expect(megabytes(1_250_000_000)).toBe("1,250.0 MB");
+    expect(megabytes(40_000)).toBe("0.0 MB");
     for (const model of LOCAL_MODELS) {
       expect(model.sha256).toMatch(/^[0-9a-f]{64}$/u);
       expect(model.id).toBe(model.file.replace(/\.gguf$/u, "").toLowerCase());

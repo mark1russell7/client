@@ -1,0 +1,65 @@
+# The public API of @procedures/ireko
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+irekoManifest: dist/manifest.d.ts#manifest
+irekoModule: dist/module.d.ts#irekoModule
+irekoRenderManifest: dist/manifests/render.d.ts#manifest
+irekoShapesManifest: dist/manifests/shapes.d.ts#manifest
+irekoStrategiesForceManifest: dist/manifests/strategies-force.d.ts#manifest
+irekoSvgManifest: dist/manifests/svg.d.ts#manifest
+irekoTextManifest: dist/manifests/text.d.ts#manifest
+registerIrekoProcedures: dist/module.d.ts#registerIrekoProcedures
+
+## ./module (dist/module.d.ts): names
+
+default: dist/module.d.ts#irekoModule
+irekoManifest: dist/manifest.d.ts#manifest
+irekoModule: dist/module.d.ts#irekoModule
+irekoRenderManifest: dist/manifests/render.d.ts#manifest
+irekoShapesManifest: dist/manifests/shapes.d.ts#manifest
+irekoStrategiesForceManifest: dist/manifests/strategies-force.d.ts#manifest
+irekoSvgManifest: dist/manifests/svg.d.ts#manifest
+irekoTextManifest: dist/manifests/text.d.ts#manifest
+registerIrekoProcedures: dist/module.d.ts#registerIrekoProcedures
+
+## ./register (dist/register.d.ts): names
+
+irekoManifest: dist/manifest.d.ts#manifest
+irekoModule: dist/module.d.ts#irekoModule
+irekoRenderManifest: dist/manifests/render.d.ts#manifest
+irekoShapesManifest: dist/manifests/shapes.d.ts#manifest
+irekoStrategiesForceManifest: dist/manifests/strategies-force.d.ts#manifest
+irekoSvgManifest: dist/manifests/svg.d.ts#manifest
+irekoTextManifest: dist/manifests/text.d.ts#manifest
+registerIrekoProcedures: dist/module.d.ts#registerIrekoProcedures
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/render.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/shapes.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/strategies-force.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/svg.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/text.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#irekoModule
+export declare const irekoModule: ProcedureModule;
+
+### dist/module.d.ts#registerIrekoProcedures
+export declare function registerIrekoProcedures(registry?: ProcedureRegistry): void;

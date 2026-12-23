@@ -12,6 +12,7 @@ import { baseOrProblems, excerpt, parseJson } from "./shared.js";
 import {
   DEFAULT_SINK_URL,
   DISTINCT_KEY,
+  EventViewSchema,
   LogViewSchema,
   MAX_LIMIT,
   MAX_TEXT,
@@ -68,7 +69,11 @@ import {
   type SinkSlowestOutput,
   type SinkStatsOutput,
   type SinkTraceOutput,
+  SinkStitchedTraceOutputSchema,
+  type SinkStitchedTraceOutput,
   SinkTraceShapeRatchetOutputSchema,
+  SinkTraceShapeOutputSchema,
+  type SinkTraceShapeOutput,
   type SinkTraceShapeRatchetOutput,
   MAX_CHART_EVENT_NAMES,
   MAX_NOTE_TAG,
@@ -101,6 +106,7 @@ export const SINK_ROUTES = {
   errors: "/api/errors",
   services: "/api/services",
   trace: "/api/trace",
+  stitchedTrace: "/api/trace/stitched",
   events: "/api/events",
   points: "/api/points",
   stats: "/api/stats",
@@ -116,6 +122,7 @@ export const SINK_ROUTES = {
   logql: "/api/logql",
   promql: "/api/promql",
   traceql: "/api/traceql",
+  traceShape: "/api/trace-shape",
   traceShapeRatchet: "/api/trace-shape/ratchet",
   serviceGraph: "/api/service-graph",
   profiles: "/api/profiles",
@@ -137,6 +144,7 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
   "errors",
   "services",
   "trace",
+  "stitchedTrace",
   "events",
   "points",
   "stats",
@@ -152,6 +160,7 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
   "logql",
   "promql",
   "traceql",
+  "traceShape",
   "traceShapeRatchet",
   "serviceGraph",
   "profiles",
@@ -165,7 +174,7 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
 ];
 
 /** The path of a query route of the sink: a route of this package, or a route that this package does not read yet */
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/trace-shape" | typeof SINK_NOTES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | typeof SINK_NOTES_PATH;
 
 /** The path of the note writes of the sink: `POST /api/annotations`, and `PATCH` and `DELETE` of `/api/annotations/{id}` */
 export const SINK_NOTES_PATH = "/api/annotations";
@@ -223,6 +232,8 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/traceql": "0.4.17",
   "/api/logs/page": "0.4.20",
   "/api/traces/page": "0.4.20",
+  // The next release of the sink after 0.5.0: check it against the release tag.
+  "/api/trace/stitched": "0.6.0",
 };
 
 /** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
@@ -243,7 +254,8 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   errors: WINDOW_PARAMS,
   services: WINDOW_PARAMS,
   trace: ["id"],
-  events: [...WINDOW_PARAMS, "name", "distinct"],
+  stitchedTrace: ["id", "hidden"],
+  events: [...WINDOW_PARAMS, "name", "distinct", "order"],
   points: [...WINDOW_PARAMS, "name"],
   stats: [],
   metrics: [],
@@ -258,6 +270,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
   traceql: [...WINDOW_PARAMS, "query", "spans", "hidden"],
+  traceShape: WINDOW_PARAMS,
   traceShapeRatchet: [],
   serviceGraph: WINDOW_PARAMS,
   profiles: WINDOW_PARAMS,
@@ -287,9 +300,16 @@ export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | 
 
 /** One query of the sink: a route and its parameters */
 export type SinkQuery =
-  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality"; readonly window?: SinkWindow | undefined }
+  | { readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality" | "traceShape"; readonly window?: SinkWindow | undefined }
   | { readonly route: "trace"; readonly id: string }
-  | { readonly route: "events"; readonly window?: SinkWindow | undefined; readonly name: string; readonly distinct?: string | undefined }
+  | { readonly route: "stitchedTrace"; readonly id: string; readonly hidden?: readonly string[] | undefined }
+  | {
+      readonly route: "events";
+      readonly window?: SinkWindow | undefined;
+      readonly name: string;
+      readonly distinct?: string | undefined;
+      readonly order?: string | undefined;
+    }
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
   | { readonly route: "logs"; readonly window?: SinkWindow | undefined; readonly severity?: number | undefined; readonly text?: string | undefined }
   | {
@@ -362,6 +382,7 @@ export interface SinkAnswers {
   readonly errors: SinkErrorsOutput;
   readonly services: SinkServicesOutput;
   readonly trace: SinkTraceOutput;
+  readonly stitchedTrace: SinkStitchedTraceOutput;
   readonly events: SinkEventsOutput;
   readonly points: SinkPointsOutput;
   readonly stats: SinkStatsOutput;
@@ -377,6 +398,7 @@ export interface SinkAnswers {
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
   readonly traceql: SinkTraceqlOutput;
+  readonly traceShape: SinkTraceShapeOutput;
   readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
   readonly serviceGraph: SinkServiceGraphOutput;
   readonly profiles: SinkProfilesOutput;
@@ -507,6 +529,9 @@ function paramProblems(query: SinkQuery): string[] {
   if (query.route === "events" && query.distinct !== undefined && !DISTINCT_KEY.test(query.distinct)) {
     problems.push("distinct must be an attribute key with no double quote");
   }
+  if (query.route === "events" && query.order !== undefined && !DISTINCT_KEY.test(query.order)) {
+    problems.push("order must be an attribute key with no double quote");
+  }
   if (isLogs(query) && query.severity !== undefined && !(Number.isSafeInteger(query.severity) && query.severity >= 1 && query.severity <= 24)) {
     problems.push("severity must be a severity number of OTLP from 1 to 24");
   }
@@ -599,16 +624,23 @@ function promqlProblems(query: string, step: number | undefined, time: number | 
 
 /**
  * This function examines a TraceQL query, the size of its span sets and its hidden services with the rules of the sink.
- * A hidden service with a comma is a problem, because the sink splits the list at each comma.
  */
 function traceqlProblems(query: string, spans: number | undefined, hidden: readonly string[] | undefined): string[] {
   const problems: string[] = [];
   if (query.trim() === "" || query.length > MAX_TRACEQL_QUERY) problems.push(`query must be a TraceQL query of 1 to ${MAX_TRACEQL_QUERY} characters`);
   if (spans !== undefined && !(Number.isSafeInteger(spans) && spans >= 1 && spans <= MAX_TRACEQL_SPANS)) problems.push(`spans must be a whole number from 1 to ${MAX_TRACEQL_SPANS}`);
-  if (hidden !== undefined && (hidden.length > MAX_TRACEQL_HIDDEN || hidden.some((service) => !HIDDEN_SERVICE.test(service)))) {
-    problems.push(`hidden must be at most ${MAX_TRACEQL_HIDDEN} service names, each not empty and with no comma`);
-  }
-  return problems;
+  return [...problems, ...hiddenProblems(hidden)];
+}
+
+/** This function gives the problems of the hidden services. The sink splits the list at each comma, so a name with a comma is a problem. */
+function hiddenProblems(hidden: readonly string[] | undefined): string[] {
+  if (hidden === undefined || (hidden.length <= MAX_TRACEQL_HIDDEN && hidden.every((service) => HIDDEN_SERVICE.test(service)))) return [];
+  return [`hidden must be at most ${MAX_TRACEQL_HIDDEN} service names, each not empty and with no comma`];
+}
+
+/** This function gives the problems of the trace id of a query. */
+function traceIdProblems(id: string): string[] {
+  return TRACE_ID_INPUT.test(id) ? [] : ["id must be a trace id of 32 hex digits"];
 }
 
 /**
@@ -651,13 +683,18 @@ function baseOf(baseUrl: string): string {
  * This function gives the request of one query. It throws a `SinkInputError` for a bad parameter: the window, the
  * trace id, the name, the key, the severity or the base URL. It also examines a LogQL or PromQL query, its step and its
  * time, and the type and the unit of a flame graph. It also examines the window of a service graph, and the names and
- * the tags of a read of the events of the charts. It examines the keys of a read of the coverage, and a TraceQL query, its span count and its hidden services. The default base URL is `DEFAULT_SINK_URL`.
+ * the tags of a read of the events of the charts. It examines the keys of a read of the coverage, and a TraceQL query, its span count and its hidden services.
+ *
+ * It also examines the hidden services of a stitched trace. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
-  if (query.route === "trace") {
-    if (!TRACE_ID_INPUT.test(query.id)) throw new SinkInputError(["id must be a trace id of 32 hex digits"]);
+  if (query.route === "trace" || query.route === "stitchedTrace") {
+    const hidden = query.route === "stitchedTrace" ? query.hidden : undefined;
+    const problems = [...traceIdProblems(query.id), ...hiddenProblems(hidden)];
+    if (problems.length > 0) throw new SinkInputError(problems);
     params.set("id", query.id.toLowerCase());
+    if (hidden !== undefined && hidden.length > 0) params.set("hidden", hidden.join(","));
   } else if (!isPlain(query)) {
     const window = query.window ?? {};
     const problems = [...windowProblems(window), ...paramProblems(query)];
@@ -668,6 +705,7 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (window.service !== undefined) params.set("service", window.service);
     if (query.route === "events" || query.route === "points") params.set("name", query.name);
     if (query.route === "events" && query.distinct !== undefined) params.set("distinct", query.distinct);
+    if (query.route === "events" && query.order !== undefined) params.set("order", query.order);
     if (isLogs(query) && query.severity !== undefined) params.set("severity", String(query.severity));
     if (isLogs(query) && query.text !== undefined) params.set("text", query.text);
     if (isTraces(query) && query.name !== undefined) params.set("name", query.name);
@@ -710,7 +748,8 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   errors: (body) => SinkErrorsOutputSchema.parse(body),
   services: (body) => ({ services: services.parse(body) }),
   trace: (body) => SinkTraceOutputSchema.parse(body),
-  events: (body) => ({ events: logs.parse(body) }),
+  stitchedTrace: (body) => SinkStitchedTraceOutputSchema.parse(body),
+  events: (body) => ({ events: z.array(EventViewSchema).parse(body) }),
   points: (body) => ({ points: z.array(PointViewSchema).parse(body) }),
   stats: (body) => SinkStatsOutputSchema.parse(body),
   metrics: (body) => SinkMetricsOutputSchema.parse(body),
@@ -725,6 +764,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
   traceql: (body) => SinkTraceqlOutputSchema.parse(body),
+  traceShape: (body) => SinkTraceShapeOutputSchema.parse(body),
   traceShapeRatchet: (body) => SinkTraceShapeRatchetOutputSchema.parse(body),
   serviceGraph: (body) => SinkServiceGraphOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),

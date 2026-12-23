@@ -144,6 +144,30 @@
       },
       "openOrQuarantine": {
         "exempt": "openOrQuarantine takes the function that opens the database. A sub-program gives JSON, so it cannot give a connection."
+      },
+      "checkIntegrityInBackground": {
+        "fsRoot": {
+          "paths": [
+            "path"
+          ]
+        }
+      },
+      "setAutocheckpoint": {
+        "effects": {
+          "reads": [],
+          "writes": [
+            "handles"
+          ],
+          "destructive": false,
+          "idempotent": true
+        }
+      },
+      "statementFacts": {
+        "effects": {
+          "reads": [],
+          "writes": [],
+          "idempotent": true
+        }
       }
     }
   }

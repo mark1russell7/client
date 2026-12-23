@@ -85,6 +85,7 @@ describe("defineCliTool", () => {
   it("runs the program with argv through shell.run, with the options that are set", async () => {
     const shell = fakeShell({ stdout: "out" });
     const tool = defineCliTool({ name: "tool", resolve: () => ({ command: "node", prefix: ["tool.js"] }) });
+    expect(tool.shellInput(["apply"], { stdin: "{}" })).toEqual({ command: "node", args: ["tool.js", "apply"], stdin: "{}" });
     const result = await tool.run(["list", "x & calc"], { cwd: "/w", timeout: undefined }, { client: shell.client });
     expect(result).toMatchObject({ exitCode: 0, stdout: "out", stderr: "", success: true });
     expect(typeof result.duration).toBe("number");

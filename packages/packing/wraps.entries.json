@@ -1,0 +1,46 @@
+{
+  "homes": {
+    "@mark1russell7/packing": {
+      "./default": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the default strategy."
+      },
+      "./rows": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy rows."
+      },
+      "./skyline": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy skyline."
+      },
+      "./shelf": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy shelf."
+      },
+      "./push": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy push."
+      },
+      "./maxrects": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy maxrects."
+      },
+      "./guillotine": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy guillotine."
+      },
+      "./hole-degree": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy hole-degree."
+      },
+      "./circle-quasi-physical": {
+        "kind": "object-output",
+        "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the strategy circle-quasi-physical."
+      },
+      "./strategy-catalog": {
+        "kind": "object-output",
+        "reason": "It has no function. Its exports are the catalog document of the strategies and the id of its engine, and strategy-catalog.json has the same data."
+      }
+    }
+  }
+}

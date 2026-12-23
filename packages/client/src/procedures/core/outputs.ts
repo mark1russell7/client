@@ -7,6 +7,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 
 /**
  * Any JavaScript number, also `NaN` and `Infinity`. zod 4's `z.number()` refuses both, but
@@ -14,19 +15,20 @@ import * as z from "zod";
  * Composer shows them). The JSON Schema is `{ "type": "number" }`.
  */
 export function numberOutput(description: string): z.ZodType<number> {
-  return z
-    .custom<number>((value) => typeof value === "number", { message: "Expected a number" })
-    .meta({ type: "number", description });
+  return lazySchema(() =>
+    z
+      .custom<number>((value) => typeof value === "number", { message: "Expected a number" })
+      .meta({ type: "number", description }));
 }
 
 /** A string result. */
 export function stringOutput(description: string): z.ZodType<string> {
-  return z.string().describe(description);
+  return lazySchema(() => z.string().describe(description));
 }
 
 /** A boolean result. */
 export function booleanOutput(description: string): z.ZodType<boolean> {
-  return z.boolean().describe(description);
+  return lazySchema(() => z.boolean().describe(description));
 }
 
 /**
@@ -34,15 +36,15 @@ export function booleanOutput(description: string): z.ZodType<boolean> {
  * `undefined`). Its JSON Schema is `{}`, so an MCP client gets no output schema for it.
  */
 export function anyOutput(description: string): z.ZodType<unknown> {
-  return z.unknown().describe(description);
+  return lazySchema(() => z.unknown().describe(description));
 }
 
 /** An array of any values. */
 export function arrayOutput(description: string): z.ZodType<unknown[]> {
-  return z.array(z.unknown()).describe(description);
+  return lazySchema(() => z.array(z.unknown()).describe(description));
 }
 
 /** An object with string keys and any values. */
 export function recordOutput(description: string): z.ZodType<Record<string, unknown>> {
-  return z.record(z.string(), z.unknown()).describe(description);
+  return lazySchema(() => z.record(z.string(), z.unknown()).describe(description));
 }

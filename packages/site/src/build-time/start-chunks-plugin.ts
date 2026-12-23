@@ -14,7 +14,7 @@
 
 import type { Plugin } from "vite";
 
-const CATALOG = /\/src\/data\/generated\/catalog\.js$/;
+const CATALOG = /\/src\/data\/generated\/catalog(-texts)?\.js$/;
 const PACKAGES = /\/src\/data\/generated\/packages\.js$/;
 
 /** The generated modules that no start chunk can hold. */

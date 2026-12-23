@@ -7,6 +7,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { anyOutput, stringOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -37,10 +38,10 @@ interface ImportInput {
   path?: string | undefined;
 }
 
-const ImportInputSchema = z.object({
+const ImportInputSchema = lazySchema(() => z.object({
   json: z.string().optional().describe("JSON string containing procedure ref"),
   path: z.string().optional().describe("File path to load procedure ref from (requires fs.read procedure)"),
-});
+}));
 
 interface ImportOutput {
   /** The parsed procedure reference */
@@ -51,11 +52,11 @@ interface ImportOutput {
   error?: string;
 }
 
-const ImportOutputSchema = z.looseObject({
+const ImportOutputSchema = lazySchema(() => z.looseObject({
   procedure: z.unknown().optional().describe("The parsed procedure reference"),
   success: z.boolean().describe("True when the text is a valid procedure reference"),
   error: z.string().optional().describe("The error message when the parse failed"),
-}) as z.ZodType<ImportOutput>;
+}) as z.ZodType<ImportOutput>);
 
 type ImportProcedure = Procedure<ImportInput, ImportOutput, { description: string; tags: string[] }>;
 
@@ -138,10 +139,10 @@ const definedValue = (description: string) =>
     .refine((value) => value !== undefined, { message: "The value is missing: undefined has no JSON text" })
     .describe(description);
 
-const ExportInputSchema = z.object({
+const ExportInputSchema = lazySchema(() => z.object({
   procedure: definedValue("The procedure reference to serialize. The procedure refuses a missing value (undefined) with VALIDATION_ERROR, because undefined has no JSON text."),
   pretty: z.boolean().optional().describe("Pretty print JSON output"),
-});
+}));
 
 interface ExportOutput {
   /** Serialized JSON string */
@@ -152,11 +153,11 @@ interface ExportOutput {
   error?: string;
 }
 
-const ExportOutputSchema = z.looseObject({
+const ExportOutputSchema = lazySchema(() => z.looseObject({
   json: z.string().describe("The procedure reference as JSON text"),
   success: z.boolean().describe("True when the serialization succeeded"),
   error: z.string().optional().describe("The error message when the serialization failed"),
-}) as z.ZodType<ExportOutput>;
+}) as z.ZodType<ExportOutput>);
 
 type ExportProcedure = Procedure<ExportInput, ExportOutput, { description: string; tags: string[] }>;
 
@@ -196,10 +197,10 @@ interface EvalInput {
   input?: unknown | undefined;
 }
 
-const EvalInputSchema = z.object({
+const EvalInputSchema = lazySchema(() => z.object({
   procedure: z.unknown().optional().describe("Procedure reference (path or full ref)"),
   input: z.unknown().optional().describe("Input to pass to the procedure"),
-});
+}));
 
 type EvalProcedure = Procedure<EvalInput, unknown, { description: string; tags: string[] }>;
 
@@ -264,10 +265,10 @@ interface ParseJsonInput {
   parseProcedures?: boolean | undefined;
 }
 
-const ParseJsonInputSchema = z.object({
+const ParseJsonInputSchema = lazySchema(() => z.object({
   json: z.string().describe("JSON string to parse"),
   parseProcedures: z.boolean().optional().describe("Whether to parse procedure refs ($proc syntax)"),
-});
+}));
 
 type ParseJsonProcedure = Procedure<ParseJsonInput, unknown, { description: string; tags: string[] }>;
 
@@ -300,11 +301,11 @@ interface StringifyJsonInput {
   indent?: number | string | undefined;
 }
 
-const StringifyJsonInputSchema = z.object({
+const StringifyJsonInputSchema = lazySchema(() => z.object({
   value: definedValue("The value to write as JSON. The procedure refuses a missing value (undefined) with VALIDATION_ERROR, because undefined has no JSON text."),
   pretty: z.boolean().optional().describe("Pretty print with indentation"),
   indent: z.union([z.number(), z.string()]).optional().describe("Custom indentation (number of spaces or string)"),
-});
+}));
 
 type StringifyJsonProcedure = Procedure<StringifyJsonInput, string, { description: string; tags: string[] }>;
 
@@ -335,9 +336,9 @@ interface LookupInput {
   path: string[];
 }
 
-const LookupInputSchema = z.object({
+const LookupInputSchema = lazySchema(() => z.object({
   path: z.array(z.string()).describe("Procedure path to look up"),
-});
+}));
 
 interface LookupOutput {
   /** Whether procedure exists */
@@ -348,11 +349,11 @@ interface LookupOutput {
   path: string[];
 }
 
-const LookupOutputSchema = z.looseObject({
+const LookupOutputSchema = lazySchema(() => z.looseObject({
   exists: z.boolean().describe("True when the registry has the procedure"),
   metadata: z.unknown().optional().describe("The metadata of the procedure, when it exists"),
   path: z.array(z.string()).describe("The path of the procedure"),
-}) as z.ZodType<LookupOutput>;
+}) as z.ZodType<LookupOutput>);
 
 type LookupProcedure = Procedure<LookupInput, LookupOutput, { description: string; tags: string[] }>;
 

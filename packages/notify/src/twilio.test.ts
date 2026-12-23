@@ -280,6 +280,14 @@ describe("twilioGatherTwiml", () => {
     expect(twiml).toContain('<Gather input="dtmf" numDigits="4" timeout="10" action="https://example.test/press?round=1&amp;call=a" method="GET" actionOnEmptyResult="true">');
   });
 
+  it("takes the key that ends the keys, and an empty text for no such key", () => {
+    const code = twilioGatherTwiml("Enter your code, then press pound.", { action: ACTION, digits: 10, finishOnKey: "#" });
+    expect(code).toContain('<Gather input="dtmf" numDigits="10" timeout="5" finishOnKey="#" action=');
+    expect(twilioGatherTwiml("Enter your code.", { action: ACTION, digits: 4, finishOnKey: "" })).toContain(' finishOnKey="" action=');
+    expect(twilioGatherTwiml("Press 1.", { action: ACTION })).not.toContain("finishOnKey");
+    for (const finishOnKey of ["##", "a", " ", '" method="GET']) expect(() => twilioGatherTwiml("Enter your code.", { action: ACTION, finishOnKey }), finishOnKey).toThrow(/key that ends/);
+  });
+
   it("escapes the texts and the action, so no input can add a verb or an attribute", () => {
     const twiml = twilioGatherTwiml(`Go </Say><Dial>${TO}</Dial>`, { action: 'https://example.test/" method="GET', after: `<Hangup/> & "bye"` });
     expect(twiml).toContain('action="https://example.test/&quot; method=&quot;GET"');

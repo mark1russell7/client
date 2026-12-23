@@ -66,6 +66,11 @@
       "import": "./dist/events/index.js",
       "default": "./dist/events/index.js"
     },
+    "./eventlog": {
+      "types": "./dist/eventlog/index.d.ts",
+      "import": "./dist/eventlog/index.js",
+      "default": "./dist/eventlog/index.js"
+    },
     "./file-cell": {
       "types": "./dist/file-cell/index.d.ts",
       "import": "./dist/file-cell/index.js",
@@ -228,6 +233,7 @@
     "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@mark1russell7/sqlite": "^0.9.0",
+    "@procedures/eventlog": "workspace:^",
     "@procedures/mongo": "workspace:^",
     "mongodb": "^7.0.0",
     "polite-crawler": "^0.8.0"
@@ -242,6 +248,9 @@
     "@mark1russell7/sqlite": {
       "optional": true
     },
+    "@procedures/eventlog": {
+      "optional": true
+    },
     "@procedures/mongo": {
       "optional": true
     },
@@ -253,6 +262,7 @@
     }
   },
   "devDependencies": {
+    "@mark1russell7/algebra": "^0.9.16",
     "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/capacity": "^0.2.9",
     "@mark1russell7/cue": "^2.1.1",

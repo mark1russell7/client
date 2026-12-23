@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import catalogJson from "../src/data/generated/catalog.js";
+import textsJson from "../src/data/generated/catalog-texts.js";
+import { joinTexts, type PageProcedure, type CatalogTexts } from "../src/lib/catalog-texts";
 import { holdsText, packageTexts } from "../src/data/schema-texts.ts";
 
 /** The fixed pages and a sample of the procedure and package pages. */
@@ -145,7 +147,7 @@ test.describe("the procedure schemas", () => {
     const folder = fileURLToPath(new URL("../src/data/generated/schemas/", import.meta.url));
     const files = readdirSync(folder).filter((name) => name.endsWith(".js"));
     const modules = files.map((file) => [file.slice(0, -".js".length), readFileSync(join(folder, file), "utf8")] as const);
-    return packageTexts(modules, JSON.stringify(catalogJson));
+    return packageTexts(modules, JSON.stringify([catalogJson, textsJson]));
   }
 
   /** The scripts that each page loads first: the entry of the app and its static imports. */
@@ -174,7 +176,7 @@ test.describe("the procedure schemas", () => {
     // The package with the most text, so the test examines much text
     const [dir, own]: [string, Set<string>] = [...texts.entries()].sort(([, a], [, b]) => b.size - a.size)[0] ?? ["", new Set<string>()];
     expect(own.size, `the schema descriptions of ${dir}`).toBeGreaterThan(5);
-    const procedures = (catalogJson as unknown as { procedures: Array<{ key: string; package: string; description: string }> }).procedures;
+    const procedures = joinTexts((catalogJson as unknown as { procedures: PageProcedure[] }).procedures, textsJson as unknown as CatalogTexts);
     const key = procedures.find((procedure) => procedure.package === dir)?.key ?? "";
     const bodies: Array<Promise<string>> = [];
     page.on("response", (response) => {

@@ -139,7 +139,7 @@ describe("the index and the warnings of the lazy registry", () => {
   });
 
   it("warns for a path that the index does not have, only when the warnings are on", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     await createLazyEcosystemRegistry({}, false, false, []).resolve(["no", "such", "path"]);
     expect(warn).not.toHaveBeenCalled();
     await createLazyEcosystemRegistry({}, false, true, []).resolve(["no", "such", "path"]);

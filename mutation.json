@@ -11,6 +11,7 @@
         "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
         "codegen": [
           "src/api.ts",
+          "src/api-effects.ts",
           "src/codegen-closure.ts",
           "src/codegen-text.ts",
           "src/diagnostics.ts",
@@ -69,7 +70,7 @@
         "documents": ["src/data/**/*.ts", "src/document/**/*.ts", "src/import/**/*.ts"],
         "graphs": ["src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"],
         "sql": ["src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/postgres/**/*.ts", "src/sql/**/*.ts", "src/sqlite/**/*.ts"],
-        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"],
+        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"],
         "testing": ["src/definition-text/**/*.ts", "src/testing/**/*.ts"]
       }
     },

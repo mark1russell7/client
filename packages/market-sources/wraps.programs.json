@@ -1,0 +1,33 @@
+{
+  "programs": [
+    {
+      "name": "request-of-the-average-prices-of-a-food",
+      "description": "The request of one series of average prices, as data. A host with its own HTTP client sends it, and the function parseBlsSeries reads the answer.",
+      "program": {
+        "$proc": [
+          "market",
+          "sources",
+          "blsRequest"
+        ],
+        "input": {
+          "series": [
+            "APU0000701312"
+          ],
+          "years": {
+            "start": 2024,
+            "end": 2026
+          }
+        }
+      },
+      "result": {
+        "method": "POST",
+        "url": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": "{\"seriesid\":[\"APU0000701312\"],\"startyear\":\"2024\",\"endyear\":\"2026\"}"
+      }
+    }
+  ]
+}

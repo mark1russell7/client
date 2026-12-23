@@ -47,6 +47,11 @@
       "import": "./dist/twilio-serverless.js",
       "default": "./dist/twilio-serverless.js"
     },
+    "./twilio-sync": {
+      "types": "./dist/twilio-sync.d.ts",
+      "import": "./dist/twilio-sync.js",
+      "default": "./dist/twilio-sync.js"
+    },
     "./webhook": {
       "types": "./dist/webhook.d.ts",
       "import": "./dist/webhook.js",
@@ -133,7 +138,7 @@
     "@procedures/compiler": "workspace:*",
     "fast-check": "^4.10.2",
     "@types/nodemailer": "^8.0.2",
-    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
@@ -145,6 +150,7 @@
       "./pushover",
       "./twilio",
       "./twilio-serverless",
+      "./twilio-sync",
       "./webhook",
       "./email"
     ],

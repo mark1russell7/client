@@ -561,6 +561,13 @@ LogReader: dist/events/index.d.ts#LogReader
 eventAdapter: dist/events/index.d.ts#eventAdapter
 eventLogDraft: dist/events/index.d.ts#eventLogDraft
 
+## ./eventlog (dist/eventlog/index.d.ts): names
+
+DEFAULT_LIVE_MAX_EVENTS: dist/eventlog/index.d.ts#DEFAULT_LIVE_MAX_EVENTS
+EventLogLiveSourceOptions: dist/eventlog/index.d.ts#EventLogLiveSourceOptions
+LiveValues: dist/eventlog/index.d.ts#LiveValues
+eventLogLiveSource: dist/eventlog/index.d.ts#eventLogLiveSource
+
 ## ./file-cell (dist/file-cell/index.d.ts): names
 
 CellFileError: dist/file-cell/index.d.ts#CellFileError
@@ -2535,6 +2542,7 @@ export interface LiveState {
     readonly entries: Map<string, LiveEntry>;
     floor: number;
     position: number;
+    log: string | undefined;
     head: number;
     readonly early: Array<readonly [from: number, position: number]>;
 }
@@ -2621,6 +2629,7 @@ export declare const LiveOutSchema: z.ZodType<LiveOut>;
 ### dist/contract/live/format.d.ts#LiveReadInput
 export interface LiveReadInput {
     readonly since?: number | undefined;
+    readonly log?: string | undefined;
     readonly waitMs?: number | undefined;
 }
 
@@ -2667,12 +2676,14 @@ export interface LiveSignal {
 export interface LiveSnapshot {
     readonly type: "snapshot";
     readonly position: number;
+    readonly log?: string | undefined;
     readonly rows: readonly LiveRow[];
 }
 
 ### dist/contract/live/format.d.ts#LiveWatchInput
 export interface LiveWatchInput {
     readonly since?: number | undefined;
+    readonly log?: string | undefined;
 }
 
 ### dist/contract/live/format.d.ts#LiveWatchInputSchema
@@ -2733,7 +2744,7 @@ export interface LiveReaderOptions {
 ### dist/contract/live/reader.d.ts#LiveStrategy
 export interface LiveStrategy {
     readonly name: string;
-    open(since: number | undefined, signal: LiveSignal): AsyncIterable<LiveMessage>;
+    open(since: number | undefined, signal: LiveSignal, log?: string): AsyncIterable<LiveMessage>;
 }
 
 ### dist/contract/live/reader.d.ts#LiveStrategyName
@@ -2812,12 +2823,14 @@ export type LiveChangesSince = {
 ### dist/contract/live/source.d.ts#LiveSessionOptions
 export interface LiveSessionOptions {
     readonly since?: number | undefined;
+    readonly log?: string | undefined;
     readonly beatMs?: number | undefined;
     readonly signal?: LiveSignal | undefined;
 }
 
 ### dist/contract/live/source.d.ts#LiveSource
 export interface LiveSource {
+    readonly log?: string | undefined;
     head(): number;
     snapshot(): LiveSnapshot;
     changesSince(since: number): LiveChangesSince;
@@ -2845,13 +2858,14 @@ export interface MemoryLiveSourceOptions {
     readonly admits?: ((values: Readonly<Record<string, unknown>>) => boolean) | undefined;
     readonly keep?: number | undefined;
     readonly clock?: Clock | undefined;
+    readonly log?: string | undefined;
 }
 
 ### dist/contract/live/source.d.ts#liveAnswer
-export declare function liveAnswer(source: LiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal): Promise<LiveMessage[]>;
+export declare function liveAnswer(source: LiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal, log?: string): Promise<LiveMessage[]>;
 
 ### dist/contract/live/source.d.ts#liveOpening
-export declare function liveOpening(source: LiveSource, since: number | undefined): LiveMessage[];
+export declare function liveOpening(source: LiveSource, since: number | undefined, log?: string): LiveMessage[];
 
 ### dist/contract/live/source.d.ts#liveSession
 export declare function liveSession(source: LiveSource, options?: LiveSessionOptions): AsyncGenerator<LiveMessage>;
@@ -3614,6 +3628,28 @@ export declare function etcdAdapter(options: EtcdAdapterOptions): StoreAdapter;
 
 ### dist/etcd/index.d.ts#etcdRecords
 export declare function etcdRecords(options: EtcdAdapterOptions, start: string): KeyRecords;
+
+### dist/eventlog/index.d.ts#DEFAULT_LIVE_MAX_EVENTS
+export declare const DEFAULT_LIVE_MAX_EVENTS = 5000;
+
+### dist/eventlog/index.d.ts#EventLogLiveSourceOptions
+export interface EventLogLiveSourceOptions {
+    readonly log: Pick<Log, "id" | "head" | "read">;
+    readonly doorbell: Pick<Doorbell, "count" | "wait">;
+    readonly table: string;
+    readonly readable: readonly string[] | "all";
+    readonly rows: () => Iterable<readonly [id: string, values: LiveValues]>;
+    readonly row: (id: string) => LiveValues | undefined;
+    readonly maxEvents?: number | undefined;
+    readonly backstopMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/eventlog/index.d.ts#LiveValues
+export type LiveValues = Readonly<Record<string, unknown>>;
+
+### dist/eventlog/index.d.ts#eventLogLiveSource
+export declare function eventLogLiveSource(options: EventLogLiveSourceOptions): LiveSource;
 
 ### dist/events/index.d.ts#EVENT_CAPABILITIES
 export declare const EVENT_CAPABILITIES: CapabilityList;
@@ -5405,7 +5441,7 @@ export interface SqlQuery {
 }
 
 ### dist/sql/query.d.ts#compileSql
-export declare function compileSql(dialect: SqlDialect, { query, tables }: StorePlan): SqlQuery;
+export declare function compileSql(dialect: SqlDialect, { query, tables, maxRows }: StorePlan): SqlQuery;
 
 ### dist/sql/server.d.ts#SqlConnection
 export interface SqlConnection {

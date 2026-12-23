@@ -20,7 +20,10 @@
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type Meter, type MeterProvider } from "@opentelemetry/api";
+import { createProcedureTelemetry, errorTypeOf, OBSERVED_DURATION_BUCKETS, type CallReport as SharedCallReport } from "@procedures/client/observed";
 import type { PlanStep } from "./contract/planner.js";
+
+export { errorTypeOf };
 
 /** The name of the tracer, the meter and the logger of the procedures `datastore.*`. */
 export const DATASTORE_SCOPE = "@procedures/datastore";
@@ -126,7 +129,7 @@ export const planAttributes = (steps: readonly PlanStep[]): Attributes => ({
 });
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
-export const DATASTORE_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+export const DATASTORE_DURATION_BUCKETS: readonly number[] = OBSERVED_DURATION_BUCKETS;
 
 /** The outcome of a call. */
 export type DatastoreOutcome = "ok" | "problems" | "refused" | "error";
@@ -147,9 +150,19 @@ function instrument<I extends Histogram | Counter>(name: string, make: (meter: M
   return found;
 }
 
-/** The descriptions of the histograms. */
+/** The telemetry of the procedures `datastore.*`: the shared wrapper of the packages of procedures. */
+const procedures = createProcedureTelemetry<Exclude<DatastoreOutcome, "error">>({
+  scope: DATASTORE_SCOPE,
+  durationMetric: DATASTORE_DURATION,
+  durationDescription: "The duration of each call of a procedure datastore.*. The count gives the rate, and the points with error.type give the errors.",
+  buckets: DATASTORE_DURATION_BUCKETS,
+  failureEvent: DATASTORE_FAILURE_EVENT,
+  failureBody: (method, errorType) => `The procedure ${method} failed: ${errorType}`,
+  outcomeAttribute: DATASTORE_ATTRIBUTES.outcome,
+});
+
+/** The descriptions of the histograms of the operations and of the calls to a store. */
 const DURATIONS = {
-  [DATASTORE_DURATION]: "The duration of each call of a procedure datastore.*. The count gives the rate, and the points with error.type give the errors.",
   [DATASTORE_OPERATION_DURATION]: "The duration of each operation of an open datastore. The count gives the rate, and the outcome gives the refusals and the errors.",
   [DATASTORE_STORE_DURATION]: "The duration of each call to a store.",
 } as const;
@@ -158,18 +171,8 @@ const DURATIONS = {
 const durationHistogram = (name: keyof typeof DURATIONS): Histogram =>
   instrument(name, (meter) => meter.createHistogram(name, { unit: "s", description: DURATIONS[name], advice: { explicitBucketBoundaries: [...DATASTORE_DURATION_BUCKETS] } }));
 
-/** This function gives the `error.type` of an error: its text code, else the name of its class, else `_OTHER`. */
-export function errorTypeOf(error: unknown): string {
-  const code = (error as { code?: unknown } | null | undefined)?.code;
-  if (typeof code === "string" && code !== "") return code;
-  return error instanceof Error && error.name !== "" ? error.name : "_OTHER";
-}
-
 /** The report of a call: its outcome, and attributes that go only to the span. */
-export interface CallReport {
-  readonly outcome: Exclude<DatastoreOutcome, "error">;
-  readonly spanAttributes?: Attributes;
-}
+export type CallReport = SharedCallReport<Exclude<DatastoreOutcome, "error">>;
 
 /** One kind of call: its span, its histogram and its log records. */
 interface Watched<T> {
@@ -219,14 +222,7 @@ async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<
       if (call.words !== undefined) {
         if (refused) emitRefusal(`${call.words} was refused: ${type}`, attributes);
         else {
-          logs.getLogger(DATASTORE_SCOPE).emit({
-            eventName: DATASTORE_FAILURE_EVENT,
-            severityNumber: SeverityNumber.ERROR,
-            severityText: "ERROR",
-            body: `${call.words} failed: ${type}`,
-            attributes,
-            context: context.active(),
-          });
+          procedures.failureRecord(`${call.words} failed: ${type}`, attributes);
         }
       }
       throw error;
@@ -239,27 +235,25 @@ async function watched<T>(call: Watched<T>, run: () => T | Promise<T>): Promise<
 
 /**
  * This function observes one call of a procedure in an active span. It records the duration in the histogram, and a log
- * record for a failure. The error goes to the caller.
+ * record for a failure. The error goes to the caller. An answer with the outcome `refused` also gives a log record.
  *
  * @param method - The name of the procedure, for example `datastore.catalog.check`.
  * @param run - The call.
  * @param report - This function gives the outcome and the span attributes of the result.
  */
 export function observed<T>(method: string, run: () => T | Promise<T>, report: (value: T) => CallReport): Promise<T> {
-  return watched(
-    {
-      name: method,
-      kind: SpanKind.INTERNAL,
-      attributes: { [DATASTORE_ATTRIBUTES.method]: method },
-      duration: DATASTORE_DURATION,
-      done: (value) => {
-        const { outcome, spanAttributes } = report(value);
-        return { point: { [DATASTORE_ATTRIBUTES.outcome]: outcome }, span: spanAttributes };
-      },
-      outcomeOf: () => "error",
-      words: `The procedure ${method}`,
+  let answer: CallReport = { outcome: "ok" };
+  return procedures.observed(
+    method,
+    async () => {
+      const value = await run();
+      answer = report(value);
+      if (answer.outcome === "refused") {
+        emitRefusal(`The procedure ${method} was refused`, { [DATASTORE_ATTRIBUTES.method]: method, [DATASTORE_ATTRIBUTES.outcome]: "refused", ...answer.spanAttributes });
+      }
+      return value;
     },
-    run,
+    () => answer,
   );
 }
 

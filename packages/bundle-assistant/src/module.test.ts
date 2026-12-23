@@ -13,6 +13,7 @@ import { bundleAssistantModule, mcpExclude, mcpHostModules, mcpNamespaces } from
 
 const TOOLS = [
   "exif.read",
+  "geo.archivedAlerts",
   "geo.areaSquareMeters",
   "geo.beamRatio",
   "geo.commonAreaSquareMeters",

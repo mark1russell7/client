@@ -313,6 +313,7 @@ await subscription.run({ signal, doorbell });
 |---|---|---|
 | `openMemoryLog` | `memory` | Tests, and events that can go with the process. |
 | `openLog` | up to `sync` | One SQLite file. This is the default. |
+| `openLogThread` | up to `sync` | The same file with its connection in a thread. Use it in a server. |
 | `openReplicatedLog` | up to `replica` | A primary with its file, and a replica on a second host. |
 | `openBrokerLog` on `connectNats` | up to `file` | NATS JetStream, for apps on many hosts. |
 | `openBrokerLog` on `connectRedis` | up to `sync` | Redis Streams, for apps that already have Redis. |
@@ -372,6 +373,28 @@ Each call of a broker is a span, for example `publish events`, and a point of th
 
 MQTT does not hold this contract. An MQTT server keeps only the last message of a topic, so a client cannot read from a position. Kafka holds a part of it: it has no conditional publish on a key.
 
+### The log in a thread
+
+`openLog` waits for the disk on the event loop. An append has one sync of the disk, and an append with a checkpoint has three. A smaller group of events does not make a sync shorter. Thus a slow disk stops each request of a server.
+
+`openLogThread` of the entry `@procedures/eventlog/thread` keeps the connection in a worker thread, so the event loop only sends a call and gets its answer.
+
+```ts
+import { openLogThread } from "@procedures/eventlog/thread";
+
+const log = await openLogThread({ path: "/var/lib/site/events.db", catalog, now: Date.now });
+await log.append(events, producer);
+await log.close();
+```
+
+- The file, its format, the checks and the syncs are the ones of `openLog`. The answer of an append comes after its sync.
+- The thread does the calls in order. A read after an append gives the events of that append.
+- The access rule, the budgets, the clock and `onAppend` stay functions of the caller. The log reads them before it sends a call.
+- A failure of the thread ends each waiting call and each later call. Open the log again.
+- The operations have their spans, points and log records in the trace of the caller. The SQLite statements have no span.
+- The calls wait in memory while the disk is slow.
+- A bundler does not find the file of the thread by itself. Give the place of your copy of `dist/log-worker.js` in `worker`.
+
 ### A new backend
 
 `simulate` starts one plan with faults on an adapter: failures of the work, stops, restarts and the loss of a host. `promiseBreaks` compares the history with the promises. An empty list is a pass.
@@ -416,6 +439,7 @@ eventlog.log.append(events, producer); // This append also wakes each follow.
 - An append of `eventlog.append` rings, and an append of a producer in the process rings too.
 - The host serves `eventlog.follow` as a stream on each face: HTTP with NDJSON, and WebSocket.
 - Each ring is one point of the counter `procedures.eventlog.doorbell.rings`.
+- For a server, use `openEventlogThreadHost` of the entry `@procedures/eventlog/thread`. It takes a `path` in place of `db`, and a slow disk does not stop its event loop. Close `log` at the end.
 
 ## The follow of a page
 
@@ -447,6 +471,7 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 
 - `src/conformance.test.ts` draws switches, plans and faults with fast-check, for each backend. `CONFORMANCE_RUNS=1500` makes the search longer.
 - `src/matrix.test.ts` has each pair of values that the rules permit, with the fault plans of rigor-chaos, on each backend.
+- `bench/gates.ts` holds each block of the event loop to 250 ms of wall-clock time while the log in a thread appends, in nine reads. The first read of `openLog` has the same rule. No block of `openLog` can have more than 250 ms of CPU time in a read. The output also has each other read of `openLog` and of bare SQLite as evidence.
 - `bench/matrix.ts` is the speed gate of each cell: the cost of an event does not grow with the count of events that wait.
 - `src/broker-log.test.ts` compares each broker with the log on SQLite for random lists of calls. It also cuts the connections of a producer and a consumer.
 - `bench/backends.ts` measures the rate of appends, the CPU time of an event, and the delay from an append to a live follow, for each backend.

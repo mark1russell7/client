@@ -201,15 +201,17 @@ function columnsOf({ columns }: StorePlanTable): (readonly [name: string, stored
 
 /**
  * This function gives the SQL text of a plan. The core checked the document, and the function checks it again, because a text of a
- * document with an error can read a wrong column.
+ * document with an error can read a wrong column. The text stops at one row more than `maxRows`, so the core sees that there are more.
  *
  * @throws Error when the document has a problem
  */
-export function compileSql(dialect: SqlDialect, { query, tables }: StorePlan): SqlQuery {
+export function compileSql(dialect: SqlDialect, { query, tables, maxRows }: StorePlan): SqlQuery {
   const fields = new Map(Object.entries(tables).map(([name, { columns }]) => [name, Object.entries(columns).map(([field, { type, table }]): QueryField => ({ name: field, type, ...(table === undefined ? {} : { table }) }))]));
   const checked = checkQuery(query, fields, filters);
   if (!checked.ok) throw new Error(`The query has no SQL text: ${checked.problems.map(({ problem }) => problem).join(". ")}`);
-  return new SqlCompile(dialect).run(checked.query, checked.columns, tables);
+  // The limit comes after the check, because one row more than the most rows of a query is no good limit of a document
+  const limited = maxRows === undefined ? checked.query : { ...checked.query, limit: Math.min(checked.query.limit ?? Infinity, maxRows + 1) };
+  return new SqlCompile(dialect).run(limited, checked.columns, tables);
 }
 
 /** This function does the query of a plan, and gives its rows with the names of the query. */

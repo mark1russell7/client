@@ -157,6 +157,7 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 - The status of a point is `OK` or the error code. A code that is not a short name becomes `_OTHER`, so a text or an id makes no new series.
 - A nested call in the process keeps the two keys of its outer call. Its own span gives each call its place in the trace.
 - With no SDK, the client sends the W3C `traceparent` of its own ids, as before.
+- `callShape(edge, policy)` picks the trace shape of a call edge from data: a parent, a link or a junction. The first rule that applies gives the shape. The client does not apply the policy to its own calls yet: use it with the helpers of `@mark1russell7/otel-ts/spans`.
 
 #### Metrics of the calls
 
@@ -244,6 +245,21 @@ const getUserProcedure = defineProcedure({
 
 registerProcedures([getUserProcedure]);
 ```
+
+A host can load many procedures and call few of them. `lazySchema` builds a schema at its first use, and not at the load of the module:
+
+```typescript
+import { defineProcedure, lazySchema } from "@procedures/client";
+
+const listUsersProcedure = defineProcedure({
+  path: ["users", "list"],
+  input: lazySchema(() => z.object({ team: z.string() })),
+  output: lazySchema(() => z.array(z.string())),
+  handler: ({ team }) => db.users.listByTeam(team),
+});
+```
+
+The first validation or description of the procedure builds the schema one time. `builtSchema(schema)` gives the built schema to a library that reads its identity.
 
 ### Procedures of a package in the same process
 
@@ -827,6 +843,9 @@ http.listen(4820);
 - `cors: { origin: ["https://app.example"], credentials: true }` lets a page of that origin call with its cookies. A list or a function of origins sends `Access-Control-Allow-Credentials: true` by default.
 - An origin that the CORS does not permit gets no `Access-Control-*` header. With a list or a function of origins, each response gets `Vary: Origin`.
 - `secretHeaders` names more headers that carry a secret, for example `X-App-Token`. `secretQuery` names the query parameters that carry a secret. Its default is `["token"]`. These values go into the credentials of the request, not into its metadata.
+- A JSON answer of 1 KiB or more goes compressed with `br` or `gzip` when the `Accept-Encoding` header of the request accepts one of them. The answer then has `Content-Encoding` and `Vary: Accept-Encoding`. The compression operates off the event loop. An NDJSON stream goes without compression.
+- `compression: false` sends each answer as it is. `compression: { minBytes, codings, brotliQuality, gzipLevel }` changes the defaults: 1024, `["br", "gzip"]`, 4 and 6. `contentCodingOf(header)` gives the coding that a header accepts.
+- The Express shim `HttpServerTransport` keeps the JSON answer of Express. An Express app adds its own compression middleware.
 - `handler.middleware` mounts the handler in Connect or Express. A request outside `basePath` goes to `next`.
 - The handler has the stop parts of a service transport: `start()`, `stopIntake()`, `drain(deadline, signal)`, `inFlight()` and `close()`. It does not make a server and does not listen.
 
