@@ -182,7 +182,8 @@ export function sampleHost(options: SampleOptions = {}): SampleHost {
       const { person } = shop.view();
       return (run) => shop.as(person, run);
     },
-    outside: (run) => shop.outside(run),
+    // The app itself reads each record.
+    outside: (run) => shop.as(undefined, run),
   };
   const reads = new ProcedureTools({
     surface: ["notes.list", "notes.read", "plans.read", "costs.read", "clock.break", "notes.add"],
@@ -239,7 +240,8 @@ export function eventOf<K extends SampleEvent["type"]>(events: readonly SampleEv
  * text of the answer is the results, one in each line. A question with no such line gets "Hello."
  */
 export const toolAnswer: FakeAnswer = async function* (text, session) {
-  const question = text.slice(text.lastIndexOf("\n\n") + 2);
+  // A message with no blocks is the question only.
+  const question = text.split("\n\n").at(-1)!;
   let called = false;
   for (const line of question.split("\n")) {
     const [, name = "", json = ""] = /^([a-z_]+) (\{.*\})$/.exec(line) ?? [];

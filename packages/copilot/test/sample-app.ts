@@ -7,6 +7,7 @@
  *   person fails its test.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { trace } from "@opentelemetry/api";
 import { createProcedure, invokeProcedure, zodAdapter, type AnyProcedure, type Capability, type Interceptor, type Principal, type ProcedureContext } from "@procedures/client";
 import { z } from "zod";
 
@@ -90,6 +91,10 @@ export class Workshop {
   grantsFail = false;
   /** The paths that the procedures of the workshop ran, in their order. */
   readonly ran: string[] = [];
+  /** The id of the trace of each run, in the same order. */
+  readonly traces: (string | undefined)[] = [];
+  /** The people who only read the workshop at this time. */
+  readonly onlyRead = new Set<string>();
   private readonly views = new AsyncLocalStorage<View>();
   private made = 0;
 
@@ -103,11 +108,6 @@ export class Workshop {
     const view = this.views.getStore();
     if (view === undefined) throw new Error("a read outside the view of a person");
     return view;
-  }
-
-  /** This function runs a function outside each view, as a timer does. */
-  outside<T>(run: () => T): T {
-    return this.views.exit(run);
   }
 
   addNote(note: NewNote): string {
@@ -167,6 +167,7 @@ export function workshopProcedures(shop: Workshop): AnyProcedure[] {
       .meta({ description, effects: { reads: ["workshop"], writes: [...writes], destructive: false }, ...more })
       .handler(async (value: T, ctx: ProcedureContext) => {
         shop.ran.push(path);
+        shop.traces.push(trace.getActiveSpan()?.spanContext().traceId);
         return run(value, ctx);
       })
       .build() as AnyProcedure;
@@ -220,6 +221,9 @@ export function workshopInterceptor(shop: Workshop): Interceptor {
   return (invocation, next) => {
     const { principal, procedure } = invocation;
     if ((procedure.metadata as { owner?: boolean }).owner === true && !isOwner(principal)) throw new SampleNoRight(procedure.path.join("."));
+    // A Keep is a call of the copilot, so the right of the write is at the procedure of the card.
+    const { writes = [] } = (procedure.metadata as { effects?: { writes?: readonly string[] } }).effects ?? {};
+    if (principal !== undefined && shop.onlyRead.has(principal.id) && writes.length > 0 && procedure.path[0] !== "copilot") throw new SampleRefusal("you only read this workshop", "FORBIDDEN");
     return shop.as(principal, () => next());
   };
 }
