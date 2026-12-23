@@ -21,10 +21,19 @@ export type DraftEvent = { readonly type: "text"; readonly text: string } | ({ r
 const OPEN = "<draft>";
 const CLOSE = "</draft>";
 
+/** This function gives a line with no marks and no spaces at its ends. It goes from each end, so a long run in the line costs no more time. */
+function bareTitle(line: string): string {
+  let start = 0;
+  let end = line.length;
+  while (start < end && /[#*\s]/.test(line.charAt(start))) start += 1;
+  while (end > start && /[*\s]/.test(line.charAt(end - 1))) end -= 1;
+  return line.slice(start, end);
+}
+
 /** This function gives the title and the text of a draft block, or undefined for a block with no words. */
 export function draftOf(block: string): CopilotDraft | undefined {
   const [first = "", ...rest] = block.trim().split("\n");
-  const title = first.replace(/^[#*\s]+|[*\s]+$/g, "").slice(0, COPILOT_TITLE_MAX);
+  const title = bareTitle(first).slice(0, COPILOT_TITLE_MAX);
   if (title === "") return undefined;
   const text = rest.join("\n").trim().slice(0, COPILOT_DRAFT_MAX);
   return { title, text: text === "" ? title : text };
