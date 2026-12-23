@@ -63,6 +63,10 @@ function filtersOnlyEmpty(filter: Document): boolean {
   });
 }
 
+/** This function gives the path of a field from its name in an index. */
+// path-check: a field path of a MongoDB document, not a procedure path.
+const indexPath = (name: string): FieldPath => name.split(".");
+
 /** This function gives the keys and the indexes of a collection, with the words of the indexes that a catalog cannot hold. */
 function partsOf(indexes: readonly Document[]): { readonly keys: StoreKey[]; readonly indexes: StoreIndex[]; readonly notes: string[] } {
   const parts = { keys: [] as StoreKey[], indexes: [] as StoreIndex[], notes: [] as string[] };
@@ -72,7 +76,7 @@ function partsOf(indexes: readonly Document[]): { readonly keys: StoreKey[]; rea
       continue;
     }
     if (weights !== undefined) {
-      parts.indexes.push({ name, fields: Object.keys(weights as object).map((path) => path.split(".")), kind: "text" });
+      parts.indexes.push({ name, fields: Object.keys(weights as object).map(indexPath), kind: "text" });
       continue;
     }
     const isPlain = Object.entries(key).every(([path, order]) => typeof order === "number" && !path.includes("$**"));
@@ -80,7 +84,7 @@ function partsOf(indexes: readonly Document[]): { readonly keys: StoreKey[]; rea
       parts.notes.push(`The index ${name} has a filter or a kind that a catalog cannot hold`);
       continue;
     }
-    const fields = Object.keys(key).map((path): FieldPath => path.split("."));
+    const fields = Object.keys(key).map(indexPath);
     if (unique === true) parts.keys.push({ name, fields });
     else parts.indexes.push({ name, fields, kind: "value" });
   }

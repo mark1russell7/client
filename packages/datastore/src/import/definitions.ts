@@ -93,6 +93,7 @@ export const pathKey = (path: FieldPath): string => JSON.stringify(path);
 export const pathsKey = (paths: readonly FieldPath[]): string => JSON.stringify(paths);
 
 /** This function gives the words of a path for a person. */
+// path-check: the words of a field path for a person, not a procedure path.
 export const pathWords = (path: FieldPath): string => path.join(".");
 
 /**
