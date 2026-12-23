@@ -150,12 +150,14 @@ export async function timeStart({ args, cwd, env, timeoutMs = RUN_TIMEOUT_MS }: 
   return outcome;
 }
 
-/** This function gives the lines of a debug log of npm that tell where the time went: a failed or repeated request, a step of `minMs` or more, and each warning. */
+/** This function gives the lines of a debug log of npm that tell where the time went: a failed or repeated request, a step of `minMs` or more, and each warning. The lines with no time come first, then the slowest steps. */
 export function slowSteps(log: string, minMs: number = SLOW_STEP_MS): string[] {
+  const msOf = (line: string): number => Number(/\b(\d+)ms\b/.exec(line)?.[1] ?? Infinity);
   return log
     .split(/\r?\n/)
     .map((line) => line.replace(/^\d+ /, ""))
-    .filter((line) => /^(warn|error) |\battempt\b/.test(line) || Number(/\b(\d+)ms\b/.exec(line)?.[1] ?? 0) >= minMs);
+    .filter((line) => /^(warn|error) |\battempt\b/.test(line) || (msOf(line) >= minMs && msOf(line) < Infinity))
+    .sort((a, b) => (msOf(a) === msOf(b) ? 0 : msOf(b) - msOf(a)));
 }
 
 /** This function gives the steps that the record keeps: the phases and the warnings first, because a slow network has more requests than the limit. */

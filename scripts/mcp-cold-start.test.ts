@@ -32,7 +32,7 @@ describe("verdictOf", () => {
 });
 
 describe("slowSteps", () => {
-  it("keeps a repeated request, a slow step and a warning, and drops the other lines", () => {
+  it("keeps a repeated request, a slow step and a warning, the slowest first, and drops the other lines", () => {
     const log = [
       "0 verbose cli node npx",
       "12 http fetch GET 200 https://registry.npmjs.org/zod 45ms (cache miss)",
@@ -42,7 +42,7 @@ describe("slowSteps", () => {
       "16 timing reify:build Completed in 1999ms",
       "17 warn tar TAR_ENTRY_ERROR EPERM",
     ];
-    const kept = log.slice(2, 5).concat(log[6]!).map((line) => line.replace(/^\d+ /, ""));
+    const kept = [log[3]!, log[6]!, log[2]!, log[4]!].map((line) => line.replace(/^\d+ /, ""));
     assert.deepEqual(slowSteps(log.join("\r\n")), kept);
     assert.deepEqual(slowSteps(""), []);
   });

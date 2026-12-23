@@ -712,6 +712,8 @@ export {
   validateSchemaAsync,
   jsonSchemaOf,
   isStandardSchema,
+  builtSchema,
+  lazySchema,
   describeIssues,
   workspaceInput,
   WORKSPACE_KEYWORD,

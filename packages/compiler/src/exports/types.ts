@@ -52,6 +52,11 @@ export interface ExportsConstruct {
   readonly function: string;
   /** The names of the parameters of the function, in order: the properties of the input value. */
   readonly params: readonly string[];
+  /**
+   * True when the function gives a `Result` of `@mark1russell7/optional`, and not the value. The value of an
+   * `Ok` is the value of the input. An `Err` refuses the call.
+   */
+  readonly result?: true;
 }
 
 /**

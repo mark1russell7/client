@@ -1,0 +1,187 @@
+{
+  "homes": {
+    "@mark1russell7/netdiag": {
+      "cidrSet": {
+        "kind": "object-output",
+        "reason": "It gives a set with the method has. The procedure netdiag.cidrContains gives the same answer for one range."
+      },
+      "compileCatalog": {
+        "kind": "object-output",
+        "reason": "It gives a catalog with the method likelihood. Each procedure that needs a catalog takes the input of this function, and makes the catalog before its call."
+      },
+      "createRunner": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It takes a clock and gives a runner with methods. The procedure makes the runner for its visit."
+      },
+      "decideRegistration": {
+        "kind": "object-output",
+        "reason": "Its result holds a `URL`. JSON cannot carry it."
+      },
+      "defineProbe": {
+        "kind": "object-input",
+        "reason": "It takes a probe, an object with methods."
+      },
+      "domainQuery": {
+        "kind": "object-input",
+        "reason": "It takes a `URL`. JSON cannot carry it."
+      },
+      "historyKey": {
+        "kind": "object-output",
+        "reason": "Its result holds the check of a fact kind, a function."
+      },
+      "historyProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It gives a probe, an object with methods. The procedure reads the history of a host with it."
+      },
+      "httpProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It gives a probe, an object with methods. The procedure starts it for each address."
+      },
+      "linkProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It gives a probe, an object with methods. The procedure reads the link of this computer with it."
+      },
+      "lookupNames": {
+        "kind": "object-input",
+        "reason": "It takes a clock and a resolver, objects with methods."
+      },
+      "machineHasher": {
+        "kind": "object-output",
+        "reason": "It gives a hasher with a secret key. A key is not an output of a procedure."
+      },
+      "networkQuery": {
+        "kind": "object-input",
+        "reason": "It takes a `URL`. JSON cannot carry it."
+      },
+      "nodeResolveTxt": {
+        "kind": "object-input",
+        "reason": "It takes an `AbortSignal`. It is the port of the DNS lookups, not a call of a user."
+      },
+      "nodeResolveZone": {
+        "kind": "object-input",
+        "reason": "It takes an `AbortSignal`. It is the port of the DNS lookups, not a call of a user."
+      },
+      "observe": {
+        "kind": "object-output",
+        "reason": "Its result holds the check of a fact kind, a function."
+      },
+      "originProbe": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the DNS query."
+      },
+      "ownerProbe": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the RDAP request."
+      },
+      "registrationProbe": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the RDAP request."
+      },
+      "secureBase": {
+        "kind": "object-output",
+        "reason": "It gives a `URL`. JSON cannot carry it."
+      },
+      "tcpProbe": {
+        "kind": "object-output",
+        "reason": "It gives a probe, an object with methods. The HTTP probe of netdiag.visitTarget gives the same fact."
+      },
+      "tlsProbe": {
+        "kind": "object-output",
+        "reason": "It gives a probe, an object with methods. The HTTP probe of netdiag.visitTarget gives the same fact."
+      },
+      "visitTarget": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It takes a clock and the host of the tools, objects with methods. The procedure gives them, and it gives the steps as a list."
+      },
+      "whoisExchange": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the WHOIS query."
+      },
+      "whoisProbe": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the WHOIS query."
+      },
+      "zoneProbe": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the DNS query."
+      }
+    },
+    "@mark1russell7/netdiag/tools": {
+      "captureAvailability": {
+        "kind": "hand-written",
+        "procedure": "netdiag.tools.availability",
+        "reason": "It takes the host of the tools, an object with the method run. The procedure gives the host and examines the tool."
+      },
+      "captureProbe": {
+        "kind": "object-input",
+        "reason": "It takes the host of the tools, an object with the method run, and it gives a probe with methods. A visit does not start this probe."
+      },
+      "commandHost": {
+        "kind": "callback",
+        "reason": "It takes the function that starts a program. The hand-written procedures call it with the command runner of `@procedures/shell`."
+      },
+      "iperf3Availability": {
+        "kind": "hand-written",
+        "procedure": "netdiag.tools.availability",
+        "reason": "It takes the host of the tools, an object with the method run. The procedure gives the host and examines the tool."
+      },
+      "iperf3Probe": {
+        "kind": "object-input",
+        "reason": "It takes the host of the tools, an object with the method run, and it gives a probe with methods. A visit does not start this probe."
+      },
+      "mtrAvailability": {
+        "kind": "hand-written",
+        "procedure": "netdiag.tools.availability",
+        "reason": "It takes the host of the tools, an object with the method run. The procedure gives the host and examines the tool."
+      },
+      "mtrProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It takes the host of the tools and gives a probe, objects with methods. The procedure starts it for each address."
+      },
+      "mtuProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It takes the host of the tools and gives a probe, objects with methods. The procedure starts it for each address."
+      },
+      "pingAvailability": {
+        "kind": "hand-written",
+        "procedure": "netdiag.tools.availability",
+        "reason": "It takes the host of the tools, an object with the method run. The procedure gives the host and examines the tool."
+      },
+      "pingProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It takes the host of the tools and gives a probe, objects with methods. The procedure starts it for each address."
+      },
+      "runTool": {
+        "kind": "object-input",
+        "reason": "It takes the host of the tools and the context of a probe, objects with methods."
+      },
+      "tracerouteAvailability": {
+        "kind": "hand-written",
+        "procedure": "netdiag.tools.availability",
+        "reason": "It takes the host of the tools, an object with the method run. The procedure gives the host and examines the tool."
+      },
+      "tracerouteProbe": {
+        "kind": "object-input",
+        "reason": "It takes the host of the tools, an object with the method run, and it gives a probe with methods. A visit does not start this probe."
+      },
+      "wifiAvailability": {
+        "kind": "hand-written",
+        "procedure": "netdiag.tools.availability",
+        "reason": "It takes the host of the tools, an object with the method run. The procedure gives the host and examines the tool."
+      },
+      "wifiProbe": {
+        "kind": "hand-written",
+        "procedure": "netdiag.visitTarget",
+        "reason": "It takes the host of the tools and gives a probe, objects with methods. The procedure reads the Wi-Fi link of this computer with it."
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "@mark1russell7/netdiag": {
+    "procedures": 105,
+    "functions": 131,
+    "undescribed": 28
+  },
+  "@mark1russell7/netdiag/tools": {
+    "procedures": 17,
+    "functions": 32,
+    "undescribed": 22
+  }
+}

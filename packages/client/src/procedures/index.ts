@@ -397,6 +397,7 @@ export {
   workspaceInput,
   WORKSPACE_KEYWORD,
 } from "./schema.js";
+export { builtSchema, lazySchema } from "./lazy-schema.js";
 export type {
   StandardSchemaV1,
   StandardJSONSchemaConverter,
