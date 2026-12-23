@@ -80,6 +80,13 @@ describe("the text of a file", () => {
     );
   });
 
+  it("leaves out a tag with no end, and reads many of them in one pass", () => {
+    expect(officeXmlText("<w:p><w:t>kept</w:t></w:p><w:t xml:space")).toBe("kept\n");
+    expect(officeXmlText("kept<scr<b>ipt")).toBe("keptipt");
+    // With a new search for the end at each "<", this text of 4 MB does not end in the time limit of a test.
+    expect(officeXmlText("<".repeat(4_000_000))).toBe("");
+  });
+
   it("gives each word of a paragraph of a Word document back, with each character that XML escapes", () => {
     const escape = (text: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     fc.assert(

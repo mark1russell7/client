@@ -58,17 +58,28 @@ function startsWith(bytes: Uint8Array, text: string): boolean {
   return bytes.length >= text.length && [...text].every((ch, i) => bytes[i] === ch.charCodeAt(0));
 }
 
+/** One token of the XML of an office document: a deleted text or a field code, a tag, or the text between two tags. A tag with no end goes to the end of the XML. */
+const XML_TOKEN = /<(w:instrText|w:delText)\b[^>]*>[^<]*<\/\1>|<[^>]*(?:>|$)|[^<]+/g;
+
+/** The end tags that give a new line: the end of a paragraph, a cell or a string. */
+const LINE_END = /^<\/(?:w:p|a:p|text:p|text:h|si|is|w:tc|table:table-cell)>$/;
+
+/** The tags that give white space: a tab or a line break. */
+const SPACE = /^<(?:w:br|w:cr|w:tab|a:br|text:line-break|text:tab|text:s)\b[^>]*\/>$/;
+
 /**
  * This function gives the text of the XML of an office document. The end of a paragraph, a cell or a string gives a new line, and a tab or a
  * line break gives white space. Each other tag gives nothing, because Word splits one word into many runs.
+ * It reads the XML one time from the start to the end, so a tag with no end is not in the text.
  */
 export function officeXmlText(xml: string): string {
-  const body = xml
-    .replace(/<(w:instrText|w:delText)\b[^>]*>[^<]*<\/\1>/g, "")
-    .replace(/<\/(?:w:p|a:p|text:p|text:h|si|is|w:tc|table:table-cell)>/g, "\n")
-    .replace(/<(?:w:br|w:cr|w:tab|a:br|text:line-break|text:tab|text:s)\b[^>]*\/>/g, " ")
-    .replace(/<[^>]*>/g, "");
-  return decodeReferences(body);
+  const parts: string[] = [];
+  for (const [token] of xml.matchAll(XML_TOKEN)) {
+    if (!token.startsWith("<")) parts.push(token);
+    else if (LINE_END.test(token)) parts.push("\n");
+    else if (SPACE.test(token)) parts.push(" ");
+  }
+  return decodeReferences(parts.join(""));
 }
 
 /** This function gives the text of one part of an office document. A sheet has only its inline strings: the other strings are in `sharedStrings.xml`. */
