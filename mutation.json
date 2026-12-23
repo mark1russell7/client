@@ -4,8 +4,11 @@
       "dir": "packages/compiler",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/bin/**"],
       "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
+      "gate": 69,
+      "gateOver": "package",
       "parts": {
-        "wraps": ["src/exports/**/*.ts", "src/wraps.ts", "src/wraps-cli.ts", "src/wraps-module.ts"],
+        "generate": ["src/exports/generate.ts"],
+        "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
         "codegen": [
           "src/api.ts",
           "src/codegen-closure.ts",
@@ -38,21 +41,37 @@
         ]
       }
     },
+    "compiler-rules": {
+      "dir": "packages/compiler",
+      "mutate": ["src/exports/arguments.ts", "src/exports/typed-arrays.ts"],
+      "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}", "vitest": { "related": false } },
+      "gate": 85
+    },
     "cli-kit": {
       "dir": "packages/cli-kit",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 47
     },
     "shell": {
       "dir": "packages/client-shell",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 63
     },
     "datastore": {
       "dir": "packages/datastore",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"],
+      "gate": 80,
+      "gateOver": "package",
+      "parts": {
+        "catalog": ["src/catalog/**/*.ts", "src/move/**/*.ts"],
+        "contract": ["src/contract/**/*.ts", "src/*.ts"],
+        "adapters": ["src/file-cell/**/*.ts", "src/graph/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/sqlite/**/*.ts", "src/testing/**/*.ts"]
+      }
     },
     "apps": {
       "dir": "packages/apps",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 77
     },
     "pages": {
       "dir": "packages/pages",

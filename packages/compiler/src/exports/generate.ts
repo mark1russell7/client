@@ -16,7 +16,8 @@ import ts from "typescript-api";
 import type * as TS from "typescript-api";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
-import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, TYPED_ARRAYS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
+import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
+import { TYPED_ARRAYS } from "./typed-arrays.js";
 import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import {
