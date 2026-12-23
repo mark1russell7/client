@@ -1,21 +1,12 @@
 /** The documents of the memory adapter: a map of the records of one container, in the order of their writes. */
 
 import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { byCodePoint } from "../code-points.js";
 import { wordsOf } from "../contract/documents.js";
 import { copyOf } from "../copy.js";
 import { keyText, valuesAt } from "../document/check.js";
 import type { DocumentRecord, DocumentRecords, WriteOutcome } from "../document/family.js";
 import type { DocumentForm } from "../document/form.js";
-
-/** This function compares two texts by their code points. */
-function byCodePoint(a: string, b: string): number {
-  const [left, right] = [[...a], [...b]];
-  for (const [n, sign] of left.entries()) {
-    if (n >= right.length) return 1;
-    if (sign !== right[n]) return sign.codePointAt(0)! - right[n]!.codePointAt(0)!;
-  }
-  return left.length - right.length;
-}
 
 /** This function makes the empty records of a container. No method waits, so each method is one step. */
 export function memoryRecords(form: () => DocumentForm): DocumentRecords {

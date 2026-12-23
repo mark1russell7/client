@@ -2,6 +2,7 @@
 export * from "./module.js";
 export * from "./types.js";
 export * from "./document/procedure-schemas.js";
+export * from "./graph/procedure-schemas.js";
 export type { OpenHostStore, OpenStoreHost, OpenStoreUse } from "./document/procedures.js";
 export type { FileCellHost, HostRow } from "./file-cell/read.js";
 export {

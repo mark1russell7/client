@@ -64,10 +64,10 @@ export interface DocumentForm {
 }
 
 /** The types of one value that a key can hold. */
-const KEY_TYPES: readonly ValueType["type"][] = ["string", "number", "integer", "boolean"];
+export const KEY_TYPES: readonly ValueType["type"][] = ["string", "number", "integer", "boolean"];
 
 /** This function reads a level of fields and each level below it. */
-function levelOf(fields: readonly FieldRecord[], parent: string | undefined): DocumentField[] {
+export function levelOf(fields: readonly FieldRecord[], parent: string | undefined): DocumentField[] {
   return fields
     .filter((field) => field.parent === parent)
     .map((field): DocumentField => {
@@ -77,7 +77,7 @@ function levelOf(fields: readonly FieldRecord[], parent: string | undefined): Do
 }
 
 /** This function adds the places of a level and of each level below it. */
-function addPaths(paths: Map<string, DocumentPath>, level: readonly DocumentField[], start: readonly string[], lists: number): void {
+export function addPaths(paths: Map<string, DocumentPath>, level: readonly DocumentField[], start: readonly string[], lists: number): void {
   for (const { id, stored, value, fields } of level) {
     let type = value;
     let depth = lists;
@@ -176,6 +176,9 @@ export function documentHistoryProblems(before: Catalog, after: Catalog): string
 function permitsLevel(old: readonly DocumentField[], next: readonly DocumentField[]): boolean {
   if (old.length === 0) return next.length === 0;
   const known = new Map(old.map((field) => [field.id, field]));
+  const now = new Set(next.map(({ id }) => id));
+  // A field that moved to a different level leaves its values behind.
+  if (old.some(({ id }) => !now.has(id))) return false;
   return next.every((field) => {
     const was = known.get(field.id);
     // No document has a value of a new field, because the old level permits only its own fields.

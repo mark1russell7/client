@@ -12,6 +12,9 @@ export type { Bucket, FileContent, FileGetOptions, FileInfo, FilePutOptions, Fil
 export { changeNeeds, definitionNeeds } from "./definitions.js";
 export { PAGE_LIMIT, type KeyEntry, type KeySpace, type KeyWriteOptions, type PageOptions, type StoreKeySpace } from "./key-space.js";
 export type { DocumentEntry, Documents, DocumentSpan, DocumentValue, DocumentWriteOptions, StoreDocuments, StoreDocumentWrite, StoreIndex } from "./documents.js";
+export type { DocumentField, DocumentForm, DocumentPart, DocumentPath, DocumentRule } from "../document/form.js";
+export type { GraphForm, GraphKind, GraphPair } from "../graph/form.js";
+export type { EdgeEnd, EdgeEntry, EdgeInput, Edges, GraphData, GraphWriteOptions, NodeEntry, Nodes, StoreEnds, StoreGraph, StoreGraphEntry } from "./graphs.js";
 export * from "./datastore.js";
 export { explainQuery, PLAN_STEPS, type PlanStep, type PlanStepName, type QueryExplanation } from "./planner.js";
 export * from "./live/index.js";

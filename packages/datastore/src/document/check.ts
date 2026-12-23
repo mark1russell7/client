@@ -116,6 +116,9 @@ export function documentProblems(form: DocumentForm, document: unknown): Documen
   return [...new Map(problems.map((problem) => [canonicalJson(problem), problem])).values()];
 }
 
+/** This function tells if a value can be in the place of a field of a key. Such a value is not empty, and it has the type of the field. */
+export const isKeyValue = (value: unknown, { type }: DocumentPath): boolean => !isEmpty(value) && type !== undefined && isOfType(value, { type });
+
 /** This function gives the text of the values of a key of a document. A document with an empty value is not in the key. */
 export function keyText(fields: readonly DocumentPath[], document: unknown): string | undefined {
   const values = fields.map((field) => valuesAt(document, field)[0]);

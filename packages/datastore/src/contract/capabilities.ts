@@ -16,7 +16,7 @@ export const LEVELS = ["store", "core", "none"] as const;
 export type CapabilityLevel = (typeof LEVELS)[number];
 
 /** The groups of the capabilities. */
-export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document"] as const;
+export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph"] as const;
 
 /** A group of capabilities. */
 export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
@@ -27,7 +27,7 @@ export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
  * - The group `transaction` has the levels of a transaction. The line `commit` of the group `write` is the level between
  *   `one-container` and `snapshot`.
  * - The group `define` has one line for each kind of a change of the definitions. The method `change` of a datastore needs them.
- * - The groups `key`, `file` and `document` are for the containers of the shapes `key`, `file` and `document`.
+ * - The groups `key`, `file`, `document` and `graph` are for the containers of the shape with the same name.
  */
 export const CAPABILITIES = {
   "filter": { group: "read", title: "Filter, order and limit" },
@@ -83,6 +83,12 @@ export const CAPABILITIES = {
   "document-expiry": { group: "document", title: "Remove a document after a time" },
   "document-size": { group: "document", title: "Keep the newest documents of a size" },
   "document-time": { group: "document", title: "Keep the documents in the order of the time" },
+  "graph-value": { group: "graph", title: "Keep nodes and edges of a kind" },
+  "graph-ends": { group: "graph", title: "Refuse an edge with a wrong end" },
+  "graph-list": { group: "graph", title: "List the nodes and the edges of a kind" },
+  "graph-swap": { group: "graph", title: "Refuse a node or an edge over a newer one" },
+  "graph-key": { group: "graph", title: "Hold a value of a node or an edge one time" },
+  "graph-index": { group: "graph", title: "Find nodes and edges by an index" },
 } as const;
 
 /** The id of a capability. */
@@ -136,6 +142,7 @@ export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly Ca
   "file-versions": ["file-value"],
   "file-expiry": ["file-value"],
   ...(Object.fromEntries((["list", "swap", "key", "guard", "index", "search", "expiry", "size", "time"] as const).map((part) => [`document-${part}`, ["document-value"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
+  ...(Object.fromEntries((["ends", "list", "swap", "key", "index"] as const).map((part) => [`graph-${part}`, ["graph-value"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
 };
 
 /** This function gives a capability and each one that it is built on. */

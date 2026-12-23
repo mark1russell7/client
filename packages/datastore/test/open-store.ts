@@ -18,7 +18,7 @@ export const callIn = async <T = unknown>(host: ProcedureRegistry, path: string,
 
 /** The changes that make a container with the records of a catalog. A change gives no stored name, because the catalog makes it from the name. */
 export const making = (catalog: Catalog): SchemaChange[] =>
-  (["containers", "fields", "rules", "keys", "indexes"] as const).flatMap((collection) =>
+  (["containers", "fields", "rules", "keys", "indexes", "relations"] as const).flatMap((collection) =>
     (catalog[collection] ?? []).map((record) => ({ op: "add-record", collection, record: Object.fromEntries(Object.entries(record).filter(([field]) => field !== "stored")) }) as unknown as SchemaChange),
   );
 
@@ -48,4 +48,43 @@ export async function makeAndRefuse(store: Datastore<SchemaChange>): Promise<voi
     { id: "key-buyer00000", kind: "key" },
   ]);
   expect(await callIn(host, "datastore.document.search", { store: "garden", container: "docs", text: "ONE" })).toMatchObject({ ok: true, documents: [{ id: "a" }] });
+}
+
+/** This function makes a graph with two kinds of nodes and one kind of edges in an empty store through the procedures. Then it writes good and bad edges. */
+export async function makeGraphAndRefuse(store: Datastore<SchemaChange>): Promise<void> {
+  const host = openStoreHost(({ store: id }) => (id === "garden" ? store : undefined));
+  const [container, own] = ["ctr-map0000000", { container: "ctr-map0000000", order: 0 }];
+  const kind = (id: string, name: string, type: "node" | "edge") => ({ ...own, id, kind: type, name });
+  const add = (collection: string, records: readonly object[]) => records.map((record) => ({ op: "add-record", collection, record }));
+  const changes = [
+    ...add("containers", [{ id: container, shape: "graph", name: "map", title: "Map" }]),
+    ...add("fields", [
+      kind("fld-person0000", "person", "node"),
+      kind("fld-town000000", "town", "node"),
+      kind("fld-livesin000", "lives in", "edge"),
+      { ...own, id: "fld-name000000", parent: "fld-person0000", kind: "field", name: "name", value: { type: "string" }, required: true },
+      { ...own, id: "fld-since00000", parent: "fld-livesin000", kind: "field", name: "since", value: { type: "integer" } },
+    ]),
+    ...add("indexes", [{ id: "idx-name000000", container, name: "by name", fields: ["fld-name000000"], kind: "value" }]),
+    ...add("rules", [{ id: "rul-since00000", container, name: "after 1900", field: "fld-since00000", schema: { minimum: 1900 } }]),
+    ...add("relations", [{ id: "rel-livesin000", name: "lives in", left: { container, part: "fld-person0000" }, right: { container, part: "fld-town000000" }, via: "fld-livesin000", cardinality: "many-to-many" }]),
+  ];
+  expect(await callIn(host, "datastore.store.change", { store: "garden", changes })).toMatchObject({ ok: true, records: changes.length });
+  const call = <T = unknown>(name: string, input: object): Promise<T> => callIn<T>(host, `datastore.graph.${name}`, { store: "garden", container: "map", ...input });
+  const [person, town, lives] = [{ part: "node", kind: "person" }, { part: "node", kind: "town" }, { part: "edge", kind: "lives in" }];
+  const [ada, bern] = [{ kind: "person", id: "a" }, { kind: "town", id: "b" }];
+  for (const input of [{ ...person, id: "a", value: { name: "Ada" } }, { ...town, id: "b", value: {} }, { ...lives, id: "1", value: { since: 1999 }, from: ada, to: bern }]) expect(await call("set", input)).toEqual({ ok: true, changed: true });
+  for (const [bad, input] of Object.entries({
+    "an edge between wrong kinds": { value: {}, from: bern, to: ada },
+    "an edge to a node that is not there": { value: {}, from: ada, to: { kind: "town", id: "c" } },
+    "an edge with a value that breaks a rule": { value: { since: 1 }, from: ada, to: bern },
+  })) expect(await call("set", { ...lives, id: "2", ...input }), bad).toMatchObject({ ok: false, code: "BAD_ROWS" });
+  const edge = { id: "1", value: { since: 1999 }, version: expect.any(String), from: { kind: "fld-person0000", id: "a" }, to: { kind: "fld-town000000", id: "b" } };
+  expect(await call("get", { ...lives, id: "1" })).toEqual({ ok: true, entry: edge });
+  expect(await call("get", { ...lives, id: "2" })).toEqual({ ok: true, entry: null });
+  expect(await call("list", lives)).toEqual({ ok: true, entries: [edge] });
+  expect(await call("find", { ...person, index: "by name", values: ["Ada"] })).toMatchObject({ ok: true, entries: [{ id: "a", value: { name: "Ada" } }] });
+  expect(await call("indexes", {})).toEqual({ ok: true, indexes: [{ id: "idx-name000000", kind: "value" }] });
+  expect(await call("delete", { ...person, id: "a" })).toMatchObject({ ok: false, code: "BAD_ROWS" });
+  expect([await call("delete", { ...lives, id: "1" }), await call("delete", { ...person, id: "a" }), await call("delete", { ...person, id: "a" })]).toEqual([true, true, false].map((changed) => ({ ok: true, changed })));
 }

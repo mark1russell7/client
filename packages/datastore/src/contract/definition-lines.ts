@@ -19,7 +19,7 @@ export const NO_CALL: Lines<"snapshot" | "serial" | "define-index" | "define-rel
   "snapshot": line("none", "The datastore has no call that reads many times at one moment. A query with many tables is one read."),
   "serial": line("none", "The datastore has no transaction with a read and a write. A write can have the version of its row."),
   "define-index": line("none", "The datastore has no call that shows the use of an index."),
-  "define-relation": line("none", "No program checks a relation between containers of two shapes. A link joins two tables."),
+  "define-relation": line("none", "No program checks a relation between containers of two shapes. A link joins two tables, and a relation inside one graph needs graph-value."),
 };
 
 /** The lines of a store that keeps its tables in one place, with no namespaces. */
@@ -50,8 +50,23 @@ export const NO_DOCUMENT_LINES: Lines<DocumentLine> = {
   "document-time": NO_DOCUMENTS,
 };
 
+/** The lines of the containers of nodes and edges. */
+type GraphLine = Extract<CapabilityId, `graph-${string}`>;
+
+const NO_GRAPHS = line("none", "The adapter keeps no container of nodes and edges.");
+
+/** The lines of a store that keeps no container of nodes and edges. */
+export const NO_GRAPH_LINES: Lines<GraphLine> = {
+  "graph-value": NO_GRAPHS,
+  "graph-ends": NO_GRAPHS,
+  "graph-list": NO_GRAPHS,
+  "graph-swap": NO_GRAPHS,
+  "graph-key": NO_GRAPHS,
+  "graph-index": NO_GRAPHS,
+};
+
 /** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | DocumentLine> = {
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | DocumentLine | GraphLine> = {
   "key-value": NO_KEYS,
   "key-scan": NO_KEYS,
   "key-expiry": NO_KEYS,
@@ -63,4 +78,5 @@ export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-s
   "file-versions": NO_FILES,
   "file-expiry": NO_FILES,
   ...NO_DOCUMENT_LINES,
+  ...NO_GRAPH_LINES,
 };

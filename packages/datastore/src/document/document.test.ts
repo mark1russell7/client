@@ -224,7 +224,8 @@ describe("a change with no read of the documents", () => {
       key: permits(base, { ...base, keys: [...NESTED.keys, { ...NESTED.keys[0]!, id: "key-title00000", fields: ["fld-title00000"] }] }),
       rule: permits(base, full),
       droppedUnderRule: permits(full, { ...full, fields: NESTED.fields.map((field) => (field.id === "fld-free000000" ? { ...field, dropped: true as const } : field)) }),
+      moved: permits(base, fields((id) => (id === "fld-day0000000" ? { parent: "fld-buyer00000" } : undefined))),
       timeLimit: permits(base, documentCatalog(NESTED, { timeLimit: { seconds: 5, field: "fld-day0000000" } })),
-    }).toEqual({ same: true, fewer: true, wider: true, restored: false, closed: false, required: false, type: false, key: false, rule: false, droppedUnderRule: false, timeLimit: false });
+    }).toEqual({ same: true, fewer: true, wider: true, restored: false, closed: false, required: false, type: false, key: false, rule: false, droppedUnderRule: false, moved: false, timeLimit: false });
   });
 });

@@ -5,7 +5,7 @@
 
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { isLive, type Catalog, type CatalogRecord } from "../catalog/records.js";
-import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type Shape } from "../catalog/shapes.js";
+import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type RelationSide, type Shape } from "../catalog/shapes.js";
 import type { CapabilityId } from "./capabilities.js";
 
 /** The capability for a new record of each collection. */
@@ -47,17 +47,20 @@ const SETTINGS: Readonly<Partial<Record<Shape, readonly (readonly [field: keyof 
 };
 
 /** The capability that a container of each shape needs for its data. A table has no such line, because each store has tables. */
-const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value", document: "document-value" };
+const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value", document: "document-value", graph: "graph-value" };
 
 /** The fields of a record as data. */
 type Fields = CatalogRecord & Readonly<Record<string, unknown>>;
 
-/** This function gives the capability of a new record. The columns of a new table are a part of the table. A key and an index of a document container have their own capability. */
-function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<string>, documents: ReadonlySet<unknown>): CapabilityId {
-  if (documents.has(record["container"])) {
-    if (collection === "keys") return "document-key";
-    if (collection === "indexes") return record["kind"] === "text" ? "document-search" : "document-index";
+/** This function gives the capability of a new record. The columns of a new table are a part of the table. A key and an index of a container of documents or of a graph have their own capability. */
+function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<string>, shapes: ReadonlyMap<unknown, Shape>): CapabilityId {
+  const shape = shapes.get(record["container"]);
+  if (shape === "document" || shape === "graph") {
+    if (collection === "keys") return `${shape}-key`;
+    if (collection === "indexes") return shape === "document" && record["kind"] === "text" ? "document-search" : `${shape}-index`;
   }
+  // A relation of a graph tells which nodes a kind of edges joins, so it is a part of the kind.
+  if (collection === "relations" && shapes.get((record["right"] as RelationSide).container) === "graph") return "graph-value";
   if (collection !== "tables" && collection !== "columns" && collection !== "fields") return NEW[collection];
   // A table and a column of a link come and go with the link.
   if (record["link"] !== undefined) return "define-link";
@@ -78,13 +81,13 @@ function needsOf(own: CapabilityId, before: Fields | undefined, after: Fields): 
 export function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[] {
   // A dropped container is in the list, because it is not new.
   const holders = new Set([...recordsIn(before, "tables"), ...recordsIn(before, "containers")].map(({ id }) => id));
-  const documents = new Set<unknown>(recordsIn(after, "containers").filter(({ shape }) => shape === "document").map(({ id }) => id));
+  const shapes = new Map<unknown, Shape>(recordsIn(after, "containers").map(({ id, shape }) => [id, shape]));
   const needs = COLLECTION_NAMES.flatMap((collection) => {
     const known = new Map(recordsIn(before, collection).map((record) => [record.id, record]));
     return recordsIn(after, collection).flatMap((record) => {
       const old = known.get(record.id);
       const next = record as unknown as Fields;
-      return old === record ? [] : needsOf(newOf(collection, next, holders, documents), old as Fields | undefined, next);
+      return old === record ? [] : needsOf(newOf(collection, next, holders, shapes), old as Fields | undefined, next);
     });
   });
   const known = new Map(recordsIn(before, "containers").map((record) => [record.id, record]));
@@ -102,9 +105,9 @@ export function definitionNeeds(before: Catalog, after: Catalog): readonly Capab
 export const changeNeeds = (before: Catalog, after: Catalog): readonly CapabilityId[] => ["commit", ...definitionNeeds(before, after)];
 
 /** The shapes of the containers whose data an open datastore gives. */
-export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file", "document"];
+export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file", "document", "graph"];
 
-/** This function gives the new live containers whose shape has no data in an open datastore, for example a graph. */
+/** This function gives the new live containers whose shape has no data in an open datastore, for example a GraphQL schema. */
 export const shapesWithNoData = (before: Catalog, after: Catalog): readonly Shape[] => {
   const known = new Set(containersOf(before).map(({ id }) => id));
   return [...new Set(containersOf(after).flatMap(({ id, shape }) => (known.has(id) || DATA_SHAPES.includes(shape) ? [] : [shape])))];

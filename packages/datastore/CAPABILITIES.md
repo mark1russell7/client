@@ -62,3 +62,9 @@ the column of the adapter. The build stops for a level that no test shows.
 | document | `document-expiry` | Remove a document after a time | store | none | none | store | store |
 | document | `document-size` | Keep the newest documents of a size | store | none | none | store | store |
 | document | `document-time` | Keep the documents in the order of the time | store | none | none | store | store |
+| graph | `graph-value` | Keep nodes and edges of a kind | none | none | store | none | none |
+| graph | `graph-ends` | Refuse an edge with a wrong end | none | none | store | none | none |
+| graph | `graph-list` | List the nodes and the edges of a kind | none | none | store | none | none |
+| graph | `graph-swap` | Refuse a node or an edge over a newer one | none | none | store | none | none |
+| graph | `graph-key` | Hold a value of a node or an edge one time | none | none | store | none | none |
+| graph | `graph-index` | Find nodes and edges by an index | none | none | store | none | none |

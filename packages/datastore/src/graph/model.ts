@@ -5,14 +5,18 @@
  * - A live `ref` column is a type of an edge. The edge goes from the row to the row that the cell names.
  * - A join table is a type of an edge too. Each row is one edge from the left row to the right row. The other cells
  *   of the row are the properties of the edge. Thus the edge has the data of the link.
+ * - A kind of nodes of a graph container is a label too. Each relation of a kind of edges is a type of an edge.
+ * - A dropped relation keeps its edges as nodes, so they hold no node of a live kind.
  * - A dropped column is a property. A dropped table is a label with no edges, so it does not hold a row of a live table.
  */
 
 import { isLive, type Catalog, type LinkRecord } from "../catalog/records.js";
 import { CATALOG_OF_CATALOG } from "../catalog/self.js";
+import { recordsIn } from "../catalog/shapes.js";
 import type { DatastoreRow } from "../contract/adapter.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf, type TableView } from "../contract/schema.js";
+import { graphRelations, pairOf } from "./form.js";
 
 /** One end of the edges of a table: the stored name of the `ref` column, and the label of the nodes that it names. */
 export interface GraphEnd {
@@ -65,6 +69,25 @@ function shapeOf(view: TableView, tables: ReadonlyMap<string, TableView>): Graph
   return { kind: "edge", type: typeOf(stored), from: end("left"), to: end("right") };
 }
 
+/** The names of the two ends of an edge of a graph container. No field of the first level starts with `_`. */
+export const EDGE_ENDS = { from: "_from", to: "_to" } as const;
+
+/** This function gives the label of a kind of nodes of a graph container. The label has the id, so a rename changes nothing. */
+export const nodeKey = (kind: string): string => JSON.stringify(["graph", kind]);
+
+/** This function gives the type of the edges of a relation of a graph container. */
+export const edgeKey = (relation: string): string => JSON.stringify(["graph", relation]);
+
+/** This function adds the shapes of the kinds and the relations of the graph containers. */
+function addGraphs(shapes: Map<string, GraphShape>, catalog: Catalog): void {
+  for (const { id, kind } of recordsIn(catalog, "fields")) if (kind === "node") shapes.set(nodeKey(id), { kind: "node", label: nodeKey(id), refs: [] });
+  for (const relation of graphRelations(catalog)) {
+    const { id, from, to } = pairOf(relation);
+    const type = edgeKey(id);
+    shapes.set(type, isLive(relation) ? { kind: "edge", type, from: { column: EDGE_ENDS.from, label: nodeKey(from) }, to: { column: EDGE_ENDS.to, label: nodeKey(to) } } : { kind: "node", label: type, refs: [] });
+  }
+}
+
 /** This function gives the shapes of a good catalog, with the tables of the catalog of the catalog. */
 export function graphShapes(catalog: Catalog): GraphShapes {
   const shapes = new Map<string, GraphShape>();
@@ -73,6 +96,7 @@ export function graphShapes(catalog: Catalog): GraphShapes {
     for (const { stored, dropped, kind } of one.tables) if (dropped && kind !== "view") shapes.set(stored, { kind: "node", label: stored, refs: [] });
     for (const view of byId.values()) shapes.set(view.record.stored, shapeOf(view, byId));
   }
+  addGraphs(shapes, catalog);
   return shapes;
 }
 
