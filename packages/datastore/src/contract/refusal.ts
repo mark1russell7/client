@@ -12,8 +12,9 @@ import type { CapabilityId } from "./capabilities.js";
  * - `TOO_MANY_ROWS`: the core must read more than `CORE_ROWS` rows.
  * - `BAD_ROWS`: a row, a key or a file breaks a rule of the catalog.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
+ * - `NO_DEFINITIONS`: the adapter has no reader of the definitions of its store.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "NO_DEFINITIONS";
 
 /** One problem of a row. The table and the column are ids of the catalog. For a key or a file, `table` is its container and `row` is its name. */
 export interface RowProblem {

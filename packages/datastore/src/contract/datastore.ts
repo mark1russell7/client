@@ -17,6 +17,7 @@ import { checkCatalog } from "../catalog/check.js";
 import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
+import type { StoreDefinitions } from "../import/definitions.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
@@ -107,6 +108,13 @@ export interface Datastore<C = never> {
    *   `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule.
    */
   change(changes: readonly C[]): Promise<CatalogChange>;
+  /**
+   * This method reads the definitions that the store has at this time, for an import or for a drift check. The names in them are the
+   * names of the store.
+   *
+   * @throws DatastoreRefusal with the code `NO_DEFINITIONS` when the adapter has no reader
+   */
+  definitions(): Promise<StoreDefinitions>;
   /** This method closes the datastore and its adapter. After it, each call fails with a `DatastoreClosedError`. */
   close(): Promise<void>;
 }
@@ -482,6 +490,17 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       (result) => ({ outcome: result.ok ? "ok" : "problems", spanAttributes: result.ok ? { [DATASTORE_ATTRIBUTES.rows]: result.records } : { [DATASTORE_ATTRIBUTES.problems]: result.problems.length } }),
     );
 
+  const definitions = (): Promise<StoreDefinitions> =>
+    telemetry.operation(
+      "definitions",
+      async () => {
+        checkOpen();
+        if (adapter.definitions === undefined) throw new DatastoreRefusal("NO_DEFINITIONS", "The adapter of the store has no reader of definitions: give it one with withDefinitions");
+        return telemetry.store("definitions", () => adapter.definitions!());
+      },
+      ({ containers }) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.containers]: containers.length } }),
+    );
+
   return {
     get catalog() {
       return catalog;
@@ -495,6 +514,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     query,
     explain,
     change,
+    definitions,
     close: async () => {
       if (isClosed) return;
       isClosed = true;

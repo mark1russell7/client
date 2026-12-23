@@ -6,6 +6,7 @@
 import type { QueryCell, QueryDocument } from "@mark1russell7/coeval/query";
 import type { CollectionStorage, StorageChangeEvent, StorageWriteOptions } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
+import type { StoreDefinitions } from "../import/definitions.js";
 import type { StoreBucket } from "./bucket.js";
 import { CAPABILITY_IDS, CAPABILITY_NEEDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
 import type { StoreKeySpace } from "./key-space.js";
@@ -107,6 +108,11 @@ export interface StoreAdapter {
   keySpace?(container: StoreContainer): StoreKeySpace;
   /** This method gives the files of one container of the shape `file`. A store with the capability `file-value` has it. */
   bucket?(container: StoreContainer): StoreBucket;
+  /**
+   * This method reads the definitions that the store has at this time: its containers with their fields, keys, indexes and links. It
+   * changes nothing. A reader of `./import` gives it to an adapter.
+   */
+  definitions?(): Promise<StoreDefinitions>;
   /** This method ends the use of the store. A second call does nothing. */
   close(): Promise<void>;
 }
