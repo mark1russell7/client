@@ -9,12 +9,18 @@
 // node_modules and the dist/ folders, and it resolves an import as Node resolves an ESM import. This
 // file adds the rules of this repository: a transport does not import the server, and only the shell
 // package starts a program.
+//
+// A package can have the code of its dev dependencies in its built files (the field client.bundle of
+// its package.json). Its build writes a record of that code, and scripts/lib/bundle-record.ts makes
+// the rules of the dev dependencies from the record. A dev dependency that is not in it still fails.
 // scripts/check-boundaries.test.ts tests all the rules on a fixture repository.
 //
 // The rule "a browser entry imports no Node built-in" is not here: scripts/check-browser-entries.ts
 // (CLI-39) examines it.
 
-import { boundaries, type Config, type Rule } from "@mark1russell7/boundaries";
+import { join } from "node:path";
+import { boundaries, workspacePackages, type Config, type Rule } from "@mark1russell7/boundaries";
+import { bundleRules, readBundleRecord } from "./scripts/lib/bundle-record.ts";
 
 const I9 = "Invariant I9 (Import boundaries) of packages/documentation/ARCHITECTURE.md.";
 
@@ -76,10 +82,18 @@ const CLIENT_RULES: Rule[] = [
 
 /** The configuration for the repository in the folder `root`. The test gives it a fixture repository. */
 export function config(root: string): Config {
+  const packages = workspacePackages(root);
+  const records = packages.flatMap((pkg) => {
+    const record = readBundleRecord(join(root, pkg.dir));
+    return record === undefined ? [] : [{ pkg, record }];
+  });
   return boundaries(root, {
     apps: "private",
     reference: I9,
-    forbidden: CLIENT_RULES,
+    // The packages with a config file of a bundler are the default of the shared rules. The rules of
+    // a package with a record are in `forbidden`.
+    bundled: [...packages.filter(({ bundled }) => bundled === true), ...records.map(({ pkg }) => pkg)].map(({ name }) => name),
+    forbidden: [...CLIENT_RULES, ...records.flatMap(({ pkg, record }) => bundleRules(packages, pkg, record))],
     options: { reporterOptions: { text: { highlightFocused: true } } },
   });
 }

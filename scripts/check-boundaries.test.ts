@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { cruise, type ICruiseOptions } from "dependency-cruiser";
 import { config } from "../.dependency-cruiser.ts";
+import { readBundleRecord } from "./lib/bundle-record.ts";
 
 const root = mkdtempSync(join(tmpdir(), "boundaries-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -31,6 +32,9 @@ function link(name: string, folder: string): void {
   mkdirSync(dirname(path), { recursive: true });
   symlinkSync(join(root, "packages", folder), path, "junction");
 }
+
+/** The dev dependencies of the two packages of the bundle cases. */
+const DEV = { inside: "^1.0.0", "inside-too": "^1.0.0", "@procedures/lib-b": "workspace:*", "@procedures/lib-c": "workspace:*" };
 
 let violations: string[] = [];
 
@@ -85,8 +89,25 @@ before(async () => {
     "packages/lib-a/src/starts-bare.ts": `import { execFileSync } from "child_process";\nexport const value = execFileSync;\n`,
     "packages/lib-a/src/start-types.ts": `import type { ChildProcess } from "node:child_process";\nexport type Child = ChildProcess;\n`,
     "packages/lib-a/src/start.test.ts": `import { spawn } from "node:child_process";\nexport const value = spawn;\n`,
+    // Two packages with the same dev dependencies: one with a bundle, and one with no bundle
+    "node_modules/inside/package.json": { name: "inside", version: "1.0.0", type: "module", exports: "./index.js" },
+    "node_modules/inside/index.js": "export const inside = 1;\n",
+    "node_modules/inside-too/package.json": { name: "inside-too", version: "1.0.0", type: "module", exports: "./index.js" },
+    "node_modules/inside-too/index.js": "export const outside = 1;\n",
+    "packages/bundle/package.json": { name: "@procedures/bundle", type: "module", exports: { ".": "./dist/index.js" }, client: { bundle: "./dist/bundle.json" }, devDependencies: DEV },
+    "packages/bundle/dist/bundle.json": { modules: ["src/good.ts", "src/bad-package.ts", "src/bad-workspace.ts"], packages: ["inside", "@procedures/lib-b"] },
+    "packages/bundle/src/good.ts": `import { inside } from "inside";\nimport { b } from "@procedures/lib-b";\nexport const value = [inside, b];\n`,
+    "packages/bundle/src/bad-package.ts": `import { outside } from "inside-too";\nexport const value = outside;\n`,
+    "packages/bundle/src/bad-workspace.ts": `import { c } from "@procedures/lib-c";\nexport const value = c;\n`,
+    "packages/bundle/src/type-import.ts": `import type { outside } from "inside-too";\nexport type Value = typeof outside;\n`,
+    "packages/bundle/src/not-in-the-bundle.ts": `import { inside } from "inside";\nimport { b } from "@procedures/lib-b";\nexport const value = [inside, b];\n`,
+    "packages/no-bundle/package.json": { name: "@procedures/no-bundle", type: "module", exports: { ".": "./dist/index.js" }, devDependencies: DEV },
+    "packages/no-bundle/src/good.ts": `import { inside } from "inside";\nexport const value = inside;\n`,
+    "packages/lib-c/package.json": { name: "@procedures/lib-c", type: "module", exports: { ".": "./dist/index.js" } },
+    "packages/lib-c/dist/index.js": "export const c = 1;\n",
   });
   link("@procedures/client", "client");
+  link("@procedures/lib-c", "lib-c");
   link("@procedures/lib-b", "lib-b");
   link("@procedures/site", "site");
 
@@ -99,7 +120,7 @@ before(async () => {
     validate: true,
     ruleSet: { forbidden },
   } as ICruiseOptions;
-  const result = await cruise(["packages/client/src", "packages/client-mcp/src", "packages/client-shell/src", "packages/lib-a/src", "packages/lib-b/src", "packages/site/src"], cruiseOptions);
+  const result = await cruise(["packages/bundle/src", "packages/no-bundle/src", "packages/client/src", "packages/client-mcp/src", "packages/client-shell/src", "packages/lib-a/src", "packages/lib-b/src", "packages/site/src"], cruiseOptions);
   if (typeof result.output === "string") throw new Error("dependency-cruiser gave a text, not a cruise result");
   violations = result.output.summary.violations.map(({ rule, from, to }) => `${rule.name}: ${from} -> ${to}`);
 });
@@ -159,6 +180,28 @@ describe("the import boundaries (I9, CLI-83)", () => {
     assert.deepEqual(of("packages/lib-a/src/starts-bare.ts"), ["program-start-outside-shell: packages/lib-a/src/starts-bare.ts -> child_process"]);
   });
 
+  it("a package with a bundle imports only the dev dependencies whose code is in its built files", () => {
+    assert.deepEqual(of("packages/bundle/src/good.ts"), []);
+    assert.deepEqual(of("packages/bundle/src/type-import.ts"), []);
+    assert.deepEqual(of("packages/bundle/src/bad-package.ts"), [
+      "run-time-import-of-a-dev-dependency-outside-its-bundle: packages/bundle/src/bad-package.ts -> node_modules/inside-too/index.js",
+    ]);
+    assert.deepEqual(of("packages/bundle/src/bad-workspace.ts"), [
+      "run-time-import-of-a-dev-workspace-package-in-procedures-bundle-outside-its-bundle: packages/bundle/src/bad-workspace.ts -> packages/lib-c/dist/index.js",
+    ]);
+  });
+
+  it("a module that is not in the bundle imports no dev dependency, also when the bundle has its code", () => {
+    assert.deepEqual(of("packages/bundle/src/not-in-the-bundle.ts"), [
+      "run-time-import-of-a-dev-dependency: packages/bundle/src/not-in-the-bundle.ts -> node_modules/inside/index.js",
+      "run-time-import-of-a-dev-workspace-package-in-procedures-bundle: packages/bundle/src/not-in-the-bundle.ts -> packages/lib-b/dist/index.js",
+    ]);
+  });
+
+  it("a package with no bundle imports no dev dependency", () => {
+    assert.deepEqual(of("packages/no-bundle/src/good.ts"), ["run-time-import-of-a-dev-dependency: packages/no-bundle/src/good.ts -> node_modules/inside/index.js"]);
+  });
+
   it("the good imports pass: shared helpers, imports inside a package, entries of the exports map, an app that imports a library, and the tests", () => {
     for (const file of [
       "packages/client/src/adapters/http/server/good.ts",
@@ -177,5 +220,34 @@ describe("the import boundaries (I9, CLI-83)", () => {
     ]) {
       assert.deepEqual(of(file), [], file);
     }
+  });
+});
+
+describe("the record of a bundle", () => {
+  const manifest = { name: "@procedures/bundle", client: { bundle: "./dist/bundle.json" } };
+  const record = { modules: ["src/index.ts"], packages: ["inside"] };
+  /** This function reads the record of a package with a manifest and, when it is given, a record. */
+  const read = (name: string, own: Readonly<Record<string, unknown>>, built?: Readonly<Record<string, unknown>>): unknown => {
+    write({ [`records/${name}/package.json`]: own, ...(built === undefined ? {} : { [`records/${name}/dist/bundle.json`]: built }) });
+    return readBundleRecord(join(root, "records", name));
+  };
+
+  it("comes from the build of a package that states its bundle", () => {
+    assert.deepEqual(read("good", manifest, record), record);
+    assert.equal(read("none", { name: "@procedures/none" }, record), undefined);
+  });
+
+  it("is an error when the build wrote none, or wrote no lists", () => {
+    assert.throws(() => read("not-built", manifest), /its build wrote no such file/);
+    assert.throws(() => read("empty", manifest, { modules: [], packages: ["inside"] }), /no list of modules/);
+    assert.throws(() => read("no-path", { ...manifest, client: { bundle: true } }, record), /not the path of a record/);
+  });
+
+  it("is an error when npm installs a package together with the package", () => {
+    const optional = { ...manifest, peerDependencies: { a: "1" }, peerDependenciesMeta: { a: { optional: true } } };
+    assert.deepEqual(read("optional-peer", optional, record), record);
+    assert.throws(() => read("dependency", { ...manifest, dependencies: { a: "1" } }, record), /dependencies\.a/);
+    assert.throws(() => read("optional-dependency", { ...manifest, optionalDependencies: { a: "1" } }, record), /optionalDependencies\.a/);
+    assert.throws(() => read("peer", { ...manifest, peerDependencies: { a: "1" } }, record), /peerDependencies\.a \(not optional\)/);
   });
 });
