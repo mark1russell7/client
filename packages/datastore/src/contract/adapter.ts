@@ -8,6 +8,10 @@ import type { CollectionStorage, StorageChangeEvent, StorageWriteOptions } from 
 import type { Catalog } from "../catalog/records.js";
 import type { StoreBucket } from "./bucket.js";
 import { CAPABILITY_IDS, CAPABILITY_NEEDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
+import type { DocumentForm } from "../document/form.js";
+import type { GraphForm } from "../graph/form.js";
+import type { StoreDocuments } from "./documents.js";
+import type { StoreGraph } from "./graphs.js";
 import type { StoreKeySpace } from "./key-space.js";
 
 /** One row of a table: its id, and its cells by the stored name of each column. An empty cell has no key, or the value `null`. */
@@ -70,7 +74,7 @@ export interface StoreReshape {
   readonly after: Catalog;
 }
 
-/** One container of the shape `key` or `file`. The id does not change, so a rename or a move of the container moves no data. */
+/** One container of the shape `key`, `file`, `document` or `graph`. The id does not change, so a rename or a move of the container moves no data. */
 export interface StoreContainer {
   readonly id: string;
   /** The stored name. Two containers of different namespaces can have the same one. */
@@ -109,6 +113,16 @@ export interface StoreAdapter {
   keySpace?(container: StoreContainer): StoreKeySpace;
   /** This method gives the files of one container of the shape `file`. A store with the capability `file-value` has it. */
   bucket?(container: StoreContainer): StoreBucket;
+  /**
+   * This method gives the documents of one container of the shape `document`. The function `form` gives the current form of
+   * the container. A store with the capability `document-value` has it.
+   */
+  documents?(container: StoreContainer, form: () => DocumentForm): StoreDocuments;
+  /**
+   * This method gives the nodes and the edges of one container of the shape `graph`. The function `form` gives the current
+   * kinds of the container. A store with the capability `graph-value` has it.
+   */
+  graph?(container: StoreContainer, form: () => GraphForm): StoreGraph;
   /** This method ends the use of the store. A second call does nothing. */
   close(): Promise<void>;
 }
@@ -121,7 +135,7 @@ export interface AdapterProblem {
 }
 
 /** The method that an adapter must have for the level `store` of a capability. */
-const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket">>> = {
+const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket" | "documents" | "graph">>> = {
   "filter": "run",
   "totals": "run",
   "link": "run",
@@ -134,6 +148,8 @@ const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versio
   "feed": "observe",
   "key-value": "keySpace",
   "file-value": "bucket",
+  "document-value": "documents",
+  "graph-value": "graph",
 };
 
 /** This function gives the problem of one line, or nothing. */

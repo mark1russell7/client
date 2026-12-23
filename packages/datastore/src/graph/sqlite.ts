@@ -8,7 +8,7 @@ import { openDatabase, transaction, type OpenOptions } from "@mark1russell7/sqli
 import { migrate, type Migration } from "@mark1russell7/sqlite/portable";
 import { refusalOf } from "../sqlite/refusals.js";
 import { edgeTypesOf, type GraphRecord, type GraphShape, type NodeShape } from "./model.js";
-import type { GraphPath, GraphRead, GraphStep, GraphStore } from "./store.js";
+import type { GraphPage, GraphPath, GraphRead, GraphStep, GraphStore } from "./store.js";
 
 /** The options of `sqliteGraph`. */
 export interface SqliteGraphOptions {
@@ -40,7 +40,10 @@ CREATE INDEX graph_edges_to ON graph_edges (to_label, to_id, type);`);
 /** The texts of the edges of a node: an object with the id at the end of each edge, by its type. */
 const NODES = `SELECT id, properties, (SELECT json_group_object(type, to_id) FROM graph_edges AS e WHERE e.type IN (SELECT value FROM json_each(?1)) AND e.id = n.id) AS ends FROM graph_nodes AS n WHERE label = ?2`;
 const EDGES = "SELECT id, properties, from_id, to_id FROM graph_edges WHERE type = ?1";
-const ONLY = "AND id IN (SELECT value FROM json_each(?3)) ORDER BY seq";
+/** The end of a read of some ids. `n` is the number of its first parameter. */
+const onlySql = (n: number): string => `AND id IN (SELECT value FROM json_each(?${n})) ORDER BY seq`;
+/** The end of a read of a page. The largest code point after a prefix is the end of the ids with the prefix. Unicode gives this code point no character. */
+const pageSql = (n: number): string => `AND id >= ?${n} AND id < ?${n} || char(1114111) AND id > ?${n + 1} ORDER BY id LIMIT ?${n + 2}`;
 
 const SET_NODE = "INSERT INTO graph_nodes (label, id, properties) VALUES (?, ?, ?) ON CONFLICT (label, id) DO UPDATE SET properties = excluded.properties";
 const SET_EDGE = `INSERT INTO graph_edges (type, id, from_label, from_id, to_label, to_id, properties) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -83,19 +86,20 @@ export function sqliteGraph({ path = ":memory:", open = {} }: SqliteGraphOptions
   };
   const changes = (text: string, ...values: string[]): boolean => Number(sql(text).run(...values).changes) > 0;
 
-  const readNow = ({ shape, ids }: GraphRead): GraphRecord[] => {
-    const only = ids === undefined ? [] : [JSON.stringify(ids)];
-    const end = ids === undefined ? "ORDER BY seq" : ONLY;
+  /** This function gives the rows of a table. `endSql` gives the end of the text for the number of its first parameter. */
+  const rowsNow = (shape: GraphShape, endSql: (n: number) => string, values: readonly (string | number)[]): GraphRecord[] => {
     if (shape.kind === "edge") {
-      const rows = sql(`${EDGES} ${end.replace("?3", "?2")}`).all(shape.type, ...only) as unknown as { id: string; properties: string; from_id: string; to_id: string }[];
+      const rows = sql(`${EDGES} ${endSql(2)}`).all(shape.type, ...values) as unknown as { id: string; properties: string; from_id: string; to_id: string }[];
       return rows.map(({ id, properties, from_id, to_id }) => ({ id, properties: JSON.parse(properties) as object, ends: { [shape.from.column]: from_id, [shape.to.column]: to_id } }) as GraphRecord);
     }
-    const rows = sql(`${NODES} ${end}`).all(JSON.stringify(edgeTypesOf(shape)), shape.label, ...only) as unknown as { id: string; properties: string; ends: string }[];
+    const rows = sql(`${NODES} ${endSql(3)}`).all(JSON.stringify(edgeTypesOf(shape)), shape.label, ...values) as unknown as { id: string; properties: string; ends: string }[];
     return rows.map(({ id, properties, ends: text }) => {
       const ends = JSON.parse(text) as Record<string, string>;
       return { id, properties: JSON.parse(properties) as Record<string, unknown>, ends: Object.fromEntries(shape.refs.flatMap(({ column, type }) => (ends[type] === undefined ? [] : [[column, ends[type]]]))) };
     });
   };
+
+  const readNow = ({ shape, ids }: GraphRead): GraphRecord[] => (ids === undefined ? rowsNow(shape, () => "ORDER BY seq", []) : rowsNow(shape, onlySql, [JSON.stringify(ids)]));
 
   const unlink = (shape: GraphShape): boolean => changes("DELETE FROM graph_edges WHERE type IN (SELECT value FROM json_each(?))", JSON.stringify(edgeTypesOf(shape)));
 
@@ -136,6 +140,7 @@ export function sqliteGraph({ path = ":memory:", open = {} }: SqliteGraphOptions
     system: "sqlite",
     shapes: async () => new Map((sql("SELECT stored, shape FROM graph_shapes").all() as { stored: string; shape: string }[]).map(({ stored, shape }) => [stored, JSON.parse(shape) as GraphShape])),
     read: async (read) => readNow(read),
+    page: async (shape, { prefix = "", after = "", limit }: GraphPage) => rowsNow(shape, pageSql, [prefix, after, limit]),
     ids: async (shape) => {
       const rows = shape.kind === "edge" ? sql("SELECT id FROM graph_edges WHERE type = ? ORDER BY seq").all(shape.type) : sql("SELECT id FROM graph_nodes WHERE label = ? ORDER BY seq").all(shape.label);
       return (rows as { id: string }[]).map(({ id }) => id);

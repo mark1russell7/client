@@ -17,6 +17,9 @@ import { checkCatalog } from "../catalog/check.js";
 import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
+import { documentProblems, keyText } from "../document/check.js";
+import { documentFormProblems, documentForms, documentHistoryProblems, permitsAll, type DocumentForm } from "../document/form.js";
+import { graphFormProblems, graphForms, graphHistoryProblems, onceOf, permitsKind, type GraphForm, type GraphKind } from "../graph/form.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
@@ -24,6 +27,8 @@ import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
+import { documentsOf, type DocumentEntry, type Documents } from "./documents.js";
+import { entryProblems, graphOf, NO_PAIR, type GraphData } from "./graphs.js";
 import { keyParts, VALUE_COLUMN } from "./key-parts.js";
 import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace, type NamedKeyEntry } from "./key-space.js";
 import { type DatastoreWrite, cellsOf, checkLevel, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
@@ -92,6 +97,18 @@ export interface Datastore<C = never> {
    */
   bucket(container: string): Bucket;
   /**
+   * This method gives the documents of a container of the shape `document`, by its id or its name.
+   *
+   * @throws DatastoreRefusal when the store keeps no documents, or when no live container or two of them have the name
+   */
+  documents(container: string): Documents;
+  /**
+   * This method gives the nodes and the edges of a container of the shape `graph`, by its id or its name.
+   *
+   * @throws DatastoreRefusal when the store keeps no graph, or when no live container or two of them have the name
+   */
+  graph(container: string): GraphData;
+  /**
    * This method writes rows of many tables in one commit. The delete rules of the links add their writes.
    *
    * @returns For each write of the batch, `true` when it changed the store.
@@ -152,12 +169,14 @@ function formProblem(row: DatastoreRow, id: string): string | undefined {
   return Object.keys(row).every((key) => key === "id" || key === "values") ? undefined : "the row has a field that is not id or values";
 }
 
-/** This function gives the words of the row problems of a change. Each column and kind of problem has one text, with the count of its rows. */
+/** This function gives the words of the row problems of a change. Each column or field and each kind of problem has one text, with the count of its rows. */
 function rowWords(rows: readonly RowProblem[], catalog: Catalog): string[] {
-  const names = new Map([...catalog.tables, ...catalog.columns, ...recordsIn(catalog, "rules")].map(({ id, name }) => [id, name]));
+  const documents = new Set(recordsIn(catalog, "containers").map(({ id }) => id));
+  const names = new Map([...catalog.tables, ...catalog.columns, ...recordsIn(catalog, "containers"), ...recordsIn(catalog, "fields"), ...recordsIn(catalog, "rules")].map(({ id, name }) => [id, name]));
   const counts = new Map<string, number>();
   for (const { table, column, rule, problem } of rows) {
-    const words = `${column === undefined ? "" : `The column "${names.get(column)}" of `}${column === undefined ? "The table" : "the table"} "${names.get(table)}": ${problem}${rule === undefined ? "" : ` "${names.get(rule)}"`}`;
+    const [part, whole] = documents.has(table) ? ["field", "container"] : ["column", "table"];
+    const words = `${column === undefined ? "" : `The ${part} "${names.get(column)}" of `}${column === undefined ? "The" : "the"} ${whole} "${names.get(table)}": ${problem}${rule === undefined ? "" : ` "${names.get(rule)}"`}`;
     counts.set(words, (counts.get(words) ?? 0) + 1);
   }
   return [...counts].map(([words, count]) => `${words} (${count} ${count === 1 ? "row" : "rows"})`);
@@ -173,6 +192,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const { capabilities, system } = adapter;
   const wrong = checkCatalog(options.catalog).problems;
   if (wrong.length > 0) throw new DatastoreRefusal("BAD_CATALOG", `The catalog breaks a rule: ${wrong.map(({ message }) => message).join(". ")}`);
+  const badForms = [...documentFormProblems(options.catalog), ...graphFormProblems(options.catalog)];
+  if (badForms.length > 0) throw new DatastoreRefusal("BAD_CATALOG", `The catalog has a container that no store can hold: ${badForms.join(" ")}`);
   const bad = adapterProblems(adapter);
   if (bad.length > 0) throw new DatastoreRefusal("BAD_ADAPTER", `The capability list of the adapter is not correct: ${bad.map(({ capability, problem }) => `${capability}: ${problem}`).join(". ")}`);
 
@@ -355,14 +376,14 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     };
   };
 
-  /** This function gives the live containers of keys and files. */
-  const liveContainers = (): ContainerRecord[] => recordsIn(catalog, "containers").filter((record) => isLive(record) && (record.shape === "key" || record.shape === "file"));
+  /** This function gives the live containers of the shapes that have data. */
+  const liveContainers = (): ContainerRecord[] => recordsIn(catalog, "containers").filter((record) => isLive(record) && record.shape !== "graphql");
   const twoNames = (name: string) => new DatastoreRefusal("NO_TABLE", `The catalog has two live containers with the name ${name}. Use the id of the container`);
 
-  /** This function gives a container of a shape to the functions of its keys or its files. */
-  const containerHost = <S>(name: string, shape: "key" | "file", source: (container: StoreContainer) => S): ContainerHost<S> => {
+  /** This function gives a container of a shape to the functions of its keys, its files, its documents or its graph. */
+  const containerHost = <S>(name: string, shape: "key" | "file" | "document" | "graph", source: (container: StoreContainer, record: () => ContainerRecord) => S): ContainerHost<S> => {
     checkOpen();
-    need(shape === "key" ? "key-value" : "file-value");
+    need(`${shape}-value`);
     const live = (): ContainerRecord[] => liveContainers().filter((record) => record.shape === shape);
     const byId = live().find((record) => record.id === name);
     const found = byId === undefined ? live().filter((record) => record.name === name) : [byId];
@@ -370,16 +391,17 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     const first = found[0];
     if (first === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container of the shape ${shape} with the name ${name}`);
     const { id, stored } = first;
+    const record = (): ContainerRecord => {
+      checkOpen();
+      const now = live().find((one) => one.id === id);
+      if (now === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container ${id}`);
+      return now;
+    };
     return {
-      source: source({ id, stored }),
+      source: source({ id, stored }, record),
       need,
       level,
-      record: () => {
-        checkOpen();
-        const now = live().find((record) => record.id === id);
-        if (now === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container ${id}`);
-        return now;
-      },
+      record,
       read: (operation, run) => telemetry.store(`${shape}.${operation}`, run, { alone: true, table: id }),
       write: (operation, check) =>
         telemetry.operation(
@@ -393,6 +415,101 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: Number(value !== false) } }),
         ),
     };
+  };
+
+  /** This function gives the documents of a container. */
+  const documents = (name: string): Documents => {
+    const formOf = (record: () => ContainerRecord) => (): DocumentForm => documentForms(catalog).get(record().id)!;
+    const host = containerHost(name, "document", (container, record) => adapter.documents!(container, formOf(record)));
+    return documentsOf({ ...host, form: formOf(host.record) });
+  };
+
+  /** This function gives the nodes and the edges of a container. */
+  const graph = (name: string): GraphData => {
+    const formOf = (record: () => ContainerRecord) => (): GraphForm => graphForms(catalog).get(record().id)!;
+    const host = containerHost(name, "graph", (container, record) => adapter.graph!(container, formOf(record)));
+    return graphOf({ ...host, form: formOf(host.record), catalog: () => catalog });
+  };
+
+  /** This function reads the records of a changed container page by page, and refuses more than `CORE_ROWS` of them. */
+  const eachForCore = async <E extends DocumentEntry>(table: string, operation: string, what: string, list: (page: { readonly limit: number; readonly after?: string }) => Promise<readonly E[]>, check: (entry: E) => void): Promise<void> => {
+    let after: string | undefined;
+    for (let count = 0; ; ) {
+      const page = await telemetry.store(operation, () => list({ limit: PAGE_LIMIT, ...(after === undefined ? {} : { after }) }), { table });
+      count += page.length;
+      if (count > CORE_ROWS) throw new DatastoreRefusal("TOO_MANY_ROWS", `The core checks the ${what} of a changed container on ${CORE_ROWS} ${what} at most, and the container has more`, { capability: "define-rule" });
+      telemetry.coreRows(page.length);
+      page.forEach(check);
+      after = page.at(-1)?.id;
+      if (page.length < PAGE_LIMIT) return;
+    }
+  };
+
+  /** This function gives the documents of the store that break a stricter container of a new catalog. A new container has no documents. */
+  const documentChangeProblems = async (next: Catalog): Promise<RowProblem[]> => {
+    const problems: RowProblem[] = [];
+    const [known, kept] = [documentForms(catalog), new Set(recordsIn(catalog, "containers").map(({ id }) => id))];
+    for (const [id, form] of documentForms(next)) {
+      const old = known.get(id);
+      // A restored container can have documents of its old form, so the core reads them.
+      if (!kept.has(id) || (old !== undefined && permitsAll(old, form))) continue;
+      need("document-list");
+      const source = adapter.documents!({ id, stored: form.stored }, () => form);
+      const keys = form.keys.map((key) => ({ key, seen: new Set<string>() }));
+      const check = ({ id: row, value }: DocumentEntry): void => {
+        problems.push(...documentProblems(form, value).map((problem): RowProblem => ({ capability: "values", table: id, row, ...problem })));
+        for (const { key, seen } of keys) {
+          const text = keyText(key.fields, value);
+          if (text === undefined) continue;
+          if (seen.has(text)) problems.push({ capability: "unique", table: id, row, problem: "two documents have the values of a key" });
+          seen.add(text);
+        }
+      };
+      await eachForCore(id, "document.list", "documents", (page) => source.list!(page), check);
+    }
+    return problems;
+  };
+
+  /** This function gives the nodes and the edges of the store that break a stricter kind of a new catalog. A new kind has none. */
+  const graphChangeProblems = async (next: Catalog): Promise<RowProblem[]> => {
+    const problems: RowProblem[] = [];
+    const known = new Map([...graphForms(catalog).values()].flatMap(({ kinds }) => kinds.map((kind) => [kind.id, kind])));
+    const [fields, relations] = (["fields", "relations"] as const).map((collection) => new Set(recordsIn(catalog, collection).map(({ id }) => id))) as [Set<string>, Set<string>];
+    for (const [id, form] of graphForms(next)) {
+      for (const kind of form.kinds) {
+        const old = known.get(kind.id);
+        // A restored kind can have nodes and edges of its old form, so the core reads them.
+        if (!fields.has(kind.id) || (old !== undefined && permitsKind(old, kind, relations))) continue;
+        need("graph-list");
+        // The edges of a dropped relation are in the store until the change, so the read has the old pairs too.
+        const pairs = new Map([...(old?.pairs ?? []), ...kind.pairs].map((pair) => [pair.id, pair]));
+        const both: GraphKind = { ...kind, pairs: [...pairs.values()] };
+        const source = adapter.graph!({ id, stored: form.stored }, () => ({ ...form, kinds: [both] }));
+        const seen = new Set<string>();
+        await eachForCore(
+          id,
+          "graph.list",
+          `${kind.kind}s`,
+          (page) => source.list!(kind.id, page),
+          ({ id: row, value, ends }) => {
+            const twice = (text: string, problem: string): void => {
+              if (seen.has(text)) problems.push({ capability: "unique", table: id, row, column: kind.id, problem });
+              seen.add(text);
+            };
+            problems.push(...entryProblems(id, kind, row, value));
+            for (const key of kind.form.keys) {
+              const text = keyText(key.fields, value);
+              if (text !== undefined) twice(canonicalJson([key.id, text]), `two ${kind.kind}s have the values of a key`);
+            }
+            if (ends === undefined) return;
+            const pair = kind.pairs.find((one) => one.id === ends.relation);
+            if (pair === undefined) problems.push({ capability: "keys", table: id, row, column: kind.id, problem: NO_PAIR });
+            else for (const end of onceOf(pair)) twice(canonicalJson([pair.id, end, ends[end]]), "two edges have one node, and the relation permits one edge");
+          },
+        );
+      }
+    }
+    return problems;
   };
 
   /** This function gives a query to the store, with the stored names of its tables. */
@@ -522,11 +639,14 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           const next = applied.value;
           const problems = [...historyProblems(catalog, next), ...checkCatalog(next).problems.map(({ message }) => message)];
           if (problems.length > 0) return { ok: false, problems };
+          const forms = [...documentFormProblems(next), ...documentHistoryProblems(catalog, next), ...graphFormProblems(next), ...graphHistoryProblems(catalog, next)];
+          if (forms.length > 0) return { ok: false, problems: forms };
           const [shape] = shapesWithNoData(catalog, next);
           if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
           changeNeeds(catalog, next).forEach(need);
           const nextSchema = schemaOf(next);
-          const rows = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
+          const rowProblems = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
+          const rows = [...rowProblems, ...(await documentChangeProblems(next)), ...(await graphChangeProblems(next))];
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
           if (adapter.reshape !== undefined) await telemetry.store("reshape", () => adapter.reshape!({ before: catalog, after: next }));
@@ -545,7 +665,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   /** This function finds a container of any shape, by its id or its name. */
   const placeOf = (name: string): { readonly id: string; readonly shape: ContainerData["shape"] } => {
     checkOpen();
-    const all = [...[...schema.byId.values()].map(({ record }) => ({ id: record.id, name: record.name, shape: "table" as const })), ...liveContainers().map((record) => ({ id: record.id, name: record.name, shape: record.shape as "key" | "file" }))];
+    const all = [...[...schema.byId.values()].map(({ record }) => ({ id: record.id, name: record.name, shape: "table" as const })), ...liveContainers().flatMap(({ id, name: other, shape }) => (shape === "key" || shape === "file" ? [{ id, name: other, shape }] : []))];
     const byId = all.find(({ id }) => id === name);
     const found = byId === undefined ? all.filter((one) => one.name === name) : [byId];
     if (found.length > 1) throw twoNames(name);
@@ -616,6 +736,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     collection,
     keySpace,
     bucket,
+    documents,
+    graph,
     write,
     query,
     explain,

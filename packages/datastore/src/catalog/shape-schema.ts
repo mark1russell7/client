@@ -37,6 +37,11 @@ export const SHAPE_RECORD_SCHEMAS: Readonly<Record<ShapeCollection, z.ZodObject>
     title: z.string(),
     stored,
     timeLimit: z.strictObject({ seconds: whole("The time that a record stays"), field: z.string().optional().describe("The id of the field with the start of the time") }).optional(),
+    sizeLimit: z
+      .strictObject({ bytes: whole("The most bytes of the records"), records: whole("The most records").optional() })
+      .optional()
+      .describe("For the shape document: the container keeps its newest documents up to this size"),
+    timeField: z.string().optional().describe("For the shape document: the id of the field with the time of each document"),
     keyPattern: z.string().optional().describe("For the shape key: the regular expression that each key follows"),
     valueType: ValueTypeSchema.optional().describe("For the shape key: the type of each value"),
     types: z.array(z.string().min(1)).optional().describe("For the shape file: the permitted media types, for example image/*"),

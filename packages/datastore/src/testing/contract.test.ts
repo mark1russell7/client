@@ -8,8 +8,11 @@ import { setImmediate } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateQuery } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
-import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
+import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreDocuments, type StoreGraph, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
 import { CATALOG_OF_CATALOG, type Catalog } from "../catalog/index.js";
+import type { DocumentForm } from "../document/form.js";
+import type { GraphForm } from "../graph/form.js";
+import { graphAdapter, sqliteGraph } from "../graph/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
 import { adapterContract, capabilityTable, describeAdapterContract, type AdapterContractOptions } from "./index.js";
@@ -51,7 +54,7 @@ const runOf =
 const STORE_READS = { filter: says("store"), totals: says("store"), link: says("store") };
 
 /** This function runs the suite and gives the names of the cases that fail, with their messages. */
-async function failures(create: () => StoreAdapter, more: Partial<AdapterContractOptions> = {}): Promise<Record<string, string>> {
+async function failures(create: AdapterContractOptions["create"], more: Partial<AdapterContractOptions> = {}): Promise<Record<string, string>> {
   const failed: Record<string, string> = {};
   for (const { name, capability, run } of adapterContract({ create, ...more })) {
     try {
@@ -80,6 +83,28 @@ const filesWith = (edit: (files: StoreBucket) => Partial<StoreBucket>): (() => S
     bucket: (container) => {
       const files = bucket!(container);
       return { ...files, ...edit(files) };
+    },
+  }));
+
+/** This function changes the graph of each container. The memory adapter keeps no graph, so the store is a graph on SQLite. */
+const graphWith = (edit: (graph: StoreGraph) => Partial<StoreGraph>, form: (form: GraphForm) => GraphForm = (own) => own): AdapterContractOptions["create"] => async (catalog) => {
+  const adapter = await graphAdapter({ catalog, store: sqliteGraph() });
+  return {
+    ...adapter,
+    graph: (container, own) => {
+      const all = adapter.graph!(container, () => form(own()));
+      return { ...all, ...edit(all) };
+    },
+  };
+};
+const GRAPH_LINES = CAPABILITY_IDS.filter((id) => id.startsWith("graph-"));
+
+/** This function changes the documents of each container. */
+const documentsWith = (edit: (documents: StoreDocuments) => Partial<StoreDocuments>, form: (form: DocumentForm) => DocumentForm = (own) => own): (() => StoreAdapter) => () =>
+  changed({}, ({ documents }) => ({
+    documents: (container, own) => {
+      const all = documents!(container, () => form(own()));
+      return { ...all, ...edit(all) };
     },
   }));
 
@@ -138,7 +163,7 @@ const placedByNamespace = (): StoreAdapter => {
 const sharedPlace = ({ id, ...rest }: StoreContainer): StoreContainer => ({ ...rest, id: id === "ctr-shopwords0" ? "ctr-words00000" : id });
 
 /** A false line: the capability, the fault of the store, the store, and the other lines that the fault breaks. */
-type FalseLine = [CapabilityId, string, () => StoreAdapter, (readonly CapabilityId[])?];
+type FalseLine = [CapabilityId, string, AdapterContractOptions["create"], (readonly CapabilityId[])?];
 
 const FALSE_LINES: readonly FalseLine[] = [
   ["one-record", "the store writes the cells of a row one by one", cellByCell],
@@ -181,6 +206,24 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["file-swap", "the store does not read the expected version", filesWith((files) => ({ put: (name, content, { expectedVersion: _version, ...rest }) => files.put(name, content, rest) }))],
   ["file-grace", "the store keeps no deleted file", filesWith((files) => ({ delete: (name, { graceSeconds: _grace, ...rest }) => files.delete(name, rest) }))],
   ["file-feed", "the store tells the change of each file as a write", filesWith((files) => ({ observe: (listener) => files.observe!(({ name }) => listener({ type: "set", name })) }))],
+  ["graph-value", "a delete does not tell if the node was there", graphWith((graph) => ({ delete: async (kind, id) => (await graph.delete(kind, id), true) }))],
+  ["graph-value", "the store has no method for it", async (catalog) => ({ ...(await graphAdapter({ catalog, store: sqliteGraph() })), graph: undefined }) as unknown as StoreAdapter, GRAPH_LINES],
+  ["graph-ends", "the store does not know the relations with one node", graphWith(() => ({}), (form) => ({ ...form, kinds: form.kinds.map((kind) => ({ ...kind, pairs: kind.pairs.map((pair) => ({ ...pair, cardinality: "many-to-many" })) })) })), ["graph-value"]],
+  ["graph-list", "the store gives the nodes with no order", graphWith((graph) => ({ list: async (kind, page) => [...(await graph.list!(kind, page))].reverse() }))],
+  ["graph-swap", "the store does not read the expected version", graphWith((graph) => ({ set: (kind, id, entry) => graph.set(kind, id, entry, {}) }))],
+  ["graph-key", "the store does not know the keys", graphWith(() => ({}), (form) => ({ ...form, kinds: form.kinds.map((kind) => ({ ...kind, form: { ...kind.form, keys: [] } })) }))],
+  ["graph-index", "the store gives the first node only", graphWith((graph) => ({ find: async (...call) => (await graph.find!(...call)).slice(0, 1) }))],
+  ["document-value", "a delete does not tell if the document was there", documentsWith((documents) => ({ delete: async (id) => (await documents.delete(id), true) })), ["document-expiry"]],
+  ["document-value", "the store has no method for it", () => changed({}, () => ({ documents: undefined }) as unknown as Partial<StoreAdapter>), ["document-list", "document-swap", "document-key", "document-search", "document-expiry", "document-size", "document-time"]],
+  ["document-list", "the store gives the documents with no order", documentsWith((documents) => ({ list: async (page) => [...(await documents.list!(page))].reverse() }))],
+  ["document-swap", "the store does not read the expected version", documentsWith((documents) => ({ set: (id, value, { expectedVersion: _version, ...rest }) => documents.set(id, value, rest) }))],
+  ["document-key", "the store does not know the keys", documentsWith(() => ({}), (form) => ({ ...form, keys: [] })), ["document-value"]],
+  ["document-guard", "the store does not check a document", () => changed({ "document-guard": says("store") })],
+  ["document-index", "the store holds no index", () => changed({ "document-index": says("store") })],
+  ["document-search", "the store reads the first word only", documentsWith((documents) => ({ search: (words, limit) => documents.search!(words.slice(0, 1), limit) }))],
+  ["document-expiry", "the store does not read the time", documentsWith((documents) => ({ set: (id, value, { seconds: _seconds, ...rest }) => documents.set(id, value, rest) }))],
+  ["document-size", "the store does not know the size", documentsWith(() => ({}), ({ sizeLimit: _size, ...form }) => form)],
+  ["document-time", "the store gives the documents with no order", documentsWith((documents) => ({ span: async (span) => [...(await documents.span!(span))].reverse() }))],
   ["filter", "the store does not read the filter", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, ({ where: _where, ...query }) => query) }))],
   ["filter", "the store has no method for a query", () => changed({ filter: says("store") })],
   ["totals", "the store does not read the filter of the groups", () => changed(STORE_READS, (adapter) => ({ run: runOf(adapter, (query) => (query.group === undefined ? query : { ...query, group: { ...query.group, having: undefined } })) }))],
@@ -191,7 +234,7 @@ const FALSE_LINES: readonly FalseLine[] = [
     inParts(({ collection }) => collection),
   ],
   ["version", "the store does not read the expected version", () => changed({}, (adapter) => ({ write: (batch, options) => adapter.write(batch.map((write) => ({ ...write, expectedVersion: undefined })), options) }))],
-  ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-drop", "define-link"]],
+  ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-drop", "define-link", "document-value"]],
   ["values", "the store does not check the values", () => changed({ values: says("store") })],
   ["unique", "the store does not check the unique values", () => changed({ unique: says("store") }), ["define-key"]],
   ["keys", "the store does not check the links", () => changed({ keys: says("store") }), ["define-link"]],
@@ -273,5 +316,14 @@ describe("a store with fewer capabilities", () => {
   it.each(CAPABILITY_IDS.filter((id) => id !== "one-record").map((id) => [id]))("passes with the level none for %s, and for each line that is built on it", async (capability) => {
     const lines = CAPABILITY_IDS.filter((id) => builtOn(id).includes(capability)).map((id) => [id, says("none")]);
     expect(await failures(() => changed(Object.fromEntries(lines)))).toEqual({});
+  });
+
+  it.each([...GRAPH_LINES, "commit", "define-drop", "define-container"] as CapabilityId[])("passes on a graph store with the level none for %s, and for each line that is built on it", async (capability) => {
+    const lines = CAPABILITY_IDS.filter((id) => builtOn(id).includes(capability)).map((id) => [id, says("none")]);
+    const failed = await failures(async (catalog) => {
+      const adapter = await graphAdapter({ catalog, store: sqliteGraph() });
+      return { ...adapter, capabilities: { ...adapter.capabilities, ...Object.fromEntries(lines) } };
+    });
+    expect(failed).toEqual({});
   });
 });

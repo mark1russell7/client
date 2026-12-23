@@ -10,13 +10,13 @@ import type { CapabilityId } from "./capabilities.js";
  * - `NO_TABLE`: the catalog has no live table, or no live container of the shape, with the name or the id.
  * - `NO_CAPABILITY`: the call needs a capability with the level `none`.
  * - `TOO_MANY_ROWS`: the core must read more than `CORE_ROWS` rows.
- * - `BAD_ROWS`: a row, a key or a file breaks a rule of the catalog.
+ * - `BAD_ROWS`: a row, a key, a file or a document breaks a rule of the catalog.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
  * - `READ_ONLY`: the store is open for reads only, and the call is a write.
  */
 export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY";
 
-/** One problem of a row. The table and the column are ids of the catalog. For a key or a file, `table` is its container and `row` is its name. */
+/** One problem of a row. The table and the column are ids of the catalog. For a key, a file or a document, `table` is its container and `row` is its name. */
 export interface RowProblem {
   /** The capability that found the problem. */
   readonly capability: "values" | "unique" | "keys";

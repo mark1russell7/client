@@ -24,9 +24,10 @@ const listed = ({ container, fields }: { readonly container: string; readonly fi
 
 const REFS: RefsOf = {
   namespaces: () => [],
-  containers: ({ id: container, namespace, timeLimit }) => [
+  containers: ({ id: container, namespace, timeLimit, timeField }) => [
     ...optional(namespace, (id) => ({ id, path: ["namespace"], want: "namespace" })),
     ...optional(timeLimit?.field, (id) => ({ id, path: ["timeLimit", "field"], want: "field", container, kinds: VALUES })),
+    ...optional(timeField, (id) => ({ id, path: ["timeField"], want: "field", container, kinds: VALUES })),
   ],
   fields: ({ container, parent, of }) => [
     { id: container, path: ["container"], want: "container" },

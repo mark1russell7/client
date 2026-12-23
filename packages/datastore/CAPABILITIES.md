@@ -56,3 +56,19 @@ the column of the adapter. The build stops for a level that no test shows.
 | file | `file-swap` | Refuse a file over a newer file | store | none | none | none | none | none | none | store | store | none | none | none | none |
 | file | `file-grace` | Give a deleted file back | store | none | none | none | none | none | none | store | store | store | none | none | none |
 | file | `file-feed` | Tell each change of a file | store | none | none | none | none | none | none | store | none | none | none | none | none |
+| document | `document-value` | Keep a nested document | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-list` | List the documents | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-swap` | Refuse a document over a newer one | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-key` | Hold a nested value one time | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-guard` | Refuse a bad document of a different program | none | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-index` | Index a nested field | none | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-search` | Find documents by their words | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-expiry` | Remove a document after a time | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-size` | Keep the newest documents of a size | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| document | `document-time` | Keep the documents in the order of the time | store | none | none | none | none | none | none | none | none | none | none | store | store |
+| graph | `graph-value` | Keep nodes and edges of a kind | none | none | none | none | none | none | none | none | none | none | store | none | none |
+| graph | `graph-ends` | Refuse an edge with a wrong end | none | none | none | none | none | none | none | none | none | none | store | none | none |
+| graph | `graph-list` | List the nodes and the edges of a kind | none | none | none | none | none | none | none | none | none | none | store | none | none |
+| graph | `graph-swap` | Refuse a node or an edge over a newer one | none | none | none | none | none | none | none | none | none | none | store | none | none |
+| graph | `graph-key` | Hold a value of a node or an edge one time | none | none | none | none | none | none | none | none | none | none | store | none | none |
+| graph | `graph-index` | Find nodes and edges by an index | none | none | none | none | none | none | none | none | none | none | store | none | none |

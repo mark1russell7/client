@@ -5,6 +5,7 @@
  * - `sqliteGraph` is the store of this entry. It keeps the nodes and the edges in one SQLite file, through
  *   `@mark1russell7/sqlite`. It operates in Node.js only.
  * - The core does the steps of a query, and it holds the rules of the links. The store does the commit and the feed.
+ * - A graph container has its kinds of nodes and edges in the same store. The store refuses an edge with no node at an end.
  * - The method `path` follows links many steps in the store. A `query/1` document has no such step.
  * - A change of the catalog that makes or drops a link writes the rows of its table again. A rename writes no row.
  */
@@ -20,12 +21,13 @@ import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contra
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
+import { followParts, storeGraphOf } from "./container.js";
 import { graphRecordOf, graphShapes, rowOf, walkOf, type GraphPathQuery, type GraphShape, type GraphShapes } from "./model.js";
 import type { GraphPath, GraphStep, GraphStore } from "./store.js";
 
 export { MAX_PATH_STEPS, type EdgeShape, type GraphEnd, type GraphHop, type GraphPathQuery, type GraphPathStep, type GraphRecord, type GraphShape, type GraphWalk, type NodeShape } from "./model.js";
 export { sqliteGraph, type SqliteGraphOptions } from "./sqlite.js";
-export type { GraphPath, GraphPathEdge, GraphRead, GraphStep, GraphStore } from "./store.js";
+export type { GraphPage, GraphPath, GraphPathEdge, GraphRead, GraphStep, GraphStore } from "./store.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
@@ -66,6 +68,12 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   ...NO_CALL,
   ...ONE_NAMESPACE,
   ...TABLES_ONLY,
+  "graph-value": line("store", "A kind of nodes is a label, and a relation of a kind of edges is a type of an edge. The core permits only the pairs of the relations."),
+  "graph-ends": line("store", "The store refuses an edge with no node at an end, and a delete of a node with an edge. The commit reads the other edge of a node that permits one."),
+  "graph-list": line("store", "The store reads a page of a kind by the ids."),
+  "graph-swap": line("store", "The version is a hash of the node or the edge, and the commit tests it before the write."),
+  "graph-key": line("store", "The adapter writes one entry node for the values of a key, in the commit of the node or the edge."),
+  "graph-index": line("store", "The adapter writes one entry node for the values of an index, in the commit of the node or the edge."),
 };
 
 /** The options of `graphAdapter`. */
@@ -144,6 +152,7 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
   let shapes = graphShapes(catalog);
   try {
     await follow(store, shapes);
+    await followParts(store, shapes, catalog);
   } catch (error) {
     await store.close();
     throw error;
@@ -188,10 +197,12 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
     reshape: async ({ after }) => {
       const next = graphShapes(after);
       await follow(store, next);
+      await followParts(store, next, after);
       catalog = after;
       shapes = next;
     },
     observe: (listener) => listeners.add(listener),
+    graph: (_container, form) => storeGraphOf(store, () => shapes, form),
     path: (query, { maxPaths = CORE_ROWS } = {}) =>
       telemetry.operation(
         "path",

@@ -19,7 +19,7 @@ export const NO_CALL: Lines<"snapshot" | "serial" | "define-index" | "define-rel
   "snapshot": line("none", "The datastore has no call that reads many times at one moment. A query with many tables is one read."),
   "serial": line("none", "The datastore has no transaction with a read and a write. A write can have the version of its row."),
   "define-index": line("none", "The datastore has no call that shows the use of an index."),
-  "define-relation": line("none", "No program checks a relation between containers of two shapes. A link joins two tables."),
+  "define-relation": line("none", "No program checks a relation between containers of two shapes. A link joins two tables, and a relation inside one graph needs graph-value."),
 };
 
 /** The lines of a store that keeps its tables in one place, with no namespaces. */
@@ -30,6 +30,40 @@ export const ONE_NAMESPACE: Lines<"define-namespace" | "define-move"> = {
 
 const NO_KEYS = line("none", "The adapter has no container of keys.");
 const NO_FILES = line("none", "The adapter has no container of files.");
+
+/** The lines of the containers of documents. */
+type DocumentLine = Extract<CapabilityId, `document-${string}`>;
+
+const NO_DOCUMENTS = line("none", "The adapter keeps no container of documents.");
+
+/** The lines of a store that keeps no container of documents. */
+export const NO_DOCUMENT_LINES: Lines<DocumentLine> = {
+  "document-value": NO_DOCUMENTS,
+  "document-list": NO_DOCUMENTS,
+  "document-swap": NO_DOCUMENTS,
+  "document-key": NO_DOCUMENTS,
+  "document-guard": NO_DOCUMENTS,
+  "document-index": NO_DOCUMENTS,
+  "document-search": NO_DOCUMENTS,
+  "document-expiry": NO_DOCUMENTS,
+  "document-size": NO_DOCUMENTS,
+  "document-time": NO_DOCUMENTS,
+};
+
+/** The lines of the containers of nodes and edges. */
+type GraphLine = Extract<CapabilityId, `graph-${string}`>;
+
+const NO_GRAPHS = line("none", "The adapter keeps no container of nodes and edges.");
+
+/** The lines of a store that keeps no container of nodes and edges. */
+export const NO_GRAPH_LINES: Lines<GraphLine> = {
+  "graph-value": NO_GRAPHS,
+  "graph-ends": NO_GRAPHS,
+  "graph-list": NO_GRAPHS,
+  "graph-swap": NO_GRAPHS,
+  "graph-key": NO_GRAPHS,
+  "graph-index": NO_GRAPHS,
+};
 
 /** The lines of a store with no container of files. */
 export const NO_FILE_LINES: Lines<"file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | "file-swap" | "file-grace" | "file-feed"> = {
@@ -44,7 +78,7 @@ export const NO_FILE_LINES: Lines<"file-value" | "file-range" | "file-list" | "f
 };
 
 /** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "key-feed" | keyof typeof NO_FILE_LINES> = {
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "key-feed" | keyof typeof NO_FILE_LINES | DocumentLine | GraphLine> = {
   "key-value": NO_KEYS,
   "key-scan": NO_KEYS,
   "key-expiry": NO_KEYS,
@@ -52,4 +86,6 @@ export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-s
   "key-count": NO_KEYS,
   "key-feed": NO_KEYS,
   ...NO_FILE_LINES,
+  ...NO_DOCUMENT_LINES,
+  ...NO_GRAPH_LINES,
 };

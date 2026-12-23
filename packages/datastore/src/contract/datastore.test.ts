@@ -32,10 +32,10 @@ const NEXT: CatalogChanges<Catalog | string, string> = {
 const openWithChanges = (adapter: StoreAdapter, catalog = CONTRACT_CATALOG) => openDatastore({ catalog, adapter, changes: NEXT });
 
 describe("the capability list", () => {
-  it("has 47 capabilities, and the core can do 14 of them", () => {
-    expect(CAPABILITY_IDS).toHaveLength(47);
+  it("has 63 capabilities, and the core can do 14 of them", () => {
+    expect(CAPABILITY_IDS).toHaveLength(63);
     const groups = Object.values(CAPABILITIES).map(({ group }) => group);
-    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([8, 5, 4, 2, 2, 12, 6, 8]);
+    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([8, 5, 4, 2, 2, 12, 6, 8, 10, 6]);
     expect(CORE_CAPABILITIES).toHaveLength(14);
     expect(adapterProblems(memoryAdapter())).toEqual([]);
   });

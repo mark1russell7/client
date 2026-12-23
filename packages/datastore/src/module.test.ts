@@ -181,7 +181,7 @@ describe("datastore.capabilities", () => {
 
   it("has the procedures of the module in a description, and writes nothing", () => {
     const own = describeRegistry(host).procedures.filter(({ path }) => path[0] === "datastore");
-    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromSchemas", "datastore.catalog.needs", "datastore.catalog.toSchemas", "datastore.data.delete", "datastore.data.get", "datastore.data.list", "datastore.data.patch", "datastore.data.transact", "datastore.data.write", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.query.bind", "datastore.query.expand", "datastore.query.name"]);
+    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromSchemas", "datastore.catalog.needs", "datastore.catalog.toSchemas", "datastore.data.delete", "datastore.data.get", "datastore.data.list", "datastore.data.patch", "datastore.data.transact", "datastore.data.write", "datastore.document.indexes", "datastore.document.search", "datastore.document.span", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.graph.delete", "datastore.graph.find", "datastore.graph.get", "datastore.graph.indexes", "datastore.graph.list", "datastore.graph.set", "datastore.query.bind", "datastore.query.expand", "datastore.query.name", "datastore.store.change"]);
     expect(own.find(({ path }) => path[1] === "capabilities")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
   });
 });
@@ -191,7 +191,7 @@ describe("datastore.catalog.needs", () => {
   const host = createRegistry(root.createDatastoreModule({ storeOf: (id) => (id === "garden" ? store : id === "plain" ? { system: store.system, capabilities: store.capabilities } : undefined) }));
   const needs = async (input: object, from = host): Promise<unknown> => outputValue(await invokePath(["datastore", "catalog", "needs"], input, { registry: from }));
   const rename: SchemaChange = { op: "rename-table", table: "tbl-people0000", name: "persons" };
-  const graph: SchemaChange = { op: "add-record", collection: "containers", record: { id: "ctr-map0000000", shape: "graph", name: "map", title: "Map" } };
+  const api: SchemaChange = { op: "add-record", collection: "containers", record: { id: "ctr-api0000000", shape: "graphql", name: "api", title: "API" } };
 
   it("gives the capabilities of the changes, and the lines of a store", async () => {
     const plain = { ok: true, needs: [{ capability: "commit" }, { capability: "define-rename" }], noData: [] };
@@ -202,7 +202,7 @@ describe("datastore.catalog.needs", () => {
   });
 
   it("tells the shapes whose data no open datastore gives", async () => {
-    expect(await needs({ store: "garden", changes: [graph] })).toMatchObject({ ok: true, needs: [{ capability: "commit" }, { capability: "define-container" }], noData: ["graph"] });
+    expect(await needs({ store: "garden", changes: [api] })).toMatchObject({ ok: true, needs: [{ capability: "commit" }, { capability: "define-container" }], noData: ["graphql"] });
   });
 
   it("gives the problems of a change that does not fit, and NOT_FOUND for a store or a catalog that is not there", async () => {

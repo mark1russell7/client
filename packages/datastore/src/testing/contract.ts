@@ -21,7 +21,6 @@
  * ```
  */
 
-import { ok } from "@mark1russell7/optional";
 import type { CollectionStorage } from "@procedures/collections";
 import { collectionStorageContract, type ContractCase, type ContractItem, type ContractStorage, type ContractTestApi, type ContractTestContext } from "@procedures/collections/testing";
 import assert from "node:assert/strict";
@@ -31,9 +30,11 @@ import type { Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter } from "../contract/adapter.js";
 import { CAPABILITIES, CAPABILITY_IDS, type CapabilityId, type CapabilityList } from "../contract/capabilities.js";
-import { openDatastore, type CatalogChanges, type Datastore } from "../contract/datastore.js";
+import { openDatastore, type Datastore } from "../contract/datastore.js";
+import { DOCUMENT_PROOFS } from "./document-proofs.js";
+import { GRAPH_PROOFS } from "./graph-proofs.js";
 import { DEFINE_PROOFS } from "./define-proofs.js";
-import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS } from "./fixtures.js";
+import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS, TO_CATALOG } from "./fixtures.js";
 import { fill, keepsRows, refused, rowsOf, set, type Proof, type Proofs } from "./proof.js";
 import { FILE_PROOFS, KEY_PROOFS } from "./shape-proofs.js";
 import { provenLevels, readCapabilityTable, type LineResult } from "./table.js";
@@ -58,7 +59,7 @@ export interface AdapterContractCase extends ContractCase {
 
 /** This function gives an adapter with a different capability list. Each method stays a method of the first adapter. */
 function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): StoreAdapter {
-  const { readOnly, versionOf, run, reshape, observe, keySpace, bucket } = adapter;
+  const { readOnly, versionOf, run, reshape, observe, keySpace, bucket, documents, graph } = adapter;
   return {
     system: adapter.system,
     capabilities,
@@ -71,6 +72,8 @@ function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): 
     ...(observe && { observe: observe.bind(adapter) }),
     ...(keySpace && { keySpace: keySpace.bind(adapter) }),
     ...(bucket && { bucket: bucket.bind(adapter) }),
+    ...(documents && { documents: documents.bind(adapter) }),
+    ...(graph && { graph: graph.bind(adapter) }),
     close: () => adapter.close(),
   };
 }
@@ -281,10 +284,7 @@ const PROOFS: Proofs = {
 };
 
 /** All proofs of the suite. */
-const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS };
-
-/** The language of the changes of the suite: the one change is the next catalog. */
-const TO_CATALOG: CatalogChanges<Catalog, never> = { apply: (_catalog, [next]) => ok(next!), problemText: String };
+const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS, ...DOCUMENT_PROOFS, ...GRAPH_PROOFS };
 
 /** This function waits. A store of a server has its own clock, so only a real wait lets its time pass. */
 const wait = async (ms: number): Promise<void> => {

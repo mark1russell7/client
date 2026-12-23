@@ -16,7 +16,7 @@ export const LEVELS = ["store", "core", "none"] as const;
 export type CapabilityLevel = (typeof LEVELS)[number];
 
 /** The groups of the capabilities. */
-export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file"] as const;
+export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph"] as const;
 
 /** A group of capabilities. */
 export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
@@ -27,7 +27,7 @@ export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
  * - The group `transaction` has the levels of a transaction. The line `commit` of the group `write` is the level between
  *   `one-container` and `snapshot`.
  * - The group `define` has one line for each kind of a change of the definitions. The method `change` of a datastore needs them.
- * - The groups `key` and `file` are for the containers of the shapes `key` and `file`.
+ * - The groups `key`, `file`, `document` and `graph` are for the containers of the shape with the same name.
  */
 export const CAPABILITIES = {
   "filter": { group: "read", title: "Filter, order and limit" },
@@ -77,6 +77,22 @@ export const CAPABILITIES = {
   "file-swap": { group: "file", title: "Refuse a file over a newer file" },
   "file-grace": { group: "file", title: "Give a deleted file back" },
   "file-feed": { group: "file", title: "Tell each change of a file" },
+  "document-value": { group: "document", title: "Keep a nested document" },
+  "document-list": { group: "document", title: "List the documents" },
+  "document-swap": { group: "document", title: "Refuse a document over a newer one" },
+  "document-key": { group: "document", title: "Hold a nested value one time" },
+  "document-guard": { group: "document", title: "Refuse a bad document of a different program" },
+  "document-index": { group: "document", title: "Index a nested field" },
+  "document-search": { group: "document", title: "Find documents by their words" },
+  "document-expiry": { group: "document", title: "Remove a document after a time" },
+  "document-size": { group: "document", title: "Keep the newest documents of a size" },
+  "document-time": { group: "document", title: "Keep the documents in the order of the time" },
+  "graph-value": { group: "graph", title: "Keep nodes and edges of a kind" },
+  "graph-ends": { group: "graph", title: "Refuse an edge with a wrong end" },
+  "graph-list": { group: "graph", title: "List the nodes and the edges of a kind" },
+  "graph-swap": { group: "graph", title: "Refuse a node or an edge over a newer one" },
+  "graph-key": { group: "graph", title: "Hold a value of a node or an edge one time" },
+  "graph-index": { group: "graph", title: "Find nodes and edges by an index" },
 } as const;
 
 /** The id of a capability. */
@@ -133,6 +149,8 @@ export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly Ca
   "file-swap": ["file-value"],
   "file-grace": ["file-value"],
   "file-feed": ["file-value"],
+  ...(Object.fromEntries((["list", "swap", "key", "guard", "index", "search", "expiry", "size", "time"] as const).map((part) => [`document-${part}`, ["document-value"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
+  ...(Object.fromEntries((["ends", "list", "swap", "key", "index"] as const).map((part) => [`graph-${part}`, ["graph-value"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
 };
 
 /** This function gives a capability and each one that it is built on. */

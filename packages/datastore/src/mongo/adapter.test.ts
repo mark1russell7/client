@@ -56,7 +56,7 @@ describe("the capability lists of the MongoDB adapter", () => {
   });
 
   it("have one good line for each capability, with the methods of the adapter", () => {
-    const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", close: async () => undefined };
+    const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", documents: () => undefined as never, close: async () => undefined };
     const replica: StoreAdapter = { ...methods, capabilities: MONGO_REPLICA_CAPABILITIES, observe: () => () => undefined };
     const single: StoreAdapter = { ...methods, capabilities: MONGO_SINGLE_CAPABILITIES };
     expect(adapterProblems(replica)).toEqual([]);

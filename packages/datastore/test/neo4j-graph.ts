@@ -9,7 +9,7 @@
  */
 
 import { DatastoreRefusal } from "../src/contract/refusal.js";
-import type { GraphHop, GraphPath, GraphRead, GraphRecord, GraphShape, GraphStep, GraphStore, GraphWalk } from "../src/graph/index.js";
+import type { GraphHop, GraphPage, GraphPath, GraphRead, GraphRecord, GraphShape, GraphStep, GraphStore, GraphWalk } from "../src/graph/index.js";
 import { edgeTypesOf } from "../src/graph/model.js";
 
 /** The options of `neo4jGraph`. */
@@ -92,16 +92,24 @@ export async function neo4jGraph({ url, namespace, database = "neo4j", fetch: se
   };
   const ask = async (statement: Statement): Promise<Row[]> => (await call("/commit", [statement])).rows[0]!;
 
-  const readOf = ({ shape, ids }: GraphRead): Statement => {
+  /** This function gives the read of the rows of a table: some of them, a page of them, or each one. */
+  const readOf = ({ shape, ids, page }: GraphRead & { readonly page?: GraphPage }): Statement => {
+    const parts = (item: string) => ({
+      where: ids ? `WHERE ${item}._id IN $ids` : page ? `WHERE ${item}._id STARTS WITH $prefix AND ${item}._id > $after` : "",
+      end: page ? `ORDER BY ${item}._id LIMIT ${page.limit}` : `ORDER BY ${item}._seq`,
+    });
+    const some = { ids, prefix: page?.prefix ?? "", after: page?.after ?? "" };
     if (shape.kind === "edge") {
-      return { statement: `MATCH (a)-[e:${name(shape.type)}]->(b) ${ids ? "WHERE e._id IN $ids" : ""} RETURN properties(e), a._id, b._id ORDER BY e._seq`, parameters: { ids } };
+      const { where, end } = parts("e");
+      return { statement: `MATCH (a)-[e:${name(shape.type)}]->(b) ${where} RETURN properties(e), a._id, b._id ${end}`, parameters: some };
     }
+    const { where, end } = parts("n");
     return {
-      statement: `MATCH (n:${name(shape.label)}) ${ids ? "WHERE n._id IN $ids" : ""}
+      statement: `MATCH (n:${name(shape.label)}) ${where}
 OPTIONAL MATCH (n)-[e]->(m) WHERE type(e) IN $types
 WITH n, collect(CASE WHEN e IS NULL THEN null ELSE [type(e), m._id] END) AS ends
-RETURN properties(n), ends ORDER BY n._seq`,
-      parameters: { ids, types: typesOf(shape) },
+RETURN properties(n), ends ${end}`,
+      parameters: { ...some, types: typesOf(shape) },
     };
   };
 
@@ -183,6 +191,7 @@ RETURN count(n)`,
     system: "neo4j",
     shapes: async () => new Map((await ask({ statement: `MATCH (s:${SHAPE}) RETURN s.stored, s.shape` })).map(([stored, shape]) => [stored as string, JSON.parse(shape as string) as GraphShape])),
     read: async (read) => recordsOf(read, await ask(readOf(read))),
+    page: async (shape, page) => recordsOf({ shape }, await ask(readOf({ shape, page }))),
     ids: async (shape) => {
       const statement = shape.kind === "edge" ? `MATCH ()-[e:${name(shape.type)}]->() RETURN e._id ORDER BY e._seq` : `MATCH (n:${name(shape.label)}) RETURN n._id ORDER BY n._seq`;
       return (await ask({ statement })).map(([id]) => id as string);

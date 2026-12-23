@@ -55,11 +55,11 @@ describe("the needs of a change", () => {
 
 describe("the shapes with no data", () => {
   it("are the shapes of the new live containers that an open datastore does not give", () => {
-    const graph = { ...cache!, id: "ctr-graph00000", name: "map", stored: "map", shape: "graph" as const };
-    const next = adding("containers", graph);
-    expect(shapesWithNoData(SHAPES_CATALOG, next)).toEqual(["graph"]);
+    const api = { ...cache!, id: "ctr-api0000000", name: "api", stored: "api", shape: "graphql" as const };
+    const next = adding("containers", api);
+    expect(shapesWithNoData(SHAPES_CATALOG, next)).toEqual(["graphql"]);
     expect(shapesWithNoData(next, next)).toEqual([]);
-    expect(shapesWithNoData(SHAPES_CATALOG, adding("containers", { ...graph, dropped: true }))).toEqual([]);
+    expect(shapesWithNoData(SHAPES_CATALOG, adding("containers", { ...api, dropped: true }))).toEqual([]);
     expect(shapesWithNoData(CONTRACT_CATALOG, SHAPES_CATALOG)).toEqual([]);
   });
 });

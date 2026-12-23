@@ -131,13 +131,19 @@ function withShapes(catalog: Catalog, plan: ShapePlan): Catalog {
       lists.fields.push({ id: shapeId("fields", m), container: id, ...place, name: field.renamed ? `Field${m}` : `field${m}`, stored: `field${m}`, ...holder, order: m, ...(field.renamed ? { required: true } : {}), ...drop(dropped || field.dropped) });
     }
     const start = lists.fields.find((field) => isLive(field) && field.container === id && field.kind === "field");
-    if (shape === "document" && settings && !dropped && start !== undefined) lists.containers[at] = { ...lists.containers[at]!, timeLimit: { seconds: 60, field: start.id } };
+    if (shape !== "document" || !settings || dropped) continue;
+    // A document container has a time limit, a size limit, or a field of the time with its time limit.
+    const { timeLimit: _limit, ...plain } = lists.containers[at]!;
+    if (start === undefined) lists.containers[at] = { ...plain, sizeLimit: { bytes: 4096, records: 5 } };
+    else lists.containers[at] = { ...plain, timeLimit: { seconds: 60, field: start.id }, ...(fields[0]!.renamed ? { timeField: start.id } : {}) };
   }
   const values = [...valuesOf({ ...catalog, ...lists })];
+  const timed = new Set(lists.containers.filter(({ timeField }) => timeField !== undefined).map(({ id }) => id));
   const primary = new Set<string>();
   for (const { collection, container, fields, flag, dropped } of plan.parts) {
     const [owner, own] = itemAt(values, container) ?? [];
     if (owner === undefined || own === undefined) continue;
+    if (timed.has(owner) && (collection === "keys" || (collection === "indexes" && flag))) continue;
     const n = next();
     const common = { id: shapeId(collection, n), container: owner, name: `${collection}${n}`, ...drop(dropped) };
     const list = [...new Set(fields.map((field) => itemAt(own, field)!))];
@@ -216,11 +222,33 @@ const always = (): boolean => true;
 /** This function gives the first field of a document, or the first column of a table, that a record can name. */
 const valueIn = (catalog: Catalog, owner: string): string => valuesOf(catalog).get(owner)![0]!;
 
+/** A break that adds a container with a field of the time, and one part that the container cannot have. */
+const timed = <K extends "keys" | "indexes">(name: string, collection: K, at: string, record: (container: string, field: string) => CatalogRecords[K]): Break => ({
+  rule: "S1",
+  name,
+  change: (catalog) => {
+    const field: FieldRecord = { id: "fld-fresh00000", container: "ctr-fresh00000", kind: "field", name: "fresh", stored: "fresh", order: 0 };
+    const own = add(add(catalog, "containers", freshContainer({ timeField: field.id })), "fields", field);
+    return { catalog: add(own, collection, record(field.container, field.id)), pointer: `/${collection}/${recordsIn(own, collection).length}${at}` };
+  },
+});
+
 /** The breaks of the rules of the shapes. Each break gives a catalog that breaks its rule and no other rule. */
 export const SHAPE_BREAKS: readonly Break[] = [
   adds("C1", "a container has the id of a container", "containers", "/id", (catalog) => freshContainer({ id: store(catalog, "key"), dropped: true })),
   edits("S1", "a file container has a pattern of keys", "containers", ofShape("file"), "/keyPattern", () => ({ keyPattern: "^a" })),
   edits("S1", "a graph has a time limit", "containers", ofShape("graph"), "/timeLimit", () => ({ timeLimit: { seconds: 1 } })),
+  adds("S1", "a container has a size limit and a time limit", "containers", "/sizeLimit", () => freshContainer({ sizeLimit: { bytes: 1 }, timeLimit: { seconds: 1 } })),
+  {
+    rule: "S1",
+    name: "the time limit starts at a different field",
+    change: (catalog) => ({
+      catalog: add(add(catalog, "containers", freshContainer({ timeField: "fld-fresh00000", timeLimit: { seconds: 1 } })), "fields", { id: "fld-fresh00000", container: "ctr-fresh00000", kind: "field", name: "fresh", stored: "fresh", order: 0 }),
+      pointer: `/containers/${recordsIn(catalog, "containers").length}/timeLimit/field`,
+    }),
+  },
+  timed("a container with a field of the time has a key", "keys", "/container", (container, id) => ({ id: "key-fresh00000", container, name: "fresh", fields: [id] })),
+  timed("a container with a field of the time has an index of the words", "indexes", "/kind", (container, id) => ({ id: "idx-fresh00000", container, name: "fresh", fields: [id], kind: "text" })),
   edits("S1", "a field is a query", "fields", inShape("document"), "/operation", () => ({ operation: "query" }) as const),
   edits("S1", "an operation has no kind", "fields", inShape("graphql", "operation"), "", () => ({ operation: undefined }) as object),
   adds("S1", "a key container has a rule", "rules", "/container", (catalog) => ({ id: "rul-fresh00000", container: store(catalog, "key"), name: "fresh", schema: {} })),

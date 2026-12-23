@@ -211,7 +211,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 47 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 63 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -227,6 +227,8 @@ Each adapter gives a capability list: one line for each of the 47 capabilities. 
 | Define | `define-namespace`, `define-container`, `define-field`, `define-type`, `define-rename`, `define-move`, `define-drop`, `define-key`, `define-index`, `define-rule`, `define-link`, `define-relation` |
 | Key | `key-value`, `key-scan`, `key-expiry`, `key-swap`, `key-count`, `key-feed` |
 | File | `file-value`, `file-range`, `file-list`, `file-versions`, `file-expiry`, `file-swap`, `file-grace`, `file-feed` |
+| Document | `document-value`, `document-list`, `document-swap`, `document-key`, `document-guard`, `document-index`, `document-search`, `document-expiry`, `document-size`, `document-time` |
+| Nodes and edges | `graph-value`, `graph-ends`, `graph-list`, `graph-swap`, `graph-key`, `graph-index` |
 
 [`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
 
@@ -252,23 +254,25 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `explain` gives the plan of a query: the program that does each step. It reads no row.
-- `keySpace` and `bucket` give the keys and the files of a container.
-- `data` gives one set of operations for a container of any shape, and `transact` writes many records as one transaction.
+- `keySpace`, `bucket` and `documents` give the keys, the files and the documents of a container.
+- `data` gives one set of operations for a table, a container of keys or a container of files, and `transact` writes many records as one transaction.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
 - An optional column and a type that accepts each old cell, for example a date that becomes a text, read no row. Thus they operate on a table of each size.
 - A change that makes a rule stricter reads the rows of its table. The core reads 10,000 rows at most, so a larger table gives the code `TOO_MANY_ROWS`. A row that breaks the new rule refuses the change, and the field `rows` names it. The core does this for the rules that it holds.
 
 ### Keys and files
 
-A container of the shape `key` or `file` has its data next to the tables, or in a store of its own.
+A container of each other shape has its data next to the tables, or in a store of its own.
 
-| Adapter | Tables | Keys | Files |
-| --- | --- | --- | --- |
-| `./memory` | Yes | Yes | Yes |
-| `./sqlite` | Yes | Yes | No |
-| `./redis`, `./etcd` | No | Yes | No |
-| `./folder`, `./s3` | No | No | Yes |
-| `./graph`, `./mongo` | Yes | No | No |
+| Adapter | Tables | Keys | Files | Documents | Nodes and edges |
+| --- | --- | --- | --- | --- | --- |
+| `./memory` | Yes | Yes | Yes | Yes | No |
+| `./mongo` | Yes | No | No | Yes | No |
+| `./graph` | Yes | No | No | No | Yes |
+| `./sqlite` | Yes | Yes | No | No | No |
+| `./postgres`, `./mysql` | Yes | No | No | No | No |
+| `./redis`, `./etcd` | No | Yes | No | No | No |
+| `./folder`, `./s3` | No | No | Yes | No | No |
 
 An adapter refuses a change that adds a container of a shape that it does not keep.
 
@@ -291,7 +295,51 @@ await photos.get("fern.png", { range: { start: 0, end: 8 } });
 - `delete` of a file with `graceSeconds` keeps the bytes for that time, and `restore` gives the file back.
 - `sweep` removes the bytes of the files whose time ended. A host starts it from time to time.
 - `stream` gives a file in chunks of one version. A newer version stops the stream with a `VersionConflictError`.
-- A container of the shape `document`, `graph` or `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
+- A container of the shape `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
+
+### Documents
+
+A container of the shape `document` keeps nested documents. The MongoDB adapter and the memory adapter have it.
+
+```ts
+const orders: Catalog = {
+  workspace: "shop",
+  tables: [],
+  columns: [],
+  links: [],
+  containers: [{ id: "ctr-orders0000", shape: "document", name: "orders", title: "Orders", stored: "orders" }],
+  fields: [
+    { id: "fld-buyer00000", container: "ctr-orders0000", kind: "field", name: "buyer", stored: "buyer", value: { type: "object" }, required: true, order: 0 },
+    { id: "fld-mail000000", container: "ctr-orders0000", kind: "field", name: "mail", stored: "mail", value: { type: "string" }, parent: "fld-buyer00000", order: 0 },
+    { id: "fld-note000000", container: "ctr-orders0000", kind: "field", name: "note", stored: "note", value: { type: "string" }, order: 1 },
+  ],
+  keys: [{ id: "key-mail000000", container: "ctr-orders0000", name: "mail", fields: ["fld-mail000000"] }],
+  indexes: [{ id: "idx-note000000", container: "ctr-orders0000", name: "note", fields: ["fld-note000000"], kind: "text" }],
+};
+
+const documents = openDatastore({ catalog: orders, adapter: memoryAdapter() }).documents("orders");
+await documents.set("o1", { buyer: { mail: "a@example.org" }, note: "Two ferns" });
+await documents.search("ferns"); // [{ id: "o1", value: { ... }, version: "..." }]
+await documents.set("o2", { buyer: { mail: 5 } }); // The refusal BAD_ROWS
+```
+
+- The keys of a value are the stored names of the fields. A level with one field record or more permits no other name. A level with none permits each name.
+- The value `null` is an empty value. A field with the flag `required` refuses it, and a key does not hold it.
+- The core checks each document before the store gets it. A store with the line `document-guard` also has a validator, so it refuses a bad document of a different program.
+- A name of the first level does not start with `_` or `$`. The store has its own fields with such names.
+- `expectedVersion` refuses a write over a newer document, and `null` is for no document.
+
+Three settings of a container give its documents an end or an order.
+
+| Setting | What it does |
+| --- | --- |
+| `timeLimit` | A document goes after a time. The time starts at the write, or at a field with a date. |
+| `sizeLimit` | The container keeps its newest documents. The oldest ones go when a new one has no place. |
+| `timeField` | The store keeps the documents in the order of this field, and `span` reads a part of the time. |
+
+- A container with a `sizeLimit` or a `timeField` writes a document one time. It has no delete of one document. It gets the setting when it is made.
+- A container with a `timeField` has no key and no index of the words.
+- A stricter change reads the documents of its container, 10,000 at most. The answer names each document that breaks the new rule.
 
 A named group of a key pattern is a part of the key. A query reads the keys as a table: `_id` is the key, `value` is its value, and each part is a text column. For example, `^cart:(?<user>[^:]+)$` gives the column `user`. The core does these queries, on 10,000 keys at most.
 
@@ -446,6 +494,21 @@ const store = openDatastore({ catalog, adapter });
 - At its start, the adapter sends `hello` to the server. The answer selects one of two capability lists.
 - The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
 
+The adapter keeps each container of documents in one collection. The definitions of the collection come from the catalog, at the start and at each change.
+
+| Record of the catalog | Definition in MongoDB |
+| --- | --- |
+| The fields and the rules | A validator with `$jsonSchema`. A rule that MongoDB reads in a different way stays with the core. |
+| A key | A unique index with a partial filter for the empty values. |
+| An index | An index on the nested paths, or a text index with no language. |
+| `timeLimit` | An index with an end time of zero seconds on the field `_ends`. A read hides a document whose time ended. |
+| `sizeLimit` | A capped collection. |
+| `timeField` | A time series collection on the field `_at`. It has no validator, so the core alone checks its documents. |
+
+- A change makes only the definitions that are different. It starts again after a failure, and a second start has no step.
+- MongoDB splits a text into words in its own way. For example, it reads `a_b` as one word, and the memory adapter reads two.
+- A time series collection has no unique ids. Two programs that write one id at the same moment can write two documents.
+
 The two lists are different in these lines. Each of them needs a replica set.
 
 | Line | Replica set | Single server |
@@ -496,9 +559,58 @@ const paths = await adapter.path({
 
 `GRAPH_CAPABILITIES` gives its list. The core does the steps of a query, and the store does the commit, the versions and the feed. The line `path` has the level `none`, because a `query/1` document has no step for a path. The method `path` is on the adapter.
 
+### The kinds of nodes and edges
+
+A container of the shape `graph` has kinds of nodes and kinds of edges. The graph adapter keeps it next to the tables.
+
+```ts
+const people: Catalog = {
+  workspace: "garden",
+  tables: [],
+  columns: [],
+  links: [],
+  containers: [{ id: "ctr-people0000", shape: "graph", name: "people", title: "People", stored: "people" }],
+  fields: [
+    { id: "fld-person0000", container: "ctr-people0000", kind: "node", name: "person", stored: "person", order: 0 },
+    { id: "fld-knows00000", container: "ctr-people0000", kind: "edge", name: "knows", stored: "knows", order: 1 },
+    { id: "fld-name000000", container: "ctr-people0000", parent: "fld-person0000", kind: "field", name: "name", stored: "name", value: { type: "string" }, required: true, order: 0 },
+  ],
+  relations: [
+    { id: "rel-knows00000", name: "knows", left: { container: "ctr-people0000", part: "fld-person0000" }, right: { container: "ctr-people0000", part: "fld-person0000" }, via: "fld-knows00000", cardinality: "many-to-many" },
+  ],
+};
+const graph = openDatastore({ catalog: people, adapter: await graphAdapter({ catalog: people, store: sqliteGraph() }) }).graph("people");
+
+await graph.nodes("person").set("ada", { name: "Ada" });
+await graph.nodes("person").set("bob", { name: "Bob" });
+await graph.edges("knows").set("1", { from: { kind: "person", id: "ada" }, to: { kind: "person", id: "bob" } });
+```
+
+| Record of the catalog | In the container |
+| --- | --- |
+| A field of the kind `node` or `edge` | A kind of nodes or edges. An id is in its kind one time. |
+| A field in a kind | A property of each node or edge of the kind. A field can hold other fields. |
+| A relation | Two kinds of nodes that a kind of edges joins, from its left side to its right side. |
+| A key | Values that one node or one edge of the kind can have. |
+| An index of the kind `value` | The method `find` gives the nodes or the edges with its values. |
+| A rule | A JSON Schema for one field, or for all fields of a kind when it names the kind. |
+
+- The core checks each node and each edge before the store gets it. An edge between two kinds with no relation gives `BAD_ROWS`.
+- A kind of edges with no relation permits no edge.
+- With the cardinality `one-to-many`, a node of the right side has one edge of the relation. With `one-to-one`, a node of each side has one.
+- The store refuses an edge with no node at an end, and a delete of a node with an edge.
+- `set` with an `expectedVersion` refuses a write over a newer node or edge. `null` is for a new one.
+- `list` and `find` give pages in the order of the ids.
+- A key and an index name fields of one kind. A field of a key holds one text, one number or one yes-no value.
+- The adapter writes an entry node for each key, each index and each side with one edge. One commit writes the entries and their node or edge.
+- `Datastore.change` makes, changes and drops these definitions. A stricter change reads the nodes and the edges, and counts the ones that break it.
+- A relation keeps its two sides and its kind of edges. For different sides, make a new relation.
+- A drop of a kind keeps its data. A restore gives the data back when the node at each end is still there.
+- The method `path` follows the links of the tables. It does not go over a graph container.
+
 ### The store of the graph
 
-A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary.
+A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary. The method `page` of a store gives the rows of a table in the order of their ids.
 
 A graph server is only a check of the interface. The contract tests have a store for Neo4j Community Edition 5.26, through its HTTP API. The package does not ship this store.
 
@@ -715,6 +827,16 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.catalog.check` | `{ catalog }` | It gives `{ ok, problems }`. Each problem has its rule, its record, its path and a message. |
 | `datastore.catalog.change` | `{ catalog, changes }` | It gives `{ ok, catalog, words, undo }`, or `{ ok, problems }`. It stores nothing: the caller keeps the catalog. |
 | `datastore.catalog.needs` | `{ store, changes }` or `{ catalog, changes }` | It gives `{ ok, needs, noData }`: each capability that the changes need. With `store`, each one has its line in the list of the store. |
+| `datastore.store.change` | `{ store, changes }` | It changes the definitions of an open store, and gives `{ ok, catalog, records }`. It is destructive. |
+| `datastore.document.search` | `{ store, container, text, limit }` | It gives `{ ok, documents }`: the documents with one of the words of a text. |
+| `datastore.document.span` | `{ store, container, from, to, limit }` | It gives `{ ok, documents }`: the documents of a part of the time. |
+| `datastore.document.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
+| `datastore.graph.get` | `{ store, container, part, kind, id }` | It gives `{ ok, entry }`: a node or an edge, or `null`. `part` is `node` or `edge`. |
+| `datastore.graph.list` | `{ store, container, part, kind, prefix, after, limit }` | It gives `{ ok, entries }`: a page of one kind. |
+| `datastore.graph.find` | `{ store, container, part, kind, index, values, after, limit }` | It gives `{ ok, entries }`: a page with the values of an index. |
+| `datastore.graph.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
+| `datastore.graph.set` | `{ store, container, part, kind, id, value, from, to, expectedVersion }` | It writes a node or an edge. An edge has `from` and `to`. |
+| `datastore.graph.delete` | `{ store, container, part, kind, id }` | It gives `{ ok, changed }`. `changed` is `false` when no node or edge had the id. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
@@ -746,6 +868,18 @@ createDatastoreModule({ dataOf: ({ store, container, access }, context) => (perm
 - A file has the value `{ type, base64 }`. A file of more than 4 MiB gives the code `TOO_LARGE`.
 - An old version gives the code `VERSION_CONFLICT`, and a refusal of the datastore gives its own code.
 
+### Change an open store
+
+```ts
+const module = createDatastoreModule({
+  openStoreOf: ({ store, use }, context) => (mayUse(context, store, use) ? stores.get(store) : undefined),
+});
+```
+
+- The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the uses `read` and `write` name the container.
+- Without the option, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store. `storeOf` alone gives no caller a write.
+- A refused change gives `{ ok: false, code }`. The code `PROBLEMS` has the problems in words, and the first 100 rows or documents with a problem.
+
 ### Saved queries
 
 A saved query with names breaks after a rename. Thus a store keeps the stored form of a query, for example in a view.
@@ -773,6 +907,8 @@ The name of a span of a call to the store is the operation and the id of the tab
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
+
+The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents or of the indexes. The spans of `datastore.graph.*` have the count of the nodes or edges.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 
