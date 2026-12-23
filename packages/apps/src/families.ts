@@ -55,7 +55,7 @@ function family(name: string, title: string, levels: Readonly<Record<string, rea
 /** The families of the SDK. A procedure that is not in this list is not open to an app. */
 export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
   family("tables", "Tables and their rows", {
-    // The five procedures of a catalog save nothing: each one gets the catalog as its input, or reads it from a store
+    // The seven procedures of a catalog save nothing: each one gets the catalog as its input, or reads it from a store
     read: [
       "datastore.tables",
       "datastore.rows",
@@ -65,8 +65,10 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.catalog.change",
       "datastore.catalog.fromGraphql",
       "datastore.catalog.fromSchemas",
+      "datastore.catalog.fromText",
       "datastore.catalog.needs",
       "datastore.catalog.toSchemas",
+      "datastore.catalog.toText",
       "datastore.file.list",
       "datastore.file.read",
       "datastore.query.bind",
@@ -86,8 +88,10 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.find",
       "datastore.graph.indexes",
       "datastore.search",
+      "datastore.graphql.schema",
+      "datastore.graphql.query",
     ],
-    write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete"],
+    write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete", "datastore.graphql.mutate"],
     // The definitions of a store show each of its containers, so a read of them is not in the level read
     manage: ["datastore.tableMake", "datastore.change", "datastore.store.change", "datastore.store.import", "datastore.store.drift", "datastore.migration.plan", "datastore.migration.run"],
   }),

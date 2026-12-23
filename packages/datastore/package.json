@@ -51,6 +51,11 @@
       "import": "./dist/contract/index.js",
       "default": "./dist/contract/index.js"
     },
+    "./definition-text": {
+      "types": "./dist/definition-text/index.d.ts",
+      "import": "./dist/definition-text/index.js",
+      "default": "./dist/definition-text/index.js"
+    },
     "./etcd": {
       "types": "./dist/etcd/index.d.ts",
       "import": "./dist/etcd/index.js",
@@ -80,6 +85,11 @@
       "types": "./dist/graphql/index.d.ts",
       "import": "./dist/graphql/index.js",
       "default": "./dist/graphql/index.js"
+    },
+    "./graphql-face": {
+      "types": "./dist/graphql-face/index.d.ts",
+      "import": "./dist/graphql-face/index.js",
+      "default": "./dist/graphql-face/index.js"
     },
     "./import": {
       "types": "./dist/import/index.d.ts",
@@ -210,6 +220,8 @@
     "@procedures/collections": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/media": "workspace:*",
+    "graphql": "^16.15.0",
+    "jsonc-parser": "^3.3.1",
     "zod": "^4.6.5"
   },
   "peerDependencies": {

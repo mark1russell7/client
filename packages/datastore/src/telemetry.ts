@@ -105,6 +105,12 @@ export const DATASTORE_ATTRIBUTES = {
   containers: "procedures.datastore.containers",
   /** The count of the rows or records of the result. Only the span has it. */
   rows: "procedures.datastore.rows",
+  /** The kind of a GraphQL operation: `query` or `mutation`. Only the span has it. */
+  graphqlOperation: "graphql.operation.type",
+  /** The number of fields inside each other in a GraphQL request. Only the span has it. */
+  graphqlDepth: "procedures.datastore.graphql.depth",
+  /** The language of a definition text: `graphql`, `sql` or `json-schema`. Only the span has it. */
+  textLanguage: "procedures.datastore.text.language",
   /** The outcome of the run of a migration: `done`, `stopped`, `failed` or `undone`. Only the span has it. */
   run: "procedures.datastore.migration.outcome",
   /** The steps of a query that the store does, for example `["from", "where"]`. Only the span has them. */

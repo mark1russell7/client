@@ -11,6 +11,9 @@
  *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
  * - `datastore.catalog.fromGraphql` gives the typed changes that put the schema of a GraphQL service into a catalog. It is pure:
  *   the caller asks the service, and it applies the changes.
+ * - `datastore.catalog.toText` writes a catalog as a text in GraphQL, SQL or JSON Schema. `datastore.catalog.fromText` gives the
+ *   typed changes from a catalog to such a text. They are the functions of the entry `@procedures/datastore/definition-text`,
+ *   and they are pure.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
  * - `datastore.data.get`, `list`, `write`, `patch`, `delete` and `transact` operate on the records of a container of any
@@ -24,8 +27,10 @@
  *   through its indexes, and the list of the indexes. `datastore.document.query` gives the rows of a query over nested fields and lists.
  * - `datastore.document.map` gives the mapping of a container of documents to tables, with the rows of documents.
  *   `datastore.document.unmap` gives the documents of the rows again. They are pure.
+ * - `datastore.graphql.schema` gives the GraphQL schema of a store for the caller. `datastore.graphql.query` answers a GraphQL
+ *   query, and `datastore.graphql.mutate` a mutation. They open only the stores that the host gives with its option `graphqlOf`.
  * - `datastore.graph.get`, `list`, `find` and `indexes` read the nodes and the edges of a graph container. `datastore.graph.set`
- *   and `datastore.graph.delete` write one of them. Only these two and `datastore.store.change` write.
+ *   and `datastore.graph.delete` write one of them. These two write rows, as `datastore.data.*` and `datastore.graphql.mutate`.
  * - `datastore.store.import` reads the definitions of a store, and gives the change that adds them to the catalog.
  *   `datastore.store.drift` gives each difference of the two. They change nothing: refer to `@procedures/datastore/import`.
  * - `datastore.migration.plan` makes the plan of typed changes for a live store, and `datastore.migration.run` does its steps.
@@ -42,9 +47,11 @@ import type { SchemaChange } from "./catalog/change.js";
 import type { Catalog } from "./catalog/records.js";
 import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
+import { textProcedures } from "./definition-text/procedures.js";
 import { mappingProcedures } from "./document/mapping-procedures.js";
 import { documentProcedures, openProcedures, type OpenStoreHost } from "./document/procedures.js";
 import { graphProcedures } from "./graph/procedures.js";
+import { graphqlProcedures, type GraphqlHost } from "./graphql-face/procedures.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
 import { dataProcedures, type DataHost } from "./data/procedures.js";
 import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
@@ -323,6 +330,8 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
    * With no such part, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store.
    */
   readonly openStoreOf?: OpenStoreHost;
+  /** The store for the GraphQL requests of a caller, with the rights of the caller. With no such part, `datastore.graphql.*` opens no store. */
+  readonly graphqlOf?: GraphqlHost;
 }
 
 /** This function makes the procedure `datastore.capabilities` for the stores of a host. */
@@ -593,7 +602,7 @@ const searchProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf)), ...ownerProcedures(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf)), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

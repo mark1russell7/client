@@ -9,12 +9,14 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./blob` | The common part of the adapters that keep files, and the bridge from an upload to a file. It operates in Node.js, and it needs `@mark1russell7/backup`. |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
+| `./definition-text` | The definitions of a catalog as a text in GraphQL, SQL or JSON Schema, and the typed changes of a new text. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
 | `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./folder` | An adapter that keeps files in a folder of the host. It operates in Node.js, and it needs `@mark1russell7/backup`, `@mark1russell7/sqlite` and `@procedures/fs`. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./graphql` | An adapter that gives a GraphQL service as tables, and the import of its schema. |
+| `./graphql-face` | The GraphQL schema of an open store for a caller, and the answer of a GraphQL request. |
 | `./import` | The definitions of a store that exists as catalog records, and the drift check. Its readers are `./import/sqlite` and `./import/mongo`, and they operate in Node.js. |
 | `./memory` | An adapter that keeps its rows, keys and files in memory. |
 | `./migrate` | The plan of a change of a live store, and the run of a plan with a stop and a way back. |
@@ -1037,6 +1039,102 @@ The telemetry:
 - A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
 - No signal holds the id or a value of a row.
 
+## GraphQL for each store
+
+Each open store can answer GraphQL. The schema comes from the catalog, and no person writes it. A list of a request is a `query/1` document, so GraphQL and SQL have one planner.
+
+```ts
+const module = createDatastoreModule({
+  graphqlOf: ({ store, use }, context) => {
+    const open = mayUse(context, store, use) ? stores.get(store) : undefined;
+    return open && { ...open, catalog: open.catalog, may: (use, table, column) => permits(context, use, table, column) };
+  },
+});
+```
+
+```graphql
+{
+  plants(where: { name: { gte: "F" } }, order: [{ column: name }], limit: 10) {
+    _id
+    name
+    parent { name }
+    cuttings { name }
+  }
+}
+```
+
+| Part of the catalog | Part of the schema |
+| --- | --- |
+| A table | A type, and a field of `Query` with `where`, `order` and `limit`. |
+| The id of a row | The field `_id`. |
+| A `ref` column | A field with the row that it points to. |
+| The other side of a link | A list of rows, or one row for a link from one to one. |
+| A table that the caller can write | The fields `<table>_add`, `<table>_change` and `<table>_delete` of `Mutation`. |
+
+- `may` decides about each table and each column. A part that the caller cannot read is not in the schema, an answer, a filter or an error text.
+- The rights on rows are a part of the store that the host gives. The delete rules of the links also apply to tables that the caller cannot write.
+- `GRAPHQL_LIMITS` has the limits of a request: 8 fields inside each other, 500 fields, 5000 rows and 5000 tokens. The host can give other limits.
+- A request above a limit is refused with a code, for example `TOO_DEEP` or `TOO_MANY_ROWS`. No list is cut in silence.
+- One read gets the rows of a list for all the parents. A `limit` in a list applies after this read, so the read has all the rows of the parents.
+- Each field of a mutation is atomic alone. A failed field does not undo the field before it.
+- A column of JSON, of files or with a formula is not in the schema, because `query/1` does not read it.
+- A character that GraphQL does not permit in a name is `_`.
+
+The entry `./graphql-face` has the same functions with no procedure: `graphqlSchemaText` and `runGraphql`.
+
+## Definitions as a text
+
+A person can change the definitions of a store as a text. The text is in the GraphQL schema language, in SQL or in JSON Schema. The same change in each language gives the same typed changes, with the same ids.
+
+```graphql
+type plants {
+  name: String
+  parent: plants @link(back: "cuttings", onDelete: clear)
+}
+```
+
+```sql
+CREATE TABLE plants (
+  name text,
+  parent text CONSTRAINT cuttings REFERENCES plants ON DELETE SET NULL
+);
+```
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "plants": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "parent": { "$ref": "#/$defs/plants", "x-link": { "back": "cuttings", "onDelete": "clear" } }
+      }
+    }
+  }
+}
+```
+
+```ts
+import { planOfText, textOfCatalog } from "@procedures/datastore/definition-text";
+
+const { text, kept } = textOfCatalog("graphql", store.catalog);
+const plan = planOfText("graphql", edited, store.catalog);
+if (plan.ok) show(plan.words);
+else for (const { line, column, problem } of plan.problems) mark(line, column, problem);
+```
+
+A plan changes nothing. It has the typed changes, their words, their undo and the new catalog. Give the changes to `datastore.store.change` after a person reads the words.
+
+- A text in GraphQL or JSON Schema has all the tables. A table or a column that is not in the text is a drop.
+- A text in SQL has only statements of changes: `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` and `COMMENT ON TABLE`.
+- A new name is a new column, until the text gives the old name. Use `@was(name: "…")` in GraphQL, `"x-was"` in JSON Schema and `RENAME` in SQL.
+- `kept` names the parts that a text does not show: views, formulas, links from many to many and containers of other shapes. A plan keeps them.
+- A link to a different table is a drop and a new column. The cells do not move.
+- Two tables or two columns cannot exchange their names in one plan. The plan gives the reason.
+- SQL has no statement for the order of the columns.
+- A text has at most 100000 characters, and a plan has at most 2000 changes.
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
@@ -1145,6 +1243,8 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.catalog.fromGraphql` | `{ catalog, name, introspection }` | It gives `{ ok, changes, counts }`: the typed changes that put the schema of a GraphQL service into the catalog. The caller asks the service, and it applies the changes. |
+| `datastore.catalog.fromText` | `{ language, text, catalog }` | It gives `{ ok, changes, words, undo, needs, catalog }`: the plan of a text. A wrong text gives `{ ok, problems }`, with a line and a column. |
+| `datastore.catalog.toText` | `{ language, catalog }` | It gives `{ ok, text, kept }`: the catalog as a text. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 | `datastore.data.get` | `{ store, container, id }` | It gives `{ ok, record }`. An answer with no `record` tells that the id is not there. |
 | `datastore.data.list` | `{ store, container, prefix, after, limit }` | It gives `{ ok, records }`: a page in the order of the ids. |
@@ -1160,6 +1260,9 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.query.bind` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the stored form of a `query/1` document, with ids in the place of names. |
 | `datastore.query.name` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: a stored query with the current names of the catalog. |
 | `datastore.query.expand` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the query with plain joins in the place of each step along a link. |
+| `datastore.graphql.schema` | `{ store }` | It gives `{ ok, schema }`: the GraphQL schema for the caller. |
+| `datastore.graphql.query` | `{ store, query, variables, operationName }` | It gives `{ data, errors }`: the answer of a GraphQL query. |
+| `datastore.graphql.mutate` | `{ store, query, variables, operationName }` | It gives `{ data, errors }`: the answer of a GraphQL mutation. |
 | `datastore.store.drift` | `{ store }` | It gives `{ ok, system, drift }`: each difference between the catalog and the store. |
 | `datastore.store.import` | `{ store }` | It gives `{ ok, system, changes, inferred, notes }`. `changes` adds the containers of the store to its catalog. |
 | `datastore.search` | `{ store, table, index, words, limit }` or `{ store, table, index, vector, limit }` | It gives `{ ok, system, rows }`: the best rows of an index. A refusal has its code and the reason. |
@@ -1234,6 +1337,10 @@ The span of `datastore.store.change` has the count of the written records of the
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 
 The span of `datastore.data.*` has the count of the records that it gives or changes, or the code of the refusal.
+
+The span of `datastore.graphql.*` has the kind of the operation and its depth. It also has the count of the rows that it read, and the codes of its errors.
+
+The span of `datastore.catalog.fromText` has the language of the text. It also has the count and the kinds of the changes, or the count of the problems.
 
 The span of `datastore.store.drift` has the count of the differences. The span of `datastore.migration.run` has the outcome of the run, the count of its steps and the codes of its failures.
 

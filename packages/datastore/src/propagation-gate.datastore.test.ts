@@ -1,8 +1,9 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.*`,
- * `datastore.migration.*`, `datastore.search`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`
- * and `datastore.graph.set`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
+ * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.explain`,
+ * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
+ * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set` and `datastore.graphql.*`.
+ * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
@@ -78,6 +79,8 @@ const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
   "datastore.catalog.fromSchemas": { input: { workspace: WORKSPACE, documents: FULL_DOCUMENTS }, answer: { ok: true, counts: MOVED.counts } },
   "datastore.catalog.toSchemas": { input: { catalog: MOVED.catalog }, answer: { ok: true, documents: FULL_DOCUMENTS } },
+  "datastore.catalog.fromText": { input: { language: "sql", text: "DROP TABLE people;", catalog: CONTRACT_CATALOG }, answer: { ok: false, problems: [{ line: 1 }] } },
+  "datastore.catalog.toText": { input: { language: "graphql", catalog: CONTRACT_CATALOG }, answer: { ok: true } },
   "datastore.data.get": { input: { store: STORE, container: "people", id: "p1" }, answer: { ok: true, record: { id: "p1", value: { s_name: "Ada" } } } },
   "datastore.explain": { input: { store: STORE, query: { format: "query/1", from: { table: "people" } } }, answer: { ok: true, system: "memory" } },
   "datastore.file.list": { input: { ...cellOf("r1") }, answer: { ok: true, files: [{ document: DOCUMENT, name: "a.txt", size: 4 }], missing: [] } },
@@ -88,6 +91,9 @@ const CALLS = {
   "datastore.document.map": { input: { catalog: WORDS, container: DOCS, documents: [{ id: "a", value: LISTED }] }, answer: { ok: true, documents: [{ id: "a" }] } },
   "datastore.document.unmap": { input: { catalog: WORDS, container: DOCS, documents: [rowsOfDocument(MAPPING, "a", LISTED)] }, answer: { ok: true, documents: [{ id: "a", value: LISTED }] } },
   "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
+  "datastore.graphql.schema": { input: { store: STORE }, answer: { ok: true } },
+  "datastore.graphql.query": { input: { store: STORE, query: "{ people { name } }" }, answer: { data: { people: [{ name: "Ada" }] } } },
+  "datastore.graphql.mutate": { input: { store: STORE, query: 'mutation { people_delete(_id: "p1") }' }, answer: { data: { people_delete: true } } },
   "datastore.store.import": { input: { store: STORE }, answer: { ok: true, system: "memory", changes: [{ op: "set-records", tables: [{ stored: "seeds" }] }] } },
   "datastore.store.drift": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
   "datastore.migration.plan": { input: { store: STORE, changes: CHANGES }, answer: { ok: true, plan: { steps: [{ change: CHANGES[0]! }] } } },
@@ -141,6 +147,12 @@ const datastore = createDatastoreModule({
     await reached();
     return id === STORE ? store : undefined;
   },
+  graphqlOf: async () => {
+    await reached();
+    const people = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter() });
+    await people.collection("people").set("p1", { id: "p1", values: { s_name: "Ada" } });
+    return { ...people, catalog: people.catalog, may: () => true };
+  },
   // Each call gets a new store, so the same change fits each time.
   openStoreOf: async (use) => {
     await reached();
@@ -167,7 +179,7 @@ const datastore = createDatastoreModule({
 const interceptors = [
   tracingInterceptor({ onSpan: () => {} }),
   async (invocation: { path: readonly string[] }, next: () => Promise<unknown>) => {
-    if (/Schemas$|map$/.test(invocation.path.at(-1) ?? "")) await reached();
+    if (/Schemas$|Text$|map$/.test(invocation.path.at(-1) ?? "")) await reached();
     return next();
   },
 ] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
@@ -284,7 +296,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(91);
+    expect(report.lines).toHaveLength(116);
     expect(report.ok).toBe(true);
   });
 });
