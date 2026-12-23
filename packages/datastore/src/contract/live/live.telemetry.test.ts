@@ -15,12 +15,15 @@ import {
   DATASTORE_DURATION,
   DATASTORE_FAILURE_EVENT,
   DATASTORE_LIVE_ATTRIBUTES as L,
+  DATASTORE_LIVE_FALLBACK_EVENT,
+  DATASTORE_LIVE_FALLBACKS,
   DATASTORE_LIVE_MESSAGES,
   DATASTORE_LIVE_REOPEN_EVENT,
   DATASTORE_LIVE_REOPENS,
   DATASTORE_LIVE_STALE,
   DATASTORE_SCOPE,
 } from "../../telemetry.js";
+import { fallbackStrategy } from "./fallback.js";
 import type { LiveMessage } from "./format.js";
 import { liveQueryProcedures } from "./procedures.js";
 import { readLiveQuery, type LiveStrategy } from "./reader.js";
@@ -130,6 +133,36 @@ describe("the telemetry of the live queries", () => {
     reader.close();
     const records = (await capture.logRecords()).filter(({ eventName }) => eventName === DATASTORE_LIVE_REOPEN_EVENT);
     expect(records.map(({ attributes }) => attributes)).toEqual([{ [L.strategy]: "test", [L.reason]: "error", [A.errorType]: "LiveIdleError" }]);
+  });
+
+  it("gives a fallback a log record and a point for each strategy with no message, with the class of the error", async () => {
+    const refused = (name: string): LiveStrategy => ({
+      name,
+      async *open() {
+        throw new RangeError(SECRET);
+      },
+    });
+    const poll: LiveStrategy = {
+      name: "poll",
+      async *open() {
+        yield { type: "snapshot", position: 0, rows: [] };
+        await new Promise(() => undefined);
+      },
+    };
+    const reader = readLiveQuery(fallbackStrategy([refused("websocket"), refused("http-stream"), poll]), { retryMs: 1 });
+    await reader.ready;
+    reader.close();
+    await expect(fallbackStrategy([refused("websocket")]).open(undefined, new AbortController().signal)[Symbol.asyncIterator]().next()).rejects.toThrow(RangeError);
+    const expected = [
+      { [L.strategy]: "websocket", [L.next]: "http-stream", [A.errorType]: "RangeError" },
+      { [L.strategy]: "http-stream", [L.next]: "poll", [A.errorType]: "RangeError" },
+      { [L.strategy]: "websocket", [L.next]: "none", [A.errorType]: "RangeError" },
+    ];
+    const records = (await capture.logRecords()).filter(({ eventName }) => eventName === DATASTORE_LIVE_FALLBACK_EVENT);
+    expect(records.map(({ severityNumber, attributes }) => [severityNumber, attributes])).toEqual(expected.map((attributes) => [SeverityNumber.WARN, attributes]));
+    const points = await readPoints();
+    expect(points(DATASTORE_LIVE_FALLBACKS)).toEqual(expected.map((attributes) => ({ attributes, value: 1 })));
+    expect(JSON.stringify(records.map(({ body, attributes }) => [body, attributes]))).not.toContain(SECRET);
   });
 
   it("gives a read a span and a duration point", async () => {

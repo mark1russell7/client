@@ -1026,6 +1026,20 @@ await reader.ready;
 reader.close();
 ```
 
+A network or a proxy can refuse a WebSocket, or hold the lines of an HTTP stream. `fallbackStrategy` tries strategies in their order and keeps the first one that gives a message.
+
+```ts
+import { fallbackStrategy, pollStrategy, readLiveQuery, streamStrategy } from "@procedures/datastore/contract";
+
+const path = ["asks", "live"];
+const strategy = fallbackStrategy([streamStrategy(wsClient, path, "websocket"), streamStrategy(httpClient, path, "http-stream"), pollStrategy(httpClient, path)]);
+const reader = readLiveQuery(strategy, { onChange: render });
+```
+
+- A strategy that throws, ends or gives no message in `firstMs` (5 seconds) gives its place to the next one. The position stays.
+- The first strategy gets its turn again `againMs` (5 minutes) after the last change of the strategy.
+- Make one fallback strategy for each reader. Its `name` is the transport of the last session.
+
 The reader opens a new session from its position at these events:
 
 - an error, or the end of a stream
@@ -1037,6 +1051,7 @@ The telemetry:
 - A stream session is a span `datastore.live.session`. Each message with rows is a child span `datastore.live.send`. A read is a span with the name of its procedure.
 - Each message is a point of `procedures.datastore.live.messages`, with its kind and its side.
 - A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
+- Each strategy of a fallback with no message is a point of `procedures.datastore.live.fallbacks` and a log record. They name the strategy, the next one and the class of the error.
 - No signal holds the id or a value of a row.
 
 ## GraphQL for each store

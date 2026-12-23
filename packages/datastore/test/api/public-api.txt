@@ -390,6 +390,7 @@ LiveCaughtUp: dist/contract/live/format.d.ts#LiveCaughtUp
 LiveChanges: dist/contract/live/format.d.ts#LiveChanges
 LiveChangesSince: dist/contract/live/source.d.ts#LiveChangesSince
 LiveEntry: dist/contract/live/apply.d.ts#LiveEntry
+LiveFallbackOptions: dist/contract/live/fallback.d.ts#LiveFallbackOptions
 LiveMessage: dist/contract/live/format.d.ts#LiveMessage
 LiveMessageSchema: dist/contract/live/format.d.ts#LiveMessageSchema
 LiveMessageType: dist/contract/live/format.d.ts#LiveMessageType
@@ -491,6 +492,7 @@ documentMapping: dist/document/mapping.d.ts#documentMapping
 documentOfRows: dist/document/table-rows.d.ts#documentOfRows
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 explainQuery: dist/contract/explain.d.ts#explainQuery
+fallbackStrategy: dist/contract/live/fallback.d.ts#fallbackStrategy
 finishDocuments: dist/document/query.d.ts#finishDocuments
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 liveAbort: dist/contract/live/format.d.ts#liveAbort
@@ -2544,6 +2546,16 @@ export declare function liveRows(state: LiveState): LiveRow[];
 
 ### dist/contract/live/apply.d.ts#liveSince
 export declare function liveSince(state: LiveState): number | undefined;
+
+### dist/contract/live/fallback.d.ts#LiveFallbackOptions
+export interface LiveFallbackOptions {
+    readonly firstMs?: number | undefined;
+    readonly againMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/contract/live/fallback.d.ts#fallbackStrategy
+export declare function fallbackStrategy(strategies: readonly LiveStrategy[], options?: LiveFallbackOptions): LiveStrategy;
 
 ### dist/contract/live/format.d.ts#LIVE_MESSAGE_TYPES
 export declare const LIVE_MESSAGE_TYPES: readonly ["snapshot", "changes", "caught-up", "beat", "reset"];
