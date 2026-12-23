@@ -422,6 +422,21 @@ The telemetry:
 - A reader counts the rows that it did not apply in `procedures.datastore.live.stale`. Each new session is a point of `procedures.datastore.live.reopens` and a log record with the reason.
 - No signal holds the id or a value of a row.
 
+### The delay and the cost
+
+The workflow `live-query-delay.yml` measures the delay from a write to the last of 100 open queries that shows it, for each strategy.
+
+- **The gate:** at 1.2 changes a second (100,000 a day), the p99 of the delay is 1 s or less. The poll case reads each 500 ms.
+- **The laws:** `@mark1russell7/capacity` holds the delay and the CPU time over the changes a second. It holds the CPU time and the memory over the open queries. Each law has an interval at each rung, from 10,000 to 1,000,000 changes a day.
+
+A `pollStrategy` with its default wait of 2 s shows a write up to 2 s late. Give it a shorter wait when the page needs one second.
+
+The runs are in CI only. To try one case, start this command in `packages/datastore`, after a build:
+
+```bash
+node --expose-gc --import tsx bench/live-arm.ts --case websocket-1000000-100
+```
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.

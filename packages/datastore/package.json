@@ -147,6 +147,7 @@
   },
   "devDependencies": {
     "@mark1russell7/backup": "^0.1.0",
+    "@mark1russell7/capacity": "^0.2.9",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/otel-ts": "^0.16.6",
     "@mark1russell7/rigor-bench": "^0.2.60",
