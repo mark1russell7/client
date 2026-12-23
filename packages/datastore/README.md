@@ -203,7 +203,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 53 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 59 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -220,6 +220,7 @@ Each adapter gives a capability list: one line for each of the 53 capabilities. 
 | Key | `key-value`, `key-scan`, `key-expiry`, `key-swap`, `key-count` |
 | File | `file-value`, `file-range`, `file-list`, `file-versions`, `file-expiry` |
 | Document | `document-value`, `document-list`, `document-swap`, `document-key`, `document-guard`, `document-index`, `document-search`, `document-expiry`, `document-size`, `document-time` |
+| Nodes and edges | `graph-value`, `graph-ends`, `graph-list`, `graph-swap`, `graph-key`, `graph-index` |
 
 [`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
 
@@ -269,7 +270,7 @@ await photos.get("fern.png", { range: { start: 0, end: 8 } });
 - The core checks the pattern of a key, the type of a value, the type and the size of a file, and the time limit. An adapter gets only a good call.
 - `set` with an `expectedVersion` refuses a write over a newer value.
 - A list gives one page of 1,000 names at most. `after` gives the next page.
-- A container of the shape `graph` or `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
+- A container of the shape `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
 
 ### Documents
 
@@ -449,9 +450,58 @@ const paths = await adapter.path({
 
 `GRAPH_CAPABILITIES` gives its list. The core does the steps of a query, and the store does the commit, the versions and the feed. The line `path` has the level `none`, because a `query/1` document has no step for a path. The method `path` is on the adapter.
 
+### The kinds of nodes and edges
+
+A container of the shape `graph` has kinds of nodes and kinds of edges. The graph adapter keeps it next to the tables.
+
+```ts
+const people: Catalog = {
+  workspace: "garden",
+  tables: [],
+  columns: [],
+  links: [],
+  containers: [{ id: "ctr-people0000", shape: "graph", name: "people", title: "People", stored: "people" }],
+  fields: [
+    { id: "fld-person0000", container: "ctr-people0000", kind: "node", name: "person", stored: "person", order: 0 },
+    { id: "fld-knows00000", container: "ctr-people0000", kind: "edge", name: "knows", stored: "knows", order: 1 },
+    { id: "fld-name000000", container: "ctr-people0000", parent: "fld-person0000", kind: "field", name: "name", stored: "name", value: { type: "string" }, required: true, order: 0 },
+  ],
+  relations: [
+    { id: "rel-knows00000", name: "knows", left: { container: "ctr-people0000", part: "fld-person0000" }, right: { container: "ctr-people0000", part: "fld-person0000" }, via: "fld-knows00000", cardinality: "many-to-many" },
+  ],
+};
+const graph = openDatastore({ catalog: people, adapter: await graphAdapter({ catalog: people, store: sqliteGraph() }) }).graph("people");
+
+await graph.nodes("person").set("ada", { name: "Ada" });
+await graph.nodes("person").set("bob", { name: "Bob" });
+await graph.edges("knows").set("1", { from: { kind: "person", id: "ada" }, to: { kind: "person", id: "bob" } });
+```
+
+| Record of the catalog | In the container |
+| --- | --- |
+| A field of the kind `node` or `edge` | A kind of nodes or edges. An id is in its kind one time. |
+| A field in a kind | A property of each node or edge of the kind. A field can hold other fields. |
+| A relation | Two kinds of nodes that a kind of edges joins, from its left side to its right side. |
+| A key | Values that one node or one edge of the kind can have. |
+| An index of the kind `value` | The method `find` gives the nodes or the edges with its values. |
+| A rule | A JSON Schema for one field, or for all fields of a kind when it names the kind. |
+
+- The core checks each node and each edge before the store gets it. An edge between two kinds with no relation gives `BAD_ROWS`.
+- A kind of edges with no relation permits no edge.
+- With the cardinality `one-to-many`, a node of the right side has one edge of the relation. With `one-to-one`, a node of each side has one.
+- The store refuses an edge with no node at an end, and a delete of a node with an edge.
+- `set` with an `expectedVersion` refuses a write over a newer node or edge. `null` is for a new one.
+- `list` and `find` give pages in the order of the ids.
+- A key and an index name fields of one kind. A field of a key holds one text, one number or one yes-no value.
+- The adapter writes an entry node for each key, each index and each side with one edge. One commit writes the entries and their node or edge.
+- `Datastore.change` makes, changes and drops these definitions. A stricter change reads the nodes and the edges, and counts the ones that break it.
+- A relation keeps its two sides and its kind of edges. For different sides, make a new relation.
+- A drop of a kind keeps its data. A restore gives the data back when the node at each end is still there.
+- The method `path` follows the links of the tables. It does not go over a graph container.
+
 ### The store of the graph
 
-A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary.
+A `GraphStore` has the nodes and the edges. `sqliteGraph` keeps them in two tables of a SQLite file, and a recursive `WITH` follows a path. No server is necessary. The method `page` of a store gives the rows of a table in the order of their ids.
 
 A graph server is only a check of the interface. The contract tests have a store for Neo4j Community Edition 5.26, through its HTTP API. The package does not ship this store.
 
@@ -602,6 +652,12 @@ The datastore has no call yet for twelve capabilities, for example `search` and 
 | `datastore.document.search` | `{ store, container, text, limit }` | It gives `{ ok, documents }`: the documents with one of the words of a text. |
 | `datastore.document.span` | `{ store, container, from, to, limit }` | It gives `{ ok, documents }`: the documents of a part of the time. |
 | `datastore.document.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
+| `datastore.graph.get` | `{ store, container, part, kind, id }` | It gives `{ ok, entry }`: a node or an edge, or `null`. `part` is `node` or `edge`. |
+| `datastore.graph.list` | `{ store, container, part, kind, prefix, after, limit }` | It gives `{ ok, entries }`: a page of one kind. |
+| `datastore.graph.find` | `{ store, container, part, kind, index, values, after, limit }` | It gives `{ ok, entries }`: a page with the values of an index. |
+| `datastore.graph.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
+| `datastore.graph.set` | `{ store, container, part, kind, id, value, from, to, expectedVersion }` | It writes a node or an edge. An edge has `from` and `to`. |
+| `datastore.graph.delete` | `{ store, container, part, kind, id }` | It gives `{ ok, changed }`. `changed` is `false` when no node or edge had the id. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
@@ -622,8 +678,8 @@ const module = createDatastoreModule({
 });
 ```
 
-- The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the use `read` names the container.
-- Without the option, `datastore.store.change` and `datastore.document.*` open no store. `storeOf` alone gives no caller a write.
+- The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the uses `read` and `write` name the container.
+- Without the option, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store. `storeOf` alone gives no caller a write.
 - A refused change gives `{ ok: false, code }`. The code `PROBLEMS` has the problems in words, and the first 100 rows or documents with a problem.
 
 ### Saved queries
@@ -654,7 +710,7 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 
-The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents or of the indexes.
+The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents or of the indexes. The spans of `datastore.graph.*` have the count of the nodes or edges.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 

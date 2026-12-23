@@ -66,6 +66,23 @@ FileReadInput: dist/types.d.ts#FileReadInput
 FileReadInputSchema: dist/types.d.ts#FileReadInputSchema
 FileReadOutput: dist/types.d.ts#FileReadOutput
 FileReadOutputSchema: dist/types.d.ts#FileReadOutputSchema
+GraphContainerSchema: dist/graph/procedure-schemas.d.ts#GraphContainerSchema
+GraphEntry: dist/graph/procedure-schemas.d.ts#GraphEntry
+GraphFindInput: dist/graph/procedure-schemas.d.ts#GraphFindInput
+GraphFindInputSchema: dist/graph/procedure-schemas.d.ts#GraphFindInputSchema
+GraphGetOutput: dist/graph/procedure-schemas.d.ts#GraphGetOutput
+GraphGetOutputSchema: dist/graph/procedure-schemas.d.ts#GraphGetOutputSchema
+GraphIdInput: dist/graph/procedure-schemas.d.ts#GraphIdInput
+GraphIdInputSchema: dist/graph/procedure-schemas.d.ts#GraphIdInputSchema
+GraphListInput: dist/graph/procedure-schemas.d.ts#GraphListInput
+GraphListInputSchema: dist/graph/procedure-schemas.d.ts#GraphListInputSchema
+GraphListOutput: dist/graph/procedure-schemas.d.ts#GraphListOutput
+GraphListOutputSchema: dist/graph/procedure-schemas.d.ts#GraphListOutputSchema
+GraphPlace: dist/graph/procedure-schemas.d.ts#GraphPlace
+GraphSetInput: dist/graph/procedure-schemas.d.ts#GraphSetInput
+GraphSetInputSchema: dist/graph/procedure-schemas.d.ts#GraphSetInputSchema
+GraphWriteOutput: dist/graph/procedure-schemas.d.ts#GraphWriteOutput
+GraphWriteOutputSchema: dist/graph/procedure-schemas.d.ts#GraphWriteOutputSchema
 type HostRow: dist/file-cell/read.d.ts#HostRow
 HostStore: dist/module.d.ts#HostStore
 OPEN_STORE_CODES: dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
@@ -78,6 +95,7 @@ QueryNamesInputSchema: dist/types.d.ts#QueryNamesInputSchema
 QueryNamesOutput: dist/types.d.ts#QueryNamesOutput
 QueryNamesOutputSchema: dist/types.d.ts#QueryNamesOutputSchema
 QueryNamesProblem: dist/types.d.ts#QueryNamesProblem
+RefusedSchema: dist/document/procedure-schemas.d.ts#RefusedSchema
 SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
 StoreChangeInput: dist/document/procedure-schemas.d.ts#StoreChangeInput
 StoreChangeInputSchema: dist/document/procedure-schemas.d.ts#StoreChangeInputSchema
@@ -217,16 +235,30 @@ DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
 DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
 DatastoreWrite: dist/contract/datastore.d.ts#DatastoreWrite
 type DocumentEntry: dist/contract/documents.d.ts#DocumentEntry
+type DocumentField: dist/document/form.d.ts#DocumentField
+type DocumentForm: dist/document/form.d.ts#DocumentForm
+type DocumentPart: dist/document/form.d.ts#DocumentPart
+type DocumentPath: dist/document/form.d.ts#DocumentPath
+type DocumentRule: dist/document/form.d.ts#DocumentRule
 type DocumentSpan: dist/contract/documents.d.ts#DocumentSpan
 type DocumentValue: dist/contract/documents.d.ts#DocumentValue
 type DocumentWriteOptions: dist/contract/documents.d.ts#DocumentWriteOptions
 type Documents: dist/contract/documents.d.ts#Documents
 EVIDENCE: dist/contract/capabilities.d.ts#EVIDENCE
+type EdgeEnd: dist/contract/graphs.d.ts#EdgeEnd
+type EdgeEntry: dist/contract/graphs.d.ts#EdgeEntry
+type EdgeInput: dist/contract/graphs.d.ts#EdgeInput
+type Edges: dist/contract/graphs.d.ts#Edges
 type FileContent: dist/contract/bucket.d.ts#FileContent
 type FileGetOptions: dist/contract/bucket.d.ts#FileGetOptions
 type FileInfo: dist/contract/bucket.d.ts#FileInfo
 type FilePutOptions: dist/contract/bucket.d.ts#FilePutOptions
 type FileRange: dist/contract/bucket.d.ts#FileRange
+type GraphData: dist/contract/graphs.d.ts#GraphData
+type GraphForm: dist/graph/form.d.ts#GraphForm
+type GraphKind: dist/graph/form.d.ts#GraphKind
+type GraphPair: dist/graph/form.d.ts#GraphPair
+type GraphWriteOptions: dist/contract/graphs.d.ts#GraphWriteOptions
 type KeyEntry: dist/contract/key-space.d.ts#KeyEntry
 type KeySpace: dist/contract/key-space.d.ts#KeySpace
 type KeyWriteOptions: dist/contract/key-space.d.ts#KeyWriteOptions
@@ -273,6 +305,8 @@ LiveWatchInputSchema: dist/contract/live/format.d.ts#LiveWatchInputSchema
 MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
 MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
 NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
+type NodeEntry: dist/contract/graphs.d.ts#NodeEntry
+type Nodes: dist/contract/graphs.d.ts#Nodes
 PAGE_LIMIT: dist/contract/key-space.d.ts#PAGE_LIMIT
 PLAN_STEPS: dist/contract/planner.d.ts#PLAN_STEPS
 type PageOptions: dist/contract/key-space.d.ts#PageOptions
@@ -287,6 +321,9 @@ StoreCollection: dist/contract/adapter.d.ts#StoreCollection
 StoreContainer: dist/contract/adapter.d.ts#StoreContainer
 type StoreDocumentWrite: dist/contract/documents.d.ts#StoreDocumentWrite
 type StoreDocuments: dist/contract/documents.d.ts#StoreDocuments
+type StoreEnds: dist/contract/graphs.d.ts#StoreEnds
+type StoreGraph: dist/contract/graphs.d.ts#StoreGraph
+type StoreGraphEntry: dist/contract/graphs.d.ts#StoreGraphEntry
 type StoreIndex: dist/contract/documents.d.ts#StoreIndex
 type StoreKeySpace: dist/contract/key-space.d.ts#StoreKeySpace
 StorePlan: dist/contract/adapter.d.ts#StorePlan
@@ -344,6 +381,7 @@ GraphAdapter: dist/graph/index.d.ts#GraphAdapter
 GraphAdapterOptions: dist/graph/index.d.ts#GraphAdapterOptions
 type GraphEnd: dist/graph/model.d.ts#GraphEnd
 type GraphHop: dist/graph/model.d.ts#GraphHop
+type GraphPage: dist/graph/store.d.ts#GraphPage
 type GraphPath: dist/graph/store.d.ts#GraphPath
 type GraphPathEdge: dist/graph/store.d.ts#GraphPathEdge
 GraphPathOptions: dist/graph/index.d.ts#GraphPathOptions
@@ -1089,6 +1127,7 @@ export interface StoreAdapter {
     keySpace?(container: StoreContainer): StoreKeySpace;
     bucket?(container: StoreContainer): StoreBucket;
     documents?(container: StoreContainer, form: () => DocumentForm): StoreDocuments;
+    graph?(container: StoreContainer, form: () => GraphForm): StoreGraph;
     close(): Promise<void>;
 }
 
@@ -1418,10 +1457,34 @@ export declare const CAPABILITIES: {
         readonly group: "document";
         readonly title: "Keep the documents in the order of the time";
     };
+    readonly "graph-value": {
+        readonly group: "graph";
+        readonly title: "Keep nodes and edges of a kind";
+    };
+    readonly "graph-ends": {
+        readonly group: "graph";
+        readonly title: "Refuse an edge with a wrong end";
+    };
+    readonly "graph-list": {
+        readonly group: "graph";
+        readonly title: "List the nodes and the edges of a kind";
+    };
+    readonly "graph-swap": {
+        readonly group: "graph";
+        readonly title: "Refuse a node or an edge over a newer one";
+    };
+    readonly "graph-key": {
+        readonly group: "graph";
+        readonly title: "Hold a value of a node or an edge one time";
+    };
+    readonly "graph-index": {
+        readonly group: "graph";
+        readonly title: "Find nodes and edges by an index";
+    };
 };
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
-export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document"];
+export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph"];
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_IDS
 export declare const CAPABILITY_IDS: readonly CapabilityId[];
@@ -1506,6 +1569,7 @@ export interface Datastore<C = never> {
     keySpace(container: string): KeySpace;
     bucket(container: string): Bucket;
     documents(container: string): Documents;
+    graph(container: string): GraphData;
     write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     query(query: unknown): Promise<QueryResult>;
     explain(query: unknown): Promise<QueryExplanation>;
@@ -1609,6 +1673,76 @@ export interface StoreDocuments {
 export interface StoreIndex {
     readonly id: string;
     readonly kind: "key" | "value" | "text";
+}
+
+### dist/contract/graphs.d.ts#EdgeEnd
+export interface EdgeEnd {
+    readonly kind: string;
+    readonly id: string;
+}
+
+### dist/contract/graphs.d.ts#EdgeEntry
+export interface EdgeEntry extends DocumentEntry {
+    readonly from: EdgeEnd;
+    readonly to: EdgeEnd;
+}
+
+### dist/contract/graphs.d.ts#EdgeInput
+export interface EdgeInput {
+    readonly from: EdgeEnd;
+    readonly to: EdgeEnd;
+    readonly value?: DocumentValue | undefined;
+}
+
+### dist/contract/graphs.d.ts#Edges
+export interface Edges extends GraphEntries<EdgeEntry> {
+    set(id: string, edge: EdgeInput, options?: GraphWriteOptions): Promise<void>;
+}
+
+### dist/contract/graphs.d.ts#GraphData
+export interface GraphData {
+    nodes(kind: string): Nodes;
+    edges(kind: string): Edges;
+    indexes(): Promise<readonly StoreIndex[]>;
+}
+
+### dist/contract/graphs.d.ts#GraphWriteOptions
+export interface GraphWriteOptions {
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/contract/graphs.d.ts#NodeEntry
+export type NodeEntry = DocumentEntry;
+
+### dist/contract/graphs.d.ts#Nodes
+export interface Nodes extends GraphEntries<NodeEntry> {
+    set(id: string, value: DocumentValue, options?: GraphWriteOptions): Promise<void>;
+}
+
+### dist/contract/graphs.d.ts#StoreEnds
+export interface StoreEnds {
+    readonly relation: string;
+    readonly from: string;
+    readonly to: string;
+}
+
+### dist/contract/graphs.d.ts#StoreGraph
+export interface StoreGraph {
+    get(kind: string, id: string): Promise<StoreGraphEntry | undefined>;
+    set(kind: string, id: string, entry: Pick<StoreGraphEntry, "value" | "ends">, options: GraphWriteOptions): Promise<void>;
+    delete(kind: string, id: string): Promise<boolean>;
+    list?(kind: string, page: PageOptions & {
+        readonly limit: number;
+    }): Promise<readonly StoreGraphEntry[]>;
+    find?(kind: string, index: string, values: readonly unknown[], page: Omit<PageOptions, "prefix"> & {
+        readonly limit: number;
+    }): Promise<readonly StoreGraphEntry[]>;
+    indexes?(): Promise<readonly StoreIndex[]>;
+}
+
+### dist/contract/graphs.d.ts#StoreGraphEntry
+export interface StoreGraphEntry extends DocumentEntry {
+    readonly ends?: StoreEnds;
 }
 
 ### dist/contract/key-space.d.ts#KeyEntry
@@ -1994,6 +2128,56 @@ export interface RowProblem {
 ### dist/contract/refusal.d.ts#isDatastoreRefusal
 export declare function isDatastoreRefusal(error: unknown): boolean;
 
+### dist/document/form.d.ts#DocumentField
+export interface DocumentField {
+    readonly id: string;
+    readonly stored: string;
+    readonly value: ValueType;
+    readonly required: boolean;
+    readonly dropped: boolean;
+    readonly fields?: readonly DocumentField[];
+}
+
+### dist/document/form.d.ts#DocumentForm
+export interface DocumentForm {
+    readonly id: string;
+    readonly namespace?: string;
+    readonly stored: string;
+    readonly fields: readonly DocumentField[];
+    readonly keys: readonly DocumentPart[];
+    readonly indexes: readonly (DocumentPart & {
+        readonly kind: "value" | "text";
+    })[];
+    readonly rules: readonly DocumentRule[];
+    readonly sizeLimit?: SizeLimit;
+    readonly timeField?: DocumentPath;
+    readonly timeLimit?: {
+        readonly seconds: number;
+        readonly field?: DocumentPath;
+    };
+}
+
+### dist/document/form.d.ts#DocumentPart
+export interface DocumentPart {
+    readonly id: string;
+    readonly fields: readonly DocumentPath[];
+}
+
+### dist/document/form.d.ts#DocumentPath
+export interface DocumentPath {
+    readonly id: string;
+    readonly path: readonly string[];
+    readonly lists: number;
+    readonly type: ValueType["type"];
+}
+
+### dist/document/form.d.ts#DocumentRule
+export interface DocumentRule {
+    readonly id: string;
+    readonly field?: DocumentPath;
+    readonly schema: Readonly<Record<string, unknown>>;
+}
+
 ### dist/document/procedure-schemas.d.ts#CHANGE_ROWS
 export declare const CHANGE_ROWS = 100;
 
@@ -2051,6 +2235,9 @@ export interface OpenStoreRefusal {
     readonly capability?: CapabilityId;
 }
 
+### dist/document/procedure-schemas.d.ts#RefusedSchema
+export declare const RefusedSchema: z.ZodType<OpenStoreRefusal>;
+
 ### dist/document/procedure-schemas.d.ts#StoreChangeInput
 export interface StoreChangeInput {
     readonly store: string;
@@ -2076,7 +2263,7 @@ export type StoreChangeOutput = {
 export declare const StoreChangeOutputSchema: z.ZodType<StoreChangeOutput>;
 
 ### dist/document/procedures.d.ts#OpenHostStore
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph">;
 
 ### dist/document/procedures.d.ts#OpenStoreHost
 export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => OpenHostStore | undefined | Promise<OpenHostStore | undefined>;
@@ -2084,7 +2271,7 @@ export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => Op
 ### dist/document/procedures.d.ts#OpenStoreUse
 export type OpenStoreUse = {
     readonly store: string;
-    readonly use: "read";
+    readonly use: "read" | "write";
     readonly container: string;
 } | {
     readonly store: string;
@@ -2186,6 +2373,29 @@ export interface HostRow {
     readonly row: DatastoreRow;
 }
 
+### dist/graph/form.d.ts#GraphForm
+export interface GraphForm {
+    readonly id: string;
+    readonly stored: string;
+    readonly kinds: readonly GraphKind[];
+}
+
+### dist/graph/form.d.ts#GraphKind
+export interface GraphKind {
+    readonly id: string;
+    readonly kind: "node" | "edge";
+    readonly form: DocumentForm;
+    readonly pairs: readonly GraphPair[];
+}
+
+### dist/graph/form.d.ts#GraphPair
+export interface GraphPair {
+    readonly id: string;
+    readonly from: string;
+    readonly to: string;
+    readonly cardinality: Cardinality;
+}
+
 ### dist/graph/index.d.ts#GRAPH_CAPABILITIES
 export declare const GRAPH_CAPABILITIES: CapabilityList;
 
@@ -2275,6 +2485,89 @@ export interface NodeShape {
     })[];
 }
 
+### dist/graph/procedure-schemas.d.ts#GraphContainerSchema
+export declare const GraphContainerSchema: z.ZodType<DocumentPlace>;
+
+### dist/graph/procedure-schemas.d.ts#GraphEntry
+export interface GraphEntry {
+    readonly id: string;
+    readonly value: DocumentValue;
+    readonly version: string;
+    readonly from?: EdgeEnd;
+    readonly to?: EdgeEnd;
+}
+
+### dist/graph/procedure-schemas.d.ts#GraphFindInput
+export interface GraphFindInput extends Omit<GraphListInput, "prefix"> {
+    readonly index: string;
+    readonly values: readonly unknown[];
+}
+
+### dist/graph/procedure-schemas.d.ts#GraphFindInputSchema
+export declare const GraphFindInputSchema: z.ZodType<GraphFindInput>;
+
+### dist/graph/procedure-schemas.d.ts#GraphGetOutput
+export type GraphGetOutput = {
+    readonly ok: true;
+    readonly entry: GraphEntry | null;
+} | OpenStoreRefusal;
+
+### dist/graph/procedure-schemas.d.ts#GraphGetOutputSchema
+export declare const GraphGetOutputSchema: z.ZodType<GraphGetOutput>;
+
+### dist/graph/procedure-schemas.d.ts#GraphIdInput
+export interface GraphIdInput extends GraphPlace {
+    readonly id: string;
+}
+
+### dist/graph/procedure-schemas.d.ts#GraphIdInputSchema
+export declare const GraphIdInputSchema: z.ZodType<GraphIdInput>;
+
+### dist/graph/procedure-schemas.d.ts#GraphListInput
+export interface GraphListInput extends GraphPlace {
+    readonly prefix?: string | undefined;
+    readonly after?: string | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/graph/procedure-schemas.d.ts#GraphListInputSchema
+export declare const GraphListInputSchema: z.ZodType<GraphListInput>;
+
+### dist/graph/procedure-schemas.d.ts#GraphListOutput
+export type GraphListOutput = {
+    readonly ok: true;
+    readonly entries: readonly GraphEntry[];
+} | OpenStoreRefusal;
+
+### dist/graph/procedure-schemas.d.ts#GraphListOutputSchema
+export declare const GraphListOutputSchema: z.ZodType<GraphListOutput>;
+
+### dist/graph/procedure-schemas.d.ts#GraphPlace
+export interface GraphPlace extends DocumentPlace {
+    readonly part: "node" | "edge";
+    readonly kind: string;
+}
+
+### dist/graph/procedure-schemas.d.ts#GraphSetInput
+export interface GraphSetInput extends GraphIdInput {
+    readonly value: DocumentValue;
+    readonly from?: EdgeEnd | undefined;
+    readonly to?: EdgeEnd | undefined;
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/graph/procedure-schemas.d.ts#GraphSetInputSchema
+export declare const GraphSetInputSchema: z.ZodType<GraphSetInput>;
+
+### dist/graph/procedure-schemas.d.ts#GraphWriteOutput
+export type GraphWriteOutput = {
+    readonly ok: true;
+    readonly changed: boolean;
+} | OpenStoreRefusal;
+
+### dist/graph/procedure-schemas.d.ts#GraphWriteOutputSchema
+export declare const GraphWriteOutputSchema: z.ZodType<GraphWriteOutput>;
+
 ### dist/graph/sqlite.d.ts#SqliteGraphOptions
 export interface SqliteGraphOptions {
     readonly path?: string;
@@ -2283,6 +2576,13 @@ export interface SqliteGraphOptions {
 
 ### dist/graph/sqlite.d.ts#sqliteGraph
 export declare function sqliteGraph({ path, open }?: SqliteGraphOptions): GraphStore;
+
+### dist/graph/store.d.ts#GraphPage
+export interface GraphPage {
+    readonly prefix?: string | undefined;
+    readonly after?: string | undefined;
+    readonly limit: number;
+}
 
 ### dist/graph/store.d.ts#GraphPath
 export interface GraphPath {
@@ -2330,6 +2630,7 @@ export interface GraphStore {
     readonly system: string;
     shapes(): Promise<ReadonlyMap<string, GraphShape>>;
     read(read: GraphRead): Promise<readonly GraphRecord[]>;
+    page(shape: GraphShape, page: GraphPage): Promise<readonly GraphRecord[]>;
     ids(shape: GraphShape): Promise<readonly string[]>;
     commit(reads: readonly GraphRead[], plan: (rows: readonly (readonly GraphRecord[])[]) => readonly GraphStep[]): Promise<readonly boolean[]>;
     walk(walk: GraphWalk, limit: number): Promise<readonly GraphPath[]>;
