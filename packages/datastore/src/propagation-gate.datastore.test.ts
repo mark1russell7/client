@@ -1,11 +1,13 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.explain`, `datastore.file.list` and `datastore.file.read`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
+ * `datastore.catalog.toSchemas`, `datastore.explain`, `datastore.file.list`, `datastore.file.read` and of the four procedures
+ * `datastore.store.*` and `datastore.migration.*`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
  * The calls of `datastore.capabilities` and `datastore.explain` reach the gate in the host function that gives the store. The calls of
- * `datastore.file.*` reach it in the host function that gives the row. The procedures of the move are
+ * `datastore.file.*` reach it in the host function that gives the row. The calls of the owner of a store reach it in
+ * `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
  * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id.
  *
@@ -32,7 +34,9 @@ import { HttpServerTransport, WebSocketServerTransport } from "@procedures/clien
 import { createMcpHost } from "@procedures/mcp-server";
 import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
 import { openDatastore } from "./contract/index.js";
+import { withDefinitions, type StoreDefinitions } from "./import/index.js";
 import { memoryAdapter } from "./memory/index.js";
+import { planMigration } from "./migrate/index.js";
 import { createDatastoreModule } from "./module.js";
 import { uploadCellFiles } from "./file-cell/index.js";
 import { catalogOfSchemas } from "./move/index.js";
@@ -51,6 +55,13 @@ const plants = garden();
 const [DOCUMENT] = await uploadCellFiles(plants.as("ada"), { cell: cellOf("r1"), files: [sourceFile("a.txt", "text/plain", "leaf")] });
 await plants.save("r1", [DOCUMENT]);
 
+/** A new store for each call of its owner. Its reader gives one table that the catalog does not have. */
+const OUTSIDE: StoreDefinitions = { system: "memory", declared: true, containers: [{ shape: "table", stored: "seeds", declared: true, fields: [{ path: ["size"], value: { type: "number" }, type: "number", holds: [] }], keys: [], indexes: [], links: [] }] };
+const owned = () => openDatastore({ catalog: CONTRACT_CATALOG, adapter: withDefinitions(memoryAdapter(), async () => OUTSIDE), changes: schemaAlgebra("contract") });
+const CHANGES: SchemaChange[] = [{ op: "rename-table", table: "tbl-people0000", name: "persons" }];
+const planned = await planMigration(owned(), CHANGES);
+if (!planned.ok) throw new Error("the change of the gate has no plan");
+
 /** The input of each procedure, and a part of its answer. */
 const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
@@ -59,6 +70,10 @@ const CALLS = {
   "datastore.explain": { input: { store: STORE, query: { format: "query/1", from: { table: "people" } } }, answer: { ok: true, system: "memory" } },
   "datastore.file.list": { input: { ...cellOf("r1") }, answer: { ok: true, files: [{ document: DOCUMENT, name: "a.txt", size: 4 }], missing: [] } },
   "datastore.file.read": { input: { ...cellOf("r1"), document: DOCUMENT! }, answer: { ok: true, size: 4, base64: "bGVhZg==" } },
+  "datastore.store.import": { input: { store: STORE }, answer: { ok: true, system: "memory", changes: [{ op: "set-records", tables: [{ stored: "seeds" }] }] } },
+  "datastore.store.drift": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
+  "datastore.migration.plan": { input: { store: STORE, changes: CHANGES }, answer: { ok: true, plan: { steps: [{ change: CHANGES[0]! }] } } },
+  "datastore.migration.run": { input: { store: STORE, plan: planned.plan }, answer: { ok: true, run: { outcome: "done", steps: ["done"] } } },
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
@@ -87,6 +102,10 @@ const datastore = createDatastoreModule({
     expect(await store.change([rename()])).toMatchObject({ ok: true });
     expect(await outputValue(await invokePath(["datastore", "catalog", "change"], { catalog: store.catalog, changes: [rename()] }, { registry }))).toMatchObject({ ok: true });
     return id === STORE ? store : undefined;
+  },
+  ownerOf: async (id) => {
+    await reached();
+    return id === STORE ? owned() : undefined;
   },
   files: {
     rowOf: async ({ row: id }) => {
@@ -217,7 +236,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(31);
+    expect(report.lines).toHaveLength(51);
     expect(report.ok).toBe(true);
   });
 });

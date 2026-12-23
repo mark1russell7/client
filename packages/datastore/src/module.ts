@@ -14,6 +14,10 @@
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
  * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
+ * - `datastore.store.import` reads the definitions of a store, and gives the change that adds them to the catalog.
+ *   `datastore.store.drift` gives each difference of the two. They change nothing: refer to `@procedures/datastore/import`.
+ * - `datastore.migration.plan` makes the plan of typed changes for a live store, and `datastore.migration.run` does its steps.
+ *   Refer to `@procedures/datastore/migrate`. Only the owner of a store has these four procedures: refer to `ownerOf`.
  *
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
@@ -31,6 +35,7 @@ import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
 import { changeNeeds, shapesWithNoData } from "./contract/definitions.js";
 import { explainQuery } from "./contract/planner.js";
 import { DatastoreRefusal } from "./contract/refusal.js";
+import { ownerProcedures, type OwnerHostOptions } from "./owner.js";
 import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
 import {
@@ -216,7 +221,7 @@ const CATALOG_READ: Effects = { reads: ["datastore"], writes: [], idempotent: tr
 export type HostStore = Pick<Datastore, "system" | "capabilities"> & { readonly catalog?: Catalog | undefined };
 
 /** The settings of a host. */
-export interface DatastoreHostOptions {
+export interface DatastoreHostOptions extends OwnerHostOptions {
   /**
    * This function gives an open store by its id, for the caller of the context. It gives `undefined` for an id with no
    * store, and for a store that the caller cannot see. The two cases have one answer, so a caller does not learn which
@@ -452,7 +457,7 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options), ...ownerProcedures(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */
