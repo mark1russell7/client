@@ -119,6 +119,12 @@ describe.each(STORES)("a plan for %s", (_name, make) => {
     expect(await problems(rename, container("graphql"))).toEqual([[1, "NO_CAPABILITY", "define-container"]]);
   });
 
+  it("does not know the count of a container whose shape has no data in a store", async () => {
+    const api = applied(CONTRACT_CATALOG, { op: "add-record", collection: "containers", record: { id: "ctr-api0000000", shape: "graphql", name: "api", title: "API" } });
+    const plan = await planOf(await fill(open(make(api), api)), { op: "drop-record", record: "ctr-api0000000" });
+    expect(plan.steps.map(({ loses }) => loses)).toEqual([[{ container: "ctr-api0000000", name: "api", values: null }]]);
+  });
+
   it("refuses a plan that was made on old definitions, and starts no step", async () => {
     const store = await fill(open(make()));
     const plan = await planOf(store, addPlants, dropAge);
