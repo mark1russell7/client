@@ -29,7 +29,7 @@ const PROJECT_SYSTEM = "You help the people of one plan.";
 const PERSON_SYSTEM = "You help one person of the workshop.";
 
 /** This function gives the plans of the workshop as the projects of the copilot. */
-function planScopes(shop: Workshop): CopilotScopes<PlanScope> {
+function planScopes(shop: Workshop, each: boolean): CopilotScopes<PlanScope> {
   return {
     read: (_principal, id) => shop.plan(id),
     idOf: (scope) => scope.plan.id,
@@ -41,7 +41,7 @@ function planScopes(shop: Workshop): CopilotScopes<PlanScope> {
     readable: ({ plan, notes }) => [`plan:${plan.id}`, ...notes.map((note) => `note:${note.id}`)],
     pathOf: planPath,
     // The session of a plan has only the notes that each reader of the plan reads.
-    shared: ({ plan, notes }) => ({ plan, notes: notes.filter((note) => plan.readers.every((reader) => note.readers.includes(reader))) }),
+    ...(each ? {} : { shared: ({ plan, notes }: PlanScope): PlanScope => ({ plan, notes: notes.filter((note) => plan.readers.every((reader) => note.readers.includes(reader))) }) }),
     hits: ({ notes }, text, memory) => {
       const asked = wordsOf(text);
       const found = notes.filter((note) => asked.some((word) => note.text.toLowerCase().includes(word)));
@@ -143,6 +143,8 @@ export interface SampleOptions extends Pick<CopilotOptions<PlanScope, ShowNotes>
   readonly engine?: CopilotEngine | undefined;
   readonly shop?: Workshop | undefined;
   readonly store?: AiSessionStore | undefined;
+  /** True gives the session of a plan each note that the person of the question reads. Then only the evidence of a turn holds the rights. */
+  readonly eachNote?: boolean | undefined;
 }
 
 /** The sample host: its records, its copilot and its procedures. */
@@ -164,7 +166,7 @@ const FIELDS = { board: z.string().max(80).optional() };
 
 /** This function starts the copilot on the workshop. */
 export function sampleHost(options: SampleOptions = {}): SampleHost {
-  const { shop = new Workshop(), answer = () => words("Hello."), engine: given, blocks, ...limits } = options;
+  const { shop = new Workshop(), answer = () => words("Hello."), engine: given, blocks, eachNote = false, ...limits } = options;
   const fake = fakeEngine(answer);
   const ofShop = workshopProcedures(shop);
   const find = (path: string): AnyProcedure | undefined => ofShop.find((one) => one.path.join(".") === path);
@@ -192,7 +194,7 @@ export function sampleHost(options: SampleOptions = {}): SampleHost {
     hidden: (error) => error instanceof SampleNoRight, refused: (error) => error instanceof SampleRefusal,
   });
   const copilot = new Copilot<PlanScope, ShowNotes>({
-    ...limits, engine: given ?? fake, people, scopes: planScopes(shop), files: sampleFiles(shop), step: turnStep,
+    ...limits, engine: given ?? fake, people, scopes: planScopes(shop, eachNote), files: sampleFiles(shop), step: turnStep,
     system: ({ kind }) => (kind === "project" ? PROJECT_SYSTEM : PERSON_SYSTEM),
     tools: (session) => sampleTools(shop, reads, session),
     permits: (memory, reader) => reads.permits(memory, reader),
