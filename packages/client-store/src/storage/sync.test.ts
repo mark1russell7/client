@@ -600,6 +600,48 @@ describe("HybridStorage feed (CLI-21)", () => {
   });
 });
 
+describe("A reset of the feed whose pull fails", () => {
+  /** This function gives a storage that got a reset, and whose full pull failed. Its copy has an item that the remote does not have. */
+  async function afterFailedReset() {
+    const remote = remoteOf();
+    await remote.data.set("a", { n: 1 });
+    const local = new DurableLocal();
+    const syncState = new MemorySyncStateStore();
+    const feed = new TestFeed();
+    const hybrid = new HybridStorage<Item>(remote.storage, { ...base, mode: "read-only", local, syncState, feed });
+    await vi.waitFor(async () => expect((await syncState.load())?.cursor).toBe(await versionNow(remote.data)));
+    await local.set("gone", { n: 9 });
+    const read = remote.data.getChangesSince;
+    remote.data.getChangesSince = () => Promise.reject(new Error("The connection is gone"));
+    feed.hint({ changed: [], deleted: [], reset: true });
+    await vi.waitFor(() => expect(hybrid.getStatus().error?.operation).toBe("pull"));
+    remote.data.getChangesSince = read;
+    return { remote, local, syncState, feed, hybrid };
+  }
+
+  it("makes the next pull read the remote in full", async () => {
+    const { remote, feed, hybrid } = await afterFailedReset();
+    feed.gap();
+    await vi.waitFor(() => expect(hybrid.getStatus().error).toBeUndefined());
+    expect(remote.sinces.at(-1)).toBeUndefined();
+    expect(await hybrid.getIds()).toEqual(["a"]);
+    // The full pull succeeded: the pulls start from the cursor again
+    feed.gap();
+    await vi.waitFor(async () => expect(remote.sinces.at(-1)).toBe(await versionNow(remote.data)));
+    await hybrid.close();
+  });
+
+  it("makes the first pull after a restart read the remote in full", async () => {
+    const { remote, local, syncState, hybrid } = await afterFailedReset();
+    await vi.waitFor(async () => expect((await syncState.load())?.cursor).toBeUndefined());
+    await hybrid.close();
+    const next = new HybridStorage<Item>(remote.storage, { ...base, mode: "read-only", local, syncState });
+    await next.syncFromRemote();
+    expect(await next.getIds()).toEqual(["a"]);
+    await next.close();
+  });
+});
+
 describe("The rules of the store (CLI-21)", () => {
   it("a pull never erases a live change that arrived during the pull: the delta applies after it", async () => {
     const remote = remoteOf();

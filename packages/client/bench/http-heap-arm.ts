@@ -37,8 +37,14 @@ if (!Number.isInteger(calls) || calls < 1 || !Number.isInteger(windows) || windo
 const gc = (globalThis as { gc?: () => void }).gc;
 if (gc === undefined) throw new Error("this process needs --expose-gc");
 
+// `tsx` turns the source maps on. Node.js then parses the map of each file of an error stack at the first read of the
+// stack, and keeps it: one map had 13 bytes for each call of 24,000. It is not an object of a call.
+process.setSourceMapsEnabled(false);
+
 const CLIENTS = 4;
 const kept: object[] = [];
+/** True when the next call reads one error stack. The first window does it, so a run always shows a source map that Node.js keeps. */
+let stackDue = false;
 const sleep = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time));
 
 /** This function waits `time` milliseconds, or until the signal aborts. */
@@ -65,6 +71,10 @@ const registry = createRegistry({
       .meta({ effects })
       .handler(async ({ n }) => {
         if (values.leak) kept.push({ n });
+        if (stackDue) {
+          stackDue = false;
+          void new Error("One stack in the window").stack;
+        }
         return n;
       })
       .build(),
@@ -150,6 +160,7 @@ const before = writeHeapSnapshot(join(folder, "before.heapsnapshot"));
 let used = await rest();
 /** The growth of `heapUsed` in each window, in bytes for each call */
 const perWindow: number[] = [];
+stackDue = true;
 for (let window = 0; window < windows; window++) {
   await send();
   const now = await rest();

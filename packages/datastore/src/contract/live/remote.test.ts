@@ -109,6 +109,19 @@ const byId = (rows: readonly LiveRow[]): LiveRow[] => [...rows].sort((a, b) => (
 const rowsOf = async (copy: HybridStorage<LiveRow>): Promise<LiveRow[]> => byId(await copy.getAll());
 const holds = (copy: HybridStorage<LiveRow>, source: MemoryLiveSource) => async (): Promise<boolean> => JSON.stringify(await rowsOf(copy)) === JSON.stringify(source.rows());
 
+/**
+ * This function waits until the saved position of a page is the head of the source, for 5 s at most. The same rows do not
+ * tell the end: a page that is behind can have the rows of the head for a moment, and then show a row that left later.
+ */
+async function untilHead(indexedDB: IDBFactory, source: MemoryLiveSource, name = "asks"): Promise<void> {
+  const position = new IndexedDbSyncStateStore(`${name}-position`, { indexedDB });
+  try {
+    await until(async () => (await position.load())?.cursor === String(source.head()));
+  } finally {
+    await position.close();
+  }
+}
+
 const STRATEGIES: ReadonlyArray<readonly [string, (client: Client) => LiveStrategy]> = [
   ["a stream", (client) => streamStrategy(client, PATH, "local")],
   ["a long poll", (client) => longPollStrategy(client, PATH, 30)],
@@ -240,6 +253,70 @@ describe("the saved copy of a live query", () => {
     await until(async () => (await page.size()) === 2);
     await until(async () => (await page.size()) === 1);
     expect(asked).toEqual([undefined, undefined]);
+  });
+
+  it("a reset whose new read fails stays: the next read gives each row again", async () => {
+    const row = (id: string, version: number): LiveRow => ({ id, version, values: {} });
+    const asked: Array<number | undefined> = [];
+    const strategy: LiveStrategy = {
+      name: "local",
+      async *open(since) {
+        asked.push(since);
+        if (asked.length === 1) {
+          yield { type: "snapshot", position: 4, rows: [row("a", 1), row("b", 4)] };
+          yield { type: "caught-up", position: 4 };
+          await sleep(20);
+          yield { type: "reset", reason: "query-changed" };
+          return;
+        }
+        if (asked.length === 2) throw new Error("The connection is gone");
+        if (since === undefined) yield { type: "snapshot", position: 4, rows: [row("b", 4)] };
+        yield { type: "caught-up", position: 4 };
+        await sleep(10_000);
+      },
+    };
+    const page = openPage(liveQueryRemote(strategy, { retryMs: 5 }), new IDBFactory());
+    await until(async () => (await page.size()) === 2);
+    await until(() => asked.length === 3);
+    await sleep(20);
+    expect((await rowsOf(page)).map(({ id }) => id)).toEqual(["b"]);
+    expect(asked).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("a page that is behind can have the rows of the head for a moment, and only its position tells the end", async () => {
+    const source = memoryLiveSource({ admits: (values) => values["status"] === "open" });
+    source.write(set("b", 1));
+    source.write(set("b", 1, "done"));
+    const steps = [0, 1].map(() => {
+      let go!: () => void;
+      return { done: new Promise<void>((resolve) => (go = resolve)), go };
+    });
+    const strategy: LiveStrategy = {
+      name: "local",
+      async *open() {
+        yield { type: "snapshot", position: 0, rows: [] };
+        yield { type: "caught-up", position: 0 };
+        await steps[0]!.done;
+        yield { type: "changes", from: 0, position: 1, rows: [{ id: "b", version: 1, values: { n: 1, status: "open" } }], out: [] };
+        await steps[1]!.done;
+        yield { type: "changes", from: 1, position: 2, rows: [], out: [{ id: "b", version: 2 }] };
+        await sleep(10_000);
+      },
+    };
+    const indexedDB = new IDBFactory();
+    const page = openPage(liveQueryRemote(strategy), indexedDB);
+    let ended = false;
+    const end = untilHead(indexedDB, source).then(() => (ended = true));
+    await until(() => page.getStatus().lastSync !== undefined);
+    expect(await holds(page, source)()).toBe(true);
+    await sleep(20);
+    expect(ended).toBe(false);
+    steps[0]!.go();
+    await until(async () => (await page.size()) === 1);
+    expect(ended).toBe(false);
+    steps[1]!.go();
+    await end;
+    expect(await rowsOf(page)).toEqual(source.rows());
   });
 
   it("keeps the name of the log with the position", async () => {
@@ -455,51 +532,83 @@ const writeArb: fc.Arbitrary<LiveSourceWrite> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ type: fc.constant("delete" as const), id: fc.constantFrom("a", "b", "c") }) },
 );
 
+/**
+ * This function does the writes while a page reads through a link with the faults of the plan of `seed`. The page starts
+ * again after half of the writes. At the head of the source, its copy has the rows of the query.
+ */
+async function endsWithTheRows(writes: readonly LiveSourceWrite[], seed: number, keep: number): Promise<void> {
+  const source = memoryLiveSource({ admits: (values) => values["status"] === "open", keep });
+  const plan = faultPlanOf(
+    faultPlan({ connections: 200, perConnection: 4, kinds: { cut: 2, delay: 1, duplicate: 2, reorder: 3 }, within: { frame: 12 }, directions: ["down"], ranges: { delayMs: [1, 10], delayForMs: [5, 20], reorderCount: [2, 3], reorderHoldMs: [5, 20], duplicateCopies: [1, 2] } }, seed).faults,
+  );
+  let connection = 0;
+  const strategy: LiveStrategy = {
+    name: "local",
+    async *open(since, signal) {
+      const queue: LiveMessage[] = [];
+      const link = frameLinkOf({ plan, connection: connection++, clock: realClock, deliver: { up: () => undefined, down: (frame) => queue.push(JSON.parse(new TextDecoder().decode(frame)) as LiveMessage) } });
+      signal.addEventListener("abort", () => link.stop(), { once: true });
+      void (async () => {
+        for await (const message of liveSession(source, { since, signal, beatMs: 20 })) if (!link.send("down", new TextEncoder().encode(JSON.stringify(message)))) return;
+      })();
+      while (!signal.aborted) {
+        const message = queue.shift();
+        if (message !== undefined) yield message;
+        else if (link.close !== undefined) throw new Error("The link closed");
+        else await sleep(1);
+      }
+    },
+  };
+  const indexedDB = new IDBFactory();
+  let page = openPage(liveQueryRemote(strategy, { retryMs: 2, maxRetryMs: 20, idleMs: 200 }), indexedDB);
+  try {
+    for (const [index, write] of writes.entries()) {
+      source.write(write);
+      await sleep(2);
+      if (index !== Math.floor(writes.length / 2)) continue;
+      await page.close();
+      open.delete(page);
+      page = openPage(liveQueryRemote(strategy, { retryMs: 2, maxRetryMs: 20, idleMs: 200 }), indexedDB);
+    }
+    await untilHead(indexedDB, source);
+    expect(await rowsOf(page)).toEqual(source.rows());
+  } finally {
+    await page.close();
+    open.delete(page);
+  }
+}
+
 describe("the saved copy with faults", () => {
   it("ends with the rows of the query after cuts, repeats, a new order and a restart of the page", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(writeArb, { minLength: 8, maxLength: 30 }), fc.nat(), fc.integer({ min: 2, max: 12 }), async (writes, seed, keep) => {
-        const source = memoryLiveSource({ admits: (values) => values["status"] === "open", keep });
-        const plan = faultPlanOf(
-          faultPlan({ connections: 200, perConnection: 4, kinds: { cut: 2, delay: 1, duplicate: 2, reorder: 3 }, within: { frame: 12 }, directions: ["down"], ranges: { delayMs: [1, 10], delayForMs: [5, 20], reorderCount: [2, 3], reorderHoldMs: [5, 20], duplicateCopies: [1, 2] } }, seed).faults,
-        );
-        let connection = 0;
-        const strategy: LiveStrategy = {
-          name: "local",
-          async *open(since, signal) {
-            const queue: LiveMessage[] = [];
-            const link = frameLinkOf({ plan, connection: connection++, clock: realClock, deliver: { up: () => undefined, down: (frame) => queue.push(JSON.parse(new TextDecoder().decode(frame)) as LiveMessage) } });
-            signal.addEventListener("abort", () => link.stop(), { once: true });
-            void (async () => {
-              for await (const message of liveSession(source, { since, signal, beatMs: 20 })) if (!link.send("down", new TextEncoder().encode(JSON.stringify(message)))) return;
-            })();
-            while (!signal.aborted) {
-              const message = queue.shift();
-              if (message !== undefined) yield message;
-              else if (link.close !== undefined) throw new Error("The link closed");
-              else await sleep(1);
-            }
-          },
-        };
-        const indexedDB = new IDBFactory();
-        let page = openPage(liveQueryRemote(strategy, { retryMs: 2, maxRetryMs: 20, idleMs: 200 }), indexedDB);
-        try {
-          for (const [index, write] of writes.entries()) {
-            source.write(write);
-            await sleep(2);
-            if (index !== Math.floor(writes.length / 2)) continue;
-            await page.close();
-            open.delete(page);
-            page = openPage(liveQueryRemote(strategy, { retryMs: 2, maxRetryMs: 20, idleMs: 200 }), indexedDB);
-          }
-          await until(holds(page, source)).catch(() => undefined);
-          expect(await rowsOf(page)).toEqual(source.rows());
-        } finally {
-          await page.close();
-          open.delete(page);
-        }
-      }),
+      fc.asyncProperty(fc.array(writeArb, { minLength: 8, maxLength: 30 }), fc.nat(), fc.integer({ min: 2, max: 12 }), endsWithTheRows),
       { numRuns: 15 },
     );
+  });
+
+  // The query has no row after the write 17 and after the last write. Between them, the row b is in the query.
+  it("ends with no row when the last two writes put a row in the query and take it out", async () => {
+    const writes: readonly LiveSourceWrite[] = [
+      set("a", 48),
+      set("a", 78),
+      set("a", 31, "done"),
+      set("c", 23, "done"),
+      set("b", 72),
+      set("a", 91),
+      set("c", 67),
+      set("b", 21),
+      set("a", 66),
+      { type: "delete", id: "a" },
+      set("a", 95),
+      { type: "delete", id: "c" },
+      set("c", 57),
+      set("a", 29, "done"),
+      set("b", 36),
+      { type: "delete", id: "b" },
+      set("c", 51, "done"),
+      set("b", 17),
+      set("b", 87, "done"),
+    ];
+    await endsWithTheRows(writes, 130630944, 2);
   });
 });
