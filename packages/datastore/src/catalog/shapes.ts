@@ -286,8 +286,8 @@ export const FEATURE_FORMS: Readonly<Record<FeatureKind, FeatureForm>> = {
 /** The names of the fields that only some kinds of a feature have. */
 export const FEATURE_PARTS: readonly (keyof FeatureParts)[] = ["head", "options", "type", "kept", "unique", "where", "event", "sequence", "routine", "arguments", "position"];
 
-/** The kinds of a feature with rows. A check, an index or a trigger can be a part of one. */
-export const FEATURES_WITH_ROWS: readonly FeatureKind[] = ["table", "view", "kept-view"];
+/** The kinds of a feature with rows. A check, an index, a trigger or a partition can be a part of one. */
+export const FEATURES_WITH_ROWS: readonly FeatureKind[] = ["table", "view", "kept-view", "partition"];
 
 /**
  * This function gives a key for the place of the name of a feature. The key has its kind, its owner and the arguments of a routine.

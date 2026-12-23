@@ -30,6 +30,22 @@ describe("the records of the features of a store", () => {
     expect([kept!.kind, first!.container, second!.container]).toEqual(["kept-view", kept!.id, "tbl-people0000"]);
   });
 
+  it("have each partition of a partition, at each depth and in each order of the store", () => {
+    const partOf = (stored: string, owner: string, text = "FOR VALUES IN (1)"): StoreFeature => ({ kind: "partition", stored, owner, text });
+    const table: StoreFeature = { kind: "table", stored: "visits", text: "(day date)" };
+    // The way of a table to divide its rows has the name of the table, and it does not take the place of the table.
+    const divided = partOf("visits", "visits", "PARTITION BY RANGE (day)");
+    const trigger: StoreFeature = { kind: "trigger", stored: "told", owner: "week", event: "AFTER INSERT", text: "EXECUTE FUNCTION tell()" };
+    const found = [table, divided, partOf("year", "visits"), partOf("month", "year"), partOf("week", "month"), trigger];
+    const records = featureRecords(CONTRACT_CATALOG, "other", found);
+    const idOf = (stored: string, kind = "partition"): string => records.find((one) => one.stored === stored && one.kind === kind)!.id;
+    expect(records.map(({ stored, container }) => [stored, container])).toEqual([
+      ["visits", undefined], ["month", idOf("year")], ["visits", idOf("visits", "table")], ["week", idOf("month")], ["year", idOf("visits", "table")], ["told", idOf("week")],
+    ]);
+    expect(featureRecords(CONTRACT_CATALOG, "other", [...found].reverse())).toEqual(records);
+    expect(featureRecords(CONTRACT_CATALOG, "other", [partOf("a", "b"), partOf("b", "a")])).toEqual([]);
+  });
+
   it("do not include a name of the adapter", () => {
     expect(["_datastore_meta", "ix:s-people", "feed:1"].map(isAdapterName)).toEqual([true, true, true]);
     expect(["names", "fix:1"].map(isAdapterName)).toEqual([false, false]);

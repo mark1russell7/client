@@ -4,14 +4,17 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { storeFeature, type StoreFeature } from "../../contract/features.js";
+import { checkCatalog } from "../../catalog/check.js";
+import { featureRecords, storeFeature, type StoreFeature } from "../../contract/features.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "../../mysql/dialect.js";
 import { postgresDialect } from "../../postgres/dialect.js";
+import { CONTRACT_CATALOG } from "../../testing/fixtures.js";
 import type { SqlDialect } from "../dialect.js";
 import { runNow, type SqlRecord, type SqlStatement } from "../program.js";
 import { SQLITE_NATIVE } from "../native/sqlite.js";
 import { plainTable } from "./mysql.js";
 import { readFeatures } from "./plan.js";
+import { featureUnits } from "./units.js";
 import { dropText, makeText } from "./write.js";
 
 const POSTGRES = postgresDialect({ schema: "My garden", writer: "w" });
@@ -145,6 +148,19 @@ describe("the features of Postgres", () => {
     expect(statementOf("visits_2026")).toBe(`CREATE TABLE "My garden"."visits_2026" PARTITION OF "My garden"."visits" FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')`);
     expect(statementOf("ticket")).toBe(`CREATE SEQUENCE "My garden"."ticket" AS integer START WITH 100 INCREMENT BY -10 MINVALUE 1 MAXVALUE 1000 CACHE 5 CYCLE`);
     expect(statementOf("kept")).toBe(`CREATE MATERIALIZED VIEW "My garden"."kept" AS  SELECT 1 AS a`);
+  });
+
+  it("make a partition of a partition after its owner, also when its name comes first", () => {
+    const part: StoreFeature = { kind: "partition", stored: "a_hash", owner: "visits_2026", text: "FOR VALUES WITH (MODULUS 1, REMAINDER 0)" };
+    const divided = found.map((one) => (one.stored === "visits_2026" ? { ...one, text: `${one.text!} PARTITION BY HASH (guests)` } : one));
+    const catalog = { ...CONTRACT_CATALOG, features: featureRecords(CONTRACT_CATALOG, POSTGRES.system, [part, ...divided]) };
+    expect(checkCatalog(catalog).problems).toEqual([]);
+    const units = featureUnits(POSTGRES, catalog).filter(({ feature }) => [feature.stored, feature.owner].some((name) => name?.startsWith("visits")));
+    expect(units.map(({ feature, clauses }) => makeText(POSTGRES, feature, clauses))).toEqual([
+      'CREATE TABLE "My garden"."visits" (day date NOT NULL) PARTITION BY RANGE (day)',
+      `CREATE TABLE "My garden"."visits_2026" PARTITION OF "My garden"."visits" FOR VALUES FROM ('2026-01-01') TO ('2027-01-01') PARTITION BY HASH (guests)`,
+      'CREATE TABLE "My garden"."a_hash" PARTITION OF "My garden"."visits_2026" FOR VALUES WITH (MODULUS 1, REMAINDER 0)',
+    ]);
   });
 
   it("go with the names of their tables and the types of their arguments", () => {
