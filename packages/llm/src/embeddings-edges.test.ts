@@ -25,6 +25,10 @@ describe("the options of llm.embed", () => {
     expect(() => embeddingSettings({ apiKeyEnv: "not a name" })).toThrow("must be the name of a variable");
   });
 
+  it.each(["", "-bad", "two words", "m".repeat(201)])("refuses the model %j, which is not a model ID", (model) => {
+    expect(() => embeddingSettings({ model })).toThrow("embeddings.model must be a model ID");
+  });
+
   it("keeps the variable and the model that a host names for another server", () => {
     expect(embeddingSettings({ baseUrl: "http://127.0.0.1:8080", apiKeyEnv: "LOCAL_KEY", model: "local" })).toEqual({
       baseUrl: "http://127.0.0.1:8080",
@@ -41,10 +45,17 @@ describe("the answer of an embeddings route", () => {
     ["a list that is too short", data(), "has 0 vectors for 1 texts"],
     ["an item that is not a record", data(1), "has a bad index"],
     ["an index past the end", data({ index: 1, embedding: [1] }), "has a bad index"],
+    ["an item with no index", data({ embedding: [1] }), "has a bad index"],
+    ["an index below 0", data({ index: -1, embedding: [1] }), "has a bad index"],
+    ["an index that is not an integer", data({ index: 0.5, embedding: [1] }), "has a bad index"],
     ["a vector with no number", data({ index: 0, embedding: [] }), "not a list of numbers"],
     ["a vector with a text", data({ index: 0, embedding: ["1"] }), "not a list of numbers"],
   ])("refuses %s", (_name, text, reason) => {
     expect(() => readEmbeddings(text, 1)).toThrow(reason);
+  });
+
+  it("refuses an index that two items have", () => {
+    expect(() => readEmbeddings(data({ index: 0, embedding: [1] }, { index: 0, embedding: [2] }), 2)).toThrow("has a bad index");
   });
 
   it("gives no model and 0 tokens when the server gives neither", () => {
@@ -54,6 +65,32 @@ describe("the answer of an embeddings route", () => {
   it("refuses vectors of different lengths", async () => {
     const fetch = async (): Promise<Response> => Response.json({ data: [{ index: 0, embedding: [1] }, { index: 1, embedding: [1, 2] }] });
     await expect(call({ texts: ["a", "b"], role: "query" }, { fetch, env: { OPENAI_API_KEY: KEY } })).rejects.toThrow("different lengths");
+  });
+
+  it("refuses vectors of different lengths in two batches", async () => {
+    let sent = 0;
+    const fetch = async (): Promise<Response> => Response.json({ data: [{ index: 0, embedding: new Array<number>(++sent).fill(1) }] });
+    await expect(call({ texts: ["a", "b"], role: "query", batchSize: 1 }, { fetch, env: { OPENAI_API_KEY: KEY } })).rejects.toThrow("different lengths");
+    expect(sent).toBe(2);
+  });
+});
+
+describe("an input of llm.embed that is not valid", () => {
+  it.each([
+    ["no texts", { texts: [] }],
+    ["an empty text", { texts: [""] }],
+    ["a batch of 0 texts", { texts: ["a"], batchSize: 0 }],
+    ["a batch of more texts than the API takes", { texts: ["a"], batchSize: 2049 }],
+    ["a model that is not a model ID", { texts: ["a"], model: "-bad" }],
+    ["an unknown role", { texts: ["a"], role: "other" }],
+  ])("refuses %s before it sends", async (_name, input) => {
+    let sent = 0;
+    const fetch = async (): Promise<Response> => {
+      sent += 1;
+      return Response.json({ data: [{ index: 0, embedding: [1] }] });
+    };
+    await expect(call({ role: "document", ...input }, { fetch, env: { OPENAI_API_KEY: KEY } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(sent).toBe(0);
   });
 });
 

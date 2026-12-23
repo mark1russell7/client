@@ -25,6 +25,10 @@ export type EnvSource = Readonly<Record<string, string | undefined>>;
 /** The `fetch` that the procedures use. A test gives a fake one. */
 export type FetchFunction = (url: string, init: RequestInit) => Promise<Response>;
 
+/** The form of a model ID, for an input and for an option of the module. */
+export const MODEL_ID: RegExp = /^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/;
+/** The most characters of a model ID. */
+export const MAX_MODEL_ID_CHARS = 200;
 /** The default model of the module. */
 export const DEFAULT_MODEL = "claude-sonnet-5-5";
 /** The default environment variable of the API key. */
