@@ -83,6 +83,23 @@ describe("the SQL text of a query", () => {
     expect(mysql).not.toMatch(/NULLS|"/);
   });
 
+  it.each([
+    ["SQLite", SQLITE_DIALECT],
+    ["Postgres", postgresDialect({ schema: "garden", writer: "w" })],
+    ["MySQL", MYSQL_DIALECT],
+    ["MariaDB", MARIADB_DIALECT],
+  ])("stops at one row more than the most rows in the dialect of %s", async (_name, dialect) => {
+    const [plan] = Object.values(await plansOf()).filter(({ query }) => query.limit === undefined);
+    const limitOf = (limit: number | undefined, maxRows: number | undefined): unknown => {
+      const query = limit === undefined ? plan!.query : { ...plan!.query, limit };
+      const { text, parameters } = compileSql(dialect, { ...plan!, query, maxRows });
+      const word = / LIMIT (\S+)$/.exec(text)?.[1];
+      if (word === undefined) return undefined;
+      return dialect.expressions.limit === "mark" ? parameters.at(-1) : Number(word);
+    };
+    expect([limitOf(undefined, undefined), limitOf(undefined, 5), limitOf(2, 5), limitOf(9, 5), limitOf(9, undefined)]).toEqual([undefined, 6, 2, 6, 9]);
+  });
+
   it("is not there for a document with a problem", () => {
     expect(() => compileSql(SQLITE_DIALECT, { query: { format: "query/1", from: { table: "nothing" } }, tables: {} } as unknown as StorePlan)).toThrow(/has no SQL text/);
   });
