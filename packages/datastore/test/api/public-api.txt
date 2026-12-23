@@ -111,11 +111,21 @@ GraphWriteOutput: dist/graph/procedure-schemas.d.ts#GraphWriteOutput
 GraphWriteOutputSchema: dist/graph/procedure-schemas.d.ts#GraphWriteOutputSchema
 type HostRow: dist/file-cell/read.d.ts#HostRow
 HostStore: dist/module.d.ts#HostStore
+MigrationPlanInput: dist/owner-types.d.ts#MigrationPlanInput
+MigrationPlanInputSchema: dist/owner-types.d.ts#MigrationPlanInputSchema
+MigrationPlanOutput: dist/owner-types.d.ts#MigrationPlanOutput
+MigrationPlanOutputSchema: dist/owner-types.d.ts#MigrationPlanOutputSchema
+MigrationPlanSchema: dist/owner-types.d.ts#MigrationPlanSchema
+MigrationRunInput: dist/owner-types.d.ts#MigrationRunInput
+MigrationRunInputSchema: dist/owner-types.d.ts#MigrationRunInputSchema
+MigrationRunOutput: dist/owner-types.d.ts#MigrationRunOutput
+MigrationRunOutputSchema: dist/owner-types.d.ts#MigrationRunOutputSchema
 OPEN_STORE_CODES: dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
 type OpenHostStore: dist/document/procedures.d.ts#OpenHostStore
 type OpenStoreHost: dist/document/procedures.d.ts#OpenStoreHost
 OpenStoreRefusal: dist/document/procedure-schemas.d.ts#OpenStoreRefusal
 type OpenStoreUse: dist/document/procedures.d.ts#OpenStoreUse
+type OwnerHostOptions: dist/owner.d.ts#OwnerHostOptions
 QueryNamesInput: dist/types.d.ts#QueryNamesInput
 QueryNamesInputSchema: dist/types.d.ts#QueryNamesInputSchema
 QueryNamesOutput: dist/types.d.ts#QueryNamesOutput
@@ -127,6 +137,13 @@ StoreChangeInput: dist/document/procedure-schemas.d.ts#StoreChangeInput
 StoreChangeInputSchema: dist/document/procedure-schemas.d.ts#StoreChangeInputSchema
 StoreChangeOutput: dist/document/procedure-schemas.d.ts#StoreChangeOutput
 StoreChangeOutputSchema: dist/document/procedure-schemas.d.ts#StoreChangeOutputSchema
+StoreDriftOutput: dist/owner-types.d.ts#StoreDriftOutput
+StoreDriftOutputSchema: dist/owner-types.d.ts#StoreDriftOutputSchema
+StoreImportOutput: dist/owner-types.d.ts#StoreImportOutput
+StoreImportOutputSchema: dist/owner-types.d.ts#StoreImportOutputSchema
+StoreInput: dist/owner-types.d.ts#StoreInput
+StoreInputSchema: dist/owner-types.d.ts#StoreInputSchema
+StoreRefusal: dist/owner-types.d.ts#StoreRefusal
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
@@ -261,6 +278,7 @@ CapabilityLine: dist/contract/capabilities.d.ts#CapabilityLine
 CapabilityList: dist/contract/capabilities.d.ts#CapabilityList
 CatalogChange: dist/contract/datastore.d.ts#CatalogChange
 CatalogChanges: dist/contract/datastore.d.ts#CatalogChanges
+ChangeOptions: dist/contract/datastore.d.ts#ChangeOptions
 ClosedContext: dist/contract/closed.d.ts#ClosedContext
 ClosedPart: dist/contract/closed.d.ts#ClosedPart
 type ContainerData: dist/contract/operations.d.ts#ContainerData
@@ -391,6 +409,7 @@ type PlanStep: dist/contract/planner.d.ts#PlanStep
 type PlanStepName: dist/contract/planner.d.ts#PlanStepName
 type QueryExplanation: dist/contract/planner.d.ts#QueryExplanation
 RowProblem: dist/contract/refusal.d.ts#RowProblem
+STORE_FAULT_CODES: dist/contract/faults.d.ts#STORE_FAULT_CODES
 STREAM_BYTES: dist/contract/bucket.d.ts#STREAM_BYTES
 type StopFeed: dist/contract/key-space.d.ts#StopFeed
 StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
@@ -401,6 +420,8 @@ StoreContainer: dist/contract/adapter.d.ts#StoreContainer
 type StoreDocumentWrite: dist/contract/documents.d.ts#StoreDocumentWrite
 type StoreDocuments: dist/contract/documents.d.ts#StoreDocuments
 type StoreEnds: dist/contract/graphs.d.ts#StoreEnds
+StoreFault: dist/contract/faults.d.ts#StoreFault
+StoreFaultCode: dist/contract/faults.d.ts#StoreFaultCode
 type StoreGraph: dist/contract/graphs.d.ts#StoreGraph
 type StoreGraphEntry: dist/contract/graphs.d.ts#StoreGraphEntry
 type StoreIndex: dist/contract/documents.d.ts#StoreIndex
@@ -410,12 +431,14 @@ StorePlan: dist/contract/adapter.d.ts#StorePlan
 StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
 StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
 StoreReshape: dist/contract/adapter.d.ts#StoreReshape
+StoreWork: dist/contract/faults.d.ts#StoreWork
 StoreWrite: dist/contract/adapter.d.ts#StoreWrite
 TRANSACTION_LEVELS: dist/contract/operations.d.ts#TRANSACTION_LEVELS
 type TransactionLevel: dist/contract/operations.d.ts#TransactionLevel
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
 applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
 builtOn: dist/contract/capabilities.d.ts#builtOn
+catalogHash: dist/contract/definitions.d.ts#catalogHash
 changeNeeds: dist/contract/definitions.d.ts#changeNeeds
 compareNames: dist/contract/order.d.ts#compareNames
 definitionNeeds: dist/contract/definitions.d.ts#definitionNeeds
@@ -442,7 +465,9 @@ prepareDocumentQuery: dist/document/query.d.ts#prepareDocumentQuery
 readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
 rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
+storeFaultCode: dist/contract/faults.d.ts#storeFaultCode
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
+withFaults: dist/contract/faults.d.ts#withFaults
 withMappedTables: dist/document/mapping.d.ts#withMappedTables
 
 ## ./etcd (dist/etcd/index.d.ts): names
@@ -505,11 +530,85 @@ type SqliteGraphOptions: dist/graph/sqlite.d.ts#SqliteGraphOptions
 graphAdapter: dist/graph/index.d.ts#graphAdapter
 sqliteGraph: dist/graph/sqlite.d.ts#sqliteGraph
 
+## ./import (dist/import/index.d.ts): names
+
+DEPTH_LIMIT: dist/import/infer.d.ts#DEPTH_LIMIT
+DRIFT_KINDS: dist/import/drift.d.ts#DRIFT_KINDS
+DRIFT_PARTS: dist/import/drift.d.ts#DRIFT_PARTS
+DefinitionsReader: dist/import/attach.d.ts#DefinitionsReader
+Drift: dist/import/drift.d.ts#Drift
+DriftOptions: dist/import/drift.d.ts#DriftOptions
+FIELD_LIMIT: dist/import/infer.d.ts#FIELD_LIMIT
+FieldPath: dist/import/definitions.d.ts#FieldPath
+ImportNote: dist/import/catalog-of.d.ts#ImportNote
+ImportOptions: dist/import/catalog-of.d.ts#ImportOptions
+ImportedCatalog: dist/import/catalog-of.d.ts#ImportedCatalog
+InferOptions: dist/import/infer.d.ts#InferOptions
+InferredField: dist/import/catalog-of.d.ts#InferredField
+InferredFields: dist/import/infer.d.ts#InferredFields
+OTHER_TYPES: dist/import/definitions.d.ts#OTHER_TYPES
+SeenTypes: dist/import/definitions.d.ts#SeenTypes
+SqlFieldType: dist/import/sql-types.d.ts#SqlFieldType
+StoreContainerDefinition: dist/import/definitions.d.ts#StoreContainerDefinition
+StoreDefinitions: dist/import/definitions.d.ts#StoreDefinitions
+StoreField: dist/import/definitions.d.ts#StoreField
+StoreIndex: dist/import/definitions.d.ts#StoreIndex
+StoreKey: dist/import/definitions.d.ts#StoreKey
+StoreLink: dist/import/definitions.d.ts#StoreLink
+columnTypeOfSql: dist/import/sql-types.d.ts#columnTypeOfSql
+definitionsHash: dist/import/definitions.d.ts#definitionsHash
+driftOf: dist/import/drift.d.ts#driftOf
+holdsType: dist/import/sql-types.d.ts#holdsType
+importCatalog: dist/import/catalog-of.d.ts#importCatalog
+inferFields: dist/import/infer.d.ts#inferFields
+joinTypes: dist/import/infer.d.ts#joinTypes
+pathKey: dist/import/definitions.d.ts#pathKey
+pathWords: dist/import/definitions.d.ts#pathWords
+pathsKey: dist/import/definitions.d.ts#pathsKey
+typeWords: dist/import/infer.d.ts#typeWords
+withDefinitions: dist/import/attach.d.ts#withDefinitions
+
+## ./import/mongo (dist/import/mongo.d.ts): names
+
+DOCUMENT_LIMIT: dist/import/mongo.d.ts#DOCUMENT_LIMIT
+MongoReaderOptions: dist/import/mongo.d.ts#MongoReaderOptions
+bsonType: dist/import/mongo.d.ts#bsonType
+mongoReader: dist/import/mongo.d.ts#mongoReader
+
+## ./import/sqlite (dist/import/sqlite.d.ts): names
+
+SqliteReads: dist/import/sqlite.d.ts#SqliteReads
+sqliteDefinitions: dist/import/sqlite.d.ts#sqliteDefinitions
+sqliteReader: dist/import/sqlite.d.ts#sqliteReader
+
 ## ./memory (dist/memory/index.d.ts): names
 
 MEMORY_CAPABILITIES: dist/memory/index.d.ts#MEMORY_CAPABILITIES
 MemoryAdapterOptions: dist/memory/index.d.ts#MemoryAdapterOptions
 memoryAdapter: dist/memory/index.d.ts#memoryAdapter
+
+## ./migrate (dist/migrate/index.d.ts): names
+
+LockTable: dist/migrate/locks.d.ts#LockTable
+MIGRATION_FORMAT: dist/migrate/plan.d.ts#MIGRATION_FORMAT
+MigrationPlan: dist/migrate/plan.d.ts#MigrationPlan
+MigrationPlanning: dist/migrate/plan.d.ts#MigrationPlanning
+MigrationProblem: dist/migrate/plan.d.ts#MigrationProblem
+MigrationRun: dist/migrate/run.d.ts#MigrationRun
+MigrationStep: dist/migrate/plan.d.ts#MigrationStep
+PlanOptions: dist/migrate/plan.d.ts#PlanOptions
+RUN_OUTCOMES: dist/migrate/run.d.ts#RUN_OUTCOMES
+RunOptions: dist/migrate/run.d.ts#RunOptions
+STEP_STATES: dist/migrate/run.d.ts#STEP_STATES
+STORE_LOCKS: dist/migrate/locks.d.ts#STORE_LOCKS
+StepFailure: dist/migrate/run.d.ts#StepFailure
+StepLock: dist/migrate/locks.d.ts#StepLock
+type StepLoss: dist/migrate/count.d.ts#StepLoss
+StepNeed: dist/migrate/plan.d.ts#StepNeed
+type StepRows: dist/migrate/count.d.ts#StepRows
+StepState: dist/migrate/run.d.ts#StepState
+planMigration: dist/migrate/plan.d.ts#planMigration
+runMigration: dist/migrate/run.d.ts#runMigration
 
 ## ./module (dist/module.d.ts): names
 
@@ -1378,6 +1477,7 @@ export interface StoreAdapter {
     bucket?(container: StoreContainer): StoreBucket;
     documents?(container: StoreContainer, form: () => DocumentForm): StoreDocuments;
     graph?(container: StoreContainer, form: () => GraphForm): StoreGraph;
+    definitions?(): Promise<StoreDefinitions>;
     close(): Promise<void>;
 }
 
@@ -1854,6 +1954,7 @@ export type CatalogChange = {
     readonly ok: true;
     readonly catalog: Catalog;
     readonly records: number;
+    readonly unchecked?: true;
 } | {
     readonly ok: false;
     readonly problems: readonly string[];
@@ -1862,6 +1963,12 @@ export type CatalogChange = {
 
 ### dist/contract/datastore.d.ts#CatalogChanges
 export type CatalogChanges<C, P = unknown> = Pick<ChangeAlgebra<Catalog, C, P>, "apply" | "problemText">;
+
+### dist/contract/datastore.d.ts#ChangeOptions
+export interface ChangeOptions {
+    readonly base?: string | undefined;
+    readonly dryRun?: boolean | undefined;
+}
 
 ### dist/contract/datastore.d.ts#Datastore
 export interface Datastore<C = never> {
@@ -1879,7 +1986,9 @@ export interface Datastore<C = never> {
     write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     query(query: unknown): Promise<QueryResult>;
     explain(query: unknown): Promise<QueryExplanation>;
-    change(changes: readonly C[]): Promise<CatalogChange>;
+    change(changes: readonly C[], options?: ChangeOptions): Promise<CatalogChange>;
+    readonly readsDefinitions: boolean;
+    definitions(): Promise<StoreDefinitions>;
     close(): Promise<void>;
 }
 
@@ -1892,6 +2001,9 @@ export interface DatastoreOptions<C = never, P = unknown> {
 
 ### dist/contract/datastore.d.ts#openDatastore
 export declare function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C>;
+
+### dist/contract/definitions.d.ts#catalogHash
+export declare function catalogHash(catalog: Catalog): string;
 
 ### dist/contract/definitions.d.ts#changeNeeds
 export declare const changeNeeds: (before: Catalog, after: Catalog) => readonly CapabilityId[];
@@ -1965,6 +2077,31 @@ export interface StoreIndex {
     readonly id: string;
     readonly kind: "key" | "value" | "text";
 }
+
+### dist/contract/faults.d.ts#STORE_FAULT_CODES
+export declare const STORE_FAULT_CODES: readonly ["STORE_UNREACHABLE", "STORE_CUT", "STORE_TIMEOUT", "STORE_BUSY"];
+
+### dist/contract/faults.d.ts#StoreFault
+export declare class StoreFault extends Error {
+    readonly name = "StoreFault";
+    readonly code: StoreFaultCode;
+    readonly work: StoreWork;
+    readonly changed: "nothing" | "unknown";
+    readonly retryable: boolean;
+    constructor(code: StoreFaultCode, work: StoreWork, cause?: unknown);
+}
+
+### dist/contract/faults.d.ts#StoreFaultCode
+export type StoreFaultCode = (typeof STORE_FAULT_CODES)[number];
+
+### dist/contract/faults.d.ts#StoreWork
+export type StoreWork = "read" | "write" | "definitions";
+
+### dist/contract/faults.d.ts#storeFaultCode
+export declare function storeFaultCode(error: unknown): StoreFaultCode | undefined;
+
+### dist/contract/faults.d.ts#withFaults
+export declare function withFaults<T>(work: StoreWork, run: () => Promise<T>): Promise<T>;
 
 ### dist/contract/graphs.d.ts#EdgeEnd
 export interface EdgeEnd {
@@ -2496,7 +2633,7 @@ export declare class DatastoreRefusal extends Error {
 }
 
 ### dist/contract/refusal.d.ts#DatastoreRefusalCode
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
 ### dist/contract/refusal.d.ts#RowProblem
 export interface RowProblem {
@@ -3405,6 +3542,210 @@ export interface GraphStore {
     close(): Promise<void>;
 }
 
+### dist/import/attach.d.ts#DefinitionsReader
+export type DefinitionsReader = () => Promise<StoreDefinitions>;
+
+### dist/import/attach.d.ts#withDefinitions
+export declare function withDefinitions(adapter: StoreAdapter, definitions: DefinitionsReader): StoreAdapter;
+
+### dist/import/catalog-of.d.ts#ImportNote
+export interface ImportNote {
+    readonly container?: string;
+    readonly note: string;
+}
+
+### dist/import/catalog-of.d.ts#ImportOptions
+export interface ImportOptions {
+    readonly workspace: string;
+    readonly base?: Catalog;
+}
+
+### dist/import/catalog-of.d.ts#ImportedCatalog
+export interface ImportedCatalog {
+    readonly catalog: Catalog;
+    readonly changes: readonly SchemaChange[];
+    readonly inferred: readonly InferredField[];
+    readonly notes: readonly ImportNote[];
+}
+
+### dist/import/catalog-of.d.ts#InferredField
+export interface InferredField {
+    readonly field: string;
+    readonly container: string;
+    readonly name: string;
+    readonly seen: number;
+    readonly documents: number;
+    readonly share: number;
+    readonly types: SeenTypes;
+}
+
+### dist/import/catalog-of.d.ts#importCatalog
+export declare function importCatalog(definitions: StoreDefinitions, { workspace, base }: ImportOptions): ImportedCatalog;
+
+### dist/import/definitions.d.ts#FieldPath
+export type FieldPath = readonly string[];
+
+### dist/import/definitions.d.ts#OTHER_TYPES
+export declare const OTHER_TYPES = "*";
+
+### dist/import/definitions.d.ts#SeenTypes
+export type SeenTypes = Readonly<Record<string, number>>;
+
+### dist/import/definitions.d.ts#StoreContainerDefinition
+export interface StoreContainerDefinition {
+    readonly shape: "table" | "document";
+    readonly stored: string;
+    readonly declared: boolean;
+    readonly documents?: number;
+    readonly complete?: boolean;
+    readonly fields: readonly StoreField[];
+    readonly keys: readonly StoreKey[];
+    readonly indexes: readonly StoreIndex[];
+    readonly links: readonly StoreLink[];
+    readonly notes?: readonly string[];
+}
+
+### dist/import/definitions.d.ts#StoreDefinitions
+export interface StoreDefinitions {
+    readonly system: string;
+    readonly declared: boolean;
+    readonly containers: readonly StoreContainerDefinition[];
+    readonly notes?: readonly string[];
+}
+
+### dist/import/definitions.d.ts#StoreField
+export interface StoreField {
+    readonly path: FieldPath;
+    readonly value: ValueType;
+    readonly type?: string;
+    readonly holds?: readonly string[];
+    readonly declared?: string;
+    readonly required?: boolean;
+    readonly seen?: number;
+    readonly types?: SeenTypes;
+}
+
+### dist/import/definitions.d.ts#StoreIndex
+export interface StoreIndex {
+    readonly name: string;
+    readonly fields: readonly FieldPath[];
+    readonly kind: IndexRecord["kind"];
+}
+
+### dist/import/definitions.d.ts#StoreKey
+export interface StoreKey {
+    readonly name: string;
+    readonly fields: readonly FieldPath[];
+    readonly primary?: boolean;
+}
+
+### dist/import/definitions.d.ts#StoreLink
+export interface StoreLink {
+    readonly field: string;
+    readonly table: string;
+    readonly onDelete: DeleteRule;
+}
+
+### dist/import/definitions.d.ts#definitionsHash
+export declare function definitionsHash({ system, containers }: StoreDefinitions): string;
+
+### dist/import/definitions.d.ts#pathKey
+export declare const pathKey: (path: FieldPath) => string;
+
+### dist/import/definitions.d.ts#pathWords
+export declare const pathWords: (path: FieldPath) => string;
+
+### dist/import/definitions.d.ts#pathsKey
+export declare const pathsKey: (paths: readonly FieldPath[]) => string;
+
+### dist/import/drift.d.ts#DRIFT_KINDS
+export declare const DRIFT_KINDS: readonly ["missing", "extra", "different"];
+
+### dist/import/drift.d.ts#DRIFT_PARTS
+export declare const DRIFT_PARTS: readonly ["container", "field", "key", "index", "link"];
+
+### dist/import/drift.d.ts#Drift
+export interface Drift {
+    readonly kind: (typeof DRIFT_KINDS)[number];
+    readonly part: (typeof DRIFT_PARTS)[number];
+    readonly container: string;
+    readonly name: string;
+    readonly record?: string;
+    readonly property?: string;
+    readonly catalog: string | null;
+    readonly store: string | null;
+}
+
+### dist/import/drift.d.ts#DriftOptions
+export interface DriftOptions {
+    readonly capabilities?: Pick<CapabilityList, "unique" | "keys">;
+}
+
+### dist/import/drift.d.ts#driftOf
+export declare function driftOf(catalog: Catalog, definitions: StoreDefinitions, { capabilities }?: DriftOptions): Drift[];
+
+### dist/import/infer.d.ts#DEPTH_LIMIT
+export declare const DEPTH_LIMIT = 8;
+
+### dist/import/infer.d.ts#FIELD_LIMIT
+export declare const FIELD_LIMIT = 500;
+
+### dist/import/infer.d.ts#InferOptions
+export interface InferOptions {
+    readonly typeOf?: (value: unknown) => ValueType | undefined;
+}
+
+### dist/import/infer.d.ts#InferredFields
+export interface InferredFields {
+    readonly fields: readonly StoreField[];
+    readonly documents: number;
+    readonly notes: readonly string[];
+}
+
+### dist/import/infer.d.ts#inferFields
+export declare function inferFields(documents: Iterable<Readonly<Record<string, unknown>>>, { typeOf }?: InferOptions): InferredFields;
+
+### dist/import/infer.d.ts#joinTypes
+export declare function joinTypes(types: readonly ValueType[]): ValueType;
+
+### dist/import/infer.d.ts#typeWords
+export declare function typeWords({ type, format, items }: ValueType): string;
+
+### dist/import/mongo.d.ts#DOCUMENT_LIMIT
+export declare const DOCUMENT_LIMIT = 10000;
+
+### dist/import/mongo.d.ts#MongoReaderOptions
+export interface MongoReaderOptions {
+    readonly database: Db;
+    readonly prefix?: string;
+    readonly form?: "documents" | "rows";
+    readonly documents?: number;
+}
+
+### dist/import/mongo.d.ts#bsonType
+export declare function bsonType(value: unknown): ValueType | undefined;
+
+### dist/import/mongo.d.ts#mongoReader
+export declare function mongoReader({ database, prefix, form, documents }: MongoReaderOptions): DefinitionsReader;
+
+### dist/import/sql-types.d.ts#SqlFieldType
+export type SqlFieldType = Required<Pick<StoreField, "type" | "value" | "holds" | "declared">>;
+
+### dist/import/sql-types.d.ts#columnTypeOfSql
+export declare function columnTypeOfSql(declared: string): SqlFieldType;
+
+### dist/import/sql-types.d.ts#holdsType
+export declare function holdsType({ type, holds }: StoreField, wanted: string): boolean;
+
+### dist/import/sqlite.d.ts#SqliteReads
+export type SqliteReads = Pick<ReturnType<typeof openDatabase>, "prepare">;
+
+### dist/import/sqlite.d.ts#sqliteDefinitions
+export declare function sqliteDefinitions(db: SqliteReads): StoreDefinitions;
+
+### dist/import/sqlite.d.ts#sqliteReader
+export declare function sqliteReader(path: string, open?: Pick<OpenOptions, "busyTimeoutMs" | "trace">): DefinitionsReader;
+
 ### dist/memory/index.d.ts#MEMORY_CAPABILITIES
 export declare const MEMORY_CAPABILITIES: CapabilityList;
 
@@ -3417,11 +3758,134 @@ export interface MemoryAdapterOptions {
 ### dist/memory/index.d.ts#memoryAdapter
 export declare function memoryAdapter({ versionOf, now }?: MemoryAdapterOptions): StoreAdapter;
 
+### dist/migrate/count.d.ts#StepLoss
+export interface StepLoss {
+    readonly container: string;
+    readonly name: string;
+    readonly field?: string;
+    readonly fieldName?: string;
+    readonly values: number | null;
+}
+
+### dist/migrate/count.d.ts#StepRows
+export interface StepRows {
+    readonly container: string;
+    readonly name: string;
+    readonly rows: number | null;
+}
+
+### dist/migrate/locks.d.ts#LockTable
+export type LockTable = Readonly<Partial<Record<CapabilityId, StepLock>>>;
+
+### dist/migrate/locks.d.ts#STORE_LOCKS
+export declare const STORE_LOCKS: Readonly<Record<string, LockTable>>;
+
+### dist/migrate/locks.d.ts#StepLock
+export interface StepLock {
+    readonly scope: "store" | "container";
+    readonly stops: "writes" | "reads-and-writes";
+    readonly how: string;
+}
+
+### dist/migrate/plan.d.ts#MIGRATION_FORMAT
+export declare const MIGRATION_FORMAT = "migration/1";
+
+### dist/migrate/plan.d.ts#MigrationPlan
+export interface MigrationPlan {
+    readonly format: typeof MIGRATION_FORMAT;
+    readonly system: string;
+    readonly catalog: string;
+    readonly store?: string | undefined;
+    readonly steps: readonly MigrationStep[];
+}
+
+### dist/migrate/plan.d.ts#MigrationPlanning
+export type MigrationPlanning = {
+    readonly ok: true;
+    readonly plan: MigrationPlan;
+} | {
+    readonly ok: false;
+    readonly problems: readonly MigrationProblem[];
+};
+
+### dist/migrate/plan.d.ts#MigrationProblem
+export interface MigrationProblem {
+    readonly step?: number;
+    readonly code: string;
+    readonly message: string;
+    readonly capability?: CapabilityId;
+}
+
+### dist/migrate/plan.d.ts#MigrationStep
+export interface MigrationStep {
+    readonly change: SchemaChange;
+    readonly words: string;
+    readonly needs: readonly StepNeed[];
+    readonly touches: readonly StepRows[];
+    readonly checked: boolean;
+    readonly loses: readonly StepLoss[];
+    readonly locks: readonly StepLock[] | null;
+    readonly back: SchemaChange;
+}
+
+### dist/migrate/plan.d.ts#PlanOptions
+export interface PlanOptions {
+    readonly locks?: LockTable | undefined;
+}
+
+### dist/migrate/plan.d.ts#StepNeed
+export interface StepNeed {
+    readonly capability: CapabilityId;
+    readonly level: CapabilityLine["level"];
+}
+
+### dist/migrate/plan.d.ts#planMigration
+export declare function planMigration(store: Datastore<SchemaChange>, changes: readonly SchemaChange[], { locks }?: PlanOptions): Promise<MigrationPlanning>;
+
+### dist/migrate/run.d.ts#MigrationRun
+export interface MigrationRun {
+    readonly outcome: (typeof RUN_OUTCOMES)[number];
+    readonly steps: readonly StepState[];
+    readonly failure?: StepFailure;
+    readonly backFailure?: StepFailure;
+    readonly rest: readonly SchemaChange[];
+    readonly undo: readonly SchemaChange[];
+}
+
+### dist/migrate/run.d.ts#RUN_OUTCOMES
+export declare const RUN_OUTCOMES: readonly ["done", "stopped", "failed", "undone"];
+
+### dist/migrate/run.d.ts#RunOptions
+export interface RunOptions {
+    readonly signal?: {
+        readonly aborted: boolean;
+    } | undefined;
+    readonly onStep?: ((step: number, state: StepState) => void) | undefined;
+    readonly atStop?: "stay" | "back" | undefined;
+}
+
+### dist/migrate/run.d.ts#STEP_STATES
+export declare const STEP_STATES: readonly ["waiting", "done", "failed", "unknown", "undone"];
+
+### dist/migrate/run.d.ts#StepFailure
+export interface StepFailure {
+    readonly step: number;
+    readonly code: string;
+    readonly message: string;
+    readonly retryable: boolean;
+}
+
+### dist/migrate/run.d.ts#StepState
+export type StepState = (typeof STEP_STATES)[number];
+
+### dist/migrate/run.d.ts#runMigration
+export declare function runMigration(store: Datastore<SchemaChange>, plan: MigrationPlan, { signal, onStep, atStop }?: RunOptions): Promise<MigrationRun>;
+
 ### dist/module.d.ts#DATASTORE_MODULE_NAME
 export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
 
 ### dist/module.d.ts#DatastoreHostOptions
-export interface DatastoreHostOptions {
+export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
@@ -3604,6 +4068,90 @@ export interface MysqlPool {
 
 ### dist/mysql/index.d.ts#mysqlAdapter
 export declare function mysqlAdapter({ catalog, pool }: MysqlAdapterOptions): Promise<StoreAdapter>;
+
+### dist/owner-types.d.ts#MigrationPlanInput
+export interface MigrationPlanInput extends StoreInput {
+    readonly changes: readonly SchemaChange[];
+}
+
+### dist/owner-types.d.ts#MigrationPlanInputSchema
+export declare const MigrationPlanInputSchema: z.ZodType<MigrationPlanInput>;
+
+### dist/owner-types.d.ts#MigrationPlanOutput
+export type MigrationPlanOutput = {
+    readonly ok: true;
+    readonly plan: MigrationPlan;
+} | {
+    readonly ok: false;
+    readonly problems: readonly MigrationProblem[];
+} | StoreRefusal;
+
+### dist/owner-types.d.ts#MigrationPlanOutputSchema
+export declare const MigrationPlanOutputSchema: z.ZodType<MigrationPlanOutput>;
+
+### dist/owner-types.d.ts#MigrationPlanSchema
+export declare const MigrationPlanSchema: z.ZodType<MigrationPlan>;
+
+### dist/owner-types.d.ts#MigrationRunInput
+export interface MigrationRunInput extends StoreInput {
+    readonly plan: MigrationPlan;
+    readonly atStop?: "stay" | "back" | undefined;
+}
+
+### dist/owner-types.d.ts#MigrationRunInputSchema
+export declare const MigrationRunInputSchema: z.ZodType<MigrationRunInput>;
+
+### dist/owner-types.d.ts#MigrationRunOutput
+export type MigrationRunOutput = {
+    readonly ok: boolean;
+    readonly run: MigrationRun;
+} | StoreRefusal;
+
+### dist/owner-types.d.ts#MigrationRunOutputSchema
+export declare const MigrationRunOutputSchema: z.ZodType<MigrationRunOutput>;
+
+### dist/owner-types.d.ts#StoreDriftOutput
+export type StoreDriftOutput = {
+    readonly ok: true;
+    readonly system: string;
+    readonly drift: readonly Drift[];
+} | StoreRefusal;
+
+### dist/owner-types.d.ts#StoreDriftOutputSchema
+export declare const StoreDriftOutputSchema: z.ZodType<StoreDriftOutput>;
+
+### dist/owner-types.d.ts#StoreImportOutput
+export type StoreImportOutput = {
+    readonly ok: true;
+    readonly system: string;
+    readonly changes: readonly SchemaChange[];
+    readonly inferred: readonly InferredField[];
+    readonly notes: readonly ImportNote[];
+} | StoreRefusal;
+
+### dist/owner-types.d.ts#StoreImportOutputSchema
+export declare const StoreImportOutputSchema: z.ZodType<StoreImportOutput>;
+
+### dist/owner-types.d.ts#StoreInput
+export interface StoreInput {
+    readonly store: string;
+}
+
+### dist/owner-types.d.ts#StoreInputSchema
+export declare const StoreInputSchema: z.ZodType<StoreInput>;
+
+### dist/owner-types.d.ts#StoreRefusal
+export interface StoreRefusal {
+    readonly ok: false;
+    readonly code: string;
+    readonly message: string;
+    readonly retryable: boolean;
+}
+
+### dist/owner.d.ts#OwnerHostOptions
+export interface OwnerHostOptions {
+    readonly ownerOf?: (id: string, context: ProcedureContext) => Datastore<SchemaChange> | undefined | Promise<Datastore<SchemaChange> | undefined>;
+}
 
 ### dist/postgres/dialect.d.ts#PostgresDialectOptions
 export interface PostgresDialectOptions {
@@ -4084,7 +4632,9 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly codes: "procedures.datastore.move.codes";
     readonly files: "procedures.datastore.files";
     readonly fileBytes: "procedures.datastore.file.bytes";
+    readonly containers: "procedures.datastore.containers";
     readonly rows: "procedures.datastore.rows";
+    readonly run: "procedures.datastore.migration.outcome";
     readonly planStore: "procedures.datastore.plan.store";
     readonly planCore: "procedures.datastore.plan.core";
 };

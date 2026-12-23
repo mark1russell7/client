@@ -86,7 +86,8 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.indexes",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete"],
-    manage: ["datastore.tableMake", "datastore.change", "datastore.store.change"],
+    // The definitions of a store show each of its containers, so a read of them is not in the level read
+    manage: ["datastore.tableMake", "datastore.change", "datastore.store.change", "datastore.store.import", "datastore.store.drift", "datastore.migration.plan", "datastore.migration.run"],
   }),
   family("workflows", "Workflow documents", {
     read: ["workflow.check", "workflow.outputChoices"],

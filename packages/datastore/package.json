@@ -71,10 +71,30 @@
       "import": "./dist/graph/index.js",
       "default": "./dist/graph/index.js"
     },
+    "./import": {
+      "types": "./dist/import/index.d.ts",
+      "import": "./dist/import/index.js",
+      "default": "./dist/import/index.js"
+    },
+    "./import/mongo": {
+      "types": "./dist/import/mongo.d.ts",
+      "import": "./dist/import/mongo.js",
+      "default": "./dist/import/mongo.js"
+    },
+    "./import/sqlite": {
+      "types": "./dist/import/sqlite.d.ts",
+      "import": "./dist/import/sqlite.js",
+      "default": "./dist/import/sqlite.js"
+    },
     "./memory": {
       "types": "./dist/memory/index.d.ts",
       "import": "./dist/memory/index.js",
       "default": "./dist/memory/index.js"
+    },
+    "./migrate": {
+      "types": "./dist/migrate/index.d.ts",
+      "import": "./dist/migrate/index.js",
+      "default": "./dist/migrate/index.js"
     },
     "./module": {
       "types": "./dist/module.d.ts",
@@ -237,7 +257,9 @@
       "./catalog",
       "./contract",
       "./file-cell",
+      "./import",
       "./memory",
+      "./migrate",
       "./module",
       "./move",
       "./register"

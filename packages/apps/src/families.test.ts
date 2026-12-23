@@ -69,6 +69,10 @@ describe("APP_FAMILIES", () => {
     ["datastore.graph.set", "tables.write"],
     ["datastore.graph.delete", "tables.write"],
     ["datastore.store.change", "tables.manage"],
+    ["datastore.store.import", "tables.manage"],
+    ["datastore.store.drift", "tables.manage"],
+    ["datastore.migration.plan", "tables.manage"],
+    ["datastore.migration.run", "tables.manage"],
   ])("gives %s the right %s", (procedure, right) => {
     expect(rightOfProcedure(procedure)).toBe(right);
   });

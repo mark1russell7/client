@@ -7,6 +7,7 @@
 export * from "./capabilities.js";
 export * from "./closed.js";
 export * from "./adapter.js";
+export * from "./faults.js";
 export * from "./refusal.js";
 export {
   STREAM_BYTES,
@@ -22,7 +23,7 @@ export {
   type FileStreamOptions,
   type StoreBucket,
 } from "./bucket.js";
-export { changeNeeds, definitionNeeds } from "./definitions.js";
+export { catalogHash, changeNeeds, definitionNeeds } from "./definitions.js";
 export {
   PAGE_LIMIT,
   type EntryChange,
