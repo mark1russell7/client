@@ -97,10 +97,12 @@ export const pathWords = (path: FieldPath): string => path.join(".");
 
 /**
  * This function gives a hash of the definitions that the store declares. A plan of a migration keeps it. An inferred field
- * is not a part of it, because a new document can change such a field and no person changed a definition.
+ * is not a part of it, because a new document can change such a field and no person changed a definition. A collection that
+ * has only its first key is not a part of it for the same reason: the first document makes it.
  */
 export function definitionsHash({ system, containers }: StoreDefinitions): string {
-  const declared = containers.map(({ shape, stored, declared: has, fields, keys, indexes, links }) => ({ shape, stored, declared: has, fields: has ? byText(fields) : [], keys: byText(keys), indexes: byText(indexes), links: byText(links) }));
+  const bare = ({ declared: has, keys, indexes, links }: StoreContainerDefinition): boolean => !has && keys.every(({ primary }) => primary === true) && indexes.length === 0 && links.length === 0;
+  const declared = containers.filter((one) => !bare(one)).map(({ shape, stored, declared: has, fields, keys, indexes, links }) => ({ shape, stored, declared: has, fields: has ? byText(fields) : [], keys: byText(keys), indexes: byText(indexes), links: byText(links) }));
   return canonicalHash({ system, containers: byText(declared) });
 }
 

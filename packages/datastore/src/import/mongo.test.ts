@@ -8,7 +8,7 @@ import fc from "fast-check";
 import { Decimal128, Long, ObjectId, type Document } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { documentsDatabase, PLANT_INDEXES, PLANTS, type FakeCollection } from "../../test/documents-database.js";
-import { checkCatalog, fieldsOf, recordsIn, type Catalog } from "../catalog/index.js";
+import { checkCatalog, fieldsOf, recordsIn, type Catalog, type ValueType } from "../catalog/index.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../testing/fixtures.js";
 import { mongoIndexes } from "../mongo/index.js";
 import { definitionsHash, DEPTH_LIMIT, driftOf, FIELD_LIMIT, importCatalog, inferFields, type StoreDefinitions } from "./index.js";
@@ -75,6 +75,43 @@ describe("the import of a collection with no schema", () => {
     ]);
   });
 
+  it("adds only the new collections to a catalog, and gives a new one a free name", async () => {
+    const base = importCatalog(await read(GARDEN), { workspace: WORKSPACE }).catalog;
+    const named = { ...base, containers: base.containers!.map((container) => ({ ...container, name: "Pots" })) };
+    const both = await read({ ...GARDEN, pots: { documents: [{ _id: 1 }] } });
+    const next = importCatalog(both, { workspace: WORKSPACE, base: named });
+    expect(checkCatalog(next.catalog).problems).toEqual([]);
+    expect(next.catalog.containers!.map(({ name, stored }) => [name, stored])).toEqual([["Pots", "plants"], ["pots 2", "pots"]]);
+    expect(importCatalog(both, { workspace: WORKSPACE, base: next.catalog })).toEqual({ catalog: next.catalog, changes: [], inferred: [], notes: [] });
+    // A person dropped the records of a collection. The next import does not bring them back, and the collection is no difference.
+    const dropped = { ...base, containers: base.containers!.map((container) => ({ ...container, dropped: true as const })) };
+    expect(importCatalog(await read(GARDEN), { workspace: WORKSPACE, base: dropped }).changes).toEqual([]);
+    expect(driftOf(dropped, await read(GARDEN))).toEqual([]);
+  });
+
+  it("names a collection whose name is different only in its capital letters", async () => {
+    const both = await read({ ...GARDEN, Plants: { documents: [{ _id: 1 }] } });
+    const { catalog, notes } = importCatalog(both, { workspace: WORKSPACE });
+    expect(checkCatalog(catalog).problems).toEqual([]);
+    expect(catalog.containers).toHaveLength(1);
+    expect(notes).toEqual([{ container: expect.stringMatching(/^plants$/i), note: expect.stringContaining("a capital letter makes no difference") }]);
+    // A table and a collection are in one place too.
+    const table = importCatalog({ system: "sqlite", declared: true, containers: [{ shape: "table", stored: "plants", declared: true, fields: [], keys: [], indexes: [], links: [] }] }, { workspace: WORKSPACE }).catalog;
+    const mixed = importCatalog(await read({ ...GARDEN, pots: {} }), { workspace: WORKSPACE, base: table });
+    expect(checkCatalog(mixed.catalog).problems).toEqual([]);
+    expect([mixed.catalog.containers!.map(({ stored }) => stored), mixed.notes.map(({ container }) => container)]).toEqual([["pots"], ["plants"]]);
+    // The next import tells it again, and adds nothing.
+    expect(importCatalog(both, { workspace: WORKSPACE, base: catalog })).toMatchObject({ changes: [], notes });
+  });
+
+  it("names a key with a field that the catalog does not have, and an index in a list with no items", async () => {
+    const indexes = [{ name: "first", key: { "name.first": 1 }, unique: true }, { name: "deep", key: { "list.a": 1 } }];
+    const { catalog, notes } = importCatalog(await read({ things: { documents: [{ _id: 1, name: "x", list: [] }], indexes } }), { workspace: WORKSPACE });
+    expect(checkCatalog(catalog).problems).toEqual([]);
+    expect(notes.map(({ note }) => note)).toEqual(expect.arrayContaining(["The key first reads a field that the catalog does not have", "The index deep reads a field that the catalog does not have"]));
+    expect([catalog.keys!.map(({ name }) => name), catalog.indexes ?? []]).toEqual([["primary"], []]);
+  });
+
   it("does not read the collections of the server and of the catalog, and names a view", async () => {
     const found = await read({ "x-a": {}, "x-catalog-tables": {}, "system.views": {}, other: {}, "x-seen": { type: "view" } }, { prefix: "x-" });
     expect(found.containers.map(({ stored }) => stored)).toEqual(["a"]);
@@ -126,10 +163,25 @@ describe("the drift check of a collection with no schema", () => {
     expect(driftOf(catalog, await read({}))).toEqual([]);
   });
 
+  it("compares the items of a list, and takes an integer as a number", async () => {
+    const { catalog } = importCatalog(await read({ things: { documents: [{ _id: 1, tags: ["a"], size: 1 }] } }), { workspace: WORKSPACE });
+    const withValue = (name: string, value: ValueType): Catalog => ({ ...catalog, fields: catalog.fields!.map((field) => (field.name === name ? { ...field, value } : field)) });
+    const seen = async (from: Catalog, document: Document) => driftOf(from, await read({ things: { documents: [{ _id: 1, ...document }] } })).map(({ name, catalog: ours, store }) => [name, ours, store]);
+    expect(await seen(catalog, { tags: [1] })).toEqual([["tags", "array of string", "array of number"]]);
+    expect(await seen(catalog, { tags: [] })).toEqual([]);
+    expect(await seen(catalog, { tags: "a" })).toEqual([["tags", "array of string", "string"]]);
+    expect(await seen(withValue("tags", { type: "array" }), { tags: [1] })).toEqual([]);
+    expect(await seen(withValue("size", { type: "integer" }), { size: 2 })).toEqual([]);
+    expect(await seen(withValue("size", {}), { size: "large" })).toEqual([]);
+  });
+
   it("does not change the hash of the definitions for a new field", async () => {
     const hash = definitionsHash(await read(GARDEN));
     expect(definitionsHash(await read({ plants: { documents: [{ colour: 1 }], indexes: PLANT_INDEXES } }))).toBe(hash);
     expect(definitionsHash(await read({ plants: { documents: PLANTS } }))).not.toBe(hash);
+    // The first document of a collection makes it, and no person changed a definition.
+    expect(definitionsHash(await read({ ...GARDEN, pots: { documents: [{ size: 1 }] } }))).toBe(hash);
+    expect(definitionsHash(await read({ ...GARDEN, pots: { documents: [{ size: 1 }], indexes: [{ name: "size_1", key: { size: 1 }, unique: true }] } }))).not.toBe(hash);
   });
 });
 
@@ -141,6 +193,12 @@ describe("the collections of the adapter of MongoDB", () => {
     const found = await rows(PEOPLE.map((person) => ({ _id: person.id, ...person })));
     expect(found.containers.map(({ shape, stored }) => [shape, stored])).toEqual([["table", "s-badges"], ["table", "s-people"]]);
     expect(driftOf(CONTRACT_CATALOG, found)).toEqual([]);
+  });
+
+  it("have the indexes of their cells, and no index of a part that is not a cell", async () => {
+    const found = await read({ "s-people": { documents: [{ _id: "p1", id: "p1", values: { s_age: 3 } }], indexes: [{ name: "ages", key: { "values.s_age": 1 } }, { name: "ids", key: { id: 1 } }] } }, { form: "rows" });
+    expect(found.containers[0]!.indexes).toEqual([{ name: "ages", fields: [["s_age"]], kind: "value" }]);
+    expect(driftOf(CONTRACT_CATALOG, found)).toMatchObject([{ kind: "extra", part: "index", name: "s_age", store: "the index ages" }]);
   });
 
   it("show a cell of a wrong type, a new cell and an index that went", async () => {

@@ -73,7 +73,10 @@ const itemOf = (value: ValueType): ValueType => (value.type === "array" ? itemOf
 export function importCatalog(definitions: StoreDefinitions, { workspace, base = { workspace, tables: [], columns: [], links: [] } }: ImportOptions): ImportedCatalog {
   const idOf = (prefix: Prefix, ...place: readonly unknown[]): string => `${prefix}-${canonicalHash([workspace, definitions.system, prefix, ...place]).slice(0, 10)}`;
   const known = { table: new Set(base.tables.map(({ stored }) => stored)), document: new Set(recordsIn(base, "containers").map(({ stored }) => stored)) };
-  const names = { table: new Set(base.tables.filter(isLive).map(({ name }) => folded(name))), document: new Set(recordsIn(base, "containers").filter((record) => isLive(record) && record.namespace === undefined).map(({ name }) => folded(name))) };
+  // The tables and the containers with no namespace are in one place, so each name and each stored name is there one time.
+  const together = [...base.tables, ...recordsIn(base, "containers").filter(({ namespace }) => namespace === undefined)];
+  const names = new Set(together.filter((record) => isLive(record)).map(({ name }) => folded(name)));
+  const storedNames = new Set(together.map(({ stored }) => folded(stored)));
   const tables: TableRecord[] = [];
   const columns: ColumnRecord[] = [];
   const links: LinkRecord[] = [];
@@ -84,7 +87,13 @@ export function importCatalog(definitions: StoreDefinitions, { workspace, base =
   const inferred: InferredField[] = [];
   const notes: ImportNote[] = (definitions.notes ?? []).map((note) => ({ note }));
 
-  const fresh = definitions.containers.filter(({ shape, stored }) => !known[shape].has(stored));
+  const fresh = definitions.containers.filter(({ shape, stored }) => {
+    if (known[shape].has(stored)) return false;
+    const isFree = !storedNames.has(folded(stored));
+    if (isFree) storedNames.add(folded(stored));
+    else notes.push({ container: stored, note: "A different container has this stored name, and a capital letter makes no difference. The catalog does not have this one" });
+    return isFree;
+  });
   /** The new tables by their stored name in small letters, because SQL compares names in this way. */
   const targets = new Map(fresh.filter(({ shape }) => shape === "table").map(({ stored }) => [folded(stored), stored]));
   /** The names of each new table: its columns, and the names of its link sides. */
@@ -104,7 +113,7 @@ export function importCatalog(definitions: StoreDefinitions, { workspace, base =
     const table = idOf("tbl", stored);
     const own = taken.get(stored)!;
     const ids = new Map<string, string>();
-    tables.push({ id: table, name: freeName(names.table, stored), title: stored, kind: "table", stored });
+    tables.push({ id: table, name: freeName(names, stored), title: stored, kind: "table", stored });
     container.fields.forEach((field, order) => {
       const column = field.path[0]!;
       const id = idOf("col", stored, column);
@@ -152,7 +161,7 @@ export function importCatalog(definitions: StoreDefinitions, { workspace, base =
     const id = idOf("ctr", stored);
     const ids = new Map<string, string>();
     const types = new Map(container.fields.map(({ path, value }) => [pathKey(path), value]));
-    containers.push({ id, shape: "document", name: freeName(names.document, stored), title: stored, stored });
+    containers.push({ id, shape: "document", name: freeName(names, stored), title: stored, stored });
     container.fields.forEach((field, order) => {
       const name = field.path.at(-1)!;
       const above = field.path.slice(0, -1);

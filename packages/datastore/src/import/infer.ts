@@ -118,11 +118,11 @@ export function inferFields(documents: Iterable<Readonly<Record<string, unknown>
     count++;
     readObject(document, []);
   }
-  return { fields: [...found.values()].map(fieldOf), documents: count, notes: [...notes] };
+  return { fields: [...found.values()].map(seenFieldOf), documents: count, notes: [...notes] };
 }
 
 /** This function gives the field of its counts. */
-function fieldOf({ path, seen, types }: Counts): StoreField {
+function seenFieldOf({ path, seen, types }: Counts): StoreField {
   const all = [...types.values()];
   const seenTypes: SeenTypes = Object.fromEntries([...types].map(([words, { count }]) => [words, count]));
   return { path, value: joinTypes(all.map(({ value }) => value)), seen, types: seenTypes };

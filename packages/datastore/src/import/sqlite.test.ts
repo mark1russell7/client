@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { catalogs } from "../../test/arbitraries.js";
 import { checkCatalog, fieldsOf, recordsIn, type Catalog } from "../catalog/index.js";
 import { openDatastore } from "../contract/index.js";
+import { memoryAdapter } from "../memory/index.js";
 import { sqliteAdapter } from "../sqlite/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { definitionsHash, driftOf, importCatalog, withDefinitions, type StoreDefinitions } from "./index.js";
@@ -161,9 +162,22 @@ describe("the drift check of a SQLite database", () => {
         ["missing key cards.customer", "a key", null],
       ],
     ],
+    [
+      "an optional column, a column with no type and a second index of a key",
+      "DROP TABLE cards; CREATE TABLE cards (customer INTEGER UNIQUE REFERENCES customers(id), code BLOB, anything, loose); CREATE UNIQUE INDEX again ON cards (customer); DROP TABLE orders; CREATE TABLE orders (id INTEGER PRIMARY KEY, customer INTEGER REFERENCES customers(id) ON DELETE CASCADE, helper INTEGER REFERENCES customers ON DELETE SET NULL, total REAL, made TIMESTAMP); CREATE INDEX orders_by_time ON orders (made, total)",
+      [["extra field cards.loose", null, "no type"], ["different field orders.customer required", "required", "optional"]],
+    ],
     ["a link that went", "DROP TABLE cards; CREATE TABLE cards (customer INTEGER UNIQUE, code BLOB, anything)", [["missing link cards.customer", "to customers, refuse", null]]],
   ])("shows %s with the two values", (_name, sql, expected) => {
     expect(drift(sql)).toEqual(expected);
+  });
+
+  it("does not ask a store for the keys and the links that the core holds", () => {
+    const bare = read(SHOP, "DROP TABLE cards; CREATE TABLE cards (customer INTEGER, code BLOB, anything)");
+    const { capabilities } = memoryAdapter();
+    const inCore = { ...capabilities, unique: { ...capabilities.unique, level: "core" as const }, keys: { ...capabilities.keys, level: "core" as const } };
+    expect(driftOf(catalog, bare).map(({ kind, part, name }) => [kind, part, name])).toEqual([["missing", "link", "customer"], ["missing", "key", "customer"]]);
+    expect(driftOf(catalog, bare, { capabilities: inCore })).toEqual([]);
   });
 
   it("does not show the parts that a person dropped from the catalog", () => {
