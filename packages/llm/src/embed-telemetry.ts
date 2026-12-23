@@ -5,7 +5,7 @@
  * - The trace headers of the request name this span. The baggage of the caller does not go out, because the server can be the server of others.
  * - A point of the histogram `http.client.request.duration` for each request. The points with `error.type` give the errors.
  * - A point of the histogram `gen_ai.client.token.usage` with the tokens of the input of each request.
- * - A log record of severity ERROR for each failed request, in the context of its span.
+ * - A log record of severity ERROR for each failed request, in the context of its span. It has the code of the error, and whether a new try can help.
  *
  * No span, point or record holds a text, a vector, a key or the message of an error: the message of a server can quote a text.
  */
@@ -65,7 +65,7 @@ export function observedRequest<T extends Answered>(url: string, model: Attribut
         severityNumber: SeverityNumber.ERROR,
         severityText: "ERROR",
         body: `POST ${EMBED_ROUTE} failed: ${type}`,
-        attributes: point,
+        attributes: { ...point, ...(error instanceof LlmError ? { "procedure.llm.error.code": error.code, "procedure.llm.error.retryable": error.retryable } : {}) },
         context: context.active(),
       });
       throw error;

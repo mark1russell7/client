@@ -17,7 +17,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { SpanKind } from "@opentelemetry/api";
 import type { ProcedureContext } from "@procedures/client";
 import type { Pace } from "polite-crawler/api";
-import { apiError, apiKey, DEFAULT_TIMEOUT_MS, openScope, readText, routeUrl, safeMessage, type CallLimits, type LlmSettings } from "./anthropic.js";
+import { apiError, apiKey, DEFAULT_TIMEOUT_MS, MAX_MODEL_ID_CHARS, MODEL_ID, openScope, readText, routeUrl, safeMessage, type CallLimits, type LlmSettings } from "./anthropic.js";
 import { embedPace, pacedFetch, type EmbedPace } from "./embed-pace.js";
 import { embedPrefix, prefixRuleProblem, type LlmEmbedPrefixRule, type LlmEmbedRole } from "./embed-prefixes.js";
 import { EMBED_ROUTE, observedRequest, serverAttributes } from "./embed-telemetry.js";
@@ -44,7 +44,7 @@ export interface EmbeddingOptions {
   readonly baseUrl?: string | undefined;
   /** The variable of the key. With the default server, the default is `OPENAI_API_KEY`. With another server, the default is no key. */
   readonly apiKeyEnv?: string | undefined;
-  /** The model of an input without `model`. */
+  /** The model of an input without `model`: a model ID, as the field `model` of the input takes. */
   readonly model?: string | undefined;
   /**
    * The prefix rules of an input without `prefix`. The first rule that matches the model counts. The default is no rule.
@@ -77,7 +77,10 @@ export function embeddingSettings(options: EmbeddingOptions = {}): EmbeddingSett
   if (apiKeyEnv !== undefined && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) {
     throw new TypeError(`createLlmModule: embeddings.apiKeyEnv must be the name of a variable, not ${JSON.stringify(apiKeyEnv)}`);
   }
-  const { prefixes, minIntervalMs, pace } = options;
+  const { model, prefixes, minIntervalMs, pace } = options;
+  if (model !== undefined && !(model.length <= MAX_MODEL_ID_CHARS && MODEL_ID.test(model))) {
+    throw new TypeError(`createLlmModule: embeddings.model must be a model ID, not ${JSON.stringify(model)}`);
+  }
   for (const rule of prefixes ?? []) {
     const problem = prefixRuleProblem(rule);
     if (problem !== undefined) throw new TypeError(`createLlmModule: embeddings.prefixes: ${problem}`);
@@ -88,7 +91,7 @@ export function embeddingSettings(options: EmbeddingOptions = {}): EmbeddingSett
   return {
     baseUrl,
     apiKeyEnv,
-    model: options.model ?? (isDefault ? DEFAULT_EMBEDDINGS_MODEL : undefined),
+    model: model ?? (isDefault ? DEFAULT_EMBEDDINGS_MODEL : undefined),
     ...(prefixes === undefined ? {} : { prefixes }),
     ...(minIntervalMs === undefined && pace === undefined ? {} : { pace: { pace: pace ?? embedPace(), minIntervalMs: minIntervalMs ?? 0 } }),
   };
