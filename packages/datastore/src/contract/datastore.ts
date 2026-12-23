@@ -16,6 +16,7 @@ import type { CollectionStorage, StorageItemWriteOptions, StorageWriteOptions } 
 import { checkCatalog } from "../catalog/check.js";
 import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
+import { COLLECTION_NAMES, recordsIn } from "../catalog/shapes.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StorePlan, type StoreWrite } from "./adapter.js";
@@ -99,11 +100,11 @@ interface KeptFields {
   readonly stored?: string;
 }
 
-/** This function gives each problem of a new catalog that the rules C1 to C9 do not find, because they read one catalog. */
+/** This function gives each problem of a new catalog that the rules of a catalog do not find, because they read one catalog. */
 function historyProblems(before: Catalog, after: Catalog): string[] {
-  return (["tables", "columns", "links"] as const).flatMap((kind) => {
-    const next = new Map((after[kind] as readonly KeptFields[]).map((record) => [record.id, record]));
-    return (before[kind] as readonly KeptFields[]).flatMap(({ id, stored }) => {
+  return COLLECTION_NAMES.flatMap((kind) => {
+    const next = new Map((recordsIn(after, kind) as readonly KeptFields[]).map((record) => [record.id, record]));
+    return (recordsIn(before, kind) as readonly KeptFields[]).flatMap(({ id, stored }) => {
       const record = next.get(id);
       if (record === undefined) return [`The record ${id} is not in the new catalog. A drop keeps the record`];
       return record.stored === stored ? [] : [`The stored name of the record ${id} changed. A stored name does not change`];

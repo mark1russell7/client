@@ -137,7 +137,7 @@ describe("datastore.catalog.fromSchemas and datastore.catalog.toSchemas", () => 
 
   it("gives a refusal as an answer, and refuses only an input that is not a list of documents", async () => {
     expect(await call("fromSchemas", { workspace: WORKSPACE, documents: [broken] })).toEqual(catalogOfSchemas(WORKSPACE, [broken]));
-    expect(await call("toSchemas", { catalog: { ...CATALOG_OF_CATALOG } })).toMatchObject({ ok: false, counts: { documents: 0, tables: 3 } });
+    expect(await call("toSchemas", { catalog: { ...CATALOG_OF_CATALOG } })).toMatchObject({ ok: false, counts: { documents: 0, tables: CATALOG_OF_CATALOG.tables.length } });
     await expect(call("fromSchemas", { workspace: WORKSPACE, documents: ["x"] })).rejects.toBeDefined();
     await expect(call("fromSchemas", { documents: [] })).rejects.toBeDefined();
   });

@@ -1,6 +1,6 @@
 /**
  * The schemas of the procedures `datastore.*`. The input schema of `datastore.catalog.check` checks the form of each
- * record, and the checks C1 to C9 then compare the records.
+ * record, and the rules of the catalog then compare the records.
  */
 
 import { QUERY_COLUMN_TYPES, type QueryColumn } from "@mark1russell7/coeval/query";
@@ -10,7 +10,7 @@ import { CATALOG_RULES, type CatalogCheck, type CatalogProblem, type CatalogRule
 import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityList } from "./contract/capabilities.js";
 import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
 import type { SchemaChange } from "./catalog/change.js";
-import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/changes.js";
+import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/step.js";
 import type { Catalog } from "./catalog/records.js";
 import { CatalogSchema, document, name, SchemaChangeSchema } from "./catalog/schema.js";
 import type { FileCell } from "./file-cell/cell.js";
@@ -31,7 +31,7 @@ export const CatalogCheckInputSchema: z.ZodType<CatalogCheckInput> = z.strictObj
 });
 
 const CatalogProblemSchema: z.ZodType<CatalogProblem> = z.object({
-  rule: z.enum(Object.keys(CATALOG_RULES) as CatalogRule[]).describe("The rule that the catalog breaks, from C1 to C9"),
+  rule: z.enum(Object.keys(CATALOG_RULES) as CatalogRule[]).describe("The rule that the catalog breaks, from C1 to C9, or from S1 to S6"),
   record: z.string().describe("The id of the record with the problem"),
   path: z.array(z.union([z.string(), z.number()])).describe("The path of the bad field from the root of the catalog"),
   pointer: z.string().describe("The path as a JSON Pointer"),

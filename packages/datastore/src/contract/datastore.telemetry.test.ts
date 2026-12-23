@@ -9,7 +9,7 @@ import { err, ok } from "@mark1russell7/optional";
 import { context, SeverityNumber, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import type { Catalog } from "../catalog/index.js";
+import { COLLECTION_NAMES, type Catalog } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import {
   DATASTORE_ATTRIBUTES as A,
@@ -113,7 +113,7 @@ describe("the telemetry of an open datastore", () => {
     const joined = openDatastore({ catalog: { ...catalog, columns: [...CATALOG.columns, other] }, adapter: { ...adapter, capabilities, run: async () => [] } });
     expect(await names(() => joined.query({ ...QUERY, joins: [{ table: second.name, as: "pots", on: [pair] }] }))).toEqual(["query"]);
     expect(await names(() => store.write([{ type: "clear", table: SECRET }, { type: "clear", table: second.name }]))).toEqual(["write"]);
-    expect(await names(() => store.change([]))).toEqual(["getAll catalog-tables", "getAll catalog-columns", "getAll catalog-links", "write"]);
+    expect(await names(() => store.change([]))).toEqual([...COLLECTION_NAMES.map((collection) => `getAll catalog-${collection}`), "write"]);
   });
 
   it("gives a call after the close the code of the error", async () => {

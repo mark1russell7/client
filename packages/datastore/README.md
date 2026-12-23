@@ -150,7 +150,7 @@ if (moved.catalog) schemasOfCatalog(moved.catalog).documents; // The same docume
 | `RESERVED_NAME` | The name of the table starts with `catalog-`. |
 | `MISSING_TABLE` | A `ref` field points to a table with no document. |
 | `MISSING_COLUMN` | A formula reads a column that its table does not have. |
-| `BROKEN_RULE` | The catalog breaks one of the rules C1 to C9. |
+| `BROKEN_RULE` | The catalog breaks one of its rules, C1 to C9 or S1 to S6. |
 | `NO_PLACE` | Only for `schemasOfCatalog`: the documents have no place for a record or a field. |
 
 `schemasOfCatalog` loses no field. `catalogOfSchemas` gives the same records again from its documents, or the answer has one refusal for each record or field that the documents cannot hold:

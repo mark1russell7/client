@@ -4,8 +4,9 @@
  */
 
 import fc from "fast-check";
-import { applyChanges, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type CatalogRecord, type ChangeProblem, type ColumnRecord, type SchemaChange, type Stamp } from "../src/catalog/index.js";
+import { applyChanges, COLLECTION_NAMES, CONTAINER_SHAPES, FORMULA_TYPE, isLive, recordsIn, REF_TYPE, SHAPE_COLLECTION_NAMES, SHAPE_FORMS, type AddRecord, type Catalog, type CatalogRecord, type ChangeProblem, type ColumnRecord, type EditCollection, type SchemaChange, type ShapeCollection, type ShapeRecords, type Stamp } from "../src/catalog/index.js";
 import { SchemaChangeSchema } from "../src/types.js";
+import { placeOf, PREFIXES, sidesOf, valuesOf } from "./shapes.js";
 
 /** The kinds of a change. A change of a new kind fails the typecheck until the list has it. */
 export const OPS = Object.keys({
@@ -24,6 +25,11 @@ export const OPS = Object.keys({
   "rename-end": 0,
   "set-link": 0,
   "drop-link": 0,
+  "add-record": 0,
+  "rename-record": 0,
+  "edit-record": 0,
+  "move-record": 0,
+  "drop-record": 0,
   restore: 0,
   "set-records": 0,
 } satisfies Record<SchemaChange["op"], 0>) as SchemaChange["op"][];
@@ -37,10 +43,71 @@ export interface Step {
   readonly stamped: boolean;
 }
 
-export const steps: fc.Arbitrary<readonly Step[]> = fc.array(fc.record({ op: fc.constantFrom(...OPS), a: fc.nat(99), b: fc.nat(99), c: fc.nat(99), stamped: fc.boolean() }), { maxLength: 14, size: "max" });
+/** A step adds or edits a record of a shape more often, because these changes work on many collections. */
+export const steps: fc.Arbitrary<readonly Step[]> = fc.array(fc.record({ op: fc.constantFrom(...OPS, "add-record" as const, "add-record" as const, "edit-record" as const), a: fc.nat(99), b: fc.nat(99), c: fc.nat(99), stamped: fc.boolean() }), { maxLength: 14, size: "max" });
 
 const NONE = "none000000";
 const NAMES = ["Tasks", "people", "Owner", "due date", "état"];
+
+/** This function gives the ids of the dropped parts of a record of a shape: a test answer that does not use the code of the changes. */
+function droppedParts(catalog: Catalog, record: string): string[] {
+  const all = COLLECTION_NAMES.flatMap((collection): readonly CatalogRecord[] => recordsIn(catalog, collection)).filter((one) => !isLive(one));
+  const inside = (one: CatalogRecord & { readonly container?: string; readonly parent?: string }): boolean => {
+    if (one.container === record || one.parent === record) return true;
+    const parent = one.parent === undefined ? undefined : all.find(({ id }) => id === one.parent);
+    return parent !== undefined && inside(parent);
+  };
+  return all.filter(inside).map(({ id }) => id);
+}
+
+/** This function makes a new record of a shape. In some catalogs, no container can hold the record. */
+function newRecord(catalog: Catalog, { a, b, c }: Step, id: (prefix: string) => string, name: string): Pick<AddRecord, "collection" | "record"> {
+  const collection = SHAPE_COLLECTION_NAMES[a % SHAPE_COLLECTION_NAMES.length]!;
+  const containers = recordsIn(catalog, "containers").filter(isLive);
+  const spaces = recordsIn(catalog, "namespaces").filter(isLive);
+  const values = [...valuesOf(catalog)];
+  const [container, own] = values[b % Math.max(1, values.length)] ?? [`ctr-${NONE}`, [`fld-${NONE}`]];
+  const add = <K extends ShapeCollection>(kind: K, record: object): Pick<AddRecord, "collection" | "record"> => ({ collection: kind, record: { name, ...record } }) as Pick<AddRecord, "collection" | "record">;
+  switch (collection) {
+    case "namespaces":
+      return add(collection, { id: id("nsp") });
+    case "containers":
+      return add(collection, { id: id("ctr"), shape: CONTAINER_SHAPES[b % CONTAINER_SHAPES.length], title: "A new container", ...(c % 2 === 0 && spaces.length > 0 ? { namespace: spaces[c % spaces.length]!.id } : {}) });
+    case "fields": {
+      const holders = containers.filter(({ shape }) => SHAPE_FORMS[shape].roots.length > 0);
+      const holder = holders[b % Math.max(1, holders.length)];
+      const place = holder === undefined ? { kind: "field" } : placeOf(catalog, holder, c, b)!;
+      return add(collection, { id: id("fld"), container: holder?.id ?? `ctr-${NONE}`, ...place, ...(place.kind === "field" && holder?.shape !== "graphql" ? { value: { type: c % 3 === 0 ? "object" : "string" } } : {}), ...(b % 2 === 0 ? { order: b } : {}) });
+    }
+    case "keys":
+      return add(collection, { id: id("key"), container, fields: own.slice(0, 1 + (c % 2)) });
+    case "indexes":
+      return add(collection, { id: id("idx"), container, fields: own.slice(0, 1), kind: "value" });
+    case "rules":
+      return add(collection, { id: id("rul"), container, ...(c % 2 === 0 ? { field: own[0] } : {}), schema: c % 7 === 0 ? { type: "no type" } : { title: name } });
+    case "relations":
+      return add(collection, { id: id("rel"), cardinality: "one-to-many", ...(sidesOf(catalog, b, c) ?? { left: { container }, right: { container }, via: own[0] }) });
+  }
+}
+
+/** This function gives new values for a record of a shape. */
+function newValues(catalog: Catalog, collection: EditCollection, record: CatalogRecord, n: number, c: number): object {
+  const own = valuesOf(catalog).get((record as ShapeRecords["keys"]).container) ?? [];
+  switch (collection) {
+    case "containers":
+      return { title: `Title ${n}`, ...((record as ShapeRecords["containers"]).shape === "file" ? { maxBytes: n + 1, types: null } : { timeLimit: null, keyPattern: null }) };
+    case "fields":
+      return c % 3 === 0 ? { required: true, value: { type: "number" } } : { required: null };
+    case "keys":
+      return c % 2 === 0 ? { fields: own.slice(-1) } : { primary: null };
+    case "indexes":
+      return { kind: "text", fields: own.slice(-2) };
+    case "rules":
+      return { field: null, schema: { title: `Rule ${n}` } };
+    case "relations":
+      return { cardinality: "one-to-one" };
+  }
+}
 
 /** This function makes a change for a catalog. `n` is the number of the step, so the ids and most names of new records are new. */
 export function changeOf(catalog: Catalog, { op, a, b, c, stamped }: Step, n: number): SchemaChange {
@@ -54,7 +121,10 @@ export function changeOf(catalog: Catalog, { op, a, b, c, stamped }: Step, n: nu
   const columns = catalog.columns.filter((column) => isLive(column));
   const plain = columns.filter(({ type }) => type !== REF_TYPE);
   const links = catalog.links.filter(isLive);
-  const dropped = [...catalog.tables, ...catalog.columns, ...catalog.links].filter((record) => !isLive(record));
+  const dropped = COLLECTION_NAMES.flatMap((collection): readonly CatalogRecord[] => recordsIn(catalog, collection)).filter((record) => !isLive(record));
+  /** The live records of the shapes, with their collections. The number `a` first selects a collection, so each one has the same chance. */
+  const filled = SHAPE_COLLECTION_NAMES.map((collection) => [collection, recordsIn(catalog, collection).filter((record) => isLive(record)) as readonly CatalogRecord[]] as const).filter(([, records]) => records.length > 0);
+  const [shapeCollection, shapeRecords] = filled[a % Math.max(1, filled.length)] ?? ["containers", []];
   const table = pick(tables, a, "tbl");
   const other = pick(tables, b, "tbl");
   const onDelete = (["refuse", "clear", "cascade"] as const)[c % 3]!;
@@ -107,8 +177,29 @@ export function changeOf(catalog: Catalog, { op, a, b, c, stamped }: Step, n: nu
       return { op, link: pick(links, a, "lnk"), ...(b % 3 === 0 ? {} : { cardinality }), ...(c % 4 === 0 ? {} : { onDelete }), ...stamp };
     case "drop-link":
       return { op, link: pick(links, a, "lnk"), ...stamp };
+    case "add-record":
+      return { op, ...newRecord(catalog, { op, a, b, c, stamped }, id, name), ...stamp } as SchemaChange;
+    case "rename-record":
+      return { op, record: pick(shapeRecords, b, "ctr"), name, ...stamp };
+    case "edit-record": {
+      const collection = shapeCollection === "namespaces" ? "containers" : shapeCollection;
+      const record = recordsIn(catalog, collection).filter((one) => isLive(one))[b % Math.max(1, recordsIn(catalog, collection).filter((one) => isLive(one)).length)];
+      return { op, collection, record: record?.id ?? `${PREFIXES[collection]}-${NONE}`, set: record === undefined ? {} : newValues(catalog, collection, record, n, c), ...stamp } as SchemaChange;
+    }
+    case "move-record": {
+      const spaces = recordsIn(catalog, "namespaces").filter(isLive);
+      if (a % 2 === 0) return { op, record: pick(recordsIn(catalog, "containers").filter(isLive), b, "ctr"), to: c % 2 === 0 ? null : pick(spaces, c, "nsp"), ...stamp };
+      const fields = recordsIn(catalog, "fields").filter(isLive);
+      const field = fields[b % Math.max(1, fields.length)];
+      const beside = fields.filter(({ container, kind }) => container === field?.container && kind === "field");
+      return { op, record: field?.id ?? `fld-${NONE}`, ...(c % 3 === 0 ? {} : { to: c % 3 === 1 ? null : pick(beside, c, "fld") }), ...(c % 3 === 2 ? {} : { order: b / 2 }), ...stamp };
+    }
+    case "drop-record":
+      return { op, record: pick(shapeRecords, b, "ctr"), ...stamp };
     case "restore": {
       const record = pick(dropped, a, "tbl");
+      // A container comes back with each part, or with no part.
+      if (/^(nsp|ctr|fld|key|idx|rul|rel)-/.test(record)) return { op, record, parts: b % 3 === 0 ? [] : droppedParts(catalog, record), ...stamp };
       const joins = catalog.tables.filter((one) => one.dropped && one.link === record).map((one) => one.id);
       const parts = catalog.columns.filter((column) => column.dropped && column.id !== record && (column.link === record || column.table === record || joins.includes(column.table)));
       // A link comes back with each part. A table comes back with some of its plain columns.
@@ -117,7 +208,9 @@ export function changeOf(catalog: Catalog, { op, a, b, c, stamped }: Step, n: nu
     case "set-records": {
       const column = plain[a % Math.max(1, plain.length)];
       const fresh: ColumnRecord = { id: id("col"), table, name: `whole ${n}`, stored: `whole ${n}`, type: "text", order: b, ...(c % 2 === 0 ? { required: false } : {}) };
-      return { op, columns: [...(column === undefined ? [] : [{ ...column, order: c, ...(b % 2 === 0 ? { required: false } : {}) }]), ...(c % 3 === 0 ? [] : [fresh])] };
+      const fields = recordsIn(catalog, "fields").filter(isLive);
+      const field = fields[b % Math.max(1, fields.length)];
+      return { op, ...(field === undefined ? {} : { fields: [{ ...field, order: c, required: b % 2 === 0 }] }), columns: [...(column === undefined ? [] : [{ ...column, order: c, ...(b % 2 === 0 ? { required: false } : {}) }]), ...(c % 3 === 0 ? [] : [fresh])] };
     }
   }
 }
