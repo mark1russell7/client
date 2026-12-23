@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/market-sources 0.6.15, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/market-sources 0.6.18, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/market-sources",
-  "version": "0.6.15",
+  "version": "0.6.18",
   "entry": ".",
   "namespace": [
     "market",
@@ -748,6 +748,10 @@ export const manifest: ExportsManifest = {
         },
         "seller": {
           "$ref": "#/$defs/Seller"
+        },
+        "locationId": {
+          "type": "string",
+          "description": "The id of the store of the seller that has the offer, for a pickup or for a purchase in the store."
         },
         "condition": {
           "enum": [
