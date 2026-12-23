@@ -1,5 +1,13 @@
 # @procedures/browser
 
+## 0.74.1
+
+### Patch Changes
+
+- Updated dependencies [17acd86]
+  - @procedures/shell@0.74.1
+  - @procedures/http@0.74.1
+
 ## 0.74.0
 
 ### Minor Changes
