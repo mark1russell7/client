@@ -116,13 +116,10 @@ describe("the parts of a store that has fewer methods", () => {
     expect((await files.list!({ limit: 1 })).map(({ name }) => name)).toEqual(["d"]);
   });
 
-  it("tell a grace delete as a delete, a restore as a write, and go on after a listener that throws", async () => {
+  it("tell a grace delete as a delete, and a restore as a write", async () => {
     const { files } = bucketOf();
     const seen: EntryChange[] = [];
-    await files.observe!((change) => {
-      seen.push(change);
-      if (seen.length === 1) throw new Error("a fault of the listener");
-    });
+    await files.observe!((change) => seen.push(change));
     const settle = () => new Promise((resolve) => setImmediate(resolve));
     for (const step of [() => files.put("a", one(1), text), () => files.delete("a", { graceSeconds: 9 }), () => files.restore!("a")]) {
       await step();

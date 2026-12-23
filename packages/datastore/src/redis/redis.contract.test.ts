@@ -12,6 +12,7 @@ import { tableOf } from "../../test/capability-table.js";
 import { followsModel } from "../../test/key-records.js";
 import { REDIS_VALUES } from "../../test/redis-values.js";
 import { respConnection, type RespConnection } from "../../test/resp.js";
+import { textOfValue } from "../key/family.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { REDIS_KINDS, redisAdapter, redisRecords, type RedisKind } from "./index.js";
 
@@ -64,7 +65,7 @@ describe.runIf(live)("the Redis adapter on a real server", () => {
     const records = redisRecords(server, nextStart(), kind);
     for (const [n, value] of REDIS_VALUES[kind].good.entries()) {
       const { commandsOf } = REDIS_KINDS[kind];
-      const text = kind === "string" ? String(value) : JSON.stringify(value);
+      const text = kind === "string" ? textOfValue(value) : JSON.stringify(value);
       expect(commandsOf(text)).toBeDefined();
       expect(await records.write(`a${n}`, text, { expected: null })).toBe(true);
       const found = (await records.read(`a${n}`))!;

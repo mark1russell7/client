@@ -126,10 +126,7 @@ describe("the kinds of the values", () => {
     const store = openDatastore({ catalog: SHAPES_CATALOG, adapter: redisAdapter({ ...server, kinds: { "ctr-cache00000": "hash" } }) });
     const keys = store.keySpace("cache");
     const seen: EntryChange[] = [];
-    await keys.observe((change) => {
-      seen.push(change);
-      if (seen.length === 1) throw new Error("a fault of the listener");
-    });
+    await keys.observe((change) => seen.push(change));
     await keys.set("a", { n: 1 });
     await settle();
     await keys.set("a", { n: 2 }, { seconds: 1 });

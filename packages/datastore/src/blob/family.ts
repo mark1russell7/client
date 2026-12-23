@@ -7,8 +7,9 @@
  * file, and a write that fails leaves the old one.
  */
 
+import { StorageListeners } from "@procedures/collections";
 import type { FileContent, FileInfo, FileSource, StoreBucket } from "../contract/bucket.js";
-import { conflictOf, type StorePage } from "../contract/key-space.js";
+import { conflictOf, type EntryChange, type StorePage } from "../contract/key-space.js";
 import { pageMethod, untilDone, type KeyRecords } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 
@@ -169,8 +170,10 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
       observe: (listener) => {
         // A deleted file in its grace time has a record, so the type of the change comes from the record. The changes stay in their order.
         let last = Promise.resolve();
+        const listeners = new StorageListeners<EntryChange>();
+        listeners.add(listener);
         return observe.call(records, ({ name, type }) => {
-          last = last.then(async () => listener({ name, type: type === "set" && (await read(name)) !== undefined ? "set" : "delete" })).catch(() => undefined);
+          last = last.then(async () => listeners.emit({ name, type: type === "set" && (await read(name)) !== undefined ? "set" : "delete" })).catch(() => undefined);
         });
       },
     }),

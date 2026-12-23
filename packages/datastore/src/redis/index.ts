@@ -9,9 +9,10 @@
  * - A list of keys uses `SCAN` with small steps. Thus the server answers other clients during a list. The command `KEYS` stops them, so the adapter does not send it.
  */
 
+import { StorageListeners } from "@procedures/collections";
 import type { StoreAdapter, StoreContainer } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import type { StorePage } from "../contract/key-space.js";
+import type { EntryChange, StorePage } from "../contract/key-space.js";
 import { listWithoutTables, WITHOUT_TABLES } from "../contract/no-tables.js";
 import { compareNames } from "../contract/order.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
@@ -110,7 +111,9 @@ export function redisRecords({ send, subscribe, database = 0 }: RedisAdapterOpti
       observe: async (listener) => {
         const channel = `__keyspace@${database}__:`;
         let last = Promise.resolve();
-        let isStopped = false;
+        // The set gives a fault of the listener to the host, so the feed goes on.
+        const listeners = new StorageListeners<EntryChange>();
+        const remove = listeners.add(listener);
         const stop = await subscribe(`${exactly(channel + start)}*`, (own, event) => {
           if (NO_CHANGE.has(event)) return;
           const name = own.slice(channel.length + start.length);
@@ -118,12 +121,12 @@ export function redisRecords({ send, subscribe, database = 0 }: RedisAdapterOpti
             .then(async () => {
               // A write of a hash or a list removes the key first. Then the key is there again, and the next event tells the write.
               const isGone = REMOVES.has(event);
-              if (!isStopped && !(isGone && (await send(["EXISTS", start + name])) === 1)) listener({ type: isGone ? "delete" : "set", name });
+              if (!(isGone && (await send(["EXISTS", start + name])) === 1)) listeners.emit({ type: isGone ? "delete" : "set", name });
             })
             .catch(() => undefined);
         });
         return () => {
-          isStopped = true;
+          remove();
           stop();
         };
       },
