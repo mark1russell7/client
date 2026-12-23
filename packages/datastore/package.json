@@ -33,6 +33,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./blob": {
+      "types": "./dist/blob/index.d.ts",
+      "import": "./dist/blob/index.js",
+      "default": "./dist/blob/index.js"
+    },
     "./catalog": {
       "types": "./dist/catalog/index.d.ts",
       "import": "./dist/catalog/index.js",
@@ -43,10 +48,20 @@
       "import": "./dist/contract/index.js",
       "default": "./dist/contract/index.js"
     },
+    "./etcd": {
+      "types": "./dist/etcd/index.d.ts",
+      "import": "./dist/etcd/index.js",
+      "default": "./dist/etcd/index.js"
+    },
     "./file-cell": {
       "types": "./dist/file-cell/index.d.ts",
       "import": "./dist/file-cell/index.js",
       "default": "./dist/file-cell/index.js"
+    },
+    "./folder": {
+      "types": "./dist/folder/index.d.ts",
+      "import": "./dist/folder/index.js",
+      "default": "./dist/folder/index.js"
     },
     "./graph": {
       "types": "./dist/graph/index.d.ts",
@@ -73,10 +88,20 @@
       "import": "./dist/move/index.js",
       "default": "./dist/move/index.js"
     },
+    "./redis": {
+      "types": "./dist/redis/index.d.ts",
+      "import": "./dist/redis/index.js",
+      "default": "./dist/redis/index.js"
+    },
     "./register": {
       "types": "./dist/register.d.ts",
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./s3": {
+      "types": "./dist/s3/index.d.ts",
+      "import": "./dist/s3/index.js",
+      "default": "./dist/s3/index.js"
     },
     "./sqlite": {
       "types": "./dist/sqlite/index.d.ts",
@@ -122,16 +147,22 @@
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "@procedures/collections": "workspace:*",
+    "@procedures/fs": "workspace:*",
     "@procedures/media": "workspace:*",
     "zod": "^4.6.5"
   },
   "peerDependencies": {
+    "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@mark1russell7/sqlite": "^0.9.0",
     "@procedures/mongo": "workspace:^",
-    "mongodb": "^7.0.0"
+    "mongodb": "^7.0.0",
+    "polite-crawler": "^0.8.0"
   },
   "peerDependenciesMeta": {
+    "@mark1russell7/backup": {
+      "optional": true
+    },
     "@mark1russell7/rigor-testkit": {
       "optional": true
     },
@@ -142,6 +173,9 @@
       "optional": true
     },
     "mongodb": {
+      "optional": true
+    },
+    "polite-crawler": {
       "optional": true
     }
   },
@@ -170,6 +204,7 @@
     "express": "^5.2.1",
     "fast-check": "^4.10.2",
     "mongodb": "^7.0.0",
+    "polite-crawler": "^0.8.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },

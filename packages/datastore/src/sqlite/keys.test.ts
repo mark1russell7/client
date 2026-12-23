@@ -1,16 +1,13 @@
 /** The tests of the keys in a SQLite file: the model, the file after a restart, the old rows, and two processes at one time. */
 
 import { openDatabase } from "@mark1russell7/sqlite";
-import { build } from "esbuild";
-import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { followsModel } from "../../test/key-records.js";
+import { inProcesses } from "../../test/processes.js";
 import { openDatastore, type EntryChange } from "../contract/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { KEYS_TABLE, sqliteAdapter } from "./index.js";
@@ -114,22 +111,11 @@ console.log(won);
 
 describe("two processes with one file", () => {
   it("lose no step of a number, and give each claim to one of them. The feed of a third connection tells their writes", { timeout: 60_000 }, async () => {
-    const [path, script] = [join(folder, "two.db"), join(folder, "program.mjs")];
-    const { outputFiles } = await build({
-      stdin: { contents: PROGRAM, resolveDir: fileURLToPath(new URL("..", import.meta.url)), loader: "ts" },
-      bundle: true,
-      write: false,
-      format: "esm",
-      platform: "node",
-      logLevel: "silent",
-      banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
-    });
-    writeFileSync(script, outputFiles[0]!.contents);
+    const path = join(folder, "two.db");
     const store = open(path);
     const seen: EntryChange[] = [];
     await store.keySpace("cache").observe((change) => void seen.push(change));
-    const start = promisify(execFile);
-    const wins = await Promise.all(["one", "two"].map(async (name) => Number((await start(process.execPath, ["--no-warnings", script, path, name])).stdout)));
+    const wins = (await inProcesses(PROGRAM, join(folder, "program.mjs"), [[path, "one"], [path, "two"]])).map(Number);
     expect(wins[0]! + wins[1]!).toBe(100);
     expect((await store.keySpace("cache").get("sum"))?.value).toBe(200);
     expect(await store.keySpace("cache").keys({ prefix: "claim:" })).toHaveLength(100);

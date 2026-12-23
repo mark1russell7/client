@@ -127,4 +127,20 @@ describe("the parts of a store that has fewer methods", () => {
     }
     expect(seen).toEqual([{ type: "set", name: "a" }, { type: "delete", name: "a" }, { type: "set", name: "a" }]);
   });
+
+  it("have a feed that goes on after a change whose record the store cannot read", async () => {
+    let isDown = false;
+    const own = memoryRecords(() => 0);
+    const read: typeof own.read = async (name) => (isDown ? Promise.reject(new Error("the store is down")) : own.read(name));
+    const files = bucketFamily({ ...own, read }, memoryFileBytes(), () => 0);
+    const seen: EntryChange[] = [];
+    await files.observe!((change) => seen.push(change));
+    isDown = true;
+    await own.write("lost", "{}", {});
+    await new Promise((resolve) => setImmediate(resolve));
+    isDown = false;
+    await files.put("a", one(1), text);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(seen).toEqual([{ type: "set", name: "a" }]);
+  });
 });

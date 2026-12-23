@@ -2067,6 +2067,9 @@ importers:
       '@procedures/collections':
         specifier: workspace:*
         version: link:../client-collections
+      '@procedures/fs':
+        specifier: workspace:*
+        version: link:../client-fs
       '@procedures/media':
         specifier: workspace:*
         version: link:../media
@@ -2146,6 +2149,9 @@ importers:
       mongodb:
         specifier: ^7.0.0
         version: 7.10.1(socks@2.8.11)
+      polite-crawler:
+        specifier: ^0.8.0
+        version: 0.8.5(@grpc/grpc-js@1.14.7)(mongodb@7.10.1(socks@2.8.11))(playwright-core@1.66.1)(ws@8.23.4)(zod@4.6.7)
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
