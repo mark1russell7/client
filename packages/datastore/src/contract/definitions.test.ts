@@ -1,0 +1,65 @@
+/** The tests of the capabilities that a change of a catalog needs. */
+
+import { describe, expect, it } from "vitest";
+import { recordsIn, type Catalog, type CollectionName } from "../catalog/index.js";
+import { CONTRACT_CATALOG } from "../testing/fixtures.js";
+import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
+import { definitionNeeds, shapesWithNoData } from "./definitions.js";
+
+const [people, tasks] = CONTRACT_CATALOG.tables;
+const age = CONTRACT_CATALOG.columns.find(({ name }) => name === "age")!;
+const [cache] = SHAPES_CATALOG.containers!;
+const EMPTY: Catalog = { workspace: "main", tables: [], columns: [], links: [] };
+
+/** This function adds a record to a collection. */
+const adding = (collection: CollectionName, record: object, catalog = SHAPES_CATALOG): Catalog => ({ ...catalog, [collection]: [...(recordsIn(catalog, collection) as readonly object[]), record] });
+/** This function changes fields of one record. */
+const editing = (collection: CollectionName, id: string, fields: object, catalog = SHAPES_CATALOG): Catalog => ({ ...catalog, [collection]: recordsIn(catalog, collection).map((record) => (record.id === id ? { ...record, ...fields } : record)) });
+
+describe("the needs of a change", () => {
+  it.each<[string, Catalog, readonly string[]]>([
+    ["no change", SHAPES_CATALOG, []],
+    ["a title, a description and an order", editing("columns", age.id, { title: "Age", description: "In years.", order: 9 }), []],
+    ["a new table with a column", adding("columns", { ...age, id: "col-new0000000", table: "tbl-new0000000" }, adding("tables", { ...people!, id: "tbl-new0000000", name: "new", stored: "new" })), ["define-container"]],
+    ["a new view", adding("tables", { id: "tbl-view000000", name: "view", title: "View", kind: "view", stored: "view", query: {} }), []],
+    ["a new record that is already dropped", adding("columns", { ...age, id: "col-gone000000", dropped: true }), []],
+    ["a new column", adding("columns", { ...age, id: "col-new0000000", name: "height", stored: "height" }), ["define-field"]],
+    ["a new field of an old container", adding("fields", { id: "fld-new0000000", container: cache!.id, kind: "field", name: "a", stored: "a", order: 0 }), ["define-field"]],
+    ["a new name", editing("tables", tasks!.id, { name: "jobs" }), ["define-rename"]],
+    ["a new type", editing("columns", age.id, { type: "text" }), ["define-type"]],
+    ["a required column", editing("columns", age.id, { required: true }), ["define-type"]],
+    ["a drop", editing("columns", age.id, { dropped: true }), ["define-drop"]],
+    ["a new key", adding("keys", { id: "key-new0000000", container: people!.id, name: "k", fields: [age.id] }), ["define-key"]],
+    ["a new index", adding("indexes", { id: "idx-new0000000", container: people!.id, name: "i", fields: [{ field: age.id }] }), ["define-index"]],
+    ["a new rule", adding("rules", { id: "rul-new0000000", container: people!.id, name: "r", schema: {} }), ["define-rule"]],
+    ["a new schema of an old rule", editing("rules", "rul-new0000000", { schema: { type: "number" } }, adding("rules", { id: "rul-new0000000", container: people!.id, name: "r", schema: {} })), ["define-rule"]],
+    ["a new namespace", adding("namespaces", { id: "nsp-new0000000", name: "n", stored: "n" }), ["define-namespace"]],
+    ["a move", editing("containers", cache!.id, { namespace: "nsp-new0000000" }), ["define-move"]],
+    ["a time limit", editing("containers", cache!.id, { timeLimit: { seconds: 5 } }), ["define-container", "key-expiry"]],
+    ["a new container of files with versions", adding("containers", { ...cache!, id: "ctr-new0000000", name: "new", stored: "new", shape: "file", versions: 2 }), ["define-container", "file-value", "file-versions"]],
+  ])("%s", (name, after, needs) => {
+    const before = name === "a new schema of an old rule" ? editing("rules", "rul-new0000000", { schema: {} }, after) : SHAPES_CATALOG;
+    expect(definitionNeeds(before, after)).toEqual(needs);
+  });
+
+  it("have each setting one time, and not again for a container that has it", () => {
+    const sessions = SHAPES_CATALOG.containers!.find(({ name }) => name === "sessions")!;
+    expect(definitionNeeds(CONTRACT_CATALOG, SHAPES_CATALOG)).toEqual(["define-container", "key-value", "key-expiry", "file-value", "file-versions", "file-expiry"]);
+    expect(definitionNeeds(SHAPES_CATALOG, editing("containers", sessions.id, { name: "logins" }))).toEqual(["define-rename"]);
+  });
+
+  it("name a record of a link as a link", () => {
+    expect(definitionNeeds(EMPTY, CONTRACT_CATALOG)).toEqual(["define-container", "define-link"]);
+  });
+});
+
+describe("the shapes with no data", () => {
+  it("are the shapes of the new live containers that an open datastore does not give", () => {
+    const graph = { ...cache!, id: "ctr-graph00000", name: "map", stored: "map", shape: "graph" as const };
+    const next = adding("containers", graph);
+    expect(shapesWithNoData(SHAPES_CATALOG, next)).toEqual(["graph"]);
+    expect(shapesWithNoData(next, next)).toEqual([]);
+    expect(shapesWithNoData(SHAPES_CATALOG, adding("containers", { ...graph, dropped: true }))).toEqual([]);
+    expect(shapesWithNoData(CONTRACT_CATALOG, SHAPES_CATALOG)).toEqual([]);
+  });
+});

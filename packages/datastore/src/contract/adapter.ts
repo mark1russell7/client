@@ -6,7 +6,9 @@
 import type { QueryCell, QueryDocument } from "@mark1russell7/coeval/query";
 import type { CollectionStorage, StorageChangeEvent, StorageWriteOptions } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
-import { CAPABILITY_IDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
+import type { StoreBucket } from "./bucket.js";
+import { CAPABILITY_IDS, CAPABILITY_NEEDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
+import type { StoreKeySpace } from "./key-space.js";
 
 /** One row of a table: its id, and its cells by the stored name of each column. An empty cell has no key, or the value `null`. */
 export interface DatastoreRow {
@@ -68,6 +70,13 @@ export interface StoreReshape {
   readonly after: Catalog;
 }
 
+/** One container of the shape `key` or `file`. The id does not change, so a rename or a move of the container moves no data. */
+export interface StoreContainer {
+  readonly id: string;
+  /** The stored name. Two containers of different namespaces can have the same one. */
+  readonly stored: string;
+}
+
 /** The adapter of one store. */
 export interface StoreAdapter {
   /** The kind of the store, as `db.system.name` of the semantic conventions. For example: `sqlite`. */
@@ -94,6 +103,10 @@ export interface StoreAdapter {
   reshape?(change: StoreReshape): Promise<void>;
   /** This method sends each commit to a listener, as one batch. A store with the capability `feed` has it. */
   observe?(listener: (changes: readonly StoreChange[]) => void): () => void;
+  /** This method gives the keys of one container of the shape `key`. A store with the capability `key-value` has it. */
+  keySpace?(container: StoreContainer): StoreKeySpace;
+  /** This method gives the files of one container of the shape `file`. A store with the capability `file-value` has it. */
+  bucket?(container: StoreContainer): StoreBucket;
   /** This method ends the use of the store. A second call does nothing. */
   close(): Promise<void>;
 }
@@ -106,7 +119,7 @@ export interface AdapterProblem {
 }
 
 /** The method that an adapter must have for the level `store` of a capability. */
-const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf">>> = {
+const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket">>> = {
   "filter": "run",
   "totals": "run",
   "link": "run",
@@ -117,6 +130,8 @@ const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versio
   "search": "run",
   "version": "versionOf",
   "feed": "observe",
+  "key-value": "keySpace",
+  "file-value": "bucket",
 };
 
 /** This function gives the problem of one line, or nothing. */
@@ -127,14 +142,17 @@ function lineProblem(adapter: StoreAdapter, id: CapabilityId): string | undefine
   if (!EVIDENCE.includes(line.evidence)) return `its evidence is not one of ${EVIDENCE.join(", ")}`;
   if (typeof line.how !== "string" || line.how.trim() === "") return "its line has no words of how";
   if (line.level === "core" && !CORE_CAPABILITIES.includes(id)) return "the core cannot do it";
+  const missing = line.level === "none" ? undefined : CAPABILITY_NEEDS[id]?.find((need) => (adapter.capabilities[need] as CapabilityLine | undefined)?.level === "none");
+  if (missing !== undefined) return `it needs the capability ${missing}, and the level of ${missing} is none`;
   const method = METHODS[id];
   if (line.level === "store" && method !== undefined && typeof adapter[method] !== "function") return `the adapter has no method ${method}`;
   return undefined;
 }
 
 /**
- * This function gives the problems of the capability list of an adapter that need no store. These are a missing line, a
- * line of a wrong form, and a level that the adapter or the core cannot have. The contract tests find the other problems.
+ * This function gives the problems of the capability list of an adapter that need no store. These are a missing line and a
+ * line of a wrong form. They are also a level that the adapter or the core cannot have, and a line with no line below it.
+ * The contract tests find the other problems.
  */
 export function adapterProblems(adapter: StoreAdapter): AdapterProblem[] {
   const unknown = Object.keys(adapter.capabilities).filter((id) => !(CAPABILITY_IDS as readonly string[]).includes(id));

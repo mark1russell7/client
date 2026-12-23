@@ -10,6 +10,6 @@ const UNIQUE_CODE = 2067;
 export function refusalOf(error: unknown): unknown {
   const code = (error as { errcode?: unknown } | null)?.errcode;
   if (code === FOREIGN_KEY_CODE) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a link points to a missing row, or a delete leaves a link to a missing row");
-  if (code === UNIQUE_CODE) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a value of a unique link or pair is in the table two times");
+  if (code === UNIQUE_CODE) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a value of a key, a unique link or a pair is in the table two times");
   return error;
 }

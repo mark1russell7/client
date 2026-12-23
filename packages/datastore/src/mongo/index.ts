@@ -18,9 +18,10 @@ import { StorageListeners } from "@procedures/collections";
 import { databaseHasTransactions, MongoDocumentStorage, watchStorageChanges, type StorageChangeHint, type StorageChangesWatch, type StorageTransactionWrite } from "@procedures/mongo";
 import type { Db, Document, MongoClient } from "mongodb";
 import { changesOfBatch } from "../batch-changes.js";
-import type { Catalog } from "../catalog/records.js";
+import { REF_TYPE, type Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
+import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf } from "../contract/schema.js";
 import { copyOf } from "../copy.js";
@@ -41,9 +42,27 @@ const NO_STEP = "The query document has no such step.";
 /** The words of a read that the core does. */
 const IN_CORE = "The core reads the rows and evaluates the query. The pipeline form is not compiled yet.";
 
+/** The lines of the changes of the definitions on a replica set. */
+const DEFINITIONS = {
+  "define-container": line("core", "The core writes the record. MongoDB makes a collection at its first write.", REPLICA_SET),
+  "define-field": line("core", "The core writes the record. A document keeps a cell of each column.", REPLICA_SET),
+  "define-type": line("core", "The core reads the rows, and refuses a type that does not accept a cell.", REPLICA_SET),
+  "define-key": line("store", "The adapter makes a unique index. MongoDB refuses it when two rows have one value.", REPLICA_SET),
+  "define-link": line("core", "The core reads the two tables before the change and before each write.", REPLICA_SET),
+} as const;
+
+/** The reason of each change of the definitions on a single server. */
+const NO_DEFINITION = line("none", "A change of the catalog writes many records, and a single server has no transaction for them. A replica set gives the change.");
+
+/** This function gives the lines of the definitions of a topology. */
+const definitions = (replicaSet: boolean): Pick<CapabilityList, keyof typeof DEFINITIONS | keyof typeof CORE_DEFINITIONS> => {
+  const lines = { ...DEFINITIONS, ...Object.fromEntries(Object.entries(CORE_DEFINITIONS).map(([id, one]) => [id, { ...one, needs: REPLICA_SET }])) as unknown as typeof CORE_DEFINITIONS };
+  return replicaSet ? lines : (Object.fromEntries(Object.keys(lines).map((id) => [id, NO_DEFINITION])) as unknown as typeof lines);
+};
+
 /**
- * This function gives the capability list of the adapter. Three lines change with the topology: `commit`, `keys` and
- * `feed`. Each one needs a replica set.
+ * This function gives the capability list of the adapter. The lines `commit`, `one-container`, `keys`, `feed` and the
+ * changes of the definitions change with the topology. Each one needs a replica set.
  */
 export function mongoCapabilities(replicaSet: boolean): CapabilityList {
   return {
@@ -60,7 +79,7 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
       : line("none", "A single server has no transaction over many collections. A batch has one write. A replica set gives the commit."),
     "version": line("store", "The version is a hash of the row. The test of the version and the write are one step of the storage."),
     "values": line("core", "The core reads the types of the catalog before the write."),
-    "unique": line("store", "A unique index holds a link from one to one and each pair of a join collection."),
+    "unique": line("store", "A unique index holds each key, each link from one to one and each pair of a join collection."),
     "keys": replicaSet
       ? line("core", "The core reads the other table before the write. One transaction does the writes of the delete rules.", REPLICA_SET)
       : line("none", "A delete rule writes many rows, and a single server has no transaction for them. A replica set gives the check."),
@@ -68,8 +87,16 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
       ? line("store", "The adapter tells each commit of its process. A change stream of each table tells the writes of other programs.", REPLICA_SET)
       : line("none", "A single server has no change stream, so the writes of other programs stay unknown. A replica set gives the feed."),
     "kept": line("none", "No program keeps the result of a view."),
-    "index": line("none", "The datastore has no call that indexes a column. The adapter indexes each unique link and pair."),
+    "index": line("none", "The datastore has no call that indexes a column. The adapter indexes each key, unique link and pair."),
     "explain": line("none", "The adapter does not explain its own work. The datastore gives the plan of a query."),
+    "one-record": line("store", "MongoDB writes one document in one step."),
+    "one-container": replicaSet
+      ? line("store", "One transaction writes the batch.", REPLICA_SET)
+      : line("none", "A single server has no transaction over many documents. A batch has one write. A replica set gives the batch."),
+    ...definitions(replicaSet),
+    ...NO_CALL,
+    ...ONE_NAMESPACE,
+    ...TABLES_ONLY,
   };
 }
 
@@ -86,30 +113,47 @@ export interface MongoUniqueIndex {
   /** The name of the index. The adapter owns each index whose name starts with `ux:`. */
   readonly name: string;
   readonly key: Readonly<Record<string, 1>>;
-  /** The filter of the documents in the index: each column of the index holds an id. */
-  readonly partialFilterExpression: Readonly<Record<string, { readonly $type: "string" }>>;
+  /** The filter of the documents in the index: each column of the index holds a cell of its type. */
+  readonly partialFilterExpression: Readonly<Record<string, { readonly $type: MongoCellType }>>;
 }
+
+/** A type of a cell in a filter of MongoDB. */
+export type MongoCellType = "string" | "number" | "bool";
+
+/** The type of MongoDB of each type of a column that a unique index can hold. A list and a document are not one cell of an index. */
+const CELL_TYPES: ReadonlyMap<string, MongoCellType> = new Map<string, MongoCellType>([
+  ...["text", "link", "date", REF_TYPE].map((type): [string, MongoCellType] => [type, "string"]),
+  ["number", "number"],
+  ["yes-no", "bool"],
+]);
 
 /** The start of the name of each index of the adapter. */
 const INDEX_PREFIX = "ux:";
 
 /**
- * This function gives the unique indexes of a catalog: one for each join table and one for each link from one to one.
+ * This function gives the unique indexes of a catalog: one for each key, each join table and each link from one to one.
  *
- * @throws DatastoreRefusal with the code `BAD_CATALOG` for a stored name of a column that a path of MongoDB cannot hold
+ * @throws DatastoreRefusal with the code `BAD_CATALOG` for a stored name of a column that a path of MongoDB cannot hold.
+ *   A key over a column whose cells are lists or documents has the same code.
  */
 export function mongoIndexes(catalog: Catalog, prefix = ""): MongoUniqueIndex[] {
   return [...schemaOf(catalog).byId.values()].flatMap((view) =>
     view.unique.map((set): MongoUniqueIndex => {
+      const types = set.map(({ type }) => {
+        const found = CELL_TYPES.get(type);
+        if (found === undefined) throw new DatastoreRefusal("BAD_CATALOG", `A key has a column of the type ${type}. A unique index of MongoDB cannot hold a list or a document`);
+        return found;
+      });
       for (const { stored } of set) {
         if (stored.includes(".") || stored.startsWith("$")) throw new DatastoreRefusal("BAD_CATALOG", "The stored name of a unique column has a dot or starts with $, so a path of MongoDB cannot hold it");
       }
       const paths = set.map(({ stored }) => `values.${stored}`);
       return {
         collection: `${prefix}${view.record.stored}`,
-        name: `${INDEX_PREFIX}${set.map(({ stored }) => stored).join(":")}`,
+        // The type is in the name, so a change of the type makes a new index.
+        name: `${INDEX_PREFIX}${set.map(({ stored }, index) => (types[index] === "string" ? stored : `${stored}(${types[index]})`)).join(":")}`,
         key: Object.fromEntries(paths.map((path) => [path, 1 as const])),
-        partialFilterExpression: Object.fromEntries(paths.map((path) => [path, { $type: "string" as const }])),
+        partialFilterExpression: Object.fromEntries(paths.map((path, index) => [path, { $type: types[index]! }])),
       };
     }),
   );
@@ -146,7 +190,7 @@ function isDuplicateKey(error: unknown): boolean {
 
 /** This function gives a broken unique index as a refusal, or the error itself. */
 function refusalOf(error: unknown): unknown {
-  if (isDuplicateKey(error)) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a value of a unique link or pair is in the table two times");
+  if (isDuplicateKey(error)) return new DatastoreRefusal("BAD_ROWS", "A row breaks a rule of the catalog: a value of a key, a unique link or a pair is in the table two times");
   return error;
 }
 

@@ -7,21 +7,23 @@ import type { CapabilityId } from "./capabilities.js";
  *
  * - `BAD_CATALOG`: the catalog breaks a rule.
  * - `BAD_ADAPTER`: the capability list of the adapter has a problem.
- * - `NO_TABLE`: the catalog has no live table with the name or the id.
+ * - `NO_TABLE`: the catalog has no live table, or no live container of the shape, with the name or the id.
  * - `NO_CAPABILITY`: the call needs a capability with the level `none`.
  * - `TOO_MANY_ROWS`: the core must read more than `CORE_ROWS` rows.
- * - `BAD_ROWS`: a row breaks a rule of the catalog.
+ * - `BAD_ROWS`: a row, a key or a file breaks a rule of the catalog.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
  */
 export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE";
 
-/** One problem of a row. The table and the column are ids of the catalog. */
+/** One problem of a row. The table and the column are ids of the catalog. For a key or a file, `table` is its container and `row` is its name. */
 export interface RowProblem {
   /** The capability that found the problem. */
   readonly capability: "values" | "unique" | "keys";
   readonly table: string;
   readonly row: string;
   readonly column?: string;
+  /** The id of the rule record that the row breaks. */
+  readonly rule?: string;
   readonly problem: string;
 }
 

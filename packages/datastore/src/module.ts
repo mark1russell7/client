@@ -5,6 +5,8 @@
  *   `@procedures/datastore/catalog`. The procedure is pure: it reads no store.
  * - `datastore.catalog.change` applies typed changes to a catalog, and gives the new catalog with the undo. It is pure too:
  *   the caller keeps the catalog.
+ * - `datastore.catalog.needs` gives the capabilities that typed changes need, with the lines of a store of the host. It
+ *   changes nothing.
  * - `datastore.catalog.fromSchemas` and `datastore.catalog.toSchemas` move the schema documents to a catalog, and back. They
  *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
@@ -22,10 +24,11 @@ import { base64Size } from "@procedures/media";
 import { changeText, readCatalog } from "./catalog/algebra.js";
 import type { SchemaChange } from "./catalog/change.js";
 import type { Catalog } from "./catalog/records.js";
-import { applyEach, undoOne } from "./catalog/changes.js";
+import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
 import { listFiles, readFile, type FileCellHost } from "./file-cell/read.js";
+import { changeNeeds, shapesWithNoData } from "./contract/definitions.js";
 import { explainQuery } from "./contract/planner.js";
 import { DatastoreRefusal } from "./contract/refusal.js";
 import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
@@ -39,6 +42,8 @@ import {
   CatalogCheckOutputSchema,
   CatalogFromSchemasInputSchema,
   CatalogFromSchemasOutputSchema,
+  CatalogNeedsInputSchema,
+  CatalogNeedsOutputSchema,
   CatalogToSchemasOutputSchema,
   ExplainInputSchema,
   ExplainOutputSchema,
@@ -54,6 +59,8 @@ import {
   type CatalogChangeOutput,
   type CatalogCheckInput,
   type CatalogFromSchemasInput,
+  type CatalogNeedsInput,
+  type CatalogNeedsOutput,
   type ExplainInput,
   type ExplainOutput,
   type FileListInput,
@@ -199,6 +206,9 @@ const CAPABILITIES_PATH = ["datastore", "capabilities"];
 /** The effects of a procedure that reads only the settings of the host. */
 const HOST_READ: Effects = { reads: [], writes: [], idempotent: true, destructive: false };
 
+/** The effects of a procedure that reads the catalog of a store, and no row. */
+const CATALOG_READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
+
 /**
  * An open store, as the procedures use it. The procedures `datastore.query.*` read its `catalog`. A store with no catalog
  * gives them the code `NOT_FOUND`.
@@ -241,6 +251,45 @@ const capabilitiesProcedure = ({ storeOf }: DatastoreHostOptions): AnyProcedure 
         (answer) => (answer.ok ? { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.system]: answer.system } } : { outcome: "problems" }),
       ),
     )
+    .build();
+
+/** The path of `datastore.catalog.needs`. */
+const NEEDS_PATH = ["datastore", "catalog", "needs"];
+
+/** This function gives the capabilities that typed changes need. With a store, each one has its line in the list of the store. */
+async function needsOfChanges({ storeOf }: DatastoreHostOptions, input: CatalogNeedsInput, context: ProcedureContext): Promise<CatalogNeedsOutput> {
+  const store = input.store === undefined ? undefined : await storeOf?.(input.store, context);
+  const catalog = input.catalog ?? store?.catalog;
+  if (catalog === undefined || (input.store !== undefined && store === undefined)) return { ok: false, code: "NOT_FOUND" };
+  const applied = applyChanges(catalog, input.changes);
+  if (applied.tag === "err") return { ok: false, problems: applied.error };
+  const needs = changeNeeds(catalog, applied.value).map((capability) => ({ capability, ...(store !== undefined && { line: store.capabilities[capability] }) }));
+  return { ok: true, needs, noData: shapesWithNoData(catalog, applied.value) };
+}
+
+/** This function gives the report of the needs: the count of the changes, the codes of the problems, and no name or id. */
+function needsReport(changes: number, answer: CatalogNeedsOutput): CallReport {
+  const own = { [DATASTORE_ATTRIBUTES.changes]: changes };
+  if (answer.ok) return { outcome: "ok", spanAttributes: own };
+  const codes = "code" in answer ? [answer.code] : [...new Set(answer.problems.map(({ code }) => code))];
+  return { outcome: "problems", spanAttributes: { ...own, [DATASTORE_ATTRIBUTES.problemCodes]: codes } };
+}
+
+/** This function makes the procedure `datastore.catalog.needs` for the stores of a host. */
+const catalogNeedsProcedure = (options: DatastoreHostOptions): AnyProcedure =>
+  createProcedure()
+    .path(NEEDS_PATH)
+    .input(CatalogNeedsInputSchema)
+    .output(CatalogNeedsOutputSchema)
+    .meta({
+      description: "Give the capabilities that typed changes of a catalog need, for example define-key for a new key. With a store, each capability has its level: the store, the core or no program. It changes nothing",
+      tags: ["datastore", "catalog", "change", "capabilities"],
+      args: ["changes"],
+      shorts: {},
+      output: "json",
+      effects: CATALOG_READ,
+    })
+    .handler(async (input: CatalogNeedsInput, context: ProcedureContext) => observed(pathToKey(NEEDS_PATH), () => needsOfChanges(options, input, context), (answer) => needsReport(input.changes.length, answer)))
     .build();
 
 /** The path of `datastore.file.list`. */
@@ -301,9 +350,6 @@ const fileProcedures = ({ files }: DatastoreHostOptions): AnyProcedure[] => [
     )
     .build(),
 ];
-
-/** The effects of a procedure that reads the catalog of a store, and no row. */
-const CATALOG_READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
 
 /** The catalog of the stores is a good catalog of coeval. The type checker stops the build when the two forms differ. */
 const asQueryCatalog = (catalog: Catalog): QueryCatalog => catalog;
@@ -406,7 +452,7 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...queryProcedures(options), explainProcedure(options)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

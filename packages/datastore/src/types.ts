@@ -1,17 +1,18 @@
 /**
  * The schemas of the procedures `datastore.*`. The input schema of `datastore.catalog.check` checks the form of each
- * record, and the checks C1 to C9 then compare the records.
+ * record, and the rules of the catalog then compare the records.
  */
 
 import { QUERY_COLUMN_TYPES, type QueryColumn } from "@mark1russell7/coeval/query";
 import { isMediaName, MAX_READ_BYTES, MEDIA_STATES, type MediaState } from "@procedures/media";
 import * as z from "zod";
 import { CATALOG_RULES, type CatalogCheck, type CatalogProblem, type CatalogRule } from "./catalog/check.js";
-import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityList } from "./contract/capabilities.js";
+import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./contract/capabilities.js";
 import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
 import type { SchemaChange } from "./catalog/change.js";
-import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/changes.js";
+import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/step.js";
 import type { Catalog } from "./catalog/records.js";
+import { CONTAINER_SHAPES, type Shape } from "./catalog/shapes.js";
 import { CatalogSchema, document, name, SchemaChangeSchema } from "./catalog/schema.js";
 import type { FileCell } from "./file-cell/cell.js";
 import { SchemaDocumentsSchema } from "./move/documents.js";
@@ -31,7 +32,7 @@ export const CatalogCheckInputSchema: z.ZodType<CatalogCheckInput> = z.strictObj
 });
 
 const CatalogProblemSchema: z.ZodType<CatalogProblem> = z.object({
-  rule: z.enum(Object.keys(CATALOG_RULES) as CatalogRule[]).describe("The rule that the catalog breaks, from C1 to C9"),
+  rule: z.enum(Object.keys(CATALOG_RULES) as CatalogRule[]).describe("The rule that the catalog breaks, from C1 to C9, or from S1 to S6"),
   record: z.string().describe("The id of the record with the problem"),
   path: z.array(z.union([z.string(), z.number()])).describe("The path of the bad field from the root of the catalog"),
   pointer: z.string().describe("The path as a JSON Pointer"),
@@ -61,6 +62,21 @@ export const CatalogChangeInputSchema: z.ZodType<CatalogChangeInput> = z.strictO
   changes: z.array(SchemaChangeSchema).min(1).describe("The typed changes, in order. Each change applies to the catalog after the change before it"),
 });
 
+/** The problems of a list of changes. */
+const ChangeProblemsSchema = z.array(
+  z.object({
+    code: z.enum(CHANGE_PROBLEM_CODES),
+    message: z.string(),
+    change: z.number().optional().describe("The place of the change in the list. A problem of the first catalog has no place"),
+    record: z.string().optional().describe("The id of the record with the problem"),
+    readers: z
+      .array(z.object({ id: z.string(), kind: z.enum(["view", "formula"]), words: z.string(), reads: z.array(z.string()).describe("The ids of the records that it reads") }))
+      .optional()
+      .describe("The views and the formulas that read the record"),
+    problem: CatalogProblemSchema.optional().describe("The broken rule of the catalog"),
+  }),
+);
+
 /** The output schema of `datastore.catalog.change`. */
 export const CatalogChangeOutputSchema: z.ZodType<CatalogChangeOutput> = z.discriminatedUnion("ok", [
   z.object({
@@ -71,21 +87,41 @@ export const CatalogChangeOutputSchema: z.ZodType<CatalogChangeOutput> = z.discr
   }),
   z.object({
     ok: z.literal(false),
-    problems: z.array(
-      z.object({
-        code: z.enum(CHANGE_PROBLEM_CODES),
-        message: z.string(),
-        change: z.number().optional().describe("The place of the change in the list. A problem of the first catalog has no place"),
-        record: z.string().optional().describe("The id of the record with the problem"),
-        readers: z
-          .array(z.object({ id: z.string(), kind: z.enum(["view", "formula"]), words: z.string(), reads: z.array(z.string()).describe("The ids of the records that it reads") }))
-          .optional()
-          .describe("The views and the formulas that read the record"),
-        problem: CatalogProblemSchema.optional().describe("The broken rule of the catalog"),
-      }),
-    ),
+    problems: ChangeProblemsSchema,
   }),
 ]) as unknown as z.ZodType<CatalogChangeOutput>;
+
+/** The input of `datastore.catalog.needs`. */
+export interface CatalogNeedsInput {
+  /** The catalog before the changes. The default is the catalog of the store. */
+  readonly catalog?: Catalog | undefined;
+  /** The id of a store of the host. With it, each capability has its level in the store. */
+  readonly store?: string | undefined;
+  /** The typed changes, in order. */
+  readonly changes: readonly SchemaChange[];
+}
+
+/** One capability that a change needs. */
+export interface CatalogNeed {
+  readonly capability: CapabilityId;
+  /** The line of the capability in the list of the store. It is there only for an input with a store. */
+  readonly line?: CapabilityLine | undefined;
+}
+
+/** The output of `datastore.catalog.needs`: the capabilities with their lines, the problems of the changes, or `NOT_FOUND`. */
+export type CatalogNeedsOutput =
+  | { readonly ok: true; readonly needs: readonly CatalogNeed[]; readonly noData: readonly Shape[] }
+  | { readonly ok: false; readonly problems: readonly ChangeProblem[] }
+  | { readonly ok: false; readonly code: "NOT_FOUND" };
+
+/** The input schema of `datastore.catalog.needs`. */
+export const CatalogNeedsInputSchema: z.ZodType<CatalogNeedsInput> = z
+  .strictObject({
+    catalog: CatalogSchema.optional().describe("The catalog before the changes. The default is the catalog of the store"),
+    store: name("The id of a store of the host. With it, each capability has its level in the store").optional(),
+    changes: z.array(SchemaChangeSchema).min(1).describe("The typed changes, in order"),
+  })
+  .refine(({ catalog, store }) => catalog !== undefined || store !== undefined, "Give a catalog, a store or both");
 
 /** The input of `datastore.capabilities`. */
 export interface CapabilitiesInput {
@@ -101,6 +137,9 @@ export const CapabilitiesInputSchema: z.ZodType<CapabilitiesInput> = z.strictObj
   store: name("The id of a store of the host"),
 });
 
+/** The id of a capability, for a schema. */
+const CapabilityIdSchema = z.enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]]);
+
 const CapabilityLineSchema = z.object({
   level: z.enum(LEVELS).describe("Who does the work: the store, the core of the datastore, or no program"),
   how: z.string().describe("The words for a person: how it is done, or the reason why no program does it"),
@@ -108,12 +147,23 @@ const CapabilityLineSchema = z.object({
   needs: z.string().optional().describe("The setting that the store needs for this level"),
 });
 
+/** The output schema of `datastore.catalog.needs`. */
+export const CatalogNeedsOutputSchema: z.ZodType<CatalogNeedsOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    needs: z.array(z.object({ capability: CapabilityIdSchema, line: CapabilityLineSchema.optional().describe("The line of the store. It is there only for an input with a store") })).describe("Each capability that the changes need, one time"),
+    noData: z.array(z.enum(CONTAINER_SHAPES)).describe("The shapes of new containers whose data no open datastore gives. A store refuses such a change"),
+  }),
+  z.object({ ok: z.literal(false), problems: ChangeProblemsSchema }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the store has no catalog") }),
+]) as unknown as z.ZodType<CatalogNeedsOutput>;
+
 /** The output schema of `datastore.capabilities`. */
 export const CapabilitiesOutputSchema: z.ZodType<CapabilitiesOutput> = z.discriminatedUnion("ok", [
   z.object({
     ok: z.literal(true),
     system: z.string().describe("The kind of the store, for example sqlite"),
-    capabilities: z.record(z.enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]]), CapabilityLineSchema).describe("One line for each capability"),
+    capabilities: z.record(CapabilityIdSchema, CapabilityLineSchema).describe("One line for each capability"),
   }),
   z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller") }),
 ]) as unknown as z.ZodType<CapabilitiesOutput>;
@@ -225,9 +275,6 @@ export type ExplainOutput =
   | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
   | { readonly ok: false; readonly code: "NOT_FOUND" }
   | { readonly ok: false; readonly code: "NO_CAPABILITY"; readonly capability: CapabilityId; readonly message: string };
-
-/** The id of a capability, for a schema. */
-const CapabilityIdSchema = z.enum(CAPABILITY_IDS as readonly [CapabilityId, ...CapabilityId[]]);
 
 /** The output schema of `datastore.explain`. */
 export const ExplainOutputSchema: z.ZodType<ExplainOutput> = z.union([

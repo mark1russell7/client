@@ -20,6 +20,11 @@ CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
 CatalogFromSchemasInput: dist/types.d.ts#CatalogFromSchemasInput
 CatalogFromSchemasInputSchema: dist/types.d.ts#CatalogFromSchemasInputSchema
 CatalogFromSchemasOutputSchema: dist/types.d.ts#CatalogFromSchemasOutputSchema
+CatalogNeed: dist/types.d.ts#CatalogNeed
+CatalogNeedsInput: dist/types.d.ts#CatalogNeedsInput
+CatalogNeedsInputSchema: dist/types.d.ts#CatalogNeedsInputSchema
+CatalogNeedsOutput: dist/types.d.ts#CatalogNeedsOutput
+CatalogNeedsOutputSchema: dist/types.d.ts#CatalogNeedsOutputSchema
 CatalogSchema: dist/catalog/schema.d.ts#CatalogSchema
 CatalogToSchemasOutputSchema: dist/types.d.ts#CatalogToSchemasOutputSchema
 DATASTORE_ATTRIBUTES: dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
@@ -64,62 +69,113 @@ registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 
 ## ./catalog (dist/catalog/index.d.ts): names
 
+AddRecord: dist/catalog/change.d.ts#AddRecord
 CARDINALITIES: dist/catalog/records.d.ts#CARDINALITIES
 CATALOG_OF_CATALOG: dist/catalog/self.d.ts#CATALOG_OF_CATALOG
 CATALOG_PREFIX: dist/catalog/records.d.ts#CATALOG_PREFIX
 CATALOG_RULES: dist/catalog/check.d.ts#CATALOG_RULES
-CHANGE_PROBLEM_CODES: dist/catalog/changes.d.ts#CHANGE_PROBLEM_CODES
+CHANGE_PROBLEM_CODES: dist/catalog/step.d.ts#CHANGE_PROBLEM_CODES
+COLLECTION_NAMES: dist/catalog/shapes.d.ts#COLLECTION_NAMES
+CONTAINER_SETTINGS: dist/catalog/shapes.d.ts#CONTAINER_SETTINGS
+CONTAINER_SHAPES: dist/catalog/shapes.d.ts#CONTAINER_SHAPES
 Cardinality: dist/catalog/records.d.ts#Cardinality
 Catalog: dist/catalog/records.d.ts#Catalog
 CatalogCell: dist/catalog/self.d.ts#CatalogCell
 CatalogCheck: dist/catalog/check.d.ts#CatalogCheck
 CatalogProblem: dist/catalog/check.d.ts#CatalogProblem
 CatalogRecord: dist/catalog/records.d.ts#CatalogRecord
+CatalogRecords: dist/catalog/shapes.d.ts#CatalogRecords
 CatalogRow: dist/catalog/self.d.ts#CatalogRow
 CatalogRule: dist/catalog/check.d.ts#CatalogRule
 CatalogTableName: dist/catalog/self.d.ts#CatalogTableName
-type ChangeProblem: dist/catalog/changes.d.ts#ChangeProblem
-type ChangeProblemCode: dist/catalog/changes.d.ts#ChangeProblemCode
+type ChangeProblem: dist/catalog/step.d.ts#ChangeProblem
+type ChangeProblemCode: dist/catalog/step.d.ts#ChangeProblemCode
+CollectionName: dist/catalog/shapes.d.ts#CollectionName
 ColumnRecord: dist/catalog/records.d.ts#ColumnRecord
+ContainerRecord: dist/catalog/shapes.d.ts#ContainerRecord
+ContainerSettings: dist/catalog/shapes.d.ts#ContainerSettings
+ContainerShape: dist/catalog/shapes.d.ts#ContainerShape
+ContainerView: dist/catalog/shapes.d.ts#ContainerView
 DELETE_RULES: dist/catalog/records.d.ts#DELETE_RULES
 DeleteRule: dist/catalog/records.d.ts#DeleteRule
+EDIT_FIELDS: dist/catalog/change.d.ts#EDIT_FIELDS
+EditCollection: dist/catalog/change.d.ts#EditCollection
+EditField: dist/catalog/change.d.ts#EditField
+EditRecord: dist/catalog/change.d.ts#EditRecord
+FIELD_KINDS: dist/catalog/shapes.d.ts#FIELD_KINDS
 FILE_TYPE: dist/catalog/records.d.ts#FILE_TYPE
 FORMULA_TYPE: dist/catalog/records.d.ts#FORMULA_TYPE
+FieldKind: dist/catalog/shapes.d.ts#FieldKind
+FieldRecord: dist/catalog/shapes.d.ts#FieldRecord
+FieldView: dist/catalog/shapes.d.ts#FieldView
 Formula: dist/catalog/change.d.ts#Formula
 ID_PATTERNS: dist/catalog/records.d.ts#ID_PATTERNS
+INDEX_KINDS: dist/catalog/shapes.d.ts#INDEX_KINDS
+IndexRecord: dist/catalog/shapes.d.ts#IndexRecord
+KeyRecord: dist/catalog/shapes.d.ts#KeyRecord
 LinkRecord: dist/catalog/records.d.ts#LinkRecord
 LinkSide: dist/catalog/records.d.ts#LinkSide
+NamespaceRecord: dist/catalog/shapes.d.ts#NamespaceRecord
 NewManySide: dist/catalog/change.d.ts#NewManySide
 NewRefColumn: dist/catalog/change.d.ts#NewRefColumn
+NewShapeRecord: dist/catalog/change.d.ts#NewShapeRecord
 ONE_CARDINALITIES: dist/catalog/records.d.ts#ONE_CARDINALITIES
+OPERATIONS: dist/catalog/shapes.d.ts#OPERATIONS
 REF_TYPE: dist/catalog/records.d.ts#REF_TYPE
 Reader: dist/catalog/readers.d.ts#Reader
+RelationRecord: dist/catalog/shapes.d.ts#RelationRecord
+RelationSide: dist/catalog/shapes.d.ts#RelationSide
+RelationView: dist/catalog/shapes.d.ts#RelationView
+RuleRecord: dist/catalog/shapes.d.ts#RuleRecord
+SHAPES: dist/catalog/shapes.d.ts#SHAPES
+SHAPE_COLLECTIONS: dist/catalog/shapes.d.ts#SHAPE_COLLECTIONS
+SHAPE_COLLECTION_NAMES: dist/catalog/shapes.d.ts#SHAPE_COLLECTION_NAMES
+SHAPE_FORMS: dist/catalog/shapes.d.ts#SHAPE_FORMS
 SIDES: dist/catalog/records.d.ts#SIDES
 SchemaAlgebra: dist/catalog/algebra.d.ts#SchemaAlgebra
 SchemaChange: dist/catalog/change.d.ts#SchemaChange
+Shape: dist/catalog/shapes.d.ts#Shape
+ShapeChange: dist/catalog/change.d.ts#ShapeChange
+ShapeCollection: dist/catalog/shapes.d.ts#ShapeCollection
+ShapeForm: dist/catalog/shapes.d.ts#ShapeForm
+ShapeLists: dist/catalog/records.d.ts#ShapeLists
+ShapeRecords: dist/catalog/shapes.d.ts#ShapeRecords
+type ShapeUser: dist/catalog/shape-refs.d.ts#ShapeUser
 Side: dist/catalog/records.d.ts#Side
 Stamp: dist/catalog/records.d.ts#Stamp
 Stamped: dist/catalog/change.d.ts#Stamped
 TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
 TableKind: dist/catalog/records.d.ts#TableKind
 TableRecord: dist/catalog/records.d.ts#TableRecord
+TimeLimit: dist/catalog/shapes.d.ts#TimeLimit
+VALUE_TYPES: dist/catalog/shapes.d.ts#VALUE_TYPES
+ValueType: dist/catalog/shapes.d.ts#ValueType
 applyChanges: dist/catalog/changes.d.ts#applyChanges
 catalogRows: dist/catalog/self.d.ts#catalogRows
 changeText: dist/catalog/algebra.d.ts#changeText
 checkCatalog: dist/catalog/check.d.ts#checkCatalog
+containersOf: dist/catalog/shapes.d.ts#containersOf
 diffCatalogs: dist/catalog/algebra.d.ts#diffCatalogs
+fieldsOf: dist/catalog/shapes.d.ts#fieldsOf
+holdsFields: dist/catalog/shapes.d.ts#holdsFields
 isLive: dist/catalog/records.d.ts#isLive
 readCatalog: dist/catalog/algebra.d.ts#readCatalog
 readersOf: dist/catalog/readers.d.ts#readersOf
+recordsIn: dist/catalog/shapes.d.ts#recordsIn
+relationsOf: dist/catalog/shapes.d.ts#relationsOf
 schemaAlgebra: dist/catalog/algebra.d.ts#schemaAlgebra
 undoChanges: dist/catalog/changes.d.ts#undoChanges
+usersOf: dist/catalog/shape-refs.d.ts#usersOf
+valueOfColumn: dist/catalog/shapes.d.ts#valueOfColumn
 
 ## ./contract (dist/contract/index.d.ts): names
 
 AdapterProblem: dist/contract/adapter.d.ts#AdapterProblem
+type Bucket: dist/contract/bucket.d.ts#Bucket
 CAPABILITIES: dist/contract/capabilities.d.ts#CAPABILITIES
 CAPABILITY_GROUPS: dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
 CAPABILITY_IDS: dist/contract/capabilities.d.ts#CAPABILITY_IDS
+CAPABILITY_NEEDS: dist/contract/capabilities.d.ts#CAPABILITY_NEEDS
 CORE_CAPABILITIES: dist/contract/capabilities.d.ts#CORE_CAPABILITIES
 CORE_ROWS: dist/contract/capabilities.d.ts#CORE_ROWS
 CapabilityGroup: dist/contract/capabilities.d.ts#CapabilityGroup
@@ -140,6 +196,14 @@ DatastoreRefusalCode: dist/contract/refusal.d.ts#DatastoreRefusalCode
 DatastoreRow: dist/contract/adapter.d.ts#DatastoreRow
 DatastoreWrite: dist/contract/datastore.d.ts#DatastoreWrite
 EVIDENCE: dist/contract/capabilities.d.ts#EVIDENCE
+type FileContent: dist/contract/bucket.d.ts#FileContent
+type FileGetOptions: dist/contract/bucket.d.ts#FileGetOptions
+type FileInfo: dist/contract/bucket.d.ts#FileInfo
+type FilePutOptions: dist/contract/bucket.d.ts#FilePutOptions
+type FileRange: dist/contract/bucket.d.ts#FileRange
+type KeyEntry: dist/contract/key-space.d.ts#KeyEntry
+type KeySpace: dist/contract/key-space.d.ts#KeySpace
+type KeyWriteOptions: dist/contract/key-space.d.ts#KeyWriteOptions
 LEVELS: dist/contract/capabilities.d.ts#LEVELS
 LIVE_MESSAGE_TYPES: dist/contract/live/format.d.ts#LIVE_MESSAGE_TYPES
 LIVE_QUERY_FORMAT: dist/contract/live/format.d.ts#LIVE_QUERY_FORMAT
@@ -183,14 +247,19 @@ LiveWatchInputSchema: dist/contract/live/format.d.ts#LiveWatchInputSchema
 MemoryLiveSource: dist/contract/live/source.d.ts#MemoryLiveSource
 MemoryLiveSourceOptions: dist/contract/live/source.d.ts#MemoryLiveSourceOptions
 NO_POSITION: dist/contract/live/apply.d.ts#NO_POSITION
+PAGE_LIMIT: dist/contract/key-space.d.ts#PAGE_LIMIT
 PLAN_STEPS: dist/contract/planner.d.ts#PLAN_STEPS
+type PageOptions: dist/contract/key-space.d.ts#PageOptions
 type PlanStep: dist/contract/planner.d.ts#PlanStep
 type PlanStepName: dist/contract/planner.d.ts#PlanStepName
 type QueryExplanation: dist/contract/planner.d.ts#QueryExplanation
 RowProblem: dist/contract/refusal.d.ts#RowProblem
 StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
+type StoreBucket: dist/contract/bucket.d.ts#StoreBucket
 StoreChange: dist/contract/adapter.d.ts#StoreChange
 StoreCollection: dist/contract/adapter.d.ts#StoreCollection
+StoreContainer: dist/contract/adapter.d.ts#StoreContainer
+type StoreKeySpace: dist/contract/key-space.d.ts#StoreKeySpace
 StorePlan: dist/contract/adapter.d.ts#StorePlan
 StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
 StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
@@ -198,6 +267,9 @@ StoreReshape: dist/contract/adapter.d.ts#StoreReshape
 StoreWrite: dist/contract/adapter.d.ts#StoreWrite
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
 applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
+builtOn: dist/contract/capabilities.d.ts#builtOn
+changeNeeds: dist/contract/definitions.d.ts#changeNeeds
+definitionNeeds: dist/contract/definitions.d.ts#definitionNeeds
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
 explainQuery: dist/contract/planner.d.ts#explainQuery
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
@@ -282,6 +354,7 @@ MONGO_REPLICA_CAPABILITIES: dist/mongo/index.d.ts#MONGO_REPLICA_CAPABILITIES
 MONGO_SINGLE_CAPABILITIES: dist/mongo/index.d.ts#MONGO_SINGLE_CAPABILITIES
 MONGO_SYSTEM: dist/mongo/index.d.ts#MONGO_SYSTEM
 MongoAdapterOptions: dist/mongo/index.d.ts#MongoAdapterOptions
+MongoCellType: dist/mongo/index.d.ts#MongoCellType
 MongoUniqueIndex: dist/mongo/index.d.ts#MongoUniqueIndex
 REPLICA_SET: dist/mongo/index.d.ts#REPLICA_SET
 mongoAdapter: dist/mongo/index.d.ts#mongoAdapter
@@ -332,8 +405,13 @@ sqliteAdapter: dist/sqlite/index.d.ts#sqliteAdapter
 AdapterContractCase: dist/testing/contract.d.ts#AdapterContractCase
 AdapterContractOptions: dist/testing/contract.d.ts#AdapterContractOptions
 CONTRACT_CATALOG: dist/testing/fixtures.d.ts#CONTRACT_CATALOG
+LineResult: dist/testing/table.d.ts#LineResult
+ProvenLevels: dist/testing/table.d.ts#ProvenLevels
 adapterContract: dist/testing/contract.d.ts#adapterContract
+capabilityTable: dist/testing/table.d.ts#capabilityTable
 describeAdapterContract: dist/testing/contract.d.ts#describeAdapterContract
+provenLevels: dist/testing/table.d.ts#provenLevels
+readCapabilityTable: dist/testing/table.d.ts#readCapabilityTable
 
 ## Declarations
 
@@ -351,6 +429,38 @@ export declare function readCatalog(workspace: string, data: unknown): Result<Ca
 
 ### dist/catalog/algebra.d.ts#schemaAlgebra
 export declare function schemaAlgebra(workspace: string): SchemaAlgebra;
+
+### dist/catalog/change.d.ts#AddRecord
+export type AddRecord = {
+    [K in ShapeCollection]: {
+        readonly op: "add-record";
+        readonly collection: K;
+        readonly record: NewShapeRecord<K>;
+    } & Stamped;
+}[ShapeCollection];
+
+### dist/catalog/change.d.ts#EDIT_FIELDS
+export declare const EDIT_FIELDS: {
+    readonly [K in EditCollection]: readonly EditField<K>[];
+};
+
+### dist/catalog/change.d.ts#EditCollection
+export type EditCollection = keyof EditFields;
+
+### dist/catalog/change.d.ts#EditField
+export type EditField<K extends EditCollection> = Extract<EditFields[K], keyof ShapeRecords[K]>;
+
+### dist/catalog/change.d.ts#EditRecord
+export type EditRecord = {
+    [K in EditCollection]: {
+        readonly op: "edit-record";
+        readonly collection: K;
+        readonly record: string;
+        readonly set: {
+            readonly [F in EditField<K>]?: ShapeRecords[K][F] | null | undefined;
+        };
+    } & Stamped;
+}[EditCollection];
 
 ### dist/catalog/change.d.ts#Formula
 export interface Formula {
@@ -370,6 +480,11 @@ export interface NewRefColumn {
     readonly id: string;
     readonly name: string;
 }
+
+### dist/catalog/change.d.ts#NewShapeRecord
+export type NewShapeRecord<K extends ShapeCollection> = K extends "fields" ? Omit<ShapeRecords[K], NewFields | "order"> & {
+    readonly order?: number | undefined;
+} : Omit<ShapeRecords[K], NewFields>;
 
 ### dist/catalog/change.d.ts#SchemaChange
 export type SchemaChange = ({
@@ -462,33 +577,34 @@ export type SchemaChange = ({
     readonly op: "restore";
     readonly record: string;
     readonly parts: readonly string[];
-} & Stamped) | {
+} & Stamped) | ShapeChange | ({
     readonly op: "set-records";
+} & Partial<ShapeLists> & {
     readonly tables?: readonly TableRecord[] | undefined;
     readonly columns?: readonly ColumnRecord[] | undefined;
     readonly links?: readonly LinkRecord[] | undefined;
-};
+});
+
+### dist/catalog/change.d.ts#ShapeChange
+export type ShapeChange = AddRecord | ({
+    readonly op: "rename-record";
+    readonly record: string;
+    readonly name: string;
+} & Stamped) | EditRecord
+ | ({
+    readonly op: "move-record";
+    readonly record: string;
+    readonly to?: string | null | undefined;
+    readonly order?: number | undefined;
+} & Stamped) | ({
+    readonly op: "drop-record";
+    readonly record: string;
+} & Stamped);
 
 ### dist/catalog/change.d.ts#Stamped
 export interface Stamped {
     readonly stamp?: Stamp | undefined;
 }
-
-### dist/catalog/changes.d.ts#CHANGE_PROBLEM_CODES
-export declare const CHANGE_PROBLEM_CODES: readonly ["BAD_CHANGE", "BAD_CATALOG", "NO_RECORD", "PART_OF_LINK", "HAS_LINKS", "HAS_READERS", "RESERVED_NAME", "KEPT_FIELD", "BROKEN_RULE"];
-
-### dist/catalog/changes.d.ts#ChangeProblem
-export interface ChangeProblem {
-    readonly code: ChangeProblemCode;
-    readonly message: string;
-    readonly change?: number;
-    readonly record?: string;
-    readonly readers?: readonly Reader[];
-    readonly problem?: CatalogProblem;
-}
-
-### dist/catalog/changes.d.ts#ChangeProblemCode
-export type ChangeProblemCode = (typeof CHANGE_PROBLEM_CODES)[number];
 
 ### dist/catalog/changes.d.ts#applyChanges
 export declare function applyChanges(catalog: Catalog, changes: readonly SchemaChange[]): Result<Catalog, readonly ChangeProblem[]>;
@@ -497,17 +613,7 @@ export declare function applyChanges(catalog: Catalog, changes: readonly SchemaC
 export declare function undoChanges(before: Catalog, changes: readonly SchemaChange[], stamp?: Stamp): Result<readonly SchemaChange[], readonly ChangeProblem[]>;
 
 ### dist/catalog/check.d.ts#CATALOG_RULES
-export declare const CATALOG_RULES: {
-    readonly C1: "Each id is in the catalog one time.";
-    readonly C2: "A live name is in its table one time, with the names of the link sides.";
-    readonly C3: "A stored name is given one time, also after a drop.";
-    readonly C4: "The table of each live column is live.";
-    readonly C5: "A ref column names a live link and its side. No other column does.";
-    readonly C6: "Each side of a live link names a live table.";
-    readonly C7: "A link has the correct number of ref columns, join tables and side names.";
-    readonly C8: "The delete rule agrees with the cardinality and with a required column.";
-    readonly C9: "A view and a formula read only live ids.";
-};
+export declare const CATALOG_RULES: Readonly<Record<CatalogRule, string>>;
 
 ### dist/catalog/check.d.ts#CatalogCheck
 export interface CatalogCheck {
@@ -525,7 +631,7 @@ export interface CatalogProblem {
 }
 
 ### dist/catalog/check.d.ts#CatalogRule
-export type CatalogRule = keyof typeof CATALOG_RULES;
+export type CatalogRule = TableRule | keyof typeof SHAPE_RULES;
 
 ### dist/catalog/check.d.ts#checkCatalog
 export declare function checkCatalog(catalog: Catalog): CatalogCheck;
@@ -551,7 +657,7 @@ export declare const CATALOG_PREFIX = "catalog-";
 export type Cardinality = (typeof CARDINALITIES)[number];
 
 ### dist/catalog/records.d.ts#Catalog
-export interface Catalog {
+export interface Catalog extends ShapeLists {
     readonly workspace: string;
     readonly tables: readonly TableRecord[];
     readonly columns: readonly ColumnRecord[];
@@ -594,7 +700,7 @@ export declare const FILE_TYPE = "file";
 export declare const FORMULA_TYPE = "formula";
 
 ### dist/catalog/records.d.ts#ID_PATTERNS
-export declare const ID_PATTERNS: Readonly<Record<"tables" | "columns" | "links", RegExp>>;
+export declare const ID_PATTERNS: Readonly<Record<CollectionName, RegExp>>;
 
 ### dist/catalog/records.d.ts#LinkRecord
 export interface LinkRecord extends CatalogRecord {
@@ -618,6 +724,11 @@ export declare const REF_TYPE = "ref";
 
 ### dist/catalog/records.d.ts#SIDES
 export declare const SIDES: readonly ["left", "right"];
+
+### dist/catalog/records.d.ts#ShapeLists
+export type ShapeLists = {
+    readonly [K in keyof ShapeRecords]?: readonly ShapeRecords[K][];
+};
 
 ### dist/catalog/records.d.ts#Side
 export type Side = (typeof SIDES)[number];
@@ -657,7 +768,7 @@ export declare const SchemaChangeSchema: z.ZodType<SchemaChange>;
 export declare const CATALOG_OF_CATALOG: Catalog;
 
 ### dist/catalog/self.d.ts#CatalogCell
-export type CatalogCell = string | number | boolean | Readonly<Record<string, unknown>>;
+export type CatalogCell = string | number | boolean | readonly unknown[] | Readonly<Record<string, unknown>>;
 
 ### dist/catalog/self.d.ts#CatalogRow
 export interface CatalogRow {
@@ -666,10 +777,255 @@ export interface CatalogRow {
 }
 
 ### dist/catalog/self.d.ts#CatalogTableName
-export type CatalogTableName = "catalog-tables" | "catalog-columns" | "catalog-links";
+export type CatalogTableName = `catalog-${CollectionName}`;
 
 ### dist/catalog/self.d.ts#catalogRows
 export declare function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName, readonly CatalogRow[]>>;
+
+### dist/catalog/shape-refs.d.ts#ShapeUser
+export interface ShapeUser {
+    readonly id: string;
+    readonly words: string;
+}
+
+### dist/catalog/shape-refs.d.ts#usersOf
+export declare function usersOf(catalog: Catalog, ids: ReadonlySet<string>): ShapeUser[];
+
+### dist/catalog/shapes.d.ts#COLLECTION_NAMES
+export declare const COLLECTION_NAMES: readonly CollectionName[];
+
+### dist/catalog/shapes.d.ts#CONTAINER_SETTINGS
+export declare const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[];
+
+### dist/catalog/shapes.d.ts#CONTAINER_SHAPES
+export declare const CONTAINER_SHAPES: readonly ["document", "key", "file", "graph", "graphql"];
+
+### dist/catalog/shapes.d.ts#CatalogRecords
+export interface CatalogRecords extends ShapeRecords {
+    readonly tables: TableRecord;
+    readonly columns: ColumnRecord;
+    readonly links: LinkRecord;
+}
+
+### dist/catalog/shapes.d.ts#CollectionName
+export type CollectionName = keyof CatalogRecords;
+
+### dist/catalog/shapes.d.ts#ContainerRecord
+export interface ContainerRecord extends CatalogRecord, ContainerSettings {
+    readonly namespace?: string;
+    readonly shape: ContainerShape;
+    readonly name: string;
+    readonly title: string;
+    readonly stored: string;
+}
+
+### dist/catalog/shapes.d.ts#ContainerSettings
+export interface ContainerSettings {
+    readonly timeLimit?: TimeLimit;
+    readonly keyPattern?: string;
+    readonly valueType?: ValueType;
+    readonly types?: readonly string[];
+    readonly maxBytes?: number;
+    readonly versions?: number;
+}
+
+### dist/catalog/shapes.d.ts#ContainerShape
+export type ContainerShape = (typeof CONTAINER_SHAPES)[number];
+
+### dist/catalog/shapes.d.ts#ContainerView
+export interface ContainerView {
+    readonly id: string;
+    readonly shape: Shape;
+    readonly name: string;
+    readonly title: string;
+    readonly stored: string;
+    readonly namespace?: string;
+    readonly record: TableRecord | ContainerRecord;
+}
+
+### dist/catalog/shapes.d.ts#FIELD_KINDS
+export declare const FIELD_KINDS: readonly ["field", "node", "edge", "type", "operation", "argument"];
+
+### dist/catalog/shapes.d.ts#FieldKind
+export type FieldKind = (typeof FIELD_KINDS)[number];
+
+### dist/catalog/shapes.d.ts#FieldRecord
+export interface FieldRecord extends CatalogRecord {
+    readonly container: string;
+    readonly parent?: string;
+    readonly kind: FieldKind;
+    readonly name: string;
+    readonly stored: string;
+    readonly value?: ValueType;
+    readonly of?: string;
+    readonly operation?: (typeof OPERATIONS)[number];
+    readonly order: number;
+    readonly required?: boolean;
+}
+
+### dist/catalog/shapes.d.ts#FieldView
+export interface FieldView {
+    readonly id: string;
+    readonly container: string;
+    readonly parent?: string;
+    readonly kind: FieldKind;
+    readonly name: string;
+    readonly stored: string;
+    readonly value: ValueType;
+    readonly order: number;
+    readonly required: boolean;
+    readonly record: ColumnRecord | FieldRecord;
+}
+
+### dist/catalog/shapes.d.ts#INDEX_KINDS
+export declare const INDEX_KINDS: readonly ["value", "text"];
+
+### dist/catalog/shapes.d.ts#IndexRecord
+export interface IndexRecord extends CatalogRecord {
+    readonly container: string;
+    readonly name: string;
+    readonly fields: readonly string[];
+    readonly kind: (typeof INDEX_KINDS)[number];
+}
+
+### dist/catalog/shapes.d.ts#KeyRecord
+export interface KeyRecord extends CatalogRecord {
+    readonly container: string;
+    readonly name: string;
+    readonly fields: readonly string[];
+    readonly primary?: boolean;
+}
+
+### dist/catalog/shapes.d.ts#NamespaceRecord
+export interface NamespaceRecord extends CatalogRecord {
+    readonly name: string;
+    readonly stored: string;
+}
+
+### dist/catalog/shapes.d.ts#OPERATIONS
+export declare const OPERATIONS: readonly ["query", "mutation", "subscription"];
+
+### dist/catalog/shapes.d.ts#RelationRecord
+export interface RelationRecord extends CatalogRecord {
+    readonly name: string;
+    readonly left: RelationSide;
+    readonly right: RelationSide;
+    readonly via: string;
+    readonly cardinality: Cardinality;
+}
+
+### dist/catalog/shapes.d.ts#RelationSide
+export interface RelationSide {
+    readonly container: string;
+    readonly part?: string;
+}
+
+### dist/catalog/shapes.d.ts#RelationView
+export interface RelationView {
+    readonly id: string;
+    readonly name: string;
+    readonly left: RelationSide;
+    readonly right: RelationSide;
+    readonly cardinality: Cardinality;
+    readonly record: LinkRecord | RelationRecord;
+}
+
+### dist/catalog/shapes.d.ts#RuleRecord
+export interface RuleRecord extends CatalogRecord {
+    readonly container: string;
+    readonly name: string;
+    readonly field?: string;
+    readonly schema: Readonly<Record<string, unknown>>;
+}
+
+### dist/catalog/shapes.d.ts#SHAPES
+export declare const SHAPES: readonly ["table", "document", "key", "file", "graph", "graphql"];
+
+### dist/catalog/shapes.d.ts#SHAPE_COLLECTIONS
+export declare const SHAPE_COLLECTIONS: Readonly<Record<ShapeCollection, string>>;
+
+### dist/catalog/shapes.d.ts#SHAPE_COLLECTION_NAMES
+export declare const SHAPE_COLLECTION_NAMES: readonly ShapeCollection[];
+
+### dist/catalog/shapes.d.ts#SHAPE_FORMS
+export declare const SHAPE_FORMS: Readonly<Record<Shape, ShapeForm>>;
+
+### dist/catalog/shapes.d.ts#Shape
+export type Shape = (typeof SHAPES)[number];
+
+### dist/catalog/shapes.d.ts#ShapeCollection
+export type ShapeCollection = keyof ShapeRecords;
+
+### dist/catalog/shapes.d.ts#ShapeForm
+export interface ShapeForm {
+    readonly settings: readonly (typeof CONTAINER_SETTINGS)[number][];
+    readonly roots: readonly FieldKind[];
+    readonly nested: Readonly<Partial<Record<FieldKind, readonly FieldKind[]>>>;
+    readonly parts: readonly ("keys" | "indexes" | "rules")[];
+    readonly relations: boolean;
+}
+
+### dist/catalog/shapes.d.ts#ShapeRecords
+export interface ShapeRecords {
+    readonly namespaces: NamespaceRecord;
+    readonly containers: ContainerRecord;
+    readonly fields: FieldRecord;
+    readonly keys: KeyRecord;
+    readonly indexes: IndexRecord;
+    readonly rules: RuleRecord;
+    readonly relations: RelationRecord;
+}
+
+### dist/catalog/shapes.d.ts#TimeLimit
+export interface TimeLimit {
+    readonly seconds: number;
+    readonly field?: string;
+}
+
+### dist/catalog/shapes.d.ts#VALUE_TYPES
+export declare const VALUE_TYPES: readonly ["string", "number", "integer", "boolean", "object", "array", "null"];
+
+### dist/catalog/shapes.d.ts#ValueType
+export interface ValueType {
+    readonly type?: (typeof VALUE_TYPES)[number];
+    readonly format?: string;
+    readonly items?: ValueType;
+}
+
+### dist/catalog/shapes.d.ts#containersOf
+export declare function containersOf(catalog: Catalog): ContainerView[];
+
+### dist/catalog/shapes.d.ts#fieldsOf
+export declare function fieldsOf(catalog: Catalog, container: string): FieldView[];
+
+### dist/catalog/shapes.d.ts#holdsFields
+export declare function holdsFields(shape: Shape, field: FieldRecord): boolean;
+
+### dist/catalog/shapes.d.ts#recordsIn
+export declare function recordsIn<K extends CollectionName>(catalog: Catalog, collection: K): readonly CatalogRecords[K][];
+
+### dist/catalog/shapes.d.ts#relationsOf
+export declare function relationsOf(catalog: Catalog): RelationView[];
+
+### dist/catalog/shapes.d.ts#valueOfColumn
+export declare function valueOfColumn({ type, result }: Pick<ColumnRecord, "type" | "result">): ValueType;
+
+### dist/catalog/step.d.ts#CHANGE_PROBLEM_CODES
+export declare const CHANGE_PROBLEM_CODES: readonly ["BAD_CHANGE", "BAD_CATALOG", "NO_RECORD", "PART_OF_LINK", "HAS_LINKS", "HAS_READERS", "IN_USE", "RESERVED_NAME", "KEPT_FIELD", "BROKEN_RULE"];
+
+### dist/catalog/step.d.ts#ChangeProblem
+export interface ChangeProblem {
+    readonly code: ChangeProblemCode;
+    readonly message: string;
+    readonly change?: number;
+    readonly record?: string;
+    readonly readers?: readonly Reader[];
+    readonly users?: readonly ShapeUser[];
+    readonly problem?: CatalogProblem;
+}
+
+### dist/catalog/step.d.ts#ChangeProblemCode
+export type ChangeProblemCode = (typeof CHANGE_PROBLEM_CODES)[number];
 
 ### dist/contract/adapter.d.ts#AdapterProblem
 export interface AdapterProblem {
@@ -693,6 +1049,8 @@ export interface StoreAdapter {
     run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
     reshape?(change: StoreReshape): Promise<void>;
     observe?(listener: (changes: readonly StoreChange[]) => void): () => void;
+    keySpace?(container: StoreContainer): StoreKeySpace;
+    bucket?(container: StoreContainer): StoreBucket;
     close(): Promise<void>;
 }
 
@@ -703,6 +1061,12 @@ export type StoreChange = StorageChangeEvent<DatastoreRow> & {
 
 ### dist/contract/adapter.d.ts#StoreCollection
 export type StoreCollection = Pick<CollectionStorage<DatastoreRow>, "get" | "getAll" | "getBatch" | "find" | "has" | "size" | "getEntries" | "getIds" | "getChangesSince" | "query" | "getMetadata">;
+
+### dist/contract/adapter.d.ts#StoreContainer
+export interface StoreContainer {
+    readonly id: string;
+    readonly stored: string;
+}
 
 ### dist/contract/adapter.d.ts#StorePlan
 export interface StorePlan {
@@ -747,6 +1111,60 @@ export type StoreWrite = ({
 
 ### dist/contract/adapter.d.ts#adapterProblems
 export declare function adapterProblems(adapter: StoreAdapter): AdapterProblem[];
+
+### dist/contract/bucket.d.ts#Bucket
+export interface Bucket {
+    get(name: string, options?: FileGetOptions): Promise<FileContent | undefined>;
+    put(name: string, bytes: Uint8Array, options: FilePutOptions): Promise<FileInfo>;
+    delete(name: string): Promise<boolean>;
+    list(page?: PageOptions): Promise<readonly FileInfo[]>;
+    versions(name: string): Promise<readonly FileInfo[]>;
+}
+
+### dist/contract/bucket.d.ts#FileContent
+export interface FileContent {
+    readonly info: FileInfo;
+    readonly bytes: Uint8Array;
+}
+
+### dist/contract/bucket.d.ts#FileGetOptions
+export interface FileGetOptions {
+    readonly range?: FileRange | undefined;
+    readonly version?: string | undefined;
+}
+
+### dist/contract/bucket.d.ts#FileInfo
+export interface FileInfo {
+    readonly name: string;
+    readonly type: string;
+    readonly size: number;
+    readonly version: string;
+}
+
+### dist/contract/bucket.d.ts#FilePutOptions
+export interface FilePutOptions {
+    readonly type: string;
+    readonly seconds?: number | undefined;
+}
+
+### dist/contract/bucket.d.ts#FileRange
+export interface FileRange {
+    readonly start: number;
+    readonly end: number;
+}
+
+### dist/contract/bucket.d.ts#StoreBucket
+export interface StoreBucket {
+    get(name: string, options: FileGetOptions): Promise<FileContent | undefined>;
+    put(name: string, bytes: Uint8Array, options: FilePutOptions & {
+        readonly keep: number;
+    }): Promise<FileInfo>;
+    delete(name: string): Promise<boolean>;
+    list?(page: PageOptions & {
+        readonly limit: number;
+    }): Promise<readonly FileInfo[]>;
+    versions?(name: string): Promise<readonly FileInfo[]>;
+}
 
 ### dist/contract/capabilities.d.ts#CAPABILITIES
 export declare const CAPABILITIES: {
@@ -802,6 +1220,22 @@ export declare const CAPABILITIES: {
         readonly group: "write";
         readonly title: "Refuse a link to a missing row";
     };
+    readonly "one-record": {
+        readonly group: "transaction";
+        readonly title: "Write one record, all or none";
+    };
+    readonly "one-container": {
+        readonly group: "transaction";
+        readonly title: "Write many records of one container, all or none";
+    };
+    readonly snapshot: {
+        readonly group: "transaction";
+        readonly title: "Read many times at one moment";
+    };
+    readonly serial: {
+        readonly group: "transaction";
+        readonly title: "Read and write as if alone";
+    };
     readonly feed: {
         readonly group: "live";
         readonly title: "Tell each change";
@@ -818,13 +1252,104 @@ export declare const CAPABILITIES: {
         readonly group: "speed";
         readonly title: "Explain a query";
     };
+    readonly "define-namespace": {
+        readonly group: "define";
+        readonly title: "Make a namespace";
+    };
+    readonly "define-container": {
+        readonly group: "define";
+        readonly title: "Make a container";
+    };
+    readonly "define-field": {
+        readonly group: "define";
+        readonly title: "Add a field";
+    };
+    readonly "define-type": {
+        readonly group: "define";
+        readonly title: "Change the type of a field";
+    };
+    readonly "define-rename": {
+        readonly group: "define";
+        readonly title: "Rename a definition";
+    };
+    readonly "define-move": {
+        readonly group: "define";
+        readonly title: "Move a container or a field";
+    };
+    readonly "define-drop": {
+        readonly group: "define";
+        readonly title: "Drop and restore a definition";
+    };
+    readonly "define-key": {
+        readonly group: "define";
+        readonly title: "Define a key";
+    };
+    readonly "define-index": {
+        readonly group: "define";
+        readonly title: "Define an index";
+    };
+    readonly "define-rule": {
+        readonly group: "define";
+        readonly title: "Define a rule of the values";
+    };
+    readonly "define-link": {
+        readonly group: "define";
+        readonly title: "Define a link of two tables";
+    };
+    readonly "define-relation": {
+        readonly group: "define";
+        readonly title: "Define a relation of two containers";
+    };
+    readonly "key-value": {
+        readonly group: "key";
+        readonly title: "Keep a value under a key";
+    };
+    readonly "key-scan": {
+        readonly group: "key";
+        readonly title: "List the keys of a prefix";
+    };
+    readonly "key-expiry": {
+        readonly group: "key";
+        readonly title: "Remove a key after a time";
+    };
+    readonly "key-swap": {
+        readonly group: "key";
+        readonly title: "Refuse a value over a newer value";
+    };
+    readonly "key-count": {
+        readonly group: "key";
+        readonly title: "Add to a number in one step";
+    };
+    readonly "file-value": {
+        readonly group: "file";
+        readonly title: "Keep a file with its type";
+    };
+    readonly "file-range": {
+        readonly group: "file";
+        readonly title: "Read a part of a file";
+    };
+    readonly "file-list": {
+        readonly group: "file";
+        readonly title: "List the files of a prefix";
+    };
+    readonly "file-versions": {
+        readonly group: "file";
+        readonly title: "Keep the versions of a file";
+    };
+    readonly "file-expiry": {
+        readonly group: "file";
+        readonly title: "Remove a file after a time";
+    };
 };
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
-export declare const CAPABILITY_GROUPS: readonly ["read", "write", "live", "speed"];
+export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file"];
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_IDS
 export declare const CAPABILITY_IDS: readonly CapabilityId[];
+
+### dist/contract/capabilities.d.ts#CAPABILITY_NEEDS
+export declare const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly CapabilityId[]>>>;
 
 ### dist/contract/capabilities.d.ts#CORE_CAPABILITIES
 export declare const CORE_CAPABILITIES: readonly CapabilityId[];
@@ -857,6 +1382,9 @@ export declare const EVIDENCE: readonly ["contract", "product"];
 
 ### dist/contract/capabilities.d.ts#LEVELS
 export declare const LEVELS: readonly ["store", "core", "none"];
+
+### dist/contract/capabilities.d.ts#builtOn
+export declare function builtOn(capability: CapabilityId): readonly CapabilityId[];
 
 ### dist/contract/closed.d.ts#ClosedContext
 export interface ClosedContext {
@@ -897,6 +1425,8 @@ export interface Datastore<C = never> {
     readonly system: string;
     readonly capabilities: CapabilityList;
     collection(table: string): CollectionStorage<DatastoreRow>;
+    keySpace(container: string): KeySpace;
+    bucket(container: string): Bucket;
     write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     query(query: unknown): Promise<QueryResult>;
     explain(query: unknown): Promise<QueryExplanation>;
@@ -930,6 +1460,54 @@ export type DatastoreWrite = {
 
 ### dist/contract/datastore.d.ts#openDatastore
 export declare function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C>;
+
+### dist/contract/definitions.d.ts#changeNeeds
+export declare const changeNeeds: (before: Catalog, after: Catalog) => readonly CapabilityId[];
+
+### dist/contract/definitions.d.ts#definitionNeeds
+export declare function definitionNeeds(before: Catalog, after: Catalog): readonly CapabilityId[];
+
+### dist/contract/key-space.d.ts#KeyEntry
+export interface KeyEntry {
+    readonly value: unknown;
+    readonly version: string;
+}
+
+### dist/contract/key-space.d.ts#KeySpace
+export interface KeySpace {
+    get(key: string): Promise<KeyEntry | undefined>;
+    set(key: string, value: unknown, options?: KeyWriteOptions): Promise<void>;
+    delete(key: string): Promise<boolean>;
+    keys(page?: PageOptions): Promise<readonly string[]>;
+    add(key: string, by: number, options?: Pick<KeyWriteOptions, "seconds">): Promise<number>;
+}
+
+### dist/contract/key-space.d.ts#KeyWriteOptions
+export interface KeyWriteOptions {
+    readonly seconds?: number | undefined;
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/contract/key-space.d.ts#PAGE_LIMIT
+export declare const PAGE_LIMIT = 1000;
+
+### dist/contract/key-space.d.ts#PageOptions
+export interface PageOptions {
+    readonly prefix?: string | undefined;
+    readonly after?: string | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/contract/key-space.d.ts#StoreKeySpace
+export interface StoreKeySpace {
+    get(key: string): Promise<KeyEntry | undefined>;
+    set(key: string, value: unknown, options: KeyWriteOptions): Promise<void>;
+    delete(key: string): Promise<boolean>;
+    keys?(page: PageOptions & {
+        readonly limit: number;
+    }): Promise<readonly string[]>;
+    add?(key: string, by: number, options: Pick<KeyWriteOptions, "seconds">): Promise<number | undefined>;
+}
 
 ### dist/contract/live/apply.d.ts#LiveApplied
 export interface LiveApplied {
@@ -1265,6 +1843,7 @@ export interface RowProblem {
     readonly table: string;
     readonly row: string;
     readonly column?: string;
+    readonly rule?: string;
     readonly problem: string;
 }
 
@@ -1522,10 +2101,11 @@ export declare const MEMORY_CAPABILITIES: CapabilityList;
 ### dist/memory/index.d.ts#MemoryAdapterOptions
 export interface MemoryAdapterOptions {
     readonly versionOf?: (row: DatastoreRow) => string | undefined;
+    readonly now?: Clock;
 }
 
 ### dist/memory/index.d.ts#memoryAdapter
-export declare function memoryAdapter({ versionOf }?: MemoryAdapterOptions): StoreAdapter;
+export declare function memoryAdapter({ versionOf, now }?: MemoryAdapterOptions): StoreAdapter;
 
 ### dist/module.d.ts#DATASTORE_MODULE_NAME
 export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
@@ -1569,13 +2149,16 @@ export interface MongoAdapterOptions {
     readonly topology?: "auto" | "single-server";
 }
 
+### dist/mongo/index.d.ts#MongoCellType
+export type MongoCellType = "string" | "number" | "bool";
+
 ### dist/mongo/index.d.ts#MongoUniqueIndex
 export interface MongoUniqueIndex {
     readonly collection: string;
     readonly name: string;
     readonly key: Readonly<Record<string, 1>>;
     readonly partialFilterExpression: Readonly<Record<string, {
-        readonly $type: "string";
+        readonly $type: MongoCellType;
     }>>;
 }
 
@@ -1636,7 +2219,7 @@ export declare const MOVE_CODES: {
     readonly RESERVED_NAME: "The table has a name that is reserved for the catalog.";
     readonly MISSING_TABLE: "A ref field points to a table with no document.";
     readonly MISSING_COLUMN: "A formula reads a column that its table does not have.";
-    readonly BROKEN_RULE: "The catalog breaks one of the rules C1 to C9.";
+    readonly BROKEN_RULE: "The catalog breaks one of its rules, C1 to C9 or S1 to S6.";
     readonly NO_PLACE: "The schema documents have no place for a record or a field of the catalog.";
 };
 
@@ -1798,6 +2381,11 @@ export interface AdapterContractCase extends ContractCase {
 ### dist/testing/contract.d.ts#AdapterContractOptions
 export interface AdapterContractOptions {
     create(catalog: Catalog): StoreAdapter | Promise<StoreAdapter>;
+    readonly pass?: (ms: number) => Promise<void>;
+    readonly table?: {
+        readonly text: string;
+        readonly column: string;
+    };
 }
 
 ### dist/testing/contract.d.ts#adapterContract
@@ -1808,6 +2396,25 @@ export declare function describeAdapterContract(name: string, options: AdapterCo
 
 ### dist/testing/fixtures.d.ts#CONTRACT_CATALOG
 export declare const CONTRACT_CATALOG: Catalog;
+
+### dist/testing/table.d.ts#LineResult
+export interface LineResult {
+    readonly capability: CapabilityId;
+    readonly level: CapabilityLevel;
+    readonly passed: boolean;
+}
+
+### dist/testing/table.d.ts#ProvenLevels
+export type ProvenLevels = Partial<Readonly<Record<CapabilityId, CapabilityLevel>>>;
+
+### dist/testing/table.d.ts#capabilityTable
+export declare function capabilityTable(columns: Readonly<Record<string, ProvenLevels>>): string;
+
+### dist/testing/table.d.ts#provenLevels
+export declare const provenLevels: (results: readonly LineResult[]) => ProvenLevels;
+
+### dist/testing/table.d.ts#readCapabilityTable
+export declare function readCapabilityTable(text: string): Record<string, Record<string, string>>;
 
 ### dist/types.d.ts#CapabilitiesInput
 export interface CapabilitiesInput {
@@ -1874,6 +2481,38 @@ export declare const CatalogFromSchemasInputSchema: z.ZodType<CatalogFromSchemas
 
 ### dist/types.d.ts#CatalogFromSchemasOutputSchema
 export declare const CatalogFromSchemasOutputSchema: z.ZodType<CatalogOfSchemas>;
+
+### dist/types.d.ts#CatalogNeed
+export interface CatalogNeed {
+    readonly capability: CapabilityId;
+    readonly line?: CapabilityLine | undefined;
+}
+
+### dist/types.d.ts#CatalogNeedsInput
+export interface CatalogNeedsInput {
+    readonly catalog?: Catalog | undefined;
+    readonly store?: string | undefined;
+    readonly changes: readonly SchemaChange[];
+}
+
+### dist/types.d.ts#CatalogNeedsInputSchema
+export declare const CatalogNeedsInputSchema: z.ZodType<CatalogNeedsInput>;
+
+### dist/types.d.ts#CatalogNeedsOutput
+export type CatalogNeedsOutput = {
+    readonly ok: true;
+    readonly needs: readonly CatalogNeed[];
+    readonly noData: readonly Shape[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly ChangeProblem[];
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+};
+
+### dist/types.d.ts#CatalogNeedsOutputSchema
+export declare const CatalogNeedsOutputSchema: z.ZodType<CatalogNeedsOutput>;
 
 ### dist/types.d.ts#CatalogToSchemasOutputSchema
 export declare const CatalogToSchemasOutputSchema: z.ZodType<SchemasOfCatalog>;

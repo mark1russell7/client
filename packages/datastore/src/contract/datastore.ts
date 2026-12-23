@@ -14,13 +14,17 @@ import { canonicalJson } from "@mark1russell7/rigor-generators";
 import * as filters from "@procedures/client/query";
 import type { CollectionStorage, StorageItemWriteOptions, StorageWriteOptions } from "@procedures/collections";
 import { checkCatalog } from "../catalog/check.js";
-import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
+import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
+import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
 import { serial } from "../serial.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
-import { adapterProblems, type DatastoreRow, type StoreAdapter, type StorePlan, type StoreWrite } from "./adapter.js";
+import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
+import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
+import { changeNeeds, shapesWithNoData } from "./definitions.js";
+import { keySpaceOf, type ContainerHost, type KeySpace } from "./key-space.js";
 import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
@@ -62,6 +66,19 @@ export interface Datastore<C = never> {
   /** This method gives the collection of a table, by its id or its name. A rename of the table does not change the collection. */
   collection(table: string): CollectionStorage<DatastoreRow>;
   /**
+   * This method gives the keys of a container of the shape `key`, by its id or its name. A rename or a move of the
+   * container does not change them.
+   *
+   * @throws DatastoreRefusal when the store keeps no keys, or when no live container or two of them have the name
+   */
+  keySpace(container: string): KeySpace;
+  /**
+   * This method gives the files of a container of the shape `file`, by its id or its name.
+   *
+   * @throws DatastoreRefusal when the store keeps no files, or when no live container or two of them have the name
+   */
+  bucket(container: string): Bucket;
+  /**
    * This method writes rows of many tables in one commit. The delete rules of the links add their writes.
    *
    * @returns For each write of the batch, `true` when it changed the store.
@@ -86,7 +103,8 @@ export interface Datastore<C = never> {
    * This method changes the catalog with typed changes. It writes the changed records of the catalog in one commit, and no
    * row. A change that makes a rule stricter gives problems when a row in the store breaks the new rule.
    *
-   * @throws DatastoreRefusal with the code `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule
+   * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does a part of the change. The code is
+   *   `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule.
    */
   change(changes: readonly C[]): Promise<CatalogChange>;
   /** This method closes the datastore and its adapter. After it, each call fails with a `DatastoreClosedError`. */
@@ -99,11 +117,11 @@ interface KeptFields {
   readonly stored?: string;
 }
 
-/** This function gives each problem of a new catalog that the rules C1 to C9 do not find, because they read one catalog. */
+/** This function gives each problem of a new catalog that the rules of a catalog do not find, because they read one catalog. */
 function historyProblems(before: Catalog, after: Catalog): string[] {
-  return (["tables", "columns", "links"] as const).flatMap((kind) => {
-    const next = new Map((after[kind] as readonly KeptFields[]).map((record) => [record.id, record]));
-    return (before[kind] as readonly KeptFields[]).flatMap(({ id, stored }) => {
+  return COLLECTION_NAMES.flatMap((kind) => {
+    const next = new Map((recordsIn(after, kind) as readonly KeptFields[]).map((record) => [record.id, record]));
+    return (recordsIn(before, kind) as readonly KeptFields[]).flatMap(({ id, stored }) => {
       const record = next.get(id);
       if (record === undefined) return [`The record ${id} is not in the new catalog. A drop keeps the record`];
       return record.stored === stored ? [] : [`The stored name of the record ${id} changed. A stored name does not change`];
@@ -123,10 +141,10 @@ function formProblem(row: DatastoreRow, id: string): string | undefined {
 
 /** This function gives the words of the row problems of a change. Each column and kind of problem has one text, with the count of its rows. */
 function rowWords(rows: readonly RowProblem[], catalog: Catalog): string[] {
-  const names = new Map([...catalog.tables, ...catalog.columns].map(({ id, name }) => [id, name]));
+  const names = new Map([...catalog.tables, ...catalog.columns, ...recordsIn(catalog, "rules")].map(({ id, name }) => [id, name]));
   const counts = new Map<string, number>();
-  for (const { table, column, problem } of rows) {
-    const words = `${column === undefined ? "" : `The column "${names.get(column)}" of `}${column === undefined ? "The table" : "the table"} "${names.get(table)}": ${problem}`;
+  for (const { table, column, rule, problem } of rows) {
+    const words = `${column === undefined ? "" : `The column "${names.get(column)}" of `}${column === undefined ? "The table" : "the table"} "${names.get(table)}": ${problem}${rule === undefined ? "" : ` "${names.get(rule)}"`}`;
     counts.set(words, (counts.get(words) ?? 0) + 1);
   }
   return [...counts].map(([words, count]) => `${words} (${count} ${count === 1 ? "row" : "rows"})`);
@@ -151,6 +169,11 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const level = (id: CapabilityId) => capabilities[id].level;
   const need = (id: CapabilityId): void => {
     if (level(id) === "none") throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${id}. ${capabilities[id].how}`, { capability: id });
+  };
+  /** This function refuses a batch that the store cannot do in one step: of one record, of one container, or of many of them. */
+  const needBatch = (writes: readonly StoreWrite[]): void => {
+    if (new Set(writes.map((write) => write.collection)).size > 1) need("commit");
+    else need(writes.length > 1 ? "one-container" : "one-record");
   };
   let catalog = options.catalog;
   let schema = schemaOf(catalog);
@@ -201,7 +224,10 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   };
 
   /** The rules that the core holds for this store. */
-  const coreRules: CoreRules = { values: level("values") === "core", unique: level("unique") === "core", keys: level("keys") === "core" };
+  const coreRules: CoreRules = { values: level("values") === "core", rules: level("define-rule") === "core", unique: level("unique") === "core", keys: level("keys") === "core" };
+
+  /** The rules that the core holds for the rows of a change of the catalog. */
+  const changeRules: CoreRules = { values: level("define-type") === "core", rules: level("define-rule") === "core", unique: level("define-key") === "core", keys: level("define-link") === "core" };
 
   /** This function does a batch. The caller is in the queue of the writes. */
   const writeNow = async (batch: readonly DatastoreWrite[], origin: StorageWriteOptions | undefined): Promise<readonly boolean[]> => {
@@ -217,12 +243,12 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       return { table, write: { ...rest, collection: table.record.stored } as StoreWrite };
     });
     if (own.length === 0) return [];
-    if (own.length > 1) need("commit");
+    needBatch(own.map(({ write }) => write));
     const checked = await checkWrites(schema, coreRules, reads, own);
     if (!checked.ok) {
       throw new DatastoreRefusal("BAD_ROWS", `A row breaks a rule of the catalog: ${[...new Set(checked.problems.map(({ problem }) => problem))].join(". ")}`, { problems: checked.problems });
     }
-    if (checked.writes.length > 1) need("commit");
+    needBatch(checked.writes);
     const done = await send(checked.writes, origin);
     return done.slice(0, own.length);
   };
@@ -308,6 +334,37 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       close: async () => {
         ended = true;
       },
+    };
+  };
+
+  /** This function gives a container of a shape to the functions of its keys or its files. */
+  const containerHost = <S>(name: string, shape: "key" | "file", source: (container: StoreContainer) => S): ContainerHost<S> => {
+    checkOpen();
+    need(shape === "key" ? "key-value" : "file-value");
+    const live = (): ContainerRecord[] => recordsIn(catalog, "containers").filter((record) => isLive(record) && record.shape === shape);
+    const byId = live().find((record) => record.id === name);
+    const found = byId === undefined ? live().filter((record) => record.name === name) : [byId];
+    if (found.length > 1) throw new DatastoreRefusal("NO_TABLE", `The catalog has two live containers with the name ${name}. Use the id of the container`);
+    const first = found[0];
+    if (first === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container of the shape ${shape} with the name ${name}`);
+    const { id, stored } = first;
+    return {
+      source: source({ id, stored }),
+      need,
+      record: () => {
+        checkOpen();
+        const now = live().find((record) => record.id === id);
+        if (now === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container ${id}`);
+        return now;
+      },
+      read: (operation, run) => telemetry.store(`${shape}.${operation}`, run, { alone: true, table: id }),
+      write: (operation, check) =>
+        telemetry.operation(
+          "write",
+          async () => telemetry.store(`${shape}.${operation}`, check(), { table: id }),
+          // A delete of a record that is not there changes nothing.
+          (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: Number(value !== false) } }),
+        ),
     };
   };
 
@@ -408,9 +465,11 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           const next = applied.value;
           const problems = [...historyProblems(catalog, next), ...checkCatalog(next).problems.map(({ message }) => message)];
           if (problems.length > 0) return { ok: false, problems };
-          need("commit");
+          const [shape] = shapesWithNoData(catalog, next);
+          if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
+          changeNeeds(catalog, next).forEach(need);
           const nextSchema = schemaOf(next);
-          const rows = Object.values(coreRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), coreRules, reads) : [];
+          const rows = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
           if (rows.length > 0) return { ok: false, problems: rowWords(rows, next), rows };
           const writes = await recordWrites(next);
           if (adapter.reshape !== undefined) await telemetry.store("reshape", () => adapter.reshape!({ before: catalog, after: next }));
@@ -430,6 +489,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     system,
     capabilities,
     collection,
+    keySpace: (name) => keySpaceOf(containerHost(name, "key", (container) => adapter.keySpace!(container))),
+    bucket: (name) => bucketOf(containerHost(name, "file", (container) => adapter.bucket!(container))),
     write,
     query,
     explain,

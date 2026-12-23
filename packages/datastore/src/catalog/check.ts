@@ -1,5 +1,6 @@
 /**
- * The checks C1 to C9 of a catalog, as plain functions. Each problem names its rule, its record and the path of the bad field.
+ * The checks of a catalog, as plain functions: C1 to C9 for the tables, and S1 to S6 for the records of the shapes. Each
+ * problem names its rule, its record and the path of the bad field.
  *
  * The checks read records of the correct form. They do not check the form: the input schema of the procedure does that.
  */
@@ -7,10 +8,19 @@
 import type { Path } from "@mark1russell7/optional/read";
 import { pointerText } from "@mark1russell7/optional/schema";
 import { programReads, queryReads, type Read } from "./reads.js";
-import { FORMULA_TYPE, REF_TYPE, SIDES, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type TableRecord } from "./records.js";
+import { groupsOf, liveMap, liveOf, place, repeated, type Found, type NameUse, type Placed } from "./placed.js";
+import { FORMULA_TYPE, REF_TYPE, SIDES, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type TableRecord } from "./records.js";
+import { SHAPE_RULES, shapeProblems } from "./shape-check.js";
+import { COLLECTION_NAMES, recordsIn } from "./shapes.js";
+
+/** The rules of the tables, the columns and the links. */
+type TableRule = "C1" | "C2" | "C3" | "C4" | "C5" | "C6" | "C7" | "C8" | "C9";
+
+/** The id of a rule of a catalog. */
+export type CatalogRule = TableRule | keyof typeof SHAPE_RULES;
 
 /** The rules of a catalog, in the order of the checks: the text tells what each rule holds. */
-export const CATALOG_RULES = {
+export const CATALOG_RULES: Readonly<Record<CatalogRule, string>> = {
   C1: "Each id is in the catalog one time.",
   C2: "A live name is in its table one time, with the names of the link sides.",
   C3: "A stored name is given one time, also after a drop.",
@@ -20,10 +30,8 @@ export const CATALOG_RULES = {
   C7: "A link has the correct number of ref columns, join tables and side names.",
   C8: "The delete rule agrees with the cardinality and with a required column.",
   C9: "A view and a formula read only live ids.",
-} as const;
-
-/** The id of a rule of a catalog. */
-export type CatalogRule = keyof typeof CATALOG_RULES;
+  ...SHAPE_RULES,
+};
 
 /** One problem of a catalog. */
 export interface CatalogProblem {
@@ -47,17 +55,10 @@ export interface CatalogCheck {
   readonly problems: readonly CatalogProblem[];
 }
 
-/** A problem before the check adds its rule and its pointer. */
-type Found = Pick<CatalogProblem, "record" | "path" | "message">;
-
-/** A record with its path in the catalog. */
-interface Placed<T extends CatalogRecord> {
-  readonly record: T;
-  readonly path: Path;
-}
-
 /** The records of a catalog, as the checks read them. */
 interface Index {
+  /** The records of all collections. */
+  readonly all: readonly Placed<CatalogRecord>[];
   readonly tables: readonly Placed<TableRecord>[];
   readonly columns: readonly Placed<ColumnRecord>[];
   readonly links: readonly Placed<LinkRecord>[];
@@ -73,58 +74,25 @@ interface Index {
   readonly joins: ReadonlyMap<string, readonly Placed<TableRecord>[]>;
 }
 
-/** This function puts the items of a list into groups by a key. An item with no key is in no group. */
-function groupsOf<T>(items: readonly T[], keyOf: (item: T) => string | undefined): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (key === undefined) continue;
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, [item]);
-    else group.push(item);
-  }
-  return groups;
-}
-
-/** This function gives the live records of a list. */
-function liveOf<T extends CatalogRecord>(placed: readonly Placed<T>[]): Placed<T>[] {
-  return placed.filter(({ record }) => isLive(record));
-}
-
 /** This function makes the index of a catalog. */
 function indexOf(catalog: Catalog): Index {
-  const place = <T extends CatalogRecord>(collection: string, records: readonly T[]): Placed<T>[] => records.map((record, index) => ({ record, path: [collection, index] }));
-  const mapOf = <T extends CatalogRecord>(placed: readonly Placed<T>[]): Map<string, T> => new Map(liveOf(placed).map(({ record }) => [record.id, record]));
   const tables = place("tables", catalog.tables);
   const columns = place("columns", catalog.columns);
   const links = place("links", catalog.links);
   return {
+    all: COLLECTION_NAMES.flatMap((collection) => place<CatalogRecord>(collection, recordsIn(catalog, collection))),
     tables,
     columns,
     links,
-    live: { tables: mapOf(tables), columns: mapOf(columns), links: mapOf(links) },
+    live: { tables: liveMap(tables), columns: liveMap(columns), links: liveMap(links) },
     refs: groupsOf(liveOf(columns), ({ record }) => (record.type === REF_TYPE ? record.link : undefined)),
     joins: groupsOf(liveOf(tables), ({ record }) => (record.kind === "join" ? record.link : undefined)),
   };
 }
 
-/** One use of a name: the record that has the name, the path of the name, and the name. */
-interface NameUse {
-  readonly record: string;
-  readonly path: Path;
-  readonly name: string;
-}
-
-/** This function gives a problem for each name that a name before it has. A capital letter makes no difference. */
-function* repeated(uses: readonly NameUse[], message: (name: string) => string): Generator<Found> {
-  for (const [, ...more] of groupsOf(uses, (use) => use.name.toLowerCase()).values()) {
-    for (const { record, path, name } of more) yield { record, path, message: message(name) };
-  }
-}
-
-/** C1: the ids of the three collections are different. */
-function* uniqueIds({ tables, columns, links }: Index): Generator<Found> {
-  for (const [id, [, ...more]] of groupsOf([...tables, ...columns, ...links], ({ record }) => record.id)) {
+/** C1: the ids of all collections are different. */
+function* uniqueIds({ all }: Index): Generator<Found> {
+  for (const [id, [, ...more]] of groupsOf(all, ({ record }) => record.id)) {
     for (const { path } of more) yield { record: id, path: [...path, "id"], message: `A record before this one has the id "${id}".` };
   }
 }
@@ -280,8 +248,8 @@ function* liveReads({ tables, columns, live }: Index): Generator<Found> {
   }
 }
 
-/** The check of each rule. */
-const CHECKS: Readonly<Record<CatalogRule, (index: Index) => Iterable<Found>>> = {
+/** The check of each rule of the tables. */
+const CHECKS: Readonly<Record<Exclude<CatalogRule, keyof typeof SHAPE_RULES>, (index: Index) => Iterable<Found>>> = {
   C1: uniqueIds,
   C2: uniqueNames,
   C3: uniqueStoredNames,
@@ -294,7 +262,7 @@ const CHECKS: Readonly<Record<CatalogRule, (index: Index) => Iterable<Found>>> =
 };
 
 /**
- * This function gives each problem of a catalog, in the order of the rules C1 to C9.
+ * This function gives each problem of a catalog, in the order of `CATALOG_RULES`.
  *
  * A dropped record keeps its id and its stored name, so C1 and C3 read it. The other rules read only the live records.
  * One fault can break more than one rule. For example, a drop of a table alone breaks C4 for each of its columns.
@@ -303,8 +271,10 @@ const CHECKS: Readonly<Record<CatalogRule, (index: Index) => Iterable<Found>>> =
  */
 export function checkCatalog(catalog: Catalog): CatalogCheck {
   const index = indexOf(catalog);
-  const problems = Object.entries(CHECKS).flatMap(([rule, check]) =>
-    Array.from(check(index), ({ record, path, message }): CatalogProblem => ({ rule: rule as CatalogRule, record, path, pointer: pointerText(path), message })),
-  );
+  const problemOf = (rule: CatalogRule, { record, path, message }: Found): CatalogProblem => ({ rule, record, path, pointer: pointerText(path), message });
+  const problems = [
+    ...Object.entries(CHECKS).flatMap(([rule, check]) => Array.from(check(index), (found) => problemOf(rule as CatalogRule, found))),
+    ...Array.from(shapeProblems(catalog), ({ rule, ...found }) => problemOf(rule, found)),
+  ];
   return { ok: problems.length === 0, problems };
 }

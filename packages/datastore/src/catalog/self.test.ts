@@ -6,10 +6,12 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { catalogs } from "../../test/arbitraries.js";
+import { fullShapeCatalogs, shapeCatalogs } from "../../test/shapes.js";
 import { CatalogSchema } from "../types.js";
 import { checkCatalog } from "./check.js";
 import { CATALOG_PREFIX, type Catalog, type ColumnRecord, type LinkRecord } from "./records.js";
 import { CATALOG_OF_CATALOG, catalogRows, type CatalogCell, type CatalogRow, type CatalogTableName } from "./self.js";
+import { COLLECTION_NAMES, SHAPE_COLLECTION_NAMES } from "./shapes.js";
 
 const { tables, columns, links } = CATALOG_OF_CATALOG;
 
@@ -52,8 +54,17 @@ function rowFaults(catalog: Catalog): string[] {
 function recordsOf(workspace: string, rows: ReturnType<typeof catalogRows>): unknown {
   const common = ({ id, cells: { changedBy, changedAt, ...cells } }: CatalogRow) => ({ ...cells, id, ...(changedBy === undefined ? {} : { changed: { by: changedBy, at: changedAt } }) });
   const side = (table: unknown, name: unknown) => ({ table, ...(name === undefined ? {} : { name }) });
+  const shapes = SHAPE_COLLECTION_NAMES.map((collection) => [
+    collection,
+    rows[`catalog-${collection}`].map((row) => {
+      const { leftContainer, leftPart, rightContainer, rightPart, ...rest } = common(row) as Record<string, unknown>;
+      const end = (container: unknown, part: unknown) => ({ container, ...(part === undefined ? {} : { part }) });
+      return leftContainer === undefined ? rest : { ...rest, left: end(leftContainer, leftPart), right: end(rightContainer, rightPart) };
+    }),
+  ] as const);
   return {
     workspace,
+    ...Object.fromEntries(shapes.filter(([, records]) => records.length > 0)),
     tables: rows["catalog-tables"].map(common),
     columns: rows["catalog-columns"].map(common),
     links: rows["catalog-links"].map((row) => {
@@ -70,7 +81,7 @@ describe("the catalog of the catalog", () => {
   });
 
   it("has one table for each collection, with a reserved name", () => {
-    expect(tables.map(({ stored }) => stored)).toEqual(["catalog-tables", "catalog-columns", "catalog-links"]);
+    expect(tables.map(({ stored }) => stored)).toEqual(COLLECTION_NAMES.map((collection) => `catalog-${collection}`));
     for (const { name } of tables) expect(name.startsWith(CATALOG_PREFIX)).toBe(true);
   });
 
@@ -80,11 +91,22 @@ describe("the catalog of the catalog", () => {
         "tbl-tables0000",
         "tbl-columns000",
         "tbl-links00000",
+        "tbl-namespaces",
+        "tbl-containers",
+        "tbl-fields0000",
+        "tbl-keys000000",
+        "tbl-indexes000",
+        "tbl-rules00000",
+        "tbl-relations0",
         "lnk-tlink00000",
         "lnk-ctable0000",
         "lnk-clink00000",
         "lnk-lleft00000",
         "lnk-lright0000",
+        "lnk-cnnamespac",
+        "lnk-fdcontaine",
+        "lnk-fdparent00",
+        "lnk-fdof000000",
       ]
     `);
     expect(columns.map(({ id }) => id)).toMatchInlineSnapshot(`
@@ -126,6 +148,83 @@ describe("the catalog of the catalog", () => {
         "col-lat0000000",
         "col-lchangedby",
         "col-lchangedat",
+        "col-nsname0000",
+        "col-nsstored00",
+        "col-nsdropped0",
+        "col-nsby000000",
+        "col-nsat000000",
+        "col-nschangedb",
+        "col-nschangeda",
+        "col-cnnamespac",
+        "col-cnshape000",
+        "col-cnname0000",
+        "col-cntitle000",
+        "col-cnstored00",
+        "col-cntimelimi",
+        "col-cnkeypatte",
+        "col-cnvaluetyp",
+        "col-cntypes000",
+        "col-cnmaxbytes",
+        "col-cnversions",
+        "col-cndropped0",
+        "col-cnby000000",
+        "col-cnat000000",
+        "col-cnchangedb",
+        "col-cnchangeda",
+        "col-fdcontaine",
+        "col-fdparent00",
+        "col-fdkind0000",
+        "col-fdname0000",
+        "col-fdstored00",
+        "col-fdvalue000",
+        "col-fdof000000",
+        "col-fdoperatio",
+        "col-fdorder000",
+        "col-fdrequired",
+        "col-fddropped0",
+        "col-fdby000000",
+        "col-fdat000000",
+        "col-fdchangedb",
+        "col-fdchangeda",
+        "col-kycontaine",
+        "col-kyname0000",
+        "col-kyfields00",
+        "col-kyprimary0",
+        "col-kydropped0",
+        "col-kyby000000",
+        "col-kyat000000",
+        "col-kychangedb",
+        "col-kychangeda",
+        "col-ixcontaine",
+        "col-ixname0000",
+        "col-ixfields00",
+        "col-ixkind0000",
+        "col-ixdropped0",
+        "col-ixby000000",
+        "col-ixat000000",
+        "col-ixchangedb",
+        "col-ixchangeda",
+        "col-rucontaine",
+        "col-runame0000",
+        "col-rufield000",
+        "col-ruschema00",
+        "col-rudropped0",
+        "col-ruby000000",
+        "col-ruat000000",
+        "col-ruchangedb",
+        "col-ruchangeda",
+        "col-rename0000",
+        "col-releftcont",
+        "col-releftpart",
+        "col-rerightcon",
+        "col-rerightpar",
+        "col-revia00000",
+        "col-recardinal",
+        "col-redropped0",
+        "col-reby000000",
+        "col-reat000000",
+        "col-rechangedb",
+        "col-rechangeda",
       ]
     `);
   });
@@ -138,6 +237,10 @@ describe("the catalog of the catalog", () => {
       "catalog-links.refColumns -> catalog-columns",
       "catalog-tables.leftLinks -> catalog-links",
       "catalog-tables.rightLinks -> catalog-links",
+      "catalog-namespaces.containers -> catalog-containers",
+      "catalog-containers.fields -> catalog-fields",
+      "catalog-fields.fields -> catalog-fields",
+      "catalog-fields.usedBy -> catalog-fields",
     ]);
   });
 
@@ -147,7 +250,7 @@ describe("the catalog of the catalog", () => {
 
   it("describes each row of a random catalog, and no field of a record is lost", () => {
     fc.assert(
-      fc.property(catalogs, (catalog) => {
+      fc.property(fc.oneof(catalogs, shapeCatalogs, fullShapeCatalogs), (catalog) => {
         expect(rowFaults(catalog)).toEqual([]);
         expect(recordsOf(catalog.workspace, catalogRows(catalog))).toEqual(catalog);
       }),

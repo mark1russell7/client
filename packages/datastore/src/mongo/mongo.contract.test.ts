@@ -8,6 +8,7 @@ import { MongoClient } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/records.js";
 import { openDatastore } from "../contract/index.js";
+import { tableOf } from "../../test/capability-table.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row } from "../testing/fixtures.js";
 import { MONGO_REPLICA_CAPABILITIES, MONGO_SINGLE_CAPABILITIES, mongoAdapter } from "./index.js";
@@ -42,7 +43,7 @@ afterAll(async () => {
   await client.close();
 });
 
-describeAdapterContract("mongoAdapter", { create: (catalog) => create(catalog) }, { describe: describe.runIf(live), it });
+describeAdapterContract("mongoAdapter", { create: (catalog) => create(catalog), table: tableOf(topology === "single-server" ? "MongoDB, single server" : "MongoDB, replica set") }, { describe: describe.runIf(live), it });
 
 describe.runIf(live)("the MongoDB adapter on a real server", () => {
   it("gives the capability list of the topology of the server", async () => {
@@ -130,7 +131,7 @@ describe.runIf(live)("the MongoDB adapter on a real server", () => {
     try {
       expect(store.capabilities).toBe(MONGO_SINGLE_CAPABILITIES);
       await store.collection("people").set("p1", PEOPLE[0]!);
-      await expect(store.write([{ type: "set", table: "people", id: "p2", row: PEOPLE[1]! }, { type: "delete", table: "people", id: "p1" }])).rejects.toMatchObject({ code: "NO_CAPABILITY", capability: "commit" });
+      await expect(store.write([{ type: "set", table: "people", id: "p2", row: PEOPLE[1]! }, { type: "delete", table: "people", id: "p1" }])).rejects.toMatchObject({ code: "NO_CAPABILITY", capability: "one-container" });
       expect(await store.collection("people").getAll()).toEqual([PEOPLE[0]]);
     } finally {
       await store.close();

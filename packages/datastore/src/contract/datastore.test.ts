@@ -14,9 +14,11 @@ import { CATALOG_PREFIX, catalogRows, checkCatalog, schemaAlgebra, undoChanges, 
 import { MEMORY_CAPABILITIES, memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "../testing/fixtures.js";
 import { acceptsType, cellProblems, schemaOf } from "./schema.js";
-import { adapterProblems, CAPABILITIES, CAPABILITY_GROUPS, CAPABILITY_IDS, CORE_CAPABILITIES, CORE_ROWS, openDatastore, type CapabilityLine, type CapabilityList, type CatalogChanges, type DatastoreRow, type StoreAdapter } from "./index.js";
+import { adapterProblems, builtOn, CAPABILITIES, CAPABILITY_GROUPS, CAPABILITY_IDS, CORE_CAPABILITIES, CORE_ROWS, openDatastore, type CapabilityId, type CapabilityLine, type CapabilityList, type CatalogChanges, type DatastoreRow, type StoreAdapter } from "./index.js";
 
 const says = (level: CapabilityLine["level"]): CapabilityLine => ({ level, how: "A test.", evidence: "contract" });
+/** This function gives the level `none` to a line and to each line that is built on it. */
+const without = (line: CapabilityId): Partial<CapabilityList> => Object.fromEntries(CAPABILITY_IDS.filter((id) => builtOn(id).includes(line)).map((id) => [id, says("none")]));
 const withLines = (lines: Partial<CapabilityList>, more: Partial<StoreAdapter> = {}, adapter = memoryAdapter()): StoreAdapter => ({ ...adapter, capabilities: { ...adapter.capabilities, ...lines }, ...more });
 const open = (adapter: StoreAdapter = memoryAdapter()) => openDatastore({ catalog: CONTRACT_CATALOG, adapter });
 /** This function gives the code of the refusal of a call. */
@@ -30,11 +32,11 @@ const NEXT: CatalogChanges<Catalog | string, string> = {
 const openWithChanges = (adapter: StoreAdapter, catalog = CONTRACT_CATALOG) => openDatastore({ catalog, adapter, changes: NEXT });
 
 describe("the capability list", () => {
-  it("has 17 capabilities, and the core can do 6 of them", () => {
-    expect(CAPABILITY_IDS).toHaveLength(17);
+  it("has 43 capabilities, and the core can do 14 of them", () => {
+    expect(CAPABILITY_IDS).toHaveLength(43);
     const groups = Object.values(CAPABILITIES).map(({ group }) => group);
-    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([8, 5, 2, 2]);
-    expect(CORE_CAPABILITIES).toHaveLength(6);
+    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([8, 5, 4, 2, 2, 12, 5, 5]);
+    expect(CORE_CAPABILITIES).toHaveLength(14);
     expect(adapterProblems(memoryAdapter())).toEqual([]);
   });
 
@@ -48,6 +50,16 @@ describe("the capability list", () => {
     const adapter = withLines(lines);
     expect(adapterProblems(adapter)).toEqual([{ capability: "filter", problem }]);
     expect(() => open(adapter)).toThrow(expect.objectContaining({ name: "DatastoreRefusal", code: "BAD_ADAPTER", message: expect.stringContaining(`filter: ${problem}`) }));
+  });
+
+  it("finds a line with no line below it, and gives the lines that a line is built on", () => {
+    const problem = (line: string) => `it needs the capability ${line}, and the level of ${line} is none`;
+    expect(adapterProblems(withLines({ "key-value": says("none"), "commit": says("none") })).map((one) => [one.capability, one.problem])).toEqual([
+      ...CAPABILITY_IDS.filter((id) => id.startsWith("define-") && !["define-index", "define-relation"].includes(id)).map((id) => [id, problem("commit")]),
+      ...["key-scan", "key-expiry", "key-swap", "key-count"].map((id) => [id, problem("key-value")]),
+    ]);
+    expect(builtOn("define-key")).toEqual(["define-key", "commit", "one-container", "one-record", "unique"]);
+    expect(builtOn("filter")).toEqual(["filter"]);
   });
 
   it("finds the level core on each capability that the core cannot do", () => {
@@ -144,7 +156,7 @@ describe("openDatastore", () => {
   });
 
   it("writes with no check when no program holds the rules", async () => {
-    const store = open(withLines({ values: says("none"), unique: says("none"), keys: says("none") }));
+    const store = open(withLines({ ...without("values"), ...without("unique"), ...without("keys") }));
     expect(await store.write([{ type: "set", table: "tasks", id: "t1", row: row("t1", { owner: "nobody", points: "many" }) }])).toEqual([true]);
   });
 
@@ -455,12 +467,12 @@ describe("change", () => {
 
   it("needs a language and a commit", async () => {
     expect(await codeOf(() => open().change([]))).toBe("NO_CHANGE_LANGUAGE");
-    expect(await codeOf(() => openWithChanges(withLines({ commit: says("none") })).change([renamed]))).toBe("NO_CAPABILITY");
+    expect(await codeOf(() => openWithChanges(withLines(without("commit"))).change([renamed]))).toBe("NO_CAPABILITY");
   });
 
   it("starts from a fixture that is a good catalog", () => {
     expect(checkCatalog(renamed).problems).toEqual([]);
-    expect(Object.keys(MEMORY_CAPABILITIES)).toEqual(CAPABILITY_IDS);
+    expect(Object.keys(MEMORY_CAPABILITIES).sort()).toEqual([...CAPABILITY_IDS].sort());
   });
 });
 
@@ -572,7 +584,7 @@ describe("change with the typed changes of a catalog", () => {
     expect(rowReads()).toEqual([]);
     expect(await store.change([{ op: "set-column", column: TITLE, required: true }])).toMatchObject({ ok: true });
     expect(rowReads()).toEqual(["size s-tasks", "getAll s-tasks"]);
-    const other = await withRows({ values: says("store"), unique: says("store"), keys: says("store") });
+    const other = await withRows({ "define-type": says("store"), "define-rule": says("store"), "define-key": says("store"), "define-link": says("store") });
     expect(await other.store.change([{ op: "set-column", column: TITLE, type: "number" }])).toMatchObject({ ok: true });
     expect(other.log.filter((call) => !call.includes("catalog-"))).toEqual([]);
   });
