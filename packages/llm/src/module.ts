@@ -28,7 +28,7 @@ import {
 import { llmComplete } from "./procedures/llm/complete.js";
 import { llmStructured, MAX_RETRIES } from "./procedures/llm/structured.js";
 import { llmStream } from "./procedures/llm/stream.js";
-import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmCredential, type LlmSettings } from "./anthropic.js";
+import { DEFAULT_LLM_SETTINGS, MAX_MODEL_ID_CHARS, MODEL_ID, type EnvSource, type FetchFunction, type LlmCredential, type LlmSettings } from "./anthropic.js";
 import { embeddingSettings, llmEmbed, MAX_BATCH, MAX_TEXTS, type EmbeddingOptions, type EmbeddingSettings, type LlmEmbedInput, type LlmEmbedOutput } from "./embeddings.js";
 import { MAX_REQUEST_RETRIES } from "./retry.js";
 import { fetchStep, type FetchStepKind } from "./local/fetch-step.js";
@@ -45,8 +45,8 @@ const requestFields = {
   model: z
     .string()
     .min(1)
-    .max(200)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/, "A model ID")
+    .max(MAX_MODEL_ID_CHARS)
+    .regex(MODEL_ID, "A model ID")
     .optional()
     .describe("The model (default: the model of the module, claude-sonnet-5-5)"),
   maxTokens: z.number().int().min(1).max(64_000).optional().describe("The most tokens of the output, with the thinking (default 16000)"),

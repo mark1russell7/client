@@ -10,4 +10,4 @@ export * from "./check.js";
 export { NO_CODE, operationWrites, readCode, rightsOfHost, type AppCodeCheck, type AppHostFacts } from "./code.js";
 export * from "./artifact.js";
 export * from "./errors.js";
-export { APPS_SCOPE, APPS_DURATION_METRIC, APPS_PROBLEMS_METRIC, APPS_GAPS_METRIC, APPS_EXTRA_NEEDS_METRIC, APPS_FAILURE_EVENT } from "./telemetry.js";
+export { APPS_SCOPE, APPS_DURATION_METRIC, APPS_PROBLEMS_METRIC, APPS_GAPS_METRIC, APPS_EXTRA_NEEDS_METRIC, APPS_REFUSALS_METRIC, APPS_STORE_SPAN, APPS_STORE_DURATION_METRIC, APPS_FAILURE_EVENT } from "./telemetry.js";

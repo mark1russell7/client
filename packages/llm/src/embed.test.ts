@@ -101,6 +101,17 @@ describe("the vectors of llm.embed", () => {
     );
   });
 
+  it("come in the order of their index, for each order of the items in the answer", () => {
+    const vectors = fc.array(fc.tuple(fc.integer(), fc.integer()), { minLength: 1, maxLength: 24 });
+    fc.assert(
+      fc.property(vectors.chain((list) => fc.tuple(fc.constant(list), fc.shuffledSubarray([...list.keys()], { minLength: list.length }))), ([list, order]) => {
+        const data = order.map((index) => ({ index, embedding: list[index] }));
+        expect(readEmbeddings(JSON.stringify({ data }), list.length).vectors).toEqual(list);
+      }),
+      params("index order", 200),
+    );
+  });
+
   it("asks for JSON numbers by default, and for base64 with the encoding of the input", async () => {
     const server = fakeServer();
     const embed = setup(server.fetch);
