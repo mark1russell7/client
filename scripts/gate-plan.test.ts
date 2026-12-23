@@ -46,8 +46,8 @@ describe("the gates that a change starts", () => {
     assert.deepEqual(await started(["packages/workflow/src/module.ts"]), ["workflow-speed"]);
     // The bench of the datastore opens a store, and the bench of the event log opens a log in a thread. The two load the client
     assert.deepEqual(await started(["packages/client/src/procedures/invoke.ts"]), ["event-fan-out", "workflow-speed", "page-speed", "schema-change-speed", "eventlog-gates", "live-query-delay"]);
-    // The two serve no HTTP, thus only the gate with a server starts
-    assert.deepEqual(await started(["packages/client/src/adapters/http/server/handler.ts"]), ["live-query-delay"]);
+    // The bench of the backends and the bench of the live queries each start an HTTP server, thus only their gates start
+    assert.deepEqual(await started(["packages/client/src/adapters/http/server/handler.ts"]), ["eventlog-gates", "live-query-delay"]);
   });
 
   it("starts a gate for a new version of an npm package that it imports", async () => {
