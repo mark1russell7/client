@@ -1,0 +1,1622 @@
+# The public API of @procedures/copilot
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ACTION_TEXT_MAX: dist/actions.d.ts#ACTION_TEXT_MAX
+AI_HISTORY: dist/session-store.d.ts#AI_HISTORY
+AI_SESSION_ATTRIBUTES: dist/session-telemetry.d.ts#AI_SESSION_ATTRIBUTES
+AI_SESSION_MACHINE: dist/session.d.ts#AI_SESSION_MACHINE
+AI_SESSION_METRICS: dist/session-telemetry.d.ts#AI_SESSION_METRICS
+AI_TURN_TRIES: dist/session-store.d.ts#AI_TURN_TRIES
+ActionDraft: dist/actions.d.ts#ActionDraft
+ActionPress: dist/actions.d.ts#ActionPress
+AiHold: dist/session-store.d.ts#AiHold
+AiRun: dist/session-store.d.ts#AiRun
+AiSession: dist/session-store.d.ts#AiSession
+AiSessionCause: dist/session.d.ts#AiSessionCause
+AiSessionEvent: dist/session.d.ts#AiSessionEvent
+AiSessionOwner: dist/session.d.ts#AiSessionOwner
+AiSessionState: dist/session.d.ts#AiSessionState
+AiSessionStore: dist/session-store.d.ts#AiSessionStore
+AiSessionStoreOptions: dist/session-store.d.ts#AiSessionStoreOptions
+AiSessionUsage: dist/session-store.d.ts#AiSessionUsage
+AiTurnEnd: dist/session-store.d.ts#AiTurnEnd
+AiUsage: dist/session.d.ts#AiUsage
+AiWords: dist/session-store.d.ts#AiWords
+CHANGE_QUESTION: dist/copilot.d.ts#CHANGE_QUESTION
+COPILOT_ACTION_LIMITS: dist/actions.d.ts#COPILOT_ACTION_LIMITS
+COPILOT_ATTRIBUTES: dist/telemetry.d.ts#COPILOT_ATTRIBUTES
+COPILOT_BUDGET_GB: dist/broker.d.ts#COPILOT_BUDGET_GB
+COPILOT_CHAT_MAX: dist/turn.d.ts#COPILOT_CHAT_MAX
+COPILOT_DRAFT_MAX: dist/drafts.d.ts#COPILOT_DRAFT_MAX
+COPILOT_EFFECT: dist/scope.d.ts#COPILOT_EFFECT
+COPILOT_FILE_LIMITS: dist/file-limits.d.ts#COPILOT_FILE_LIMITS
+COPILOT_IDLE_MS: dist/broker.d.ts#COPILOT_IDLE_MS
+COPILOT_KEPT_EVENT: dist/telemetry.d.ts#COPILOT_KEPT_EVENT
+COPILOT_KEPT_FILES: dist/memory.d.ts#COPILOT_KEPT_FILES
+COPILOT_MAX: dist/broker.d.ts#COPILOT_MAX
+COPILOT_MEMORY: dist/broker.d.ts#COPILOT_MEMORY
+COPILOT_METRICS: dist/telemetry.d.ts#COPILOT_METRICS
+COPILOT_PRESTART: dist/prestart.d.ts#COPILOT_PRESTART
+COPILOT_PRESTART_IDLE_MS: dist/broker.d.ts#COPILOT_PRESTART_IDLE_MS
+COPILOT_RESEND: dist/files.d.ts#COPILOT_RESEND
+COPILOT_RUN_ATTRIBUTES: dist/run-telemetry.d.ts#COPILOT_RUN_ATTRIBUTES
+COPILOT_RUN_METRICS: dist/run-telemetry.d.ts#COPILOT_RUN_METRICS
+COPILOT_SCOPE: dist/scope.d.ts#COPILOT_SCOPE
+COPILOT_SCOPE_MS: dist/copilot.d.ts#COPILOT_SCOPE_MS
+COPILOT_SESSION_EVENT: dist/telemetry.d.ts#COPILOT_SESSION_EVENT
+COPILOT_SESSION_MB: dist/broker.d.ts#COPILOT_SESSION_MB
+COPILOT_STAGES: dist/stages.d.ts#COPILOT_STAGES
+COPILOT_STAGE_NAMES: dist/stages.d.ts#COPILOT_STAGE_NAMES
+COPILOT_SWEEP_S: dist/broker.d.ts#COPILOT_SWEEP_S
+COPILOT_TEXT_MAX: dist/copilot.d.ts#COPILOT_TEXT_MAX
+COPILOT_TITLE_MAX: dist/drafts.d.ts#COPILOT_TITLE_MAX
+COPILOT_TURN_MS: dist/copilot.d.ts#COPILOT_TURN_MS
+CallAnswer: dist/procedure-tools.d.ts#CallAnswer
+CallOptions: dist/procedure-tools.d.ts#CallOptions
+CallProof: dist/memory.d.ts#CallProof
+CallReader: dist/procedure-tools.d.ts#CallReader
+ChangeDraft: dist/actions.d.ts#ChangeDraft
+ChatDraft: dist/turn.d.ts#ChatDraft
+ChatState: dist/turn.d.ts#ChatState
+ChatTurn: dist/turn.d.ts#ChatTurn
+Copilot: dist/copilot.d.ts#Copilot
+CopilotActInput: dist/actions.d.ts#CopilotActInput
+CopilotActResult: dist/actions.d.ts#CopilotActResult
+CopilotAction: dist/actions.d.ts#CopilotAction
+CopilotActions: dist/actions.d.ts#CopilotActions
+type CopilotCall: dist/telemetry.d.ts#CopilotCall
+CopilotConnectResult: dist/copilot.d.ts#CopilotConnectResult
+CopilotDraft: dist/drafts.d.ts#CopilotDraft
+CopilotEffects: dist/procedures.d.ts#CopilotEffects
+CopilotEngine: dist/broker.d.ts#CopilotEngine
+CopilotEvent: dist/copilot.d.ts#CopilotEvent
+CopilotFile: dist/files.d.ts#CopilotFile
+CopilotFileCheck: dist/files.d.ts#CopilotFileCheck
+type CopilotFileKind: dist/file-limits.d.ts#CopilotFileKind
+CopilotFileRefusal: dist/files.d.ts#CopilotFileRefusal
+CopilotFileSource: dist/files.d.ts#CopilotFileSource
+CopilotHandoffInput: dist/copilot.d.ts#CopilotHandoffInput
+CopilotHandoffResult: dist/copilot.d.ts#CopilotHandoffResult
+CopilotHostEvent: dist/host.d.ts#CopilotHostEvent
+CopilotKept: dist/memory.d.ts#CopilotKept
+CopilotMemory: dist/memory.d.ts#CopilotMemory
+CopilotOptions: dist/copilot.d.ts#CopilotOptions
+type CopilotOutcome: dist/telemetry.d.ts#CopilotOutcome
+CopilotPeople: dist/host.d.ts#CopilotPeople
+CopilotPlace: dist/memory.d.ts#CopilotPlace
+CopilotPrestartInput: dist/copilot.d.ts#CopilotPrestartInput
+CopilotPrestartOptions: dist/prestart.d.ts#CopilotPrestartOptions
+CopilotPrestartResult: dist/prestart.d.ts#CopilotPrestartResult
+CopilotProblem: dist/actions.d.ts#CopilotProblem
+CopilotProcedureOptions: dist/procedures.d.ts#CopilotProcedureOptions
+CopilotQuestion: dist/host.d.ts#CopilotQuestion
+CopilotRefusal: dist/errors.d.ts#CopilotRefusal
+CopilotRefusalCode: dist/errors.d.ts#CopilotRefusalCode
+CopilotRefusalReason: dist/files.d.ts#CopilotRefusalReason
+CopilotRound: dist/copilot.d.ts#CopilotRound
+CopilotRoundResult: dist/copilot.d.ts#CopilotRoundResult
+CopilotRun: dist/run.d.ts#CopilotRun
+CopilotRunDocument: dist/run.d.ts#CopilotRunDocument
+CopilotRunEntry: dist/run.d.ts#CopilotRunEntry
+CopilotRunInput: dist/run-procedures.d.ts#CopilotRunInput
+CopilotRunKind: dist/run.d.ts#CopilotRunKind
+CopilotRunNode: dist/run.d.ts#CopilotRunNode
+CopilotRunResult: dist/run-procedures.d.ts#CopilotRunResult
+CopilotRunState: dist/run.d.ts#CopilotRunState
+CopilotRuns: dist/run.d.ts#CopilotRuns
+CopilotRunsInput: dist/run-procedures.d.ts#CopilotRunsInput
+CopilotRunsResult: dist/run-procedures.d.ts#CopilotRunsResult
+CopilotSayInput: dist/host.d.ts#CopilotSayInput
+type CopilotScopeKind: dist/telemetry.d.ts#CopilotScopeKind
+CopilotScopes: dist/host.d.ts#CopilotScopes
+CopilotSeen: dist/context.d.ts#CopilotSeen
+CopilotSession: dist/broker.d.ts#CopilotSession
+CopilotSessions: dist/broker.d.ts#CopilotSessions
+CopilotSessionsOptions: dist/broker.d.ts#CopilotSessionsOptions
+type CopilotStage: dist/stages.d.ts#CopilotStage
+type CopilotStageTimes: dist/stages.d.ts#CopilotStageTimes
+type CopilotStart: dist/telemetry.d.ts#CopilotStart
+type CopilotStop: dist/telemetry.d.ts#CopilotStop
+CopilotStopped: dist/errors.d.ts#CopilotStopped
+CopilotTool: dist/tool.d.ts#CopilotTool
+CopilotToolSession: dist/host.d.ts#CopilotToolSession
+CopilotTurn: dist/memory.d.ts#CopilotTurn
+CopilotUpload: dist/files.d.ts#CopilotUpload
+CopilotUploadCheck: dist/files.d.ts#CopilotUploadCheck
+CopilotWakeResult: dist/copilot.d.ts#CopilotWakeResult
+DraftEvent: dist/drafts.d.ts#DraftEvent
+DraftSplitter: dist/drafts.d.ts#DraftSplitter
+EngineEvent: dist/broker.d.ts#EngineEvent
+EngineFile: dist/broker.d.ts#EngineFile
+EngineSession: dist/broker.d.ts#EngineSession
+EngineUsage: dist/broker.d.ts#EngineUsage
+Evidence: dist/session-store.d.ts#Evidence
+HISTORY_LIMITS: dist/keeper.d.ts#HISTORY_LIMITS
+HOST_LEASE_MS: dist/session-store.d.ts#HOST_LEASE_MS
+InView: dist/host.d.ts#InView
+KIND_WORDS: dist/file-limits.d.ts#KIND_WORDS
+type Leave: dist/talk.d.ts#Leave
+NO_FILES: dist/files.d.ts#NO_FILES
+NO_USAGE: dist/session.d.ts#NO_USAGE
+NO_VIEW: dist/host.d.ts#NO_VIEW
+NewAiTurn: dist/session-store.d.ts#NewAiTurn
+OpenAiTurn: dist/session-store.d.ts#OpenAiTurn
+PROJECT_WATCH: dist/copilot.d.ts#PROJECT_WATCH
+PROOFS_MAX: dist/procedure-tools.d.ts#PROOFS_MAX
+PROPOSED: dist/actions.d.ts#PROPOSED
+ProcedureTools: dist/procedure-tools.d.ts#ProcedureTools
+ProcedureToolsOptions: dist/procedure-tools.d.ts#ProcedureToolsOptions
+ProposalQuestion: dist/actions.d.ts#ProposalQuestion
+ProposalToolOptions: dist/actions.d.ts#ProposalToolOptions
+RUNS_REFUSAL: dist/run-procedures.d.ts#RUNS_REFUSAL
+RUN_HEAD: dist/run.d.ts#RUN_HEAD
+RUN_PROMPT_STEPS: dist/run.d.ts#RUN_PROMPT_STEPS
+RUN_PROMPT_TEXT: dist/run.d.ts#RUN_PROMPT_TEXT
+RUN_STEPS_MAX: dist/run.d.ts#RUN_STEPS_MAX
+RUN_TOOLS_MAX: dist/run.d.ts#RUN_TOOLS_MAX
+Redactor: dist/run.d.ts#Redactor
+RunEdge: dist/run.d.ts#RunEdge
+RunFact: dist/run.d.ts#RunFact
+RunReaders: dist/run-procedures.d.ts#RunReaders
+RunText: dist/run.d.ts#RunText
+SEEN_MAX: dist/context.d.ts#SEEN_MAX
+SeenIds: dist/tool.d.ts#SeenIds
+SeenRecord: dist/context.d.ts#SeenRecord
+SessionKeeper: dist/broker.d.ts#SessionKeeper
+StoredAiTurn: dist/session-store.d.ts#StoredAiTurn
+TOOL_ANSWER_MAX: dist/tool.d.ts#TOOL_ANSWER_MAX
+type TalkAnswer: dist/talk.d.ts#TalkAnswer
+type TalkEntry: dist/talk.d.ts#TalkEntry
+type TalkPlace: dist/talk.d.ts#TalkPlace
+type TalkTurn: dist/talk.d.ts#TalkTurn
+TurnStep: dist/turn.d.ts#TurnStep
+addUsage: dist/session.d.ts#addUsage
+aiSessionKey: dist/session.d.ts#aiSessionKey
+aiSessionOwner: dist/session.d.ts#aiSessionOwner
+aiSessionStep: dist/session.d.ts#aiSessionStep
+answerText: dist/tool.d.ts#answerText
+chatEnded: dist/turn.d.ts#chatEnded
+checkCopilotUploads: dist/files.d.ts#checkCopilotUploads
+copilotLoop: dist/broker.d.ts#copilotLoop
+copilotPrestartProcedure: dist/prestart.d.ts#copilotPrestartProcedure
+copilotProcedures: dist/procedures.d.ts#copilotProcedures
+copilotRunProcedures: dist/run-procedures.d.ts#copilotRunProcedures
+dataText: dist/tool.d.ts#dataText
+draftOf: dist/drafts.d.ts#draftOf
+emptyMemory: dist/memory.d.ts#emptyMemory
+fileBlocks: dist/files.d.ts#fileBlocks
+isRuleError: dist/procedure-tools.d.ts#isRuleError
+keptOf: dist/files.d.ts#keptOf
+kindOfType: dist/file-limits.d.ts#kindOfType
+nameOfKey: dist/run.d.ts#nameOfKey
+newTurn: dist/turn.d.ts#newTurn
+prestartCopilot: dist/prestart.d.ts#prestartCopilot
+proposalTool: dist/actions.d.ts#proposalTool
+readAllRuns: dist/run-procedures.d.ts#readAllRuns
+readCopilotFiles: dist/files.d.ts#readCopilotFiles
+readKeptFiles: dist/files.d.ts#readKeptFiles
+readOwnRun: dist/run-procedures.d.ts#readOwnRun
+readTool: dist/tool.d.ts#readTool
+recordKeys: dist/procedure-tools.d.ts#recordKeys
+redactRunText: dist/run.d.ts#redactRunText
+refusalOf: dist/files.d.ts#refusalOf
+resendOf: dist/files.d.ts#resendOf
+runDigest: dist/run.d.ts#runDigest
+seenPage: dist/context.d.ts#seenPage
+sessionsFor: dist/broker.d.ts#sessionsFor
+stepText: dist/run.d.ts#stepText
+stopError: dist/broker.d.ts#stopError
+turnStep: dist/turn.d.ts#turnStep
+
+## ./file-limits (dist/file-limits.d.ts): names
+
+COPILOT_FILE_LIMITS: dist/file-limits.d.ts#COPILOT_FILE_LIMITS
+CopilotFileKind: dist/file-limits.d.ts#CopilotFileKind
+KIND_WORDS: dist/file-limits.d.ts#KIND_WORDS
+kindOfType: dist/file-limits.d.ts#kindOfType
+
+## ./context (dist/context.d.ts): names
+
+CopilotSeen: dist/context.d.ts#CopilotSeen
+SEEN_MAX: dist/context.d.ts#SEEN_MAX
+SeenRecord: dist/context.d.ts#SeenRecord
+seenPage: dist/context.d.ts#seenPage
+
+## ./turn (dist/turn.d.ts): names
+
+COPILOT_CHAT_MAX: dist/turn.d.ts#COPILOT_CHAT_MAX
+ChatDraft: dist/turn.d.ts#ChatDraft
+ChatState: dist/turn.d.ts#ChatState
+ChatTurn: dist/turn.d.ts#ChatTurn
+TurnStep: dist/turn.d.ts#TurnStep
+chatEnded: dist/turn.d.ts#chatEnded
+newTurn: dist/turn.d.ts#newTurn
+turnStep: dist/turn.d.ts#turnStep
+
+## ./claude (dist/claude.d.ts): names
+
+ClaudeEngineOptions: dist/claude.d.ts#ClaudeEngineOptions
+ClaudeProgram: dist/claude.d.ts#ClaudeProgram
+claudeArguments: dist/claude.d.ts#claudeArguments
+claudeEngine: dist/claude.d.ts#claudeEngine
+claudeEnvironment: dist/claude.d.ts#claudeEnvironment
+fileBlock: dist/claude.d.ts#fileBlock
+startToolServer: dist/claude.d.ts#startToolServer
+
+## ./testing (dist/testing.d.ts): names
+
+FakeAnswer: dist/testing.d.ts#FakeAnswer
+FakeSession: dist/testing.d.ts#FakeSession
+bootingEngine: dist/testing.d.ts#bootingEngine
+fakeEngine: dist/testing.d.ts#fakeEngine
+gate: dist/testing.d.ts#gate
+words: dist/testing.d.ts#words
+
+## Declarations
+
+### dist/actions.d.ts#ACTION_TEXT_MAX
+export declare const ACTION_TEXT_MAX = 8000;
+
+### dist/actions.d.ts#ActionDraft
+export interface ActionDraft extends Omit<CopilotAction, "id"> {
+    readonly input: (id: string) => Readonly<Record<string, unknown>>;
+    readonly done: (value: unknown) => Pick<CopilotActResult, "result" | "url">;
+}
+
+### dist/actions.d.ts#ActionPress
+export interface ActionPress {
+    readonly principal: Principal | undefined;
+    readonly capability?: Capability | undefined;
+}
+
+### dist/actions.d.ts#COPILOT_ACTION_LIMITS
+export declare const COPILOT_ACTION_LIMITS: {
+    readonly open: number;
+    readonly ms: number;
+};
+
+### dist/actions.d.ts#ChangeDraft
+export interface ChangeDraft extends Omit<CopilotAction, "id"> {
+    readonly apply: (press: ActionPress) => Promise<string>;
+}
+
+### dist/actions.d.ts#CopilotActInput
+export interface CopilotActInput {
+    readonly id: string;
+    readonly keep: boolean;
+}
+
+### dist/actions.d.ts#CopilotActResult
+export interface CopilotActResult {
+    readonly kept: boolean;
+    readonly procedure: string;
+    readonly result: string;
+    readonly url?: string;
+}
+
+### dist/actions.d.ts#CopilotAction
+export interface CopilotAction {
+    readonly id: string;
+    readonly procedure: string;
+    readonly what: string;
+    readonly where: string;
+    readonly changes: readonly string[];
+}
+
+### dist/actions.d.ts#CopilotActions
+export declare class CopilotActions {
+    constructor(now?: () => number);
+    propose(person: string, draft: ActionDraft | ChangeDraft): CopilotAction;
+    procedureOf(person: string, id: string): string | undefined;
+    drop(person: string, id: string): CopilotActResult;
+    keep(person: string, id: string, run: (procedure: string, input: Readonly<Record<string, unknown>>) => Promise<unknown>, press: ActionPress): Promise<CopilotActResult>;
+}
+
+### dist/actions.d.ts#CopilotProblem
+export declare class CopilotProblem extends Error {
+    readonly name = "CopilotProblem";
+}
+
+### dist/actions.d.ts#PROPOSED
+export declare const PROPOSED: {
+    readonly proposed: true;
+    readonly note: string;
+};
+
+### dist/actions.d.ts#ProposalQuestion
+export interface ProposalQuestion {
+    readonly propose: (draft: ActionDraft | ChangeDraft) => void;
+}
+
+### dist/actions.d.ts#ProposalToolOptions
+export interface ProposalToolOptions<T, Q extends ProposalQuestion> {
+    readonly name: string;
+    readonly description: string;
+    readonly input: z.ZodType<T>;
+    readonly question: () => Q;
+    readonly draftOf: (value: T, question: Q) => ActionDraft | ChangeDraft | Promise<ActionDraft | ChangeDraft>;
+}
+
+### dist/actions.d.ts#proposalTool
+export declare function proposalTool<T, Q extends ProposalQuestion>({ name, description, input, question, draftOf }: ProposalToolOptions<T, Q>): CopilotTool;
+
+### dist/broker.d.ts#COPILOT_BUDGET_GB
+export declare const COPILOT_BUDGET_GB = 4;
+
+### dist/broker.d.ts#COPILOT_IDLE_MS
+export declare const COPILOT_IDLE_MS: number;
+
+### dist/broker.d.ts#COPILOT_MAX
+export declare const COPILOT_MAX: number;
+
+### dist/broker.d.ts#COPILOT_MEMORY
+export declare const COPILOT_MEMORY: Readonly<Record<"turns" | "text" | "people" | "ms", number>>;
+
+### dist/broker.d.ts#COPILOT_PRESTART_IDLE_MS
+export declare const COPILOT_PRESTART_IDLE_MS: number;
+
+### dist/broker.d.ts#COPILOT_SESSION_MB
+export declare const COPILOT_SESSION_MB = 900;
+
+### dist/broker.d.ts#COPILOT_SWEEP_S
+export declare const COPILOT_SWEEP_S = 30;
+
+### dist/broker.d.ts#CopilotEngine
+export interface CopilotEngine {
+    start(options: {
+        readonly system: string;
+        readonly tools: readonly CopilotTool[];
+    }): Promise<EngineSession>;
+}
+
+### dist/broker.d.ts#CopilotSession
+export interface CopilotSession<Q> {
+    readonly id: string;
+    readonly key: string;
+    readonly memory: CopilotMemory;
+    engine: EngineSession | undefined;
+    question: Q | undefined;
+    busy: {
+        readonly done: Promise<void>;
+        readonly free: () => void;
+    } | undefined;
+    digest: string | undefined;
+    resume: boolean;
+    hold: AiHold | undefined;
+    up: boolean;
+    epoch: number | undefined;
+    cutFor: string | undefined;
+    usedAt: number;
+    gone: boolean;
+    cause?: CopilotStop;
+}
+
+### dist/broker.d.ts#CopilotSessions
+export declare class CopilotSessions<Q> {
+    constructor(options: CopilotSessionsOptions<Q>);
+    get size(): number;
+    take(key: string, question: Q): Promise<{
+        readonly session: CopilotSession<Q>;
+        readonly start: CopilotStart;
+    }>;
+    free(session: CopilotSession<Q>, failed?: boolean): void;
+    end(session: CopilotSession<Q>, cause: CopilotStop): Promise<void>;
+    clear(key: string): Promise<void>;
+    sweep(): Promise<void>;
+    stop(): Promise<void>;
+    prestart(key: string): Promise<boolean>;
+}
+
+### dist/broker.d.ts#CopilotSessionsOptions
+export interface CopilotSessionsOptions<Q> {
+    readonly engine: CopilotEngine;
+    readonly system: string | ((key: string) => string);
+    readonly keeper?: SessionKeeper<Q> | undefined;
+    readonly tools: (session: CopilotSession<Q>) => readonly CopilotTool[];
+    readonly permits: (memory: CopilotMemory, question: Q) => Promise<boolean>;
+    readonly max?: number | undefined;
+    readonly idleMs?: number | undefined;
+    readonly prestartIdleMs?: number | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/broker.d.ts#EngineEvent
+export type EngineEvent = {
+    readonly type: "text";
+    readonly text: string;
+} | {
+    readonly type: "tool";
+    readonly name: string;
+} | EngineUsage;
+
+### dist/broker.d.ts#EngineFile
+export interface EngineFile {
+    readonly kind: "image" | "pdf";
+    readonly name: string;
+    readonly type: string;
+    readonly data: string;
+}
+
+### dist/broker.d.ts#EngineSession
+export interface EngineSession {
+    ask(text: string, files?: readonly EngineFile[]): AsyncIterable<EngineEvent>;
+    stop(): Promise<void>;
+    readonly ended: Promise<void>;
+}
+
+### dist/broker.d.ts#EngineUsage
+export interface EngineUsage extends AiUsage {
+    readonly type: "usage";
+}
+
+### dist/broker.d.ts#SessionKeeper
+export interface SessionKeeper<Q> {
+    hold(key: string, question: Q): Promise<AiHold | undefined>;
+    up(key: string, hold: AiHold): void;
+    release(key: string, hold: AiHold, state: {
+        readonly up: boolean;
+        readonly failed: boolean;
+        readonly warm: boolean;
+    }): void;
+    slept(key: string, hold: AiHold): void;
+    fill(key: string, memory: CopilotMemory, question: Q): Promise<boolean>;
+    readerOf(question: Q): string;
+}
+
+### dist/broker.d.ts#copilotLoop
+export declare function copilotLoop(copilot: {
+    sweep(): Promise<void>;
+}, options?: {
+    readonly everyS?: number;
+    readonly clock?: Clock;
+}): WorkerLoop;
+
+### dist/broker.d.ts#sessionsFor
+export declare function sessionsFor(gb: number): number;
+
+### dist/broker.d.ts#stopError
+export declare function stopError(cause: CopilotStop | undefined, error: unknown): unknown;
+
+### dist/claude.d.ts#ClaudeEngineOptions
+export interface ClaudeEngineOptions {
+    readonly program: ClaudeProgram | (() => ClaudeProgram);
+    readonly folder: string;
+    readonly model?: string | undefined;
+}
+
+### dist/claude.d.ts#ClaudeProgram
+export interface ClaudeProgram {
+    readonly command: string;
+    readonly prefix: readonly string[];
+}
+
+### dist/claude.d.ts#claudeArguments
+export declare function claudeArguments(options: {
+    readonly model: string;
+    readonly config: string;
+    readonly system: string;
+}): string[];
+
+### dist/claude.d.ts#claudeEngine
+export declare function claudeEngine(options: ClaudeEngineOptions): CopilotEngine;
+
+### dist/claude.d.ts#claudeEnvironment
+export declare function claudeEnvironment(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
+
+### dist/claude.d.ts#fileBlock
+export declare function fileBlock(file: EngineFile): Record<string, unknown>;
+
+### dist/claude.d.ts#startToolServer
+export declare function startToolServer(tools: readonly CopilotTool[]): Promise<ToolServer>;
+
+### dist/context.d.ts#CopilotSeen
+export interface CopilotSeen {
+    readonly page: string;
+    readonly title?: string | undefined;
+    readonly device?: string | undefined;
+    readonly project?: string | undefined;
+    readonly record?: SeenRecord | undefined;
+    readonly selection?: string | undefined;
+    readonly records?: readonly unknown[] | undefined;
+}
+
+### dist/context.d.ts#SEEN_MAX
+export declare const SEEN_MAX: {
+    readonly title: 200;
+    readonly id: 200;
+    readonly selection: 2000;
+};
+
+### dist/context.d.ts#SeenRecord
+export interface SeenRecord {
+    readonly kind: string;
+    readonly id: string;
+}
+
+### dist/context.d.ts#seenPage
+export declare function seenPage(seen: Pick<CopilotSeen, "page" | "title">): string;
+
+### dist/copilot.d.ts#CHANGE_QUESTION
+export declare const CHANGE_QUESTION = "The project changed.";
+
+### dist/copilot.d.ts#COPILOT_SCOPE_MS
+export declare const COPILOT_SCOPE_MS = 2000;
+
+### dist/copilot.d.ts#COPILOT_TEXT_MAX
+export declare const COPILOT_TEXT_MAX = 8000;
+
+### dist/copilot.d.ts#COPILOT_TURN_MS
+export declare const COPILOT_TURN_MS = 120000;
+
+### dist/copilot.d.ts#Copilot
+export declare class Copilot<S = unknown, E extends CopilotHostEvent = never> {
+    readonly runs: CopilotRuns;
+    constructor(options: CopilotOptions<S, E>);
+    get people(): CopilotPeople;
+    get takesDrafts(): boolean;
+    refused(error: unknown): boolean;
+    errorOf(error: unknown): unknown;
+    keyOf(principal: Principal | undefined): string;
+    get size(): number;
+    say(principal: Principal | undefined, asked: CopilotSayInput, capability?: Capability): AsyncIterable<CopilotEvent<E>>;
+    talk(principal: Principal | undefined, after?: string, project?: string, capability?: Capability): Promise<TalkAnswer>;
+    connect(principal: Principal | undefined, project?: string, capability?: Capability): Promise<CopilotConnectResult>;
+    wake(principal: Principal | undefined, project: string, capability?: Capability): Promise<CopilotWakeResult>;
+    changed(): void;
+    stopAnswer(principal: Principal | undefined, turn?: string, project?: string): Promise<{
+        readonly stopped: number;
+    }>;
+    clear(principal: Principal | undefined): Promise<TalkAnswer>;
+    round(principal: Principal | undefined, ask: CopilotRound): Promise<CopilotRoundResult>;
+    sweep(): Promise<void>;
+    prestart(principal: Principal | undefined, place: CopilotPrestartInput): Promise<boolean>;
+    stop(): Promise<void>;
+    act(principal: Principal | undefined, { id, keep }: CopilotActInput, capability?: Capability): Promise<CopilotActResult>;
+    handoff(input: CopilotHandoffInput, ctx: ProcedureContext): Promise<CopilotHandoffResult>;
+}
+
+### dist/copilot.d.ts#CopilotConnectResult
+export interface CopilotConnectResult {
+    readonly session: Pick<AiSession, "state" | "createdAt" | "activeAt"> & {
+        readonly id: string;
+        readonly owner: "person" | "project";
+    };
+    readonly made: boolean;
+    readonly usage: AiSessionUsage;
+    readonly talk: TalkAnswer;
+}
+
+### dist/copilot.d.ts#CopilotEvent
+export type CopilotEvent<E extends CopilotHostEvent = never> = {
+    readonly type: "start";
+    readonly start: CopilotStart;
+} | Exclude<EngineEvent, {
+    readonly type: "usage";
+}> | ({
+    readonly type: "draft";
+} & CopilotDraft)
+ | {
+    readonly type: "stopped";
+} | ({
+    readonly type: "action";
+} & CopilotAction) | {
+    readonly type: "end";
+    readonly start: CopilotStart;
+    readonly firstTextMs: number | null;
+    readonly ms: number;
+    readonly stages: CopilotStageTimes;
+} | E;
+
+### dist/copilot.d.ts#CopilotHandoffInput
+export interface CopilotHandoffInput extends CopilotDraft {
+    readonly project: string;
+    readonly sendId?: string | undefined;
+}
+
+### dist/copilot.d.ts#CopilotHandoffResult
+export interface CopilotHandoffResult {
+    readonly url: string;
+    readonly started: boolean;
+    readonly result: string;
+}
+
+### dist/copilot.d.ts#CopilotOptions
+export interface CopilotOptions<S = unknown, E extends CopilotHostEvent = never> {
+    readonly engine: CopilotEngine;
+    readonly people: CopilotPeople;
+    readonly system: (owner: AiSessionOwner) => string;
+    readonly scopes?: CopilotScopes<S> | undefined;
+    readonly tools?: ((session: CopilotToolSession<S, E>) => readonly CopilotTool[]) | undefined;
+    readonly blocks?: ((question: CopilotQuestion<S, E>, memory: CopilotMemory) => Promise<readonly string[]>) | undefined;
+    readonly permits?: ((memory: Evidence, reader: {
+        readonly principal: Principal | undefined;
+        readonly active: Context;
+    }) => Promise<boolean>) | undefined;
+    readonly readable?: ((principal: Principal | undefined, missing: ReadonlySet<string>, inView: InView) => Iterable<string>) | undefined;
+    readonly run?: ((path: string, input: Readonly<Record<string, unknown>>, caller: {
+        readonly principal: Principal | undefined;
+        readonly capability: Capability | undefined;
+    }) => Promise<unknown>) | undefined;
+    readonly handoff?: ((input: CopilotHandoffInput, ctx: ProcedureContext) => Promise<CopilotHandoffResult>) | undefined;
+    readonly files?: CopilotFileSource | undefined;
+    readonly check?: ((input: CopilotSayInput) => void) | undefined;
+    readonly prestartCheck?: ((principal: Principal | undefined, place: CopilotPrestartInput, active: Context) => void | Promise<void>) | undefined;
+    readonly kindOf?: ((input: CopilotSayInput, place: CopilotPlace | undefined) => CopilotScopeKind) | undefined;
+    readonly refused?: ((error: unknown) => boolean) | undefined;
+    readonly expected?: ((error: unknown) => boolean) | undefined;
+    readonly errorOf?: ((error: unknown) => unknown) | undefined;
+    readonly step?: TurnStep | undefined;
+    readonly redact?: Redactor | undefined;
+    readonly store?: AiSessionStore | undefined;
+    readonly max?: number | undefined;
+    readonly idleMs?: number | undefined;
+    readonly turnMs?: number | undefined;
+    readonly scopeMs?: number | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/copilot.d.ts#CopilotPrestartInput
+export interface CopilotPrestartInput {
+    readonly project?: string | undefined;
+    readonly [field: string]: unknown;
+}
+
+### dist/copilot.d.ts#CopilotRound
+export interface CopilotRound {
+    readonly prompt: string;
+    readonly files?: readonly EngineFile[] | undefined;
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/copilot.d.ts#CopilotRoundResult
+export interface CopilotRoundResult {
+    readonly text: string;
+    readonly usage: AiUsage | undefined;
+}
+
+### dist/copilot.d.ts#CopilotWakeResult
+export interface CopilotWakeResult {
+    readonly outcome: "ran" | "same" | "first";
+    readonly turn?: string | undefined;
+}
+
+### dist/copilot.d.ts#PROJECT_WATCH
+export declare const PROJECT_WATCH: Readonly<Record<"ms" | "everyMs" | "projects", number>>;
+
+### dist/drafts.d.ts#COPILOT_DRAFT_MAX
+export declare const COPILOT_DRAFT_MAX = 20000;
+
+### dist/drafts.d.ts#COPILOT_TITLE_MAX
+export declare const COPILOT_TITLE_MAX = 200;
+
+### dist/drafts.d.ts#CopilotDraft
+export interface CopilotDraft {
+    readonly title: string;
+    readonly text: string;
+}
+
+### dist/drafts.d.ts#DraftEvent
+export type DraftEvent = {
+    readonly type: "text";
+    readonly text: string;
+} | ({
+    readonly type: "draft";
+} & CopilotDraft);
+
+### dist/drafts.d.ts#DraftSplitter
+export declare class DraftSplitter {
+    push(part: string): DraftEvent[];
+    flush(): DraftEvent[];
+}
+
+### dist/drafts.d.ts#draftOf
+export declare function draftOf(block: string): CopilotDraft | undefined;
+
+### dist/errors.d.ts#CopilotRefusal
+export declare class CopilotRefusal extends Error {
+    readonly name = "CopilotRefusal";
+    readonly code: CopilotRefusalCode;
+    readonly retryable = false;
+    constructor(message: string, code?: CopilotRefusalCode);
+}
+
+### dist/errors.d.ts#CopilotRefusalCode
+export type CopilotRefusalCode = "VALIDATION_ERROR" | "UNPROCESSABLE_ENTITY" | "FORBIDDEN";
+
+### dist/errors.d.ts#CopilotStopped
+export declare class CopilotStopped extends Error {
+    readonly name = "CopilotStopped";
+    readonly code = "UNAVAILABLE";
+    readonly retryable = true;
+}
+
+### dist/file-limits.d.ts#COPILOT_FILE_LIMITS
+export declare const COPILOT_FILE_LIMITS: {
+    readonly count: number;
+    readonly text: number;
+    readonly image: number;
+    readonly pdf: number;
+    readonly total: number;
+};
+
+### dist/file-limits.d.ts#CopilotFileKind
+export type CopilotFileKind = "image" | "pdf" | "text";
+
+### dist/file-limits.d.ts#KIND_WORDS
+export declare const KIND_WORDS: Readonly<Record<CopilotFileKind, string>>;
+
+### dist/file-limits.d.ts#kindOfType
+export declare function kindOfType(type: string): CopilotFileKind;
+
+### dist/files.d.ts#COPILOT_RESEND
+export declare const COPILOT_RESEND: {
+    readonly count: number;
+    readonly bytes: number;
+};
+
+### dist/files.d.ts#CopilotFile
+export interface CopilotFile {
+    readonly kind: CopilotFileKind;
+    readonly name: string;
+    readonly type: string;
+    readonly sha256: string;
+    readonly bytes: Uint8Array;
+}
+
+### dist/files.d.ts#CopilotFileCheck
+export interface CopilotFileCheck {
+    readonly files: CopilotFile[];
+    readonly refused: CopilotFileRefusal[];
+}
+
+### dist/files.d.ts#CopilotFileRefusal
+export interface CopilotFileRefusal {
+    readonly name: string;
+    readonly reason: CopilotRefusalReason;
+    readonly words: string;
+}
+
+### dist/files.d.ts#CopilotFileSource
+export interface CopilotFileSource {
+    readonly find: (principal: Principal | undefined, sha256: string) => CopilotUpload | undefined;
+    readonly bytes: (sha256: string) => Promise<Uint8Array | undefined>;
+}
+
+### dist/files.d.ts#CopilotRefusalReason
+export type CopilotRefusalReason = "too-many" | "too-big" | "too-big-all" | "kind" | "empty" | "missing";
+
+### dist/files.d.ts#CopilotUpload
+export interface CopilotUpload {
+    readonly name: string;
+    readonly size: number;
+    readonly sha256: string;
+}
+
+### dist/files.d.ts#CopilotUploadCheck
+export interface CopilotUploadCheck {
+    readonly uploads: CopilotUpload[];
+    readonly refused: CopilotFileRefusal[];
+}
+
+### dist/files.d.ts#NO_FILES
+export declare const NO_FILES: CopilotFileSource;
+
+### dist/files.d.ts#checkCopilotUploads
+export declare function checkCopilotUploads(ids: readonly string[] | undefined, principal: Principal | undefined, source: Pick<CopilotFileSource, "find">): CopilotUploadCheck;
+
+### dist/files.d.ts#fileBlocks
+export declare function fileBlocks(files: readonly CopilotFile[], label: string): {
+    readonly text: string;
+    readonly engine: EngineFile[];
+};
+
+### dist/files.d.ts#keptOf
+export declare function keptOf(files: readonly CopilotFile[]): CopilotKept[];
+
+### dist/files.d.ts#readCopilotFiles
+export declare function readCopilotFiles(uploads: readonly CopilotUpload[], source: Pick<CopilotFileSource, "bytes">): Promise<CopilotFileCheck>;
+
+### dist/files.d.ts#readKeptFiles
+export declare function readKeptFiles(source: Pick<CopilotFileSource, "bytes">, kept: readonly CopilotKept[]): Promise<CopilotFile[]>;
+
+### dist/files.d.ts#refusalOf
+export declare function refusalOf(refused: readonly CopilotFileRefusal[]): CopilotRefusal;
+
+### dist/files.d.ts#resendOf
+export declare function resendOf(kept: readonly CopilotKept[]): CopilotKept[];
+
+### dist/host.d.ts#CopilotHostEvent
+export interface CopilotHostEvent {
+    readonly type: string;
+}
+
+### dist/host.d.ts#CopilotPeople
+export interface CopilotPeople {
+    readonly keyOf: (principal: Principal | undefined) => string;
+    readonly nameOf: (principal: Principal | undefined) => string;
+    readonly isNamed?: ((principal: Principal | undefined) => boolean) | undefined;
+    readonly noName?: string | undefined;
+    readonly isOwner?: ((principal: Principal | undefined) => boolean) | undefined;
+    readonly readsAll?: ((principal: Principal | undefined) => boolean) | undefined;
+    readonly choiceOf?: ((principal: Principal | undefined) => string | undefined) | undefined;
+    readonly withChoice?: ((principal: Principal | undefined, choice: string | undefined) => Principal | undefined) | undefined;
+    readonly viewOf?: ((principal: Principal | undefined) => InView) | undefined;
+    readonly currentView?: (() => InView) | undefined;
+    readonly outside?: InView | undefined;
+}
+
+### dist/host.d.ts#CopilotQuestion
+export interface CopilotQuestion<S = unknown, E extends CopilotHostEvent = CopilotHostEvent> {
+    readonly principal: Principal | undefined;
+    readonly capability: Capability | undefined;
+    readonly active: Context;
+    readonly input: CopilotSayInput;
+    readonly place: CopilotPlace | undefined;
+    readonly scope: () => S | undefined;
+    readonly inView: InView;
+    readonly propose: (draft: ActionDraft | ChangeDraft) => void;
+    readonly emit: (event: E) => void;
+}
+
+### dist/host.d.ts#CopilotSayInput
+export interface CopilotSayInput {
+    readonly project?: string | undefined;
+    readonly session?: "project" | undefined;
+    readonly text: string;
+    readonly run?: boolean | undefined;
+    readonly turn?: string | undefined;
+    readonly context?: CopilotSeen | undefined;
+    readonly files?: readonly string[] | undefined;
+    readonly [field: string]: unknown;
+}
+
+### dist/host.d.ts#CopilotScopes
+export interface CopilotScopes<S> {
+    readonly read: (principal: Principal | undefined, project: string) => S;
+    readonly idOf: (scope: S) => string;
+    readonly digest: (scope: S, seen: SeenIds) => string;
+    readonly readable: (scope: S) => Iterable<string>;
+    readonly pathOf: (project: string) => string;
+    readonly shared?: ((scope: S) => S) | undefined;
+    readonly hits?: ((scope: S, text: string, memory: CopilotMemory) => readonly unknown[]) | undefined;
+}
+
+### dist/host.d.ts#CopilotToolSession
+export interface CopilotToolSession<S, E extends CopilotHostEvent> {
+    readonly owner: AiSessionOwner;
+    readonly memory: CopilotMemory;
+    readonly question: () => CopilotQuestion<S, E>;
+}
+
+### dist/host.d.ts#InView
+export type InView = <T>(run: () => T) => T;
+
+### dist/host.d.ts#NO_VIEW
+export declare const NO_VIEW: InView;
+
+### dist/keeper.d.ts#HISTORY_LIMITS
+export declare const HISTORY_LIMITS: Readonly<Record<"hits" | "checks" | "text", number>>;
+
+### dist/memory.d.ts#COPILOT_KEPT_FILES
+export declare const COPILOT_KEPT_FILES = 20;
+
+### dist/memory.d.ts#CallProof
+export interface CallProof {
+    readonly path: string;
+    readonly input: unknown;
+    readonly choice: string | undefined;
+    readonly keys: ReadonlySet<string> | undefined;
+}
+
+### dist/memory.d.ts#CopilotKept
+export interface CopilotKept {
+    readonly name: string;
+    readonly kind: "text" | "image" | "pdf";
+    readonly type: string;
+    readonly size: number;
+    readonly sha256: string;
+}
+
+### dist/memory.d.ts#CopilotMemory
+export interface CopilotMemory {
+    readonly turns: CopilotTurn[];
+    readonly files: CopilotKept[];
+    readonly seen: SeenIds;
+    readonly places: Map<string, CopilotPlace>;
+    readonly proofs: Map<string, CallProof>;
+    full: boolean;
+}
+
+### dist/memory.d.ts#CopilotPlace
+export interface CopilotPlace {
+    readonly project: string;
+    readonly choice: string | undefined;
+}
+
+### dist/memory.d.ts#CopilotTurn
+export interface CopilotTurn {
+    readonly question: string;
+    readonly answer: string;
+}
+
+### dist/memory.d.ts#emptyMemory
+export declare function emptyMemory(): CopilotMemory;
+
+### dist/prestart.d.ts#COPILOT_PRESTART
+export declare const COPILOT_PRESTART: {
+    readonly call: "copilot.prestart";
+    readonly started: "procedures.copilot.started";
+};
+
+### dist/prestart.d.ts#CopilotPrestartOptions
+export interface CopilotPrestartOptions {
+    readonly input?: z.ZodType<CopilotPrestartInput> | undefined;
+    readonly reads?: readonly string[] | undefined;
+}
+
+### dist/prestart.d.ts#CopilotPrestartResult
+export interface CopilotPrestartResult {
+    readonly started: boolean;
+}
+
+### dist/prestart.d.ts#copilotPrestartProcedure
+export declare function copilotPrestartProcedure(copilot: Pick<Copilot, "prestart" | "refused" | "errorOf">, { input, reads }?: CopilotPrestartOptions): AnyProcedure;
+
+### dist/prestart.d.ts#prestartCopilot
+export declare function prestartCopilot(copilot: Pick<Copilot, "prestart" | "refused" | "errorOf">, input: CopilotPrestartInput, ctx: Pick<ProcedureContext, "principal">): Promise<CopilotPrestartResult>;
+
+### dist/procedure-tools.d.ts#CallAnswer
+export type CallAnswer = {
+    readonly outcome: "ok";
+    readonly value: unknown;
+} | {
+    readonly outcome: "refused" | "error";
+    readonly problem: string;
+};
+
+### dist/procedure-tools.d.ts#CallOptions
+export interface CallOptions {
+    readonly keysOf?: ((value: unknown) => Set<string>) | undefined;
+    readonly surface?: readonly string[] | undefined;
+}
+
+### dist/procedure-tools.d.ts#CallReader
+export interface CallReader {
+    readonly principal: Principal | undefined;
+    readonly active: Context;
+}
+
+### dist/procedure-tools.d.ts#PROOFS_MAX
+export declare const PROOFS_MAX = 12;
+
+### dist/procedure-tools.d.ts#ProcedureTools
+export declare class ProcedureTools {
+    constructor(options: ProcedureToolsOptions);
+    tools(question: () => CallReader, memory: CopilotMemory): CopilotTool[];
+    permits(memory: Pick<CopilotMemory, "proofs" | "full">, { principal, active }: CallReader): Promise<boolean>;
+    runAs(path: string, input: unknown, principal: Principal | undefined, capability?: Capability): Promise<unknown>;
+    call(path: string, input: unknown, { principal, active }: CallReader, memory: CopilotMemory, { keysOf, surface }?: CallOptions): Promise<CallAnswer>;
+}
+
+### dist/procedure-tools.d.ts#ProcedureToolsOptions
+export interface ProcedureToolsOptions {
+    readonly surface: readonly string[];
+    readonly toolReads?: readonly string[] | undefined;
+    readonly byView?: ReadonlySet<string> | undefined;
+    readonly find: (path: string) => AnyProcedure | undefined;
+    readonly interceptors?: ((kind: "read" | "check") => readonly Interceptor[]) | undefined;
+    readonly people: Pick<CopilotPeople, "choiceOf" | "withChoice" | "readsAll" | "viewOf" | "outside">;
+    readonly connected?: ((principal: Principal | undefined) => readonly AnyProcedure[]) | undefined;
+    readonly hidden?: ((error: unknown) => boolean) | undefined;
+    readonly refused?: ((error: unknown) => boolean) | undefined;
+}
+
+### dist/procedure-tools.d.ts#isRuleError
+export declare function isRuleError(error: unknown, refused?: (error: unknown) => boolean): boolean;
+
+### dist/procedure-tools.d.ts#recordKeys
+export declare function recordKeys(value: unknown): Set<string>;
+
+### dist/procedures.d.ts#CopilotEffects
+export interface CopilotEffects {
+    readonly reads?: readonly string[] | undefined;
+    readonly actWrites?: readonly string[] | undefined;
+    readonly handoffWrites?: readonly string[] | undefined;
+}
+
+### dist/procedures.d.ts#CopilotProcedureOptions
+export interface CopilotProcedureOptions {
+    readonly fields?: Readonly<Record<string, z.ZodType>> | undefined;
+    readonly context?: z.ZodType<CopilotSeen> | undefined;
+    readonly project?: z.ZodType<string> | undefined;
+    readonly effects?: CopilotEffects | undefined;
+    readonly prestart?: CopilotPrestartOptions | undefined;
+}
+
+### dist/procedures.d.ts#copilotProcedures
+export declare function copilotProcedures<S, E extends CopilotHostEvent>(copilot: Copilot<S, E>, options?: CopilotProcedureOptions): AnyProcedure[];
+
+### dist/run-procedures.d.ts#CopilotRunInput
+export interface CopilotRunInput {
+    readonly after?: number | undefined;
+}
+
+### dist/run-procedures.d.ts#CopilotRunResult
+export interface CopilotRunResult {
+    readonly seq: number;
+    readonly changed: boolean;
+    readonly run: CopilotRunDocument | null;
+}
+
+### dist/run-procedures.d.ts#CopilotRunsInput
+export interface CopilotRunsInput {
+    readonly person?: string | undefined;
+}
+
+### dist/run-procedures.d.ts#CopilotRunsResult
+export interface CopilotRunsResult {
+    readonly runs: readonly CopilotRunEntry[];
+    readonly run: CopilotRunDocument | null;
+}
+
+### dist/run-procedures.d.ts#RUNS_REFUSAL
+export declare const RUNS_REFUSAL = "only the owner reads the copilot runs of other people";
+
+### dist/run-procedures.d.ts#RunReaders
+export type RunReaders = Pick<CopilotPeople, "keyOf" | "isOwner">;
+
+### dist/run-procedures.d.ts#copilotRunProcedures
+export declare function copilotRunProcedures(runs: CopilotRuns, people: RunReaders): AnyProcedure[];
+
+### dist/run-procedures.d.ts#readAllRuns
+export declare function readAllRuns(runs: CopilotRuns, people: RunReaders, principal: Principal | undefined, input: CopilotRunsInput): CopilotRunsResult;
+
+### dist/run-procedures.d.ts#readOwnRun
+export declare function readOwnRun(runs: CopilotRuns, people: RunReaders, principal: Principal | undefined, input: CopilotRunInput): CopilotRunResult;
+
+### dist/run-telemetry.d.ts#COPILOT_RUN_ATTRIBUTES
+export declare const COPILOT_RUN_ATTRIBUTES: {
+    readonly call: "procedures.copilot.run.call";
+    readonly outcome: "procedures.copilot.run.outcome";
+    readonly kind: "procedures.copilot.run.kind";
+    readonly state: "procedures.copilot.run.state";
+    readonly changed: "procedures.copilot.run.changed";
+    readonly nodes: "procedures.copilot.run.node_count";
+};
+
+### dist/run-telemetry.d.ts#COPILOT_RUN_METRICS
+export declare const COPILOT_RUN_METRICS: {
+    readonly calls: "procedures.copilot.run.calls";
+    readonly duration: "procedures.copilot.run.duration";
+    readonly nodes: "procedures.copilot.run.nodes";
+};
+
+### dist/run.d.ts#CopilotRun
+export declare class CopilotRun {
+    readonly id: string;
+    readonly at: string;
+    constructor(id: string, at: string, redact?: Redactor);
+    get seq(): number;
+    get total(): number;
+    ask(question: string, trace: string | null, at: string): number;
+    tool(step: number, name: string, input: unknown, at: string): string | undefined;
+    toolEnd(id: string, outcome: {
+        readonly result: string;
+    } | {
+        readonly error: string;
+    }, at: string): void;
+    answer(step: number, part: string): void;
+    end(step: number, state: Exclude<CopilotRunState, "running">, at: string, error?: string): void;
+    stop(at: string): void;
+    document(): CopilotRunDocument;
+}
+
+### dist/run.d.ts#CopilotRunDocument
+export interface CopilotRunDocument {
+    readonly id: string;
+    readonly seq: number;
+    readonly nodes: readonly CopilotRunNode[];
+    readonly edges: readonly RunEdge[];
+    readonly gaps: readonly string[];
+}
+
+### dist/run.d.ts#CopilotRunEntry
+export interface CopilotRunEntry {
+    readonly person: string;
+    readonly name: string;
+    readonly id: string;
+    readonly steps: number;
+    readonly seq: number;
+    readonly at: string;
+}
+
+### dist/run.d.ts#CopilotRunKind
+export type CopilotRunKind = "session" | "step" | "tool";
+
+### dist/run.d.ts#CopilotRunNode
+export interface CopilotRunNode {
+    readonly id: string;
+    readonly kind: CopilotRunKind;
+    readonly parent: string | null;
+    readonly title: string;
+    readonly state: CopilotRunState;
+    readonly at: string;
+    readonly end: string | null;
+    readonly href: null;
+    readonly trace: string | null;
+    readonly facts: readonly RunFact[];
+    readonly texts: readonly RunText[];
+}
+
+### dist/run.d.ts#CopilotRunState
+export type CopilotRunState = "running" | "done" | "failed" | "stopped";
+
+### dist/run.d.ts#CopilotRuns
+export declare class CopilotRuns {
+    constructor(people?: number, redact?: Redactor);
+    start(key: string, id: string, at: string, now: number): CopilotRun;
+    get(key: string): CopilotRun | undefined;
+    list(): CopilotRunEntry[];
+}
+
+### dist/run.d.ts#RUN_HEAD
+export declare const RUN_HEAD = 2000;
+
+### dist/run.d.ts#RUN_PROMPT_STEPS
+export declare const RUN_PROMPT_STEPS = 20;
+
+### dist/run.d.ts#RUN_PROMPT_TEXT
+export declare const RUN_PROMPT_TEXT = 300;
+
+### dist/run.d.ts#RUN_STEPS_MAX
+export declare const RUN_STEPS_MAX = 60;
+
+### dist/run.d.ts#RUN_TOOLS_MAX
+export declare const RUN_TOOLS_MAX = 30;
+
+### dist/run.d.ts#Redactor
+export type Redactor = (text: string) => string;
+
+### dist/run.d.ts#RunEdge
+export interface RunEdge {
+    readonly from: string;
+    readonly to: string;
+}
+
+### dist/run.d.ts#RunFact
+export interface RunFact {
+    readonly label: string;
+    readonly value: string;
+}
+
+### dist/run.d.ts#RunText
+export interface RunText {
+    readonly label: string;
+    readonly text: string;
+    readonly more: boolean;
+}
+
+### dist/run.d.ts#nameOfKey
+export declare function nameOfKey(key: string): string;
+
+### dist/run.d.ts#redactRunText
+export declare const redactRunText: Redactor;
+
+### dist/run.d.ts#runDigest
+export declare function runDigest(run: CopilotRunDocument, skip?: string): string;
+
+### dist/run.d.ts#stepText
+export declare function stepText(raw: string, max?: number, redact?: Redactor): {
+    readonly text: string;
+    readonly more: boolean;
+};
+
+### dist/scope.d.ts#COPILOT_EFFECT
+export declare const COPILOT_EFFECT = "copilot";
+
+### dist/scope.d.ts#COPILOT_SCOPE
+export declare const COPILOT_SCOPE = "@procedures/copilot";
+
+### dist/session-store.d.ts#AI_HISTORY
+export declare const AI_HISTORY: Readonly<Record<"days" | "turns", number>>;
+
+### dist/session-store.d.ts#AI_TURN_TRIES
+export declare const AI_TURN_TRIES = 3;
+
+### dist/session-store.d.ts#AiHold
+export interface AiHold {
+    readonly fence: number;
+    readonly epoch: number;
+}
+
+### dist/session-store.d.ts#AiRun
+export interface AiRun extends AiUsage {
+    readonly key: string;
+    readonly turn: string | undefined;
+    readonly cause: AiSessionCause;
+    readonly trace: string;
+    readonly at: string;
+    readonly ms: number;
+    readonly outcome: string;
+    readonly error?: string | undefined;
+}
+
+### dist/session-store.d.ts#AiSession
+export interface AiSession {
+    readonly key: string;
+    readonly owner: AiSessionOwner;
+    readonly state: AiSessionState;
+    readonly createdAt: string;
+    readonly activeAt: string;
+    readonly rev: number;
+    readonly epoch: number;
+}
+
+### dist/session-store.d.ts#AiSessionStore
+export declare class AiSessionStore {
+    readonly host: string;
+    constructor(options?: AiSessionStoreOptions);
+    open(owner: AiSessionOwner): {
+        readonly session: AiSession;
+        readonly made: boolean;
+    };
+    find(key: string): AiSession | undefined;
+    rev(key: string): number;
+    begin(key: string, turn: NewAiTurn): number | undefined;
+    end(key: string, id: string, { turn, evidence, words }: AiTurnEnd): {
+        readonly rev: number;
+        readonly epoch: number;
+    } | undefined;
+    leave(key: string, id: string): void;
+    claim(key: string, author: string): readonly OpenAiTurn[];
+    turns(key: string, most: number): readonly StoredAiTurn[];
+    words(key: string, most?: number): readonly AiWords[];
+    evidence(hash: string): Evidence | undefined;
+    clear(key: string): void;
+    hold(key: string, cause: AiSessionCause): AiHold | undefined;
+    step(key: string, fence: number, ...events: readonly AiSessionEvent[]): boolean;
+    record(run: AiRun): void;
+    runsOf(key: string, sinceMs?: number): readonly AiRun[];
+    usage(key: string, sinceMs: number): AiSessionUsage;
+    mark(key: string, reader: string): string | undefined;
+    marked(key: string, digest: string): boolean;
+    setMark(key: string, reader: string, digest: string): void;
+    beat(): void;
+    sweep(): void;
+    close(): void;
+}
+
+### dist/session-store.d.ts#AiSessionStoreOptions
+export interface AiSessionStoreOptions {
+    readonly path?: string | undefined;
+    readonly now?: (() => number) | undefined;
+    readonly runs?: ((pid: number) => boolean) | undefined;
+    readonly restrict?: ((folder: string) => void) | undefined;
+}
+
+### dist/session-store.d.ts#AiSessionUsage
+export interface AiSessionUsage extends AiUsage {
+    readonly runs: number;
+    readonly failed: number;
+}
+
+### dist/session-store.d.ts#AiTurnEnd
+export interface AiTurnEnd {
+    readonly turn: unknown;
+    readonly evidence?: Evidence | undefined;
+    readonly words?: {
+        readonly question: string;
+        readonly answer: string;
+        readonly files: readonly CopilotKept[];
+    } | undefined;
+}
+
+### dist/session-store.d.ts#AiWords
+export interface AiWords {
+    readonly id: string;
+    readonly at: string;
+    readonly author: string;
+    readonly question: string;
+    readonly answer: string;
+    readonly files: readonly CopilotKept[];
+    readonly evidence: string | undefined;
+}
+
+### dist/session-store.d.ts#Evidence
+export type Evidence = Pick<CopilotMemory, "seen" | "places" | "proofs" | "full">;
+
+### dist/session-store.d.ts#HOST_LEASE_MS
+export declare const HOST_LEASE_MS = 120000;
+
+### dist/session-store.d.ts#NewAiTurn
+export interface NewAiTurn {
+    readonly id: string;
+    readonly author: string;
+    readonly cause: AiSessionCause;
+    readonly kept: boolean;
+    readonly input: unknown;
+    readonly turn: unknown;
+}
+
+### dist/session-store.d.ts#OpenAiTurn
+export interface OpenAiTurn {
+    readonly id: string;
+    readonly cause: AiSessionCause;
+    readonly input: unknown;
+    readonly turn: unknown;
+}
+
+### dist/session-store.d.ts#StoredAiTurn
+export interface StoredAiTurn {
+    readonly id: string;
+    readonly author: string;
+    readonly cause: AiSessionCause;
+    readonly turn: unknown;
+    readonly open: boolean;
+    readonly evidence: string | undefined;
+}
+
+### dist/session-telemetry.d.ts#AI_SESSION_ATTRIBUTES
+export declare const AI_SESSION_ATTRIBUTES: {
+    readonly owner: "procedures.copilot.session.owner";
+    readonly cause: "procedures.copilot.session.cause";
+    readonly outcome: "procedures.copilot.session.outcome";
+    readonly tokenKind: "procedures.copilot.session.token_kind";
+    readonly costUsd: "procedures.copilot.session.cost_usd";
+    readonly inputTokens: "gen_ai.usage.input_tokens";
+    readonly outputTokens: "gen_ai.usage.output_tokens";
+};
+
+### dist/session-telemetry.d.ts#AI_SESSION_METRICS
+export declare const AI_SESSION_METRICS: {
+    readonly runs: "procedures.copilot.session.runs";
+    readonly runDuration: "procedures.copilot.session.run_duration";
+    readonly tokens: "procedures.copilot.session.tokens";
+    readonly cost: "procedures.copilot.session.cost";
+    readonly wakes: "procedures.copilot.session.wakes";
+    readonly recovered: "procedures.copilot.session.recovered";
+};
+
+### dist/session.d.ts#AI_SESSION_MACHINE
+export declare const AI_SESSION_MACHINE: Machine;
+
+### dist/session.d.ts#AiSessionCause
+export type AiSessionCause = "message" | "change";
+
+### dist/session.d.ts#AiSessionEvent
+export type AiSessionEvent = "message" | "change" | "up" | "answered" | "failed" | "idle" | "lost";
+
+### dist/session.d.ts#AiSessionOwner
+export interface AiSessionOwner {
+    readonly kind: "person" | "project";
+    readonly id: string;
+}
+
+### dist/session.d.ts#AiSessionState
+export type AiSessionState = "asleep" | "waking" | "working" | "awake";
+
+### dist/session.d.ts#AiUsage
+export interface AiUsage {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cacheReadTokens: number;
+    readonly cacheWriteTokens: number;
+    readonly costUsd: number;
+}
+
+### dist/session.d.ts#NO_USAGE
+export declare const NO_USAGE: AiUsage;
+
+### dist/session.d.ts#addUsage
+export declare function addUsage(a: AiUsage, b: AiUsage): AiUsage;
+
+### dist/session.d.ts#aiSessionKey
+export declare function aiSessionKey(owner: AiSessionOwner): string;
+
+### dist/session.d.ts#aiSessionOwner
+export declare function aiSessionOwner(key: string): AiSessionOwner;
+
+### dist/session.d.ts#aiSessionStep
+export declare function aiSessionStep(state: AiSessionState, event: AiSessionEvent): AiSessionState | undefined;
+
+### dist/stages.d.ts#COPILOT_STAGES
+export declare const COPILOT_STAGES: readonly ["scope", "session", "context", "model"];
+
+### dist/stages.d.ts#COPILOT_STAGE_NAMES
+export declare const COPILOT_STAGE_NAMES: {
+    readonly metric: "procedures.copilot.stage";
+    readonly stage: "procedures.copilot.stage";
+    readonly start: "procedures.copilot.start";
+    readonly messageChars: "procedures.copilot.message_chars";
+    readonly processStart: "copilot.process_start";
+};
+
+### dist/stages.d.ts#CopilotStage
+export type CopilotStage = (typeof COPILOT_STAGES)[number];
+
+### dist/stages.d.ts#CopilotStageTimes
+export type CopilotStageTimes = Partial<Record<CopilotStage, number>>;
+
+### dist/talk.d.ts#Leave
+export interface Leave {
+    left: boolean;
+    stop: (() => void) | undefined;
+}
+
+### dist/talk.d.ts#TalkAnswer
+export interface TalkAnswer {
+    readonly version: string;
+    readonly turns?: readonly TalkTurn[] | undefined;
+}
+
+### dist/talk.d.ts#TalkEntry
+export interface TalkEntry {
+    turn: TalkTurn;
+    memory: Evidence | undefined;
+    readonly leave: Leave;
+    readonly author: string;
+}
+
+### dist/talk.d.ts#TalkPlace
+export type TalkPlace = Pick<CopilotSeen, "page" | "title" | "project" | "record" | "selection">;
+
+### dist/talk.d.ts#TalkTurn
+export interface TalkTurn extends ChatTurn {
+    readonly id: string;
+    readonly at: string;
+    readonly place?: TalkPlace | undefined;
+    readonly start?: CopilotStart | undefined;
+    readonly cause?: "change" | undefined;
+    readonly other?: true | undefined;
+}
+
+### dist/telemetry.d.ts#COPILOT_ATTRIBUTES
+export declare const COPILOT_ATTRIBUTES: {
+    readonly call: "procedures.copilot.call";
+    readonly outcome: "procedures.copilot.outcome";
+    readonly start: "procedures.copilot.start";
+    readonly scope: "procedures.copilot.scope";
+    readonly cause: "procedures.copilot.cause";
+    readonly project: "procedures.copilot.project";
+    readonly firstTextMs: "procedures.copilot.first_text_ms";
+    readonly answerMs: "procedures.copilot.answer_ms";
+    readonly tools: "procedures.copilot.tools";
+    readonly drafts: "procedures.copilot.drafts";
+    readonly cards: "procedures.copilot.cards";
+    readonly files: "procedures.copilot.files";
+    readonly refused: "procedures.copilot.files_refused";
+    readonly refusal: "procedures.copilot.refusal";
+    readonly session: "procedures.copilot.session_id";
+    readonly procedure: "procedures.copilot.procedure";
+};
+
+### dist/telemetry.d.ts#COPILOT_KEPT_EVENT
+export declare const COPILOT_KEPT_EVENT = "procedures.copilot.reader_left";
+
+### dist/telemetry.d.ts#COPILOT_METRICS
+export declare const COPILOT_METRICS: {
+    readonly calls: "procedures.copilot.calls";
+    readonly firstText: "procedures.copilot.first_text";
+    readonly answer: "procedures.copilot.answer";
+    readonly starts: "procedures.copilot.starts";
+    readonly stops: "procedures.copilot.stops";
+    readonly callDuration: "procedures.copilot.call_duration";
+    readonly sessions: "procedures.copilot.sessions";
+    readonly procedureCalls: "procedures.copilot.procedure_calls";
+    readonly actions: "procedures.copilot.actions";
+};
+
+### dist/telemetry.d.ts#COPILOT_SESSION_EVENT
+export declare const COPILOT_SESSION_EVENT = "procedures.copilot.session";
+
+### dist/telemetry.d.ts#CopilotCall
+export type CopilotCall = "copilot.say" | "copilot.handoff" | "copilot.talk" | "copilot.stop" | "copilot.clear" | "copilot.round" | "copilot.act" | "copilot.connect" | "copilot.wake";
+
+### dist/telemetry.d.ts#CopilotOutcome
+export type CopilotOutcome = "ok" | "left" | "refused" | "error" | "dropped";
+
+### dist/telemetry.d.ts#CopilotScopeKind
+export type CopilotScopeKind = string;
+
+### dist/telemetry.d.ts#CopilotStart
+export type CopilotStart = "warm" | "cold" | "resumed";
+
+### dist/telemetry.d.ts#CopilotStop
+export type CopilotStop = "idle" | "evicted" | "revoked" | "stuck" | "ended" | "shutdown" | "left" | "cleared" | "moved";
+
+### dist/testing.d.ts#FakeAnswer
+export type FakeAnswer = (text: string, session: FakeSession) => AsyncIterable<EngineEvent>;
+
+### dist/testing.d.ts#FakeSession
+export interface FakeSession {
+    readonly asked: string[];
+    readonly files: (readonly EngineFile[])[];
+    readonly tools: ReadonlyMap<string, CopilotTool>;
+    stopped: boolean;
+    readonly crash: () => void;
+}
+
+### dist/testing.d.ts#bootingEngine
+export declare function bootingEngine(bootMs: number, modelMs: number, text?: string): CopilotEngine & {
+    readonly sessions: FakeSession[];
+};
+
+### dist/testing.d.ts#fakeEngine
+export declare function fakeEngine(answer: FakeAnswer): CopilotEngine & {
+    readonly sessions: FakeSession[];
+};
+
+### dist/testing.d.ts#gate
+export declare function gate(): {
+    readonly opened: Promise<void>;
+    readonly open: () => void;
+};
+
+### dist/testing.d.ts#words
+export declare function words(...parts: readonly string[]): AsyncGenerator<EngineEvent, void, undefined>;
+
+### dist/tool.d.ts#CopilotTool
+export interface CopilotTool {
+    readonly name: string;
+    readonly description: string;
+    readonly input: z.ZodType;
+    readonly run: (input: unknown) => Promise<string>;
+}
+
+### dist/tool.d.ts#SeenIds
+export type SeenIds = Set<string>;
+
+### dist/tool.d.ts#TOOL_ANSWER_MAX
+export declare const TOOL_ANSWER_MAX = 20000;
+
+### dist/tool.d.ts#answerText
+export declare function answerText(value: unknown): string;
+
+### dist/tool.d.ts#dataText
+export declare function dataText(value: unknown): string;
+
+### dist/tool.d.ts#readTool
+export declare function readTool<T, Q>(name: string, description: string, input: z.ZodType<T>, question: () => Q, run: (value: T, question: Q) => unknown): CopilotTool;
+
+### dist/turn.d.ts#COPILOT_CHAT_MAX
+export declare const COPILOT_CHAT_MAX: {
+    readonly turns: 20;
+    readonly chars: 400000;
+};
+
+### dist/turn.d.ts#ChatDraft
+export interface ChatDraft {
+    readonly title: string;
+    readonly text: string;
+}
+
+### dist/turn.d.ts#ChatState
+export type ChatState = "asked" | "looking" | "answering" | (typeof ENDED_STATES)[number];
+
+### dist/turn.d.ts#ChatTurn
+export interface ChatTurn {
+    readonly question: string;
+    readonly answer: string;
+    readonly shows: readonly Readonly<Record<string, unknown>>[];
+    readonly drafts: readonly ChatDraft[];
+    readonly files?: readonly string[] | undefined;
+    readonly state: ChatState;
+}
+
+### dist/turn.d.ts#TurnStep
+export type TurnStep = <T extends ChatTurn>(turn: T, event: unknown) => T;
+
+### dist/turn.d.ts#chatEnded
+export declare function chatEnded(turn: Pick<ChatTurn, "state">): boolean;
+
+### dist/turn.d.ts#newTurn
+export declare function newTurn(question: string, files?: readonly string[]): ChatTurn;
+
+### dist/turn.d.ts#turnStep
+export declare function turnStep<T extends ChatTurn>(turn: T, event: unknown): T;
