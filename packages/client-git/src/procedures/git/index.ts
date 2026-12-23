@@ -40,3 +40,6 @@ export { gitWorktreeRemove } from "./worktree/remove.js";
 export { gitBranchList } from "./branch/list.js";
 export { gitBranchAdd } from "./branch/add.js";
 export { gitBranchDelete } from "./branch/delete.js";
+export { gitTreeWrite } from "./tree/write.js";
+export { gitTreeCommit } from "./tree/commit.js";
+export { gitRefUpdate } from "./ref/update.js";

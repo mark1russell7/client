@@ -5,13 +5,12 @@
  * This module has no browser and no Node import.
  */
 
-import { isRecord, type DecodeError } from "@mark1russell7/optional/read";
+import { decodeError, isRecord, type DecodeError } from "@mark1russell7/optional/read";
 import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
 import { type LogRecord } from "@mark1russell7/sqlite/portable";
 import { type EventTypeEntry } from "./catalog.js";
 import { eventDecoder, type EventEnvelope } from "./envelope.js";
 import { checkEventOfType, encodeEvent, eventHash } from "./identity.js";
-import { problem } from "./read.js";
 
 /** The fields that only the log sets. An append refuses an event that has one of them. */
 export const LOG_FIELDS: readonly (keyof EventEnvelope)[] = ["sequence", "recordedtime", "authtype", "authid"];
@@ -108,7 +107,7 @@ export function hasType(types: readonly string[], type: string): boolean {
 
 /** This function gives the refused result of an event in a range that a prune removed. */
 export function prunedRange(event: EventEnvelope, lowWater: string): AppendResult {
-  return refused("PRUNED_RANGE", problem(["time"], `a time after the pruned range, which ends at ${lowWater}`, event.time), event.id);
+  return refused("PRUNED_RANGE", decodeError(["time"], `a time after the pruned range, which ends at ${lowWater}`, event.time), event.id);
 }
 
 /** This function gives a refused result. */
@@ -138,13 +137,13 @@ export function admissionOf(catalog: readonly EventTypeEntry[]): (input: unknown
   return (input, { appender, appendTime, recordedtime }) => {
     if (isRecord(input)) {
       const field = LOG_FIELDS.find((name) => input[name] !== undefined);
-      if (field !== undefined) return refused("LOG_FIELD", problem([field], "no value: the log sets this field", input[field]), typeof input["id"] === "string" ? input["id"] : undefined);
+      if (field !== undefined) return refused("LOG_FIELD", decodeError([field], "no value: the log sets this field", input[field]), typeof input["id"] === "string" ? input["id"] : undefined);
     }
     const decoded = eventDecoder({ appendTime })(input);
     if (decoded.tag === "err") return refused("INVALID", decoded.error, isRecord(input) && typeof input["id"] === "string" ? input["id"] : undefined);
     const event = decoded.value;
     const entry = entries.get(event.type);
-    if (entry === undefined) return refused("TYPE_UNKNOWN", problem(["type"], "a type of the catalog", event.type), event.id);
+    if (entry === undefined) return refused("TYPE_UNKNOWN", decodeError(["type"], "a type of the catalog", event.type), event.id);
     const typed = checkEventOfType(event, entry, { producer: appender.producer });
     if (typed.tag === "err") return refused("TYPE_MISMATCH", typed.error, event.id);
     const checker = checkers.get(event.type)?.get(event.schemaversion);
@@ -152,11 +151,11 @@ export function admissionOf(catalog: readonly EventTypeEntry[]): (input: unknown
       const data = checker(event.data);
       if (data.tag === "err") {
         // The checker gives one error or more. The last entry of the list is a general problem for a list with no error.
-        const first = [...data.error.map((one) => ({ ...one, path: ["data", ...one.path] })), problem(["data"], "data of the schema", event.data)][0]!;
+        const first = [...data.error.map((one) => ({ ...one, path: ["data", ...one.path] })), decodeError(["data"], "data of the schema", event.data)][0]!;
         return refused("DATA_SCHEMA", first, event.id);
       }
     }
-    if (appender.canWrite !== undefined && !appender.canWrite(event.workspace)) return refused("WORKSPACE_DENIED", problem(["workspace"], "a workspace that the appender can write", event.workspace), event.id);
+    if (appender.canWrite !== undefined && !appender.canWrite(event.workspace)) return refused("WORKSPACE_DENIED", decodeError(["workspace"], "a workspace that the appender can write", event.workspace), event.id);
     const stored: EventEnvelope = { ...event, authtype: appender.authtype, authid: appender.authid, recordedtime };
     const bytes = new Utf8Encoder().encode(encodeEvent(stored)).length;
     return { id: event.id, at: recordedtime, type: event.type, hash: eventHash(stored), producer: appender.producer, bytes, event: stored };
@@ -173,5 +172,5 @@ export function deadLetterOf(result: AppendResult): { readonly id: string; reado
 
 /** This function gives the refusal of an event whose bytes are above the budget of the day of its producer. */
 export function overBudget(row: StoredEvent, budget: number, day: string, bytes: number): AppendResult {
-  return refused("BUDGET", problem([], `at most ${String(budget)} bytes of the producer in the day ${day}`, bytes), row.id);
+  return refused("BUDGET", decodeError([], `at most ${String(budget)} bytes of the producer in the day ${day}`, bytes), row.id);
 }

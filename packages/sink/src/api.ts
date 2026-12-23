@@ -22,6 +22,12 @@ import {
   type NameSignal,
   type SinkNamesOutput,
   type SinkTracesOutput,
+  LOG_PAGE_CURSOR,
+  TRACE_PAGE_CURSOR,
+  SinkLogsPageOutputSchema,
+  SinkTracesPageOutputSchema,
+  type SinkLogsPageOutput,
+  type SinkTracesPageOutput,
   TRACE_ID_INPUT,
   MAX_LOGQL_POINTS,
   MAX_LOGQL_QUERY,
@@ -102,8 +108,10 @@ export const SINK_ROUTES = {
   slo: "/api/slo",
   alerts: "/api/alerts",
   logs: "/api/logs",
+  logsPage: "/api/logs/page",
   links: "/api/links",
   traces: "/api/traces",
+  tracesPage: "/api/traces/page",
   names: "/api/names",
   logql: "/api/logql",
   promql: "/api/promql",
@@ -136,8 +144,10 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
   "slo",
   "alerts",
   "logs",
+  "logsPage",
   "links",
   "traces",
+  "tracesPage",
   "names",
   "logql",
   "promql",
@@ -211,6 +221,8 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/coverage/floors": COVERAGE_FLOORS_SINK_VERSION,
   "/api/cardinality": COVERAGE_FLOORS_SINK_VERSION,
   "/api/traceql": "0.4.17",
+  "/api/logs/page": "0.4.20",
+  "/api/traces/page": "0.4.20",
 };
 
 /** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
@@ -238,8 +250,10 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   slo: [],
   alerts: [],
   logs: [...WINDOW_PARAMS, "severity", "text"],
+  logsPage: [...WINDOW_PARAMS, "severity", "text", "cursor"],
   links: [],
   traces: [...WINDOW_PARAMS, "name", "minMs", "status"],
+  tracesPage: [...WINDOW_PARAMS, "name", "minMs", "status", "cursor"],
   names: [...WINDOW_PARAMS, "of"],
   logql: [...WINDOW_PARAMS, "query", "step"],
   promql: [...WINDOW_PARAMS, "query", "step", "time"],
@@ -279,11 +293,28 @@ export type SinkQuery =
   | { readonly route: "points"; readonly window?: SinkWindow | undefined; readonly name: string }
   | { readonly route: "logs"; readonly window?: SinkWindow | undefined; readonly severity?: number | undefined; readonly text?: string | undefined }
   | {
+      readonly route: "logsPage";
+      readonly window?: SinkWindow | undefined;
+      readonly severity?: number | undefined;
+      readonly text?: string | undefined;
+      /** The field `next` of the page before. No cursor gives the newest page. */
+      readonly cursor?: string | undefined;
+    }
+  | {
       readonly route: "traces";
       readonly window?: SinkWindow | undefined;
       readonly name?: string | undefined;
       readonly minMs?: number | undefined;
       readonly status?: number | undefined;
+    }
+  | {
+      readonly route: "tracesPage";
+      readonly window?: SinkWindow | undefined;
+      readonly name?: string | undefined;
+      readonly minMs?: number | undefined;
+      readonly status?: number | undefined;
+      /** The field `next` of the page before. No cursor gives the newest page. */
+      readonly cursor?: string | undefined;
     }
   | { readonly route: "names"; readonly window?: SinkWindow | undefined; readonly of: NameSignal }
   | { readonly route: "logql"; readonly window?: SinkWindow | undefined; readonly query: string; readonly step?: number | undefined }
@@ -338,8 +369,10 @@ export interface SinkAnswers {
   readonly slo: SinkSloOutput;
   readonly alerts: SinkAlertsOutput;
   readonly logs: SinkLogsOutput;
+  readonly logsPage: SinkLogsPageOutput;
   readonly links: SinkLinksOutput;
   readonly traces: SinkTracesOutput;
+  readonly tracesPage: SinkTracesPageOutput;
   readonly names: SinkNamesOutput;
   readonly logql: SinkLogqlOutput;
   readonly promql: SinkPromqlOutput;
@@ -453,6 +486,17 @@ export function windowProblems(window: SinkWindow): string[] {
   return problems;
 }
 
+/** This function tells if a query reads the log records: each record at once, or one page. */
+const isLogs = (query: SinkQuery): query is Extract<SinkQuery, { readonly route: "logs" | "logsPage" }> => query.route === "logs" || query.route === "logsPage";
+
+/** This function tells if a query is a search of the traces: each trace at once, or one page. */
+const isTraces = (query: SinkQuery): query is Extract<SinkQuery, { readonly route: "traces" | "tracesPage" }> => query.route === "traces" || query.route === "tracesPage";
+
+/** This function gives the problem of the cursor of a page. */
+function cursorProblems(cursor: string | undefined, pattern: RegExp): string[] {
+  return cursor === undefined || pattern.test(cursor) ? [] : ["cursor must be the field next of the page before"];
+}
+
 /** This function gives the problems of the parameters of a query that are not in its window. */
 function paramProblems(query: SinkQuery): string[] {
   const problems: string[] = [];
@@ -463,13 +507,15 @@ function paramProblems(query: SinkQuery): string[] {
   if (query.route === "events" && query.distinct !== undefined && !DISTINCT_KEY.test(query.distinct)) {
     problems.push("distinct must be an attribute key with no double quote");
   }
-  if (query.route === "logs" && query.severity !== undefined && !(Number.isSafeInteger(query.severity) && query.severity >= 1 && query.severity <= 24)) {
+  if (isLogs(query) && query.severity !== undefined && !(Number.isSafeInteger(query.severity) && query.severity >= 1 && query.severity <= 24)) {
     problems.push("severity must be a severity number of OTLP from 1 to 24");
   }
-  if (query.route === "logs" && query.text !== undefined && (query.text === "" || query.text.length > MAX_TEXT)) {
+  if (isLogs(query) && query.text !== undefined && (query.text === "" || query.text.length > MAX_TEXT)) {
     problems.push(`text must have from 1 to ${MAX_TEXT} characters`);
   }
-  if (query.route === "traces") {
+  if (query.route === "logsPage") problems.push(...cursorProblems(query.cursor, LOG_PAGE_CURSOR));
+  if (query.route === "tracesPage") problems.push(...cursorProblems(query.cursor, TRACE_PAGE_CURSOR));
+  if (isTraces(query)) {
     if (query.name !== undefined && !NAME_PATTERN.test(query.name)) problems.push("name must be a span name, or a prefix with a last *");
     if (query.minMs !== undefined && !(Number.isFinite(query.minMs) && query.minMs >= 0)) problems.push("minMs must be a duration in milliseconds from 0");
     if (query.status !== undefined && ![0, 1, 2].includes(query.status)) problems.push("status must be a status code of OTLP: 0, 1 or 2");
@@ -622,11 +668,12 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (window.service !== undefined) params.set("service", window.service);
     if (query.route === "events" || query.route === "points") params.set("name", query.name);
     if (query.route === "events" && query.distinct !== undefined) params.set("distinct", query.distinct);
-    if (query.route === "logs" && query.severity !== undefined) params.set("severity", String(query.severity));
-    if (query.route === "logs" && query.text !== undefined) params.set("text", query.text);
-    if (query.route === "traces" && query.name !== undefined) params.set("name", query.name);
-    if (query.route === "traces" && query.minMs !== undefined) params.set("minMs", String(query.minMs));
-    if (query.route === "traces" && query.status !== undefined) params.set("status", String(query.status));
+    if (isLogs(query) && query.severity !== undefined) params.set("severity", String(query.severity));
+    if (isLogs(query) && query.text !== undefined) params.set("text", query.text);
+    if (isTraces(query) && query.name !== undefined) params.set("name", query.name);
+    if (isTraces(query) && query.minMs !== undefined) params.set("minMs", String(query.minMs));
+    if (isTraces(query) && query.status !== undefined) params.set("status", String(query.status));
+    if ((query.route === "logsPage" || query.route === "tracesPage") && query.cursor !== undefined) params.set("cursor", query.cursor);
     if (query.route === "names") params.set("of", query.of);
     if (query.route === "logql") params.set("query", query.query);
     if (query.route === "logql" && query.step !== undefined) params.set("step", String(query.step));
@@ -670,8 +717,10 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   slo: (body) => ({ budgets: z.array(BudgetViewSchema).parse(body) }),
   alerts: (body) => SinkAlertsOutputSchema.parse(body),
   logs: (body) => ({ logs: logs.parse(body) }),
+  logsPage: (body) => SinkLogsPageOutputSchema.parse(body),
   links: (body) => ({ links: z.array(LinkViewSchema).parse(body) }),
   traces: (body) => ({ traces: z.array(TraceViewSchema).parse(body) }),
+  tracesPage: (body) => SinkTracesPageOutputSchema.parse(body),
   names: (body) => ({ names: z.array(NameViewSchema).parse(body) }),
   logql: (body) => SinkLogqlOutputSchema.parse(body),
   promql: (body) => SinkPromqlOutputSchema.parse(body),
