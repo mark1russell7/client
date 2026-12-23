@@ -70,10 +70,16 @@ DataPlace: dist/data/schemas.d.ts#DataPlace
 DataRecordOutput: dist/data/schemas.d.ts#DataRecordOutput
 DataRecordOutputSchema: dist/data/schemas.d.ts#DataRecordOutputSchema
 DataRefusal: dist/data/schemas.d.ts#DataRefusal
+DataStreamInput: dist/data/schemas.d.ts#DataStreamInput
+DataStreamInputSchema: dist/data/schemas.d.ts#DataStreamInputSchema
 DataTransactInput: dist/data/schemas.d.ts#DataTransactInput
 DataTransactInputSchema: dist/data/schemas.d.ts#DataTransactInputSchema
 DataWriteInput: dist/data/schemas.d.ts#DataWriteInput
 DataWriteInputSchema: dist/data/schemas.d.ts#DataWriteInputSchema
+DataWriteManyInput: dist/data/schemas.d.ts#DataWriteManyInput
+DataWriteManyInputSchema: dist/data/schemas.d.ts#DataWriteManyInputSchema
+DataWriteManyOutput: dist/data/schemas.d.ts#DataWriteManyOutput
+DataWriteManyOutputSchema: dist/data/schemas.d.ts#DataWriteManyOutputSchema
 DataWriteOutput: dist/data/schemas.d.ts#DataWriteOutput
 DataWriteOutputSchema: dist/data/schemas.d.ts#DataWriteOutputSchema
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
@@ -173,6 +179,7 @@ StoreImportOutputSchema: dist/owner-types.d.ts#StoreImportOutputSchema
 StoreInput: dist/owner-types.d.ts#StoreInput
 StoreInputSchema: dist/owner-types.d.ts#StoreInputSchema
 StoreRefusal: dist/owner-types.d.ts#StoreRefusal
+WRITE_MANY_LIMIT: dist/data/schemas.d.ts#WRITE_MANY_LIMIT
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
@@ -264,6 +271,7 @@ Side: dist/catalog/records.d.ts#Side
 SizeLimit: dist/catalog/shapes.d.ts#SizeLimit
 Stamp: dist/catalog/records.d.ts#Stamp
 Stamped: dist/catalog/change.d.ts#Stamped
+SummaryStep: dist/catalog/shapes.d.ts#SummaryStep
 TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
 TableKind: dist/catalog/records.d.ts#TableKind
 TableRecord: dist/catalog/records.d.ts#TableRecord
@@ -855,6 +863,7 @@ s3Capabilities: dist/s3/index.d.ts#s3Capabilities
 ## ./series (dist/series/index.d.ts): names
 
 SERIES_CAPABILITIES: dist/series/index.d.ts#SERIES_CAPABILITIES
+SeriesDraftInput: dist/series/index.d.ts#SeriesDraftInput
 SeriesPoint: dist/series/index.d.ts#SeriesPoint
 SeriesRange: dist/series/index.d.ts#SeriesRange
 SeriesSource: dist/series/index.d.ts#SeriesSource
@@ -1428,6 +1437,7 @@ export interface ContainerSettings {
     readonly types?: readonly string[];
     readonly maxBytes?: number;
     readonly versions?: number;
+    readonly summarySteps?: readonly SummaryStep[];
 }
 
 ### dist/catalog/shapes.d.ts#ContainerShape
@@ -1582,6 +1592,12 @@ export interface ShapeRecords {
 export interface SizeLimit {
     readonly bytes: number;
     readonly records?: number;
+}
+
+### dist/catalog/shapes.d.ts#SummaryStep
+export interface SummaryStep {
+    readonly seconds: number;
+    readonly keptSeconds?: number;
 }
 
 ### dist/catalog/shapes.d.ts#TimeLimit
@@ -2309,7 +2325,7 @@ export interface DocumentWriteOptions {
 export interface Documents {
     get(id: string): Promise<DocumentEntry | undefined>;
     set(id: string, value: DocumentValue, options?: DocumentWriteOptions): Promise<void>;
-    delete(id: string): Promise<boolean>;
+    delete(id: string, options?: ExpectedOptions): Promise<boolean>;
     list(page?: PageOptions): Promise<readonly DocumentEntry[]>;
     search(text: string, options?: {
         readonly limit?: number | undefined;
@@ -2331,7 +2347,7 @@ export interface StoreDocumentWrite {
 export interface StoreDocuments {
     get(id: string): Promise<DocumentEntry | undefined>;
     set(id: string, value: DocumentValue, options: StoreDocumentWrite): Promise<void>;
-    delete(id: string): Promise<boolean>;
+    delete(id: string, options?: ExpectedOptions): Promise<boolean>;
     list?(page: PageOptions & {
         readonly limit: number;
     }): Promise<readonly DocumentEntry[]>;
@@ -2896,13 +2912,13 @@ export declare function memoryLiveSource(options?: MemoryLiveSourceOptions): Mem
 
 ### dist/contract/operations.d.ts#ContainerData
 export interface ContainerData {
-    readonly shape: "table" | "key" | "file";
+    readonly shape: "table" | "key" | "document" | "file";
     get(id: string): Promise<DataRecord | undefined>;
     list(page?: PageOptions): Promise<readonly DataRecord[]>;
     write(id: string, value: unknown, options?: ExpectedOptions): Promise<void>;
     patch(id: string, fields: Readonly<Record<string, unknown>>): Promise<DataRecord | undefined>;
     delete(id: string, options?: ExpectedOptions): Promise<boolean>;
-    writeMany(records: Iterable<Pick<DataRecord, "id" | "value">> | AsyncIterable<Pick<DataRecord, "id" | "value">>): Promise<number>;
+    writeMany(records: Iterable<Pick<DataRecord, "id" | "value">> | AsyncIterable<Pick<DataRecord, "id" | "value">>, options?: WriteManyOptions): Promise<number>;
     stream(page?: Pick<PageOptions, "prefix" | "after">): AsyncIterable<DataRecord>;
 }
 
@@ -3097,6 +3113,12 @@ export interface DataRefusal {
     readonly capability?: CapabilityId;
 }
 
+### dist/data/schemas.d.ts#DataStreamInput
+export type DataStreamInput = DataListInput;
+
+### dist/data/schemas.d.ts#DataStreamInputSchema
+export declare const DataStreamInputSchema: z.ZodType<DataStreamInput>;
+
 ### dist/data/schemas.d.ts#DataTransactInput
 export interface DataTransactInput {
     readonly store: string;
@@ -3115,6 +3137,27 @@ export interface DataWriteInput extends DataGetInput, ExpectedOptions {
 ### dist/data/schemas.d.ts#DataWriteInputSchema
 export declare const DataWriteInputSchema: z.ZodType<DataWriteInput>;
 
+### dist/data/schemas.d.ts#DataWriteManyInput
+export interface DataWriteManyInput extends DataPlace {
+    readonly records: readonly {
+        readonly id: string;
+        readonly value: unknown;
+    }[];
+}
+
+### dist/data/schemas.d.ts#DataWriteManyInputSchema
+export declare const DataWriteManyInputSchema: z.ZodType<DataWriteManyInput>;
+
+### dist/data/schemas.d.ts#DataWriteManyOutput
+export type DataWriteManyOutput = ({
+    readonly ok: true;
+} | DataRefusal) & {
+    readonly count: number;
+};
+
+### dist/data/schemas.d.ts#DataWriteManyOutputSchema
+export declare const DataWriteManyOutputSchema: z.ZodType<DataWriteManyOutput>;
+
 ### dist/data/schemas.d.ts#DataWriteOutput
 export type DataWriteOutput = {
     readonly ok: true;
@@ -3123,6 +3166,9 @@ export type DataWriteOutput = {
 
 ### dist/data/schemas.d.ts#DataWriteOutputSchema
 export declare const DataWriteOutputSchema: z.ZodType<DataWriteOutput>;
+
+### dist/data/schemas.d.ts#WRITE_MANY_LIMIT
+export declare const WRITE_MANY_LIMIT = 10000;
 
 ### dist/definition-text/draft.d.ts#TextPlace
 export interface TextPlace {
@@ -5113,6 +5159,15 @@ export declare const S3_PROVIDERS: Readonly<Record<S3ProviderName, S3Provider>>;
 ### dist/series/index.d.ts#SERIES_CAPABILITIES
 export declare const SERIES_CAPABILITIES: CapabilityList;
 
+### dist/series/index.d.ts#SeriesDraftInput
+export interface SeriesDraftInput {
+    readonly name: string;
+    readonly title: string;
+    readonly keptSeconds?: number | undefined;
+    readonly summarySteps?: readonly SummaryStep[] | undefined;
+    readonly series: readonly SeriesType[];
+}
+
 ### dist/series/index.d.ts#SeriesPoint
 export interface SeriesPoint {
     readonly time: number;
@@ -5164,12 +5219,7 @@ export declare function seriesAdapter({ source, system }: {
 }): StoreAdapter;
 
 ### dist/series/index.d.ts#seriesDraft
-export declare function seriesDraft({ name, title, keptSeconds, series }: {
-    readonly name: string;
-    readonly title: string;
-    readonly keptSeconds?: number | undefined;
-    readonly series: readonly SeriesType[];
-}): ContainerDraft;
+export declare function seriesDraft({ name, title, keptSeconds, summarySteps, series }: SeriesDraftInput): ContainerDraft;
 
 ### dist/series/index.d.ts#seriesOfPoints
 export declare function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[];
@@ -5196,6 +5246,7 @@ export interface ContainerDraft {
     readonly name: string;
     readonly title: string;
     readonly timeLimit?: TimeLimit | undefined;
+    readonly summarySteps?: readonly SummaryStep[] | undefined;
     readonly types: readonly TypeDraft[];
     readonly operations?: readonly OperationDraft[] | undefined;
 }

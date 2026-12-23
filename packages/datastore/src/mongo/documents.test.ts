@@ -179,7 +179,7 @@ describe("the writes of documents", () => {
     const mail = fc.option(fc.constantFrom("x", "y"), { nil: undefined });
     const step = fc.oneof(
       { weight: 6, arbitrary: fc.record({ op: fc.constant("set" as const), id, title, mail, expected: fc.constantFrom("none", "none", "absent", "current", "stale"), seconds: fc.constantFrom(undefined, undefined, 1, 3) }) },
-      { weight: 2, arbitrary: fc.record({ op: fc.constant("delete" as const), id }) },
+      { weight: 2, arbitrary: fc.record({ op: fc.constant("delete" as const), id, expected: fc.constantFrom("none", "absent", "current", "stale") }) },
       { weight: 2, arbitrary: fc.record({ op: fc.constant("wait" as const), id }) },
     );
     const kinds = fc.constantFrom({}, { timeLimit: { seconds: 2 } }, { sizeLimit: { bytes: 100_000, records: 2 } });
@@ -192,10 +192,11 @@ describe("the writes of documents", () => {
           const outcomes = await Promise.all(
             stores.map(async (store) => {
               const docs = store.documents("docs");
-              if (one.op === "delete") return docs.delete(one.id).catch((error: unknown) => (error as { code: string }).code);
               if (one.op === "wait") return undefined;
               const current = (await docs.get(one.id))?.version ?? null;
-              const options: DocumentWriteOptions = { seconds: "sizeLimit" in kind ? undefined : one.seconds, ...(one.expected === "none" ? {} : { expectedVersion: { absent: null, current, stale: "stale" }[one.expected as "stale"] }) };
+              const expected = one.expected === "none" ? {} : { expectedVersion: { absent: null, current, stale: "stale" }[one.expected as "stale"] };
+              if (one.op === "delete") return docs.delete(one.id, expected).catch((error: unknown) => (error as { code: string }).code);
+              const options: DocumentWriteOptions = { seconds: "sizeLimit" in kind ? undefined : one.seconds, ...expected };
               return docs.set(one.id, { title: one.title, ...(one.mail === undefined ? {} : { buyer: { mail: one.mail, active: true } }) }, options).then(() => "done", (error: unknown) => (error as { code: string }).code);
             }),
           );

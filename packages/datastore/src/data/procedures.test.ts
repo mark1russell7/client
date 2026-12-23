@@ -1,11 +1,13 @@
 /**
- * The tests of the procedures `datastore.data.*`. One program works on a table, on keys and on files. Each answer is JSON,
+ * The tests of the procedures `datastore.data.*`. One program works on a table, on keys, on documents and on files. Each answer is JSON,
  * a refusal is an answer with its code, and the host decides for each container and each access.
  */
 
 import { rejects } from "@mark1russell7/rigor-testkit";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import { context, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { createRegistry, invokePath, outputItems, outputValue } from "@procedures/client";
 import { encodeBase64, MAX_READ_BYTES } from "@procedures/media";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/index.js";
@@ -16,6 +18,7 @@ import { DATASTORE_ATTRIBUTES as A, DATASTORE_SCOPE } from "../telemetry.js";
 import { redisAdapter } from "../redis/index.js";
 import { fakeRedis } from "../../test/fake-redis.js";
 import type { DataHost } from "./procedures.js";
+import { WRITE_MANY_LIMIT } from "./schemas.js";
 
 const CATALOG: Catalog = {
   workspace: "main",
@@ -27,6 +30,7 @@ const CATALOG: Catalog = {
   links: [],
   containers: [
     { id: "ctr-cache00000", shape: "key", name: "cache", title: "Cache", stored: "cache" },
+    { id: "ctr-letters000", shape: "document", name: "letters", title: "Letters", stored: "letters" },
     { id: "ctr-papers0000", shape: "file", name: "papers", title: "Papers", stored: "papers" },
   ],
 };
@@ -42,6 +46,13 @@ const callerOf = (dataOf: DataHost | undefined): Call => {
     return answer;
   };
 };
+/** This function gives each item of the stream of a container. */
+const streamOf = async (dataOf: DataHost, input: Readonly<Record<string, unknown>>, signal?: AbortSignal): Promise<Answer[]> => {
+  const registry = createRegistry(createDatastoreModule({ dataOf }));
+  const items: Answer[] = [];
+  for await (const item of outputItems(await invokePath(["datastore", "data", "stream"], { store: "main", ...input }, { registry, ...(signal && { signal }) }))) items.push(item as Answer);
+  return items;
+};
 const open = (adapter: StoreAdapter = memoryAdapter()): Datastore => openDatastore({ catalog: CATALOG, adapter });
 const over = (store: Pick<Datastore, "data" | "transact"> = open()): Call => callerOf(() => store);
 
@@ -49,9 +60,11 @@ const capture = captureTelemetry();
 let unregister: () => void = () => undefined;
 beforeAll(() => {
   unregister = capture.register();
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
 });
 afterEach(() => capture.reset());
 afterAll(async () => {
+  context.disable();
   unregister();
   await capture.shutdown();
 });
@@ -59,6 +72,7 @@ afterAll(async () => {
 describe.each<[string, unknown, Readonly<Record<string, unknown>>, unknown]>([
   ["people", { name: "Ada", age: 1 }, { age: 2 }, { name: "Ada", age: 2 }],
   ["cache", { hits: 1, by: "Ada" }, { hits: 2 }, { hits: 2, by: "Ada" }],
+  ["letters", { title: "Old", more: { pages: 1 } }, { title: "New" }, { title: "New", more: { pages: 1 } }],
   ["papers", { type: "text/plain", base64: base64("old") }, { base64: base64("new") }, { type: "text/plain", base64: base64("new") }],
 ])("the records of %s", (container, first, fields, next) => {
   it("write, read, patch, list and delete with the same calls", async () => {
@@ -74,6 +88,15 @@ describe.each<[string, unknown, Readonly<Record<string, unknown>>, unknown]>([
     expect([await call("delete", { container, id: "a" }), await call("delete", { container, id: "a" })]).toEqual([{ ok: true, changed: [true] }, { ok: true, changed: [false] }]);
   });
 
+  it("come from one call of many writes, and go as a stream of pages", async () => {
+    const store = open();
+    const records = ["c", "a", "b", "x"].map((id) => ({ id, value: first }));
+    expect(await over(store)("writeMany", { container, records })).toEqual({ ok: true, count: 4 });
+    expect(await over(store)("get", { container, id: "b" })).toMatchObject({ record: { value: first } });
+    const pages = async (page: object): Promise<unknown> => (await streamOf(() => store, { container, ...page })).map((item) => item.records!.map(({ id }) => id));
+    expect([await pages({ limit: 3 }), await pages({ after: "a", limit: 1 }), await pages({ prefix: "x" }), await pages({ prefix: "none" })]).toEqual([[["a", "b", "c"], ["x"]], [["b"], ["c"], ["x"]], [["x"]], []]);
+  });
+
   it("keep a newer version", async () => {
     const call = over();
     await call("write", { container, id: "a", value: first });
@@ -81,6 +104,59 @@ describe.each<[string, unknown, Readonly<Record<string, unknown>>, unknown]>([
     await call("patch", { container, id: "a", fields });
     for (const [name, more] of [["write", { value: first }], ["delete", {}]] as const) expect(await call(name, { container, id: "a", expectedVersion: version, ...more })).toMatchObject({ ok: false, code: "VERSION_CONFLICT" });
     expect((await call("get", { container, id: "a" })).record?.value).toEqual(next);
+  });
+});
+
+describe("many writes in one call", () => {
+  it("stop at a refused record, and the answer has the count of the records that stay", async () => {
+    const store = open(memoryAdapter());
+    const call = over(store);
+    expect(await call("writeMany", { container: "letters", records: [{ id: "a", value: {} }, { id: "b", value: "secret" }, { id: "c", value: {} }] })).toEqual({ ok: false, code: "BAD_ROWS", message: expect.not.stringContaining("secret"), count: 1 });
+    expect((await store.data("letters").list()).map(({ id }) => id)).toEqual(["a"]);
+    // The store of a table takes a batch as one step, so no record of the batch stays.
+    expect(await call("writeMany", { container: "people", records: [{ id: "p1", value: { name: "Ada" } }, { id: "p2", value: { name: 1 } }] })).toMatchObject({ ok: false, code: "BAD_ROWS", count: 0 });
+    expect(await call("writeMany", { container: "papers", records: [{ id: "a", value: { type: "text/plain", base64: base64("one") } }, { id: "b", value: { type: "text/plain", base64: "!" } }] })).toMatchObject({ ok: false, code: "BAD_ROWS", count: 0 });
+    expect([await store.data("people").list(), await store.data("papers").list()]).toEqual([[], []]);
+  });
+
+  it("have a limit, and a fault goes to the caller", async () => {
+    await expect(over()("writeMany", { container: "cache", records: [] })).rejects.toBeDefined();
+    await expect(over()("writeMany", { container: "cache", records: Array.from({ length: WRITE_MANY_LIMIT + 1 }, (_none, n) => ({ id: `k${n}`, value: n })) })).rejects.toBeDefined();
+    const call = over({ data: () => ({ ...open().data("cache"), writeMany: () => Promise.reject(new Error("The disk is full")) }), transact: async () => [] });
+    expect(String(await rejects(() => call("writeMany", { container: "cache", records: [{ id: "a", value: 1 }] }), "a fault"))).toContain("The disk is full");
+  });
+});
+
+describe("the stream of a container", () => {
+  const filled = async (): Promise<Datastore> => {
+    const store = open();
+    await store.data("cache").writeMany(["a", "b", "c"].map((id) => ({ id, value: id })));
+    return store;
+  };
+
+  it("asks the host for each page, and its last item is a refusal when the right goes", async () => {
+    const store = await filled();
+    let asked = 0;
+    const items = await streamOf(() => ((asked += 1) <= 2 ? store : undefined), { container: "cache", limit: 1 });
+    expect(items).toMatchObject([{ ok: true, records: [{ id: "a" }] }, { ok: true, records: [{ id: "b" }] }, { ok: false, code: "NOT_FOUND" }]);
+  });
+
+  it("stops when the caller stops the call, and gives a fault as an error", async () => {
+    const store = await filled();
+    const stop = new AbortController();
+    const seen = await streamOf(() => (stop.abort(), store), { container: "cache", limit: 1 }, stop.signal).catch((error: unknown) => error);
+    expect(Array.isArray(seen) ? seen.length : 0).toBeLessThanOrEqual(1);
+    await rejects(() => streamOf(() => Promise.reject(new Error("The server is gone")), { container: "cache" }), "a fault");
+  });
+
+  it("has one span for each page in the trace of the caller", async () => {
+    const store = await filled();
+    const caller = trace.getTracer("test").startSpan("caller");
+    await context.with(trace.setSpan(context.active(), caller), () => streamOf(() => store, { container: "cache", limit: 2 }));
+    caller.end();
+    const spans = (await capture.spans()).filter(({ name }) => name === "datastore.data.stream");
+    expect(spans.map(({ attributes }) => attributes[A.rows])).toEqual([2, 1]);
+    expect(new Set(spans.map((span) => span.spanContext().traceId))).toEqual(new Set([caller.spanContext().traceId]));
   });
 });
 
@@ -130,7 +206,9 @@ describe("the host", () => {
   const CALLS: readonly [string, Readonly<Record<string, unknown>>, string][] = [
     ["get", { id: "a" }, "read"],
     ["list", {}, "read"],
+    ["stream", {}, "read"],
     ["write", { id: "a", value: 1 }, "write"],
+    ["writeMany", { records: [{ id: "a", value: 1 }] }, "write"],
     ["patch", { id: "a", fields: {} }, "write"],
     ["delete", { id: "a" }, "write"],
   ];

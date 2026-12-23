@@ -55,6 +55,14 @@ export interface SizeLimit {
   readonly records?: number;
 }
 
+/** One step of the summaries of a series: the source keeps one value for each part of the time, not each measured value. */
+export interface SummaryStep {
+  /** The length of the time that one value covers. */
+  readonly seconds: number;
+  /** The time that the source keeps the values of the step. Without it, they have no end. */
+  readonly keptSeconds?: number;
+}
+
 /** The settings of a container. The shape of the container tells which ones it permits. */
 export interface ContainerSettings {
   readonly timeLimit?: TimeLimit;
@@ -72,10 +80,12 @@ export interface ContainerSettings {
   readonly maxBytes?: number;
   /** For the shape `file`: the number of versions that the store keeps of each file. */
   readonly versions?: number;
+  /** For the shape `time`: the steps of the summaries, from the shortest to the longest. */
+  readonly summarySteps?: readonly SummaryStep[];
 }
 
 /** The names of the settings of a container. */
-export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "sizeLimit", "timeField", "keyPattern", "valueType", "types", "maxBytes", "versions"];
+export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "sizeLimit", "timeField", "keyPattern", "valueType", "types", "maxBytes", "versions", "summarySteps"];
 
 /** One container of a shape that is not `table`. Examples are a collection, a key space, a bucket and an event log. */
 export interface ContainerRecord extends CatalogRecord, ContainerSettings {
@@ -256,7 +266,7 @@ export const SHAPE_FORMS: Readonly<Record<Shape, ShapeForm>> = {
   graph: { settings: [], roots: ["node", "edge"], nested: { node: ["field"], edge: ["field"], field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },
   graphql: { settings: [], roots: ["type", "operation"], nested: { type: ["field"], field: ["argument"], operation: ["argument"] }, parts: [], relations: false },
   event: { settings: ["timeLimit"], roots: ["type"], nested: { type: ["field"] }, parts: [], relations: false },
-  time: { settings: ["timeLimit"], roots: ["type"], nested: { type: ["field"] }, parts: [], relations: false },
+  time: { settings: ["timeLimit", "summarySteps"], roots: ["type"], nested: { type: ["field"] }, parts: [], relations: false },
 };
 
 /** This function gives the type of the items of a list at each depth, or the type itself. */

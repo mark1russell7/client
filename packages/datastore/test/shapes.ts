@@ -59,7 +59,7 @@ const SETTINGS: Readonly<Record<ContainerRecord["shape"], Partial<ContainerRecor
   graph: {},
   graphql: {},
   event: { timeLimit: { seconds: 60 } },
-  time: { timeLimit: { seconds: 60 } },
+  time: { timeLimit: { seconds: 60 }, summarySteps: [{ seconds: 3600, keptSeconds: 86_400 }, { seconds: 86_400 }] },
 };
 
 /** The mutable lists of the records of the shapes. */
@@ -244,6 +244,8 @@ export const SHAPE_BREAKS: readonly Break[] = [
   adds("C1", "a container has the id of a container", "containers", "/id", (catalog) => freshContainer({ id: store(catalog, "key"), dropped: true })),
   edits("S1", "a file container has a pattern of keys", "containers", ofShape("file"), "/keyPattern", () => ({ keyPattern: "^a" })),
   edits("S1", "a graph has a time limit", "containers", ofShape("graph"), "/timeLimit", () => ({ timeLimit: { seconds: 1 } })),
+  edits("S1", "a key container has steps of summaries", "containers", ofShape("key"), "/summarySteps", () => ({ summarySteps: [{ seconds: 60 }] })),
+  edits("S1", "a step of the summaries is not longer than the step before it", "containers", ofShape("time"), "/summarySteps/1/seconds", () => ({ summarySteps: [{ seconds: 60 }, { seconds: 60, keptSeconds: 5 }] })),
   adds("S1", "a container has a size limit and a time limit", "containers", "/sizeLimit", () => freshContainer({ sizeLimit: { bytes: 1 }, timeLimit: { seconds: 1 } })),
   {
     rule: "S1",

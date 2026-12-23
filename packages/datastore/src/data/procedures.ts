@@ -1,16 +1,18 @@
 /**
  * The procedures `datastore.data.*`: one set of operations for the records of each shape. They are `Datastore.data` and
- * `Datastore.transact` as typed calls.
+ * `Datastore.transact` as typed calls. `datastore.data.stream` gives each page of a container as one item of a stream.
  *
  * The host gives an open store for a caller, a container and an access. With no such part, each call has the answer
  * `NOT_FOUND`, so a host opens its data with a decision of its own only.
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
+import { context as active } from "@opentelemetry/api";
 import { createProcedure, pathToKey, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client";
 import { decodeBase64, encodeBase64, MAX_READ_BYTES } from "@procedures/media";
 import type { ZodType } from "zod";
 import type { Datastore } from "../contract/datastore.js";
+import { PAGE_LIMIT } from "../contract/key-space.js";
 import type { ContainerData, DataRecord, DataWrite } from "../contract/operations.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { DATASTORE_ATTRIBUTES, observed, type CallReport } from "../telemetry.js";
@@ -23,7 +25,10 @@ import {
   DataPatchInputSchema,
   DataRecordOutputSchema,
   DataTransactInputSchema,
+  DataStreamInputSchema,
   DataWriteInputSchema,
+  DataWriteManyInputSchema,
+  DataWriteManyOutputSchema,
   DataWriteOutputSchema,
   type DataDeleteInput,
   type DataGetInput,
@@ -34,7 +39,10 @@ import {
   type DataRecordOutput,
   type DataRefusal,
   type DataTransactInput,
+  type DataStreamInput,
   type DataWriteInput,
+  type DataWriteManyInput,
+  type DataWriteManyOutput,
   type DataWriteOutput,
 } from "./schemas.js";
 
@@ -84,12 +92,13 @@ const READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, dest
 const WRITE: Effects = { reads: ["datastore"], writes: ["datastore"], idempotent: true, destructive: true };
 
 /** The answer of each procedure, for its report. */
-type Answer = DataRecordOutput | DataListOutput | DataWriteOutput;
+type Answer = DataRecordOutput | DataListOutput | DataWriteOutput | DataWriteManyOutput;
 
 /** This function gives the report of an answer. The operation of the store gives the log record of a refusal. */
 function reportOf(answer: Answer): CallReport {
-  if (!answer.ok) return { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] } };
-  const rows = "records" in answer ? answer.records.length : "changed" in answer ? answer.changed.filter(Boolean).length : "record" in answer ? 1 : 0;
+  const count = "count" in answer ? answer.count : undefined;
+  if (!answer.ok) return { outcome: "problems", spanAttributes: { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code], ...(count !== undefined && { [DATASTORE_ATTRIBUTES.rows]: count }) } };
+  const rows = count !== undefined ? count : "records" in answer ? answer.records.length : "changed" in answer ? answer.changed.filter(Boolean).length : "record" in answer ? 1 : 0;
   return { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: rows } };
 }
 
@@ -122,12 +131,53 @@ export function dataProcedures(dataOf: DataHost | undefined): AnyProcedure[] {
   const onContainer = <I extends DataPlace, O extends Answer>(name: string, schemas: readonly [ZodType<I>, ZodType<O>], access: "read" | "write", args: string[], description: string, run: (data: ContainerData, input: I) => Promise<O>): AnyProcedure =>
     procedure(name, schemas, access === "read" ? READ : WRITE, ["store", "container", ...args], description, async (input, context) => run((await storeFor({ store: input.store, container: input.container, access }, context)).data(input.container), input));
 
+  const STREAM_PATH = ["datastore", "data", "stream"];
+  /**
+   * This function gives each page of a container. Each page asks the host again, so a change of a right applies to an open
+   * stream. Each page is also one span, in the context of the call.
+   */
+  async function* pages({ prefix, after, limit, ...place }: DataStreamInput, context: ProcedureContext): AsyncGenerator<DataListOutput> {
+    const parent = active.active();
+    for (let last = after; context.signal?.aborted !== true; ) {
+      const page = await active.with(parent, () => observed(pathToKey(STREAM_PATH), async (): Promise<DataListOutput> => {
+        try {
+          return { ok: true, records: await (await storeFor({ ...place, access: "read" }, context)).data(place.container).list({ prefix, after: last, limit }) };
+        } catch (error) {
+          return refusalOf(error);
+        }
+      }, reportOf));
+      if (page.ok && page.records.length === 0) return;
+      yield page;
+      if (!page.ok) return;
+      last = page.records.at(-1)!.id;
+      if (page.records.length < (limit ?? PAGE_LIMIT)) return;
+    }
+  }
+
   return [
     onContainer<DataGetInput, DataRecordOutput>("get", [DataGetInputSchema, DataRecordOutputSchema], "read", ["id"], "Give one record of a container of any shape: the cells of a row, the value of a key, or the type and the bytes of a file, with its version", async (data, { id }) => {
       const record = await data.get(id);
       return { ok: true, ...(record !== undefined && { record: wireOf(record) }) };
     }),
     onContainer<DataListInput, DataListOutput>("list", [DataListInputSchema, DataListOutputSchema], "read", [], "Give a page of the records of a container of any shape, in the order of their ids. A file has its metadata and no bytes", async (data, { prefix, after, limit }) => ({ ok: true, records: await data.list({ prefix, after, limit }) })),
+    createProcedure()
+      .path(STREAM_PATH)
+      .input(DataStreamInputSchema)
+      .output(DataListOutputSchema)
+      .meta({ description: "Give each record of a container of any shape as a stream of pages, in the order of their ids. A file has its metadata and no bytes. A refusal is the last item", tags: ["datastore", "data", "stream"], args: ["store", "container"], shorts: {}, output: "json", streaming: true, effects: READ })
+      .handler(pages as never)
+      .build(),
+    procedure<DataWriteManyInput, DataWriteManyOutput>("writeMany", [DataWriteManyInputSchema, DataWriteManyOutputSchema], WRITE, ["store", "container", "records"], "Write many records of a container of any shape, and give their count. It is not one transaction: a refused record stops the work, and the records of the count stay. datastore.data.transact writes all or none", async ({ store, container, records }, context) => {
+      let count = 0;
+      try {
+        const data = (await storeFor({ store, container, access: "write" }, context)).data(container);
+        const values = data.shape === "file" ? records.map(({ id, value }) => ({ id, value: bytesOf(container, value) })) : records;
+        await data.writeMany(values, { onWritten: (written) => (count = written) });
+        return { ok: true, count };
+      } catch (error) {
+        return { ...refusalOf(error), count };
+      }
+    }),
     onContainer<DataWriteInput, DataWriteOutput>("write", [DataWriteInputSchema, DataWriteOutputSchema], "write", ["id", "value"], "Write one record of a container of any shape. The value replaces the full old one. With expectedVersion, a newer record refuses the write", async (data, { container, id, value, expectedVersion }) => {
       await data.write(id, data.shape === "file" ? bytesOf(container, value) : value, { expectedVersion });
       return { ok: true, changed: [true] };

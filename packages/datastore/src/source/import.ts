@@ -7,7 +7,7 @@
 import { canonicalHash, canonicalJson } from "@mark1russell7/rigor-generators";
 import type { SchemaChange } from "../catalog/change.js";
 import { isLive, type Catalog, type Stamp } from "../catalog/records.js";
-import { recordsIn, type ContainerRecord, type FieldKind, type FieldRecord, type TimeLimit, type ValueType } from "../catalog/shapes.js";
+import { recordsIn, type ContainerRecord, type FieldKind, type FieldRecord, type SummaryStep, type TimeLimit, type ValueType } from "../catalog/shapes.js";
 import { edited, made, partsOf, storedInNamespace, storedName } from "../catalog/step.js";
 
 /** One field of a type, or one argument. */
@@ -41,6 +41,8 @@ export interface ContainerDraft {
   readonly name: string;
   readonly title: string;
   readonly timeLimit?: TimeLimit | undefined;
+  /** For the shape `time`: the steps of the summaries that the system keeps. */
+  readonly summarySteps?: readonly SummaryStep[] | undefined;
   readonly types: readonly TypeDraft[];
   readonly operations?: readonly OperationDraft[] | undefined;
 }
@@ -73,6 +75,9 @@ function freeContainerId(catalog: Catalog, { shape, name }: ContainerDraft): str
   return id;
 }
 
+/** The settings of a container that a draft gives. An import removes a setting that its draft does not have. */
+const SETTINGS = ["timeLimit", "summarySteps"] as const;
+
 /** This function tells if two records have equal fields. */
 const same = (a: object, b: object): boolean => canonicalJson(a) === canonicalJson(b);
 
@@ -87,9 +92,8 @@ export function importChanges(catalog: Catalog, draft: ContainerDraft, { contain
   const found = recordsIn(catalog, "containers").find((record) => isLive(record) && record.shape === draft.shape && (container === undefined ? record.name === draft.name : record.id === container));
   if (container !== undefined && found === undefined) throw new RangeError(`The catalog has no live container ${container} of the shape ${draft.shape}`);
   const id = found?.id ?? freeContainerId(catalog, draft);
-  const limit = draft.timeLimit === undefined ? {} : { timeLimit: draft.timeLimit };
-  const { timeLimit: _old, ...kept } = found ?? { id, shape: draft.shape, name: draft.name, title: draft.title, stored: storedName(storedInNamespace(catalog, undefined), draft.name, id) };
-  const holder: ContainerRecord = { ...kept, ...limit };
+  const { timeLimit: _limit, summarySteps: _steps, ...kept } = found ?? { id, shape: draft.shape, name: draft.name, title: draft.title, stored: storedName(storedInNamespace(catalog, undefined), draft.name, id) };
+  const holder: ContainerRecord = { ...kept, ...Object.fromEntries(SETTINGS.filter((setting) => draft[setting] !== undefined).map((setting) => [setting, draft[setting]])) };
   const known = recordsIn(catalog, "fields").filter((field) => field.container === id);
   const written: FieldRecord[] = [];
 

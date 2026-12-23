@@ -12,6 +12,7 @@ import { StorageListeners } from "@procedures/collections";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCondition } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { placeOf, storedOf } from "../contract/container-tables.js";
+import { rowInPages } from "../contract/page-source.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { line, sourceAdapter, sourceCapabilities } from "../source/adapter.js";
 import { feedFailed } from "../telemetry.js";
@@ -154,13 +155,7 @@ export function graphqlAdapter(options: GraphqlAdapterOptions): StoreAdapter {
 
   const get = async (stored: string, id: string): Promise<DatastoreRow | undefined> => {
     const model = modelOf(stored);
-    if (model.get === undefined) {
-      for await (const rows of pages(stored, [{ column: "_id", type: "text", operator: "$eq", value: id }])) {
-        const found = rows.find((row) => row.id === id);
-        if (found !== undefined) return found;
-      }
-      return undefined;
-    }
+    if (model.get === undefined) return rowInPages(pages(stored, [{ column: "_id", type: "text", operator: "$eq", value: id }]), id);
     const own = inputValue(schema, model.get.args.find(({ name }) => name === "id")!.type, id, true);
     if (own === undefined) return undefined;
     try {

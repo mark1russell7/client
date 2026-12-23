@@ -45,6 +45,7 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   types: "the permitted types",
   maxBytes: "the largest size",
   versions: "the number of versions",
+  summarySteps: "the steps of the summaries",
   value: "the type",
   of: "the type",
   operation: "the kind of the operation",

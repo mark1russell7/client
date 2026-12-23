@@ -118,6 +118,16 @@ export function mappedDocuments(store: Datastore, mapping: DocumentMapping): Map
     await store.write([{ ...first!, ...(version === undefined ? {} : { expectedVersion: version }) } as DatastoreWrite, ...removed.reverse(), ...others]);
   };
 
+  /** This function does a write with an expected version. The conflict of the store has a row, and a caller of documents gets the document. */
+  const swap = async <T>(id: string, expected: string | null, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isConflict(error)) throw error;
+      return documentConflict(id, expected, await get(id));
+    }
+  };
+
   /** This function gives each document of the container, or nothing when they are more than the core reads. */
   const all = (): Promise<readonly DocumentEntry[] | undefined> =>
     again(async () => {
@@ -135,15 +145,12 @@ export function mappedDocuments(store: Datastore, mapping: DocumentMapping): Map
     set: async (id, value, { expectedVersion } = {}) => {
       refuseBadDocument(form(), id, value);
       if (expectedVersion === undefined) return again(() => setOnce(id, value, undefined), isConflict);
-      try {
-        await setOnce(id, value, expectedVersion);
-      } catch (error) {
-        if (!isConflict(error)) throw error;
-        // The conflict of the store has a row. A caller of documents gets the document.
-        documentConflict(id, expectedVersion, await get(id));
-      }
+      return swap(id, expectedVersion, () => setOnce(id, value, expectedVersion));
     },
-    delete: async (id) => (await store.write([{ type: "delete", table: root.id, id }]))[0]!,
+    delete: async (id, { expectedVersion } = {}) => {
+      const run = async (expected: ExpectedOptions): Promise<boolean> => (await store.write([{ type: "delete", table: root.id, id, ...expected }]))[0]!;
+      return expectedVersion === undefined ? run({}) : swap(id, expectedVersion, () => run({ expectedVersion }));
+    },
     list: async (page) => {
       const found = await roots.list(page);
       const rowsOf = await childRows(found.map(({ id }) => id));

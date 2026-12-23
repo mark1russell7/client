@@ -1,11 +1,12 @@
 /**
- * One set of operations for the records of each shape: the rows of a table, the values under keys, and files. A tool that
- * works with any container uses it, and it does not read the shape first.
+ * One set of operations for the records of each shape: the rows of a table, the values under keys, documents and files. A
+ * tool that works with any container uses it, and it does not read the shape first.
  *
  * | Shape | The value of a record | The value in a list |
  * | --- | --- | --- |
  * | `table` | The cells of the row, by the stored name of each column. | The same. |
  * | `key` | The value under the key. | The same. |
+ * | `document` | The fields of the document, by their stored names. | The same. |
  * | `file` | The type and the bytes: `{ type, bytes }`. | The metadata of the file, with no bytes. |
  */
 
@@ -15,21 +16,28 @@ import type { CollectionStorage } from "@procedures/collections";
 import type { DatastoreRow } from "./adapter.js";
 import type { Bucket } from "./bucket.js";
 import type { CapabilityId } from "./capabilities.js";
+import type { Documents } from "./documents.js";
 import { pageOf, refuseEntry, type ExpectedOptions, type KeySpace, type PageOptions } from "./key-space.js";
 import { compareNames } from "./order.js";
 
 /** One record of a container of any shape. */
 export interface DataRecord {
-  /** The id of a row, a key, or the name of a file. */
+  /** The id of a row or a document, a key, or the name of a file. */
   readonly id: string;
   readonly value: unknown;
   /** The version of the record. A store with no versions of rows gives none. */
   readonly version?: string;
 }
 
+/** The options of `writeMany`. */
+export interface WriteManyOptions {
+  /** This function gets the count of the written records after each batch. After a refusal, the last count is the number of records that stay. */
+  readonly onWritten?: ((count: number) => void) | undefined;
+}
+
 /** The records of one container, with the same operations for each shape. */
 export interface ContainerData {
-  readonly shape: "table" | "key" | "file";
+  readonly shape: "table" | "key" | "document" | "file";
   /** This method gives a record, or nothing. */
   get(id: string): Promise<DataRecord | undefined>;
   /** This method gives a page of records, in the order of their names. */
@@ -48,7 +56,7 @@ export interface ContainerData {
    * This method writes many records, and gives their count. It is not one transaction: a record that is refused stops the
    * work, and the records before it stay. `Datastore.transact` writes all or none.
    */
-  writeMany(records: Iterable<Pick<DataRecord, "id" | "value">> | AsyncIterable<Pick<DataRecord, "id" | "value">>): Promise<number>;
+  writeMany(records: Iterable<Pick<DataRecord, "id" | "value">> | AsyncIterable<Pick<DataRecord, "id" | "value">>, options?: WriteManyOptions): Promise<number>;
   /** This method gives each record, page by page, in the order of their names. */
   stream(page?: Pick<PageOptions, "prefix" | "after">): AsyncIterable<DataRecord>;
 }
@@ -88,13 +96,15 @@ function dataOf({ changed, swaps, bulk, writeAll, ...own }: Shape): ContainerDat
       await own.write(id, changed(id, found.value, fields), version === undefined ? {} : { expectedVersion: version });
       return own.get(id);
     },
-    writeMany: async (records) => {
+    writeMany: async (records, { onWritten } = {}) => {
       let count = 0;
       let batch: Pick<DataRecord, "id" | "value">[] = [];
       const flush = async (): Promise<void> => {
-        if (batch.length > 0) await writeAll(batch);
+        if (batch.length === 0) return;
+        await writeAll(batch);
         count += batch.length;
         batch = [];
+        onWritten?.(count);
       };
       for await (const record of records) {
         batch.push(record);
@@ -177,6 +187,22 @@ export function keyData(container: string, keys: KeySpace, level: TableParts["le
     swaps: () => level("key-swap") !== "none",
     bulk: 1,
     writeAll: ([one]) => keys.set(one!.id, one!.value),
+  });
+}
+
+/** This function makes the operations of the documents of a container. The names of the fields are their stored names. */
+export function documentData(container: string, documents: Documents, level: TableParts["level"]): ContainerData {
+  const write = async (id: string, value: unknown, options?: ExpectedOptions): Promise<void> => documents.set(id, isRecord(value) ? value : refuseEntry(container, id, "the value of a document is not an object of fields"), options);
+  return dataOf({
+    shape: "document",
+    get: (id) => documents.get(id),
+    list: (page) => documents.list(page),
+    write,
+    delete: (id, options) => documents.delete(id, options),
+    changed: (_id, value, fields) => filters.applyPatch(value as Record<string, unknown>, fields),
+    swaps: () => level("document-swap") !== "none",
+    bulk: 1,
+    writeAll: ([one]) => write(one!.id, one!.value),
   });
 }
 
