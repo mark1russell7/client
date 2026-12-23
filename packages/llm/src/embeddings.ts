@@ -259,6 +259,7 @@ export async function llmEmbed(
       const attempt = (): Promise<EmbeddingBatch> => observedRequest(url, attributes, resend++, (headers) => sendBatch(body, batch.length, key, sender, url, limits, headers));
       const answer = await withRetries(attempt, policy, limits);
       for (const vector of answer.vectors) {
+        if (input.dimensions !== undefined && vector.length !== input.dimensions) throw bad(`has vectors of ${vector.length} numbers, not of the ${input.dimensions} of the input`);
         if (vector.length !== (vectors[0] ?? vector).length) throw bad("has vectors of different lengths");
         vectors.push(vector);
       }

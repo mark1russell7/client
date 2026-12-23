@@ -287,8 +287,9 @@ export interface HomeEntries {
 
 /**
  * This function gives the runtime entries of a package, from its manifest. A runtime entry has a
- * JavaScript file. A pattern entry (`./dependencies/*`), a `.json` file and `./package.json` are not
- * runtime entries. A package with no `exports` map has the entry `.` when it has a `main`.
+ * JavaScript file. A pattern entry (`./dependencies/*`), a `.json` file, a stylesheet and
+ * `./package.json` are not runtime entries: they have no function. A package with no `exports` map has the
+ * entry `.` when it has a `main`.
  */
 export function runtimeEntriesOf(manifest: Record<string, unknown>): string[] {
   const exportsMap = manifest["exports"];
@@ -300,7 +301,7 @@ export function runtimeEntriesOf(manifest: Record<string, unknown>): string[] {
     .filter((key) => !key.includes("*") && key !== "./package.json")
     .filter((key) => {
       const file = entryFileOf(manifest, key);
-      return file !== undefined && !file.endsWith(".json");
+      return file !== undefined && !file.endsWith(".json") && !file.endsWith(".css");
     })
     .sort();
 }

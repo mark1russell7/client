@@ -182,7 +182,7 @@ const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly 
   ["AsyncGenerator", { isAsync: true, gives: true }],
 ]);
 
-/** The options of the TypeScript program of each manifest. */
+/** The options of the TypeScript program of a declaration file. */
 const COMPILER_OPTIONS: TS.CompilerOptions = {
   strict: true,
   noEmit: true,
@@ -194,8 +194,28 @@ const COMPILER_OPTIONS: TS.CompilerOptions = {
   types: ["node"],
 };
 
-/** The parsed files of all manifests of this process. */
+/** The parsed files of all manifests of this process that start from a declaration file. */
 export const SOURCE_FILES: SourceFileStore = new SourceFileStore(COMPILER_OPTIONS);
+
+/**
+ * The options of the program of a TypeScript source file. The file can be the input of a bundler, so its
+ * imports can have no file extension. The resolution of a bundler reads that form, and the forms with
+ * `.js` and `.ts`.
+ */
+const SOURCE_OPTIONS: TS.CompilerOptions = {
+  ...COMPILER_OPTIONS,
+  module: ts.ModuleKind.Preserve,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  allowImportingTsExtensions: true,
+};
+
+/** The parsed files of the manifests that start from a source file. A store has one set of options. */
+const BUNDLER_FILES = new SourceFileStore(SOURCE_OPTIONS);
+
+/** This function gives the options and the parsed files of an entry. A declaration file resolves as Node.js does. */
+function programOf(entry: string): { readonly options: TS.CompilerOptions; readonly files: SourceFileStore } {
+  return /\.d\.[cm]?ts$/.test(entry) ? { options: COMPILER_OPTIONS, files: SOURCE_FILES } : { options: SOURCE_OPTIONS, files: BUNDLER_FILES };
+}
 
 /**
  * This function reads the entry declaration file of a package and gives its exports manifest.
@@ -208,8 +228,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   const absolute = ts.sys.resolvePath(options.declarations);
   const resolved = (ts.sys.realpath?.(absolute) ?? absolute).split("\\").join("/");
   // The folder of the declarations is the current folder, so the type roots are the folders above it
-  const host = SOURCE_FILES.hostIn(resolved.slice(0, resolved.lastIndexOf("/")));
-  const program = ts.createProgram({ rootNames: [resolved], options: COMPILER_OPTIONS, host });
+  const { options: compilerOptions, files } = programOf(resolved);
+  const host = files.hostIn(resolved.slice(0, resolved.lastIndexOf("/")));
+  const program = ts.createProgram({ rootNames: [resolved], options: compilerOptions, host });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(resolved);
   if (!source) throw new Error(`The declaration file ${options.declarations} is not readable`);
