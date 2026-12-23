@@ -137,7 +137,7 @@ function sampleFiles(shop: Workshop): CopilotFileSource {
 }
 
 /** The options of the sample host. */
-export interface SampleOptions extends Pick<CopilotOptions<PlanScope, ShowNotes>, "blocks" | "idleMs" | "max" | "now" | "redact" | "scopeMs" | "turnMs"> {
+export interface SampleOptions extends Pick<CopilotOptions<PlanScope, ShowNotes>, "blocks" | "idleMs" | "max" | "now" | "prestartCheck" | "redact" | "scopeMs" | "turnMs"> {
   /** The scripted model. The default answers "Hello." */
   readonly answer?: FakeAnswer | undefined;
   readonly engine?: CopilotEngine | undefined;
