@@ -1,0 +1,12 @@
+{
+  "@mark1russell7/vex": {
+    "procedures": 85,
+    "functions": 106,
+    "undescribed": 59
+  },
+  "@mark1russell7/vex/query": {
+    "procedures": 8,
+    "functions": 10,
+    "undescribed": 2
+  }
+}

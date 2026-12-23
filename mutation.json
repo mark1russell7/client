@@ -4,10 +4,14 @@
       "dir": "packages/compiler",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/bin/**"],
       "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
+      "gate": 69,
+      "gateOver": "package",
       "parts": {
-        "wraps": ["src/exports/**/*.ts", "src/wraps.ts", "src/wraps-cli.ts", "src/wraps-module.ts"],
+        "generate": ["src/exports/generate.ts"],
+        "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
         "codegen": [
           "src/api.ts",
+          "src/api-effects.ts",
           "src/codegen-closure.ts",
           "src/codegen-text.ts",
           "src/diagnostics.ts",
@@ -38,21 +42,46 @@
         ]
       }
     },
+    "compiler-rules": {
+      "dir": "packages/compiler",
+      "mutate": ["src/exports/arguments.ts", "src/exports/typed-arrays.ts"],
+      "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}", "vitest": { "related": false } },
+      "gate": 85
+    },
     "cli-kit": {
       "dir": "packages/cli-kit",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 47
     },
     "shell": {
       "dir": "packages/client-shell",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 63
     },
     "datastore": {
       "dir": "packages/datastore",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"],
+      "gate": 80,
+      "gateOver": "package",
+      "parts": {
+        "catalog": ["src/catalog/**/*.ts", "src/move/**/*.ts"],
+        "core": ["src/contract/[a-d]*.ts", "src/*.ts"],
+        "contract": ["src/contract/[e-z]*.ts", "src/contract/live/**/*.ts", "src/live/**/*.ts"],
+        "documents": ["src/data/**/*.ts", "src/document/**/*.ts", "src/import/**/*.ts"],
+        "graphs": ["src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"],
+        "sql": ["src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/postgres/**/*.ts", "src/sql/**/*.ts", "src/sqlite/**/*.ts"],
+        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"],
+        "testing": ["src/definition-text/**/*.ts", "src/testing/**/*.ts"]
+      }
     },
     "apps": {
       "dir": "packages/apps",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 77
+    },
+    "access": {
+      "dir": "packages/access",
+      "mutate": ["src/app-rights.ts"]
     },
     "pages": {
       "dir": "packages/pages",

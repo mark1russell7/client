@@ -10,7 +10,7 @@
 
 import { type Awaitable } from "./backend.js";
 import { encodeEvent } from "./identity.js";
-import { type ArchiveBatch, type Log } from "./log.js";
+import { type ArchiveBatch } from "./log.js";
 import { observeAsync } from "./telemetry.js";
 
 /** A store of bytes. `put` ends when the store has the bytes, and gives their id. */
@@ -18,9 +18,9 @@ export interface ArchiveStore {
   put(bytes: Uint8Array): Promise<string>;
 }
 
-/** The part of a log that gives and removes its old events. The log on one file and the log on two hosts have it. */
+/** The part of a log that gives and removes its old events. The log on one file, the log in a thread and the log on two hosts have it. */
 export interface ArchiveSource {
-  readonly archivable: Log["archivable"];
+  archivable(options?: { readonly limit?: number | undefined }): Awaitable<readonly ArchiveBatch[]>;
   dropArchived(batch: ArchiveBatch): Awaitable<object>;
 }
 
@@ -40,7 +40,7 @@ const encoder = new (globalThis as unknown as { readonly TextEncoder: new () => 
 export function archiveStep(log: ArchiveSource, store: ArchiveStore, options: { readonly limit?: number | undefined } = {}): Promise<readonly ArchivedBatch[]> {
   return observeAsync("archive", async () => {
     const moved: ArchivedBatch[] = [];
-    for (const batch of log.archivable(options)) {
+    for (const batch of await log.archivable(options)) {
       const { type, through, events } = batch;
       const blob = events.length === 0 ? undefined : await store.put(encoder.encode(events.map((event) => `${encodeEvent(event)}\n`).join("")));
       await log.dropArchived(batch);

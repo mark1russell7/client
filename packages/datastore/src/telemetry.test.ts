@@ -11,7 +11,7 @@ import { Client, createRegistry, invokePath, LocalTransport, pathToMethod } from
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Catalog, SchemaChange } from "./catalog/index.js";
 import { datastoreModule } from "./module.js";
-import { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_REFUSAL_EVENT, DATASTORE_SCOPE, observed } from "./telemetry.js";
+import { DATASTORE_ATTRIBUTES, DATASTORE_DURATION, DATASTORE_DURATION_BUCKETS, DATASTORE_FAILURE_EVENT, DATASTORE_REFUSAL_EVENT, DATASTORE_SCOPE, datastoreTelemetry, observed } from "./telemetry.js";
 
 /** A value that must not go into the telemetry. */
 const SECRET = "secret7f3a";
@@ -139,6 +139,25 @@ describe("the telemetry of datastore.catalog.check", () => {
     });
   });
 
+  it("gives datastore.catalog.needs a span with the count of the changes and the codes, and no name", async () => {
+    const NEEDS = "datastore.catalog.needs";
+    const needs = (input: object) => invokePath(NEEDS.split("."), { catalog: VALID, ...input }, { registry });
+    const change = (table: string) => [{ op: "rename-table", table, name: `${SECRET}2` }];
+    await needs({ changes: change(`tbl-${SECRET}`) });
+    await needs({ changes: change("tbl-0000000009") });
+    await needs({ changes: change(`tbl-${SECRET}`), store: SECRET });
+    const spans = await ownSpans();
+    const { changes, method, outcome, problemCodes } = DATASTORE_ATTRIBUTES;
+    expect(spans.map(({ name, kind, attributes }) => [name, kind, attributes])).toEqual([
+      [NEEDS, SpanKind.INTERNAL, { [method]: NEEDS, [outcome]: "ok", [changes]: 1 }],
+      [NEEDS, SpanKind.INTERNAL, { [method]: NEEDS, [outcome]: "problems", [changes]: 1, [problemCodes]: ["NO_RECORD"] }],
+      [NEEDS, SpanKind.INTERNAL, { [method]: NEEDS, [outcome]: "problems", [changes]: 1, [problemCodes]: ["NOT_FOUND"] }],
+    ]);
+    const points = await durations();
+    expect(points.map(({ attributes, count }) => [attributes[outcome], count])).toEqual([["ok", 1], ["problems", 2]]);
+    expect(JSON.stringify([points, spans.map(({ attributes, events, status }) => [attributes, events, status])])).not.toContain(SECRET);
+  });
+
   it.each([
     ["the code of the error", Object.assign(new Error(SECRET), { code: "NO_STORE" }), "NO_STORE"],
     ["the class of the error", new RangeError(SECRET), "RangeError"],
@@ -175,6 +194,22 @@ describe("the telemetry of datastore.catalog.check", () => {
     });
     expect(text).toContain(METHOD);
     expect(text).not.toContain(SECRET);
+  });
+});
+
+describe("the telemetry of an operation of an open datastore", () => {
+  it("gives an answer with the outcome refused a WARN record in the trace, and no error status", async () => {
+    const { operation } = datastoreTelemetry("memory", () => false);
+    const answer = await operation("change", async () => "answer", () => ({ outcome: "refused", spanAttributes: { [DATASTORE_ATTRIBUTES.refusals]: 2 } }));
+    expect(answer).toBe("answer");
+    const [span] = await ownSpans();
+    const attributes = { [DATASTORE_ATTRIBUTES.system]: "memory", [DATASTORE_ATTRIBUTES.operation]: "change", [DATASTORE_ATTRIBUTES.outcome]: "refused", [DATASTORE_ATTRIBUTES.refusals]: 2 };
+    expect([span?.name, span?.status.code, span?.attributes]).toEqual(["datastore.change", SpanStatusCode.UNSET, attributes]);
+    const records = await capture.logRecords();
+    expect(records.map(({ eventName, severityNumber, body, attributes: own }) => [eventName, severityNumber, body, own])).toEqual([
+      [DATASTORE_REFUSAL_EVENT, SeverityNumber.WARN, "The operation change of the datastore was refused", attributes],
+    ]);
+    expect(records[0]?.spanContext?.spanId).toBe(span?.spanContext().spanId);
   });
 });
 

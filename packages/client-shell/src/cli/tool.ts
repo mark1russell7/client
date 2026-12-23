@@ -34,6 +34,8 @@ export interface CliRunOptions {
   timeout?: number | undefined;
   /** The environment variables that the program gets in addition to the environment of the host */
   env?: Record<string, string> | undefined;
+  /** The text that the program reads from its standard input. Without it, the standard input is empty. */
+  stdin?: string | undefined;
 }
 
 /** The input of a `shell.run` call that a CLI tool makes. */
@@ -43,6 +45,7 @@ export interface CliShellInput {
   cwd?: string;
   timeout?: number;
   env?: Record<string, string>;
+  stdin?: string;
 }
 
 /** A failed command of a CLI tool: its exit code and its standard error. */
@@ -133,6 +136,7 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     if (run.cwd !== undefined) input.cwd = run.cwd;
     if (run.timeout !== undefined) input.timeout = run.timeout;
     if (run.env !== undefined) input.env = run.env;
+    if (run.stdin !== undefined) input.stdin = run.stdin;
     return input;
   };
 

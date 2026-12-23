@@ -13,8 +13,9 @@ import type { Catalog, ColumnRecord } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG, row } from "../testing/fixtures.js";
 import type { DatastoreRow, StoreAdapter, StorePlan } from "./adapter.js";
-import { CAPABILITY_IDS, CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
+import { builtOn, CAPABILITY_IDS, CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
 import { openDatastore } from "./datastore.js";
+import { explainQuery } from "./explain.js";
 import { finishInCore, planQuery, prepareQuery, type PlanStep } from "./planner.js";
 import { DatastoreRefusal } from "./refusal.js";
 import { schemaOf } from "./schema.js";
@@ -132,15 +133,25 @@ const queries: fc.Arbitrary<QueryDocument> = fc
     };
   });
 
+/** The capabilities that the test uses, or has a level for. */
+const USED: readonly CapabilityId[] = ["filter", "totals", "link", "commit", "version", "values", "unique", "keys", "feed"];
+
 /** A level for each capability that a query can need, and the capabilities that the test hides. */
 const levels = fc.record({
   filter: fc.constantFrom<CapabilityLevel>("store", "core", "none"),
   totals: fc.constantFrom<CapabilityLevel>("store", "core", "none"),
   link: fc.constantFrom<CapabilityLevel>("store", "core", "none"),
-  hidden: fc.subarray(CAPABILITY_IDS.filter((id) => !["filter", "totals", "link", "commit", "version", "values", "unique", "keys", "feed"].includes(id))),
+  // A list hides the lines that are built on a hidden line too.
+  hidden: fc.subarray(CAPABILITY_IDS.filter((id) => !USED.some((used) => builtOn(used).includes(id)))).map((ids) => CAPABILITY_IDS.filter((id) => builtOn(id).some((one) => ids.includes(one)))),
 });
 
 describe("the planner", () => {
+  it("gives a plan with no conditions for a store with no list of its conditions", () => {
+    const plan = explainQuery({ format: "query/1", from: { table: "people" }, where: { "people.name": "Ada" } }, CONTRACT_CATALOG, memoryAdapter().capabilities);
+    expect(plan.ok).toBe(true);
+    expect(plan).not.toHaveProperty("conditions");
+  });
+
   it("gives the same rows, or refuses with the name of the capability, and tells who does each step", async () => {
     const outcomes = { split: 0, store: 0, core: 0, refused: 0 };
     await fc.assert(

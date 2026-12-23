@@ -137,8 +137,12 @@ export function corsPolicy(options: CorsOptions, defaultCredentials: boolean): C
   };
 }
 
-/** This function adds a value to the `Vary` header of a response, one time. */
-function vary(res: ServerResponse, field: string): void {
+/**
+ * This function adds a value to the `Vary` header of a response, one time.
+ *
+ * @internal
+ */
+export function vary(res: ServerResponse, field: string): void {
   const current = res.getHeader("Vary");
   const text = Array.isArray(current) ? current.join(", ") : current === undefined ? "" : String(current);
   const fields = text.split(",").map((part) => part.trim().toLowerCase());

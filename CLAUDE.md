@@ -52,6 +52,9 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
 - A general package must not use a package of this repository.
 - Declare each package that the published code imports in `dependencies`, `peerDependencies` or `optionalDependencies`.
 - `scripts/check-declared-imports.ts` fails when an entry of a published package reaches an import of an undeclared package.
+- A package that npm installs alone has the code of its packages in its built files. Then those packages are dev dependencies.
+- Such a package names the record of its bundle in `client.bundle` of its `package.json`. Its build writes the record.
+- `pnpm check:boundaries` fails on a run-time import of a dev dependency that the record does not have.
 
 ## Commands
 

@@ -10,35 +10,36 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "./lazy-schema.js";
 
 /** A list of names: a JSON array of strings. */
-const nameList = z.array(z.string());
+const nameList = () => z.array(z.string());
 
 /** The schema of the typed fields of `ProcedureMetadata`. Another field keeps any value. */
-export const procedureMetadataFields: z.ZodType<Record<string, unknown>> = z.looseObject({
+export const procedureMetadataFields: z.ZodType<Record<string, unknown>> = lazySchema(() => z.looseObject({
   description: z.string().optional().describe("A text that tells people and tools what the procedure does"),
-  tags: nameList.optional().describe("The tags of the procedure"),
+  tags: nameList().optional().describe("The tags of the procedure"),
   title: z.string().optional().describe("The short name of the procedure, for example the title of an MCP tool"),
   deprecated: z.boolean().optional().describe("True when the procedure is deprecated"),
   deprecationMessage: z.string().optional().describe("The steps that replace a deprecated procedure"),
   effects: z
     .looseObject({
-      reads: nameList.optional(),
-      writes: nameList.optional(),
+      reads: nameList().optional(),
+      writes: nameList().optional(),
       idempotent: z.boolean().optional(),
       destructive: z.boolean().optional(),
     })
     .optional()
     .describe("The side effects of the procedure"),
   stream: z.looseObject({ unbounded: z.boolean().optional() }).optional().describe("The stream of the procedure"),
-  untrusted: nameList.optional().describe("The output fields that hold text from outside the host"),
+  untrusted: nameList().optional().describe("The output fields that hold text from outside the host"),
   fsRoot: z
     .looseObject({
       cwd: z.string().optional(),
-      paths: nameList.optional(),
-      names: nameList.optional(),
-      required: nameList.optional(),
-      values: nameList.optional(),
+      paths: nameList().optional(),
+      names: nameList().optional(),
+      required: nameList().optional(),
+      values: nameList().optional(),
       refuse: z.string().optional(),
       program: z.boolean().optional(),
     })
@@ -47,12 +48,12 @@ export const procedureMetadataFields: z.ZodType<Record<string, unknown>> = z.loo
   job: z
     .looseObject({
       kind: z.enum(["install", "test", "typecheck", "build", "lint", "browser", "other"]),
-      inputs: nameList.optional(),
+      inputs: nameList().optional(),
       filter: z.string().optional(),
     })
     .optional()
     .describe("The resource model of a procedure that starts a heavy command"),
-});
+}));
 
 /** The type that each typed field needs, in words, by the name of the field. */
 const FIELD_TYPES: Readonly<Record<string, string>> = {

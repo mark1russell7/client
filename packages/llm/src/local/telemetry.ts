@@ -32,6 +32,15 @@ export const LOAD_DURATION_METRIC = "llm.model.load.duration";
 /** The histogram of the time of each run of a model, from the semantic conventions of generative AI. */
 export const OPERATION_DURATION_METRIC = "gen_ai.client.operation.duration";
 
+/** The histogram of the time of each HTTP request to an embeddings server, from the HTTP semantic conventions. */
+export const HTTP_DURATION_METRIC = "http.client.request.duration";
+
+/** The histogram of the tokens of each request to an embeddings server, from the semantic conventions of generative AI. */
+export const TOKEN_USAGE_METRIC = "gen_ai.client.token.usage";
+
+/** The bucket boundaries of the token histogram, as the semantic conventions advise: the powers of 4 from 1 to 4^13. */
+export const TOKEN_BUCKETS: readonly number[] = Array.from({ length: 14 }, (_, power) => 4 ** power);
+
 /** The span of the exchange of an identity token for an access token of the API. */
 export const TOKEN_EXCHANGE_SPAN = "llm.token.exchange";
 
@@ -43,6 +52,8 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   [KEEP_DURATION_METRIC]: "The time to give a kept model file, from the device or from the network",
   [LOAD_DURATION_METRIC]: "The time to load a model file into llama.cpp",
   [OPERATION_DURATION_METRIC]: "The time of a run of a local model",
+  [HTTP_DURATION_METRIC]: "The time of each HTTP request to an embeddings server",
+  [TOKEN_USAGE_METRIC]: "The tokens of the input of each request to an embeddings server",
   [TOKEN_EXCHANGE_DURATION_METRIC]: "The time to exchange an identity token for an access token of the API",
 };
 
@@ -55,13 +66,17 @@ export function errorTypeOf(error: unknown): string {
 /** The histograms of the meter provider of the last record. A new global provider gets new histograms. */
 let cache: { provider: MeterProvider; histograms: Map<string, Histogram> } | undefined;
 
-/** This function gives the histogram of a name, in seconds, from the global meter provider. */
-function histogramOf(name: string): Histogram {
+/** This function gives the histogram of a name from the global meter provider. The token histogram counts tokens, and each other histogram has seconds. */
+export function histogramOf(name: string): Histogram {
   const provider = metrics.getMeterProvider();
   if (cache?.provider !== provider) cache = { provider, histograms: new Map() };
   let histogram = cache.histograms.get(name);
   if (histogram === undefined) {
-    histogram = provider.getMeter(LOCAL_SCOPE).createHistogram(name, { unit: "s", description: DESCRIPTIONS[name] ?? name });
+    histogram = provider.getMeter(LOCAL_SCOPE).createHistogram(name, {
+      unit: name === TOKEN_USAGE_METRIC ? "{token}" : "s",
+      description: DESCRIPTIONS[name] ?? name,
+      ...(name === TOKEN_USAGE_METRIC ? { advice: { explicitBucketBoundaries: [...TOKEN_BUCKETS] } } : {}),
+    });
     cache.histograms.set(name, histogram);
   }
   return histogram;
@@ -77,6 +92,8 @@ export interface Observation {
   readonly attributes: Attributes;
   /** The name of the histogram of the duration. */
   readonly metric: string;
+  /** With true, a failure puts only the type of the error on the span. Use it when the message of an error can quote the input. */
+  readonly privateErrors?: boolean;
 }
 
 /** A function that adds attributes to the span and to the point of the histogram of a step, for example the source of a file. */
@@ -101,8 +118,13 @@ export async function observed<T>(observation: Observation, run: (note: Note, sp
     try {
       return await run(note, span);
     } catch (error) {
-      span.recordException(error instanceof Error ? error : String(error));
-      span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
+      if (observation.privateErrors === true) {
+        span.addEvent("exception", { "exception.type": errorTypeOf(error) });
+        span.setStatus({ code: SpanStatusCode.ERROR });
+      } else {
+        span.recordException(error instanceof Error ? error : String(error));
+        span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
+      }
       note({ "error.type": errorTypeOf(error) });
       throw error;
     } finally {

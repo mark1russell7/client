@@ -28,8 +28,12 @@ import { pathToKey } from "./types.js";
 import { isDataDriven } from "./ref.js";
 import { inferredEffectsOf } from "./effects.js";
 import { callMatches } from "./policy.js";
+import { coversResource, meetResource, permitsResource } from "./resources.js";
 
-/** The standard resource names. An application adds its own names. */
+/**
+ * The standard resource names. An application adds its own names. `network` also has parts:
+ * `network:<origin>` is one origin (`networkResource()`).
+ */
 export const STANDARD_RESOURCES = ["fs", "network", "process", "registry"] as const;
 
 // The metadata key of the remaining time of a remote call, in milliseconds (client/deadline.ts)
@@ -82,7 +86,7 @@ export function isDestructive(effects: Effects | undefined): boolean {
 /** True when the procedure can reach systems outside the host. Not known: true (as in MCP). */
 export function isOpenWorld(effects: Effects | undefined): boolean {
   if (effects?.reads === undefined || effects.writes === undefined) return true;
-  return effects.reads.includes("network") || effects.writes.includes("network") || effects.writes.includes("process");
+  return [...effects.reads, ...effects.writes].some((name) => coversResource("network", name)) || effects.writes.includes("process");
 }
 
 /** The MCP hints of a tool. */
@@ -122,7 +126,8 @@ type Permit = readonly string[] | "any" | undefined;
 function intersect(current: Permit, requested: Permit): Permit {
   if (current === undefined || current === "any") return requested ?? current;
   if (requested === undefined || requested === "any") return current;
-  return Object.freeze(current.filter((name) => requested.includes(name)));
+  const both = current.flatMap((held) => requested.map((asked) => meetResource(held, asked)));
+  return Object.freeze([...new Set(both.filter((name) => name !== undefined))]);
 }
 
 function narrowEffects(current: PermittedEffects | undefined, requested: PermittedEffects | undefined): PermittedEffects | undefined {
@@ -140,7 +145,7 @@ function narrowEffects(current: PermittedEffects | undefined, requested: Permitt
 /**
  * This function gives the capability for a request: the same as `current`, or narrower. The
  * clearance is the meet of the two values (a ladder: the lower one). The permitted effects are
- * the intersection. The deadline is the earlier one. Two different clearances need an order.
+ * the meet too: `network` and `network:<origin>` give the origin. The deadline is the earlier one. Two different clearances need an order.
  */
 export function narrowCapability<C>(
   current: Capability<C> | undefined,
@@ -244,7 +249,7 @@ export function capabilityRefusal(
         message: `${key} does not declare what it ${VERB[kind]}, and this call ${VERB[kind]} ${limit}`,
       };
     }
-    const extra = declared.filter((name) => !allowed.includes(name));
+    const extra = declared.filter((name) => !permitsResource(allowed, name));
     if (extra.length > 0) {
       return {
         reason: "effects-exceeded",
@@ -270,7 +275,7 @@ export function permitsEffects(capability: Capability<unknown> | undefined, effe
   const permitted = capability?.effects;
   if (!permitted) return true;
   const covers = (allowed: readonly string[] | "any" | undefined, names: readonly string[] | undefined): boolean =>
-    allowed === undefined || allowed === "any" || (names ?? []).every((name) => allowed.includes(name));
+    allowed === undefined || allowed === "any" || (names ?? []).every((name) => permitsResource(allowed, name));
   return covers(permitted.reads, effects.reads) && covers(permitted.writes, effects.writes);
 }
 
@@ -320,7 +325,7 @@ function edgeFaults(own: Effects, callee: AnyProcedure): string[] {
       continue;
     }
     if (mine === undefined) continue;
-    const missing = declared.filter((name) => name !== "process" && !mine.includes(name));
+    const missing = declared.filter((name) => name !== "process" && !permitsResource(mine, name));
     if (missing.length > 0) faults.push(`the declaration does not include ${missing.join(", ")} in ${kind}`);
   }
   return faults;

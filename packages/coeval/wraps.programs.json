@@ -1,0 +1,36 @@
+{
+  "programs": [
+    {
+      "name": "sql-of-a-query-document",
+      "description": "The SQL text of a query document. The program shows the document as text for a person, and it starts no query.",
+      "program": {
+        "$proc": [
+          "coeval",
+          "query",
+          "printSql"
+        ],
+        "input": {
+          "query": {
+            "format": "query/1",
+            "from": {
+              "table": "orders",
+              "as": "o"
+            },
+            "where": {
+              "o.price": {
+                "$gt": 3
+              }
+            },
+            "select": [
+              {
+                "column": "o.name"
+              }
+            ],
+            "limit": 5
+          }
+        }
+      },
+      "result": "SELECT o.name\nFROM orders AS o\nWHERE o.price > 3\nLIMIT 5"
+    }
+  ]
+}

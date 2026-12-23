@@ -1,5 +1,6 @@
 /**
- * Made-up answers in the form of the two hazard feeds: the NWS alerts and the USGS event service.
+ * Made-up answers in the form of the three hazard feeds: the NWS alerts, the USGS event service and
+ * the archive of FEMA IPAWS.
  */
 
 export const nwsAnswer = {
@@ -43,6 +44,34 @@ export const earthquakeAnswer = {
         alert: null,
       },
       geometry: { type: "Point", coordinates: [-97.1, 36.5, 5] },
+    },
+  ],
+};
+
+export const archiveAnswer = {
+  metadata: { skip: 0, top: 1, count: 0, entityname: "IpawsArchivedAlerts" },
+  IpawsArchivedAlerts: [
+    {
+      id: "0d0ff5b2-0000-4000-8000-000000000001",
+      identifier: "TEST-1",
+      sender: "alerts@example.org",
+      sent: "2026-05-01T21:20:00.000Z",
+      status: "Actual",
+      msgType: "Alert",
+      info: [
+        {
+          language: "en-US",
+          event: "Flash Flood Warning",
+          urgency: "Immediate",
+          severity: "Severe",
+          certainty: "Likely",
+          headline: "Flash flood until 8 PM",
+          instruction: null,
+          expires: "2026-05-02T01:00:00.000Z",
+          senderName: "Test County",
+          area: [{ areaDesc: "Shawnee, KS", polygon: "Y" }, { geocode: [] }],
+        },
+      ],
     },
   ],
 };

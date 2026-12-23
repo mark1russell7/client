@@ -14,6 +14,7 @@
 import type { IncomingMessage } from "http";
 import type { Duplex } from "stream";
 import { createRequire } from "node:module";
+import { loop, pollSchedule, type Loop } from "@mark1russell7/service/loop";
 import type { WebSocketServer, WebSocket } from "ws";
 import type { ServerTransport, ServerRequest } from "../../../server/types.js";
 import type { Message, ResponseItem, Transport } from "../../../client/types.js";
@@ -35,7 +36,7 @@ import { encodeFrame } from "../../../frame-encoding.js";
 import { optionalMs } from "../../../duration.js";
 import { headerNames, requestCredentials, urlParts, withoutSecretHeaders } from "../../../server/request-auth.js";
 import { attachUpgradeTarget, refuseUpgrade } from "./upgrade-router.js";
-import { realClock, type Cancel } from "../../../clock.js";
+import { realClock, type Cancel, type Clock } from "../../../clock.js";
 import { PROTOCOL_VERSION, protocolVersionOf } from "../../../protocol.js";
 import { TIMER_DEFAULTS } from "../../../timers.js";
 import { writeLog, type Logger } from "../../../logger.js";
@@ -109,6 +110,7 @@ export class WebSocketServerTransport implements ServerTransport {
       | "allowedOrigins"
       | "allowedHosts"
       | "heartbeat"
+      | "clock"
       | "reverseRequestTimeout"
       | "secretHeaders"
       | "logger"
@@ -139,7 +141,10 @@ export class WebSocketServerTransport implements ServerTransport {
   private readonly reverseRequestTimeoutMs: number;
   /** The heartbeat of the server, or undefined when it is off (roadmap R3) */
   private readonly heartbeat: { interval: number; misses: number } | undefined;
-  private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+  /** The loop of the beats, on the loop core of the service package. It runs from `open()` to `stop()`. */
+  private beats: Loop | undefined;
+  /** The clock of the heartbeat */
+  private readonly clock: Clock;
   /** The pings without a pong, one after the other, of each connection */
   private readonly missedPongs = new WeakMap<WebSocket, number>();
   /** The flow state of each connection, which `send()` keeps */
@@ -201,6 +206,7 @@ export class WebSocketServerTransport implements ServerTransport {
     assertNamedOrigins("WebSocketServerTransport", server.ambientCredentials, options.allowedOrigins, "allowedOrigins");
     this.secretHeaders = headerNames(options.secretHeaders);
     this.reverseRequestTimeoutMs = optionalMs(options.reverseRequestTimeout, "reverseRequestTimeout") ?? TIMER_DEFAULTS.webSocketServer.reverseRequestTimeoutMs;
+    this.clock = options.clock ?? realClock;
     this.heartbeat =
       options.heartbeat === false
         ? undefined
@@ -293,19 +299,19 @@ export class WebSocketServerTransport implements ServerTransport {
     if (this.options.server) this.detach = attachUpgradeTarget(this.options.server, this);
 
     if (this.heartbeat) {
-      this.heartbeatTimer = setInterval(() => this.beat(), this.heartbeat.interval);
-      // The heartbeat must not keep the process alive
-      this.heartbeatTimer.unref?.();
+      const interval = { value: Math.max(1, this.heartbeat.interval), unit: "ms" } as const;
+      // The heartbeat must not keep the process alive, so `hold` is false. A late beat does not cause a burst of beats.
+      this.beats = loop(pollSchedule({ interval, jitter: 0, timeout: interval }, { first: interval, hold: false }), () => this.beat(), { name: "websocket heartbeat", clock: this.clock });
+      this.beats.start();
     }
 
     writeLog(this.logger, "info", "WebSocket server listening", { transport: this.name, path: this.options.path }, `[${this.name}] WebSocket server listening on ${this.options.path}`);
   }
 
   async stop(): Promise<void> {
-    if (this.heartbeatTimer) {
-      clearInterval(this.heartbeatTimer);
-      this.heartbeatTimer = undefined;
-    }
+    // A beat has no work after its return, so the stop of the loop does not wait
+    void this.beats?.stop().catch(() => undefined);
+    this.beats = undefined;
     this.detach?.();
     this.detach = undefined;
     // The stop awaits the close of the handles: a second stop in that time cannot take the server away

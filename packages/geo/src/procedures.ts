@@ -1,7 +1,7 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
  * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`,
- * `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
+ * `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
  * `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference`.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
@@ -27,6 +27,7 @@ import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
 import { geoWeatherAlerts } from "./procedures/geo/weatherAlerts.js";
+import { geoArchivedAlerts } from "./procedures/geo/archivedAlerts.js";
 import { geoEarthquakes } from "./procedures/geo/earthquakes.js";
 import { geoPlaces } from "./procedures/geo/places.js";
 import { geoRoute } from "./procedures/geo/route.js";
@@ -78,6 +79,10 @@ import {
   GeoEarthquakesOutputSchema,
   type GeoEarthquakesInput,
   type GeoEarthquakesOutput,
+  GeoArchivedAlertsInputSchema,
+  GeoArchivedAlertsOutputSchema,
+  type GeoArchivedAlertsInput,
+  type GeoArchivedAlertsOutput,
   GeoSolarAtPointOutputSchema,
   type GeoSolarAtPointInput,
   type GeoSolarAtPointOutput,
@@ -111,7 +116,7 @@ export interface GeoProceduresOptions {
   readonly fetch?: GeoFetch | undefined;
   /**
    * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
-   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -400,9 +405,28 @@ function earthquakesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     .build();
 }
 
+function archivedAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "archivedAlerts"])
+    .input(GeoArchivedAlertsInputSchema)
+    .output(GeoArchivedAlertsOutputSchema)
+    .meta({
+      description: "Give the archived public alerts of FEMA IPAWS whose area has a point, newest first",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoArchivedAlertsInput, ctx?: ProcedureContext): Promise<GeoArchivedAlertsOutput> =>
+        geoArchivedAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
 export const geoWeatherAlertsProcedure: AnyProcedure = weatherAlertsProcedure(undefined, undefined);
 
 export const geoEarthquakesProcedure: AnyProcedure = earthquakesProcedure(undefined, undefined);
+
+export const geoArchivedAlertsProcedure: AnyProcedure = archivedAlertsProcedure(undefined, undefined);
 
 export const geoGeocodeProcedure: AnyProcedure = geocodeProcedure(undefined, undefined);
 
@@ -535,6 +559,7 @@ export const geoProcedures: AnyProcedure[] = [
   geoSolarAtPointProcedure,
   geoWeatherAlertsProcedure,
   geoEarthquakesProcedure,
+  geoArchivedAlertsProcedure,
   geoPlacesProcedure,
   geoTableProcedure,
   geoTripProcedure,
@@ -558,6 +583,7 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     solarAtPointProcedure(options.fetch, options.pace),
     weatherAlertsProcedure(options.fetch, options.pace),
     earthquakesProcedure(options.fetch, options.pace),
+    archivedAlertsProcedure(options.fetch, options.pace),
     placesProcedure(options.fetch, options.pace),
     tableProcedure(options.fetch, options.pace),
     tripProcedure(options.fetch, options.pace),

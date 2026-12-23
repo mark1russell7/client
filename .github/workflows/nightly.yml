@@ -71,6 +71,13 @@ jobs:
   # the shell. The lane file mutation.json names the packages, their parts and their gates. The
   # shared workflow reusable-mutation.yml of the template (its CI.md) starts one runner for each
   # selection, at most 3 at once. A selection with a score below the gate of its package fails.
+  # The gate of the compiler and of the datastore reads all the parts of the package together. Each
+  # gate is approximately 2 to 4 points below the scores of the nightly runs of 2026-12-19 and 2026-12-22.
+  # The selection compiler-rules holds the tests of two small rules of the loader: without the tests
+  # second-call.test.ts and typed-arrays.test.ts, its score falls from 90 % to 59 %.
+  # The minutes of Stryker on 2026-12-22: compiler.codegen 22, compiler.core 103, cli-kit 12, shell
+  # 41, apps 27, pages 38, workflow 4. One part for the wrap generator needed 131, and one for the
+  # datastore needed 135. The run stops a part after 110 minutes, so the two have smaller parts now.
   # The tests of these packages import the build of other packages of this repository. Thus the
   # input build builds each package and the packages that it imports before Stryker starts.
   lane:
@@ -224,8 +231,13 @@ jobs:
         env:
           SOAK_MINUTES: "10"
           NODE_OPTIONS: --expose-gc
+      # The objects that stay after 300,000 HTTP calls, from two heap snapshots. The step fails when a call
+      # keeps an object. The field perWindow shows that the growth of the engine ends.
+      - if: ${{ !cancelled() }}
+        working-directory: packages/client
+        run: node --expose-gc --import tsx bench/http-heap-arm.ts --calls 50000 --windows 6 --gate | tee "$RUNNER_TEMP/http-heap.log"
       - if: always()
-        run: grep -o 'soak-measure .*' "$RUNNER_TEMP/soak.log" > "$RUNNER_TEMP/soak-measure.txt" || true
+        run: grep -ohE '(soak-measure|http-heap) .*' "$RUNNER_TEMP/soak.log" "$RUNNER_TEMP/http-heap.log" > "$RUNNER_TEMP/soak-measure.txt" || true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

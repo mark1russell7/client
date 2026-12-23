@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { benchEnv, freshRun } from "@mark1russell7/rigor-bench/fresh";
 
-/** This function runs one job over these cases. The first arm is the base of the pairs. */
+/** This function starts one job over these cases. The first arm is the base of the pairs. */
 export async function runTenantJob(cases: readonly string[], base = "control", candidates: readonly string[] = ["store"]): Promise<void> {
   const { values } = parseArgs({ options: { job: { type: "string" }, rounds: { type: "string" }, cap: { type: "string" }, out: { type: "string" }, case: { type: "string" } } });
   if (values.case !== undefined && !cases.includes(values.case)) throw new RangeError(`the suite has no case ${values.case}: ${cases.join(", ")}`);

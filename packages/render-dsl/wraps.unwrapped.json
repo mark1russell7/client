@@ -1,0 +1,38 @@
+{
+  "homes": {
+    "@mark1russell7/render-dsl": {
+      "chain": {
+        "kind": "object-output",
+        "reason": "It gives a builder, an object with methods. The procedures render.dsl.ref and render.dsl.app make the same documents."
+      },
+      "evaluate": {
+        "kind": "hand-written",
+        "procedure": "render.dsl.evaluate",
+        "reason": "It takes a resolver and a registry of operations, and the two hold functions. The procedure evaluates a formula with the standard operations."
+      },
+      "evaluateIn": {
+        "kind": "hand-written",
+        "procedure": "render.dsl.evaluate",
+        "reason": "It takes a registry of operations, which holds functions. The procedure evaluates a formula with the standard operations."
+      },
+      "machineOf": {
+        "kind": "hand-written",
+        "procedure": "render.dsl.evaluate",
+        "reason": "It takes a registry of operations and gives a machine, and the two hold functions. The procedure uses the machine of the standard operations."
+      },
+      "partsOf": {
+        "kind": "object-output",
+        "reason": "It gives the parts of a document with a method that fills them again."
+      },
+      "plannerOf": {
+        "kind": "hand-written",
+        "procedure": "render.dsl.evaluate",
+        "reason": "It takes a registry of operations and gives a function. The procedure evaluates a formula one time."
+      },
+      "resolverThing": {
+        "kind": "object-output",
+        "reason": "It gives a thing of the host, an object with a method."
+      }
+    }
+  }
+}

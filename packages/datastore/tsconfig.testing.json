@@ -4,6 +4,7 @@
   "compilerOptions": {
     "tsBuildInfoFile": "${configDir}/dist/testing/.tsbuildinfo"
   },
-  "include": ["${configDir}/src/testing/**/*"],
+  "include": ["${configDir}/src/folder/**/*", "${configDir}/src/testing/**/*"],
+  "exclude": ["${configDir}/**/*.test.ts"],
   "references": [{ "path": "./tsconfig.json" }]
 }

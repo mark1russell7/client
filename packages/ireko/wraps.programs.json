@@ -1,0 +1,48 @@
+{
+  "programs": [
+    {
+      "name": "picture-of-a-graph-from-its-text",
+      "description": "The SVG image of a graph from a few lines of its text. The function parse reads the text, layout gives a box for each node, and toSVG draws the boxes and the edges.",
+      "program": {
+        "$proc": [
+          "ireko",
+          "svg",
+          "toSVG"
+        ],
+        "input": {
+          "layout": {
+            "$proc": [
+              "ireko",
+              "layout"
+            ],
+            "input": {
+              "input": {
+                "root": {
+                  "$proc": [
+                    "ireko",
+                    "grid"
+                  ],
+                  "input": {
+                    "id": "system",
+                    "options": {},
+                    "children": [
+                      "web",
+                      "api"
+                    ]
+                  }
+                },
+                "edges": [
+                  {
+                    "source": "web",
+                    "target": "api"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "result": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-88 -16 296 164\" width=\"296\" height=\"164\" role=\"img\" font-family=\"system-ui, -apple-system, &#39;Segoe UI&#39;, sans-serif\" font-size=\"13\">\n<rect class=\"ireko-background\" x=\"-88\" y=\"-16\" width=\"296\" height=\"164\" fill=\"#f5f6f9\"/>\n<g class=\"ireko-containers\">\n</g>\n<g class=\"ireko-edges\" fill=\"none\">\n<polyline class=\"ireko-edge\" data-id=\"system-&gt;web\" points=\"39.429,48 8.571,84\" stroke=\"#7a8399\" stroke-width=\"1.25\"/>\n<polyline class=\"ireko-edge\" data-id=\"system-&gt;api\" points=\"80.571,48 111.429,84\" stroke=\"#7a8399\" stroke-width=\"1.25\"/>\n<polyline class=\"ireko-edge\" data-id=\"edge-0\" points=\"48,108 72,108\" stroke=\"#2346c4\" stroke-width=\"1.25\" stroke-dasharray=\"4 3\"/>\n</g>\n<g class=\"ireko-nodes\">\n<g class=\"ireko-node\" data-id=\"system\">\n<rect x=\"0\" y=\"0\" width=\"120\" height=\"48\" rx=\"6\" fill=\"#ffffff\" stroke=\"#454f67\"/>\n<text x=\"60\" y=\"24\" font-size=\"13\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"#151c2e\">system</text>\n</g>\n<g class=\"ireko-node\" data-id=\"web\">\n<rect x=\"-72\" y=\"84\" width=\"120\" height=\"48\" rx=\"6\" fill=\"#ffffff\" stroke=\"#454f67\"/>\n<text x=\"-12\" y=\"108\" font-size=\"13\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"#151c2e\">web</text>\n</g>\n<g class=\"ireko-node\" data-id=\"api\">\n<rect x=\"72\" y=\"84\" width=\"120\" height=\"48\" rx=\"6\" fill=\"#ffffff\" stroke=\"#454f67\"/>\n<text x=\"132\" y=\"108\" font-size=\"13\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"#151c2e\">api</text>\n</g>\n</g>\n</svg>"
+    }
+  ]
+}

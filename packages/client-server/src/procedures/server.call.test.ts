@@ -4,8 +4,10 @@
  * client, its entry in the map of the connections and, with WebSocket, an open socket.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { afterAll, describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
+import { SeverityNumber } from "@opentelemetry/api";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { ProcedureRegistry, createProcedure, type ProcedureContext } from "@procedures/client";
 import { createPeer, type Peer } from "../peer/index.js";
 import { connect, disconnect, getConnectionIds } from "../connection/index.js";
@@ -79,22 +81,39 @@ function registry(): ProcedureRegistry {
 const call = (input: ServerCallInput, ctx?: ProcedureContext): Promise<ServerCallOutput> =>
   Promise.resolve(serverCallProcedure.handler!(input, ctx as ProcedureContext) as ServerCallOutput | Promise<ServerCallOutput>);
 
+const capture = captureTelemetry();
+const unregister = capture.register();
+afterAll(async () => {
+  unregister();
+  await capture.shutdown();
+});
+
 let peers: Peer[] = [];
 afterEach(async () => {
   for (const peer of peers) await peer.stop();
   peers = [];
-  vi.restoreAllMocks();
+  await capture.reset();
 });
 
 async function startPeer(type: "http" | "websocket"): Promise<{ peer: Peer; address: string }> {
-  // The peers of this test have no discovery procedure: connect() warns and goes on
-  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  // The peers of this test have no discovery procedure: connect() makes a log record and goes on
   const peer = await createPeer({ id: `peer-call-${type}`, registry: registry(), transports: [{ type, port: 0, host: "127.0.0.1" }] });
   peers.push(peer);
   await peer.start();
   const port = portOf(peer);
   return { peer, address: type === "http" ? `http://127.0.0.1:${port}/api` : `ws://127.0.0.1:${port}/ws` };
 }
+
+describe("a peer with no discovery procedure", () => {
+  it("gives a connection with no list, and one log record that tells why", async () => {
+    const { address } = await startPeer("http");
+    expect((await call({ address, path: "test.echo", input: { text: "hi" } })).result).toBe("hi");
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/peer" && String(record.body).startsWith("The discovery of the procedures"));
+    expect(records).toHaveLength(1);
+    expect(records[0]?.severityNumber).toBe(SeverityNumber.WARN);
+    expect(records[0]?.attributes["exception.message"]).toEqual(expect.stringContaining("_discovery"));
+  });
+});
 
 describe("server.call with an address closes its connection (audit O56 #2)", () => {
   it.each(["http", "websocket"] as const)("after a success, over %s", async (type) => {

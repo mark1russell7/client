@@ -18,7 +18,9 @@ const schemaFolder = join(GENERATED, "schemas");
 const modules = readdirSync(schemaFolder)
   .filter((file) => file.endsWith(".js"))
   .map((file) => [file.slice(0, -".js".length), readFileSync(join(schemaFolder, file), "utf8")] as const);
-const texts = packageTexts(modules, readFileSync(join(GENERATED, "catalog.js"), "utf8"));
+// The catalog has the descriptions of some procedures, and catalog-texts.js has the others
+const common = ["catalog.js", "catalog-texts.js"].map((file) => readFileSync(join(GENERATED, file), "utf8")).join("\n");
+const texts = packageTexts(modules, common);
 
 const scripts = readdirSync(join(DIST, "assets"))
   .filter((file) => file.endsWith(".js"))

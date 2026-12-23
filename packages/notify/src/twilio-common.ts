@@ -1,8 +1,8 @@
 /**
  * The parts that the entries of Twilio share: the credentials, the request and the response, the
- * failure, the authentication and the sort of a response. The entries `./twilio` and
- * `./twilio-serverless` import this module, and `./twilio` exports its public names. This module is
- * not an entry of the package, and it imports no Node built-in.
+ * failure, the authentication and the sort of a response. The entries `./twilio`,
+ * `./twilio-serverless` and `./twilio-sync` import this module, and `./twilio` exports its public
+ * names. This module is not an entry of the package, and it imports no Node built-in.
  */
 
 /**

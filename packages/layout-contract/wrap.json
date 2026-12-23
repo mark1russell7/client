@@ -1,0 +1,59 @@
+{
+  "home": "@mark1russell7/layout-contract",
+  "entry": ".",
+  "namespace": [
+    "layout"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "portfolio": {
+        "exempt": "It takes the members of a portfolio, and each member is a function of the engine."
+      },
+      "composeFamily": {
+        "exempt": "It takes the seeded steps of a family, and each step is a function."
+      },
+      "createFamilyRegistry": {
+        "exempt": "It gives a registry, an object with methods that keeps the families of its host."
+      }
+    }
+  },
+  "entries": [
+    {
+      "entry": "./text",
+      "namespace": [
+        "layout",
+        "text"
+      ],
+      "manifest": "src/manifests/text.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "layoutText": {
+            "exempt": "The hand-written procedure layout.text.layout covers it: it makes the measurer from the width of each character."
+          },
+          "createMeasurer": {
+            "exempt": "The hand-written procedure layout.text.layout covers it: it makes the measurer from the width of each character."
+          },
+          "createTextLayoutCache": {
+            "exempt": "It gives a cache, an object with methods."
+          },
+          "createTextCharset": {
+            "exempt": "It gives a character set, an object with methods."
+          },
+          "canvasAdvance": {
+            "exempt": "It reads the canvas of a page, so a host with no browser cannot call it."
+          }
+        }
+      }
+    }
+  ],
+  "pure": true
+}

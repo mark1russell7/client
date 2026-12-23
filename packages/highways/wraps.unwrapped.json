@@ -1,0 +1,471 @@
+{
+  "homes": {
+    "@mark1russell7/highways": {
+      "adamRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "annealWays": {
+        "kind": "object-input",
+        "reason": "It takes the search of the shared ways, an object with methods that keeps its graph and its costs. The procedure highways.route runs the whole router."
+      },
+      "annealingRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "approvedLinks": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "asRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "attractionRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "benchBendRoom": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "benchCurveStrategies": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "benchCurves": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "benchHighways": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "benchOne": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "benchRun": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "boardPortfolio": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "boxField": {
+        "kind": "object-output",
+        "reason": "It gives a field of boxes with an instance of the class Grid."
+      },
+      "boxPush": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "canalRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "canalWays": {
+        "kind": "object-input",
+        "reason": "It takes the search of the shared ways, an object with methods that keeps its graph and its costs. The procedure highways.route runs the whole router."
+      },
+      "capSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "channelWidth": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "checkOptions": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "checkSchema": {
+        "kind": "object-input",
+        "reason": "It takes a strategy, an object with the method run. The procedure highways.strategies gives the declaration of each option."
+      },
+      "choice": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "clampOptions": {
+        "kind": "object-input",
+        "reason": "It takes a strategy, an object with the method run. The procedure highways.strategies gives the declaration of each option."
+      },
+      "cornersRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "createFamilyRegistry": {
+        "kind": "object-output",
+        "reason": "It gives a family or a registry of families, and each family holds the function that makes its boards."
+      },
+      "createRegistry": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run, and it gives a registry of them."
+      },
+      "crops": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "curriculum": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "curveRuns": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run."
+      },
+      "curveSpace": {
+        "kind": "object-output",
+        "reason": "It gives the free space of a curve, an object with methods."
+      },
+      "defineStrategy": {
+        "kind": "object-input",
+        "reason": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
+      },
+      "distancesFrom": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "divideHighway": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "exactFamily": {
+        "kind": "object-output",
+        "reason": "It gives a family or a registry of families, and each family holds the function that makes its boards."
+      },
+      "fdebLines": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "findStrategy": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "fireflies": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "firstLines": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "freeLines": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "gateStrategy": {
+        "kind": "object-input",
+        "reason": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
+      },
+      "getStrategy": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "groupRun": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run."
+      },
+      "groupSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "growthSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "highwayEdits": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run."
+      },
+      "highwayMoves": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run."
+      },
+      "highwayRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "highwayRouterStrategy": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "highwayRouters": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "highwaysRegistry": {
+        "kind": "object-output",
+        "reason": "It gives a family or a registry of families, and each family holds the function that makes its boards."
+      },
+      "kdeebLines": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "keyOfStrategy": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "laneRoom": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "laneSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "listOptions": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "listStrategies": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "memberStrategy": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "meshWaypoints": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "mlsebLines": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "nudgeRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "optionDefaults": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "outOfBoxes": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "passSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "passesThrough": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "portfolio": {
+        "kind": "callback",
+        "reason": "It takes the members of a portfolio, and each member is a function of the engine."
+      },
+      "portfolioFacts": {
+        "kind": "object-output",
+        "reason": "It gives the key of a portfolio, an object with functions. The procedure highways.routePortfolio gives the pick."
+      },
+      "portfolioKey": {
+        "kind": "object-output",
+        "reason": "It gives the key of a portfolio, an object with functions. The procedure highways.routePortfolio gives the pick."
+      },
+      "portfolioMember": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "portfolioRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "preferences": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "register": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run, and it gives a registry of them."
+      },
+      "repairStrategy": {
+        "kind": "object-input",
+        "reason": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
+      },
+      "repelRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "rerouteRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "rerouteWays": {
+        "kind": "object-input",
+        "reason": "It takes the search of the shared ways, an object with methods that keeps its graph and its costs. The procedure highways.route runs the whole router."
+      },
+      "routerSession": {
+        "kind": "object-input",
+        "reason": "It takes a router, an object with the method route, and it gives a second one."
+      },
+      "routersOf": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "runBenchmark": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "runPipeline": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "sbebLines": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "seamGraph": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "seamsRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "sectionsRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "shapeSkeleton": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "sharedRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "slackSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "springsRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "stableOrderStrategy": {
+        "kind": "object-input",
+        "reason": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
+      },
+      "stepRouterStrategy": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It takes or gives a strategy, an object with the method run. The procedure takes the key of the strategy, checks its options and gives the routes."
+      },
+      "stepRouters": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "strategyKey": {
+        "kind": "object-input",
+        "reason": "It takes strategies, objects with the method run."
+      },
+      "strategyOfKey": {
+        "kind": "hand-written",
+        "procedure": "highways.strategies",
+        "reason": "It takes or gives strategies, objects with the method run. The procedure gives each strategy with its key and its options as data."
+      },
+      "streetEdges": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "stretchSettings": {
+        "kind": "object-output",
+        "reason": "It gives the settings of a sweep of the benchmark, and each setting holds a router or a strategy with its methods."
+      },
+      "sweepGrid": {
+        "kind": "object-input",
+        "reason": "It takes a strategy, an object with the method run. The procedure highways.strategies gives the declaration of each option."
+      },
+      "sweepOf": {
+        "kind": "object-input",
+        "reason": "It takes a strategy, an object with the method run. The procedure highways.strategies gives the declaration of each option."
+      },
+      "sweepRoom": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "sweepSections": {
+        "kind": "object-input",
+        "reason": "It takes a router of the benchmark, an object with the method route. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "tightRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "tracePlan": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "tracing": {
+        "kind": "object-input",
+        "reason": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "trunksRouter": {
+        "kind": "hand-written",
+        "procedure": "highways.route",
+        "reason": "It gives a router, an object with the method route. The procedure takes the key of the router and its options, and it gives the routes."
+      },
+      "waySlacks": {
+        "kind": "object-input",
+        "reason": "It takes the search of the shared ways, an object with methods that keeps its graph and its costs. The procedure highways.route runs the whole router."
+      },
+      "waypointWay": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "withBends": {
+        "kind": "object-input",
+        "reason": "It takes a router, an object with the method route, and it gives a second one."
+      },
+      "withLaneRoom": {
+        "kind": "object-input",
+        "reason": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives one. The procedure highways.route makes the index and runs the whole router."
+      },
+      "withRepair": {
+        "kind": "object-input",
+        "reason": "It takes a router, an object with the method route, and it gives a second one."
+      },
+      "withStableOrder": {
+        "kind": "object-input",
+        "reason": "It takes a router, an object with the method route, and it gives a second one."
+      }
+    }
+  }
+}

@@ -19,18 +19,14 @@ import {
 } from "@procedures/shell/cli";
 import { whisperArgs } from "./engine.js";
 import { parseWhisperJson } from "./parse.js";
-import { requireModel, WHISPER_CLI } from "./programs.js";
+import { requireModel, WHISPER_CLI, type FindSpeechEngineOptions } from "./programs.js";
 import type { Transcript } from "./transcript.js";
 
 /** The default time limit of one run, in milliseconds. A long recording needs more. */
 export const DEFAULT_TIMEOUT_MS = 600_000;
 
 /** The settings of the host for the procedures of this package. The procedure input cannot change them. */
-export interface SpeechHostOptions extends FindProgramOptions {
-  /** The path of `whisper-cli`. Without it, the path comes from the search of `findProgram`. */
-  readonly executable?: string | undefined;
-  /** The folders of the model files of the host. */
-  readonly modelFolders?: readonly string[] | undefined;
+export interface SpeechHostOptions extends FindSpeechEngineOptions {
   /** The folder of the temporary folders (default: the temporary folder of the system). */
   readonly tempFolder?: string | undefined;
 }

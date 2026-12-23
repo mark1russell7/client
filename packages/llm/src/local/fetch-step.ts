@@ -9,6 +9,7 @@
  *
  * Each function has no I/O. The entry `./browser` reads the facts from the browser.
  */
+import { formatOnScale, quantity, type Scale } from "@mark1russell7/quantity";
 import type { FetchRule, LocalModel } from "./models.js";
 
 /** The facts of the connection of a device. Only some browsers give them, so each field can be absent. */
@@ -60,9 +61,12 @@ export function needsTap(model: { readonly fetch: FetchRule; readonly bytes: num
   return model.fetch === "tap" || model.bytes > AUTO_FETCH_MAX_BYTES;
 }
 
+/** The scale of a model file: megabytes with one decimal place, also for a large file. */
+const MEGABYTES: Scale = { steps: [{ unit: "MB", digits: 1, fixed: true }] };
+
 /** This function gives a size in megabytes with one decimal, for example `491.4 MB`. */
 export function megabytes(bytes: number): string {
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  return formatOnScale(quantity(bytes, "B"), MEGABYTES);
 }
 
 /**

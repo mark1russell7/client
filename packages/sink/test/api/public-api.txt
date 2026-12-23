@@ -136,6 +136,8 @@ ServiceGraphNodeView: dist/types.d.ts#ServiceGraphNodeView
 ServiceGraphNodeViewSchema: dist/types.d.ts#ServiceGraphNodeViewSchema
 ServiceView: dist/types.d.ts#ServiceView
 ServiceViewSchema: dist/types.d.ts#ServiceViewSchema
+ShapeCountView: dist/types.d.ts#ShapeCountView
+ShapeCountViewSchema: dist/types.d.ts#ShapeCountViewSchema
 ShapeVerdictView: dist/types.d.ts#ShapeVerdictView
 ShapeVerdictViewSchema: dist/types.d.ts#ShapeVerdictViewSchema
 Signal: dist/types.d.ts#Signal
@@ -305,6 +307,10 @@ SinkTraceInput: dist/types.d.ts#SinkTraceInput
 SinkTraceInputSchema: dist/types.d.ts#SinkTraceInputSchema
 SinkTraceOutput: dist/types.d.ts#SinkTraceOutput
 SinkTraceOutputSchema: dist/types.d.ts#SinkTraceOutputSchema
+SinkTraceShapeInput: dist/types.d.ts#SinkTraceShapeInput
+SinkTraceShapeInputSchema: dist/types.d.ts#SinkTraceShapeInputSchema
+SinkTraceShapeOutput: dist/types.d.ts#SinkTraceShapeOutput
+SinkTraceShapeOutputSchema: dist/types.d.ts#SinkTraceShapeOutputSchema
 SinkTraceShapeRatchetInput: dist/types.d.ts#SinkTraceShapeRatchetInput
 SinkTraceShapeRatchetInputSchema: dist/types.d.ts#SinkTraceShapeRatchetInputSchema
 SinkTraceShapeRatchetOutput: dist/types.d.ts#SinkTraceShapeRatchetOutput
@@ -330,6 +336,8 @@ StitchedTraceView: dist/types.d.ts#StitchedTraceView
 StitchedTraceViewSchema: dist/types.d.ts#StitchedTraceViewSchema
 TRACE_ID_INPUT: dist/types.d.ts#TRACE_ID_INPUT
 TRACE_PAGE_CURSOR: dist/types.d.ts#TRACE_PAGE_CURSOR
+TraceShapeView: dist/types.d.ts#TraceShapeView
+TraceShapeViewSchema: dist/types.d.ts#TraceShapeViewSchema
 TraceView: dist/types.d.ts#TraceView
 TraceViewSchema: dist/types.d.ts#TraceViewSchema
 TraceqlSpanView: dist/types.d.ts#TraceqlSpanView
@@ -391,6 +399,7 @@ sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
 sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
 sinkStitchedTrace: dist/procedures/sink/stitched-trace.d.ts#sinkStitchedTrace
 sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
+sinkTraceShape: dist/procedures/sink/trace-shape.d.ts#sinkTraceShape
 sinkTraceShapeRatchet: dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
 sinkTraceql: dist/procedures/sink/traceql.d.ts#sinkTraceql
 sinkTraces: dist/procedures/sink/traces.d.ts#sinkTraces
@@ -478,6 +487,7 @@ export declare const SINK_ROUTES: {
     readonly logql: "/api/logql";
     readonly promql: "/api/promql";
     readonly traceql: "/api/traceql";
+    readonly traceShape: "/api/trace-shape";
     readonly traceShapeRatchet: "/api/trace-shape/ratchet";
     readonly serviceGraph: "/api/service-graph";
     readonly profiles: "/api/profiles";
@@ -537,6 +547,7 @@ export interface SinkAnswers {
     readonly logql: SinkLogqlOutput;
     readonly promql: SinkPromqlOutput;
     readonly traceql: SinkTraceqlOutput;
+    readonly traceShape: SinkTraceShapeOutput;
     readonly traceShapeRatchet: SinkTraceShapeRatchetOutput;
     readonly serviceGraph: SinkServiceGraphOutput;
     readonly profiles: SinkProfilesOutput;
@@ -557,14 +568,14 @@ export declare class SinkInputError extends Error {
 }
 
 ### dist/api.d.ts#SinkPath
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | "/api/trace-shape" | typeof SINK_NOTES_PATH | typeof SINK_SILENCES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | typeof SINK_NOTES_PATH | typeof SINK_SILENCES_PATH;
 
 ### dist/api.d.ts#SinkPlainRoute
 export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet" | "coverageFloors" | "retiredServices";
 
 ### dist/api.d.ts#SinkQuery
 export type SinkQuery = {
-    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality";
+    readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality" | "traceShape";
     readonly window?: SinkWindow | undefined;
 } | {
     readonly route: "trace";
@@ -1012,6 +1023,9 @@ export declare function sinkStitchedTrace(input: SinkStitchedTraceInput, context
 
 ### dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
 export declare function sinkTraceShapeRatchet(input: SinkTraceShapeRatchetInput, context: SinkContext): Promise<SinkTraceShapeRatchetOutput>;
+
+### dist/procedures/sink/trace-shape.d.ts#sinkTraceShape
+export declare function sinkTraceShape(input: SinkTraceShapeInput, context: SinkContext): Promise<SinkTraceShapeOutput>;
 
 ### dist/procedures/sink/trace.d.ts#sinkTrace
 export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): Promise<SinkTraceOutput>;
@@ -1727,6 +1741,15 @@ export interface ServiceView {
 ### dist/types.d.ts#ServiceViewSchema
 export declare const ServiceViewSchema: z.ZodType<ServiceView>;
 
+### dist/types.d.ts#ShapeCountView
+export interface ShapeCountView {
+    readonly count: number;
+    readonly share: number;
+}
+
+### dist/types.d.ts#ShapeCountViewSchema
+export declare const ShapeCountViewSchema: z.ZodType<ShapeCountView>;
+
 ### dist/types.d.ts#ShapeVerdictView
 export interface ShapeVerdictView {
     readonly service: string;
@@ -2299,6 +2322,22 @@ export interface SinkTraceOutput {
 ### dist/types.d.ts#SinkTraceOutputSchema
 export declare const SinkTraceOutputSchema: z.ZodType<SinkTraceOutput>;
 
+### dist/types.d.ts#SinkTraceShapeInput
+export type SinkTraceShapeInput = SinkWindowInput;
+
+### dist/types.d.ts#SinkTraceShapeInputSchema
+export declare const SinkTraceShapeInputSchema: z.ZodType<SinkTraceShapeInput, Given<SinkTraceShapeInput>>;
+
+### dist/types.d.ts#SinkTraceShapeOutput
+export interface SinkTraceShapeOutput {
+    readonly traces: number;
+    readonly crossService: number;
+    readonly services: readonly TraceShapeView[];
+}
+
+### dist/types.d.ts#SinkTraceShapeOutputSchema
+export declare const SinkTraceShapeOutputSchema: z.ZodType<SinkTraceShapeOutput>;
+
 ### dist/types.d.ts#SinkTraceShapeRatchetInput
 export type SinkTraceShapeRatchetInput = SinkPlainInput;
 
@@ -2413,6 +2452,27 @@ export declare const TRACE_ID_INPUT: RegExp;
 
 ### dist/types.d.ts#TRACE_PAGE_CURSOR
 export declare const TRACE_PAGE_CURSOR: RegExp;
+
+### dist/types.d.ts#TraceShapeView
+export interface TraceShapeView {
+    readonly service: string;
+    readonly spans: number;
+    readonly traces: number;
+    readonly spansPerTrace: {
+        readonly p50: number;
+        readonly p90: number;
+    };
+    readonly deep: ShapeCountView;
+    readonly crossService: ShapeCountView;
+    readonly orphans: ShapeCountView;
+    readonly conventions: ShapeCountView;
+    readonly secrets: number;
+    readonly linked?: ShapeCountView | undefined;
+    readonly danglingLinks?: ShapeCountView | undefined;
+}
+
+### dist/types.d.ts#TraceShapeViewSchema
+export declare const TraceShapeViewSchema: z.ZodType<TraceShapeView>;
 
 ### dist/types.d.ts#TraceView
 export interface TraceView {

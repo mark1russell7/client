@@ -10,6 +10,7 @@ export { infoProcedure } from "./database.info.js";
 export { listProcedure } from "./collections.list.js";
 export { createCollectionProcedure } from "./collections.create.js";
 export { dropProcedure } from "./collections.drop.js";
+export { moveSequenceProcedure } from "./collections.move-sequence.js";
 export { statsProcedure } from "./collections.stats.js";
 
 // Document procedures

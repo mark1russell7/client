@@ -38,9 +38,9 @@ export function liveQueryProcedures(options: LiveQueryProceduresOptions): AnyPro
   const watchMethod = pathToKey(watchPath);
   const readMethod = pathToKey(readPath);
 
-  async function* watch({ since }: LiveWatchInput, context: ProcedureContext): AsyncGenerator<LiveMessage> {
+  async function* watch({ since, log }: LiveWatchInput, context: ProcedureContext): AsyncGenerator<LiveMessage> {
     const source = await sourceOf(context);
-    yield* observedLiveSession(watchMethod, liveSession(source, { since, beatMs, signal: context.signal }));
+    yield* observedLiveSession(watchMethod, liveSession(source, { since, log, beatMs, signal: context.signal }));
   }
 
   return [
@@ -71,11 +71,11 @@ export function liveQueryProcedures(options: LiveQueryProceduresOptions): AnyPro
         output: "json",
         effects: LIVE_READ,
       })
-      .handler((async ({ since, waitMs }: LiveReadInput, context: ProcedureContext) =>
+      .handler((async ({ since, log, waitMs }: LiveReadInput, context: ProcedureContext) =>
         observed(
           readMethod,
           async (): Promise<LiveReadOutput> => {
-            const messages = await liveAnswer(await sourceOf(context), since, waitMs, context.signal);
+            const messages = await liveAnswer(await sourceOf(context), since, waitMs, context.signal, log);
             for (const message of messages) countLiveMessage("server", message.type);
             return { messages };
           },

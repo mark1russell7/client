@@ -341,6 +341,7 @@ A parameter that is not JSON, for example a `Random` with methods, gets a constr
 - The schema of the parameter has the keyword `x-procedures-construct`. It gives the name of the factory and the names of its parameters.
 - A factory is an export with one signature and no type parameter. Its effects are pure, and it gives an object, not a promise.
 - The input of a factory stops at a rest parameter, or at its first optional parameter that is not JSON. A parameter that is not JSON and not optional refuses the factory.
+- A factory can also give a `Result` of `@mark1russell7/optional` whose value has the type. The keyword then has `"result": true`. The value of an `Ok` goes to the function, and an `Err` refuses the call with `VALIDATION_ERROR`. Such a factory counts only when no function gives the type itself.
 - When more than one factory gives the type, the field `constructors` of the overlay names one. Without it, the function stays exempt, and the detail names the factories.
 - Only a parameter of the function gets a constructed input, not a property of a parameter.
 - Before each call, the loader makes a new value with the factory. Thus a call does not change the next call.
@@ -487,6 +488,7 @@ if (built.ok) {
 - The message and the code of an error answer come from terms of the error envelope. The retry rule gives the wait from the header `Retry-After`.
 - A success body that is not JSON, or does not fit the response schema, gives a failure of the kind `server`. Each field has a decoder: `text`, `integer`, `count`, `number`, `bool`, `date` or `any`.
 - `apiOperationIssues(operation)` gives the problems of the structure of a document. Both functions throw for a document with a problem.
+- `apiOperationEffects(operation)`, from the root entry, gives the effects of a procedure that sends the request. The origin is a literal of the document, so the effect names it: `network:api.example.com`. A host can then permit one API and refuse each other origin.
 
 ## The procedures
 

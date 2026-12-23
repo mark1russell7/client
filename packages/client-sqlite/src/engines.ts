@@ -13,10 +13,9 @@
 
 import { existsSync } from "node:fs";
 import type { SqlConnection, SqlStatement } from "@mark1russell7/sqlite/portable";
-import { loadSqlite, type Sqlite } from "./load.js";
+import { type DatabaseTrace, databaseTrace, loadSqlite, MEMORY_PATH, type Sqlite } from "./load.js";
 
-/** The path of a database that is only in memory. */
-export const MEMORY_PATH = ":memory:";
+export { MEMORY_PATH };
 
 /** The engine of a database: `node:sqlite` (`node`). Version 0.61.0 removed the engine `sqljs`. */
 export type SqliteEngineName = "node";
@@ -134,20 +133,21 @@ export async function isNodeSqliteAvailable(): Promise<boolean> {
  * busy timeout makes a write wait for the lock of another process. In WAL mode, `NORMAL` keeps the
  * file consistent after a crash, with fewer disk syncs.
  */
-function openNodeFile(sqlite: Sqlite, path: string, busyTimeoutMs: number): ConnectionDatabase {
+function openNodeFile(sqlite: Sqlite, path: string, busyTimeoutMs: number, trace: DatabaseTrace): ConnectionDatabase {
   return new ConnectionDatabase(
     sqlite.openDatabase(path, {
       wal: "when-writable",
       synchronous: "NORMAL",
       busyTimeoutMs: Math.max(0, Math.floor(busyTimeoutMs)),
       makeFolder: true,
+      trace,
     }),
   );
 }
 
 /** This function opens a database in memory with `node:sqlite`. */
-function openNodeMemory(sqlite: Sqlite): ConnectionDatabase {
-  return new ConnectionDatabase(sqlite.openDatabase(MEMORY_PATH, { wal: false }));
+function openNodeMemory(sqlite: Sqlite, trace: DatabaseTrace): ConnectionDatabase {
+  return new ConnectionDatabase(sqlite.openDatabase(MEMORY_PATH, { wal: false, trace }));
 }
 
 /**
@@ -164,6 +164,8 @@ export class OpenDatabase {
   private readonly sqlite: Sqlite;
   private readonly path: string;
   private readonly busyTimeoutMs: number;
+  /** The trace of each connection of this path. The database in memory before the first write has the name of the file too. */
+  private readonly trace: DatabaseTrace;
 
   readonly engine: SqliteEngineName = "node";
   /** The current database. It changes when the storage makes the file. */
@@ -174,18 +176,19 @@ export class OpenDatabase {
    */
   waiting: boolean;
 
-  constructor(sqlite: Sqlite, path: string, busyTimeoutMs: number) {
+  constructor(sqlite: Sqlite, path: string, busyTimeoutMs: number, trace: DatabaseTrace) {
     this.sqlite = sqlite;
     this.path = path;
     this.busyTimeoutMs = busyTimeoutMs;
+    this.trace = trace;
     if (path === MEMORY_PATH) {
-      this.db = openNodeMemory(sqlite);
+      this.db = openNodeMemory(sqlite, trace);
       this.waiting = false;
     } else if (existsSync(path)) {
-      this.db = openNodeFile(sqlite, path, busyTimeoutMs);
+      this.db = openNodeFile(sqlite, path, busyTimeoutMs, trace);
       this.waiting = false;
     } else {
-      this.db = openNodeMemory(sqlite);
+      this.db = openNodeMemory(sqlite, trace);
       this.waiting = true;
     }
   }
@@ -193,7 +196,7 @@ export class OpenDatabase {
   /** This method opens the file and copies the schema to it, before the first write. */
   makeFile(copy: CopySchema): void {
     if (!this.waiting) return;
-    const file = openNodeFile(this.sqlite, this.path, this.busyTimeoutMs);
+    const file = openNodeFile(this.sqlite, this.path, this.busyTimeoutMs, this.trace);
     try {
       copy(this.db, file);
     } catch (error) {
@@ -226,5 +229,5 @@ function noNodeSqlite(): Error {
 export async function openEngine(path: string, busyTimeoutMs: number): Promise<OpenDatabase> {
   const sqlite = await loadNodeSqlite();
   if (!sqlite) throw noNodeSqlite();
-  return new OpenDatabase(sqlite, path, busyTimeoutMs);
+  return new OpenDatabase(sqlite, path, busyTimeoutMs, await databaseTrace(path));
 }

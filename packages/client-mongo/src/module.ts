@@ -15,6 +15,7 @@ import { infoProcedure } from "./procedures/database.info.js";
 import { listProcedure } from "./procedures/collections.list.js";
 import { createCollectionProcedure } from "./procedures/collections.create.js";
 import { dropProcedure } from "./procedures/collections.drop.js";
+import { moveSequenceProcedure } from "./procedures/collections.move-sequence.js";
 import { statsProcedure } from "./procedures/collections.stats.js";
 import { findProcedure } from "./procedures/documents.find.js";
 import { getProcedure } from "./procedures/documents.get.js";
@@ -42,6 +43,7 @@ export const procedures: readonly AnyProcedure[] = [
   listProcedure,
   createCollectionProcedure,
   dropProcedure,
+  moveSequenceProcedure,
   statsProcedure,
   // Documents
   findProcedure,

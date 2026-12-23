@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { mcpTools, packages, procedures } from "../data";
+import { mcpTools, packages } from "../data";
+import { allProcedures as procedures } from "../data/all-procedures";
 import { counts } from "../data/site";
 import { metaOf, needsCatalog, staticPages } from "./seo";
 
