@@ -340,6 +340,40 @@ describe("the remote of a live query", () => {
     await expect(liveQueryRemote(strategy, { idleMs: 10 }).getChangesSince()).rejects.toThrow("no message for the idle time");
   });
 
+  it("the close ends a read that waits for the server", async () => {
+    const signals: AbortSignal[] = [];
+    const strategy: LiveStrategy = {
+      name: "local",
+      open: (_, signal) => {
+        signals.push(signal as AbortSignal);
+        return { [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("The call stopped")), { once: true })) }) };
+      },
+    };
+    const remote = liveQueryRemote(strategy, { idleMs: 60_000 });
+    const read = remote.getAll();
+    await sleep(0);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+    await remote.close();
+    await expect(read).rejects.toMatchObject({ code: "LIVE_CLOSED" });
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+  });
+
+  it("a second stop of an old listener does not end the listener after it", async () => {
+    const source = memoryLiveSource();
+    source.write(set("a", 1));
+    const remote = liveQueryRemote({ name: "local", open: (since, signal) => liveSession(source, { since, signal, beatMs: 1_000 }) });
+    const stop = remote.subscribe({ onChanges: () => undefined, onGap: () => undefined });
+    stop();
+    const pushed: LiveRemoteChanges[] = [];
+    remote.subscribe({ onChanges: (changes) => pushed.push(changes), onGap: () => undefined });
+    await remote.getChangesSince();
+    stop();
+    source.write(set("b", 1));
+    await until(() => pushed.length === 1);
+    expect(pushed[0]!.changed.map(([id]) => id)).toEqual(["b"]);
+    await remote.close();
+  });
+
   it("the waits double up to the longest wait, and a listener that stops ends them", async () => {
     let now = 0;
     const waits: number[] = [];
