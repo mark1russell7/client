@@ -59,7 +59,13 @@ describe.each([1, 2, 3])("the fault suite with the seed %i", (seed) => {
 
       // The card comes on a good connection. Its Keep goes through the faults, and it can go two times.
       const card = eventOf(await all(personOn(web.port, "pat").say({ text: `add_note ${JSON.stringify({ title: `Note ${String(index)}`, text: "x" })}` })), "action");
-      expect(await until(() => personOn(proxy.port, "pat").call("copilot.act", { id: card.id, keep: true }, limit()), failed)).toMatchObject({ kept: true });
+      const keep = async (): Promise<{ readonly kept: boolean }> => {
+        const answer = await personOn(proxy.port, "pat").call<{ readonly kept?: unknown }>("copilot.act", { id: card.id, keep: true }, limit());
+        // A frame that comes two times can put the head of a reply into its body. Such an answer tells nothing, so the page sends the Keep again.
+        if (typeof answer.kept !== "boolean") throw new Error("the answer of the Keep is broken");
+        return { kept: answer.kept };
+      };
+      expect(await until(keep, failed)).toEqual({ kept: true });
     }
 
     const asked = host.sessions.flatMap((session) => session.asked).flatMap((text) => /Question \d+$/.exec(text)?.[0] ?? []);
