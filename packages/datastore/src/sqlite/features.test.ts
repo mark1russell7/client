@@ -76,7 +76,10 @@ describe("a Node.js with no authorizer", () => {
     try {
       const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
       expect([adapter.native, adapter.capabilities["native-read"].level, adapter.capabilities["native-write"].level]).toEqual([undefined, "none", "none"]);
-      await adapter.close();
+      const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter, native: { writes: true, record: () => undefined } });
+      expect(await rejects(() => store.native.read("SELECT 1"), "a read")).toMatchObject({ code: "NO_CAPABILITY", capability: "native-read" });
+      expect(await rejects(() => store.native.write("SELECT 1"), "a write")).toMatchObject({ code: "NO_CAPABILITY", capability: "native-write" });
+      await store.close();
     } finally {
       prototype.setAuthorizer = setAuthorizer;
     }

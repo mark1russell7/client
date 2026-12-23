@@ -17,6 +17,7 @@ import { createDatastoreModule } from "../module.js";
 import { sqliteAdapter } from "../sqlite/index.js";
 import { DATASTORE_ATTRIBUTES, DATASTORE_SCOPE } from "../telemetry.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
+import { HAS_AUTHORIZER } from "../../test/authorizer.js";
 import { callIn, openStoreHost } from "../../test/open-store.js";
 import type { NativeWriteOutput } from "./procedure-schemas.js";
 
@@ -33,7 +34,8 @@ function garden(options: Partial<NativeOptions> = {}): { readonly store: Datasto
 /** The parts of a record that a clock does not change. */
 const partsOf = ({ at, ms, ...run }: NativeRun): object => (expect(at).toBeGreaterThan(0), expect(ms).toBeGreaterThanOrEqual(0), run);
 
-describe("a text in the language of a store", () => {
+// The tests on SQLite need its authorizer. The test of a Node.js with none is in `src/sqlite/features.test.ts`.
+describe.runIf(HAS_AUTHORIZER)("a text in the language of a store", () => {
   it("runs in a session of reads, and the store refuses a write in it", async () => {
     const { store, runs } = garden({ writes: true });
     expect(await store.native.read("SELECT ? AS n, ? AS word", { values: [1, "a"], by: "ada" })).toEqual({ rows: [{ n: 1, word: "a" }], more: false });
@@ -117,7 +119,7 @@ describe("the procedures of the special parts of a store", () => {
     expect(own.map(({ path, effects }) => [path.join("."), effects?.writes, effects?.destructive])).toEqual([["datastore.feature.list", [], false], ["datastore.native.read", [], false], ["datastore.native.write", ["datastore"], true]]);
   });
 
-  it("give the features, the rows, the confirm step and the errors of the store as answers", async () => {
+  it.runIf(HAS_AUTHORIZER)("give the features, the rows, the confirm step and the errors of the store as answers", async () => {
     const { store, runs } = garden({ writes: true });
     const host = createRegistry(createDatastoreModule({ openStoreOf: () => store, callerOf: () => "ada" }));
     const call = <T = unknown>(name: string, input: object = {}): Promise<T> => callIn<T>(host, `datastore.${name}`, { store: "garden", ...input });
@@ -149,7 +151,7 @@ describe("the procedures of the special parts of a store", () => {
   });
 });
 
-describe("the telemetry of a text", () => {
+describe.runIf(HAS_AUTHORIZER)("the telemetry of a text", () => {
   const capture = captureTelemetry();
   let unregister: () => void = () => undefined;
   beforeAll(() => {
