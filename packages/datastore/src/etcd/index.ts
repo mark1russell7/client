@@ -10,6 +10,7 @@
  *   until the option `writes` is `true`.
  */
 
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { StorageListeners } from "@procedures/collections";
 import type { StoreAdapter, StoreContainer } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
@@ -120,7 +121,7 @@ async function* linesOf(body: AsyncIterable<Uint8Array>): AsyncIterable<string> 
  */
 async function* messagesOf<T>({ url, fetch, headers }: EtcdAdapterOptions, path: string, body: unknown, signal?: LiveSignal): AsyncIterable<T> {
   const request = { method: "POST" as const, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), ...(signal && { signal }) };
-  const response = await fetch(url.replace(/\/+$/, "") + path, request).catch(() => undefined);
+  const response = await fetch(withoutEndSlash(url) + path, request).catch(() => undefined);
   if (response === undefined) throw new Error(`The etcd server gave no answer to ${path}`);
   if (!response.ok || response.body === null) throw new Error(`The etcd server refused ${path} with the status ${response.status}`);
   try {
