@@ -23,6 +23,8 @@ npm install @procedures/shell
   - [shell.exec](#shellexec)
   - [shell.which](#shellwhich)
   - [shell.parse](#shellparse)
+  - [shell.lock.read](#shelllockread)
+- [Lock files](#lock-files)
 - [Use Cases](#use-cases)
 - [Cross-Platform Notes](#cross-platform-notes)
 - [Integration](#integration)
@@ -40,6 +42,7 @@ npm install @procedures/shell
 - **shell.which** - Find command paths cross-platform
 - **shell.stream** - Run a command with arguments, and give each output line while it runs
 - **shell.parse** - Read a command line into argument lists, with no shell
+- **shell.lock.read** - Read the owner and the state of a lock file
 
 This package is the **foundation** for all CLI wrapper packages.
 
@@ -253,6 +256,7 @@ console.log(result.stdout);
 | `shell.exec` | Execute command string through shell |
 | `shell.which` | Find full path to a command |
 | `shell.parse` | Read a command line into argument lists |
+| `shell.lock.read` | Read the owner and the state of a lock file |
 
 ---
 
@@ -385,6 +389,54 @@ await client.exec(["shell", "parse"], { command: "echo $HOME" });
 | `character` | A control character or half of a surrogate pair |
 
 The function `readCommandLine` of `@procedures/shell/command` gives the same result without a client.
+
+---
+
+### shell.lock.read
+
+Read a lock file of `@procedures/shell/lock`. The procedure tells what a waiter does with the lock, and it changes nothing.
+
+```typescript
+await client.exec(["shell", "lock", "read"], { path: ".git/push.lock" });
+// { state: "none" }
+// { state: "held", ageMs: 1200, owner: { pid: 4711, start: 1766480000000, host: "box", at: "2026-12-23T09:00:00.000Z" } }
+// { state: "free", ageMs: 1200, owner: { … }, reason: "owner-stopped", why: "its owner, process 4711, stopped" }
+```
+
+---
+
+## Lock files
+
+A lock file is a file that one process at a time holds. The entry `@procedures/shell/lock` gives such a lock to the processes of one computer. It registers no procedures.
+
+```typescript
+import { withFileLock } from "@procedures/shell/lock";
+
+const policy = { staleMs: 120_000, checkAfterMs: 10_000, pauseMs: 100, tries: 600 };
+await withFileLock(".git/push.lock", policy, () => push(), () => new Error("Another process pushes"));
+```
+
+- The holder writes its owner record into the file: the process ID, its start time, the computer and the time.
+- A waiter removes the lock of a stopped process at once. It also removes the lock when a new process has the process ID of the owner.
+- A lock older than `staleMs` goes, also when its owner runs. Make the time longer than your longest work.
+- A lock of another computer, or a file with another text, has only the rule of its age.
+- The end of the work and the exit of the process remove the lock. A holder removes only a file with its own record.
+
+| Function | What it does |
+|---|---|
+| `withFileLock(file, policy, work, busy)` | It does `work` while this process holds the lock. The callers of one process stand in one line. |
+| `acquireLockAsync(file, policy)` | It waits for the lock. It gives the text of the lock, or null when the tries end. |
+| `acquireLockUnless(file, policy, done)` | It does the same, and it stops the wait when `done()` is true. |
+| `acquireLock(file, policy)` | It gives the steps of the wait as a generator, for a caller that must be synchronous. |
+| `releaseLock(file, text)` | It removes the lock that this process holds. |
+| `readLock(file)`, `judgeLock(found, policy)` | They read a lock, and tell what a waiter does with it. |
+
+With an SDK of OpenTelemetry, the lock files give these signals in the scope `FILE_LOCK_SCOPE` (`@procedures/shell/lock`):
+
+- Each wait is a point of the histogram `procedure.file_lock.wait.duration`. Its attribute `procedure.file_lock.outcome` is `held`, `timeout`, `abandoned` or `error`.
+- A wait with a pause is a span `file_lock.wait`. A free lock gives no span.
+- The removal of the lock of another holder is the log record `procedure.file_lock.freed`, with the reason and the age.
+- The span and the record have the base name of the file, and no signal has its folder.
 
 ---
 

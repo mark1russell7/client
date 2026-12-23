@@ -46,6 +46,11 @@
       "import": "./dist/command/index.js",
       "default": "./dist/command/index.js"
     },
+    "./lock": {
+      "types": "./dist/lock.d.ts",
+      "import": "./dist/lock.js",
+      "default": "./dist/lock.js"
+    },
     "./cli": {
       "types": "./dist/cli/index.d.ts",
       "import": "./dist/cli/index.js",

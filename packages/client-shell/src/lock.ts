@@ -1,0 +1,436 @@
+/**
+ * `@procedures/shell/lock`: a lock file is a file that one process at a time holds. The processes of one computer use it
+ * to do a piece of work one after the other, for example a push or an install. This entry point registers no procedures.
+ *
+ * - The holder writes its owner record into the file. The record has its process ID, its start time, the name of the
+ *   computer and the time of the write. The file then tells which process holds it.
+ * - A waiter removes at once a lock whose owner process stopped. It also removes a lock when a new process has the
+ *   process ID of the record. The proof is the start time: the process started after the lock was written.
+ * - A lock older than the stale time goes, as before. A lock of the old format (`<pid> <time>`, no owner record) and a
+ *   lock of another computer keep only this rule.
+ * - The holder removes its lock at the end of its work, and an exit handler removes it at the exit of the process.
+ *   Each removal removes only a file that has the record of this process. Thus a holder does not remove the lock of
+ *   another holder at any time.
+ * - Each removal holds the removal lock `<file>.rm` for its read and its delete. Only a removal deletes a lock file,
+ *   and a new lock file comes only with the `wx` flag in the place of no file. Thus the file that the removal read
+ *   is the file that it deletes. Without the removal lock, a second waiter could remove the same old lock and write
+ *   its new lock between the read and the delete. Then the delete removed the new lock, and two processes held the lock.
+ *
+ * With an SDK of OpenTelemetry, each wait gives a point of a histogram, and a wait with a pause gives a span. The removal of
+ * the lock of another holder gives a log record. `lock-telemetry.ts` tells the names.
+ */
+
+import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { execProgram, type ExecProgramError } from "./command/exec.js";
+import { spawnProgramSync } from "./command/spawn.js";
+import { startLockWait, type LockWaitEnd } from "./lock-telemetry.js";
+
+export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
+
+/** The owner record of a lock file. */
+export interface LockOwner {
+  /** The process ID of the holder. */
+  readonly pid: number;
+  /** The start time of the holder in ms after the epoch, from `performance.timeOrigin`. */
+  readonly start: number;
+  /** The name of the computer of the holder. A process ID tells nothing on another computer. */
+  readonly host: string;
+  /** The time of the write of the lock, as an ISO text. */
+  readonly at: string;
+}
+
+/** What a waiter finds in the place of the lock. */
+export type LockFound =
+  | { readonly kind: "none" }
+  /** A lock of the old format, a lock of another computer, or a text that is not a record. Only its age tells something. */
+  | { readonly kind: "unknown"; readonly text: string; readonly ageMs: number }
+  | { readonly kind: "owner"; readonly text: string; readonly ageMs: number; readonly owner: LockOwner };
+
+/** The rules of a lock. */
+export interface LockPolicy {
+  /** A lock older than this time goes, also when its owner runs. */
+  readonly staleMs: number;
+  /**
+   * The age of a lock with a live owner before the waiter asks for the start time of the owner. A usual holder ends
+   * before this time, so a usual wait starts no process. On Windows, the start time costs one PowerShell.
+   */
+  readonly checkAfterMs: number;
+}
+
+/** The rules of a wait for a lock. */
+export interface WaitPolicy extends LockPolicy {
+  /** The time between two tries. */
+  readonly pauseMs: number;
+  /** The number of tries before the waiter stops. */
+  readonly tries: number;
+}
+
+/** What the waiter does with a lock. `start`: the waiter needs the start time of the process first. */
+export type LockVerdict =
+  | { readonly kind: "wait" }
+  | { readonly kind: "start"; readonly pid: number }
+  | { readonly kind: "free"; readonly why: string; readonly reason: LockFreeReason };
+
+/** The class of the reason why a waiter removes a lock. The owner stopped, the lock is too old, or its process ID is in use again. */
+export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
+
+/** One step of a wait for a lock: a pause, or a question for the start time of a process. */
+export type LockStep = { readonly kind: "pause"; readonly ms: number } | { readonly kind: "start"; readonly pid: number };
+
+/**
+ * The time after the write of a lock before which a process can be the owner. A start time on Linux comes from ticks
+ * of 10 ms, and a correction of the clock can move a time a little. The margin keeps a live owner safe from these errors.
+ */
+export const START_MARGIN_MS = 1000;
+
+/** The start time of this process in ms after the epoch. */
+export const SELF_START: number = Math.round(performance.timeOrigin);
+
+/** This function gives the owner record of this process, with the time of the write. */
+export function selfOwner(now: Date = new Date()): LockOwner {
+  return { pid: process.pid, start: SELF_START, host: hostname(), at: now.toISOString() };
+}
+
+/** This function gives the text of a lock file for an owner record. */
+export const lockText = (owner: LockOwner): string => `${JSON.stringify(owner)}\n`;
+
+/** This function reads an owner record from the text of a lock, or gives null for an old lock or another text. */
+export function parseOwner(text: string): LockOwner | null {
+  try {
+    const value = JSON.parse(text) as Partial<LockOwner> | null;
+    if (typeof value !== "object" || value === null) return null;
+    const { pid, start, host, at } = value;
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
+    if (typeof start !== "number" || !Number.isFinite(start) || typeof host !== "string" || typeof at !== "string" || !Number.isFinite(Date.parse(at))) return null;
+    return { pid, start, host, at };
+  } catch {
+    return null;
+  }
+}
+
+/** This function reads the place of a lock. A file that goes during the read gives `none`. */
+export function readLock(file: string, now: number = Date.now()): LockFound {
+  let text: string;
+  let mtimeMs: number;
+  try {
+    text = readFileSync(file, "utf8");
+    mtimeMs = statSync(file).mtimeMs;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { kind: "none" };
+    throw error;
+  }
+  // The time of a file has parts of a ms, and `now` has none. So the time of a new file can be after `now`.
+  const ageMs = Math.max(0, now - mtimeMs);
+  const owner = parseOwner(text);
+  return owner ? { kind: "owner", text, ageMs, owner } : { kind: "unknown", text, ageMs };
+}
+
+/** This function tells if a process with this ID runs. The check starts no process. */
+export function processRuns(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: the process runs, but it is a process of a different user.
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** The PowerShell command that gives the start time of a process in ms after the epoch. */
+const startCommand = (pid: number): string => `[DateTimeOffset]::new((Get-Process -Id ${pid} -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds()`;
+const POWERSHELL_ARGS = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"];
+
+/** This function gives the start time of a process on Linux from `/proc`, or null. It starts no process. */
+function linuxStart(pid: number): number | null {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    // The name of the command is in parentheses and can hold spaces. Field 22, the start, is field 20 after the name.
+    const ticks = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]);
+    const uptime = Number(readFileSync("/proc/uptime", "utf8").split(" ")[0]);
+    if (!Number.isFinite(ticks) || !Number.isFinite(uptime)) return null;
+    // The kernel counts the start in ticks after the boot, with 100 ticks in each second (USER_HZ).
+    return Math.round(Date.now() - (uptime - ticks / 100) * 1000);
+  } catch {
+    return null;
+  }
+}
+
+const startValue = (out: string | undefined, ok: boolean): number | null => {
+  const value = Number((out ?? "").trim());
+  return ok && Number.isInteger(value) && value > 0 ? value : null;
+};
+
+/**
+ * This function gives the start time of a process, in ms after the epoch, or null when it cannot find it.
+ * On Linux, it reads `/proc` and starts no process. On Windows, it starts one PowerShell.
+ */
+export function processStart(pid: number): number | null {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  if (process.platform === "linux") return linuxStart(pid);
+  if (process.platform === "win32") {
+    const result = spawnProgramSync("powershell.exe", [...POWERSHELL_ARGS, startCommand(pid)], { encoding: "utf8", windowsHide: true, timeout: 30_000 });
+    return startValue(result.stdout, result.status === 0);
+  }
+  return null;
+}
+
+/** This function does the same as `processStart`, but it does not block. A server uses it. */
+export function processStartAsync(pid: number): Promise<number | null> {
+  if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve(null);
+  if (process.platform === "linux") return Promise.resolve(linuxStart(pid));
+  if (process.platform !== "win32") return Promise.resolve(null);
+  return execProgram("powershell.exe", [...POWERSHELL_ARGS, startCommand(pid)], { windowsHide: true, timeout: 30_000 }).then(
+    ({ stdout }) => startValue(stdout, true),
+    (error: ExecProgramError) => startValue(error.stdout, false),
+  );
+}
+
+const minutes = (ms: number): string => `${Math.round(ms / 60_000)} min`;
+
+/**
+ * This function tells what a waiter does with a lock that it found.
+ *
+ * - A lock with no owner record, or with the record of another computer: it goes when it is older than the stale time.
+ * - A lock whose owner process stopped: it goes at once.
+ * - A lock older than the stale time: it goes, also when its owner runs.
+ * - A lock of a live process ID: the waiter waits. After `checkAfterMs`, it asks for the start time of the process
+ *   one time (`started`). A process that started after the write of the lock is not the owner, so the lock goes.
+ *
+ * @param started The start time of the process of the record: undefined when the waiter did not ask yet, null when it is not known.
+ */
+export function judgeLock(found: Exclude<LockFound, { kind: "none" }>, policy: LockPolicy, runs: (pid: number) => boolean = processRuns, started?: number | null): LockVerdict {
+  if (found.kind === "unknown" || found.owner.host !== hostname()) {
+    return found.ageMs > policy.staleMs ? { kind: "free", why: `it is older than ${minutes(policy.staleMs)}`, reason: "stale" } : { kind: "wait" };
+  }
+  const { owner } = found;
+  if (!runs(owner.pid)) return { kind: "free", why: `its owner, process ${owner.pid}, stopped`, reason: "owner-stopped" };
+  if (found.ageMs > policy.staleMs) return { kind: "free", why: `it is older than ${minutes(policy.staleMs)}`, reason: "stale" };
+  // This process knows its own start time, so the check of its own ID needs no question.
+  if (owner.pid === process.pid) return owner.start === SELF_START ? { kind: "wait" } : { kind: "free", why: `process ${owner.pid} is now this process, so its owner stopped`, reason: "pid-reused" };
+  if (found.ageMs < policy.checkAfterMs) return { kind: "wait" };
+  if (started === undefined) return { kind: "start", pid: owner.pid };
+  const at = Date.parse(owner.at);
+  if (started !== null && started > at + START_MARGIN_MS) return { kind: "free", why: `process ${owner.pid} started after the lock, so it is a new process with the ID of the owner`, reason: "pid-reused" };
+  return { kind: "wait" };
+}
+
+/**
+ * The time that a removal waits for the removal lock of another process. A removal holds that lock for one read and
+ * one delete, so a usual wait is much shorter.
+ */
+export const REMOVE_WAIT_MS = 200;
+
+/** A removal lock older than this time is the lock of a process that stopped in its removal. It goes. */
+export const REMOVE_STALE_MS = 10_000;
+
+/** This function gives the name of the removal lock of a lock file. */
+export const removalLock = (file: string): string => `${file}.rm`;
+
+/** This function waits for some ms and blocks the thread. An exit handler cannot wait for a timer. */
+const sleepSync = (ms: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+/**
+ * This function takes the removal lock of a lock file. It tells if it has the removal lock.
+ * On Windows, a file that another process deletes at this time can give EPERM or EBUSY for a short time, as EEXIST does.
+ */
+function takeRemoval(file: string): boolean {
+  const rm = removalLock(file);
+  const until = Date.now() + REMOVE_WAIT_MS;
+  for (;;) {
+    try {
+      writeFileSync(rm, lockText(selfOwner()), { flag: "wx" });
+      return true;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST" && !(process.platform === "win32" && (code === "EPERM" || code === "EBUSY"))) throw error;
+    }
+    try {
+      if (Date.now() - statSync(rm).mtimeMs > REMOVE_STALE_MS) {
+        rmSync(rm, { force: true });
+        continue;
+      }
+    } catch (error) {
+      // The other removal ended between the write and the stat: try again at once.
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    if (Date.now() >= until) return false;
+    sleepSync(1);
+  }
+}
+
+/** The locks that this process holds: the file and the text that this process wrote into it. */
+const held = new Map<string, string>();
+let exitHandler = false;
+
+/**
+ * This function removes a lock file only when it holds this text. It tells if the file is gone.
+ * The read and the delete occur while it holds the removal lock, so no other removal occurs between them.
+ * When another removal holds the removal lock for more than `REMOVE_WAIT_MS`, the file stays, and the result is false.
+ */
+export function removeIfSame(file: string, text: string): boolean {
+  try {
+    if (!takeRemoval(file)) return false;
+  } catch (error) {
+    // No folder: the lock file is gone too.
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  }
+  try {
+    if (readFileSync(file, "utf8") !== text) return false;
+    rmSync(file, { force: true });
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  } finally {
+    try {
+      rmSync(removalLock(file), { force: true });
+    } catch {
+      // A removal lock that stays goes after REMOVE_STALE_MS.
+    }
+  }
+}
+
+/**
+ * This function removes each lock that this process holds, when the file still has the record of this process.
+ * The exit handler of the process uses it. It is synchronous, as an exit handler must be.
+ */
+export function releaseHeld(): void {
+  for (const [file, text] of held) removeIfSame(file, text);
+  held.clear();
+}
+
+/** This function records a lock that this process holds. The first lock adds the exit handler. */
+function hold(file: string, text: string): void {
+  held.set(file, text);
+  if (exitHandler) return;
+  exitHandler = true;
+  process.on("exit", releaseHeld);
+}
+
+/** This function removes a lock that this process holds, when the file still has the record of this process. */
+export function releaseLock(file: string, text: string): void {
+  removeIfSame(file, text);
+  if (held.get(file) === text) held.delete(file);
+}
+
+/** This function tells if this process holds the lock file. A test uses it. */
+export const holds = (file: string): boolean => held.has(file);
+
+/**
+ * The steps of a wait for a lock. The result is the text of the lock of this process, or null when the tries end.
+ * A runner does each step: a pause, or the start time of a process (the runner gives the number or null back).
+ */
+export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: number) => boolean = processRuns): Generator<LockStep, string | null, unknown> {
+  // The start time of the process of the record, for one text of the lock. A new text needs a new question.
+  let asked: { readonly text: string; readonly started: number | null } | undefined;
+  const wait = startLockWait(file);
+  // A runner that stops the steps before their end has no need for the lock.
+  let end: LockWaitEnd = "abandoned";
+  let fault: unknown;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const text = lockText(selfOwner());
+      try {
+        writeFileSync(file, text, { flag: "wx" });
+        hold(file, text);
+        end = "held";
+        return text;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      const found = readLock(file);
+      if (found.kind === "none") continue;
+      let started = asked?.text === found.text ? asked.started : undefined;
+      let verdict = judgeLock(found, policy, runs, started);
+      if (verdict.kind === "start") {
+        const answer = yield { kind: "start", pid: verdict.pid };
+        started = typeof answer === "number" ? answer : null;
+        asked = { text: found.text, started };
+        verdict = judgeLock(found, policy, runs, started);
+      }
+      // A removal that fails waits as a live lock does, so the loop does not turn without a pause.
+      if (verdict.kind === "free" && removeIfSame(file, found.text)) {
+        wait.freed(verdict.reason, found.ageMs);
+        continue;
+      }
+      if (attempt >= policy.tries) {
+        end = "timeout";
+        return null;
+      }
+      wait.paused();
+      yield { kind: "pause", ms: policy.pauseMs };
+    }
+  } catch (error) {
+    end = "error";
+    fault = error;
+    throw error;
+  } finally {
+    wait.end(end, fault);
+  }
+}
+
+/** This function does the steps of a wait for a lock with timers. It gives the text of the lock, or null. */
+export async function acquireLockAsync(file: string, policy: WaitPolicy, runs: (pid: number) => boolean = processRuns, startOf: (pid: number) => Promise<number | null> = processStartAsync): Promise<string | null> {
+  const got = await acquireLockUnless(file, policy, () => false, runs, startOf);
+  return got.kind === "held" ? got.text : null;
+}
+
+/** The result of `acquireLockUnless()`: the lock and its text, the end of the need for the lock, or the end of the tries. */
+export type LockWait = { readonly kind: "held"; readonly text: string } | { readonly kind: "done" } | { readonly kind: "timeout" };
+
+/**
+ * This function does the steps of a wait for a lock with timers, as `acquireLockAsync()` does. Before each pause, it asks
+ * `done()`. When `done()` is true, the waiter has no need for the lock: the wait ends, and the result is `done`. For example,
+ * the install of a lockfile waits for the lock of another install. When the other install records the same lockfile, the
+ * wait ends before the other command releases the lock. The wait holds no lock at a pause, so the end leaves no lock.
+ */
+export async function acquireLockUnless(file: string, policy: WaitPolicy, done: () => boolean, runs: (pid: number) => boolean = processRuns, startOf: (pid: number) => Promise<number | null> = processStartAsync): Promise<LockWait> {
+  const steps = acquireLock(file, policy, runs);
+  let next = steps.next();
+  while (!next.done) {
+    const step = next.value;
+    if (step.kind === "pause") {
+      if (done()) {
+        steps.return(null);
+        return { kind: "done" };
+      }
+      await new Promise((resolve) => setTimeout(resolve, step.ms));
+      next = steps.next();
+    } else {
+      next = steps.next(await startOf(step.pid));
+    }
+  }
+  return next.value === null ? { kind: "timeout" } : { kind: "held", text: next.value };
+}
+
+/** The last holder of each lock file in this process. */
+const lines = new Map<string, Promise<void>>();
+
+/**
+ * This function does `work` while this process holds the lock file. The callers of this process stand in one line, so only a
+ * wait for another process does a pause. The work must not ask for the same lock.
+ * The function throws `busy()` when another process keeps the lock.
+ */
+export function withFileLock<T>(file: string, policy: WaitPolicy, work: () => Promise<T>, busy: () => Error): Promise<T> {
+  const done = (lines.get(file) ?? Promise.resolve()).then(async () => {
+    const text = await acquireLockAsync(file, policy);
+    if (text === null) throw busy();
+    try {
+      return await work();
+    } finally {
+      releaseLock(file, text);
+    }
+  });
+  const tail = done.then(
+    () => undefined,
+    () => undefined,
+  );
+  lines.set(file, tail);
+  void tail.then(() => {
+    if (lines.get(file) === tail) lines.delete(file);
+  });
+  return done;
+}

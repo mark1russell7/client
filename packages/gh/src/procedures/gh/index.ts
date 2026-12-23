@@ -17,4 +17,5 @@ export { ghIssueComment } from "./issue/comment.js";
 export { ghWorkflowRun } from "./workflow/run.js";
 export { ghRunDownload } from "./run/download.js";
 export { ghRunLog } from "./run/log.js";
+export { ghRunWaiting } from "./run/waiting.js";
 export { ghApi } from "./api.js";

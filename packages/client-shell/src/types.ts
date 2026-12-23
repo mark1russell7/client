@@ -4,6 +4,7 @@
 
 import * as z from "zod";
 import type { CommandLineRead } from "./command/parse.js";
+import type { LockFreeReason, LockOwner } from "./lock.js";
 
 // =============================================================================
 // shell.run Types
@@ -157,6 +158,26 @@ export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
 export type ShellParseOutput = CommandLineRead;
 
 // =============================================================================
+// shell.lock.read Types - Read the owner and the state of a lock file
+// =============================================================================
+
+export const ShellLockReadInputSchema: z.ZodObject<{
+  path: z.ZodString;
+  staleMs: z.ZodDefault<z.ZodNumber>;
+}> = z.object({
+  path: z.string().describe("The path of the lock file"),
+  staleMs: z.number().nonnegative().default(120_000).describe("The age in milliseconds after which a waiter removes the lock, also when its owner runs (default: 120000)"),
+});
+
+export type ShellLockReadInput = z.infer<typeof ShellLockReadInputSchema>;
+
+/** The result of shell.lock.read: no file, a lock that a waiter respects, or a lock that a waiter removes. */
+export type ShellLockReadOutput =
+  | { state: "none" }
+  | { state: "held"; ageMs: number; owner?: LockOwner | undefined }
+  | { state: "free"; ageMs: number; owner?: LockOwner | undefined; reason: LockFreeReason; why: string };
+
+// =============================================================================
 // Output schemas (roadmap 2.1)
 // =============================================================================
 
@@ -193,6 +214,30 @@ export const ShellParseOutputSchema: z.ZodType<ShellParseOutput> = z.discriminat
       .describe("The form that stopped the reader"),
     at: z.number().describe("The index of the first character of that form"),
     message: z.string().describe("The reason as a sentence, with no part of the line"),
+  }),
+]);
+
+const lockOwner = z
+  .looseObject({
+    pid: z.number().describe("The process ID of the holder"),
+    start: z.number().describe("The start time of the holder, in milliseconds after the epoch"),
+    host: z.string().describe("The name of the computer of the holder"),
+    at: z.string().describe("The time of the write of the lock, as an ISO text"),
+  })
+  .optional()
+  .describe("The owner record. A lock with another text has none.");
+
+const lockAge = z.number().describe("The age of the lock file, in milliseconds");
+
+export const ShellLockReadOutputSchema: z.ZodType<ShellLockReadOutput> = z.discriminatedUnion("state", [
+  z.looseObject({ state: z.literal("none").describe("There is no lock file") }),
+  z.looseObject({ state: z.literal("held").describe("A waiter respects the lock"), ageMs: lockAge, owner: lockOwner }),
+  z.looseObject({
+    state: z.literal("free").describe("A waiter removes the lock at once"),
+    ageMs: lockAge,
+    owner: lockOwner,
+    reason: z.enum(["owner-stopped", "stale", "pid-reused"]).describe("The class of the reason"),
+    why: z.string().describe("The reason as a text"),
   }),
 ]);
 

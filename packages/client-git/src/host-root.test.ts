@@ -125,6 +125,7 @@ describe("the git procedures under the root of a host", () => {
     }
     expect(rules["git.blame"]).toEqual({ cwd: "cwd", names: ["path"] });
     expect(rules["git.clone"]).toEqual({ cwd: "cwd", names: ["dest"] });
+    expect(rules["git.merge.probe"]).toEqual({ cwd: "cwd", names: ["cache"] });
     expect(rules["git.worktree.add"]).toEqual({ cwd: "cwd", names: ["path"] });
     expect(rules["git.worktree.remove"]).toEqual({ cwd: "cwd", names: ["path"] });
   });
@@ -262,6 +263,28 @@ describe("the git procedures under the root of a host", () => {
     // Without a root, the clone of a local path works
     await call("git.clone", { url: origin, dest: join(base, "copy") }, plain);
     expect(existsSync(join(base, "copy", ".git"))).toBe(true);
+  });
+
+  it("test a merge only in a cache in the root, with no local remote and no program of the cache", async () => {
+    const target = { owner: "o", repo: "r", number: 1, base: "main", head: "a".repeat(40), cache: "cache" };
+    await refused("git.merge.probe", { ...target, cache: join(base, "cache") });
+    await refused("git.merge.probe", { ...target, url: "ext::sh -c true" });
+    // The transport of a local path is off under a root
+    initRepo(join(base, "outside"));
+    await expect(call("git.merge.probe", { ...target, url: join(base, "outside") })).rejects.toThrow(/^git\.merge\.probe: git fetch: .*(not allowed|does not support)/);
+    // The configuration of the cache is a configuration of the project: a program in it stops the test
+    git(join(root, "cache", "o", "r.git"), "config", "core.alternateRefsCommand", "true");
+    await expect(call("git.merge.probe", { ...target, url: "https://127.0.0.1:1/r.git" })).rejects.toThrow(/the configuration of the repository .* can start /);
+  });
+
+  it("read objects and merge texts in the root", async () => {
+    initRepo(join(root, "repo"));
+    writeFileSync(join(root, "repo", "a.txt"), "one\n");
+    git(join(root, "repo"), "add", "a.txt");
+    git(join(root, "repo"), "commit", "-q", "-m", "first");
+    expect(await call("git.objects.read", { cwd: "repo", names: ["HEAD:a.txt"] })).toMatchObject({ objects: [{ found: true, content: "one\n" }] });
+    expect(await call("git.mergeFile", { cwd: "repo", ours: "a\n", base: "b\n", theirs: "b\n" })).toEqual({ conflict: false, text: "a\n" });
+    await refused("git.objects.read", { cwd: base, names: ["HEAD"] });
   });
 
   it("make their files one time, with only the identity of the host, and delete them", async () => {

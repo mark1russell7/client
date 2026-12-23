@@ -59,6 +59,9 @@ SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
 type ShellExecInput: dist/types.d.ts#ShellExecInput
 ShellExecInputSchema: dist/types.d.ts#ShellExecInputSchema
 type ShellExecOutput: dist/types.d.ts#ShellExecOutput
+type ShellLockReadInput: dist/types.d.ts#ShellLockReadInput
+ShellLockReadInputSchema: dist/types.d.ts#ShellLockReadInputSchema
+type ShellLockReadOutput: dist/types.d.ts#ShellLockReadOutput
 type ShellParseInput: dist/types.d.ts#ShellParseInput
 ShellParseInputSchema: dist/types.d.ts#ShellParseInputSchema
 type ShellParseOutput: dist/types.d.ts#ShellParseOutput
@@ -103,6 +106,7 @@ registerShellProcedures: dist/module.d.ts#registerShellProcedures
 requireProgram: dist/cli/search.d.ts#requireProgram
 runCommand: dist/command/run.d.ts#runCommand
 shellExec: dist/procedures/shell/exec.d.ts#shellExec
+shellLockRead: dist/procedures/shell/lock/read.d.ts#shellLockRead
 shellRun: dist/procedures/shell/run.d.ts#shellRun
 shellStream: dist/procedures/shell/stream.d.ts#shellStream
 shellWhich: dist/procedures/shell/which.d.ts#shellWhich
@@ -167,6 +171,43 @@ spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
 startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
+
+## ./lock (dist/lock.d.ts): names
+
+FILE_LOCK_ATTRIBUTES: dist/lock-telemetry.d.ts#FILE_LOCK_ATTRIBUTES
+FILE_LOCK_FREED_EVENT: dist/lock-telemetry.d.ts#FILE_LOCK_FREED_EVENT
+FILE_LOCK_SCOPE: dist/lock-telemetry.d.ts#FILE_LOCK_SCOPE
+FILE_LOCK_WAIT: dist/lock-telemetry.d.ts#FILE_LOCK_WAIT
+LockFound: dist/lock.d.ts#LockFound
+LockFreeReason: dist/lock.d.ts#LockFreeReason
+LockOwner: dist/lock.d.ts#LockOwner
+LockPolicy: dist/lock.d.ts#LockPolicy
+LockStep: dist/lock.d.ts#LockStep
+LockVerdict: dist/lock.d.ts#LockVerdict
+LockWait: dist/lock.d.ts#LockWait
+type LockWaitEnd: dist/lock-telemetry.d.ts#LockWaitEnd
+REMOVE_STALE_MS: dist/lock.d.ts#REMOVE_STALE_MS
+REMOVE_WAIT_MS: dist/lock.d.ts#REMOVE_WAIT_MS
+SELF_START: dist/lock.d.ts#SELF_START
+START_MARGIN_MS: dist/lock.d.ts#START_MARGIN_MS
+WaitPolicy: dist/lock.d.ts#WaitPolicy
+acquireLock: dist/lock.d.ts#acquireLock
+acquireLockAsync: dist/lock.d.ts#acquireLockAsync
+acquireLockUnless: dist/lock.d.ts#acquireLockUnless
+holds: dist/lock.d.ts#holds
+judgeLock: dist/lock.d.ts#judgeLock
+lockText: dist/lock.d.ts#lockText
+parseOwner: dist/lock.d.ts#parseOwner
+processRuns: dist/lock.d.ts#processRuns
+processStart: dist/lock.d.ts#processStart
+processStartAsync: dist/lock.d.ts#processStartAsync
+readLock: dist/lock.d.ts#readLock
+releaseHeld: dist/lock.d.ts#releaseHeld
+releaseLock: dist/lock.d.ts#releaseLock
+removalLock: dist/lock.d.ts#removalLock
+removeIfSame: dist/lock.d.ts#removeIfSame
+selfOwner: dist/lock.d.ts#selfOwner
+withFileLock: dist/lock.d.ts#withFileLock
 
 ## ./cli (dist/cli/index.d.ts): names
 
@@ -736,6 +777,161 @@ export declare function startCommandSpan(command: string): CommandSpan;
 ### dist/command/tree-kill.d.ts#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;
 
+### dist/lock-telemetry.d.ts#FILE_LOCK_ATTRIBUTES
+export declare const FILE_LOCK_ATTRIBUTES: {
+    readonly name: "procedure.file_lock.name";
+    readonly outcome: "procedure.file_lock.outcome";
+    readonly reason: "procedure.file_lock.reason";
+    readonly age: "procedure.file_lock.age";
+    readonly errorType: "error.type";
+};
+
+### dist/lock-telemetry.d.ts#FILE_LOCK_FREED_EVENT
+export declare const FILE_LOCK_FREED_EVENT = "procedure.file_lock.freed";
+
+### dist/lock-telemetry.d.ts#FILE_LOCK_SCOPE
+export declare const FILE_LOCK_SCOPE = "@procedures/shell/lock";
+
+### dist/lock-telemetry.d.ts#FILE_LOCK_WAIT
+export declare const FILE_LOCK_WAIT = "procedure.file_lock.wait.duration";
+
+### dist/lock-telemetry.d.ts#LockWaitEnd
+export type LockWaitEnd = "held" | "timeout" | "abandoned" | "error";
+
+### dist/lock.d.ts#LockFound
+export type LockFound = {
+    readonly kind: "none";
+}
+ | {
+    readonly kind: "unknown";
+    readonly text: string;
+    readonly ageMs: number;
+} | {
+    readonly kind: "owner";
+    readonly text: string;
+    readonly ageMs: number;
+    readonly owner: LockOwner;
+};
+
+### dist/lock.d.ts#LockFreeReason
+export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
+
+### dist/lock.d.ts#LockOwner
+export interface LockOwner {
+    readonly pid: number;
+    readonly start: number;
+    readonly host: string;
+    readonly at: string;
+}
+
+### dist/lock.d.ts#LockPolicy
+export interface LockPolicy {
+    readonly staleMs: number;
+    readonly checkAfterMs: number;
+}
+
+### dist/lock.d.ts#LockStep
+export type LockStep = {
+    readonly kind: "pause";
+    readonly ms: number;
+} | {
+    readonly kind: "start";
+    readonly pid: number;
+};
+
+### dist/lock.d.ts#LockVerdict
+export type LockVerdict = {
+    readonly kind: "wait";
+} | {
+    readonly kind: "start";
+    readonly pid: number;
+} | {
+    readonly kind: "free";
+    readonly why: string;
+    readonly reason: LockFreeReason;
+};
+
+### dist/lock.d.ts#LockWait
+export type LockWait = {
+    readonly kind: "held";
+    readonly text: string;
+} | {
+    readonly kind: "done";
+} | {
+    readonly kind: "timeout";
+};
+
+### dist/lock.d.ts#REMOVE_STALE_MS
+export declare const REMOVE_STALE_MS = 10000;
+
+### dist/lock.d.ts#REMOVE_WAIT_MS
+export declare const REMOVE_WAIT_MS = 200;
+
+### dist/lock.d.ts#SELF_START
+export declare const SELF_START: number;
+
+### dist/lock.d.ts#START_MARGIN_MS
+export declare const START_MARGIN_MS = 1000;
+
+### dist/lock.d.ts#WaitPolicy
+export interface WaitPolicy extends LockPolicy {
+    readonly pauseMs: number;
+    readonly tries: number;
+}
+
+### dist/lock.d.ts#acquireLock
+export declare function acquireLock(file: string, policy: WaitPolicy, runs?: (pid: number) => boolean): Generator<LockStep, string | null, unknown>;
+
+### dist/lock.d.ts#acquireLockAsync
+export declare function acquireLockAsync(file: string, policy: WaitPolicy, runs?: (pid: number) => boolean, startOf?: (pid: number) => Promise<number | null>): Promise<string | null>;
+
+### dist/lock.d.ts#acquireLockUnless
+export declare function acquireLockUnless(file: string, policy: WaitPolicy, done: () => boolean, runs?: (pid: number) => boolean, startOf?: (pid: number) => Promise<number | null>): Promise<LockWait>;
+
+### dist/lock.d.ts#holds
+export declare const holds: (file: string) => boolean;
+
+### dist/lock.d.ts#judgeLock
+export declare function judgeLock(found: Exclude<LockFound, {
+    kind: "none";
+}>, policy: LockPolicy, runs?: (pid: number) => boolean, started?: number | null): LockVerdict;
+
+### dist/lock.d.ts#lockText
+export declare const lockText: (owner: LockOwner) => string;
+
+### dist/lock.d.ts#parseOwner
+export declare function parseOwner(text: string): LockOwner | null;
+
+### dist/lock.d.ts#processRuns
+export declare function processRuns(pid: number): boolean;
+
+### dist/lock.d.ts#processStart
+export declare function processStart(pid: number): number | null;
+
+### dist/lock.d.ts#processStartAsync
+export declare function processStartAsync(pid: number): Promise<number | null>;
+
+### dist/lock.d.ts#readLock
+export declare function readLock(file: string, now?: number): LockFound;
+
+### dist/lock.d.ts#releaseHeld
+export declare function releaseHeld(): void;
+
+### dist/lock.d.ts#releaseLock
+export declare function releaseLock(file: string, text: string): void;
+
+### dist/lock.d.ts#removalLock
+export declare const removalLock: (file: string) => string;
+
+### dist/lock.d.ts#removeIfSame
+export declare function removeIfSame(file: string, text: string): boolean;
+
+### dist/lock.d.ts#selfOwner
+export declare function selfOwner(now?: Date): LockOwner;
+
+### dist/lock.d.ts#withFileLock
+export declare function withFileLock<T>(file: string, policy: WaitPolicy, work: () => Promise<T>, busy: () => Error): Promise<T>;
+
 ### dist/module.d.ts#registerShellProcedures
 export declare const registerShellProcedures: PackageDefinition["register"];
 
@@ -746,6 +942,9 @@ export declare const shellModule: ProcedureModule;
 export declare function shellExec(input: ShellExecInput, ctx?: {
     signal?: AbortSignal | undefined;
 }): Promise<ShellExecOutput>;
+
+### dist/procedures/shell/lock/read.d.ts#shellLockRead
+export declare function shellLockRead(input: ShellLockReadInput): Promise<ShellLockReadOutput>;
 
 ### dist/procedures/shell/run.d.ts#shellRun
 export declare function shellRun(input: ShellRunInput, ctx?: {
@@ -824,6 +1023,30 @@ export interface ShellExecOutput {
     duration: number;
     signal?: string | undefined;
 }
+
+### dist/types.d.ts#ShellLockReadInput
+export type ShellLockReadInput = z.infer<typeof ShellLockReadInputSchema>;
+
+### dist/types.d.ts#ShellLockReadInputSchema
+export declare const ShellLockReadInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    staleMs: z.ZodDefault<z.ZodNumber>;
+}>;
+
+### dist/types.d.ts#ShellLockReadOutput
+export type ShellLockReadOutput = {
+    state: "none";
+} | {
+    state: "held";
+    ageMs: number;
+    owner?: LockOwner | undefined;
+} | {
+    state: "free";
+    ageMs: number;
+    owner?: LockOwner | undefined;
+    reason: LockFreeReason;
+    why: string;
+};
 
 ### dist/types.d.ts#ShellParseInput
 export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;

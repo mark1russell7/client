@@ -52,6 +52,21 @@
       "import": "./dist/pull-ref.js",
       "default": "./dist/pull-ref.js"
     },
+    "./read-fault": {
+      "types": "./dist/read-fault.d.ts",
+      "import": "./dist/read-fault.js",
+      "default": "./dist/read-fault.js"
+    },
+    "./calls": {
+      "types": "./dist/calls.d.ts",
+      "import": "./dist/calls.js",
+      "default": "./dist/calls.js"
+    },
+    "./release-runs": {
+      "types": "./dist/release-runs.d.ts",
+      "import": "./dist/release-runs.js",
+      "default": "./dist/release-runs.js"
+    },
     "./conditional-get": {
       "types": "./dist/conditional-get.d.ts",
       "import": "./dist/conditional-get.js",
@@ -101,7 +116,6 @@
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/rigor-testkit": "^0.2.10",
-    "@opentelemetry/api": "^1.9.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
@@ -121,6 +135,7 @@
   "dependencies": {
     "@mark1russell7/optional": "^1.5.0",
     "@mark1russell7/service": "^0.13.7",
+    "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/http": "workspace:*",
